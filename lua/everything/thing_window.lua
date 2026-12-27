@@ -1427,8 +1427,9 @@ function M.open(program, first, saved, told, as, spot, inside)
 		for id in pairs(program.bindings.held) do
 			out[id] = { run = function(event)
 				local hold, is_down = view and view.hold, event.is_down
-				if not hold or is_down == nil or typed or editing then return false end
-				return hold(id, is_down)
+				-- The key of a pointer input also counts while a tool is in the hand, which had the key before the bindings.
+				if not hold or is_down == nil or is_down and (typed or editing and not event.input) then return false end
+				return hold(id, is_down, event.input)
 			end }
 		end
 		out.menu = { run = function(event)
@@ -2184,12 +2185,12 @@ function M.open(program, first, saved, told, as, spot, inside)
 			if opened then opened.copied(hear) end
 		end
 		--: is_function(copied, { selections.Hear }, {})
-		local function arrange(arranged)
-			--: is(arranged, arranging.Arranged)
-			local _, why = program.look.changes.arrange(look_key(mine.at), arranged)
+		local function arrange(kind, arranged)
+			--: is(kind, String); is(arranged, arranging.Arranged)
+			local _, why = program.look.changes.arrange(look_key(mine.at), kind, arranged)
 			if why ~= "" then say(why) end
 		end
-		--: is_function(arrange, { arranging.Arranged }, {})
+		--: is_function(arrange, { String, arranging.Arranged }, {})
 		local function change_model(f)
 			--: is(f, Function({ declared_settings.Model }, { declared.Change }))
 			local _, why = program.look.changes.change(look_key(mine.at), function(layer) return { f(layer.model) } end)
@@ -2228,8 +2229,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 				if is_meant then return one.id end
 			end
 			return nil
-		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, look_for_folders = function(what)
-			local step, why = program.look.changes.for_folders(look_key(mine.at), what)
+		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, arrange_all = function(kind, what)
+			local step, why = program.look.changes.arrange_all(look_key(mine.at), kind, what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
 		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()
 			local window = opened

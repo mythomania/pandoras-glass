@@ -56,7 +56,7 @@ end
 local is_passed = false
 -- An action is handed over with a ticket, and the start waits for its result at the program's socket (everything.starting.calling).
 if jit.os == "Linux" and action and not on_web then
-	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
+	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true, process_name = require("everything.starting.process_names").name("everything/start") })
 	local file = io.open(root .. "/source", "rb")
 	local from = file and file:read("*a") or root
 	if file then file:close() end
@@ -92,7 +92,7 @@ do
 		file:close()
 	end
 end
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" }, index_keeping = "everything/index_start.lua" })
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" }, index_keeping = "everything/index_start.lua", process_name = require("everything.starting.process_names").name("everything/start") })
 local home = sys.home
 if state then
 	state = assert(sys.files.written(state), "no folder can be called that")

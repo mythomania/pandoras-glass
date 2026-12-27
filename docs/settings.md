@@ -57,6 +57,39 @@ Two things are put together:
 
 So `by_type.picture.opacity.default` counts more than `default.opacity.window`: what is said of pictures is more specific than what is said of windows. The marking menu is at least 90 % opaque unless a line of its own says otherwise, as it has to be readable over anything.
 
+## Lists
+
+Each kind of list has one table in every layer of `appearance`, `lists.<kind>`: `folder` for folders, `programs` for the running programs. It holds the sort order, the filter and the view:
+
+```toml
+[appearance.default.lists.folder]
+sort_by = "date"
+direction = "descending"
+view = "list"
+columns = ["size", "date"]
+filter_kinds = ["image", "video"]
+
+[appearance.by_path."/home/NAME/Downloads".lists.folder]
+filter_modified = ["week"]
+
+[appearance.by_type.programs.lists.programs]
+sort_by = "memory_bytes"
+```
+
+| Line | |
+|---|---|
+| `sort_by`, `direction`, `name_order` | what the list is sorted by: `name` or one of the kind's columns; `ascending` or `descending`; `natural` (2 before 10) or `plain` |
+| `folder_position` | `mixed` or `first`; only for a kind whose items can be folders |
+| `view`, `columns`, `tile_details` | `tiles` or `list`; the columns of the list view; the details below a tile's name |
+| `side_preview`, `side_preview_width_pixels` | the preview of the selected item beside the list |
+| `filter_words` | words that an item must contain: in its name for folders, in any property for other lists |
+| `filter_<group>` | one line per filter group of the kind, with the choices that are on: `filter_kinds`, `filter_modified`, `filter_size` for folders; `filter_state`, `filter_memory` for programs. `[]` lets everything through |
+
+- **The kind's data decides what is valid:** its columns, filter groups and choices, and what counts where nothing is set (`arranging.FOLDER` in `lua/everything/arranging.lua`, the others in `lua/everything/list_kinds.lua`). A column or sort order that the kind doesn't have is reported like any other wrong value. A new kind gets its table by being in `list_kinds.every`; nothing is declared for it by hand.
+- **Lines mix across layers** like everywhere else: a place that only says `direction` takes `sort_by` from the layers below. That is why a filter group can be `[]` and `filter_words` can be `""`: a place that opens without a filter says so over a layer below that has one.
+- **What the app writes:** the sort, view and "Always open … with this filter" of a list go to its place (`by_path`, with the path of the folder, or the address of a list that isn't one, such as `programs`). "Use this order/view for all folders", and its counterpart for other lists, moves them to `by_type.<kind>` and removes those lines from every place. A filter that the app writes has a line for a group that is off only where a layer below says something for it.
+- **Per window:** the filter that a window was closed with comes back with the window; it's state, not a setting.
+
 ## Declaration
 
 **Everything that can be in the file is declared once, in `lua/everything/declared_settings.lua`:** each table is a class whose `read` function has one line per setting, with its name, kind, default and description, made with `lua/data/declared.lua`. From that come

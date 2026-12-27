@@ -339,6 +339,13 @@ for _, kind in ipairs(list_kinds.all) do
 	end
 end
 
+-- The labels of the actions that name the kind of list they are about, for the lists that aren't folders: by the id of the kind (everything.list_kinds), then of the action. `people` has
+-- them as they are for folders.
+M.list_labels = {
+	programs = { layout_for_all = "Always use this view for running programs", sort_for_all = "Always use this order for running programs", filter_always = "Always open running programs with this filter" },
+}
+--: is(M.list_labels, Map(String, Map(String, String)))
+
 local WORDS = {
 	add_folder = "add create directory mkdir",
 	remove = "delete remove",
@@ -559,7 +566,8 @@ M.bindings = {
 	{ id = "go_to_location", scope = "thing", keys = { "ctrl+l" } },
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
-	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
+	-- A key in the name of a drag is held for it (ui.bindings): Space and a drag pan a board from anywhere on it, and Space alone does what it's bound to when it's let go.
+	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag", "content:space+drag" } },
 	-- Flying through a model while these are held, as in games and model viewers (everything.ways.model). Each also applies with Shift held.
 	{ id = "fly forward", scope = "thing", keys = { "w" }, held = true },
 	{ id = "fly back", scope = "thing", keys = { "s" }, held = true },

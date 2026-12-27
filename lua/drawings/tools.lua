@@ -368,6 +368,20 @@ function M.new(o)
 		if was then changed() end
 		return was
 	end, cursor = function() return using == "draw_text" and "text" or "crosshair" end } --: is(hand, planes.Hand)
+	-- A drag with a key held for it (hands.hold) is the same in every tool. lent: this press is one.
+	local drawing, lent = hand, false
+	hand = { begin = function(at)
+		lent = hands.is_keyed()
+		return (lent and hands.hand or drawing).begin(at)
+	end, move = function(at) return (lent and hands.hand or drawing).move(at) end, done = function(at)
+		local of = lent and hands.hand or drawing
+		lent = false
+		return of.done(at)
+	end, cancel = function()
+		local of = lent and hands.hand or drawing
+		lent = false
+		return of.cancel()
+	end, cursor = function(at) return (lent or hands.is_keyed()) and hands.hand.cursor(at) or drawing.cursor(at) end }
 
 	local function press(name)
 		--: is(name, String)

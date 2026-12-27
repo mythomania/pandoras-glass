@@ -37,7 +37,9 @@
 --     choosers(): settings that have a control of their own beside it, such as how it's sorted (ui.chooser). Each is an action, too, with its id
 --     places(): the places inside it that the command palette can jump to
 --     looked(): the thing may have been changed by others, so check again
---     hold(id, is_down) -> whether it has a use for it: the key of a held binding (ui.bindings) went down or came up, such as one that moves while it's held. Each that it took comes up again
+--     hold(id, is_down, input) -> whether it has a use for it: the key of a held binding (ui.bindings) went down or came up, such as one that moves while it's held. Each that it took comes up again
+--       input: the key is held for this pointer input, such as "content:space+drag", which the binding with this id has: while it's down, the view asks drag_of for that name instead of the one
+--       without the key. When it comes up: whether a drag used it, as what the key does otherwise is only left out then
 --     keep_still(is_still): a pointer button is down in it or a menu about it is open (true), or neither any more (false): what moves by itself, such as the rows of a list that
 --       sorts itself again, stays where it is meanwhile. Whoever shows the view calls it, and only when the value is another one. It can be closed while it's true
 --     says(): a message about how the view differs from the thing, such as that the file no longer exists, or nil
@@ -143,12 +145,12 @@ M.STOPPED = "It was stopped."
 --   kept_view(at) -> what the View of the thing there gave with `out` when it was last closed, or nil. keep_view(at, out): keeps that, as if such a View was closed now; nothing happens while a window shows it, or has left unsaved changes there. For a View that uses other things without opening them. nil: nothing is kept
 --   tried_background(): a color that is only shown behind the transparent parts for now, instead of what the look has; nil: none
 --   pick_color(got): lets the user pick a color from the screen (everything.eyedropper). got(color): 0xAARRGGBB; not called if it's canceled; nil: not supported
---   drag_of(input): what a drag on the content is bound to: the id of the first binding for a pointer input such as "content:drag", "content:shift+drag" or "content:middle+drag", or nil. The View does it. among: only these count, as each kind of thing has its own; nil: all
+--   drag_of(input): what a drag on the content is bound to: the id of the first binding for a pointer input such as "content:drag", "content:shift+drag", "content:middle+drag" or, with a key held (View.hold), "content:space+drag", or nil. The View does it. among: only these count, as each kind of thing has its own; nil: all
 --   keep(): out() has changed. sized(): size() has changed
 --   follow_link(address): somebody pressed a link in the thing. A web address opens in the browser, everything else is a file, seen from the thing. nil: nothing can be opened
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
 -- change_model(f): f(its settings for models) -> the Change of one. nil: nothing can be written here.
--- arrange(arranged): what the settings say of this folder; what is nil in it stays. look_for_folders(what): what it says of that ("sort", "filter" or "layout") holds for all folders from now on. nil: nothing can be written here. clock(): nil: nobody knows it
+-- arrange(kind, arranged): what the settings say of this list, whose kind has that id (everything.list_kinds); what is nil in it stays. arrange_all(kind, what): what they say of that ("sort", "filter" or "layout") for this list holds for all lists of its kind from now on. nil: nothing can be written here. clock(): nil: nobody knows it
 -- A file that the program itself uses, such as its settings. While a window shows it, the text in the window applies, even if it isn't saved yet.
 --   description: the allowed content
 --   problem(): why it can't be written, or nil
@@ -197,9 +199,9 @@ M.STOPPED = "It was stopped."
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
 --:   is_cut = Optional(Function({ String }, { Boolean })),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(thing.Thing) })),
---:   arrange = Optional(Function({ arranging.Arranged }, {})),
+--:   arrange = Optional(Function({ String, arranging.Arranged }, {})),
+--:   arrange_all = Optional(Function({ String, OneOf("sort", "filter", "layout") }, {})),
 --:   change_model = Optional(Function({ Function({ declared_settings.Model }, { declared.Change }) }, {})),
---:   look_for_folders = Optional(Function({ OneOf("sort", "filter", "layout") }, {})),
 --:   clock = Optional(Function({}, { arranging.Clock })),
 --:   written = Optional(arranging.Written),
 --:   opens = Function({ controls.Press }, { Boolean }),
@@ -289,7 +291,7 @@ M.STOPPED = "It was stopped."
 --:   unsaved = Optional(Function({}, { Boolean })),
 --:   out = Function({}, { Optional(Json) }),
 --:   says = Optional(Function({}, { Optional(String) })),
---:   hold = Optional(Function({ String, Boolean }, { Boolean })),
+--:   hold = Optional(Function({ String, Boolean, Optional(String) }, { Boolean })),
 --:   keep_still = Optional(Function({ Boolean }, {})),
 --:   notes = Optional(Function({}, { Optional(String), Boolean })),
 --:   given = Optional(Function({}, { Optional(Given) })),

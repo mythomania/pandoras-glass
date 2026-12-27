@@ -6,7 +6,7 @@ local root, parent, to = ...
 
 local sandbox = dofile(root .. "/lua/sandbox.lua")
 sandbox.modules(root .. "/lua/").install()
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, companion_of = parent })
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, companion_of = parent, process_name = require("everything.starting.process_names").name("everything/page_start") })
 if not sys then return end
 local said = {}
 local ok, is_good = pcall(function()

@@ -99,7 +99,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 
 `everything/nested.lua` shows a thing by its Way in a part of another window: with its own page, state, focus and actions, but without a window. Its toolbar, buttons and messages are around its part. The part is a *guest* of the window's UI ([ui.md](ui.md)).
 
-**The side preview** (Alt+P, `everything/side_preview.lua`) shows the selected file beside a folder that way. It's off by default, and whether it's shown and how wide it is are kept as settings of that folder (`folder_layout.side_preview`, `side_preview_width_pixels`). It follows the selection after 120 ms, so that moving through many files opens only the last one. Films don't start by themselves in it. What is typed in it is kept like in a window. It doesn't exist in the web page yet.
+**The side preview** (Alt+P, `everything/side_preview.lua`) shows the selected file beside a folder that way. It's off by default, and whether it's shown and how wide it is are kept as settings of that folder (`lists.folder.side_preview`, `side_preview_width_pixels`). It follows the selection after 120 ms, so that moving through many files opens only the last one. Films don't start by themselves in it. What is typed in it is kept like in a window. It doesn't exist in the web page yet.
 
 ### Common actions
 
@@ -246,6 +246,7 @@ PanelWindow { // one per screen, such as an existing background window
 
 There is one process. "Quit" ends it, and the next start restores the windows, with the last used one in front. Starting it again opens the search window (`only_one`), so a system shortcut can be assigned to that.
 
+**Each process names itself** on Linux (`prctl`, `PR_SET_NAME`; `everything/starting/process_names.lua` has the names): the main one is `everything`, a helper `everything-` and up to four letters for what it does, such as `everything-disk` or `everything-pdf`, as the kernel keeps 15 bytes. Otherwise `ps` and the list of running programs would show all of them as `ld-musl-x86_64.`, the loader that `bin/luajit` starts LuaJIT through. In that list, a name that a process gave itself wins over what its arguments say (`running/process_rows.lua`).
 **A closed window can be reopened** with "Reopen closed window" (Ctrl+Shift+T), again and again for the ones closed before it, or from "Recently closed" in the search (`closed ` lists all). It returns with what a start restores: place, workspace, size, view, selection and undo steps. The last 25 are kept for 60 days, also across restarts (`everything/recently_closed.lua`). Not in the list: windows that "Quit" ends, as the next start restores them; windows whose file was permanently deleted; and answered questions of other apps. Opening the file again in another way takes its window off the list. Browsers keep Ctrl+Shift+T for their own tabs, so a page has the action without a key.
 
 **`bin/everything PATH...`** opens files and folders in the running instance, or starts with them (`everything/asked.lua`). Each start writes its request into `asked/` in the state folder before checking for a running instance, and then only notifies it. So nothing is lost if several are started at once, and other users of the computer can't make it open files, only the search window.

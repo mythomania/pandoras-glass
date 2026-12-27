@@ -531,7 +531,7 @@ function M.new(o)
 				local item = now and id and not only[2] and now.items[boards.numbers(now)[id] or 0] or nil
 				if item and item.belongs.link then out[#out + 1] = action("open_item_link", function() open_address(item) end) end
 				return out
-			end, cancel = function() return not is_text and hands.key("escape") end, again = function(data)
+			end, cancel = function() return not is_text and hands.key("escape") end, hold = function(id, is_down, input) return not (is_down and is_text) and hands.hold(id, is_down, input) end, again = function(data)
 				local f = values.fields(data)
 				return change_of(values.text(f.text), edits_of(f.forth), edits_of(f.back))
 			end, places = function()
