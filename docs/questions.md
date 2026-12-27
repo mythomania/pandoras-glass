@@ -12,6 +12,17 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **A link to something in the same folder** gets a number, like a copy ("a 2.txt"). Taken: that; other file managers write "Link to a.txt".
 - **Opening many files at once.** Taken: at most 50 windows by "Open" or by dropping; more are refused with a message, instead of asking first. The number is `MOST_WINDOWS` in lua/everything/thing_window.lua, not a setting.
 
+## Folders on servers
+- **How a server is reached.** Taken: through the installed `ssh` program, so keys, agent, `~/.ssh/config` and `known_hosts` are ssh's own, instead of an SSH client in the app that reads the config by its specification. Without `ssh` installed, there are no folders on servers.
+- **Passwords** are asked for at each login and never kept. Taken: that, as the keyring code (`lua/secrets`) couldn't be tried here: no keyring service runs without a desktop session. Open: keep them in the keyring, behind a checkbox in the question?
+- **Delete on a server.** Servers have no trash. Taken: "Move to trash" (Delete) says so and names "Delete permanently…" (Shift+Delete), which asks. Open: should Delete ask to delete permanently there right away?
+- **A server that is gone** stays gone until "Reconnect". Taken: no reconnecting by itself, since it could ask for a password out of nowhere. Open: reconnect by itself when the login needs no question (a key in the agent)?
+- **After a restart, windows on servers open again** and log in, which can ask for a password at the start. Taken: yes, like any folder.
+- **A long folder on a server** appears once all of it is read (it can be stopped, and other windows go on working). Showing it as it comes needs the list view to take a listing in parts; not built.
+- **Saved servers** are in the settings (`saved_servers`), by name, as that is what somebody chooses and may want to write by hand. Open: or with the app's state?
+- **"host:path" and a host alone** count as addresses only in "Connect to server…", since in the search window they are also words ("in:games"). `sftp://…` and `user@host:path` work in both.
+- **Above the login folder.** A folder that was opened without a full path ("host:Documents") has parents up to the login folder, not above it. Taken: left so. Open: ask the server for the full path and go on from there.
+
 ## Texts and code
 - **HTML in a Markdown file** is shown as far as it can be read (tables, pictures, `<details>`, `<kbd>`), not as source text. Taken: sizes, alignment, sound, video and comments are left out without a message.
 - **A link in a Markdown file that begins with `/`** starts at the root of the file system, in a web page at the shared folder. Taken: yes, though on GitHub it starts at the repository.

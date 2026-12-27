@@ -2,6 +2,7 @@
 --
 --   confirm.open(options, { question, about, yes, run }) -> nil, or why there's no window. yes: what the button says that does it, a verb. no: what the other says; nil: Cancel. run(): it was pressed.
 --     is_destructive: "yes" is in the color `danger`
+--     field: a line to type into, above the buttons: label; is_password: what is typed isn't shown. Enter in it is "yes". typed(text): called before run() with what it has
 --     about: a text, or a function that is called again when something it reads changes. is_ready(): nil or false: "yes" can't be pressed yet, likewise. closed(): the window is gone, after run() if that was called
 local bindings = require("ui.bindings")
 local edged = require("ui.edged")
@@ -13,8 +14,9 @@ local ui_windows = require("ui.window")
 
 local M = {}
 
---: Options = { seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
---: Asked = { is_destructive = Optional(Boolean), is_ready = Optional(Function({}, { Boolean })), closed = Optional(Function({}, {})), question = String, about = OneOf(String, Function({}, { String })), yes = String, no = Optional(String), run = Function({}, {}) }
+--: Field = { label = String, is_password = Boolean }
+--: Options = { now_ms = Optional(Function({}, { Number })), seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
+--: Asked = { field = Optional(Field), typed = Optional(Function({ String }, {})), is_destructive = Optional(Boolean), is_ready = Optional(Function({}, { Boolean })), closed = Optional(Function({}, {})), question = String, about = OneOf(String, Function({}, { String })), yes = String, no = Optional(String), run = Function({}, {}) }
 
 local WIDE, HIGH = 460, 290
 
@@ -32,20 +34,40 @@ function M.open(o, asked)
 	end
 	local function finish() over(false) end
 	local kept = keeping.new(nil)
+	local wanted, now_ms = asked.field, o.now_ms
+	local field = wanted and now_ms and kept:field("answer", { password = wanted.is_password, now_ms = now_ms }) or nil
+	-- Typing goes there from the start.
+	if field then field:ask() end
+	local function agree()
+		local typed = asked.typed
+		if field and typed then typed(field:text()) end
+		over(true)
+	end
 	local window, why = o.windows:open({ title = asked.question, person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 280, min_h = 120,
 		edge = edged(function()
 			local seen = o.seen()
 			return seen.line, seen.round.window
 		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = function()
 			local about, is_ready = asked.about, asked.is_ready
+			local text = type(about) == "string" and about or type(about) ~= "string" and about() or ""
+			local function press_yes() agree() end
+			if field and wanted then
+				return { title = asked.question, look = o.seen().table(1), top = {}, main = { kind = "group", key = "all", look = { across = 1, down = 1, lay = { kind = "down", gap = 0.75 } }, children = {
+					{ kind = "heading", key = "question", text = asked.question },
+					{ kind = "text", key = "about", text = text },
+					{ kind = "field", key = "answer", label = wanted.label, field = field, done = function(how) if how == "enter" then agree() end end },
+					{ kind = "group", key = "buttons", look = { lay = { kind = "across", gap = 0.5 } }, children = {
+						{ kind = "button", key = "no", text = asked.no or "Cancel", press = finish },
+						{ kind = "button", key = "yes", text = asked.yes, press = press_yes },
+					} },
+				} } }
+			end
 			return { title = asked.question, look = o.seen().table(1), top = {}, main = { kind = "group", key = "all", look = { across = 1, down = 1, lay = { kind = "down", gap = 0.75 } }, children = {
 				{ kind = "heading", key = "question", text = asked.question },
-				{ kind = "text", key = "about", text = type(about) == "string" and about or type(about) ~= "string" and about() or "" },
+				{ kind = "text", key = "about", text = text },
 				{ kind = "group", key = "buttons", look = { lay = { kind = "across", gap = 0.5 } }, children = {
 					{ kind = "button", key = "no", text = asked.no or "Cancel", press = finish },
-					{ kind = "button", key = "yes", states = asked.is_destructive and { "destructive" } or nil, text = asked.yes, off = is_ready ~= nil and not is_ready(), press = function()
-						over(true)
-					end },
+					{ kind = "button", key = "yes", states = asked.is_destructive and { "destructive" } or nil, text = asked.yes, off = is_ready ~= nil and not is_ready(), press = agree },
 				} },
 			} } }
 		end, pictures = function() return nil end }),

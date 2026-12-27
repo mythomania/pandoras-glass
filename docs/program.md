@@ -266,6 +266,18 @@ PanelWindow { // one per screen, such as an existing background window
 
 **Undo** is separate for each window, continues after a restart, and says what was undone. If a step can't be undone, the window says why, and "Skip step" removes it. A text's own undo comes first.
 
+### Folders on servers
+
+"Connect to server…" in the search window takes an address: `sftp://[user@]host[:port][/path]`, `[user@]host:path` as `scp` writes it, or a host alone for the folder that the login leads to. An address with `sftp://` or `user@host:path` also works in the search window itself. The folder opens like any other, at the address `open/open_place={"address":…}/list/NAME…`, so a restart opens it again.
+
+The connection is the installed `ssh` program (`ssh -s … sftp`), one per server and user, so keys, the agent, `~/.ssh/config` and `known_hosts` are ssh's own, and a host name from the config is an address. Forwarding is off. What ssh asks (an unknown host key with its fingerprint, a password, a key's passphrase) comes through `bin/everything-askpass` to a question window; nothing that is typed there is kept. `lua/folders/remote.lua` keeps the logins, `lua/everything/starting/remote.lua` starts them.
+
+A server that stops answering is noticed within about a minute. Its windows say so, and nothing is asked of it again until "Reconnect", so that a window that reloads doesn't ask for a password by itself. "Disconnect from server" ends a login.
+
+Servers have no trash: "Move to trash" says so, and "Delete permanently…" asks and deletes. Copying and moving between a server and this computer, or between two servers, goes through this computer in pieces (`lua/everything/files_between.lua`), tells its progress and can be stopped; a folder is called `NAME.part` until it's complete. Within one server, the server moves.
+
+"Add to saved servers" keeps a folder's name and address in the settings (`saved_servers`), and the search window offers it by name.
+
 ## Windows and starting
 
 **Maximizing.** "Maximize or restore" (Alt+F10) fills the screen with a window. The size and position it had before are what is kept for the next start. Hyprland tells every window that it is maximized, so whether it really is comes from its answer about the window's position there. In the page and in a side preview the action isn't offered.

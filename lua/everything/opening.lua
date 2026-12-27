@@ -1,6 +1,6 @@
 -- An Opener for the files on this computer.
 --
---   opening({ at, kind, home, tools, formats }) -> an Opener. at(path) -> a folder.Folder. kind(path) -> "file", "dir" or nil, as in linux.files. home: the path of the home folder
+--   opening({ at, place, kind, home, tools, formats }) -> an Opener. place(address, told): the folder on another machine (folders.remote's open). at(path) -> a folder.Folder. kind(path) -> "file", "dir" or nil, as in linux.files. home: the path of the home folder
 --     formats: files.inside's Formats, in the order in which they're tried
 --
 -- Every address inside an archive leads through open_inside, so the listings of the last KEPT archives are kept, by the version of the file on disk.
@@ -10,7 +10,7 @@ local insides = require("files.inside")
 local opener = require("everything.opener")
 local results = require("results")
 
---: Options = { at = Function({ String }, { folders.Folder }), kind = Function({ String }, { Optional(String) }), home = String, tools = results.Tools, formats = List(insides.Format) }
+--: Options = { place = Function({ String, results.Told(folders.Folder) }, { results.Running }), at = Function({ String }, { folders.Folder }), kind = Function({ String }, { Optional(String) }), home = String, tools = results.Tools, formats = List(insides.Format) }
 --: Kept = { told_by = String, folder = folders.Folder }
 
 local KEPT = 8
@@ -97,7 +97,7 @@ local function opening(o)
 		if not kind then return results.later(o.tools, told, results.failed(path .. " doesn't exist.")) end
 		if kind ~= "dir" then return results.later(o.tools, told, results.failed("“" .. path .. "” isn't a folder.")) end
 		return results.later(o.tools, told, results.done(o.at(path)))
-	end, open_inside = function(where, told)
+	end, open_place = function(where, told) return o.place(where.address, told) end, open_inside = function(where, told)
 		local path, why = path_of(where.path)
 		local parent, name = (path or ""):match("^(.*)/([^/]+)$")
 		if not path or not parent or not name then return results.later(o.tools, told, results.failed(why or "“" .. where.path .. "” isn't a file.")) end

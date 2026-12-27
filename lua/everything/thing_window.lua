@@ -98,6 +98,7 @@ local M = {}
 -- again_here(): a presentation that shows the next thing in this window instead; nil: not here
 -- tab_here(): a presentation that shows the next thing as another tab of this window; nil: not here. show_tab(): its window shows it. is_shown_tab(): whether it does
 -- select(name): what has this name in it is selected
+--: PlaceAction = { id = String, run = Function({}, {}) }
 --: Own = {
 --:   visits = Optional(visits.Visits),
 --:   again_here = Function({}, { Optional(presentations.Presentation) }),
@@ -267,6 +268,7 @@ local M = {}
 --:   find = Function({ Optional(Own) }, {}),
 --:   go_to_symbol = Optional(Function({ Own }, { Optional(Function({}, {})) })),
 --:   go_to_location = Optional(Function({ Own }, { Optional(Function({}, {})) })),
+--:   place_actions = Optional(Function({ Own }, { List(PlaceAction) })),
 --:   switch = Optional(Function({ Own, Boolean }, { Optional(Function({}, {})) })),
 --:   pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}),
 --:   choose = Function({ Own, finders.Listed }, {}),
@@ -1257,6 +1259,7 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		if to_symbol then add("go_to_symbol", now(to_symbol)) end
 		local to_location = own and program.go_to_location and program.go_to_location(own)
 		if to_location then add("go_to_location", now(to_location)) end
+		for _, one in ipairs(own and program.place_actions and program.place_actions(own) or {}) do add(one.id, now(one.run)) end
 		local switch, from = program.switch, own
 		if switch and from then
 			local to_any, to_same = switch(from, false), switch(from, true)
