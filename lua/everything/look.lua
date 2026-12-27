@@ -81,6 +81,24 @@ local function font_json(one)
 end
 --: is_function(font_json, { Optional(choices.Choice) }, { Optional(Json) })
 
+local function insets_json(insets)
+	--: is(insets, Optional(List(Number)))
+	if not insets then return nil end
+	local items = {} --: is(items, List(Json))
+	for i, one in ipairs(insets) do items[i] = one end
+	return { is = "list", items = items }
+end
+--: is_function(insets_json, { Optional(List(Number)) }, { Optional(Json) })
+
+local function background_json(one)
+	--: is(one, seens.Background)
+	local fields = { file = one.file, mode = one.mode } --: is(fields, Map(String, Json))
+	if one.scale ~= 1 then fields.scale = one.scale end
+	fields.insets = insets_json(one.insets)
+	return object(fields)
+end
+--: is_function(background_json, { seens.Background }, { Json })
+
 local function partial_json(one)
 	--: is(one, Partial)
 	local fields, colors = {}, {} --: is(fields, Map(String, Json)); is(colors, Map(String, Json))
@@ -106,7 +124,11 @@ local function partial_json(one)
 	local backdrop, surfaces = one.backdrop, {} --: is(surfaces, Map(String, Json))
 	for name, list in pairs(backdrop) do if name == "" then fields.backdrop = effects.write(list) else surfaces[name] = effects.write(list) end end
 	if next(surfaces) then fields.backdrop = object(surfaces) end
-	fields.behind, fields.blur, fields.through = one.behind, one.blur, one.through
+	local background = one.background
+	fields.behind, fields.blur, fields.through = background and background_json(background) or one.behind, one.blur, one.through
+	local picture = {} --: is(picture, Map(String, Json))
+	picture.mode, picture.insets = one.picture_mode, insets_json(one.insets)
+	if next(picture) then fields.picture = object(picture) end
 	for name, words in pairs({ sort = one.sort, filter = one.filter, layout = one.layout }) do
 		local all = {} --: is(all, Map(String, Json))
 		for key, word in pairs(words) do all[key] = word end
@@ -453,7 +475,11 @@ function M.new(o)
 		elseif key == "colors" and part then
 			local color = all.colors[part]
 			return color and ("#%06x"):format(color % 2 ^ 24)
-		elseif key == "behind" then return all.behind or "color"
+		elseif key == "behind" then
+			local background = all.background
+			if not background then return not part and (all.behind or "color") or part == "mode" and "cover" or part == "scale" and "1" or nil end
+			return part == "file" and background.file or part == "mode" and background.mode or part == "scale" and ("%g"):format(background.scale) or nil
+		elseif key == "picture" then return part == "mode" and (all.picture_mode or "fit") or nil
 		elseif key == "font" or key == "code_font" then
 			local font, tag = key == "font" and all.font or key == "code_font" and all.code_font or nil, names[at_ + 2]
 			if part == "size" then return ("%g"):format(font and font.size or 1)

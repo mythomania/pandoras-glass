@@ -4,6 +4,7 @@
 local arranging = require("everything.arranging")
 local descriptions = require("data.description")
 local effects = require("backdrop.effects")
+local filling = require("ui.filling")
 local languages = require("data.languages")
 local notations = require("colors.notation")
 local types = require("net.types")
@@ -25,6 +26,10 @@ local function record(fields)
 	return { is = "record", fields = fields }
 end
 --: is_function(record, { List(types.Field) }, { Type })
+
+local MODES = "fit: all of it is visible. cover: without empty space, so some of it can be cut off. stretch: to the shape of the window. center: at its original size. tile: repeated. mirrored_tile: repeated, with every second one mirrored. "
+	.. "nine_patch: the corners stay as they are and the rest is stretched. tiled_nine_patch: the rest is repeated."
+local INSETS = "Width of the edges of a nine-patch, in pixels of the picture: one number, or top, right, bottom and left. Not set: as the marks in a .9.png file say, or a third."
 
 return function(ids, cards)
 	--: is(ids, List(String)); is(cards, List(String))
@@ -68,6 +73,8 @@ return function(ids, cards)
 	local effect = { field("kind", { is = "text", choices = kinds }, "Type of effect."), field("method", { is = "text", choices = methods }, "Blur: how it's calculated. gaussian: smooth. dual: faster for a large radius.") }
 	for _, one in ipairs(values) do effect[#effect + 1] = one end
 	local list = { is = "list", of = record(effect) } --: is(list, Type)
+	local pixels = { is = "number", is_whole = true, least = 0, most = 65535 } --: is(pixels, Type)
+	local mode, insets = { is = "text", choices = filling.MODES }, { is = "either", types = { pixels, { is = "list", of = pixels, least = 4, most = 4 } } } --: is(mode, Type); is(insets, Type)
 	local partial = record({
 		field("font", font("font"), "Font of text."),
 		field("code_font", font("code font"), "Font of code. It doesn't have to be fixed-width."),
@@ -156,7 +163,16 @@ return function(ids, cards)
 			field("tiles", { is = "text" }, "What is below the names of the tiles, separated by spaces: " .. table.concat(parts, ", ") .. "."),
 			field("list", { is = "text" }, "The columns of the list, separated by spaces: the same."),
 		}), "How folders are laid out."),
-		field("behind", { is = "text", choices = { "nothing", "color", "checkerboard" } }, "What is behind transparent pictures."),
+		field("picture", record({
+			field("mode", mode, "How a picture fills its window. " .. MODES),
+			field("insets", insets, INSETS),
+		}), "Pictures."),
+		field("behind", { is = "either", types = { { is = "text", choices = { "nothing", "color", "checkerboard" } }, record({
+			{ name = "file", type = { is = "text" }, is_required = true, about = "Path of the picture." },
+			field("mode", mode, "How it fills the window. Not set: cover. " .. MODES),
+			field("scale", { is = "number", is_whole = false, least = 1 / 64, most = 32 }, "Size in the modes that don't fit it to the window. 1: its original size."),
+			field("insets", insets, INSETS),
+		}) } }, "What is behind transparent pictures: nothing, color, checkerboard, or another picture."),
 		field("colors", record({
 			field("paper", color, "Background."),
 			field("ink", color, "Text."),

@@ -2,10 +2,11 @@
 -- provides the edited version.
 --
 --   picture({ checkers, opener, draw }) -> a Way. draw(wanted) -> the tools for drawing over it (drawings.tools); nil: it can't be drawn on. checkers(one, other) -> a picture of 2 by 2 squares in these colors
---   Opener: first(around, told): the picture in the file, or nil if it isn't one. of_content(content, told): the picture for this file content, or nil. small: as in Way
+--   Opener: first(around, told): the picture in the file, or nil if it isn't one. of_content(content, told): the picture for this file content, or nil. small: as in Way. fill_behind: of everything.on_plane
 --   Opened: content: of the file. is_png: whether it's a PNG without animation. can_save(): whether an edited version can be saved in the format of the file. close(): the picture is no longer shown
 --     grid: where the edges of an area can be so that the file isn't encoded again when it's saved; nil: that makes no difference
 --     show(part or nil, timers, told) -> Showing: that part, or the whole picture. told(): `solid` is available now
+--     fill(part or nil, shapes, mode, is_named_nine, timers) -> picture.filled's Filled: that part, or the whole picture, with these shapes over it, for something that it fills
 --     again(around, is_anew, hear): checks the file again. is_anew: reopens it even if it's unchanged
 --     crop(part, is_png, shapes, give): give(new): the part as a file, with these shapes (drawings.drawing) over it, or nil. is_png: it has to be a PNG; otherwise a JPEG stays one, and anything else becomes one. new: content: of the file, or what writes it, if it's on another computer; read(told): then the content itself, or nil; is_png; lost: a message about what the file has and this one doesn't, or nil
 --     without(part or nil, shapes, give): that part, or the whole picture, without metadata. give(content, is_png, said), content: as in New: as in picture.metadata.removing; nil: not supported
@@ -15,7 +16,10 @@
 local changes = require("things.changes")
 local invoking = require("actions.invoking")
 local drawings = require("drawings.drawing")
+local fillings = require("picture.filled")
+local filling = require("ui.filling")
 local json = require("web.json")
+local nine_patch = require("picture.nine_patch")
 local paints = require("draw.paint")
 local pictures = require("picture.picture")
 local on_plane = require("everything.on_plane")
@@ -32,11 +36,12 @@ local way = require("everything.way")
 --: local Part = pictures.Part
 --: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(popups.Rect)) }) }
 --: Showing = { large = shown.Large, solid = Optional(Solid), stop = Function({}, {}) }
+--: FilledWith = { picture = Opened, part = Part, shapes = List(drawings.Shape), is_mirrored = Boolean }
 --: Again = { opened = Optional(Opened), gone = Optional(String), why = Optional(String) }
 --: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
 --: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, lost = Optional(String), replace = Optional(Replace) }
---: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Boolean, List(drawings.Shape), Function({ Optional(New) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(drawings.Shape), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
---: Opener = { first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
+--: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(drawings.Shape), String, Boolean, timers.Timers }, { fillings.Filled }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Boolean, List(drawings.Shape), Function({ Optional(New) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(drawings.Shape), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
+--: Opener = { fill_behind = on_plane.FillBehind, first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: extends(drawings.Tool, way.Tool)
 --: Drawn = { plane = planes.Plane, origin = Function({}, { Number, Number }), shapes = Function({}, { List(drawings.Shape) }), edit = Function({ drawings.Edit, String }, {}), size = Number, say = Function({ String }, {}), ask = drawings.Ask, pick_color = Optional(Function({ Function({ Number }, {}) }, {})), saved = Optional(Json) }
 --: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener, draw = Optional(Function({ Drawn }, { drawings.Drawing })) }
@@ -91,7 +96,7 @@ return function(o)
 				local crop_to = nil --: is(crop_to, Optional(Function({ planes.Area }, {})))
 				--: is(part, pictures.Part); is(showing, Optional(Showing)); is(is_cropping, Boolean)
 				local solid_number, is_closed = 0, false
-				local placed = on_plane.new(around, "picture")
+				local placed = on_plane.new(around, "picture", o.opener.fill_behind)
 				local plane = placed.plane
 				local function is_cropped() return part.width ~= whole.width or part.height ~= whole.height end
 				--: is_function(is_cropped, {}, { Boolean })
@@ -344,12 +349,68 @@ return function(o)
 				local function is_drawing() return drawing ~= nil and drawing.is_drawing() end
 				--: is_function(is_drawing, {}, { Boolean })
 				look_at(part)
+				-- How it fills its window. While it's edited, all of it is seen as it is.
+				local function mode()
+					noted:read("")
+					return (is_cropping or is_drawing()) and "fit" or around.seen("picture", around.thing).picture_mode
+				end
+				--: is_function(mode, {}, { String })
+				local last_mode, is_settled = "fit", false
+				local function settle(now)
+					--: is(now, String)
+					if now == last_mode then return end
+					last_mode = now
+					local rest = now == "cover" and "cover" or now == "center" and "original" or "whole"
+					plane:grows_with(now == "fit" and around.frame or nil)
+					plane:rests(rest)
+					-- The scale is kept that it had when the window was open last.
+					if now == "fit" then
+						plane:fit("all")
+						local seen_now = visible()
+						-- While it's edited, that's only for now.
+						if not is_cropping and not is_drawing() then placed.hug(seen_now.width, seen_now.height) end
+					elseif is_settled or plane.fits and plane.fits ~= rest then plane:fit(rest) end
+				end
+				--: is_function(settle, { String }, {})
+				-- filled: what is seen. coming: what takes its place once it's there.
+				local filled, coming, filled_with = nil, nil, nil --: is(filled, Optional(fillings.Filled)); is(coming, Optional(fillings.Filled)); is(filled_with, Optional(FilledWith))
+				local function empty()
+					local last, next_one = filled, coming
+					if last then last.stop() end
+					if next_one then next_one.stop() end
+					filled, coming, filled_with = nil, nil, nil
+				end
+				local function fill(now)
+					--: is(now, String)
+					local is_mirrored, last = now == "mirrored_tile", filled_with
+					-- The file of the one before is closed, so its animation can't go on. It's seen until the new one is there.
+					if last and last.picture ~= picture and filled then filled.stop() end
+					if not last or last.picture ~= picture or last.part ~= part or last.shapes ~= shapes or last.is_mirrored ~= is_mirrored then
+						filled_with = { picture = picture, part = part, shapes = shapes, is_mirrored = is_mirrored }
+						local new = picture.fill(is_cropped() and part or nil, shapes, now, not is_changed() and nine_patch.is_named(around.thing.name), kept:timers())
+						if coming then coming.stop() end
+						coming = new
+					end
+					local new = coming
+					if new and (new.image() or not filled) then
+						if filled then filled.stop() end
+						filled, coming = new, nil
+					end
+					return filled
+				end
+				--: is_function(fill, { String }, { Optional(fillings.Filled) })
 				told({ about = function()
 						noted:read("")
 						return ("%d × %d"):format(part.width, part.height)
 					end, page = function()
 						noted:read("")
-						local now = visible()
+						local now, how = visible(), mode()
+						settle(how)
+						is_settled = true
+						if how ~= "fit" and how ~= "cover" and how ~= "center" then
+							local of = fill(how)
+							if of then return placed.page(now.width, now.height, behind(), nil, nil, { of = of, mode = how, insets = around.seen("picture", around.thing).insets }) end
+						else empty() end
 						return placed.page(now.width, now.height, behind(), left_out(), drawing and (#shapes > 0 or is_drawing()) and drawing.over(now.width, now.height) or nil)
 					end, size = function(w, h)
 						noted:read("")
@@ -359,6 +420,8 @@ return function(o)
 						token, is_closed = token + 1, true
 						local last = showing
 						if last then last.stop() end
+						empty()
+						placed.close()
 						picture.close()
 						done()
 					end, says = function()
@@ -371,6 +434,7 @@ return function(o)
 					end, choosers = drawing and drawing.choosers or nil, shape = function()
 						noted:read("")
 						local now = visible()
+						if mode() ~= "fit" then return nil end
 						return placed.shape(now.width, now.height)
 					end, given = function()
 						if not is_changed() then return nil end
@@ -395,8 +459,12 @@ return function(o)
 						return showing and showing.large
 					end, pictures = function(name)
 						local colors = around.seen("picture", around.thing).checkers
-						return name == seens.CHECKERS and o.checkers(colors.one, colors.other) or nil
-					end, behind = behind, is_shaped = function()
+						if name == seens.CHECKERS then return o.checkers(colors.one, colors.other) end
+						return placed.pictures(name)
+					end, behind = behind, mode = function()
+						if is_cropping or is_drawing() then return nil end
+						return mode()
+					end, is_shaped = function()
 						noted:read("")
 						-- While cropping, the whole picture has to be visible, including the corners.
 						if is_cropping or is_drawing() then return true end
@@ -408,6 +476,9 @@ return function(o)
 						noted:read("")
 						local all = showing and showing.solid
 						if is_cropping or is_drawing() or not picture.has_alpha or behind() ~= "nothing" then return nil end
+						-- Where a repeated or stretched one is transparent isn't worked out.
+						local how = mode()
+						if how == "stretch" or filling.is_tiled(how) or filling.is_nine(how) then return nil end
 						-- Animated pictures use the union of all frames.
 						if not all then return {} end
 						local x, y, scale = plane.left, plane.top, plane:shows()

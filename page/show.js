@@ -101,7 +101,7 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 		queueMicrotask(update);
 	}
 	const reader = changes.reader(soon);
-	const planes = new Planes(root, prefix, signal, kept, soon, { stepped, share });
+	const planes = new Planes(root, prefix, signal, kept, soon, { stepped, share, pictures });
 
 	const drawings = drawn && new Drawn(root, drawn, settle, signal);
 

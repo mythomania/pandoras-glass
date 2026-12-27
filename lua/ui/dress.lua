@@ -15,6 +15,7 @@ local bars = require("ui.bar")
 local display = require("draw.list")
 local controls = require("ui.control")
 local elements = require("ui.elements")
+local filling = require("ui.filling")
 local lays = require("ui.lays")
 local layouts = require("text.layout")
 local looks = require("ui.looks")
@@ -570,27 +571,26 @@ local function draw_layer(list, layer, base, w, h, em, ink, pictures)
 	end
 	local image = pictures(layer.picture)
 	if not image then error("nobody handed over the picture " .. layer.picture, 0) end
-	if layer.kind == "tiled" then
-		local wide = layer.size and layer.size * em or image.w
-		list:shape(base, { kind = "picture", image = image, x = 0, y = 0, w = wide, h = image.h * wide / image.w, tiled = true })
-	elseif layer.kind == "frame" then
-		local sides = {}
-		--: is(sides, List(Number))
-		for i, side in ipairs(layer.sides) do sides[i] = side * em end
-		list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "picture", image = image, x = 0, y = 0, w = w, h = h, cut = layer.cut, sides = sides,
-			tiled = layer.tiled })
-	else
-		local by = (layer.kind == "whole" and min or max)(w / image.w, h / image.h)
-		local wide, high = image.w * by, image.h * by
-		local x, y = (w - wide) / 2, (h - high) / 2
-		local paint = { kind = "picture", image = image, x = x, y = y, w = wide, h = high }
-		--: is(paint, paints.Paint)
-		if layer.kind == "filling" then return list:shape(base, paint) end
-		-- Beside the picture there is nothing, but its paint goes on.
-		local inside = display.new()
-		inside:shape({ x = x, y = y, w = wide, h = high }, paint)
-		list:group(inside, { cut = base })
+	local mode, own_w, own_h = layer.mode, layer.size and layer.size[1] or image.w, layer.size and layer.size[2] or image.h
+	local scale = layer.wide and layer.wide * em / own_w or layer.scale or 1
+	if filling.is_nine(mode) then
+		local cut, sides = {}, {}
+		--: is(cut, List(Number)); is(sides, List(Number))
+		for i, inset in ipairs(layer.insets or {}) do
+			-- The image can have fewer pixels than the picture.
+			cut[i], sides[i] = floor(inset * (i % 2 == 0 and image.w / own_w or image.h / own_h) + 0.5), inset * scale
+		end
+		for i, side in ipairs(layer.sides or {}) do sides[i] = side * em end
+		return list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "picture", image = image, x = 0, y = 0, w = w, h = h, cut = cut, sides = sides, tiled = mode == "tiled_nine_patch" })
 	end
+	local x, y, wide, high = filling.place(mode, own_w, own_h, w, h, scale)
+	local paint = { kind = "picture", image = image, x = x, y = y, w = wide, h = high, tiled = filling.is_tiled(mode) or nil }
+	--: is(paint, paints.Paint)
+	if mode ~= "fit" and mode ~= "center" then return list:shape(base, paint) end
+	-- Beside the picture there is nothing, but its paint goes on.
+	local inside = display.new()
+	inside:shape({ x = x, y = y, w = wide, h = high }, paint)
+	list:group(inside, { cut = base })
 end
 
 -- What lies in a box so much further in.
@@ -661,7 +661,7 @@ local function draw_plate(list, r, w, h, em, ink, pictures, ring)
 		end
 		-- A frame takes the place of the line, so such a shadow falls below it.
 		local last = behind[#behind]
-		local framed = last ~= nil and last.kind == "frame"
+		local framed = last ~= nil and looks.is_frame(last)
 		for i, layer in ipairs(behind) do
 			if framed and i == #behind then shade() end
 			draw_layer(list, layer, base, w, h, em, ink, pictures)

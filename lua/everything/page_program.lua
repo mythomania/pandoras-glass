@@ -5,6 +5,7 @@
 -- What belongs only to the UI, such as how far somebody has scrolled, is kept for each thing, also after its window was closed.
 local arounds = require("everything.around")
 local arranging = require("everything.arranging")
+local backgrounds = require("everything.backgrounds")
 local bindings = require("ui.bindings")
 local browsers = require("web.browser")
 local carried = require("web.carried")
@@ -87,7 +88,7 @@ local way = require("everything.way")
 --: DownloadOptions = { types = described.Types, file_of = Function({ Thing }, { files.File }), now_ms = Function({}, { Number }) }
 --: Uploads = { add_from = Function({ selections.Given, String, Own }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 --: UploadOptions = { reach = reaching.Reach, doing = doing.Doing, now_ms = Function({}, { Number }) }
---: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}) }
+--: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), background = Function({ String, Function({ Optional(files.File), String }, {}) }, {}) }
 --: ModelOptions = { models = Function({ Function({ model_views.ModelViews }, {}) }, {}), file_of = Function({ Thing }, { files.File }) }
 --: Helping = { name = String, wants = Function({}, { seens.Help }), colors = Function({}, { markings.Colors }), ask = Function({ Function({ text_helping.TextHelping }, { results.Running }) }, { results.Running }) }
 -- begin: of page/web/asking.js. FILES: the type of files that come from outside.
@@ -253,7 +254,7 @@ return function(browser, parts)
 	-- These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {} })
 	-- What isn't there in a page yet, and what this device isn't allowed to do.
-	local without = { quit = true, edit_look = true } --: is(without, Set(String))
+	local without = { quit = true, edit_look = true, behind_picture = true } --: is(without, Set(String))
 	for _, id in ipairs(first.can_change and {} or { "save", "edit", "crop" }) do without[id] = true end
 	for _, id in ipairs(first.can_arrange and {} or { "take", "put", "upload", "save_copy", "save_without_metadata" }) do without[id] = true end
 	local people = {} --: is(people, Map(String, shipped.Person))
@@ -826,6 +827,17 @@ return function(browser, parts)
 		end or nil, opener = parts.opening_pictures({ tiles = found.value, file_of = file_of, edits = first.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
 			reach.find(at, function(there)
 				if there.is == "done" then told(folder_kind.read(there.value.value), "") else told(nil, results.why(there)) end
+			end)
+		end, background = function(path, told)
+			--: is(path, String); is(told, Function({ Optional(files.File), String }, {}))
+			carried.ask(side, backgrounds.PREFIX .. path, "", "reads", nil, folder_kind, function(there)
+				if there.is ~= "done" then return told(nil, results.why(there)) end
+				local around_it = there.value --: is(around_it, folders.Folder)
+				around_it.list(function(listed)
+					if listed.is ~= "done" then return told(nil, results.why(listed)) end
+					local entry = listed.value.items[1]
+					if entry and entry.is == "file" then told(entry.file, "") else told(nil, "The background picture isn't there.") end
+				end)
 			end)
 		end }), checkers = function(one, other)
 			local key = one .. " " .. other

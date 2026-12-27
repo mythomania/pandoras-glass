@@ -15,6 +15,7 @@ local layouts = require("text.layout")
 local lists = require("ui.list")
 local meanings = require("ui.meaning")
 local looks = require("ui.looks")
+local filling_css = require("ui.filling_css")
 local markup = require("ui.markup")
 local memory = require("bind.memory")
 local pages = require("ui.page")
@@ -122,7 +123,7 @@ local function bmp_of(px, w, h, stride)
 	return table.concat(out)
 end
 local function cat() return { address = "cat.bmp", w = CAT.w, h = CAT.h } end
---: is(cat, styles.Pictures)
+--: is(cat, filling_css.Pictures)
 
 -- In the window ----------------------------------------------------------------------------------
 
@@ -1717,14 +1718,14 @@ local PAINTS = {
 	{ name = "a gradient from the middle", says = { behind = { { kind = "radial", x = 0.3, y = 0.6, rx = 0.5, ry = 0.7, stops = STOPS } } } },
 	{ name = "rings", says = { behind = { { kind = "radial", x = 0.5, y = 0.5, rx = 0.6, ry = 1.2, stops = { { at = 0, color = RED }, { at = 0.4, color = BLUE } }, repeats = true } } } },
 	{ name = "a gradient around", says = { behind = { { kind = "conic", x = 0.4, y = 0.5, angle = 30, stops = STOPS } } } },
-	{ name = "a whole picture", says = { behind = { { kind = "whole", picture = "cat" } } } },
-	{ name = "a picture that fills", says = { most_w = 6, behind = { { kind = "filling", picture = "cat" } } } },
-	{ name = "a picture as tiles", says = { behind = { { kind = "tiled", picture = "cat" } } } },
-	{ name = "a picture as large tiles", says = { behind = { { kind = "tiled", picture = "cat", size = 4 } }, round = 1 } },
-	{ name = "two over a color", says = { fill = BLUE, behind = { { kind = "tiled", picture = "cat" }, FAINT } } },
-	{ name = "a frame", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } } } },
-	{ name = "a frame with repeated sides", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 }, tiled = true } } } },
-	{ name = "a frame over a shadow inside", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } },
+	{ name = "a whole picture", says = { behind = { { kind = "picture", picture = "cat", mode = "fit" } } } },
+	{ name = "a picture that fills", says = { most_w = 6, behind = { { kind = "picture", picture = "cat", mode = "cover" } } } },
+	{ name = "a picture as tiles", says = { behind = { { kind = "picture", picture = "cat", mode = "tile" } } } },
+	{ name = "a picture as large tiles", says = { behind = { { kind = "picture", picture = "cat", mode = "tile", wide = 4 } }, round = 1 } },
+	{ name = "two over a color", says = { fill = BLUE, behind = { { kind = "picture", picture = "cat", mode = "tile" }, FAINT } } },
+	{ name = "a frame", says = { behind = { { kind = "picture", picture = "cat", mode = "nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } } } },
+	{ name = "a frame with repeated sides", says = { behind = { { kind = "picture", picture = "cat", mode = "tiled_nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } } } },
+	{ name = "a frame over a shadow inside", says = { behind = { { kind = "picture", picture = "cat", mode = "nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } },
 		shadows = { { x = 0, y = 0.5, blur = 1, color = SHADE_OF, inside = true } } } },
 	{ name = "something in front", says = { front = { FAINT } } },
 	{ name = "something in front within a line", says = { front = { DIAGONAL }, line = RED, round = 0.5 } },
@@ -1742,8 +1743,8 @@ local PAINTS = {
 -- For all kinds; what one of them can't have is left out.
 local SEVERAL = {
 	{ name = "a shadow", says = { round = 0.5, shadows = { { x = 0.125, y = 0.125, blur = 0.5, color = SHADE_OF } } } },
-	{ name = "things behind", says = { behind = { { kind = "tiled", picture = "cat" }, FAINT }, round = 0.5, shadows = { { x = 0.125, y = 0.125, blur = 0.5, color = SHADE_OF } } } },
-	{ name = "a frame", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.25, 0.25, 0.25, 0.25 } } } } },
+	{ name = "things behind", says = { behind = { { kind = "picture", picture = "cat", mode = "tile" }, FAINT }, round = 0.5, shadows = { { x = 0.125, y = 0.125, blur = 0.5, color = SHADE_OF } } } },
+	{ name = "a frame", says = { behind = { { kind = "picture", picture = "cat", mode = "nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.25, 0.25, 0.25, 0.25 } } } } },
 	{ name = "something in front", says = { front = { FAINT }, line = RED } },
 	{ name = "a ring", says = { ring = RED, round = 0.5 } },
 	{ name = "a ring below something in front", says = { ring = RED, front = { DIAGONAL } } },
@@ -1840,7 +1841,7 @@ local function top_cases()
 						local sheet = unwritten(plain())
 						sheet.page = say(sheet.page or {}, page, { behind = { DIAGONAL } })
 						-- With room around what is in it, or nothing of it would be seen.
-						sheet.top = say(say({ across = 3, down = 2 }, fill, { fill = color(0xe0e0e0) }), behind, { behind = { { kind = "whole", picture = "cat" } } })
+						sheet.top = say(say({ across = 3, down = 2 }, fill, { fill = color(0xe0e0e0) }), behind, { behind = { { kind = "picture", picture = "cat", mode = "fit" } } })
 						return sample(sheet, kept)
 					end }
 			end

@@ -1,12 +1,16 @@
 // Opens pictures for lua/everything/ways/picture.lua in a page: the computer sends what is seen of one, in steps and tiles, and changes it (lua/everything/picture_edits.lua).
 // lua/everything/opening_pictures.lua is the one for windows.
 //
-//   opening_pictures({ tiles, file_of, edits, folder_at }) -> an Opener. tiles: lua/picture/tiles.lua's. file_of(part) -> the File that a Thing is
+//   opening_pictures({ tiles, file_of, edits, folder_at, background }) -> an Opener. tiles: lua/picture/tiles.lua's. file_of(part) -> the File that a Thing is
 //     edits: a promise of the PictureEdits, or undefined if this device can't change anything. folder_at(at, told): told(the Folder at that address), or told(undefined, why)
+//     background(path, told): told(the File that look.json puts behind pictures), or told(undefined, why)
 import * as thing from "./thing.js";
 import * as text_files from "./text_files.js";
 import { BEGINS } from "./way.js";
 import * as turned from "../picture/turned.js";
+import * as nine_patch from "../picture/nine_patch.js";
+import { bytes_of } from "../web/bytes.js";
+import { filled } from "../web/filled.js";
 import { part_of, pictures } from "../web/pictures.js";
 /** @typedef {ReturnType<ReturnType<typeof import("./picture_edits_carried.js").PictureEdits>["read"]>} PictureEdits */
 /** @typedef {ReturnType<ReturnType<typeof import("../folders/folder_carried.js").Folder>["read"]>} Folder */
@@ -36,10 +40,10 @@ function is_shaped(image) {
 }
 
 /**
- * @param {{ tiles: Tiles, file_of: (part: Thing) => File, edits: Promise<PictureEdits> | undefined, folder_at: (at: string, told: (folder: Folder | undefined, why: string) => void) => void }} o
+ * @param {{ tiles: Tiles, file_of: (part: Thing) => File, edits: Promise<PictureEdits> | undefined, folder_at: (at: string, told: (folder: Folder | undefined, why: string) => void) => void, background: (path: string, told: (file: File | undefined, why: string) => void) => void }} o
  * @returns {Opener}
  */
-export default function opening_pictures({ tiles, file_of, edits, folder_at }) {
+export default function opening_pictures({ tiles, file_of, edits, folder_at, background }) {
 	const all = pictures(tiles);
 	/** @param {{ is: string, why?: string }} result */
 	const why_of = (result) => result.why ?? "It was stopped.";
@@ -94,6 +98,26 @@ export default function opening_pictures({ tiles, file_of, edits, folder_at }) {
 					}));
 					return { large: area ? part_of(large, area) : large, solid: undefined, stop() {} };
 				},
+				fill(area, shapes, mode, is_named_nine) {
+					const is_mirrored = mode === "mirrored_tile";
+					// Who opened it closes it.
+					if (!shapes.length || !edits) return filled((told) => (told({ ...large, close() {} }, undefined), () => {}), { part: area, is_mirrored, is_named_nine });
+					// What is drawn on it is drawn by the computer, as for a copy.
+					return filled((told) => {
+						let is_over = false;
+						const failed = (/** @type {string} */ why) => is_over ? undefined : told(undefined, why);
+						edits.then((own) => own.make({ file: file_of(part), part: area ?? { x: 0, y: 0, width, height }, is_bare: false, is_png: true, shapes }, (made) => {
+							if (made.is !== "done") return failed(why_of(made));
+							own.read(made.value.id, (read) => {
+								if (read.is !== "done") return failed(why_of(read));
+								if (is_over) return;
+								const address = URL.createObjectURL(new Blob([bytes_of(read.value)])), w = area?.width ?? width, h = area?.height ?? height;
+								told({ width: w, height: h, count: 1, has_alpha, picture: { address, w, h }, stepped: undefined, close: () => URL.revokeObjectURL(address) }, undefined);
+							});
+						}));
+						return () => { is_over = true; };
+					}, { part: undefined, is_mirrored, is_named_nine });
+				},
 				again({ reach, types, thing: whole }, is_anew, hear) {
 					reach.find(whole.at, (found) => {
 						if (found.is !== "done") return hear({ gone: "why" in found ? found.why : "" });
@@ -122,6 +146,19 @@ export default function opening_pictures({ tiles, file_of, edits, folder_at }) {
 	return {
 		first: (around, told) => open(around, around.part, (opened) => told(opened)),
 		of_content: (_, told) => told(undefined),
+		fill_behind({ file: path, mode }) {
+			return filled((told) => {
+				let stop = () => {}, is_over = false;
+				background(path, (file, why) => {
+					if (is_over) return;
+					if (file) stop = all.open(file, told); else told(undefined, why);
+				});
+				return () => {
+					is_over = true;
+					stop();
+				};
+			}, { part: undefined, is_mirrored: mode === "mirrored_tile", is_named_nine: nine_patch.is_named(path) });
+		},
 		small(begins, _, _side, told, { part }) {
 			// The computer would open each text to find out that it's no picture.
 			if (text_files.is_text(text_files.whole_letters(begins, BEGINS)) && !begins.includes("<svg")) return told(undefined);

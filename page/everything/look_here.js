@@ -191,8 +191,11 @@ export function look_here({ look, computer, share, changed }) {
 /** @param {[string, Json | undefined][]} fields @returns {{ is: "object", fields: Map<string, Json> }} */
 const object = (fields) => ({ is: "object", fields: new Map(fields.flatMap(([name, one]) => one === undefined ? [] : [[name, one]])) });
 
+/** @param {number[]} items @returns {Json} */
+const list = (items) => ({ is: "list", items });
+
 /** As in look.json. @param {Partial} one */
-function partial_json({ colors, opacity, contrast, sizes, help, editor, behind, blur, through, sort, filter, layout }) {
+function partial_json({ colors, opacity, contrast, sizes, help, editor, behind, background, picture_mode, insets, blur, through, sort, filter, layout }) {
 	/** @param {Map<string, Json> | undefined} all */
 	const some = (all) => all && all.size > 0 ? object([...all]) : undefined;
 	/** What is empty says something here: no filter, where the type has one. @param {Map<string, Json> | undefined} all */
@@ -200,6 +203,7 @@ function partial_json({ colors, opacity, contrast, sizes, help, editor, behind, 
 	return object([
 		["colors", some(new Map([...colors].map(([name, color]) => [name, looks.hex(color % 2 ** 24 + 0xff000000)])))],
 		["opacity", some(opacity)], ["contrast", some(contrast)], ...sizes, ["help", some(help)], ["editor", some(editor)],
-		["behind", behind], ["blur", blur], ["through", through], ["sort", words(sort)], ["filter", words(filter)], ["layout", words(layout)],
+		["picture", some(new Map([...(picture_mode ? [/** @type {[string, Json]} */ (["mode", picture_mode])] : []), ...(insets ? [/** @type {[string, Json]} */ (["insets", list(insets)])] : [])]))],
+		["behind", background ? object([["file", background.file], ["mode", background.mode], ["scale", background.scale], ["insets", background.insets && list(background.insets)]]) : behind], ["blur", blur], ["through", through], ["sort", words(sort)], ["filter", words(filter)], ["layout", words(layout)],
 	]);
 }

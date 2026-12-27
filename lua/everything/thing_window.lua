@@ -26,6 +26,7 @@ local edits = require("text.edit")
 local arranging = require("everything.arranging")
 local elements = require("ui.elements")
 local fields = require("ui.field")
+local filling = require("ui.filling")
 local following = require("everything.following")
 local handed = require("everything.handed")
 local invoking = require("actions.invoking")
@@ -437,6 +438,11 @@ function M.open(program, first, saved, told, as, spot)
 		local now_view, by = view, view_way
 		if not now_view or not by then return end
 		local look, key, id = program.look, look_key(mine.at), by.id
+		local function plain_label(name)
+			--: is(name, String)
+			return ((people[name] and people[name].label or name):gsub("…$", ""))
+		end
+		--: is_function(plain_label, { String }, { String })
 		local function offer(name, change)
 			--: is(name, String); is(change, Function({}, { Optional(everything_looks.Step), String }))
 			add(name, function(context)
@@ -471,6 +477,47 @@ function M.open(program, first, saved, told, as, spot)
 			for _, one in ipairs({ "nothing", "color", "checkerboard" }) do
 				if one ~= now_behind then offer("behind_" .. one, function() return look.change(key, function(partial) partial.behind = one end) end) end
 			end
+		end
+		if now_behind then add("behind_picture", function(context)
+			local before = seen_now().background
+			ask_line(people.behind_picture and people.behind_picture.asks or "", before and before.file or "", function(text)
+				local file = text:match("^%s*(.-)%s*$") or ""
+				if not texts.starts(file, "/") and not texts.starts(file, "~/") then return say("Enter a path that begins with / or ~/") end
+				local now_so = before or { file = file, mode = "cover", scale = 1, insets = nil } --: is(now_so, seens.Background)
+				local step, why = look.change(key, function(partial)
+					partial.behind, partial.background = "picture", { file = file, mode = now_so.mode, scale = now_so.scale, insets = now_so.insets }
+				end)
+				did(step and look_change("“" .. plain_label("behind_picture") .. "”", step) or nil, why)
+			end)
+			context.finish()
+		end) end
+		local now_mode = now_view.mode and now_view.mode()
+		if now_mode then
+			local next_mode = filling.MODES[1] or now_mode
+			for i, one in ipairs(filling.MODES) do
+				if one == now_mode then next_mode = filling.MODES[i + 1] or next_mode
+				else offer("mode_" .. one, function() return look.change(key, function(partial) partial.picture_mode = one end) end) end
+			end
+			add("next_mode", function(context)
+				local step, why = look.change(key, function(partial) partial.picture_mode = next_mode end)
+				local label = plain_label("mode_" .. next_mode)
+				did(step and look_change("“" .. label .. "”", step) or nil, why)
+				context.finish()
+			end)
+			if filling.is_nine(now_mode) then add("nine_patch_edges", function(context)
+				ask_line(people.nine_patch_edges and people.nine_patch_edges.asks or "", table.concat(seen_now().insets or {}, " "), function(text)
+					local all = {} --: is(all, List(Number))
+					local given = attempt(function() return json.read_any("[" .. (text:match("^%s*(.-)%s*$") or ""):gsub("[%s,]+", ",") .. "]") end) --: is(given, Optional(Json))
+					local items = type(given) == "table" and given.is == "list" and given.items or nil
+					for _, size in ipairs(items or {}) do if type(size) == "number" and size >= 0 and size <= 65535 then all[#all + 1] = size end end
+					if not items or #all ~= #items or #all ~= 0 and #all ~= 1 and #all ~= 4 then return say("Enter one number, or four: top, right, bottom, left") end
+					local one = all[1]
+					if #all == 1 and one then all = { one, one, one, one } end
+					local step, why = look.change(key, function(partial) partial.insets = #all == 4 and all or nil end)
+					did(step and look_change("“" .. plain_label("nine_patch_edges") .. "”", step) or nil, why)
+				end)
+				context.finish()
+			end) end
 		end
 		if look.has_own(key) then
 			offer("look_for_type", function() return look.for_type(id, key) end)

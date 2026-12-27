@@ -83,3 +83,14 @@ Taken by the app's agent, not settled by the user.
 - **When a part can't be moved,** such as a file that can't be read. Taken: nothing of that item is moved. Other items that were cut with it are.
 - **Undo** copies everything back. It shows no progress and can't be stopped yet.
 
+
+## Fitting, tiling and nine-patches
+Taken by the app's agent, not settled by the user.
+
+- **Names of the modes.** Taken: `fit`, `cover`, `stretch`, `center`, `tile`, `mirrored_tile`, `nine_patch`, `tiled_nine_patch`. `fill` is avoided, as it means `cover` in desktop settings and `stretch` in CSS.
+- **What a mode is set for.** Taken: S and the menu change it for this picture and remember it; "Apply this appearance to all windows of this type" makes it the one for all pictures.
+- **The key S** goes through all eight modes in turn. Open: whether only the common ones, such as fit, cover and tile.
+- **Where tiles begin.** Taken: at the top left, as in CSS, not in the middle of the window.
+- **A picture opened as `.9.png`** is shown as it is, with its marks. Taken: only the nine-patch modes, tiles and `stretch` leave the marks out.
+- **A background without a mode.** Taken: `cover`, as desktops do.
+- **A picture behind windows of other kinds,** such as folders and texts. Taken: only behind transparent pictures so far, as with the checkerboard.

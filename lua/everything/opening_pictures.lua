@@ -1,7 +1,8 @@
 -- Opens pictures for everything.ways.picture by decoding the file. Web pages have their own implementation, which loads tiles.
 --
---   opening_pictures({ open, read, png, reading, cropping }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write. reading: picture.metadata.reading's
+--   opening_pictures({ open, read, png, reading, cropping, memory, home }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write. reading: picture.metadata.reading's
 --     cropping: picture.crop_file's. pixels(shapes, area): drawings.drawn's, with everything else given
+local changes = require("things.changes")
 local drawings = require("drawings.drawing")
 local memories = require("bind.memory")
 local crop_files = require("picture.crop_file")
@@ -10,24 +11,31 @@ local turned = require("picture.turned")
 local in_png = require("picture.metadata.in_png")
 local larges = require("picture.large")
 local pictures = require("picture.picture")
+local on_plane = require("everything.on_plane")
 local png_file = require("draw.png_file")
 local raster = require("draw.raster")
 local planes = require("ui.plane")
+local filled = require("picture.filled")
+local nine_patch = require("picture.nine_patch")
 local readings = require("picture.metadata.reading")
 local recognizing = require("media.recognizing")
 local removing = require("picture.metadata.removing")
 local results = require("results")
+local seens = require("everything.seen")
 local shown = require("ui.shown")
 local solids = require("picture.solid")
 local sources = require("film.source")
 local views = require("everything.ways.picture")
 local way = require("everything.way")
 
---: Options = { open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading, cropping = crop_files.Cropping, pixels = Function({ List(drawings.Shape), pictures.Part }, { memories.UInt32s }) }
+--: Shared = { changes = changes.Changes, users = Number, own = Optional(filled.Filled), why = Optional(String), stop = Function({}, {}) }
+--: Options = { memory = memories.Memory, home = String, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading, cropping = crop_files.Cropping, pixels = Function({ List(drawings.Shape), pictures.Part }, { memories.UInt32s }) }
 --: extends(turned.Step, planes.Step)
 --: extends(pictures.Image, raster.Image)
 --: extends(larges.Large, shown.Large)
+--: extends(pictures.Picture, filled.Source)
 --: extends(croppeds.Cropped, larges.Source)
+--: extends(crop_files.Over, filled.Over)
 
 -- An animation (PNG, third edition, 5.6) would lose all images but the first.
 local function is_still_png(bytes)
@@ -111,7 +119,9 @@ return function(o)
 			local x, y = o.cropping.grid(picture, jpeg)
 			grid = { x = x, y = y }
 		end
-		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, content = bytes, is_png = is_png, grid = grid, can_save = function() return is_png or is_jpeg end, show = show, again = again, crop = function(part, is_png_wanted, shapes, give)
+		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, content = bytes, is_png = is_png, grid = grid, can_save = function() return is_png or is_jpeg end, show = show, fill = function(part, shapes, mode, is_named_nine, timers)
+			return filled.new(picture, { memory = o.memory, part = part, over = over_of(shapes), mode = mode, is_named_nine = is_named_nine, timers = timers })
+		end, again = again, crop = function(part, is_png_wanted, shapes, give)
 			o.cropping.crop({ picture = picture, bytes = bytes, jpeg = jpeg, part = part, is_png = is_png_wanted, is_bare = false, over = over_of(shapes) }, function(made) give(made and { content = made.bytes, is_png = made.is_png, lost = made.lost }) end)
 		end, without = function(part, shapes, give) without(bytes, part, over_of(shapes), function(new, is_new_png, said) give(new, is_new_png, said) end) end, close = function() picture:close() end }
 		--: is(new, views.Opened)
@@ -145,6 +155,59 @@ return function(o)
 			o.read({ bytes = content.value }, { fit = { width = side, height = side } }, function(image) told(image and { picture = image, is_shaped = is_shaped(image) } or nil) end)
 		end)
 	end
-	local opener = { first = first, of_content = of_content, small = small } --: is(opener, views.Opener)
+	-- One for all windows, as it can be large, and without its animation.
+	local behind = {} --: is(behind, Map(String, Shared))
+	local function share_behind(key, background)
+		--: is(key, String); is(background, seens.Background)
+		local file = background.file
+		local path, is_over = file:sub(1, 2) == "~/" and o.home .. file:sub(2) or file, false --: is(is_over, Boolean)
+		local new = { changes = changes.new(), users = 0, own = nil, why = nil, stop = function() end } --: is(new, Shared)
+		local opening = o.open({ path = path }, function(picture)
+			if picture and is_over then return picture:close() end
+			if picture then
+				new.own = filled.new(picture, { memory = o.memory, part = nil, over = nil, mode = background.mode, is_named_nine = nine_patch.is_named(file), timers = nil })
+				new.stop = function()
+					local own = new.own
+					if own then own.stop() end
+					picture:close()
+				end
+			else new.why = "Can't read the picture." end
+			new.changes:wrote("")
+		end)
+		new.stop = function()
+			is_over = true
+			opening:cancel()
+		end
+		behind[key] = new
+		return new
+	end
+	--: is_function(share_behind, { String, seens.Background }, { Shared })
+	local function fill_behind(background)
+		--: is(background, seens.Background)
+		local key = (background.mode == "mirrored_tile" and "mirrored " or "") .. background.file
+		local shared, is_stopped = behind[key] or share_behind(key, background), false --: is(is_stopped, Boolean)
+		shared.users = shared.users + 1
+		local new = { changes = shared.changes, width = 1, height = 1, insets = nil, why = nil, image = function() return nil end, stop = function()
+			if is_stopped then return end
+			is_stopped, shared.users = true, shared.users - 1
+			if shared.users > 0 then return end
+			behind[key] = nil
+			shared.stop()
+		end } --: is(new, filled.Filled)
+		new.image = function()
+			shared.changes:read("")
+			local own = shared.own
+			if not own then
+				new.why = shared.why
+				return nil
+			end
+			local image = own.image()
+			new.width, new.height, new.insets, new.why = own.width, own.height, own.insets, own.why
+			return image
+		end
+		return new
+	end
+	--: is(fill_behind, on_plane.FillBehind)
+	local opener = { first = first, of_content = of_content, small = small, fill_behind = fill_behind } --: is(opener, views.Opener)
 	return opener
 end

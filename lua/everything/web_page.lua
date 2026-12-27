@@ -5,6 +5,8 @@
 --     begin(gives, device, is_private) -> the Beginning of a device, or nil and why there is none. gives, is_private: what web.devices stores for the device. The device can reach everything from there
 --     Beginning: { folder, name, notebooks, shows, can_change, files, removed }. notebooks(): those in it, as everything.shared_notebooks' Shared. can_change: nil: the device can only read. files, removed: as everything.shared_folder has them. name: the folder's display name. shows: the address below the folder of what is shown first; nil: the folder itself
 --     search(root, notebooks): an everything.search for what is in everything.looking's Root. tiles: picture.tiles'. colors: everything.text_colors'. helping: everything.text_helping's. script: page/everything/start.js with all its imports (page/build). look() -> the user's look.json, or nil
+--     background(path) -> a folder.Folder with only the picture there, which only reads. It's asked for the pictures that look.json puts behind others; the device isn't told their paths, but names that are made up here
+local backgrounds = require("everything.backgrounds")
 local carried = require("web.carried")
 local devices_of = require("web.devices")
 local files_of = require("web.files")
@@ -12,6 +14,7 @@ local folder_carried = require("folders.folder_carried")
 local folders = require("folders.folder")
 local json = require("web.json")
 local looking = require("everything.looking")
+local nine_patch = require("picture.nine_patch")
 local pages = require("ui.page")
 local reaching = require("web.reaching")
 local search_carried = require("everything.search_carried")
@@ -35,23 +38,49 @@ local M = {}
 
 --: Notebooks = Function({}, { List(shared_notebooks.Shared) })
 --: Beginning = { folder = folders.Folder, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews) }
---: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, helping = text_helping.TextHelping, script = String, look = Function({}, { Optional(String) }) }
+--: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, helping = text_helping.TextHelping, script = String, look = Function({}, { Optional(String) }), background = Function({ String }, { folders.Folder }) }
 
 local AT, REMOVED = "shared", "removed"
 
+-- Gives the files of all pictures that are behind others the names that name_of has for their paths.
+local function rename_backgrounds(value, name_of)
+	--: is(value, json.Json); is(name_of, Function({ String }, { String }))
+	if type(value) ~= "table" or value.is ~= "object" then return end
+	for key, one in pairs(value.fields) do
+		if key == "behind" and type(one) == "table" and one.is == "object" then
+			local file = one.fields.file
+			if type(file) == "string" then one.fields.file = name_of(file) end
+		else rename_backgrounds(one, name_of) end
+	end
+end
+--: is_function(rename_backgrounds, { json.Json, Function({ String }, { String }) }, {})
+
 -- Removes the settings for single things, because these contain paths, also of things that the device can't access.
-local function look_for_page(text)
-	--: is(text, String)
+local function look_for_page(text, name_of)
+	--: is(text, String); is(name_of, Function({ String }, { String }))
 	local value = json.read(text)
 	if type(value) ~= "table" or value.is ~= "object" then return nil end
 	value.fields.things = nil
+	rename_backgrounds(value, name_of)
 	return json.write(value)
 end
---: is_function(look_for_page, { String }, { Optional(String) })
+--: is_function(look_for_page, { String, Function({ String }, { String }) }, { Optional(String) })
 
 function M.serve(o)
 	--: is(o, Options)
 	local files = files_of.new({ ["base.css"] = pages.BASE, ["everything.js"] = o.script })
+	local names, count = {}, 0 --: is(names, Map(String, String))
+	local function name_of(path)
+		--: is(path, String)
+		local name = names[path]
+		if not name then
+			count = count + 1
+			name = ("%d%s"):format(count, nine_patch.is_named(path) and ".9.png" or "")
+			names[path] = name
+		end
+		return name
+	end
+	--: is_function(name_of, { String }, { String })
 	local handing, why = nil, nil
 	--: is(handing, Optional(servers.Handing)); is(why, Optional(String))
 	local function begin(device)
@@ -65,7 +94,7 @@ function M.serve(o)
 		--: is(device, String)
 		local one, trouble = begin(device)
 		local text = o.look()
-		local look, at = text and look_for_page(text), AT
+		local look, at = text and look_for_page(text, name_of), AT
 		if one and one.shows then at = AT .. one.shows end
 		local scripts = {} --: is(scripts, List(String))
 		if one then scripts[1] = files:address("everything.js") end
@@ -89,6 +118,14 @@ function M.serve(o)
 		local begins = { search = function(side) return search_carried.Search(side).write(search, "search") end, [AT] = function(side) return folder_carried.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_carried.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_carried.TextColors(side).write(o.colors, "colors") end, helping = function(side) return text_helping_carried.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.Beginnings)
 		local own_files, removed, edits = one.files, one.removed, one.edits
 		if edits then begins.edits = function(side) return picture_edits_carried.PictureEdits(side).write(edits, "edits") end end
+		local text = o.look()
+		if text then attempt(function()
+			look_for_page(text, function(path)
+				local name = backgrounds.PREFIX .. name_of(path)
+				begins[name] = function(side) return folder_carried.Folder(side).write(o.background(path), name) end
+				return name
+			end)
+		end) end
 		local models = one.models
 		if models then begins.models = function(side) return model_views_carried.ModelViews(side).write(models, "models") end end
 		if own_files and removed then

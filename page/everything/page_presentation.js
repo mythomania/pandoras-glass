@@ -540,7 +540,7 @@ export function presentation(shared) {
 				root.classList.toggle("clear", !is_paper || seen.window === 0);
 				return put_on(page);
 			},
-			pictures: (name) => drawn.get(name) ?? view.large?.(name)?.picture ?? view.pictures?.(name),
+			pictures: (name) => drawn.get(name) ?? view.pictures?.(name) ?? view.large?.(name)?.picture,
 			stepped: (name) => view.large?.(name)?.stepped,
 			drawn: (name) => view.documents?.(name),
 			noted() {

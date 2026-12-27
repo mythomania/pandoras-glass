@@ -27,12 +27,14 @@
 --     "smooth": how many times as large it is drawn in each direction, so that edges are smooth: 1 (not at all), 2 (usual) or 3
 --   "crop": { "outside": how much what is left out is covered with the color "mask", 0 to 1; "outline": the width of the line around what is kept, relative to a normal one }
 --   "editor": { "line_numbers", "wrap", "changed_lines", "indent_guides", "whitespace", "same_word", "position", "position_always" }: true or false. One that isn't set depends on the text (everything.open_text)
---   "behind": "nothing", "color" or "checkerboard"
+--   "behind": what is behind a transparent picture: "nothing", "color", "checkerboard", or another picture: { "file": its path, "mode": how it fills the window (ui.filling), usually "cover", "scale": 1 for its own size, "insets": as below }
+--   "picture": { "mode": how a picture fills its window (ui.filling), usually "fit"; "insets": how many of its pixels belong to the edges of a nine-patch: [top, right, bottom, left], or one number for all }
 --   "font", "code_font": { "family": a name or a path, "fallback": [the same, …], "size": 0.5 to 4, "weight": 1 to 1000, "features": { "ss01": 1 }, "axes": { "opsz": 20 } }. docs/fonts.md
 -- What doesn't belong to a thing, such as search and menus, has the type "interface".
 local changes = require("things.changes")
 local choices = require("text.font_choice")
 local effects = require("backdrop.effects")
+local filling = require("ui.filling")
 local json = require("web.json")
 local kinds = require("backdrop.kind")
 local looks = require("ui.looks")
@@ -49,8 +51,9 @@ local MODEL_LIMITS = { memory_mb = { 16, 16384 }, read_seconds = { 1, 3600 }, ge
 
 --: local Json = json.Json
 -- model: file_camera is 1 or 0 here.
+-- behind: also "picture", which `background` describes
 -- backdrop: by surface; "": for all that aren't there
---: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number), model = Map(String, Number) }
+--: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), background = Optional(seens.Background), picture_mode = Optional(String), insets = Optional(List(Number)), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number), model = Map(String, Number) }
 --: Layers = { views = Map(String, String), schemas = schema_settings.Settings, graphics_card = Optional(String), color_notation = Optional(String), preview_drops_mb = Optional(Number), jpeg_quality = Optional(Number), model_limits = Optional(Map(String, Number)), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
 --: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), can_blur = Function({}, { Boolean }), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
@@ -63,6 +66,7 @@ local SURE = { plain = true, blurred = true } --: is(SURE, Set(String))
 local SIZES = { letters = { 0.5, 4 }, round = { 0, 4 }, space = { 0, 4 }, outline = { 0, 4 } } --: is(SIZES, Map(String, List(Number)))
 local HELP = { problems = true, completion = true, explanations = true } --: is(HELP, Set(String))
 local EDITOR = { line_numbers = true, wrap = true, changed_lines = true, indent_guides = true, whitespace = true, same_word = true, position = true, position_always = true } --: is(EDITOR, Set(String))
+local MOST_INSET = 65535
 local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHIND, Set(String))
 
 -- What can stand beside a window (everything.shipped has where), except for what is said and typed there.
@@ -74,7 +78,7 @@ local CROP = { outside = { 0, 1 }, outline = { 0, 4 } } --: is(CROP, Map(String,
 
 M.TOGETHER, M.SIZES = TOGETHER, SIZES
 
-local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, backdrop = {}, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {}, font = nil, code_font = nil, editor = {}, controls = {}, crop = {}, model = {} } end
+local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, backdrop = {}, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {}, font = nil, code_font = nil, editor = {}, controls = {}, crop = {}, model = {}, picture_mode = nil, insets = nil, background = nil } end
 --: is_function(none, {}, { Partial })
 M.none = none
 
@@ -220,12 +224,49 @@ local function read_partial(value, where, faults)
 			if size then out.crop[key] = number(one, key .. " of crop", size[1] or 0, size[2] or 0) else wrong(("%s: unknown name in crop: “%s”"):format(where, key)) end
 		end
 	end
+	local function insets(of, one)
+		--: is(of, String); is(one, Optional(Json))
+		if one == nil then return nil end
+		if type(one) == "number" then
+			local all = number(one, "insets of " .. of, 0, MOST_INSET)
+			return all and { all, all, all, all } or nil
+		end
+		local out_ = {} --: is(out_, List(Number))
+		local items = type(one) == "table" and one.is == "list" and one.items or nil
+		for _, side in ipairs(items or {}) do out_[#out_ + 1] = number(side, "insets of " .. of, 0, MOST_INSET) end
+		if #out_ == 4 then return out_ end
+		wrong(where .. ": insets of " .. of .. " must be a number, or four: top, right, bottom and left")
+		return nil
+	end
+	--: is_function(insets, { String, Optional(Json) }, { Optional(List(Number)) })
+	local function mode(of, one)
+		--: is(of, String); is(one, Optional(Json))
+		if type(one) == "string" and filling.is_mode(one) then return one end
+		if one ~= nil then wrong(where .. ": mode of " .. of .. " must be one of " .. table.concat(filling.MODES, ", ")) end
+		return nil
+	end
+	--: is_function(mode, { String, Optional(Json) }, { Optional(String) })
+	local picture = fields.picture
+	if picture ~= nil then
+		local own = fields_of(picture, where .. ": picture", faults)
+		out.picture_mode, out.insets = mode("picture", own.mode), insets("picture", own.insets)
+		for key in pairs(own) do if key ~= "mode" and key ~= "insets" then wrong(("%s: unknown name in picture: “%s”"):format(where, key)) end end
+	end
 	local behind = fields.behind
-	if type(behind) == "string" and BEHIND[behind] then out.behind = behind elseif behind ~= nil then wrong(where .. ": behind must be \"nothing\", \"color\" or \"checkerboard\"") end
+	if type(behind) == "string" and BEHIND[behind] then out.behind = behind
+	elseif type(behind) == "table" and behind.is == "object" then
+		local own = behind.fields
+		local file = own.file
+		if type(file) == "string" and file ~= "" then
+			local background = { file = file, mode = mode("behind", own.mode) or "cover", scale = own.scale ~= nil and number(own.scale, "scale of behind", 1 / 64, 32) or 1, insets = insets("behind", own.insets) } --: is(background, seens.Background)
+			out.behind, out.background = "picture", background
+		else wrong(where .. ": behind needs the file of a picture") end
+		for key in pairs(own) do if key ~= "file" and key ~= "mode" and key ~= "scale" and key ~= "insets" then wrong(("%s: unknown name in behind: “%s”"):format(where, key)) end end
+	elseif behind ~= nil then wrong(where .. ": behind must be \"nothing\", \"color\", \"checkerboard\", or an object with the file of a picture") end
 	for name, one in pairs(fields) do
 		local size = SIZES[name]
 		if size then out.sizes[name] = number(one, name, size[1] or 0, size[2] or 0)
-		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "backdrop" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "layout" and name ~= "help" and name ~= "font" and name ~= "code_font" and name ~= "editor" and name ~= "controls" and name ~= "crop" and name ~= "model" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
+		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "backdrop" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "layout" and name ~= "help" and name ~= "font" and name ~= "code_font" and name ~= "editor" and name ~= "controls" and name ~= "crop" and name ~= "model" and name ~= "picture" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
 	end
 	return out
 end
@@ -311,7 +352,8 @@ local function lay(under, over)
 	for name, one in pairs(over.controls) do under.controls[name] = one end
 	for name, one in pairs(over.crop) do under.crop[name] = one end
 	for name, one in pairs(over.model) do under.model[name] = one end
-	under.behind = over.behind or under.behind
+	if over.behind then under.behind, under.background = over.behind, over.background end
+	under.picture_mode, under.insets = over.picture_mode or under.picture_mode, over.insets or under.insets
 	-- Afterwards `backdrop` has what `blur` says as well.
 	local whole = over.backdrop[""] --: is(whole, Optional(List(kinds.Effect)))
 	if not whole and over.blur ~= nil then whole = over.blur and effects.usual() or {} end
@@ -359,7 +401,7 @@ function M.new(first)
 			lay(all, layers.things[key or ""])
 		end
 		if least and (all.opacity.window or 1) < least then all.opacity.window = least end
-		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", backdrop = all.backdrop, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font, editor = all.editor, controls = all.controls, crop = all.crop, model = all.model }, is_blurred)
+		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", background = all.background, picture_mode = all.picture_mode or "fit", insets = all.insets, backdrop = all.backdrop, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font, editor = all.editor, controls = all.controls, crop = all.crop, model = all.model }, is_blurred)
 		known[at] = new
 		return new
 	end
