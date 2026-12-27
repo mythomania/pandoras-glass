@@ -24,8 +24,9 @@ return function(o)
 			--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 			if not is_asked and o.view_of("character_card") ~= "card" then return told(nil) end
 			around.begins(function(begins)
-				if begins.is ~= "done" or not recognized.is(begins.value, "png") and not recognized.is(begins.value, "character_card") then
-					if is_asked and begins.is == "done" then around.refuse("Can't show “" .. around.thing.name .. "” as a card: no character card.") end
+				if begins.is ~= "done" then return told(nil) end
+				if not recognized.is(begins.value, "png") and not recognized.is(begins.value, "character_card") then
+					if is_asked then around.refuse("Can't show “" .. around.thing.name .. "” as a card: no character card.") end
 					return told(nil)
 				end
 				local function read_with(read, hear)
@@ -58,7 +59,7 @@ return function(o)
 		end
 	end
 	--: is_function(open_for, { Boolean }, { Function({ way.Around, Function({ Optional(way.View) }, {}) }, {}) })
-	local asked = { id = "card", shows = "files.file.File", open = open_for(true), asked = { action = "show_as_card", control = nil, fits = function(name, _, formats)
+	local asked = { id = "card", shows = "files.file.File", open = open_for(true), asked = { action = "show_as_card", control = nil, fits = function(name, _, _, formats)
 		if formats then return formats.character_card == true end
 		return ENDINGS[(name:match("%.([^.]+)$") or ""):lower()] == true
 	end, title = function(name) return "Character card of " .. name end } } --: is(asked, way.Way)

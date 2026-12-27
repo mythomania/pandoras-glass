@@ -81,7 +81,7 @@ local M = {}
 --: When = { hovered = Optional(Boolean), pressed = Optional(Boolean), chosen = Optional(Boolean), active = Optional(Boolean), open = Optional(Boolean), off = Optional(Boolean), state = Optional(String), within = Optional(String), below = Optional(Number), above = Optional(Number), dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean), usual = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), most_h = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), halo = Optional(Halo), selected = Optional(Color), selected_line = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), behind = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(Cut) }
 
 -- All rules of a look by name. Those named like a kind of ui.things (page, top, heading, text, link, button, field, check,
--- one_of, picture, unfold, group, table, row, cell, plane, mark, dialog) hold for everything of that kind, and so do those for the
+-- one_of, range, picture, unfold, group, table, row, cell, plane, mark, dialog) hold for everything of that kind, and so do those for the
 -- parts that some have: box, what is ticked of a check; summary, the line of an unfold that is always there;
 -- menu, item and separator; draft, what somebody is drawing on a plane, which is M.DRAFT if the look says nothing of it. choices holds instead of one_of where that is `spread`.
 --: Sheet = Map(String, Rule)
@@ -206,7 +206,7 @@ end
 -- Who has the keys ------------------------------------------------------------------------------------
 
 -- Those that the keys can go to.
-local TAKES = { link = true, button = true, field = true, box = true, one_of = true, summary = true, item = true, row = true }
+local TAKES = { link = true, button = true, field = true, box = true, one_of = true, range = true, summary = true, item = true, row = true }
 --: is(TAKES, Map(String, Boolean))
 
 -- Whether it says anything that can be seen.
@@ -252,7 +252,7 @@ M.TAKES = TAKES
 local WHOLE = { page = true, top = true }
 --: is(WHOLE, Map(String, Boolean))
 -- In a page nothing can lie over what is in these.
-local BARE = { page = true, top = true, field = true, box = true, one_of = true, picture = true, summary = true, table = true, plane = true, mark = true, draft = true, separator = true }
+local BARE = { page = true, top = true, field = true, box = true, one_of = true, range = true, picture = true, summary = true, table = true, plane = true, mark = true, draft = true, separator = true }
 --: is(BARE, Map(String, Boolean))
 
 local function is_frame(layer)

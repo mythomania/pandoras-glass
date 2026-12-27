@@ -92,7 +92,7 @@ return function(o)
 					end)
 				end)
 			end
-			local new = { large = large, solid = has_solid and { is_known = function() return solid ~= nil and solid.is_known end, rects = function(x, y, scale, leeway, w, h) return solid and solid:rects(x, y, scale, leeway, w, h) end, rects_of = function(across, down, w, h, boxes) return solid and solid:rects_of(o.memory, across, down, w, h, boxes) end } or nil, stop = function()
+			local new = { large = large, why = function() return large.why end, solid = has_solid and { is_known = function() return solid ~= nil and solid.is_known end, rects = function(x, y, scale, leeway, w, h) return solid and solid:rects(x, y, scale, leeway, w, h) end, rects_of = function(across, down, w, h, boxes) return solid and solid:rects_of(o.memory, across, down, w, h, boxes) end } or nil, stop = function()
 				if opening then opening:cancel() end
 				if solid then solid:stop() end
 				close()
@@ -119,7 +119,8 @@ return function(o)
 			local x, y = o.cropping.grid(picture, jpeg)
 			grid = { x = x, y = y }
 		end
-		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, content = bytes, is_png = is_png, grid = grid, can_save = function() return is_png or is_jpeg end, formats = o.cropping.formats, show = show, fill = function(part, shapes, mode, is_named_nine, timers)
+		local problem = picture.problem
+		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, content = bytes, is_png = is_png, grid = grid, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, can_save = function() return is_png or is_jpeg end, formats = o.cropping.formats, show = show, fill = function(part, shapes, mode, is_named_nine, timers)
 			return filled.new(picture, { memory = o.memory, part = part, over = over_of(shapes), mode = mode, is_named_nine = is_named_nine, timers = timers })
 		end, again = again, crop = function(part, as, shapes, give)
 			o.cropping.crop({ picture = picture, bytes = bytes, jpeg = jpeg, part = part, is_png = as ~= nil and as.format == "png", is_jpeg = as ~= nil and as.format == "jpeg", format = as and as.format, quality = as and { step = as.step, most_bytes = as.most_bytes, number = as.number }, is_bare = false, over = over_of(shapes) }, function(made, why) give(made and { content = made.bytes, is_png = made.is_png, format = made.format, lost = made.lost }, why) end)
@@ -129,8 +130,8 @@ return function(o)
 	end
 	--: is_function(opened_of, { pictures.Picture, String, Function({ String, Function({ Optional(views.Opened) }, {}) }, {}) }, { views.Opened })
 	local function of_content(bytes, told)
-		--: is(bytes, String); is(told, Function({ Optional(views.Opened) }, {}))
-		o.open({ bytes = bytes }, function(picture) told(picture and opened_of(picture, bytes, of_content) or nil) end)
+		--: is(bytes, String); is(told, Function({ Optional(views.Opened), Optional(String) }, {}))
+		o.open({ bytes = bytes }, function(picture, why) told(picture and opened_of(picture, bytes, of_content) or nil, why) end)
 	end
 	local function first(around, told)
 		--: is(around, way.Around)
@@ -139,7 +140,10 @@ return function(o)
 			if begins.is ~= "done" or not recognized.is(begins.value, "picture") then return told(nil) end
 			around.read(function(content)
 				if content.is ~= "done" or content.value == "" then return told(nil) end
-				of_content(content.value, told)
+				of_content(content.value, function(opened, why)
+					if why then around.refuse("Can't show the image: " .. why .. ".") end
+					told(opened)
+				end)
 			end)
 		end)
 	end

@@ -18,6 +18,8 @@
 --     came(has, trouble): this is all there is now. trouble: why it couldn't be read, with a `has` of nothing
 --     changed(keys): in the `has` that came last, these are different, new or gone
 --     is_closed()
+--     order: what is shown, in the order it's shown in: count(), key_at(i), index_of(key)
+--     redraw(key): its row is drawn again, where it is; for what a Way shows of a thing that isn't in the supply
 --   What a change costs is in everything.arranged; rows are made for what is seen.
 local arranged = require("everything.arranged")
 local arranging = require("everything.arranging")
@@ -82,11 +84,18 @@ local M = {}
 --:   supply = arranging.Supply,
 --:   thing = Function({ String }, { Optional(Thing) }),
 --: }
+--: Order = {
+--:   count = Function({}, { Number }),
+--:   key_at = Function({ Number }, { Optional(String) }),
+--:   index_of = Function({ String }, { Optional(Number) }),
+--: }
 --: Shown = {
 --:   view = way.View,
 --:   came = Function({ Has, Optional(String) }, {}),
 --:   changed = Function({ List(String) }, {}),
 --:   is_closed = Function({}, { Boolean }),
+--:   order = Order,
+--:   redraw = Function({ String }, {}),
 --: }
 
 -- Logical pixels.
@@ -398,18 +407,29 @@ function M.new(o, around, feed)
 		noted:wrote("all")
 	end
 	--: is_function(arrange, { Boolean }, {})
+	-- While all files are read to sort them: how many there were to read, and about how many are left. to_read 0: nothing is being read.
+	local to_read, left_to_read = 0, 0
+	local function stop_reading()
+		local reading = has.supply.reading
+		if reading then reading.stop() end
+		to_read, left_to_read = 0, 0
+		noted:wrote("all")
+	end
 	-- Sorting by what is inside the files needs all of them read: that is said, and above o.most_read only done when asked (is_asked).
 	local function read_to_sort(is_asked)
 		--: is(is_asked, Boolean)
 		local reading, by = has.supply.reading, sort.by
 		local left = reading and by and reading.left(by) or 0
-		if not reading or not by or left == 0 then return end
+		if not reading or not by or left == 0 then
+			to_read, left_to_read = 0, 0
+			return
+		end
 		local label = by
 		for _, one in ipairs(kind.parts) do if one.id == by then label = one.label end end
 		local files_text = left == 1 and "1 file" or json.number(left) .. " files"
 		if is_asked or left <= (o.most_read and o.most_read() or 0) then
 			reading.all(by)
-			if left > 50 then around.say("Sorting by “" .. label .. "”: reading " .. files_text .. ". They are sorted in as they are read") end
+			to_read, left_to_read = math.max(to_read - left_to_read + left, left), left
 		else
 			around.say("Sorted by “" .. label .. "” as far as it's known. “Read all” reads the other " .. files_text)
 		end
@@ -422,6 +442,15 @@ function M.new(o, around, feed)
 		version = version + 1
 		for name in pairs(drawn) do if not is_there(name) then drawn[name] = nil end end
 		local new, is_listed = {}, keys == nil --: is(new, List(String))
+		if keys and to_read > 0 then
+			-- Each row that is told as changed may be one that was read; when none seem left, they are counted.
+			left_to_read = left_to_read - #keys
+			if left_to_read <= 0 then
+				local reading, by = has.supply.reading, sort.by
+				left_to_read = reading and by and reading.left(by) or 0
+				if left_to_read == 0 then to_read = 0 end
+			end
+		end
 		if filing ~= nil and is_same(sort, said_now().sort) and midnight == clock().midnight then
 			if keys then new = order.changed(keys) else keys, new = order.came(has.supply) end
 			if held and held_key and is_there(held_key) then hold() end
@@ -597,8 +626,13 @@ function M.new(o, around, feed)
 	--: is_function(choices_of, { List(String) }, { List(choosers.Choice) })
 	local sorting = { id = "sort", label = around.label("sort"), says = function()
 		noted:read("all")
-		return around.label("sort_by_" .. said("by")) .. (said("direction") == "descending" and " ↓" or " ↑")
-	end, is_kept = function() return false end, groups = function()
+		local how = around.label("sort_by_" .. said("by")) .. (said("direction") == "descending" and " ↓" or " ↑")
+		if to_read == 0 then return how end
+		return how .. " · read " .. json.number(to_read - left_to_read) .. " of " .. json.number(to_read) .. " files"
+	end, is_kept = function()
+		noted:read("all")
+		return to_read > 0
+	end, clear = stop_reading, groups = function()
 		noted:read("all")
 		local by = {} --: is(by, List(choosers.Choice))
 		for i, id in ipairs(arranging.orders(kind, has.supply)) do by[i] = { id = "sort_by_" .. id, label = around.label("sort_by_" .. id), is_on = said("by") == id } end
@@ -683,7 +717,7 @@ function M.new(o, around, feed)
 		local reading = has.supply.reading
 		if reading then
 			add("read_all", function() read_to_sort(true) end)
-			add("stop_reading", reading.stop)
+			add("stop_reading", stop_reading)
 		end
 		if arrange_here then
 			add("sort_by_name", function() order_by("name") end)
@@ -862,7 +896,8 @@ function M.new(o, around, feed)
 		has, trouble = new, why
 		took(nil)
 		begin()
-	end, changed = took, is_closed = function() return is_closed end } --: is(own, Shown)
+	end, changed = took, is_closed = function() return is_closed end, order = { count = order.count, key_at = order.key_at, index_of = function(key) return (order.index_of(key)) end },
+		redraw = function(key) noted:wrote("entry " .. key) end } --: is(own, Shown)
 	return own
 end
 --: is_function(M.new, { Options, way.Around, Feed }, { Shown })

@@ -79,6 +79,7 @@
 --     applications(folder_at) -> application.Applications: the programs of the desktop's menu, each of which can be started (applications.on_linux). folder_at: on_disk's at.
 --       No command can be given: only what the menu's files name
 --     installed: commands.installed's Installed, by the PATH that this program was started with
+--     terminal_programs() -> terminals.starting's start: runs programs in pseudoterminals, as the user, with all that the user may do
 --     commands(wall) -> commands.running's Commands, which starts the programs it's asked to open. wall: the path of bubblewrap, in which each then runs: it reads the system's programs and
 --       libraries and what it is handed, and nothing else; nil: they run as the user, with all that the user may do
 --     keys() -> keys.keys' Keys: keys that the desktop lets this program have from anywhere, by its portal. Where there is none, following them is interrupted
@@ -475,7 +476,7 @@ return function(opts)
 
 	local own_data = own_path("data")
 	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms },
-		opts.architecture, own_data and own_data .. "/libraries")
+		opts.architecture, own_data and own_data .. "/libraries", { family_face = fonts.family_face, preferred_face = fonts.preferred_face, list = function(faces, more) return fonts.list(faces, more) end })
 
 	local of_models = require("linux.models").new({ card = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms,
 		log = log, files = file, getenv = opts.getenv, told = function(why) log("graphics card for models: " .. why) end, kept_in = function() return nil end },
@@ -589,6 +590,8 @@ return function(opts)
 			-- Where distributions have programs and what they load (Filesystem Hierarchy Standard 3.0; /nix/store on NixOS).
 			return require("linux.commands")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, environment = {}, shut_in = wall and { path = wall, reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } } or nil })
 		end,
+		-- By require, as this function has all the locals of those around it that LuaJIT lets it use.
+		terminal_programs = function() return require("linux.terminal_programs")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, watch = require("linux.watching")({ c = opts.c, memory = memory, socket = socket }).process }) end,
 		keys = function() return portal_keys({ now_ms = process.now_ms, wake = socket.wake }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
 		take_screens = function(told)
 			--: is(told, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}))

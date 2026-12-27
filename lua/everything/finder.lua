@@ -2,11 +2,12 @@
 -- the name, then by what was chosen before for this text, then by the order of the sources. It's shown above the windows, and closes when something is picked.
 --
 --   finder.open(options) -> Finder, or nil and why. options:
---     show: everything.presentation's open_palette. words: the initial text. quit(): ends the program; nil: that can't be done here
+--     show: everything.presentation's open_palette. words: the initial text. selects: it's selected, so that typing replaces it. quit(): ends the program; nil: that can't be done here
 --     list: a Listed: shows this list instead, which does its own searching. nil: files and actions
 --     message: said under the field for as long as this window is open, or nil
 --     wants: "all"; or "folder": only for choosing a folder. sources: what is searched, the first first. chosen: counts what is picked, and orders by it; nil: nothing is counted
---     complete(path, told): the paths that begin with this one; nil: files have no paths here
+--     complete(path, told): the paths that begin with this one; nil: files have no paths here. It's asked for what begins with / or ~, with ./ or ../, with file://,
+--       or with a quotation mark, as a path that was copied elsewhere
 --     open(at, name): for a path that was completed. picked(at): only for "folder"; nil: canceled
 --     take(given, is_read): something was pasted into this window. It closes once is_read is called. small(at): the preview of a thing. closed(lost)
 --   Finder: close(). copy(offered): to the clipboard; also works while one of its items runs
@@ -26,7 +27,7 @@ local M = {}
 --: Known = { at = String, name = String, is_folder = Boolean, note = String }
 -- title: of the window. help: what can be typed. nothing(words): said if there is nothing. ask: as of ui.palette
 --: Listed = { title = String, help = String, nothing = Function({ String }, { String }), ask = palettes.Ask }
---: Options = { message = Optional(String), list = Optional(Listed), wants = String, words = String, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), sources = List(sources.Source), chosen = Optional(sources.Chosen), wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
+--: Options = { message = Optional(String), list = Optional(Listed), wants = String, words = String, selects = Optional(Boolean), show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), sources = List(sources.Source), chosen = Optional(sources.Chosen), wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
 --:   seen = Function({}, { seens.Seen }), blank = paints.Image, now_ms = Function({}, { Number }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
 --: Finder = { words = Function({}, { Optional(String) }), close = Function({}, {}), copy = Function({ selections.Offered }, {}) }
 
@@ -107,7 +108,7 @@ function M.open(o)
 	end, nothing = function(words) return list and list.nothing(words) or words == "" and "No recent items" or is_searching and "Searching…" or said or status() or "No results for “" .. words .. "”" end, status = function() return not list and status() or nil end, ask = function(words, add, later)
 		if list then return list.ask(words, add, later) end
 		local complete = o.complete
-		if complete and words:find("^[~/]") then
+		if complete and (words:find("^[~/\"']") or words:find("^%.%.?/") or words:find("^file://")) then
 			later(function() complete(words, function(all)
 				local out = {} --: is(out, List(palettes.Item))
 				for _, one in ipairs(all) do if one.is_folder or not wants_folder then out[#out + 1] = item_of(one, true) end end
@@ -187,7 +188,10 @@ function M.open(o)
 		end }
 	end })
 	again, changed = palette.again, palette.changed
-	if o.words ~= "" then palette.set_text(o.words) end
+	if o.words ~= "" then
+		palette.set_text(o.words)
+		if o.selects then palette.select_all() end
+	end
 	local commands = palette.commands()
 	local quit = o.quit
 	if quit then commands.quit = bindings.does(quit) end

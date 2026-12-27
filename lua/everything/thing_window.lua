@@ -224,6 +224,7 @@ local M = {}
 --:   open_as = Function({ Thing, String, Optional(Own) }, {}),
 --:   find = Function({ Optional(Own) }, {}),
 --:   go_to_symbol = Optional(Function({ Own }, { Optional(Function({}, {})) })),
+--:   go_to_location = Optional(Function({ Own }, { Optional(Function({}, {})) })),
 --:   switch = Optional(Function({ Own, Boolean }, { Optional(Function({}, {})) })),
 --:   pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}),
 --:   choose = Function({ Own, finders.Listed }, {}),
@@ -977,7 +978,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		for _, by in ipairs(program.ways) do
 			local asked, fits, id = by.asked, #what > 0 and not as, by.id
 			if asked then
-				for _, one in ipairs(what) do fits = fits and thing.part(types, one, by.shows) ~= nil and asked.fits(one.name, one == mine and view_way and view_way.id or nil) end
+				for _, one in ipairs(what) do fits = fits and thing.part(types, one, by.shows) ~= nil and asked.fits(one.name, one == mine and view_way and view_way.id or nil, one.at) end
 				if fits then add(asked.action, now(function() each(function(one) program.open_as(one, id, own) end) end)) end
 			end
 		end
@@ -1080,6 +1081,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 		add("find", now(function() program.find(own) end))
 		local to_symbol = is_self and own and program.go_to_symbol and program.go_to_symbol(own)
 		if to_symbol then add("go_to_symbol", now(to_symbol)) end
+		local to_location = own and program.go_to_location and program.go_to_location(own)
+		if to_location then add("go_to_location", now(to_location)) end
 		local switch, from = program.switch, own
 		if switch and from then
 			local to_any, to_same = switch(from, false), switch(from, true)
@@ -1580,7 +1583,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		for _, by in ipairs(not as and program.ways or {}) do
 			local asked = by.asked
 			local id = asked and asked.control
-			if asked and id and thing.part(types, mine, by.shows) and asked.fits(mine.name, view_way and view_way.id or nil) then
+			if asked and id and thing.part(types, mine, by.shows) and asked.fits(mine.name, view_way and view_way.id or nil, mine.at) then
 				local person = people[asked.action]
 				out[#out + 1] = { id = id, label = person and person.label or "", lines = {}, is_kept = false }
 			end
@@ -2015,8 +2018,9 @@ function M.open(program, first, saved, told, as, spot, inside)
 			readers[#readers + 1] = hear
 			if #readers > 1 then return end
 			read_again(function(result)
-				content = result
-				for _, each in ipairs(readers) do each(result) end
+				local all = readers
+				content, readers = result, {}
+				for _, each in ipairs(all) do each(result) end
 			end)
 		end
 		--: is_function(read_once, { results.Told(String) }, {})
@@ -2099,7 +2103,11 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, look_for_folders = function(what)
 			local step, why = program.look.changes.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
-		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, change_files = program.change_files, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
+		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, change_files = program.change_files, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()
+			local window = opened
+			if not window then return 0, 0 end
+			return window.size()
+		end, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, version = function() return exact_at end, knows = function(version) exact_at, reads = version, true end, is_still = function(version, hear)
 				local own_thing = mine
 				find_now(function(at, found, one)

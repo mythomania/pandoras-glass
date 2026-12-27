@@ -42,12 +42,14 @@ local way = require("everything.way")
 --: local Json = json.Json
 --: local Part = pictures.Part
 --: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(popups.Rect)) }), rects_of = Function({ Function({ Number }, { Number }), Function({ Number }, { Number }), Number, Number, List(popups.Rect) }, { Optional(List(popups.Rect)) }) }
---: Showing = { large = shown.Large, solid = Optional(Solid), stop = Function({}, {}) }
+-- why(): why it can't be shown, or nil
+--: Showing = { large = shown.Large, solid = Optional(Solid), why = Optional(Function({}, { Optional(String) })), stop = Function({}, {}) }
 --: FilledWith = { picture = Opened, part = Part, shapes = List(boards.Item), is_mirrored = Boolean }
 --: Again = { opened = Optional(Opened), gone = Optional(String), why = Optional(String) }
 --: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
 --: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, format = Optional(String), lost = Optional(String), replace = Optional(Replace) }
---: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.Filled }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(boards.Item), Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
+-- problem: what of the file isn't shown as it is meant, a sentence, or nil
+--: Opened = { problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.Filled }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(boards.Item), Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { fill_behind = on_plane.FillBehind, first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})) }
 --: extends(drawings.Tool, way.Tool)
 --: Draw = { palette = List(drawing_tools.Named), new_id = Function({}, { String }) }
@@ -455,7 +457,13 @@ return function(o)
 					end, says = function()
 						noted:read("")
 						noted:read("says")
-						return gone
+						local large = showing and showing.large
+						if large then large.changes:read("") end
+						local why = showing and showing.why and showing.why() or nil
+						return gone or why and "Can't show the image: " .. why .. "." or nil
+					end, notes = function()
+						noted:read("")
+						return picture.problem, false
 					end, unsaved = function()
 						noted:read("")
 						return is_changed() or around.is_draft

@@ -143,6 +143,7 @@ M.people = {
 	delete_items = { label = "Delete", words = "remove erase items", is_here = true },
 	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
 	as_board = { label = "Show as board", words = "canvas excalidraw drawing", is_here = true },
+	as_picture = { label = "Show as image", words = "picture drawing", is_here = true },
 	as_formatted = { label = "Show formatted", is_here = true },
 	web_ask_again = { label = "Stop loading images from the web", words = "permission forget block remote images pictures", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
@@ -167,6 +168,9 @@ M.people = {
 	copy_value = { label = "Copy value", is_here = true },
 	save_without_metadata = { label = "Save a copy without metadata", is_here = true },
 	show_metadata = { label = "Show metadata" },
+	run_script = { label = "Run…", words = "execute start script program shebang" },
+	run_again = { label = "Run again", is_here = true },
+	stop_program = { label = "Stop", is_here = true },
 	show_as_card = { label = "Show as card" },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
@@ -274,6 +278,7 @@ M.people = {
 	faster = { label = "Increase speed", words = "playback rate faster", is_here = true },
 	slower = { label = "Decrease speed", words = "playback rate slower slow motion", is_here = true },
 	usual_speed = { label = "Normal speed", words = "playback rate reset 1", is_here = true },
+	go_to_location = { label = "Go to location…", words = "path address folder type paste open directory", is_here = true },
 	go_to_page = { label = "Go to page…", words = "pdf number jump", is_here = true },
 	reset_view = { label = "Reset view", words = "model camera home frame all fit", is_here = true },
 	camera = { label = "Camera", words = "model view viewpoint", is_here = true },
@@ -401,6 +406,7 @@ M.bindings = {
 	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_board", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "as_picture", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
@@ -522,6 +528,7 @@ M.bindings = {
 	{ id = "model_load_anyway", scope = "thing" },
 	{ id = "reset_view", scope = "thing", keys = { "home" } },
 	{ id = "go_to_page", scope = "thing", keys = { "ctrl+l" } },
+	{ id = "go_to_location", scope = "thing", keys = { "ctrl+l" } },
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
 	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
@@ -562,6 +569,7 @@ M.slots = {
 	board = { "copy_path", "rename", "as_board", "close", "as_text", "remove", "undo", "find" },
 	card = { "copy_path", "rename", "as_formatted", "close", "as_text", "remove", "undo", "find" },
 	link = { "copy_link", "rename", "download_link", "close", "open_link", "remove", "undo", "find" },
+	run = { "copy_path", "rename", "run_again", "close", "stop_program", "remove", "undo", "find" },
 	data = { "copy_path", "change_name", "add_entry", "as_text", "edit", "remove_entry", "undo", "find" },
 	metadata = { "copy_path", "copy_value", "reload", "close", "find_entry", "copy_entry_path", "as_text", "find" },
 	table = { "copy_path", "filter_by", "filter_none", "copy_cells", "edit", "filter_same", "as_text", "find" },
@@ -661,6 +669,9 @@ M.groups = {
 		copy_path
 		show_path
 		show_metadata
+		run_script
+		run_again
+		stop_program
 		show_as_card
 		unpack
 		share
@@ -710,9 +721,11 @@ M.groups = {
 	]] },
 	{ label = "View", ids = [[
 		go_to_page
+		go_to_location
 		as_formatted
 		as_text
 		as_board
+		as_picture
 		as_structure
 		as_table
 		as_graph

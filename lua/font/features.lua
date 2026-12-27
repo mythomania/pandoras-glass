@@ -1,7 +1,7 @@
 -- What the features of OpenType are called for people, and which of them can be chosen (https://learn.microsoft.com/typography/opentype/spec/featurelist).
 --
 --   features.shown(all) -> those that can be switched: tag, label, is_usual: whether text has it unless somebody turns it off. all: of a face, as font.reading has them
-local readings = require("font.reading")
+local faces = require("font.face")
 
 local M = {}
 
@@ -26,17 +26,17 @@ local LABELS = {
 --: is(LABELS, Map(String, String))
 
 function M.shown(all)
-	--: is(all, List(readings.Feature))
+	--: is(all, List(faces.Feature))
 	local out = {} --: is(out, List(Shown))
 	for _, one in ipairs(all) do
 		if not needed[one.tag] then
-			local set, variant = one.tag:match("^ss(%d%d)$"), one.tag:match("^cv(%d%d)$")
-			local label = one.name ~= "" and one.name or LABELS[one.tag] or set and ("Stylistic set %d"):format(tonumber(set) or 0) or variant and ("Character variant %d"):format(tonumber(variant) or 0) or one.tag
+			local set, variant = one.tag:match("^ss0?(%d+)$"), one.tag:match("^cv0?(%d+)$")
+			local label = one.name ~= "" and one.name or LABELS[one.tag] or set and "Stylistic set " .. set or variant and "Character variant " .. variant or one.tag
 			out[#out + 1] = { tag = one.tag, label = label, is_usual = USUAL[one.tag] == true }
 		end
 	end
 	return out
 end
---: is_function(M.shown, { List(readings.Feature) }, { List(Shown) })
+--: is_function(M.shown, { List(faces.Feature) }, { List(Shown) })
 
 return M

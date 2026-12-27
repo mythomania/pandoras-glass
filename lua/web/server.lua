@@ -403,10 +403,13 @@ end
 -- Browsers show it with a viewer of their own, whose scripts reach nothing of ours. No viewer begins in a sandbox.
 local PDF = "application/pdf"
 
--- Whether a browser may be told that it's of this type. Of others, such as HTML and SVG, it could run scripts, which would have all that the page has.
+-- An <img> runs none of its scripts and loads nothing from outside. Opened by its address, it's a page: in a sandbox of its own, without scripts, and only with what is in the file.
+local SVG, OF_SVG = "image/svg+xml", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox"
+
+-- Whether a browser may be told that it's of this type. Of others, such as HTML, it could run scripts, which would have all that the page has.
 local function is_shown(kind)
 	--: is(kind, String)
-	return kind == PDF or kind:find("^video/[%w.+-]+$") ~= nil or kind:find("^audio/[%w.+-]+$") ~= nil or kind:find("^image/[%w.+-]+$") ~= nil and not kind:find("svg", 1, true) and not kind:find("xml", 1, true)
+	return kind == PDF or kind == SVG or kind:find("^video/[%w.+-]+$") ~= nil or kind:find("^audio/[%w.+-]+$") ~= nil or kind:find("^image/[%w.+-]+$") ~= nil and not kind:find("svg", 1, true) and not kind:find("xml", 1, true)
 end
 --: is_function(is_shown, { String }, { Boolean })
 
@@ -415,7 +418,7 @@ local function give_content(self, request, stream)
 	--: is(self, Visitor); is(request, http.Request); is(stream, reaching.Stream)
 	local query, size, tag = "&" .. request.query, stream.size_bytes, stream.tag and '"' .. stream.tag .. '"'
 	local kind, name = percent.decoded(query:match("&type=([^&]*)") or ""):lower(), percent.decoded(query:match("&save=([^&]*)") or "")
-	local headers = { { "Cache-Control", KEPT }, { "Content-Type", is_shown(kind) and kind or "application/octet-stream" }, { "Content-Security-Policy", "default-src 'none'; " .. (kind == PDF and "frame-ancestors 'self'" or "sandbox") } } --: is(headers, List(Header))
+	local headers = { { "Cache-Control", KEPT }, { "Content-Type", is_shown(kind) and kind or "application/octet-stream" }, { "Content-Security-Policy", kind == SVG and OF_SVG or "default-src 'none'; " .. (kind == PDF and "frame-ancestors 'self'" or "sandbox") } } --: is(headers, List(Header))
 	for _, header in ipairs(SAFE_DATA) do headers[#headers + 1] = header end
 	if name ~= "" or not is_shown(kind) then
 		-- RFC 6266, section 4.3
