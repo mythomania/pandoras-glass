@@ -9,7 +9,6 @@ local doing = require("everything.doing")
 local documents = require("ui.shown")
 local document_way = require("everything.ways.document")
 local pdf = require("in_page.pdf")
-local drawn = require("drawings.drawn")
 local elements = require("ui.elements")
 local fields = require("ui.field")
 local files = require("files.file")
@@ -64,7 +63,7 @@ local ways = require("everything.way")
 -- canvas_shown(is, wants, put): a document that is a canvas, which in_page.drawn puts there: put(canvas) then, and wants(w, h) when it has this size in device pixels. put_there(put): a document that is a <div>, for elements: put(node) then. picture_at(address, w, h): a picture as the page has them. image_of(address, told): told(that of a data: URL, later), or told(nil) if the browser can't show it. let_go(picture): nobody shows it any more.
 -- side: of page/web/asking.js. FILES: the type of files that come from outside.
 --: Color = Function({ text_colors.What, results.Told(text_colors.Colors) }, { results.Running })
---: Parts = { person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), letters = drawn.Style, colorer = Function({ Color }, { colorers.Colorer }), FILES = String, picture_of = Function({ String, Number, Number }, { paints.Image }), side = Function({}, { carried.Side }), buffers = Function({}, { Buffers }), bridge = Bridge,
+--: Parts = { person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), colorer = Function({ Color }, { colorers.Colorer }), FILES = String, picture_of = Function({ String, Number, Number }, { paints.Image }), side = Function({}, { carried.Side }), buffers = Function({}, { Buffers }), bridge = Bridge,
 --:   uploading = Function({ UploadOptions }, { Uploads }), put_there = Function({ Function({ browsers.Element }, {}) }, { documents.Shown }), opening_pictures = Function({ PictureOptions }, { picture.Opener }), canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.Shown }), picture_at = Function({ String, Number, Number }, { paints.Image }), image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), framed_pdf = Optional(pdf.NewFramed), help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}

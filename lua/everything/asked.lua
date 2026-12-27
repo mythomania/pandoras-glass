@@ -9,6 +9,9 @@
 --   asked.action_in(args) -> id, arguments, the other args: reads `do ID [ARGUMENTS]`
 --   put_action(id, args, token, ticket): the same for an action that needs no window (`everything do ID [ARGUMENTS]`). args: a JSON object as text, or ""
 --     ticket: by which whoever asks waits for the action's result (everything.starting.answers); "" if nobody waits
+--     -> true, nil and the path of the file that carries it, which whoever gives up waiting removes again; or nil and why
+--   asked.TAKES_INPUT: the actions that take the standard input of their start as the thing they're about
+--   asked.input_path(directory, ticket): where that input is handed over, in the same directory
 --   asked.EXIT: how `everything do` ends, by what became of its action (docs/asking.md)
 --   take() -> all requests since the last call, oldest first, and removes them
 local on_disk = require("files.on_disk")
@@ -19,7 +22,7 @@ local taking = require("loose.taking")
 --: Asked = { paths = List(String), action = Optional(Action), given = Optional(String), token = Optional(String) }
 --: Options = { files = on_disk.Files, directory = String, unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
 --: Tools = { written = Function({ String }, { Optional(String) }), kind = Function({ String }, { Optional(String) }) }
---: Asking = { put_action = Function({ String, String, Optional(String), String }, { Optional(Boolean), Optional(String) }), put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({}, { List(Asked) }) }
+--: Asking = { put_action = Function({ String, String, Optional(String), String }, { Optional(Boolean), Optional(String), Optional(String) }), put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({}, { List(Asked) }) }
 
 local M = {}
 
@@ -29,6 +32,13 @@ local M = {}
 M.EXIT = { accepted = 0, given_up = 1, closed = 2, unreachable = 3, wrong = 4 }
 
 local ENDING, GIVEN, ACTION, UNFINISHED = ".asked", ".given", ".do", ".new"
+M.TAKES_INPUT = { ask = true, show = true } --: is(M.TAKES_INPUT, Set(String))
+
+function M.input_path(directory, ticket)
+	--: is(directory, String); is(ticket, String)
+	return directory .. "/" .. ticket .. ".input"
+end
+--: is_function(M.input_path, { String, String }, { String })
 
 function M.files_in(args, tools)
 	--: is(args, List(String)); is(tools, Tools)
@@ -74,10 +84,16 @@ function M.new(o)
 		local name = ("%s/%014d %03d %s"):format(directory, o.unix_time(), count, (o.random(8):gsub(".", function(c) return ("%02x"):format(c:byte() or 0) end)))
 		ok, why = files.replace_file(name .. UNFINISHED, text)
 		if ok then ok, why = files.rename(name .. UNFINISHED, name .. ending) end
-		return ok, why
+		return ok, why, ok and name .. ending or nil
 	end
-	--: is_function(write, { String, String }, { Optional(Boolean), Optional(String) })
-	return { put = function(paths, token) return write((token or "") .. "\0" .. table.concat(paths, "\0"), ENDING) end, put_given = function(text, token) return write((token or "") .. "\0" .. text, GIVEN) end, put_action = function(id, args, token, ticket) return write((token or "") .. "\0" .. id .. "\0" .. ticket .. "\0" .. args, ACTION) end, take = function()
+	--: is_function(write, { String, String }, { Optional(Boolean), Optional(String), Optional(String) })
+	return { put = function(paths, token)
+		local ok, why = write((token or "") .. "\0" .. table.concat(paths, "\0"), ENDING)
+		return ok, why
+	end, put_given = function(text, token)
+		local ok, why = write((token or "") .. "\0" .. text, GIVEN)
+		return ok, why
+	end, put_action = function(id, args, token, ticket) return write((token or "") .. "\0" .. id .. "\0" .. ticket .. "\0" .. args, ACTION) end, take = function()
 		local out = {} --: is(out, List(Asked))
 		local names = {} --: is(names, List(String))
 		for _, one in ipairs(files.list(directory) or {}) do if one.name:sub(-#ENDING) == ENDING or one.name:sub(-#GIVEN) == GIVEN or one.name:sub(-#ACTION) == ACTION then names[#names + 1] = one.name end end

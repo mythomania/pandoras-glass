@@ -21,10 +21,14 @@
 --     stays(): whether it's to go on without a window, until quit() is called. say(text): shows a message beside the front window. quit(): ends the program, and all windows are restored next time. is_ending(): whether that was called, or the desktop has ended. finish(): saves what isn't saved yet
 --     open_list(listed): opens the command palette with this list (finder's Listed). open(at, name): in a window. front() -> the path of what the front window shows, or nil
 --     confirm(asked): as in everything.confirm. small(at): the preview of a thing in the command palette, or nil until it's known
+--     act(id, args, token, asker, done): does an action that was asked for from outside (`everything do`). args: a JSON object as text, or "". asker: everything.asks' Asker, who gets its
+--       result. done(): other windows may open
 --
 -- Windows that the user closes aren't restored. Those that were open when the program ended, by "Quit", a crash or a shutdown, are.
 local offered = require("everything.offered")
 local arranging = require("everything.arranging")
+local asking = require("everything.asks")
+local notifiers = require("notifications.notifier")
 local arounds = require("everything.around")
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
@@ -124,10 +128,21 @@ local M = {}
 --: Place = { name = String, empty = Optional(String) }
 -- first: the same as run, and it tells when what must be over before other windows open is over.
 -- by: the same as run, with what lets its window come to the front (window.window's ask_to_show)
---: General = { id = String, run = Function({}, {}), first = Optional(Function({ Function({}, {}) }, {})), by = Optional(Function({ Optional(String) }, {})) }
+-- asked: for one that only another program can start, as it takes arguments and whoever asked gets its result (docs/asking.md): what was given, by the names of its needs,
+--   that token, who asked, and what `first` gets. It calls the asker's finish itself
+--: General = {
+--:   id = String,
+--:   run = Function({}, {}),
+--:   first = Optional(Function({ Function({}, {}) }, {})),
+--:   by = Optional(Function({ Optional(String) }, {})),
+--:   asked = Optional(Function({ Map(String, Json), Optional(String), asking.Asker, Function({}, {}) }, {})),
+--: }
 -- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
 -- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window
 -- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
+-- write_file(path, bytes): writes a file where another program asked for one; why, if it can't. nil: not here
+-- blank_picture(): the content of a PNG file with nothing on it, to draw on; nil: none can be made here
+-- notifier(): where the person is told that another program asks them something (notifications.notifier), or nil; nil: nowhere here
 -- drafts(): the path of the folder for things that have no place yet, which is created if necessary, or nil and why. drafts_path: the same path, whether or not it exists
 -- origin_of: everything.origins'. open_link(address, told): in the browser. told(why) if it can't. download: everything.downloads'
 -- stands(): window.stands' Stands, or nil
@@ -136,6 +151,9 @@ local M = {}
 --: Options = {
 --:   licenses = Optional(String),
 --:   drop_draft = Function({ String }, {}),
+--:   blank_picture = Optional(Function({}, { String })),
+--:   write_file = Optional(Function({ String, String }, { Optional(String) })),
+--:   notifier = Optional(Function({}, { Optional(notifiers.Notifier) })),
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String) }, {}) }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
 --:   drafts_path = String,
@@ -200,8 +218,9 @@ local M = {}
 --: }
 --: extends(thing_windows.Own, deleting.From)
 --: Program = {
---:   act = Function({ String, String, Optional(String), Function({ Number, String }, {}), Function({}, {}) }, {}),
+--:   act = Function({ String, String, Optional(String), asking.Asker, Function({}, {}) }, {}),
 --:   capture_screen = Function({}, {}),
+--:   show_waiting = Function({}, {}),
 --:   dropped = Function({ selections.Given, Optional(presentations.Spot) }, {}),
 --:   stays = Function({}, { Boolean }),
 --:   start = Function({}, {}),
@@ -988,8 +1007,10 @@ function M.new(o)
 	-- The actions that the person wants a key from anywhere for, besides search (desktop.global_shortcuts).
 	local shortcuts = {} --: is(shortcuts, List(String))
 	-- Does an action that needs no window. token: lets its window come to the front. Set below, where they are.
-	-- finish(status, text): its result, as `everything do` ends with it and prints it (everything.asked's EXIT). done(): other windows may open now.
-	local act = function(id, args, token, finish, done) done() end --: is(act, Function({ String, String, Optional(String), Function({ Number, String }, {}), Function({}, {}) }, {}))
+	-- asker: who gets its result, as `everything do` ends with it and prints it (everything.asked's EXIT). done(): other windows may open now.
+	local act = function(id, args, token, asker, done) done() end --: is(act, Function({ String, String, Optional(String), asking.Asker, Function({}, {}) }, {}))
+	-- Nobody waits for what a key starts: what went wrong is said here.
+	local nobody = { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(_, why) if why ~= "" then notice(why, nil) end end } --: is(nobody, asking.Asker)
 	local FIND = { name = "find", what = "Search files and actions", preferred = { key = "space", shift = false, ctrl = false, alt = false, super = true } } --: is(FIND, global_keys.Wish)
 	local function follow_key(is_new)
 		--: is(is_new, Optional(String))
@@ -1020,7 +1041,7 @@ function M.new(o)
 		end, heard = function(heard)
 			local name = heard.wish.name
 			if heard.is == "pressed" then
-				if name ~= FIND.name then act(name, "", nil, function(_, why) if why ~= "" then notice(why, nil) end end, nothing) elseif find_anywhere then find_anywhere() end
+				if name ~= FIND.name then act(name, "", nil, nobody, nothing) elseif find_anywhere then find_anywhere() end
 			-- Only the key that somebody turned on just now is told.
 			elseif name ~= is_new then return
 			elseif heard.how then
@@ -1068,6 +1089,8 @@ function M.new(o)
 	end)
 	-- A picture of all screens, as a draft in a window of its own (docs/capture.md).
 	local is_capturing = false
+	-- So many actions that were asked for from outside haven't told yet that windows may open.
+	local acting = 0
 	-- The path of the folder that the last draft was saved into. Not its address: that is of the folder as it was then, and it has changed by what was saved.
 	local last_place = nil --: is(last_place, Optional(String))
 	-- Opens a draft, behind which the windows of the last run are restored first if they aren't yet: set below.
@@ -1078,15 +1101,74 @@ function M.new(o)
 		return path ~= nil and path:sub(1, #o.drafts_path + 1) == o.drafts_path .. "/"
 	end
 	--: is_function(is_draft, { String }, { Boolean })
-	local function capture_screen(done)
-		--: is(done, Function({}, {}))
+	-- What another program asks about, and what forgets a window's unsaved changes: both set below.
+	local forget_window = function(own) end --: is(forget_window, Function({ Own }, {}))
+	local open_for_ask = function(path, token, types) end --: is(open_for_ask, Function({ String, Optional(String), Boolean }, {}))
+	-- Which program's asks the notifications are about: set below.
+	local tell_asks = function() end --: is(tell_asks, Function({}, {}))
+	local asked_now = asking.new({ path_of = disk.path_of, read_file = o.read_file, place_text = short, forget = function(own) forget_window(own) end, write_out = function(from, to)
+		local bytes, why = o.read_file(from)
+		local write = o.write_file
+		if not bytes or not write then return why or "it can't be written here" end
+		local trouble = write(to, bytes)
+		if trouble then return trouble end
+		o.drop_draft(from)
+		return nil
+	end, changed = function()
+		for _, own in ipairs(all) do own.ask_changed() end
+		tell_asks()
+	end, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake })
+	local function window_of(ask)
+		--: is(ask, asking.Ask)
+		for _, one in ipairs(all) do if disk.path_of(one.thing.at) == ask.path then return one end end
+		return nil
+	end
+	--: is_function(window_of, { asking.Ask }, { Optional(Own) })
+	-- Brings the window of something that waits for the person; with "waits" for closing, there may be none.
+	local function go_to_ask(ask)
+		--: is(ask, asking.Ask)
+		local own = window_of(ask)
+		if not own then return open_for_ask(ask.path, nil, false) end
+		own.come_forward()
+		-- Hyprland and sway only mark it as urgent then.
+		own.go_to()
+	end
+	--: is_function(go_to_ask, { asking.Ask }, {})
+	-- What waits for the person (docs/asking.md), the oldest first, as rows of a list: those that the words fit, by the name, by who asks or by the question.
+	local function waiting_rows(typed)
+		--: is(typed, String)
+		local out, now = {}, o.unix_time() --: is(out, List(palettes.Item))
+		for _, ask in ipairs(asked_now.list()) do
+			local says, question = asked_now.says(ask), ask.how.question
+			if finders.matches(ask.name, typed) or finders.matches(says, typed) or question and finders.matches(question, typed) then
+				local minutes = math.floor((now - ask.since) / 60)
+				local since = minutes < 1 and "just now" or minutes < 60 and minutes .. " min ago" or math.floor(minutes / 60) .. " h ago"
+				local own = window_of(ask)
+				-- The key of its thing, as the row of its window has it: in the search both are one row, this one.
+				out[#out + 1] = { replaces = true, key = own and own.thing.at or ask.path, label = ask.name, words = says .. " " .. (question or ""), note = says .. (question and ": " .. question or "") .. " · " .. since, hint = nil,
+					run = function() go_to_ask(ask) end }
+			end
+		end
+		return out
+	end
+	--: is_function(waiting_rows, { String }, { List(palettes.Item) })
+	local show_waiting = function() end --: is(show_waiting, Function({}, {}))
+	local notifier = o.notifier
+	local ask_notices = notifier and require("everything.ask_notices").new({ notifier = notifier, list = asked_now.list, says = asked_now.says, open = go_to_ask, now_ms = o.now_ms, wake = o.wake }) or nil
+	if ask_notices then tell_asks = ask_notices.follow end
+	-- hear: instead of opening it: hear(its address, its name), or hear(nil, why there is none), where "" is that the person refused.
+	local function capture_screen(done, hear)
+		--: is(done, Function({}, {})); is(hear, Optional(Function({ Optional(String), String }, {})))
 		local take = o.capture_screen
-		if not take or is_capturing or is_ending then return done() end
+		if not take or is_capturing or is_ending then
+			if hear then hear(nil, not take and "The screen can't be captured here." or is_ending and "The program is ending." or "A screenshot is being taken already.") end
+			return done()
+		end
 		is_capturing = true
 		local function failed(why)
 			--: is(why, String)
 			is_capturing = false
-			notice("Can't take a screenshot: " .. why, nil)
+			if hear then hear(nil, "Can't take a screenshot: " .. why) else notice("Can't take a screenshot: " .. why, nil) end
 			done()
 		end
 		local function go()
@@ -1094,6 +1176,7 @@ function M.new(o)
 				if not content then
 					if why then return failed(why) end
 					is_capturing = false
+					if hear then hear(nil, "") end
 					return done()
 				end
 				local path, trouble = o.drafts()
@@ -1103,7 +1186,10 @@ function M.new(o)
 					if not change then return failed(no) end
 					local _, own_name = thing.place_of(at)
 					is_capturing = false
-					open_new(at, own_name or name, said)
+					if hear then
+						if said then notice(said, nil) end
+						hear(at, own_name or name)
+					else open_new(at, own_name or name, said) end
 					done()
 				end)
 			end)
@@ -1131,8 +1217,90 @@ function M.new(o)
 		-- Asked for with a start, it opens after the windows of the last run, in front of them.
 		out[#out + 1] = { id = "shelf", run = function() show_shelf(nil) end, by = function(token) if is_starting then shows_shelf, shelf_token = true, token else show_shelf(token) end end }
 		add("clipboard_history", o.copies.show)
+		add("waiting", function() show_waiting() end)
 		if o.copy_color then add("pick_color", o.copy_color) end
-		if o.capture_screen then out[#out + 1] = { id = "capture_screen", run = function() capture_screen(nothing) end, first = capture_screen } end
+		if o.capture_screen then out[#out + 1] = { id = "capture_screen", run = function() capture_screen(nothing, nil) end, first = function(done) capture_screen(done, nil) end } end
+		-- `show` and `ask` (docs/asking.md): about a path, about what the asker had on its standard input, or about something new. The last two are drafts.
+		local function ask_about(shows, given, token, asker, done)
+			--: is(shows, Boolean); is(given, Map(String, Json)); is(token, Optional(String)); is(asker, asking.Asker); is(done, Function({}, {}))
+			local function refuse(why)
+				--: is(why, String)
+				asker.finish(starts.EXIT.wrong, why)
+				done()
+			end
+			--: is_function(refuse, { String }, {})
+			local texts = {} --: is(texts, Map(String, String))
+			for name, value in pairs(given) do
+				local is_need = name == "thing" or name == "new" or name == "name" or name == "question" or not shows and (name == "returns" or name == "closing")
+				if not is_need then return refuse("“" .. (shows and "show" or "ask") .. "” has no need “" .. name .. "”.") end
+				if type(value) ~= "string" then return refuse("“" .. name .. "” must be a text.") end
+				texts[name] = value
+			end
+			local returns, closing, new, name = texts.returns or "path", texts.closing or "ends", texts.new or "text", texts.name
+			if not asking.RETURNS[returns] then return refuse("“returns” is “path” or “content”.") end
+			if not asking.CLOSING[closing] then return refuse("“closing” is “ends”, “waits”, “accepts” or “gives up”.") end
+			if name and (name == "" or name:find("/", 1, true)) then return refuse("“name” can't be empty or contain “/”.") end
+			local how = { shows = shows, question = texts.question, returns = returns, closing = closing, is_new = false, writes_to = nil } --: is(how, asking.How)
+			local function begin(path, called)
+				--: is(path, String); is(called, String)
+				local ask, why = asked_now.begin(path, called, how, asker)
+				if not ask then return refuse(why or "") end
+				-- Whoever asks may have written the file anew since it was last open, as `git commit` does: where the cursor was then is nowhere now. So it opens as if for the first time,
+				-- unless something typed into it is still unsaved, which belongs where it was.
+				local key = key_of(disk.at_of(reach, path))
+				if not shows and not window_of(ask) and not done_in.is_unsaved(key) then done_in.forget(function(one) return one == key end) end
+				-- Being asked is being asked to write, so it opens for that; what is only shown opens as usual.
+				open_for_ask(path, token, not shows)
+				done()
+			end
+			--: is_function(begin, { String, String }, {})
+			local path = texts.thing
+			if path and o.kind(path) then return begin(path, name_of(path)) end
+			if path and (shows or o.kind(path:match("^(.+)/[^/]+$") or "/") ~= "dir") then return refuse("“" .. path .. "” doesn't exist.") end
+			local function draft(called, content)
+				--: is(called, String); is(content, String)
+				local folder, trouble = o.drafts()
+				if not folder then return refuse(trouble or "There is no folder for it.") end
+				-- The program doesn't end meanwhile, if this came as its last window closed.
+				acting = acting + 1
+				work.add(called, content, disk.folder_at(reach, folder), function(change, no, at)
+					acting = acting - 1
+					local there = change and disk.path_of(at)
+					if not there then return refuse(no) end
+					begin(there, name_of(there))
+				end)
+			end
+			--: is_function(draft, { String, String }, {})
+			-- As an editor does with a path where nothing is: an empty text, which is only written there when it's accepted.
+			if path then
+				how.writes_to = path
+				return draft(name_of(path), "")
+			end
+			local input = asker.input()
+			if input then return draft(name or "Untitled.txt", input) end
+			how.is_new = true
+			if new == "text" then return draft(name or "Untitled.txt", "") end
+			if new == "picture" then
+				local blank = o.blank_picture
+				if not blank then return refuse("A new picture can't be made here.") end
+				return draft(name or "Untitled.png", blank())
+			end
+			if new ~= "screenshot" then return refuse("“new” is “text”, “picture” or “screenshot”.") end
+			acting = acting + 1
+			capture_screen(function() acting = acting - 1 end, function(at, said)
+				local there = at and disk.path_of(at)
+				-- The person refused it: that is their answer.
+				if not there and said == "" then
+					asker.finish(starts.EXIT.given_up, "")
+					return done()
+				end
+				if not there then return refuse(said) end
+				begin(there, said)
+			end)
+		end
+		--: is_function(ask_about, { Boolean, Map(String, Json), Optional(String), asking.Asker, Function({}, {}) }, {})
+		out[#out + 1] = { id = "ask", run = nothing, asked = function(given, token, asker, done) ask_about(false, given, token, asker, done) end }
+		out[#out + 1] = { id = "show", run = nothing, asked = function(given, token, asker, done) ask_about(true, given, token, asker, done) end }
 		local indexes, with, look = o.indexes, o.open_with, o.look
 		if indexes then add("indexed_folders", function()
 			local why = indexes.open(bound, nil)
@@ -1157,12 +1325,21 @@ function M.new(o)
 		return out
 	end
 	--: is_function(general_actions, {}, { List(General) })
-	-- So many actions that were asked for from outside haven't told yet that windows may open.
-	local acting = 0
-	act = function(id, args, token, finish, done)
+	act = function(id, args, token, asker, done)
+		local finish = asker.finish
 		for _, one in ipairs(general_actions()) do
 			if one.id == id then
-				if args:gsub("%s", "") ~= "" and args:gsub("%s", "") ~= "{}" then
+				local given, asked = {}, one.asked --: is(given, Map(String, Json))
+				if args:find("%S") then
+					local read = json.read_any(args)
+					if type(read) ~= "table" or read.is ~= "object" then
+						finish(starts.EXIT.wrong, "The arguments of “" .. id .. "” must be a JSON object.")
+						return done()
+					end
+					given = read.fields
+				end
+				if asked then return asked(given, token, asker, done) end
+				if next(given) ~= nil then
 					finish(starts.EXIT.wrong, "“" .. id .. "” takes no arguments.")
 					return done()
 				end
@@ -1256,6 +1433,13 @@ function M.new(o)
 			end)
 		end
 		if not wants_folder then
+			searched[#searched + 1] = always("waiting", function(typed, add, ended)
+				local out = {} --: is(out, List(sources.Entry))
+				if typed:find("%S") then for _, one in ipairs(waiting_rows(typed)) do out[#out + 1] = { item = one, fit = nil } end end
+				add(out)
+				ended()
+				return nil
+			end)
 			-- What was made here and has no place yet, such as a screenshot, and isn't in a window: it stays until somebody saves or deletes it (docs/capture.md).
 			searched[#searched + 1] = always("drafts", function(typed, add, ended)
 				if not typed:find("%S") or o.kind(o.drafts_path) ~= "dir" then
@@ -1381,6 +1565,13 @@ function M.new(o)
 		return new
 	end
 	--: is_function(open_finder, { Optional(Own), String, String, Function({ Optional(String) }, {}), Optional(finders.Listed) }, { Optional(finders.Finder) })
+	show_waiting = function()
+		open_finder(nil, "all", "", function() end, { title = "Waiting for you", help = "A name, a program or a question", nothing = function(words) return words == "" and "No program is waiting for you" or "Nothing waiting with “" .. words .. "”" end,
+			ask = function(words, add)
+				add(waiting_rows(words))
+				return nil
+			end })
+	end
 	local function find(from)
 		--: is(from, Optional(Own))
 		open_finder(from, "all", "", function() end, nil)
@@ -1533,7 +1724,21 @@ function M.new(o)
 		return folder
 	end
 	--: is_function(folder_around, { String }, { Optional(String) })
-	program = { open_inside = open_inside, is_draft = is_draft, pick_color = o.pick_color, confirm = confirm, find_around = function(path, text, from)
+	forget_window = function(own)
+		local key = key_of(own.thing.at)
+		is_deleted[own.id] = true
+		done_in.forget(function(one) return one == key end)
+	end
+	program = { asking = asked_now.row, closing = function(own, is_lost, go_on)
+		-- A window that goes with the program or the desktop wasn't closed by the person: whoever asked hears that the program ended.
+		if is_lost or is_ending then return go_on() end
+		-- The program doesn't end with its last window while an answer is being written.
+		opening = opening + 1
+		asked_now.closed(own, function()
+			opening = opening - 1
+			go_on()
+		end)
+	end, open_inside = open_inside, is_draft = is_draft, pick_color = o.pick_color, confirm = confirm, find_around = function(path, text, from)
 		local folder = folder_around(path)
 		if not folder then return end
 		open_at(disk.at_of(reach, folder), name_of(folder), nil, function(own, trouble)
@@ -1660,6 +1865,7 @@ function M.new(o)
 			o.drop_draft(path)
 			gone({ path })
 		end }, came_forward = function(own)
+			asked_now.seen(own.thing.at)
 			if o.versions and not has_newer then
 				o.versions.check(function()
 					if has_newer then return end
@@ -1717,11 +1923,16 @@ function M.new(o)
 		end
 		open_at(at, name, nil, function(own, cannot) if not own and cannot ~= "" then notice(cannot, nil) end end)
 	end
+	-- What was asked for to be written into (docs/asking.md), until its window is there.
+	local typed_at = {} --: is(typed_at, Set(String))
 	local function open_asked()
 		local paths, token = to_open, by_token
 		to_open, by_token = {}, nil
 		for i, path in ipairs(paths) do
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(own, trouble)
+				local types = typed_at[path]
+				typed_at[path] = nil
+				if own and types then own.begin_typing() end
 				if own then
 					-- A token can only be used once.
 					if token and i == #paths then
@@ -1737,6 +1948,12 @@ function M.new(o)
 		end
 	end
 	--: is_function(open_asked, {}, {})
+	open_for_ask = function(path, token, types)
+		by_token = token or by_token
+		to_open[#to_open + 1] = path
+		if types then typed_at[path] = true end
+		if not is_starting then open_asked() end
+	end
 	local function introduce_copies()
 		local text, front = introduction, all[#all]
 		-- The search window has said it itself.
@@ -1803,7 +2020,7 @@ function M.new(o)
 		local words = finding
 		finding = nil
 		if words then open_finder(nil, "all", words, function() end, nil) else look_for_one() end
-	end, act = function(id, args, token, finish, done) act(id, args, token, finish, done) end, capture_screen = function() capture_screen(nothing) end, quit = quit, is_ending = function() return is_ending end, say = function(text)
+	end, act = function(id, args, token, asker, done) act(id, args, token, asker, done) end, capture_screen = function() capture_screen(nothing, nil) end, show_waiting = function() show_waiting() end, quit = quit, is_ending = function() return is_ending end, say = function(text)
 		local own = all[#all]
 		if own then own.say(text) else notice(text, nil) end
 	end, asked = function(paths, token)
@@ -1827,6 +2044,8 @@ function M.new(o)
 		local own = all[#all]
 		return own and disk.path_of(own.thing.at) or nil
 	end, stays = function() return stays end, small = small_in_finder, confirm = confirm, finish = function()
+		-- Whoever asked hears that nobody answers any more, so nothing waits for the person.
+		if ask_notices then ask_notices.stop() end
 		done_in.settle()
 		keep(nothing)
 	end }

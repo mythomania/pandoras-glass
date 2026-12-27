@@ -61,6 +61,10 @@ M.people = {
 	sort = { label = "Sort", words = "order arrange by", is_here = true },
 	find_in_files = { label = "Find and replace in files…", words = "search text folder grep substitute", is_here = true },
 	apply_changes = { label = "Replace matches", words = "apply", is_here = true },
+	accept_ask = { label = "Accept", words = "answer send done ask return", is_here = true },
+	give_up_ask = { label = "Give up", words = "answer cancel refuse decline ask", is_here = true },
+	send_ask = { label = "Send", words = "answer accept done ask return", is_here = true },
+	not_send_ask = { label = "Don't send", words = "answer cancel give up refuse decline ask", is_here = true },
 	index_folder = { label = "Index this folder", words = "search faster find index" },
 	indexed_folders = { label = "Indexed folders…", words = "search faster find index manage remove", is_here = true },
 	open_match = { label = "Open match", words = "show file place go to", is_here = true },
@@ -204,6 +208,7 @@ M.people = {
 	pick_color = { label = "Pick a color from the screen", words = "eyedropper color picker pipette hex rgb sample", is_here = true },
 	capture_screen = { label = "Take a screenshot", words = "screen capture picture print snip grab", is_here = true },
 	clipboard_history = { label = "Clipboard history", words = "copies copied paste earlier manager", is_here = true },
+	waiting = { label = "Waiting for you", words = "asks asked programs questions answer pending editor", is_here = true },
 	shelf = { label = "Shelf", words = "drag drop collect gather hold temporary", is_here = true },
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
@@ -383,6 +388,9 @@ M.bindings = {
 	{ id = "filter_rows", scope = "thing", keys = { "ctrl+shift+l" }, in_text = true },
 	{ id = "find_in_files", scope = "thing", keys = { "ctrl+shift+f" }, in_text = true },
 	{ id = "apply_changes", scope = "thing", keys = { "ctrl+enter" }, in_text = true },
+	-- What another program asks (docs/asking.md): the key that sends in most programs. After "apply_changes", which is only there while matches are shown.
+	{ id = "accept_ask", scope = "thing", keys = { "ctrl+enter" }, in_text = true },
+	{ id = "send_ask", scope = "thing", keys = { "ctrl+enter" }, in_text = true },
 	-- Only in a folder, where there is nothing else to save.
 	{ id = "save_all", scope = "thing", keys = { "ctrl+s" }, in_text = true },
 	{ id = "find_entry", scope = "thing", keys = { "ctrl+f" }, in_text = true },
@@ -530,8 +538,9 @@ M.slots = {
 
 -- What stands beside a window, and where: "top_left", "top_right", "bottom_left", "bottom_end" (the right end of the bottom) or "bottom" (directly below the window and as wide; what is at the other two is then below that). Those with the same side stand next to each other, in this order. "name" is also where something is said or typed.
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
--- "changes" and "tools" come first on their sides: the others there come and go, and would move another button under the pointer.
-M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" } }
+-- "changes" and "tools" come first on their sides: the others there come and go, and would move another button under the pointer. "ask" (what another program asks, docs/asking.md) is
+-- before them: it's there from the beginning, and its buttons are to be in reach where the window is narrow.
+M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" } }
 --: is(M.beside, List({ id = String, side = String }))
 
 -- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
@@ -784,6 +793,7 @@ M.groups = {
 	{ label = "Program", ids = [[
 		find
 		clipboard_history
+		waiting
 		shelf
 		clear_shelf
 		pick_color
@@ -826,6 +836,7 @@ M.sources = {
 	units = { label = "Unit conversion", scope = { "unit", "units", "convert" } },
 	windows = { label = "Open windows", scope = { "window", "windows", "win" } },
 	drafts = { label = "Drafts", scope = { "draft", "drafts" } },
+	waiting = { label = "Waiting for you", scope = { "asks", "asked" } },
 	notes = { label = "Notes", scope = { "note", "notes" } },
 	tasks = { label = "Tasks in notes", scope = { "task", "tasks", "todo" } },
 	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },
