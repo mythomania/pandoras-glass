@@ -6,10 +6,8 @@
 --       values: what is read from inside files for their columns (files.read_values), for a Way that lists files; nil: nothing is
 --       most_read(): to sort by what is inside files, more files than this are only read when the person asks for it ("read_all")
 --     feed: what the Way says of its list:
---       kind: as everything.arranging has it. at_of(key): the address of the thing with this key. key_of(thing): the key of a thing of this list; nil: its name is. sample(keys): a list that stands for many things (way.Manys); nil: things are there anyway
+--       kind: as everything.arranging has it. Its sort, filter and layout are the settings' for lists of this kind (everything.seen's lists), written by the window (way.Around's arrange). at_of(key): the address of the thing with this key. key_of(thing): the key of a thing of this list; nil: its name is. sample(keys): a list that stands for many things (way.Manys); nil: things are there anyway
 --       reload(done): reads everything again; done(nil), or done(why). ask(): something may have changed
---       arranged(), arrange(new): the sort, filter and layout of this list, and writing them, where the settings have none for its kind; what is nil in them is as the kind says, or stays.
---         nil: they are the settings' for folders, written by the window (way.Around's arrange)
 --       control(key): something to press on the row of this item, such as what plays it: a sign of SIGNS, what it's called, and what a press does, which neither chooses nor opens the item.
 --         It's seen while the pointer is over the row, the row is chosen, or it's on (is_on); nil: this row has none
 --       progress(key): how far something has come with this item, from 0 to 1, shown on its row; seek(share, is_dragged): the person wants it elsewhere; nil: nothing goes on
@@ -75,8 +73,6 @@ local M = {}
 --:   sample = Optional(Function({ List(String) }, { List(Thing) })),
 --:   reload = Function({ Function({ Optional(String) }, {}) }, {}),
 --:   ask = Function({}, {}),
---:   arranged = Optional(Function({}, { arranging.Arranged })),
---:   arrange = Optional(Function({ arranging.Arranged }, {})),
 --:   stays_at_beginning = Optional(Boolean),
 --:   control = Optional(Function({ String }, { Optional(RowControl) })),
 --:   progress = Optional(Function({ String }, { Optional(RowProgress) })),
@@ -147,9 +143,7 @@ function M.new(o, around, feed)
 	local BEGINS_DOWN = {} --: is(BEGINS_DOWN, Set(String))
 	for _, one in ipairs(kind.parts) do if one.begins_down then BEGINS_DOWN[one.id] = true end end
 	local function said_now()
-		local own = feed.arranged and feed.arranged()
-		local seen = not own and around.seen(kind.id, around.thing) or nil
-		if seen then return { sort = seen.sort, filter = seen.filter, layout = seen.layout } end
+		local own = around.seen(kind.id, around.thing).lists[kind.id]
 		return { sort = own and own.sort or kind.sort, filter = own and own.filter or {}, layout = own and own.layout or kind.layout }
 	end
 	--: is_function(said_now, {}, { Said })
@@ -586,7 +580,9 @@ function M.new(o, around, feed)
 		local now = searching
 		if now and text then now.set_text(text) end
 	end
-	local arrange_here, look_for_folders = feed.arrange or around.arrange, not feed.arrange and around.look_for_folders or nil
+	local write, write_all = around.arrange, around.arrange_all
+	local arrange_here, arrange_all = write and function(new) write(kind.id, new) end or nil, write_all and function(what) write_all(kind.id, what) end or nil
+	--: is(arrange_here, Optional(Function({ arranging.Arranged }, {}))); is(arrange_all, Optional(Function({ OneOf("sort", "filter", "layout") }, {})))
 	local function sort_by(f)
 		--: is(f, Function({ Map(String, String) }, {}))
 		if not arrange_here then return end
@@ -631,7 +627,7 @@ function M.new(o, around, feed)
 		--: is(id, String)
 		local as, part = id:match("^layout_(.*)$"), id:match("^show_(.*)$")
 		if id == "layout_for_all" then
-			if look_for_folders then look_for_folders("layout") end
+			if arrange_all then arrange_all("layout") end
 		elseif id == "side_preview" then change_layout(function(new) new.preview = new.preview == "true" and "false" or "true" end)
 		elseif as then change_layout(function(new) new.as = as end)
 		elseif part then
@@ -655,7 +651,7 @@ function M.new(o, around, feed)
 		local beside = {} --: is(beside, List(choosers.Choice))
 		if around.has_side_preview then beside[1] = { id = "side_preview", label = around.label("side_preview"), is_on = layout ~= nil and layout.preview == "true" } end
 		return { { label = "View", is = "one", choices = { { id = "layout_tiles", label = "Tiles", is_on = not wides }, { id = "layout_list", label = "List", is_on = wides ~= nil } } },
-			{ label = wides and "Columns" or "Below the name", is = "any", choices = choices }, { label = "", is = "any", choices = beside }, { label = "", is = "do", choices = look_for_folders and { { id = "layout_for_all", label = around.label("layout_for_all"), is_on = false } } or {} } }
+			{ label = wides and "Columns" or "Below the name", is = "any", choices = choices }, { label = "", is = "any", choices = beside }, { label = "", is = "do", choices = arrange_all and { { id = "layout_for_all", label = around.label("layout_for_all"), is_on = false } } or {} } }
 	end, pick = layout_do } --: is(laying, choosers.Chooser)
 	local SAYS = { sort_ascending = { "direction", "ascending" }, sort_descending = { "direction", "descending" }, names_natural = { "names", "natural" }, names_plain = { "names", "plain" },
 		folders_first = { "folders", "first" }, folders_mixed = { "folders", "mixed" } } --: is(SAYS, Map(String, List(String)))
@@ -664,7 +660,7 @@ function M.new(o, around, feed)
 		local by, says = id:match("^sort_by_(.*)$"), SAYS[id]
 		if by then order_by(by)
 		elseif says then sort_by(function(new) new[says[1] or ""] = says[2] end)
-		elseif id == "sort_for_all" and look_for_folders then look_for_folders("sort") end
+		elseif id == "sort_for_all" and arrange_all then arrange_all("sort") end
 	end
 	--: is_function(sort_do, { String }, {})
 	local function choices_of(ids)
@@ -692,7 +688,7 @@ function M.new(o, around, feed)
 		local out = { { label = "", is = "one", choices = by }, { label = "", is = "one", choices = choices_of({ "sort_ascending", "sort_descending" }) },
 			{ label = "", is = "one", choices = choices_of({ "names_natural", "names_plain" }) } } --: is(out, List(choosers.Group))
 		if kind.has_folders then out[#out + 1] = { label = "", is = "one", choices = choices_of({ "folders_mixed", "folders_first" }) } end
-		if look_for_folders then out[#out + 1] = { label = "", is = "do", choices = choices_of({ "sort_for_all" }) } end
+		if arrange_all then out[#out + 1] = { label = "", is = "do", choices = choices_of({ "sort_for_all" }) } end
 		return out
 	end, pick = sort_do } --: is(sorting, choosers.Chooser)
 	local function toggled(all, id)
@@ -731,7 +727,7 @@ function M.new(o, around, feed)
 			else for i, one in ipairs(group.choices) do choices[i] = { id = group.id .. " " .. one.id, label = one.label, is_on = filter[group.id] == one.id } end end
 			out[#out + 1] = { label = group.label, is = "any", choices = choices }
 		end
-		if look_for_folders and not is_usual() then out[#out + 1] = { label = "", is = "do", choices = choices_of({ "filter_always" }) } end
+		if arrange_all and not is_usual() then out[#out + 1] = { label = "", is = "do", choices = choices_of({ "filter_always" }) } end
 		return out
 	end, pick = function(id)
 		local what, one = id:match("^(%a+) (.*)$")
@@ -777,19 +773,19 @@ function M.new(o, around, feed)
 			for _, one in ipairs(kind.parts) do local id = one.id; add("sort_by_" .. id, function() order_by(id) end) end
 			for _, id in ipairs({ "sort_ascending", "sort_descending", "names_natural", "names_plain", "folders_mixed", "folders_first", "sort_for_all" }) do
 				local says = SAYS[id]
-				if says and says[1] == "folders" and not kind.has_folders or id == "sort_for_all" and not look_for_folders then continue end
+				if says and says[1] == "folders" and not kind.has_folders or id == "sort_for_all" and not arrange_all then continue end
 				if not says or said(says[1] or "") ~= says[2] then add(id, function() sort_do(id) end) end
 			end
 			add(wides and "layout_tiles" or "layout_list", function() layout_do(wides and "layout_tiles" or "layout_list") end)
 			for _, one in ipairs(kind.parts) do add("show_" .. one.id, function() layout_do("show_" .. one.id) end) end
 			if around.has_side_preview then add("side_preview", function() layout_do("side_preview") end) end
-			if look_for_folders then add("layout_for_all", function() layout_do("layout_for_all") end) end
-			if look_for_folders and not is_usual() then
+			if arrange_all then add("layout_for_all", function() layout_do("layout_for_all") end) end
+			if arrange_all and not is_usual() then
 				add("filter_always", function()
 					local own = copy_of(filter)
 					arrange_here({ sort = nil, filter = own, layout = nil })
 					noted:wrote("all")
-					around.say(next(own) and "This folder now opens with this filter" or "This folder now opens without a filter")
+					around.say("“" .. around.thing.name .. "” now opens " .. (next(own) and "with this filter" or "without a filter"))
 				end)
 			end
 		end
@@ -817,7 +813,7 @@ function M.new(o, around, feed)
 		if in_search then return in_search.page(around.seen(kind.id, around.thing).search(scale)) end
 		noted:read("all")
 		lay_out()
-		-- The settings were changed elsewhere, such as for all folders.
+		-- The settings were changed elsewhere, such as for all lists of this kind.
 		if not is_first and not is_due and not is_same(sort, said_now().sort) then
 			is_due = true
 			kept:timers():after(0, function()

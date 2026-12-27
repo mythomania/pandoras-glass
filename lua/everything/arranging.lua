@@ -1,7 +1,7 @@
 -- In which order the things in a list are, which of them are shown, and what is said about each: as data for each kind of list, and what makes of it what everything.arranged files by. It doesn't draw anything.
 --
 --   Kind: what can be shown, sorted and filtered in one kind of list, such as folders (arranging.FOLDER). Nothing in it is a function
---     parts, groups, sort, layout: below. has_folders: some of its things contain others, which can come first. words_in: the property that the words of the filter have to be in; nil: any
+--     label: what such lists are called, as a plural. parts, groups, sort, layout: below. has_folders: some of its things contain others, which can come first. words_in: the property that the words of the filter have to be in; nil: any
 --   Part: something that is known about a thing, such as its size. It can be a column of the list, a line below the names of the tiles, and what the list is sorted by; "sort_by_" and "show_" with its id are
 --     the actions for it (shipped.people). name: as properties are called, with the unit at the end. wide: its column, in heights of the text.
 --     begins_down: people expect the newest and the largest first, but names from A
@@ -69,6 +69,7 @@ local M = {}
 --: }
 --: Kind = {
 --:   id = String,
+--:   label = String,
 --:   parts = List(Part),
 --:   groups = List(Group),
 --:   sort = Map(String, String),
@@ -152,7 +153,7 @@ M.parts = {
 }
 --: is(M.parts, List(Part))
 
-M.FOLDER = { id = "folder", parts = M.parts, sort = M.SORT, layout = M.LAYOUT, has_folders = true, words_in = property.names.title, groups = {
+M.FOLDER = { id = "folder", label = "Folders", parts = M.parts, sort = M.SORT, layout = M.LAYOUT, has_folders = true, words_in = property.names.title, groups = {
 	{ id = "kinds", label = "Type", name = "kind", is = "text", choices = file_kinds },
 	{ id = "modified", label = "Date modified", name = "changed_at", is = "time", choices = M.TIMES },
 	{ id = "size", label = "Size", name = "size_bytes", is = "number", choices = M.SIZES },

@@ -1,7 +1,7 @@
 -- The kinds of lists that aren't folders, as data (everything.arranging's Kind): what each can show, be sorted by and be filtered by. The id of a part is the name of the property
 -- that it shows (running.program_rows), and its name ends as everything.words writes its values.
 --
---   list_kinds.programs: what runs. list_kinds.all: all of them
+--   list_kinds.programs: what runs. list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
 local arranging = require("everything.arranging")
 
 local M = {}
@@ -13,7 +13,7 @@ local function choice(id, label, from, to)
 end
 --: is_function(choice, { String, String, Optional(Number), Optional(Number) }, { arranging.Choice })
 
-M.programs = { id = "programs", has_folders = false, words_in = nil,
+M.programs = { id = "programs", label = "Running programs", has_folders = false, words_in = nil,
 	parts = {
 		{ id = "processor_share", name = "processor_share", label = "CPU", wide = 5, begins_down = true },
 		{ id = "memory_bytes", name = "memory_bytes", label = "Memory", wide = 5.5, begins_down = true },
@@ -36,5 +36,6 @@ M.programs = { id = "programs", has_folders = false, words_in = nil,
 --: is(M.programs, arranging.Kind)
 
 M.all = { M.programs } --: is(M.all, List(arranging.Kind))
+M.every = { arranging.FOLDER, M.programs } --: is(M.every, List(arranging.Kind))
 
 return M

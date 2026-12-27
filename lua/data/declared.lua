@@ -159,7 +159,7 @@ function M.list(kind, least, most)
 			if own ~= nil then out[#out + 1] = own end
 		end
 		if least and #out < least or most and #out > most then
-			wrong(("must have length %d"):format(least or most or 0))
+			wrong(least and ("must have length %d"):format(least) or most == 1 and "must have at most 1 item" or ("must have at most %d items"):format(most or 0))
 			return nil
 		end
 		return out
