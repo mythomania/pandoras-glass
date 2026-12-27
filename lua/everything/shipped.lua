@@ -18,7 +18,9 @@ local M = {}
 --   about: what it does, for a label that doesn't tell it from another one: shown while the pointer is over its button, and beside it in the search
 --   words: more search words that find it in the search window, such as earlier labels. They aren't shown
 --   is_destructive: what it takes away can't be had back afterwards, by undoing or from the trash, or is work that isn't saved. It's shown in the color `danger` wherever it's offered
---: Person = { about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
+--   question: for a function of a thing that is_destructive: what is asked before it's called (everything.confirm): the text before and the text after the thing's name in quotes, or how many there are.
+--     `about` is what the question says below it
+--: Person = { question = Optional(List(String)), about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
@@ -239,6 +241,7 @@ M.people = {
 	pause = { label = "Pause", words = "stop suspend freeze", of_interface = true },
 	go_on = { label = "Continue", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", words = "quit terminate close stop", of_interface = true },
+	end_now = { label = "End now…", question = { "End ", " now?" }, about = "It ends at once, with all that it started. Unsaved work there is lost.", words = "kill force quit terminate stop", is_destructive = true, is_apart = true, of_interface = true },
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },

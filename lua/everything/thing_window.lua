@@ -1176,7 +1176,22 @@ function M.open(program, first, saved, told, as, spot, inside)
 		add(own_ones)
 		local mover = program.move
 		local of_things = program.doing.actions_of(what, did, mover and own and function(all, folder_at, told) mover(all, folder_at, own, told) end or nil)
-		for _, one in ipairs(of_things) do if not out[one.id] then needs_all[one.id] = true end end
+		for i, one in ipairs(of_things) do
+			if not out[one.id] then needs_all[one.id] = true end
+			-- A function that can't be taken back asks first, as "Delete permanently" does.
+			local person = people[one.id]
+			local question = person and person.is_destructive and person.question
+			if person and question then
+				of_things[i] = { id = one.id, needs = one.needs, run = function(args, context)
+					local is_run, only = false, what[1]
+					local named = #what == 1 and only and "“" .. only.name .. "”" or #what .. " items"
+					program.confirm({ is_destructive = true, question = (question[1] or "") .. named .. (question[2] or ""), about = person.about or "", yes = (person.label:gsub("…$", "")), run = function()
+						is_run = true
+						one.run(args, context)
+					end, closed = function() if not is_run then context.finish() end end })
+				end }
+			end
+		end
 		add(of_things)
 		return out, order, needs_all
 	end
