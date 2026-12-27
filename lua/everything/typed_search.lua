@@ -12,18 +12,13 @@ local days = require("times.days")
 local property = require("finding.property")
 local property_kind = require("finding.property_kind")
 
--- A name that can be typed is another line here. All of these come from picture.metadata.interpreting.
-local NAMES = { camera = "camera", lens = "lens", prompt = "prompt", model = "model", author = "author", keyword = "keywords", keywords = "keywords", description = "description", software = "software", taken = "taken_at",
-	-- Of weights.reading.
-	architecture = "architecture", quantization = "quantization", base = "base_model", format = "format",
-	-- Of executables.reading.
-	interpreter = "interpreter", subsystem = "subsystem", product = "product", company = "company", version = "version", signed = "signed_by" } --: is(NAMES, Map(String, String))
+local typed_names = require("everything.typed_names")
+
+-- The names that can be typed, and where a name, its colon and its value are in a text, are in everything.typed_names.
+local NAMES, NUMBERS = typed_names.texts, typed_names.numbers
 
 local DAY = 86400
 
--- Numbers of film.facts. slack: how far from a single typed number it may be.
-local NUMBERS = { length = { name = "length_seconds", slack = 0.5 }, width = { name = "width_px", slack = 0 }, height = { name = "height_px", slack = 0 }, fps = { name = "frames_per_second", slack = 0.5 },
-	parameters = { name = "parameter_count", slack = 0 }, context = { name = "context_length_tokens", slack = 0 }, rank = { name = "network_rank", slack = 0 } } --: is(NUMBERS, Map(String, { name = String, slack = Number }))
 local UNITS = { [""] = 1, s = 1, sec = 1, min = 60, m = 60, h = 3600 } --: is(UNITS, Map(String, Number))
 
 -- "90", "90s", "10min", "1.5h", "1:30", "1:02:03" -> seconds; without a unit, the number as it is.
@@ -95,23 +90,12 @@ end
 
 return function(text, kind_of)
 	--: is(text, String); is(kind_of, Optional(Function({ String }, { Optional(property_kind.Kind) })))
-	local out, said, at = {}, {}, 1 --: is(out, List(property.Condition)); is(said, List(String))
-	while true do
-		local from = text:find("%S", at)
-		if not from then return out, said end
-		local typed_name, after = text:match("^(%a+):()", from)
-		local key = type(typed_name) == "string" and typed_name:lower() or ""
-		local name = NAMES[key] or NUMBERS[key] and NUMBERS[key].name or key == "codec" and "video_codec" or nil
-		if not name then
-			local own_name, own_after = text:match("^([%a_][%w_.%-]*):()", from)
-			if type(own_name) == "string" and type(own_after) == "number" and text:sub(own_after, own_after) ~= "/" then name, after = own_name, own_after end
-		end
-		local begins = name and type(after) == "number" and after or from
-		-- Quotes keep words together. The last one can be missing while it's typed.
-		local value, stop = text:match('^"([^"]*)"?()', begins)
-		if not name or type(value) ~= "string" then value, stop = text:match("^(%S*)()", begins) end
-		local wanted = type(value) == "string" and value or ""
-		at = type(stop) == "number" and stop or #text + 1
+	local out, said = {}, {} --: is(out, List(property.Condition)); is(said, List(String))
+	for _, piece in ipairs(typed_names.pieces(text)) do
+		local typed = piece.typed
+		local key = typed and typed:find("^%a+$") and typed:lower() or ""
+		local name = NAMES[key] or NUMBERS[key] and NUMBERS[key].name or key == "codec" and "video_codec" or typed
+		local wanted = piece.value
 		local own = nil --: is(own, Optional(property.Condition))
 		local kind = name and wanted ~= "" and not NAMES[key] and not NUMBERS[key] and key ~= "codec" and kind_of and kind_of(name) or nil
 		local of_kind = kind and name and property_kind.conditions(kind, name, wanted) or nil
@@ -126,8 +110,9 @@ return function(text, kind_of)
 		elseif name then own, said[#said + 1] = { is = "text has", name = name, text = wanted }, wanted end
 		if own then out[#out + 1] = own
 		else
-			local word = text:sub(from, at - 1)
+			local word = text:sub(piece.from, piece.to - 1)
 			out[#out + 1], said[#said + 1] = { is = "text has", name = nil, text = word }, word
 		end
 	end
+	return out, said
 end

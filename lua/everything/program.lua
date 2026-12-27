@@ -208,6 +208,7 @@ local M = {}
 --:   places = Map(String, Place),
 --:   shelf = shelves.OnShelf,
 --:   properties = Optional(set_properties.SetProperties),
+--:   conditions = Optional(Function({ Function({}, { List(String) }) }, { finders.Conditions })),
 --:   searches = Optional(saved_searches.SavedSearches),
 --:   hold_ending = Optional(Function({ Boolean }, {})),
 --:   clock = Function({}, { arranging.Clock }),
@@ -1957,7 +1958,14 @@ function M.new(o)
 		end)
 		if not wants_folder then for _, one in ipairs(o.sources or {}) do searched[#searched + 1] = one end end
 		local message = not list and not wants_folder and introduction or nil
-		local new, why = finders.open({ keys = key_setter and { shown = function(id) return bindings.shown(bound, id) end, listen = key_setter.listen } or nil, message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, reopen = reopen_last, picked = picked, sources = searched, chosen = chosen, wake = o.wake, selects = selects, complete = function(typed, told) complete(typed, told, base) end, open = function(at, name) open_found(at, name, nil) end, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
+		local function scopes()
+			local out, has = {}, {} --: is(out, List(String)); is(has, Set(String))
+			for _, source in ipairs(searched) do for _, word in ipairs(source.scope) do if not has[word] then out[#out + 1], has[word] = word, true end end end
+			return out
+		end
+		--: is_function(scopes, {}, { List(String) })
+		local conditions = not list and not wants_folder and o.conditions and o.conditions(scopes) or nil
+		local new, why = finders.open({ conditions = conditions, keys = key_setter and { shown = function(id) return bindings.shown(bound, id) end, listen = key_setter.listen } or nil, message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, reopen = reopen_last, picked = picked, sources = searched, chosen = chosen, wake = o.wake, selects = selects, complete = function(typed, told) complete(typed, told, base) end, open = function(at, name) open_found(at, name, nil) end, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then

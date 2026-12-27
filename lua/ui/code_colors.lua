@@ -79,6 +79,13 @@ function M.found(ink)
 end
 --: is_function(M.found, { Number }, { Number })
 
+-- The plate of a token (text.editor's): what fills it, which is laid twice under its name, and its line. The ink, mostly transparent.
+function M.token(ink)
+	--: is(ink, Number)
+	return ink % 0x1000000 + 0x1c000000, ink % 0x1000000 + 0x48000000
+end
+--: is_function(M.token, { Number }, { Number, Number })
+
 -- Behind other places with the selected text, and for lines and signs that aren't text: the ink, nearly transparent.
 function M.same(ink)
 	--: is(ink, Number)
