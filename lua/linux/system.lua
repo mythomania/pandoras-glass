@@ -413,6 +413,10 @@ return function(opts)
 		local conn = connections_to(connection, descriptor.close)
 		-- A window's poll reads its own socket; this is for the polls of other windows, and for a connection that has outlived its window.
 		if connection.fd then socket.watch(connection.fd, function() conn:serve() end) end
+		for i = #connected, 1, -1 do
+			local one = connected[i]
+			if one and one.dead then table.remove(connected, i) end
+		end
 		connected[#connected + 1] = conn
 		return conn
 	end

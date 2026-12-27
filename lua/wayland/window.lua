@@ -118,7 +118,7 @@ local M = {}
 local Window = {}
 Window.__index = Window
 
-local BUTTONS = { [0x110] = 1, [0x112] = 2, [0x111] = 3 }
+local BUTTONS = { [0x110] = 1, [0x112] = 2, [0x111] = 3, [0x113] = 4, [0x114] = 5, [0x116] = 4, [0x115] = 5 }
 -- wl_pointer.axis_source
 local SOURCES = { [0] = "wheel", "finger", "continuous", "wheel_tilt" }
 -- xdg_toplevel.resize_edge

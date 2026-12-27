@@ -65,6 +65,7 @@ local pressing = require("ui.control")
 local timers = require("ui.timer")
 local usages = require("actions.usage")
 local values = require("web.values")
+local visits = require("everything.visits")
 local way = require("everything.way")
 
 local M = {}
@@ -93,7 +94,13 @@ local M = {}
 --   told(nil, false) if the view saves by itself now, and is_unsaved() says when it has
 -- ask_changed(): what Program.asking says of its thing is different
 -- against: the address of the file that its text is compared with
+-- visits: where somebody was before in this window; nil: no folder was left there.
+-- again_here(): a presentation that shows the next thing in this window instead; nil: not here
+-- select(name): what has this name in it is selected
 --: Own = {
+--:   visits = Optional(visits.Visits),
+--:   again_here = Function({}, { Optional(presentations.Presentation) }),
+--:   select = Function({ String }, {}),
 --:   against = Optional(String),
 --:   write_out = Function({ Function({ Optional(String), Boolean }, {}) }, {}),
 --:   begin_typing = Function({}, {}),
@@ -159,7 +166,10 @@ local M = {}
 -- open_inside(thing, presentation, told): shows it in there, in a part of another window (everything.nested); told as by open. nil: not supported here
 -- asking(at): what another program asks about the thing there; nil: nothing, or nobody can ask here
 -- closing(own, is_lost, go_on): its window is gone, and go_on() is to be called once its view isn't needed for an answer any more
+-- into(thing, own): shows it in that window instead -> whether it does; false: it opens in one of its own. back(own), forward(own), up(own) -> what goes there, or nil if there is nothing
+--: Travel = { into = Function({ Thing, Own }, { Boolean }), back = Function({ Own }, { Optional(Function({}, {})) }), forward = Function({ Own }, { Optional(Function({}, {})) }), up = Function({ Own }, { Optional(Function({}, {})) }) }
 --: Program = {
+--:   travel = Optional(Travel),
 --:   is_read_only = Optional(Boolean),
 --:   asking = Optional(Function({ String }, { Optional(Asking) })),
 --:   closing = Optional(Function({ Own, Boolean, Function({}, {}) }, {})),
@@ -309,7 +319,9 @@ local function end_of(path)
 end
 --: is_function(end_of, { String }, { String })
 
-function M.open(program, first, saved, told, as, spot, inside)
+-- into: shows it instead of the program's own presentation (Own.again_here).
+function M.open(program, first, saved, told, as, spot, inside, into)
+	--: is(into, Optional(presentations.Presentation))
 	--: is(inside, Optional(Place))
 	--: is(spot, Optional(presentations.Spot))
 	--: is(as, Optional(String))
@@ -318,6 +330,15 @@ function M.open(program, first, saved, told, as, spot, inside)
 	--: is(saved, Optional(Json))
 	--: is(told, Function({ Optional(Own), String }, {}))
 	local place = inside or program --: is(place, Place)
+	local shows_in = into or place.windows --: is(shows_in, presentations.Presentation)
+	local function present(options)
+		--: is(options, presentations.Options)
+		local window, why = shows_in.open(options)
+		-- It holds what was in the window before, and that what was there before it.
+		into, shows_in = nil, place.windows
+		return window, why
+	end
+	--: is_function(present, { presentations.Options }, { Optional(presentations.Window), Optional(String) })
 	local reach, types, people = program.reach, program.types, program.people
 	local mine, own_fields = first, type(saved) == "table" and saved.is == "object" and saved.fields or {}
 	--: is(mine, Thing); is(own_fields, Map(String, Json))
@@ -1011,7 +1032,18 @@ function M.open(program, first, saved, told, as, spot, inside)
 			for _, one in ipairs(what) do open(one) end
 		end
 		--: is_function(each, { Function({ Thing }, {}) }, {})
-		if not is_self then add("open", now(function() each(program.open) end)) end
+		local travel, here = program.travel, own
+		if not is_self then add("open", now(function()
+			local only = #what == 1 and what[1]
+			if only and travel and here and not inside and travel.into(only, here) then return end
+			each(program.open)
+		end)) end
+		if travel and here and not inside then
+			local back, forward, up = travel.back(here), travel.forward(here), travel.up(here)
+			if back then add("go_back", now(back)) end
+			if forward then add("go_forward", now(forward)) end
+			if up then add("go_to_parent", now(up)) end
+		end
 		local open_again = program.open_again
 		if open_again then add("open_again", now(function() each(function(one) open_again(one, own) end) end)) end
 		local compare, one_file, other_file = program.compare, what[1], what[2]
@@ -1613,6 +1645,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 		--: is(name, String); is(is_in_text, Boolean); is(event, bindings.Event)
 		local tool = editing
 		if tool and tool.press and not is_in_text and tool.press(name) then return true end
+		-- It means something in a list, and elsewhere the middle button does other things.
+		if name == "item:middle" and meant(event, nil)[1] == mine then return false end
 		return bindings.run(program.bindings, commands(), "thing", name, is_in_text, event)
 	end
 	--: is_function(press, { String, Boolean, bindings.Event }, { Boolean })
@@ -1934,6 +1968,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 			if against_at then fields_out.against = own_fields.against end
 			if editing then fields_out.editing = editing.id end
 			if own and own.through then fields_out.through = own.through end
+			local before = own and own.visits and own.visits.out()
+			if before ~= nil then fields_out.visits = before end
 			fields_out.done, fields_out.undone = told_of(done), told_of(undone)
 			for name, one in pairs(remembered) do fields_out[name] = one end
 			local now_open = opened
@@ -1965,7 +2001,12 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end, say = say, say_until = function(text)
 			say(text)
 			return function() if said == text then say("") end end
-		end, did = did, actions = items, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
+		end, did = did, actions = items, visits = nil, again_here = function()
+			local window = opened
+			local replace = window and window.replace
+			if not replace then return nil end
+			return { nest_in = place.windows.nest_in, preview_beside = place.windows.preview_beside, REMEMBERED = place.windows.REMEMBERED, open_palette = place.windows.open_palette, open = replace }
+		end, select = function(name) if new.things then new.things.came({ name }, nil) end end, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
 		own = now_own
 		local over_paths, over_x, over_y = {}, 0, 0 --: is(over_paths, List(String)); is(over_x, Number); is(over_y, Number)
 		-- Where the pointer was when what it holds was given a place here. That moves other things, and one that comes to lie under the pointer isn't meant.
@@ -2101,7 +2142,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				end)
 			end })
 		end
-		local window, why = place.windows.open(options)
+		local window, why = present(options)
 		if not window then
 			new.close(way.nothing)
 			return told(nil, why or "there is no window")
@@ -2110,7 +2151,10 @@ function M.open(program, first, saved, told, as, spot, inside)
 		if not as then kept:hear(function(name, how, edit, field) program.edited(now_own, name, how, edit, field) end) end
 		follow()
 		begin_editing(new)
-		told(now_own, "")
+		-- It can hold the view that this one has replaced, and that the one before it.
+		local tell = told
+		told = way.nothing
+		tell(now_own, "")
 	end
 	--: is_function(show, { way.View, way.Way }, {})
 	-- The content of another file, now and whenever it changes.
@@ -2422,6 +2466,6 @@ function M.open(program, first, saved, told, as, spot, inside)
 	--: is_function(ask_way, { Number }, {})
 	ask_way(1)
 end
---: is_function(M.open, { Program, Thing, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Place) }, {})
+--: is_function(M.open, { Program, Thing, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Place), Optional(presentations.Presentation) }, {})
 
 return M

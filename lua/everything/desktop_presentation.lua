@@ -161,8 +161,9 @@ end
 local SIDES = { top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_left = { "top_left", "top_right" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" }, below = { "bottom", "bottom" }, bottom_end = { "bottom_right", "bottom_left" } }
 --: is(SIDES, Map(String, List(String)))
 
-local function open_window(o, options)
-	--: is(o, Options); is(options, presentations.Options)
+-- over: what is in the window that it's to be shown in, or nil for a new one.
+local function open_window(o, options, over)
+	--: is(o, Options); is(options, presentations.Options); is(over, Optional(ui_windows.Opened))
 	local person, view, noted, beside_kept = o.person, options.view, changes.new(), keeping.new(nil)
 	local inside, beside, menu, opened = nil, nil, nil, nil
 	--: is(inside, Optional(ui_windows.Inside)); is(beside, Optional(besides.Beside)); is(menu, Optional(markings.Menu)); is(opened, Optional(ui_windows.Opened))
@@ -174,6 +175,7 @@ local function open_window(o, options)
 	--: is_function(colors_now, {}, { markings.Colors })
 	-- The controls as they are now. Making them takes a while (every toolbar's parts, every row of buttons), and each showing of the window asks for them several times,
 	-- so they're kept until something that they were made of is written, and for at most CONTROLS_MS for what nobody notes.
+	local is_closed = false
 	local controls_kept, controls_until = nil, 0 --: is(controls_kept, Optional(List(presentations.Control)))
 	local controls_reader = changes.reader(function()
 		controls_kept = nil
@@ -183,6 +185,7 @@ local function open_window(o, options)
 		noted:read("controls")
 		local kept, now = controls_kept, o.now_ms()
 		if kept and now < controls_until then return kept end
+		if is_closed then return {} end
 		local made = changes.reading(controls_reader, options.controls)
 		if not made then return options.controls() end
 		controls_kept, controls_until = made, now + CONTROLS_MS
@@ -845,6 +848,8 @@ local function open_window(o, options)
 				end
 				if e.button == 1 and options.picks(given.at(x, y)) then return true end
 				event = { x = x, y = y, is_held = true, on = nil }
+				local other = e.button == 4 and "button:back" or e.button == 5 and "button:forward" or e.button == 2 and "item:middle"
+				if other then return options.press(other, false, event) end
 				return e.button == 3 and options.press("right:down", false, event)
 			end
 			local near = marks.near
@@ -937,7 +942,7 @@ local function open_window(o, options)
 		own.take(given, now and x and y and { screen = now.screen, x = now.x + x, y = now.y + y } or nil)
 	end } --: is(passing, ui_windows.Passing)
 	local content = shown.new({ person = options.person or person, kept = options.kept, page = options.page, large = view.large, pictures = view.pictures, documents = view.documents })
-	local window, why = o.windows:open({ title = options.title, person = person, kept = options.kept, bare = true, floats = true, size = view.size, first = options.first, session = { id = type(id) == "string" and id or nil, began = function(new)
+	local wanted = { title = options.title, person = person, kept = options.kept, bare = true, floats = true, size = view.size, first = options.first, session = { id = type(id) == "string" and id or nil, began = function(new)
 			options.remember("session", new)
 		end, place = place, spot = options.spot, moved = function(now) options.remember("place", placed.out(now)) end, restored = function(workspace) if workspace then options.restored(workspace) end end }, shape = view.shape and function()
 			local win = inside and inside.win
@@ -960,12 +965,20 @@ local function open_window(o, options)
 			return is_free and seen.round.window or 0
 		end, frame = function(root) return root end, paused = options.used, used = options.used, log = o.log,
 		root = options.around and options.around.root(content) or content,
-		passing = passing, closed = function(lost) options.closed(lost ~= nil) end })
+		passing = passing, closed = function(lost)
+			options.closed(lost ~= nil)
+			-- What it has read, such as the settings, outlives the window and would keep it.
+			is_closed, controls_kept = true, nil
+			changes.forget(controls_reader)
+		end } --: is(wanted, ui_windows.Options)
+	local window, why = nil, nil --: is(window, Optional(ui_windows.Opened)); is(why, Optional(String))
+	if over then window, why = over.replace(wanted) else window, why = o.windows:open(wanted) end
 	if not window then return nil, why end
 	opened = window
+	local under = window
 	local tools = {} --: is(tools, List(presentations.Tool))
 	for i, tool in ipairs(o.tools) do tools[i] = { id = tool.id, run = function(at) if inside then tool.run(inside, at) end end } end
-	return { close = window.close, forget = window.forget, go_to = window.go_to, come_forward = window.come_forward, set_title = window.set_title, size = window.size, reshape = window.reshape, copy = window.copy, copied = window.copied,
+	return { replace = function(new) return open_window(o, new, under) end, close = window.close, forget = window.forget, go_to = window.go_to, come_forward = window.come_forward, set_title = window.set_title, size = window.size, reshape = window.reshape, copy = window.copy, copied = window.copied,
 		clipboard = function() return inside and inside.win:given("clipboard") end, at = function(x, y) return inside and inside.at(x, y) or {} end, box = function(is_it) return inside and inside.box(is_it) end,
 		open_menu = function(x, y, is_held, items, _, chosen)
 			if beside then beside:hide() end
@@ -991,9 +1004,9 @@ local function open_window(o, options)
 			return inside ~= nil and inside.drag(offered, near and near.popup or nil)
 		end, tools = tools }, nil
 end
---: is_function(open_window, { Options, presentations.Options }, { Optional(presentations.Window), Optional(String) })
+--: is_function(open_window, { Options, presentations.Options, Optional(ui_windows.Opened) }, { Optional(presentations.Window), Optional(String) })
 
 return function(o)
 	--: is(o, Options)
-	return { nest_in = nested_parts, preview_beside = side_preview, REMEMBERED = { "session", "place" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options) end }
+	return { nest_in = nested_parts, preview_beside = side_preview, REMEMBERED = { "session", "place" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options, nil) end }
 end

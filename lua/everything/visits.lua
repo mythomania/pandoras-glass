@@ -1,0 +1,88 @@
+-- Where somebody was before in one place where folders are shown, for Back and Forward. It belongs to that place, such as a window, and goes along when something else is shown there.
+--
+--   visits.new(saved) -> Visits. saved: an earlier out(), or nil
+--     left(entry): from there somebody went to another folder. What was ahead is gone
+--     next(is_forth) -> where Back or Forward leads, or nil
+--     went(is_forth, entry): that was done, and entry is what was left by it
+--     drop(is_forth): where that leads doesn't exist any more
+--     moved(after): after(at) -> the thing's new address and name, or nil if it hasn't moved
+--     out() -> JSON, or nil if there is nothing to go to
+--   Entry: at, name: of the thing. view, kept: how it was left: of the window's out(), such as what was selected and where it was scrolled to
+--   At most MOST entries are kept in each direction.
+local json = require("web.json")
+local values = require("web.values")
+
+local M = {}
+
+local MOST = 50
+
+--: local Json = json.Json
+--: Entry = { at = String, name = String, view = Optional(Json), kept = Optional(Json) }
+--: Visits = { left = Function({ Entry }, {}), next = Function({ Boolean }, { Optional(Entry) }), went = Function({ Boolean, Entry }, {}), drop = Function({ Boolean }, {}), moved = Function({ Function({ String }, { Optional(String), Optional(String) }) }, {}), out = Function({}, { Optional(Json) }) }
+
+local function read(saved)
+	--: is(saved, Json)
+	local out = {} --: is(out, List(Entry))
+	for _, one in ipairs(values.items(saved)) do
+		local fields = values.fields(one)
+		out[#out + 1] = { at = values.text(fields.at), name = values.text(fields.name), view = fields.view, kept = fields.kept }
+	end
+	return out
+end
+--: is_function(read, { Json }, { List(Entry) })
+
+local function written(list)
+	--: is(list, List(Entry))
+	local items = {} --: is(items, List(Json))
+	for i, one in ipairs(list) do
+		local fields = { at = one.at, name = one.name } --: is(fields, Map(String, Json))
+		if one.view ~= nil then fields.view = one.view end
+		if one.kept ~= nil then fields.kept = one.kept end
+		items[i] = { is = "object", fields = fields }
+	end
+	return { is = "list", items = items }
+end
+--: is_function(written, { List(Entry) }, { Json })
+
+function M.new(saved)
+	--: is(saved, Optional(Json))
+	-- The last one of each is where that leads.
+	local back, forth = {}, {} --: is(back, List(Entry)); is(forth, List(Entry))
+	if saved ~= nil then
+		local given = saved
+		attempt(function()
+			local fields = values.fields(given)
+			local behind, ahead = fields.back, fields.forth
+			if behind ~= nil and ahead ~= nil then back, forth = read(behind), read(ahead) end
+			return true
+		end)
+	end
+	local function add(list, entry)
+		--: is(list, List(Entry)); is(entry, Entry)
+		list[#list + 1] = entry
+		if #list > MOST then table.remove(list, 1) end
+	end
+	local own = { left = function(entry)
+		add(back, entry)
+		forth = {}
+	end, next = function(is_forth)
+		local list = is_forth and forth or back
+		return list[#list]
+	end, went = function(is_forth, entry)
+		table.remove(is_forth and forth or back)
+		add(is_forth and back or forth, entry)
+	end, drop = function(is_forth) table.remove(is_forth and forth or back) end, moved = function(after)
+		for _, list in ipairs({ back, forth }) do
+			for _, one in ipairs(list) do
+				local now, name = after(one.at)
+				if now then one.at, one.name = now, name or one.name end
+			end
+		end
+	end, out = function()
+		if #back == 0 and #forth == 0 then return nil end
+		return { is = "object", fields = { back = written(back), forth = written(forth) } }
+	end } --: is(own, Visits)
+	return own
+end
+
+return M

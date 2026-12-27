@@ -206,6 +206,8 @@ function Connection:close()
 	self.fds = {}
 	self.socket:close()
 	self.dead = self.dead or "closed"
+	-- They hold the window that it was for, and whoever still has the connection would keep that.
+	self.handlers, self.watchers = {}, {}
 end
 
 return function(socket, close_fd)

@@ -97,6 +97,8 @@ local presentations = require("everything.presentation")
 local typing = require("ui.typing")
 local own_settings = require("everything.settings")
 local thing_windows = require("everything.thing_window")
+local travels = require("everything.travel")
+local visits = require("everything.visits")
 local ui_windows = require("ui.window")
 local trashes = require("files.trash")
 local usages = require("actions.usage")
@@ -540,12 +542,16 @@ function M.new(o)
 		for _, one in ipairs(recent) do one.path = after(one.path, from, to) or one.path end
 		o.shelf.moved(from, to, after)
 		done_in.moved(function(key) return after(key, from, to) end)
-		closed.moved(function(at)
+		local function moved_to(at)
+			--: is(at, String)
 			local path = disk.path_of(at)
 			local now = path and after(path, from, to)
 			if now then return now == to and to_at or disk.at_of(reach, now), name_of(now) end
 			return nil, nil
-		end)
+		end
+		--: is_function(moved_to, { String }, { Optional(String), Optional(String) })
+		closed.moved(moved_to)
+		for _, one in ipairs(all) do if one.visits then one.visits.moved(moved_to) end end
 		local trouble = o.look.changes.moved(function(path) return after(path, from, to) end)
 		if trouble then o.log("The settings of " .. from .. " can't be changed: " .. trouble) end
 		save()
@@ -623,9 +629,8 @@ function M.new(o)
 	-- How many windows were opened so far, including those that are closed.
 	local opened_count = 0
 	-- The desktop knows a new window only after a moment. If it decides the sizes itself, as for tiled windows, nothing is changed.
-	-- takes_place: the new one gets the place and size of the other, which closes, as when a window goes to another folder.
-	local function put_next_to(by, new, takes_place)
-		--: is(by, Own); is(new, Own); is(takes_place, Optional(Boolean))
+	local function put_next_to(by, new)
+		--: is(by, Own); is(new, Own)
 		local tries = 0
 		local go = function() end --: is(go, Function({}, {}))
 		local function again()
@@ -638,11 +643,6 @@ function M.new(o)
 					local wide, high = by.size()
 					local w, h = new.size()
 					-- Without the positions, both rooms begin at 0. A new window is usually placed in the middle, over the other one.
-					if takes_place then
-						by.close()
-						if from.x == 0 and from.y == 0 and room.x == 0 and room.y == 0 then return nil end
-						return { x = room.x - from.x, y = room.y - from.y, w = wide, h = high }
-					end
 					if from.x == 0 and from.y == 0 and room.x == 0 and room.y == 0 then
 						new.is_over()
 						return nil
@@ -656,7 +656,7 @@ function M.new(o)
 		end
 		go()
 	end
-	--: is_function(put_next_to, { Own, Own, Optional(Boolean) }, {})
+	--: is_function(put_next_to, { Own, Own }, {})
 	local function through_of(saved)
 		--: is(saved, Json)
 		local path = attempt(function() return values.text(values.fields(saved).through) end)
@@ -740,7 +740,9 @@ function M.new(o)
 		end)
 	end
 	--: is_function(open_inside, { Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})
-	local function open_at(at, name, before, told, as, spot, is_again)
+	-- into: the presentation that shows it, instead of a window of its own (Own.again_here)
+	local function open_at(at, name, before, told, as, spot, is_again, into)
+		--: is(into, Optional(presentations.Presentation))
 		--: is(is_again, Optional(Boolean))
 		--: is(spot, Optional(presentations.Spot))
 		--: is(as, Optional(String))
@@ -790,6 +792,7 @@ function M.new(o)
 			opening = opening - 1
 			loaded()
 			if own then
+				if before then own.visits = visits.new(values.fields(before).visits) end
 				if through then own.through = through elseif was then own.through = through_of(was) end
 				if is_put_away then done_in.took(key_of(at)) end
 				if not before and not as then closed.returned(at) end
@@ -805,10 +808,14 @@ function M.new(o)
 		find_thing(at, name, function(one, why)
 			local now = program
 			if not one or not now then return finish(nil, why) end
-			thing_windows.open(now, one, was, finish, as, spot)
+			thing_windows.open(now, one, was, finish, as, spot, nil, into)
 		end)
 	end
-	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean) }, {})
+	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean), Optional(presentations.Presentation) }, {})
+
+	local travel = travels.new({ reach = reach, types = o.types, open = function(at, name, state, into, told)
+		open_at(at, name, state, told, nil, nil, true, into)
+	end, before = function(at) return done_in.before(key_of(at)) end, took = function(at) done_in.took(key_of(at)) end, quietly = function(own, is_quiet) is_passing[own.id] = is_quiet or nil end })
 
 	-- Opens a closed window again, as it was.
 	-- Its state, but beside a window of the same size that has its place, so that both are seen.
@@ -1508,13 +1515,16 @@ function M.new(o)
 		-- The names in the folders are listed while the person still types.
 		warm_look()
 		local function open_found(at, name)
-			local count = opened_count
-			open_at(at, name, nil, function(new, trouble)
-				if trouble ~= "" and from then from.say(trouble) end
-				-- "Go to location": a folder that was gone to takes the window's place. One that had a window already comes forward, and a file opens beside the folder.
-				local path = new and disk.path_of(new.thing.at)
-				if selects and from and new and new ~= from and opened_count > count and path and o.kind(path) == "dir" then put_next_to(from, new, true) end
-			end)
+			-- "Go to location": the window goes to the folder. A file opens a window of its own.
+			local path = disk.path_of(at)
+			if selects and from and path and o.kind(path) == "dir" then
+				find_thing(at, name, function(one, trouble)
+					if not one then return from.say(trouble) end
+					if not travel.into(one, from) then open_at(at, name, nil, function(_, why) if why ~= "" then from.say(why) end end) end
+				end)
+				return
+			end
+			open_at(at, name, nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end)
 		end
 		--: is_function(open_found, { String, String }, {})
 		local function item_of(one, is_first)
@@ -1959,7 +1969,7 @@ function M.new(o)
 		is_deleted[own.id] = true
 		done_in.forget(function(one) return one == key end)
 	end
-	program = { asking = asked_now.row, closing = function(own, is_lost, go_on)
+	program = { travel = travel, asking = asked_now.row, closing = function(own, is_lost, go_on)
 		-- A window that goes with the program or the desktop wasn't closed by the person: whoever asked hears that the program ended.
 		if is_lost or is_ending then return go_on() end
 		is_passing[own.id] = asked_now.row(own.thing.at) ~= nil or is_passing[own.id]
@@ -2042,7 +2052,7 @@ function M.new(o)
 		end, reopen_closed = reopen_last, open_again = function(one, by)
 			open_at(one.at, one.name, nil, function(new, trouble)
 				if trouble ~= "" and by then by.say(trouble) end
-				if new and by and by.thing.at == new.thing.at then put_next_to(by, new) end
+				if new and by and (new.folder() or by.thing.at == new.thing.at) then put_next_to(by, new) end
 			end, nil, nil, true)
 		end, open_as = function(one, as, by)
 			local count = opened_count

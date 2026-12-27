@@ -94,7 +94,7 @@
 --   { type = "popup_done", popup }: the system closed the popup. Popups that belong to it are reported first
 --   { type = "pointer_move", x, y, time (nil when the pointer only entered) }, { type = "pointer_leave" }
 --   { type = "move_answered", is_moving }: after begin_move() with a button pressed on a popup. is_moving: the system has the pointer now, and the release of the button isn't reported; if not, it refuses to move the window
---   { type = "pointer_button", button (1 left, 2 middle, 3 right), down, x, y, time, shift, ctrl, alt, super (modifiers) }
+--   { type = "pointer_button", button (1 left, 2 middle, 3 right, 4 back, 5 forward; Windows doesn't report the last two yet), down, x, y, time, shift, ctrl, alt, super (modifiers) }
 --   { type = "scroll", x, y (the pointer), dx, dy (the distance, positive to the right and down), steps_x, steps_y (wheel steps, fractions for high-resolution wheels; nil if the device has none), source ("wheel", "finger", "continuous", "wheel_tilt" or nil),
 --     stop_x, stop_y (true when touchpad scrolling in this direction ended), time }
 --   { type = "touch_down", id, x, y, time, shift, ctrl, alt, super }: id identifies the finger until it's lifted, and can be reused afterwards
