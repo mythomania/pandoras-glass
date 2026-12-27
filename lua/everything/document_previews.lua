@@ -6,6 +6,7 @@
 local bars = require("ui.bar")
 local documents = require("documents.document")
 local elements = require("ui.elements")
+local formats = require("everything.document_formats")
 local layouts = require("text.layout")
 local page_fonts = require("pages.fonts")
 local from_document = require("pages.from_document")
@@ -19,7 +20,7 @@ local M = {}
 local Preview = {}
 Preview.__index = Preview
 
-local MOST_BLOCKS, TEXT = 12, 16
+local TEXT = 16
 -- Around the page, in heights of its text.
 local AROUND = 0.8
 local GENERAL, FIXED, FORMULAS = "sans-serif", "monospace", "math"
@@ -28,16 +29,6 @@ local function css(color)
 	--: is(color, Number)
 	return ("#%06x%02x"):format(color % 2 ^ 24, math.floor(color / 2 ^ 24) % 256)
 end
-
--- Its first blocks, which are all that is kept of it.
-local function shortened(document)
-	--: is(document, documents.Document)
-	local blocks = {} --: is(blocks, List(documents.Block))
-	for i = 1, math.min(MOST_BLOCKS, #document.blocks) do blocks[i] = document.blocks[i] end
-	local own = { format = document.format, content = "", title = document.title, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, leads_to = nil } --: is(own, documents.Document)
-	return own
-end
---: is_function(shortened, { documents.Document }, { documents.Document })
 
 local function new(tools, document, o)
 	--: is(tools, results.Tools); is(document, documents.Document); is(o, way.Drawing)
@@ -87,7 +78,7 @@ local function new(tools, document, o)
 	-- One for each piece, as a drawing is only made again if it has another function.
 	local draws = {} --: is(draws, List(elements.Draw))
 	for i, key in ipairs(viewing:keys()) do
-		if i > MOST_BLOCKS then break end
+		if i > formats.MOST_BLOCKS then break end
 		local function draw(list) viewing:draw(key, list, true, true) end
 		--: is(draw, elements.Draw)
 		draws[i] = draw
@@ -112,7 +103,7 @@ end
 
 function M.small(tools, document)
 	--: is(tools, results.Tools); is(document, documents.Document)
-	local own = shortened(document)
+	local own = formats.beginning(document)
 	local small = { picture = nil, text = documents.plain(own.blocks), drawn = function(o) return new(tools, own, o) end } --: is(small, way.Small)
 	return small
 end

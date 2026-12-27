@@ -209,6 +209,7 @@ local own = {
 		fields = {
 			{ name = "items", kind = { is = "list", of = { is = "type", name = "boards.board.Item" } } },
 			{ name = "holds", kind = { is = "list", of = { is = "text", holds = "nothing private" } } },
+			{ name = "background", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },

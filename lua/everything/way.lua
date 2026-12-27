@@ -126,7 +126,7 @@ M.STOPPED = "It was stopped."
 --   click(p): the content was clicked where nothing else takes it; runs what is bound to "content:click" or "content:double"
 --   refuse(why): the Way is for this kind of thing and can't show this one. Said in the window for as long as another Way shows it; then the Way tells nil
 --   pick_color(got): lets the user pick a color from the screen (everything.eyedropper). got(color): 0xAARRGGBB; not called if it's canceled; nil: not supported
---   drag_of(input): what a drag on the content is bound to: the id of the first binding for a pointer input such as "content:drag", "content:shift+drag" or "content:middle+drag", or nil. The View does it
+--   drag_of(input): what a drag on the content is bound to: the id of the first binding for a pointer input such as "content:drag", "content:shift+drag" or "content:middle+drag", or nil. The View does it. among: only these count, as each kind of thing has its own; nil: all
 --   keep(): out() has changed. sized(): size() has changed
 --   follow_link(address): somebody pressed a link in the thing. A web address opens in the browser, everything else is a file, seen from the thing. nil: nothing can be opened
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
@@ -161,7 +161,7 @@ M.STOPPED = "It was stopped."
 --:   is_still = Optional(Function({ String, Function({ Boolean }, {}) }, {})),
 --:   begin_edit = Optional(Function({}, {})),
 --:   click = Function({ controls.Press }, {}),
---:   drag_of = Function({ String }, { Optional(String) }),
+--:   drag_of = Function({ String, Optional(List(String)) }, { Optional(String) }),
 --:   refuse = Function({ String }, {}),
 --:   is_derived = Optional(Boolean),
 --:   timers = timers.Timers,

@@ -2,6 +2,7 @@
 --
 --   Board: items: what is behind first. All lengths are pixels at the usual size; x goes to the right, y goes down, and both can be negative
 --     holds: what this kind of board can have: the names of What; "turned"; "free ends": lines that don't hold on to something; "shape text", "frames", "groups", "links", "locked", "order"
+--     background: the color behind everything, as the board says it; nil: nothing is said about it. No edit changes it yet
 --       And of a Look: "color", "fill", "line_width", "opacity", "text_size", "dash", "align", "is_rounded"
 --   Item: id: unique on its board. place: turned_radians: around its middle, clockwise. For a "line" and a "stroke" it's the box around the points
 --   Look: nil: nothing is said about it. color: of lines and letters; fill: "red" or "#rrggbb", as it's said there. opacity: 0 to 1. text_size: height of the letters
@@ -21,6 +22,7 @@
 --     "add": above: the id of the item right below it, "" for behind all, nil for in front of all. "remove"
 --     "place", "what", "look", "belongs": another one for the item with this id. "order": puts it above another one, as for "add"
 --   board.change(board, edits) -> Changed: board: after them. back: the edits that undo them. unfit: those that were left out, as what they are about isn't there (any more) or is there already
+--   board.merged(edits) -> fewer edits that come to the same: only the last place, look and so on of each item
 --   board.can_have(board, name) -> whether it's in holds
 --   board.numbers(board) -> where each item is in `items`, by id
 --   board.ends(from, to) -> two points: where a straight line between the middles of two places crosses their edges
@@ -57,7 +59,7 @@ local M = {}
 --: NewBelongs = { is = "belongs", id = String, belongs = Belongs }
 --: NewOrder = { is = "order", id = String, above = Optional(String) }
 --: Edit = OneOf(Add, Remove, NewPlace, NewWhat, NewLook, NewBelongs, NewOrder)
---: Board = { items = List(Item), holds = List(String) }
+--: Board = { items = List(Item), holds = List(String), background = Optional(String) }
 --: Changed = { board = Board, back = List(Edit), unfit = List(Edit) }
 --: File = { format = String, content = results.Content(String), board = Board }
 
@@ -170,8 +172,29 @@ function M.change(board, edits)
 		local one = undone[i]
 		if one then back[#back + 1] = one end
 	end
-	return { board = { items = items, holds = board.holds }, back = back, unfit = unfit }
+	return { board = { items = items, holds = board.holds, background = board.background }, back = back, unfit = unfit }
 end
 --: is_function(M.change, { Board, List(Edit) }, { Changed })
+
+function M.merged(edits)
+	--: is(edits, List(Edit))
+	local later, back, out = {}, {}, {} --: is(later, Set(String)); is(back, List(Edit)); is(out, List(Edit))
+	for i = #edits, 1, -1 do
+		local one = edits[i]
+		if not one then break end
+		if one.is == "place" or one.is == "what" or one.is == "look" or one.is == "belongs" then
+			local key = one.is .. " " .. one.id
+			if later[key] then continue end
+			later[key] = true
+		else end
+		back[#back + 1] = one
+	end
+	for i = #back, 1, -1 do
+		local one = back[i]
+		if one then out[#out + 1] = one end
+	end
+	return out
+end
+--: is_function(M.merged, { List(Edit) }, { List(Edit) })
 
 return M

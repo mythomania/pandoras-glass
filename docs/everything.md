@@ -231,6 +231,7 @@ The user went through docs/questions.md. Their words, by entry:
 - An idea, nothing ordered: "disk space squares view with scroll going one step towards selected square? and temporary 'pinning' of the hovered folder while the mouse hasn't moved? hmm or rather hover as a backup selection and scroll should use that idk".
 - On ordering, instead of a task manager, the one missing piece (a list of things that don't come from a folder, shown and searched like a folder): "no complaints about more general".
 - On "hover as a backup selection" in the squares view: "what i mean is like scrolling in shouldn't change selection".
+- On the name field not opening by itself after a paste, because the next key press would go into the name: "would it not depend on whether the next keypress has modifier key held". On arrows keeping their folder meaning then: "idk about left/right arrows tbf"; "idrc up to u. ideally everything eventually fully configurable but no hacky ad hoc config".
 
 ## Status, December 27, 2026
 

@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "d982ad0d"
+local VERSION = "bb83859a"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local RenderedTexts_of = weak.create() --: is(RenderedTexts_of, weak.Weak(carried.Entry, rendered_texts.RenderedTexts))
@@ -32,6 +32,26 @@ function M.What(side)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 --: is_function(M.What, { carried.Side }, { carried.Carried(rendered_texts.What) })
+
+function M.Beginning(side)
+	--: is(side, carried.Side)
+	local function write(value, way)
+		--: is(value, rendered_texts.Beginning)
+		--: is(way, String)
+		return "{" .. carried.join({ carried.field("format", carried.text.write(value.format, way .. "/format")), carried.field("file", file_carried.File(side).write(value.file, way .. "/file")) }) .. "}"
+	end
+	--: is_function(write, { rendered_texts.Beginning, String }, { String })
+	local function read(value)
+		--: is(value, Optional(json.Json))
+		local f = values.fields(value)
+		return { format = carried.text.read(f.format), file = file_carried.File(side).read(f.file) }
+	end
+	--: is_function(read, { Optional(json.Json) }, { rendered_texts.Beginning })
+	local function key() return nil end
+	--: is_function(key, { rendered_texts.Beginning }, { Optional(String) })
+	return { write = write, read = read, key = key, version = VERSION }
+end
+--: is_function(M.Beginning, { carried.Side }, { carried.Carried(rendered_texts.Beginning) })
 
 function M.Rendered(_)
 	local function write(value, way)
@@ -104,6 +124,11 @@ function M.RenderedTexts(side)
 			local own_given = M.What(side).read(given)
 			return carried.give(function(told) return own_read(own_given, told) end, M.Rendered(side), own_way, hear)
 		end }
+		local own_read_beginning = value.read_beginning
+		calls["read_beginning"] = { does = "reads", call = function(given, own_way, hear)
+			local own_given = M.Beginning(side).read(given)
+			return carried.give(function(told) return own_read_beginning(own_given, told) end, M.Rendered(side), own_way, hear)
+		end }
 		local own_find_block = value.find_block
 		calls["find_block"] = { does = "reads", call = function(given, own_way, hear)
 			local own_given = M.Block(side).read(given)
@@ -137,6 +162,7 @@ function M.RenderedTexts(side)
 		local can = carried.names(f.can)
 		local own = {
 			read = function(given, told) return carried.ask(side, at, "read", "reads", M.What(side).write(given, ""), M.Rendered(side), told) end,
+			read_beginning = function(given, told) return carried.ask(side, at, "read_beginning", "reads", M.Beginning(side).write(given, ""), M.Rendered(side), told) end,
 			find_block = function(given, told) return carried.ask(side, at, "find_block", "reads", M.Block(side).write(given, ""), carried.optional(carried.number), told) end,
 			load_picture = function(given, told) return carried.ask(side, at, "load_picture", "reads", M.Picture(side).write(given, ""), file_carried.File(side), told) end,
 			allow_pictures = can["allow_pictures"] and function(given, told) return carried.ask(side, at, "allow_pictures", "can repeat", file_carried.File(side).write(given, ""), carried.nothing, told) end or nil,

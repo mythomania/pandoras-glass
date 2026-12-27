@@ -14,7 +14,9 @@ local links = require("everything.links")
 
 local rendered_texts = require("everything.rendered_texts")
 local results = require("results")
+local text_files = require("everything.text_files")
 local tree = require("pages.tree")
+local way = require("everything.way")
 
 
 --: Web = { may = Function({ Optional(String), String }, { Boolean }), get = Function({ String, Optional(String), Boolean, Function({ Optional(String), Optional(String) }, {}) }, { results.Running }), allow = Function({ String, Function({ Optional(String) }, {}) }, {}) }
@@ -60,9 +62,9 @@ return function(o)
 	end
 	--: is_function(fail, { Function({ results.Trouble }, {}), String }, { results.Running })
 	local TOO_LARGE, UNKNOWN = "This file is too large to format.", "This format can't be read."
-	-- The document in an archive.
-	local function read_packed(file, format, told)
-		--: is(file, files.File); is(format, String); is(told, results.Told(documents.Document))
+	-- The document in an archive. is_kept: for its pictures.
+	local function read_packed(file, format, is_kept, told)
+		--: is(file, files.File); is(format, String); is(is_kept, Boolean); is(told, results.Told(documents.Document))
 		local one, now, steps = readers[format], held, results.steps()
 		if now and now.format == format and now.file.is_same_as(file) and now.changed == file.changed_at_unix_seconds and now.size == file.size_bytes then return results.later(tools, told, results.done(now.document)) end
 		if not one then return fail(told, UNKNOWN) end
@@ -71,13 +73,13 @@ return function(o)
 			if content.is ~= "done" then return told(content) end
 			steps.now(one.reader.read({ content = content.value, format = one.format }, function(result)
 				if result.is ~= "done" then return told(result) end
-				held = { format = format, file = file, changed = file.changed_at_unix_seconds, size = file.size_bytes, document = result.value.value }
+				if is_kept then held = { format = format, file = file, changed = file.changed_at_unix_seconds, size = file.size_bytes, document = result.value.value } end
 				told(results.done(result.value.value))
 			end))
 		end))
 		return steps.running
 	end
-	--: is_function(read_packed, { files.File, String, results.Told(documents.Document) }, { results.Running })
+	--: is_function(read_packed, { files.File, String, Boolean, results.Told(documents.Document) }, { results.Running })
 	-- found(body, sources, document)
 	local function rendered_of(text, format, file, instead, told, found)
 		--: is(text, String); is(format, String); is(file, Optional(files.File)); is(instead, Optional(from_document.Instead)); is(told, Function({ results.Trouble }, {})); is(found, Function({ tree.Element, Map(tree.Element, documents.Block), documents.Document }, {}))
@@ -91,7 +93,7 @@ return function(o)
 			found(body, sources, document)
 		end
 		--: is_function(render, { documents.Document }, {})
-		if file and formatted.PACKED[format] then return read_packed(file, format, function(result) if result.is == "done" then render(result.value) else told(result) end end) end
+		if file and formatted.PACKED[format] then return read_packed(file, format, true, function(result) if result.is == "done" then render(result.value) else told(result) end end) end
 		if not one then return fail(told, UNKNOWN) end
 		return one.reader.read({ content = text, format = one.format }, function(result) if result.is == "done" then render(result.value.value) else told(result) end end)
 	end
@@ -110,6 +112,19 @@ return function(o)
 		return nil
 	end
 	--: is_function(first_text, { tree.Element, Map(tree.Element, documents.Block) }, { Optional(documents.TextBlock) })
+	-- body: of from_document. Gives what goes to the other device.
+	local function handed_out(body)
+		--: is(body, tree.Element)
+		body.name, body.attributes.class = "div", "body"
+		for _, element in ipairs(tree.all(body, nil)) do
+			local at = element.attributes
+			if element.name == "img" then at["data-src"], at.src = at.src, nil end
+			if at.href and not links.is_followed(at.href) then at.href = nil end
+		end
+		local rendered = { html = html.written(body), css = css } --: is(rendered, rendered_texts.Rendered)
+		return rendered
+	end
+	--: is_function(handed_out, { tree.Element }, { rendered_texts.Rendered })
 	local own = { read = function(what, told)
 		local path = path_of(what.file)
 		return rendered_of(what.text, what.format, what.file, function(address)
@@ -118,16 +133,40 @@ return function(o)
 			local offer = links.offer(remote)
 			local own = { says = offer.says, to = o.can_change and offer.to or nil } --: is(own, Optional(from_document.Offer))
 			return own
-		end, told, function(body)
-			body.name, body.attributes.class = "div", "body"
-			for _, element in ipairs(tree.all(body, nil)) do
-				local at = element.attributes
-				if element.name == "img" then at["data-src"], at.src = at.src, nil end
-				if at.href and not links.is_followed(at.href) then at.href = nil end
+		end, told, function(body) told(results.done(handed_out(body))) end)
+	end, read_beginning = function(wanted, told)
+		local file, one, steps = wanted.file, readers[wanted.format], results.steps()
+		if not one then return fail(told, UNKNOWN) end
+		local function render(document)
+			--: is(document, documents.Document)
+			local body = tree.all(from_document.page(formats.beginning(document), { colored = function() return nil end, instead = nil }).root, "body")[1]
+			if not body or #document.blocks == 0 then return told(results.failed("There is nothing in it.")) end
+			for _, element in ipairs(tree.all(body, "img")) do
+				local alt = element.attributes.alt
+				element.name, element.attributes = "span", {}
+				if alt then tree.add(element, tree.text(alt)) end
 			end
-			local rendered = { html = html.written(body), css = css } --: is(rendered, rendered_texts.Rendered)
-			told(results.done(rendered))
-		end)
+			told(results.done(handed_out(body)))
+		end
+		--: is_function(render, { documents.Document }, {})
+		if formatted.PACKED[wanted.format] then return read_packed(file, wanted.format, false, function(result) if result.is == "done" then render(result.value) else told(result) end end) end
+		local function read(bytes)
+			--: is(bytes, Number)
+			steps.now(file.read_part({ from_byte = 0, count_bytes = bytes }, function(part)
+				if part.is ~= "done" then return told(part) end
+				local content = text_files.whole_letters(part.value, #part.value)
+				if not text_files.is_text(content) then return told(results.failed("Its encoding isn't UTF-8.")) end
+				steps.now(one.reader.read({ content = content, format = one.format }, function(result)
+					if result.is ~= "done" then return told(result) end
+					-- Such as a page with a long head.
+					if #result.value.value.blocks == 0 and bytes < LONGEST and #part.value == bytes then return read(LONGEST) end
+					render(result.value.value)
+				end))
+			end))
+		end
+		--: is_function(read, { Number }, {})
+		read(way.BEGINS)
+		return steps.running
 	end, find_block = function(wanted, told)
 		return rendered_of(wanted.text, wanted.format, nil, nil, told, function(body, sources, document)
 			local count, block = 0, nil --: is(count, Number); is(block, Optional(documents.TextBlock))
@@ -149,7 +188,7 @@ return function(o)
 		local remote, file = links.loaded(wanted.address), wanted.file
 		if not remote and file and formatted.PACKED[wanted.format] then
 			local steps = results.steps()
-			steps.now(read_packed(file, wanted.format, function(result)
+			steps.now(read_packed(file, wanted.format, true, function(result)
 				if result.is ~= "done" then return told(result) end
 				local one, read = formats.pictures(result.value)[wanted.address], result.value.read_picture
 				if not one or not read then return told(results.failed("It isn't in the document.")) end
