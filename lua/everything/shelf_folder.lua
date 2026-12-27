@@ -1,12 +1,15 @@
 -- The shelf as a folder that is only read: what the person put there (clipboard.history), each under a name. A file or folder is what is at its path now. docs/shelf.md
 --
---   shelf_folder.new({ history, folder_at, path_of, tools }) -> ShelfFolder
+--   shelf_folder.new({ history, folder_at, path_of, find, tools }) -> ShelfFolder
 --     folder_at(path): the folder of the disk there. path_of(address) -> the path, or nil. tools: results.Tools
+--     find(address, told): everything.things_at's: what is at an address that has no path
 --   ShelfFolder:
---     folder: a folders.Folder. What isn't at its path anymore is a link that leads nowhere
+--     folder: a folders.Folder. What isn't at its path anymore is a link that leads nowhere. What is kept by an address without a path, such as a row of a list or a
+--       web address, is a link to that address: looked for each time the shelf is listed, not followed
 --     items() -> what is on it, newest first, as far as known; item(name) -> the one with this name, or nil
 --     read(told): told(items), when they're read again. follow(hear) -> stop: hear() once they have been read after a change
---   Item: path: of a file or folder; nil: the copy itself is what is there. name: stays the same while the program runs
+--   Item: path: of a file or folder. at: the address of anything else that is kept by its address. Neither: the copy itself is what is there.
+--     name: stays the same while the program runs
 local files = require("files.file")
 local folders = require("folders.folder")
 local handed = require("everything.handed")
@@ -14,11 +17,13 @@ local histories = require("clipboard.history")
 local history_folder = require("clipboard.history_folder")
 local results = require("results")
 local shelves = require("clipboard.shelf")
+local things_at = require("everything.things_at")
+local thing = require("everything.thing")
 
 local M = {}
 
---: Item = { copy = shelves.Copy, name = String, path = Optional(String) }
---: Options = { history = histories.History, folder_at = Function({ String }, { folders.Folder }), path_of = Function({ String }, { Optional(String) }), tools = results.Tools }
+--: Item = { copy = shelves.Copy, name = String, path = Optional(String), at = Optional(String) }
+--: Options = { history = histories.History, folder_at = Function({ String }, { folders.Folder }), path_of = Function({ String }, { Optional(String) }), find = Function({ String, Function({ things_at.Found }, {}) }, {}), tools = results.Tools }
 --: ShelfFolder = { folder = folders.Folder, items = Function({}, { List(Item) }), item = Function({ String }, { Optional(Item) }), read = Function({ Function({ List(Item) }, {}) }, {}), follow = Function({ Function({}, {}) }, { Function({}, {}) }) }
 
 function M.new(o)
@@ -30,11 +35,13 @@ function M.new(o)
 	local function path_of(copy)
 		--: is(copy, shelves.Copy)
 		local first = copy.formats[1]
-		if not first or first.type ~= handed.OWN then return nil end
+		if not first or first.type ~= handed.OWN then return nil, nil end
 		local _, addresses = handed.read((first.read(0, first.size)) or "")
-		return #addresses == 1 and o.path_of(addresses[1] or "") or nil
+		local at = #addresses == 1 and addresses[1] or nil
+		local path = at and o.path_of(at)
+		return path, not path and at and thing.place(at) or nil
 	end
-	--: is_function(path_of, { shelves.Copy }, { Optional(String) })
+	--: is_function(path_of, { shelves.Copy }, { Optional(String), Optional(String) })
 	local function name_for(copy, path, is_taken)
 		--: is(copy, shelves.Copy); is(path, Optional(String)); is(is_taken, Set(String))
 		local before = names[copy.id]
@@ -54,10 +61,10 @@ function M.new(o)
 				if before then is_taken[before] = true end
 			end
 			for i, one in ipairs(all) do
-				local path = path_of(one)
+				local path, at = path_of(one)
 				local name = name_for(one, path, is_taken)
 				is_taken[name], new_names[one.id] = true, name
-				now[i] = { copy = one, name = name, path = path }
+				now[i] = { copy = one, name = name, path = path, at = at }
 				new[name] = now[i]
 			end
 			items, by_name, names = now, new, new_names
@@ -65,27 +72,29 @@ function M.new(o)
 		end)
 	end
 
-	local function gone(item, path)
+	local function link_to(item, path)
 		--: is(item, Item); is(path, String)
 		return { is = "link", told_by = item.copy.id, name = item.name, leads_to = path }
 	end
-	--: is_function(gone, { Item, String }, { folders.Link })
+	--: is_function(link_to, { Item, String }, { folders.Link })
 	local function find(item, told)
 		--: is(item, Item); is(told, Function({ folders.Entry }, {}))
-		local path = item.path
+		local path, at = item.path, item.at
 		local function is_same_place(other)
 			--: is(other, folders.PlacedFile)
 			return other.name == item.name
 		end
+		-- Looked for, so that whoever shows the link knows whether it leads somewhere (things_at's is_gone).
+		if at then return o.find(at, function() told(link_to(item, at)) end) end
 		if not path then
 			local copy = item.copy
 			return told({ is = "file", told_by = copy.id .. " " .. ("%.0f"):format(copy.copied), name = item.name, file = history_folder.file(copy, tools), is_same_place = is_same_place })
 		end
 		local place, name = path:match("^(.*)/([^/]+)/*$")
-		if not place or not name then return told(gone(item, path)) end
+		if not place or not name then return told(link_to(item, path)) end
 		o.folder_at(place == "" and "/" or place).find_one(name, function(found)
 			local one = found.is == "done" and found.value or nil
-			if not one then return told(gone(item, path)) end
+			if not one then return told(link_to(item, path)) end
 			-- Without the functions that rename or move it: those go by its own address (everything.shelf).
 			if one.is == "file" then return told({ is = "file", told_by = one.told_by, name = item.name, file = one.file, is_same_place = is_same_place }) end
 			if one.is == "folder" then

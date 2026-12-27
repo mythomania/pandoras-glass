@@ -5,7 +5,11 @@
 --     (list_kinds.trash). labels: of the actions that are worded for this kind of list, by their ids (everything.shipped's list_labels). shown(path): as a path is written for people
 --     origin: the name of the rows' property that says where an item was (files.trashed's ORIGIN). nil: the rows only say where the items are (everything.search_rows): an
 --       item is called as it is there, and the part "folder" is the path of the folder that it's in
+--     elsewhere: for rows that say an address instead of a path (everything.search_rows' AT), of things that are in no folder; nil: there are no such rows.
+--       things: everything.things_at's, which says what is at each address. where(at) -> what the part "folder" says of the thing there
 --
+-- A row with an address is shown as what is there now, with all that can be done with it; a web address, and what isn't there any more, as a link to the address under the
+-- name that the row has, which the list view marks as missing if it leads nowhere. Such a row has no size and no date. It's looked for each time the rows are read.
 -- The rows say where the items are; the folders of the trash that have them are listed as folders (with what is hidden, as a name with a dot is an item like any other),
 -- and a row whose item isn't in its folder isn't shown. Everything is read again when the listing says that something changed, paced as a folder's.
 -- Not here, of what a folder's view has: columns of what is inside files, the size of a folder with its contents, the squares, and playing an audio file in the list.
@@ -20,6 +24,9 @@ local paced = require("everything.paced")
 local property = require("finding.property")
 local results = require("results")
 local thing = require("everything.thing")
+local things_at = require("everything.things_at")
+local links = require("everything.links")
+local search_rows = require("everything.search_rows")
 local texts = require("unicode.texts")
 local trashed = require("files.trashed")
 local values = require("web.values")
@@ -32,9 +39,17 @@ local way = require("everything.way")
 --:   labels = Map(String, String),
 --:   shown = Function({ String }, { String }),
 --:   origin = Optional(String),
+--:   elsewhere = Optional(Elsewhere),
+--: }
+--: Elsewhere = {
+--:   things = things_at.ThingsAt,
+--:   where = Function({ String }, { String }),
 --: }
 -- One item. folder, name: where it is. origin: the path that it had; its path, if the rows don't say where it was. called: its name there. at: its address. mark: of the row
+-- is_elsewhere: it's in no folder, and `thing` is what stands for it, once it was looked for; folder and name are "" then, and origin is its address.
 --: Item = {
+--:   is_elsewhere = Boolean,
+--:   thing = Optional(thing.Thing),
 --:   folder = String,
 --:   name = String,
 --:   origin = String,
@@ -71,21 +86,27 @@ return function(o, of)
 			--: is(row, json.Json); is(into, Map(String, Item))
 			if type(row) ~= "table" or row.is ~= "object" then return end
 			local fields = row.fields
-			local key, seen, path, origin, time = fields.key, fields.at, nil, nil, nil
-			--: is(path, Optional(String)); is(origin, Optional(String)); is(time, Optional(Number))
+			local key, seen, path, origin, time, elsewhere = fields.key, fields.at, nil, nil, nil, nil
+			--: is(path, Optional(String)); is(origin, Optional(String)); is(time, Optional(Number)); is(elsewhere, Optional(String))
 			if type(key) ~= "string" then return end
 			for _, one in ipairs(values.is_list(fields.properties) and values.items(fields.properties) or {}) do
 				local own = type(one) == "table" and one.is == "object" and one.fields or nil
 				local name, text, number = own and own.name, own and own.text, own and own.unix_seconds
 				if name == trashed.PATH and type(text) == "string" then path = text
 				elseif name == of.origin and type(text) == "string" then origin = text
+				elseif name == search_rows.AT and type(text) == "string" then elsewhere = text
 				elseif name == trashed.TRASHED and type(number) == "number" then time = number end
+			end
+			if elsewhere and of.elsewhere then
+				local called = type(fields.name) == "string" and fields.name or elsewhere
+				into[key] = { is_elsewhere = true, thing = nil, folder = "", name = "", origin = elsewhere, called = called, trashed = nil, at = elsewhere, mark = type(seen) == "string" and seen or "" }
+				return
 			end
 			local folder, name = split(path or "")
 			if not of.origin then origin = path end
 			if not path or not origin or not folder or not name then return end
 			local _, called = split(origin)
-			into[key] = { folder = folder, name = name, origin = origin, called = called or name, trashed = time, at = disk.at_of(reach, path), mark = type(seen) == "string" and seen or "" }
+			into[key] = { is_elsewhere = false, thing = nil, folder = folder, name = name, origin = origin, called = called or name, trashed = time, at = disk.at_of(reach, path), mark = type(seen) == "string" and seen or "" }
 		end
 		--: is_function(take, { json.Json, Map(String, Item) }, {})
 
@@ -100,6 +121,7 @@ return function(o, of)
 			--: is(key, String)
 			local item = items[key]
 			local all, i = number_of(item)
+			if item and item.is_elsewhere then return "other" end
 			return all and all.is_folder(i) and "folder" or kinds.of(item and item.called or key)
 		end
 		--: is_function(kind_of, { String }, { String })
@@ -107,6 +129,11 @@ return function(o, of)
 			--: is(key, String); is(part, String)
 			local item = items[key]
 			local all, i = number_of(item)
+			local elsewhere = of.elsewhere
+			if item and item.is_elsewhere and elsewhere then
+				if part == "folder" then return elsewhere.where(item.at) elseif part == "type" then return links.is_web(item.at) and "URL" or "" end
+				return nil
+			end
 			if not item or not all then return nil end
 			if part == "size" then return all.size(i) elseif part == "date" then return all.changed_at(i) elseif part == "type" then return all.is_folder(i) and "Folder" or kinds.type_text(item.called)
 			elseif part == "origin" then return of.shown((split(item.origin)) or "") elseif part == "folder" then return of.shown(item.folder) elseif part == "trashed" then return item.trashed end
@@ -119,6 +146,8 @@ return function(o, of)
 			local supply = { keys = function() return own_keys end, mark = function(key)
 			local item = items[key]
 			local all, i = number_of(item)
+			local own = item and item.thing
+			if item and own then return own.seen .. " " .. own.type .. " " .. item.mark end
 			return item and all and all.mark(i) .. " " .. item.mark or nil
 		end, name = function(key)
 			local item = items[key]
@@ -132,6 +161,7 @@ return function(o, of)
 		end, said = function(key, name) return name == "kind" and kind_of(key) or nil end, properties = function(key)
 			local item = items[key]
 			local all, i = number_of(item)
+			if item and item.is_elsewhere then return { property.title(item.called), { is = "text", name = "kind", text = "other" }, { is = "text", name = search_rows.AT, text = item.at } } end
 			if not item or not all then return {} end
 			local out, size, changed, time = { property.title(item.called), { is = "text", name = "kind", text = kind_of(key) } }, all.size(i), all.changed_at(i), item.trashed
 			--: is(out, List(property.Property))
@@ -152,6 +182,7 @@ return function(o, of)
 			--: is(key, String)
 			local item = items[key]
 			local all = number_of(item)
+			if item and item.is_elsewhere then return item.thing end
 			return item and all and all.thing(item.name) or nil
 		end
 		--: is_function(thing_of, { String }, { Optional(thing.Thing) })
@@ -182,7 +213,7 @@ return function(o, of)
 			for key, item in pairs(now) do
 				called_then[key] = item.called
 				local _, i = number_of(item)
-				if i > 0 then keys[#keys + 1], by_at[item.at] = key, key end
+				if i > 0 or item.thing then keys[#keys + 1], by_at[item.at] = key, key end
 			end
 			shown.came({ supply = supply_of(keys), thing = thing_of }, trouble)
 			local heard = hearers
@@ -206,17 +237,46 @@ return function(o, of)
 			-- Each folder of the trash that a row names, one after the other.
 			local function list_folders()
 				local paths, lists, is_taken = {}, {}, {} --: is(paths, List(String)); is(lists, Map(String, listed.Listed)); is(is_taken, Set(String))
+				local others = {} --: is(others, List(Item))
 				for _, item in pairs(now) do
-					if not is_taken[item.folder] then paths[#paths + 1], is_taken[item.folder] = item.folder, true end
+					if item.is_elsewhere then others[#others + 1] = item
+					elseif not is_taken[item.folder] then paths[#paths + 1], is_taken[item.folder] = item.folder, true end
 				end
+				-- Then what is in no folder, each looked for at its address.
+				local function find_others(i)
+					--: is(i, Number)
+					local elsewhere = of.elsewhere
+					if is_old() then return end
+					-- A web address isn't asked about: thousands of them are one loop.
+					local asked = nil --: is(asked, Optional(Item))
+					for j = i, #others do
+						local one = others[j]
+						if not one then break end
+						i = j
+						if not links.is_web(one.at) then
+							asked = one
+							break
+						end
+						one.thing = things_at.link(one.at, one.called)
+					end
+					if not asked or not elsewhere then
+						came(now, lists, nil)
+						return done()
+					end
+					local item = asked
+					elsewhere.things.find(item.at, function(found)
+						local there = found.thing
+						if there and found.name ~= "" then item.called = found.name end
+						item.thing = there or things_at.link(item.at, item.called)
+						find_others(i + 1)
+					end)
+				end
+				--: is_function(find_others, { Number }, {})
 				local function go_on(i)
 					--: is(i, Number)
 					local path = paths[i]
 					if is_old() then return end
-					if not path then
-						came(now, lists, nil)
-						return done()
-					end
+					if not path then return find_others(1) end
 					list_folder(disk.folder_at(reach, path), folders[path], function(all)
 						-- One that can't be listed, as of a disk that was taken away meanwhile, has nothing to show.
 						if all then lists[path] = all end
