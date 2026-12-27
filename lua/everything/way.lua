@@ -56,6 +56,7 @@
 --     yields_escape: Escape only ends it if nothing in the view has a use for that key, such as a search bar
 local arranging = require("everything.arranging")
 local choosers = require("ui.chooser")
+local color_choosers = require("ui.color_chooser")
 local confirms = require("everything.confirm")
 local controls = require("ui.control")
 local fields = require("ui.field")
@@ -134,7 +135,9 @@ M.STOPPED = "It was stopped."
 --   click(p): the content was clicked where nothing else takes it; runs what is bound to "content:click" or "content:double"
 --   press(input) -> whether what is bound to this pointer input did something: "text:double" is a double click in a text that isn't being edited
 --   refuse(why): the Way is for this kind of thing and can't show this one. Said in the window for as long as another Way shows it; then the Way tells nil
+--   color_dialog: as in ui.color_chooser
 --   kept_view(at) -> what the View of the thing there gave with `out` when it was last closed, or nil. keep_view(at, out): keeps that, as if such a View was closed now; nothing happens while a window shows it, or has left unsaved changes there. For a View that uses other things without opening them. nil: nothing is kept
+--   tried_background(): a color that is only shown behind the transparent parts for now, instead of what the look has; nil: none
 --   pick_color(got): lets the user pick a color from the screen (everything.eyedropper). got(color): 0xAARRGGBB; not called if it's canceled; nil: not supported
 --   drag_of(input): what a drag on the content is bound to: the id of the first binding for a pointer input such as "content:drag", "content:shift+drag" or "content:middle+drag", or nil. The View does it. among: only these count, as each kind of thing has its own; nil: all
 --   keep(): out() has changed. sized(): size() has changed
@@ -165,7 +168,7 @@ M.STOPPED = "It was stopped."
 --:   is_missing = Optional(Function({ thing.Thing }, { Boolean })),
 --:   empty_text = Optional(String),
 --:   follow_link = Optional(Function({ String }, {})),
---:   pick_color = Optional(Function({ Function({ Number }, {}) }, {})),
+--:   color_dialog = Optional(color_choosers.Dialog), pick_color = Optional(color_choosers.Pick), tried_background = Function({}, { Optional(Number) }),
 --:   ask_text = Optional(Function({ String, String, Optional(controls.Box), Function({ String }, {}) }, {})),
 --:   kept_view = Optional(Function({ String }, { Optional(Json) })), keep_view = Optional(Function({ String, Json }, {})),
 --:   confirm = Optional(Function({ confirms.Asked }, {})),

@@ -57,7 +57,8 @@
 --:   clientLeft = Number, clientTop = Number, clientWidth = Number, clientHeight = Number, offsetTop = Number, offsetWidth = Number, offsetHeight = Number, scrollLeft = Number, scrollTop = Number, scrollWidth = Number, scrollHeight = Number }
 --: extends(Element, EventTarget)
 -- files: what was picked in one of the type "file".
---: HTMLInputElement = { value = String, valueAsNumber = Number, checked = Boolean, indeterminate = Boolean, files = Optional(FileList) }
+--: HTMLInputElement = { showPicker = Function({}, {}), value = String, valueAsNumber = Number, checked = Boolean, indeterminate = Boolean, files = Optional(FileList) }
+--: EyeDroppers = { new = Function({}, { { open = Function({}, { Promise({ sRGBHex = String }) }) } }) }
 --: Inputs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLInputElement) }) }
 -- Positions count UTF-16 units, from 0.
 --: HTMLTextAreaElement = { value = String, selectionStart = Number, selectionEnd = Number, selectionDirection = String, setSelectionRange = Function({ Number, Number, String }, {}) }
@@ -243,7 +244,7 @@
 --:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),
 --:   Element = Elements, IntersectionObserver = IntersectionObservers, Blob = Blobs, TextEncoder = TextEncoders, URL = Urls, Date = Dates, Intl = Intl,
---:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), encodeURIComponent = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
+--:   EyeDropper = Optional(EyeDroppers), matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), encodeURIComponent = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
 --:   setTimeout = Function({ Function({}, {}), Number }, { Timer }), clearTimeout = Function({ Optional(Timer) }, {}) }
 
 return {}

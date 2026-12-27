@@ -19,7 +19,7 @@ local picture_formats = require("everything.picture_formats")
 local places = require("actions.places")
 local boards = require("boards.board")
 local drawings = require("drawings.drawing")
-local drawing_tools = require("drawings.tools")
+local color_choosers = require("ui.color_chooser")
 local drawn = require("boards.drawn")
 local fillings = require("picture.filled")
 local filling = require("ui.filling")
@@ -54,7 +54,7 @@ local way = require("everything.way")
 --: Opener = { fill_behind = on_plane.FillBehind, first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})) }
 --: extends(drawings.Tool, way.Tool)
 --: extends(pictures.Part, steps.Part)
---: Draw = { palette = List(drawing_tools.Named), new_id = Function({}, { String }) }
+--: Draw = { palette = List(color_choosers.Named), new_id = Function({}, { String }) }
 --: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener, draw = Optional(Draw) }
 
 local DRAGS = { "select area", "pan view" } --: is(DRAGS, List(String))
@@ -361,7 +361,7 @@ return function(o)
 					return out
 				end
 				--: is_function(left_out, {}, { List(planes.Mark) })
-				local function behind() return around.seen("picture", around.thing).behind end
+				local function behind() return around.tried_background() and "color" or around.seen("picture", around.thing).behind end
 				--: is_function(behind, {}, { String })
 				local crops = { id = "crop", stays = true, says = "", begin = function() end, finish = function()
 					is_cropping = false
@@ -385,7 +385,7 @@ return function(o)
 				end, drag_of = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, size = drawings.size_for(whole.width, whole.height), say = around.say, ask = function(label, text, area, got)
 					local scale = plane:shows()
 					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
-				end, pick_color = around.pick_color, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
+				end, color_dialog = around.color_dialog, pick_color = around.pick_color, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
 				local function is_drawing() return drawing ~= nil and drawing.is_drawing() end
 				--: is_function(is_drawing, {}, { Boolean })
@@ -613,12 +613,12 @@ return function(o)
 							end } end
 							if add_to then
 								only[#only + 1] = { id = "save", needs = { place }, run = function(given, context) save_to(given, context, true) end }
-								only[#only + 1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats(), copy_size()), place }, run = function(given, context) save_to(given, context, false) end }
+								only[#only + 1] = { id = "convert", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats(), copy_size()), place }, run = function(given, context) save_to(given, context, false) end }
 							end
 							return with_sizes(only)
 						end
 						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
-						rest[1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats(), copy_size()) }, run = function(given, context)
+						rest[1] = { id = "convert", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats(), copy_size()) }, run = function(given, context)
 							local how = picture_formats.read(given.format)
 							if not how then
 								around.say("Not saved: unknown format.")

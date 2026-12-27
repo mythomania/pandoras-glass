@@ -168,7 +168,7 @@ function M.new(o)
 			local version, confirm = o.version_of(file), around.confirm
 			if not is_unsaved and (not confirm or version ~= nil and agreed[file] == version) then return start(words) end
 			if not confirm then return end
-			confirm({ question = "Run “" .. name .. "”?", about = table.concat(words, " ") .. "\nWorking folder: " .. folder .. "\nRuns with your full access." .. (is_unsaved and "\nYour unsaved changes are saved first." or ""),
+			confirm({ is_destructive = true, question = "Run “" .. name .. "”?", about = table.concat(words, " ") .. "\nWorking folder: " .. folder .. "\nRuns with your full access." .. (is_unsaved and "\nYour unsaved changes are saved first." or ""),
 				yes = is_unsaved and "Save and run" or "Run", run = function()
 					local function go()
 						-- Saving can have changed the first line.

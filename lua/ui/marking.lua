@@ -23,8 +23,8 @@ M.SLOTS = SLOTS
 local DEAD, FAR, WAIT_MS = 16, 104, 333
 
 -- hint: such as its key.
---: Item = { id = String, label = String, hint = Optional(String) }
---: Colors = { fill = Number, line = Number, ink = Number, pale = Number, active = Number, active_line = Optional(Number), marked = Number, marked_line = Optional(Number), round = Number, halo = Optional(display.Halo) }
+--: Item = { is_destructive = Optional(Boolean), id = String, label = String, hint = Optional(String) }
+--: Colors = { fill = Number, line = Number, ink = Number, danger = Number, danger_halo = Optional(display.Halo), pale = Number, active = Number, active_line = Optional(Number), marked = Number, marked_line = Optional(Number), round = Number, halo = Optional(display.Halo) }
 --: Open = Function({ Function({ String }, { elements.Element }), Number, Number, nears.Pointer }, { Optional(nears.Near) })
 --: Chosen = Function({ String, String, Number }, {})
 --: Options = { person = elements.Person, colors = Function({}, { Colors }), now_ms = Function({}, { Number }), open = Open }
@@ -101,7 +101,7 @@ local function element(self)
 		local item = shown.slots[slot]
 		if item then
 			local is_active, hint = shown.active == slot, item.hint
-			local texts = { { kind = "text", key = "label", text = item.label, style = person.style(15), color = colors.ink, halo = colors.halo, whole = true } } --: is(texts, List(elements.Element))
+			local texts = { { kind = "text", key = "label", text = item.label, style = person.style(15), color = item.is_destructive and colors.danger or colors.ink, halo = item.is_destructive and colors.danger_halo or colors.halo, whole = true } } --: is(texts, List(elements.Element))
 			if hint then texts[2] = { kind = "text", key = "hint", text = hint, style = person.style(13), color = colors.pale, halo = colors.halo, whole = true } end
 			numbers[#numbers + 1] = slot
 			children[#children + 1] = { kind = "group", key = tostring(slot), arrange = PADDED, is = { role = "menuitem", name = item.label, selected = is_active }, children = {

@@ -474,7 +474,7 @@ function M.new(o)
 		--: is(out, List(menus.Item))
 		for i, one in ipairs(items) do
 			local more = one.items
-			out[i] = { key = one.key, name = one.text, run = one.press, checked = one.checked, disabled = one.off, line = one.line,
+			out[i] = { states = one.states, key = one.key, name = one.text, run = one.press, checked = one.checked, disabled = one.off, line = one.line,
 				items = more and function() return items_of(more()) end or nil }
 		end
 		return out
@@ -504,7 +504,8 @@ function M.new(o)
 
 	-- One item of a menu or of what can be chosen. mark: "" for only its room.
 	-- letters: the family of fonts that the text is written in; nil: that of everything else. one_line: cut off if it doesn't fit, for rows that are all as high as each other
-	local function item_of(dress, inside, path, key, text, mark, is, off, chosen, above, letters, one_line)
+	local function item_of(dress, inside, path, key, text, mark, is, off, chosen, above, letters, one_line, states)
+		--: is(states, Optional(List(String)))
 		--: is(one_line, Boolean)
 		--: is(letters, Optional(String))
 		--: is(dress, Dress)
@@ -517,7 +518,7 @@ function M.new(o)
 		--: is(off, Boolean)
 		--: is(chosen, Boolean)
 		--: is(above, Optional(elements.Element))
-		local worn, near = wear(dress, "item", nil), near_of("item", nil, inside, path .. "/" .. tree.step(key), off, nil)
+		local worn, near = wear(dress, "item", nil), near_of("item", nil, inside, path .. "/" .. tree.step(key), off, states)
 		near.chosen, near.open = chosen, above ~= nil
 		local mask, may = met(worn, near)
 		local ink = inked(inside.ink, rule_of(worn, mask))
@@ -530,7 +531,7 @@ function M.new(o)
 		children[#children + 1] = above
 		return box(worn, mask, may, ink, { key = key, is = is, names = NO_NAMES, middle = true, children = children })
 	end
-	--: is_function(item_of, { Dress, Around, String, String, String, Optional(String), controls.Is, Boolean, Boolean, Optional(elements.Element), Optional(String), Boolean }, { elements.Element })
+	--: is_function(item_of, { Dress, Around, String, String, String, Optional(String), controls.Is, Boolean, Boolean, Optional(elements.Element), Optional(String), Boolean, Optional(List(String)) }, { elements.Element })
 
 	-- A menu that is open, above everything else. path: of what it belongs to.
 	local function menu_of(dress, around, menu, path)
@@ -557,7 +558,7 @@ function M.new(o)
 			local below = sub and sub:opened() and menu_of(dress, inside, sub, inside.path .. "/" .. tree.step(one.key)) or nil
 			local mark = sub and "beside" or one.checked and (one.checked == "true" and "tick" or "") or nil
 			children[#children + 1], names[#names + 1] = item_of(dress, inside, inside.path, one.key, one.name, mark, menu:item(one),
-				one.disabled or false, one.checked == "true", below, nil, false), "item"
+				one.disabled or false, one.checked == "true", below, nil, false, one.states), "item"
 		end
 		local _, x, y = menu:opened()
 		local function away()

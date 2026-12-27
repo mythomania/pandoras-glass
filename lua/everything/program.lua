@@ -31,6 +31,7 @@ local asking = require("everything.asks")
 local notifiers = require("notifications.notifier")
 local arounds = require("everything.around")
 local bindings = require("ui.bindings")
+local color_choosers = require("ui.color_chooser")
 local changes = require("things.changes")
 local confirms = require("everything.confirm")
 local copying = require("everything.copies")
@@ -169,7 +170,7 @@ local M = {}
 --:   open_link = Optional(Function({ String, Function({ String }, {}) }, {})),
 --:   download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Running })),
 --:   target_of = Function({ String }, { String }),
---:   pick_color = Optional(Function({ Function({ Number }, {}) }, {})),
+--:   color_dialog = Optional(color_choosers.Dialog), palette = Optional(List(color_choosers.Named)), pick_color = Optional(color_choosers.Pick),
 --:   copy_color = Optional(Function({}, {})),
 --:   lists = Optional(List(General)),
 --:   notebooks = Optional(Notebooks),
@@ -1435,7 +1436,7 @@ function M.new(o)
 					local general = {} --: is(general, List(palettes.Item))
 					for _, one in ipairs(general_actions()) do
 						local person = o.shipped.people[one.id]
-						if person then general[#general + 1] = { key = "do " .. one.id, is_last = person.is_last, label = person.label, words = person.words, note = "", hint = bindings.shown(bound, one.id), run = one.run } end
+						if person then general[#general + 1] = { key = "do " .. one.id, is_destructive = person.is_destructive, is_last = person.is_last, label = person.label, words = person.words, note = "", hint = bindings.shown(bound, one.id), run = one.run } end
 					end
 					all = general
 				end
@@ -1503,7 +1504,7 @@ function M.new(o)
 				local function offer(id, run)
 					--: is(id, String); is(run, Function({}, {}))
 					local person = o.shipped.people[id]
-					if person and (typed ~= "" or not from) and finders.begins(person.label .. " " .. (person.words or ""), typed) then out[#out + 1] = { item = { is_first = typed == "" or nil, key = "do " .. id, label = person.label, words = person.words, note = "", run = run }, fit = nil } end
+					if person and (typed ~= "" or not from) and finders.begins(person.label .. " " .. (person.words or ""), typed) then out[#out + 1] = { item = { is_first = typed == "" or nil, is_destructive = person.is_destructive, key = "do " .. id, label = person.label, words = person.words, note = "", run = run }, fit = nil } end
 				end
 				--: is_function(offer, { String, Function({}, {}) }, {})
 				if o.anywhere then offer(has_key and "no_key_anywhere" or "key_anywhere", function() set_key(not has_key) end) end
@@ -1800,7 +1801,7 @@ function M.new(o)
 			opening = opening - 1
 			go_on()
 		end)
-	end, open_inside = open_inside, is_draft = is_draft, pick_color = o.pick_color, kept_view = kept_view, keep_view = keep_view, confirm = confirm, find_around = function(path, text, from)
+	end, open_inside = open_inside, is_draft = is_draft, color_dialog = o.color_dialog, palette = o.palette, pick_color = o.pick_color, kept_view = kept_view, keep_view = keep_view, confirm = confirm, find_around = function(path, text, from)
 		local folder = folder_around(path)
 		if not folder then return end
 		open_at(disk.at_of(reach, folder), name_of(folder), nil, function(own, trouble)

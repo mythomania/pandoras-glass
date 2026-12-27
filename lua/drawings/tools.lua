@@ -17,6 +17,7 @@ local boards = require("boards.board")
 local changes = require("things.changes")
 local changing = require("boards.changing")
 local choosers = require("ui.chooser")
+local color_choosers = require("ui.color_chooser")
 local display = require("draw.list")
 local drawings = require("drawings.drawing")
 local json = require("web.json")
@@ -34,9 +35,9 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --: local Item = boards.Item
 --: local Edit = boards.Edit
 --: local Point = boards.Point
---: Named = { label = String, color = Number }
---: Options = { plane = planes.Plane, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), changed = Function({}, {}), drag_of = Function({ String }, { Optional(String) }), new_id = Function({}, { String }),
---:   only = Optional(List(String)), is_always = Boolean, measure = drawings.Measure, color = Number, size = Number, letters = Number, is_free = Boolean, palette = List(Named), ask = drawings.Ask, say = Function({ String }, {}), open = Function({ Item }, {}), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), saved = Optional(Json) }
+--: local Named = color_choosers.Named
+--: Options = { color_dialog = Optional(color_choosers.Dialog), plane = planes.Plane, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), changed = Function({}, {}), drag_of = Function({ String }, { Optional(String) }), new_id = Function({}, { String }),
+--:   only = Optional(List(String)), is_always = Boolean, measure = drawings.Measure, color = Number, size = Number, letters = Number, is_free = Boolean, palette = List(Named), ask = drawings.Ask, say = Function({ String }, {}), open = Function({ Item }, {}), pick_color = Optional(color_choosers.Pick), saved = Optional(Json) }
 --: Tools = { tools = List(drawings.Tool), hands = selecting.Selecting, shown = Function({}, { Optional(Board) }), draw = Function({ display.DisplayList, Number, Number, Number }, {}), resize = Function({ Number }, {}), choosers = Function({}, { List(choosers.Chooser) }), out = Function({}, { Json }), in_use = Function({}, { Optional(String) }) }
 -- What is being drawn: its points on the board. start: what it begins at. from, to: what the line holds on to: not where both ends are at the same.
 --: Draft = { is = String, points = List(Point), start = Optional(String), from = Optional(String), to = Optional(String) }
@@ -369,29 +370,11 @@ function M.new(o)
 
 	local function color_chooser(id, label, get, set, can_be_none)
 		--: is(id, String); is(label, String); is(get, Function({}, { Number })); is(set, Function({ Number }, {})); is(can_be_none, Boolean)
-		return { id = id, label = label, color = get, says = function() return nil end, is_kept = function() return true end, groups = function()
+		return color_choosers.new({ id = id, label = label, get = function()
 			noted:read("")
-			local all, now, is_known = {}, get(), false --: is(all, List(choosers.Choice))
-			if can_be_none then all[1], is_known = { id = "none", label = "None", color = 0, is_on = now == 0 }, now == 0 end
-			for _, one in ipairs(o.palette) do
-				all[#all + 1] = { id = looks.hex(one.color), label = one.label, color = one.color, is_on = one.color == now }
-				is_known = is_known or one.color == now
-			end
-			if not is_known then all[#all + 1] = { id = looks.hex(now), label = looks.hex(now), color = now, is_on = true } end
-			local more = { { id = "other", label = "Other…", is_on = false } } --: is(more, List(choosers.Choice))
-			if o.pick_color then more[2] = { id = "pick", label = "Pick from screen", is_on = false } end
-			return { { label = "", is = "one", choices = all }, { label = "", is = "do", choices = more } }
-		end, pick = function(picked)
-			if picked == "none" then return set(0) end
-			for _, one in ipairs(o.palette) do if looks.hex(one.color) == picked then return set(one.color) end end
-			local pick_color = o.pick_color
-			if picked == "pick" and pick_color then return pick_color(set) end
-			if picked ~= "other" then return end
-			o.ask(label .. ", such as #e5484d or #e5484d80", looks.hex(get()), nil, function(text)
-				local color = looks.any_hex(text)
-				if color then set(color) else o.say("“" .. text .. "” isn't a color.") end
-			end)
-		end }
+			return get()
+		end, set = set, others = function() return can_be_none and { { id = "none", label = "None", color = 0, is_on = get() == 0 } } or {} end, pick = function() set(0) end, palette = o.palette,
+			ask = function(asks, text, _, got) o.ask(asks, text, nil, got) end, dialog = o.color_dialog, pick_color = o.pick_color, tries = nil, say = o.say })
 	end
 	--: is_function(color_chooser, { String, String, Function({}, { Number }), Function({ Number }, {}), Boolean }, { choosers.Chooser })
 	local of_stroke = color_chooser("stroke_color", "Color", function() return stroke end, function(color)
