@@ -33,7 +33,7 @@ Things can be put there in three ways:
 - **Before a drag:** open it like any other folder and leave it open.
 - **Without dragging:** "Put on shelf" is an action on every thing and copy. "Move here" and "Copy here" in a folder take what is selected on the shelf. Dragging must not be the only way (WCAG 2.5.7), and a touchscreen has no key to press.
 
-The key is a system-wide shortcut where the desktop offers them to programs (KDE, GNOME 48 and later, Hyprland, Windows). Elsewhere, for example in Sway, a shortcut of the desktop runs `bin/everything shelf`.
+The key is a system-wide shortcut where the desktop offers them to programs (KDE, GNOME 48 and later, Hyprland, Windows). Elsewhere, for example in Sway, a shortcut of the desktop runs `bin/everything show=shelf`.
 
 | Desktop | A key during a drag |
 |---|---|
@@ -98,6 +98,6 @@ The key is a system-wide shortcut where the desktop offers them to programs (KDE
 
 1. The mark in the history's store, the folder `shelf`, "Put on shelf", and dragging several entries out. `copies.offered` only gives one at the moment.
 2. Drops on it, references that follow our own moves, unavailable entries.
-3. The key and `bin/everything shelf`. First try the key on Hyprland with a real keyboard, and on GNOME, KDE and Windows.
+3. The key and `bin/everything show=shelf`. First try the key on Hyprland with a real keyboard, and on GNOME, KDE and Windows.
 4. Ctrl and Shift for all drags.
 5. If wanted, the strip at the edge.
