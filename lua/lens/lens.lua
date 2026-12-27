@@ -7,10 +7,11 @@
 --   at(x, y, r, amount) -> x, y: the point of the content that is shown at x, y. Both from the center of the lens. r: its radius. amount: how strong it is
 --   plain(amount) -> how much larger everything in it is, if `at` does nothing else; nil: `at` distorts
 --   draw(on, x, y, r, amount): what lies over the content, such as a reflection; nil: nothing
---   amount: { first, least, most }
+--   amount: { first, least, most, step }. step: how many times stronger one step of the wheel or a button makes it; nil: STEP
 --   clicks: what the pointer hits inside it: "shown": what is shown there, "through": what is there without the lens, "none": nothing
 --
---   lens.new(kind, x, y, r) -> Lens, with its center at x, y
+--   lens.new(kind, x, y, r, own) -> Lens, with its center at x, y. own: what isn't up to the kind: fonts: for what it says; amount: instead of the kind's
+--   lens:say(scale): shows on the ring how large the content is seen in it, in percent. scale: the content's own, 1 for original size; nil: it has none, and counts as 1. Only where everything is made larger evenly
 --   lens:part_at(x, y) -> "inside", "rim", "close", "larger", "smaller", or nil: beside it
 --   lens:hold(whether): while it's held, it moves, and may be less sharp
 --   lens:content_at(x, y) -> the point of the content there. Also beside the lens, as if it went on
@@ -23,6 +24,7 @@
 --   lens.SCROLLED: so much of a touchpad's scrolling is one step, logical pixels
 --   lens.count: another number after each change
 local display = require("draw.list")
+local layouts = require("text.layout")
 local paints = require("draw.paint")
 local shapes = require("draw.shape")
 local windows = require("window.window")
@@ -31,27 +33,54 @@ local M = {}
 
 local cos, exp, floor, max, min, rad, sin = math.cos, math.exp, math.floor, math.max, math.min, math.rad, math.sin
 
---: Amount = { first = Number, least = Number, most = Number }
+--: Amount = { first = Number, least = Number, most = Number, step = Optional(Number) }
+--: Own = { fonts = layouts.Fonts, amount = Optional(Amount) }
 --: Kind = { id = String, label = String, words = String, clicks = String, amount = Amount, plain = Optional(Function({ Number }, { Number })), draw = Optional(Function({ display.DisplayList, Number, Number, Number, Number }, {})), at = Function({ Number, Number, Number, Number }, { Number, Number }) }
+--: extends(layouts.Layout, display.Layout)
 --: Button = { name = String, angle = Number }
 
 -- How wide the ring is that it's held by, the buttons on that, and how far the shadow goes.
 local RIM, BUTTON, SHADOW = 10, 11, 12
--- One step of the wheel or a button.
+-- One step of the wheel or a button, unless the amount says it.
 local STEP = 1.25
 M.SCROLLED = 50
 local RING, EDGE, DARK, SIGN = 0xfff2f4f8, 0xff5a6270, 0x60000000, 0xff1d2127
 -- Where they are on the ring, in degrees clockwise from the right.
+-- What it says is opposite to the buttons for that. In logical pixels: the size of its letters, how high it is, and what is around the text.
+local SAID_AT, LETTERS, HIGH, PAD = 135, 12, 20, 7
 local BUTTONS = { { name = "close", angle = -45 }, { name = "larger", angle = 33 }, { name = "smaller", angle = 57 } }
 --: is(BUTTONS, List(Button))
 
 local Lens = {}
 Lens.__index = Lens
 
-function M.new(kind, x, y, r)
-	--: is(kind, Kind); is(x, Number); is(y, Number); is(r, Number)
-	return setmetatable({ kind = kind, x = x, y = y, r = r, amount = kind.amount.first, is_held = false, count = 0 }, Lens)
+function M.new(kind, x, y, r, own)
+	--: is(kind, Kind); is(x, Number); is(y, Number); is(r, Number); is(own, Own)
+	local range = own.amount or kind.amount
+	return setmetatable({ kind = kind, x = x, y = y, r = r, amount = max(range.least, min(range.most, range.first)), range = range, fonts = own.fonts, said = nil, laid = nil, is_held = false, count = 0 }, Lens)
 end
+
+function Lens:say(scale)
+	--: is(scale, Optional(Number))
+	local plain = self.kind.plain
+	if not plain then return end
+	local percent = plain(self.amount) * (scale or 1) * 100
+	local text = percent < 10 and ("%.1f %%"):format(percent) or ("%.0f %%"):format(percent)
+	if text == self.said then return end
+	local laid = layouts.new(text, { fonts = self.fonts, size = LETTERS }) --: is(laid, Optional(layouts.Layout))
+	self.said, self.laid, self.count = text, laid, self.count + 1
+end
+--: is_function(Lens.say, { Lens, Optional(Number) }, {})
+
+-- Where that is: left, top and how wide it is; nil: it says nothing.
+local function said_at(self)
+	--: is(self, Lens)
+	local laid = self.laid --: is(laid, Optional(layouts.Layout))
+	if not laid then return nil, 0, 0 end
+	local by, wide = self.r + RIM / 2, laid.width + 2 * PAD
+	return self.x + cos(rad(SAID_AT)) * by - wide / 2, self.y + sin(rad(SAID_AT)) * by - HIGH / 2, wide
+end
+--: is_function(said_at, { Lens }, { Optional(Number), Number, Number })
 
 function Lens:move(x, y)
 	--: is(x, Number); is(y, Number)
@@ -69,8 +98,8 @@ end
 -- steps: of the wheel, more than 0 for larger
 function Lens:strengthen(steps)
 	--: is(steps, Number)
-	local amount = self.kind.amount
-	local now = max(amount.least, min(amount.most, self.amount * STEP ^ steps))
+	local range = self.range
+	local now = max(range.least, min(range.most, self.amount * (range.step or STEP) ^ steps))
 	if now ~= self.amount then self.amount, self.count = now, self.count + 1 end
 end
 
@@ -88,6 +117,8 @@ function Lens:part_at(x, y)
 		local bx, by = button_at(self, one.angle)
 		if (x - bx) ^ 2 + (y - by) ^ 2 <= BUTTON ^ 2 then return one.name end
 	end
+	local left, top, wide = said_at(self)
+	if left and x >= left and x < left + wide and y >= top and y < top + HIGH then return "rim" end
 	local far = (x - self.x) ^ 2 + (y - self.y) ^ 2
 	return far < self.r ^ 2 and "inside" or far <= (self.r + RIM) ^ 2 and "rim" or nil
 end
@@ -169,6 +200,13 @@ function Lens:draw_frame(on)
 			on:stroke({ bx - 4.5, by, bx + 4.5, by }, 1.5, SIGN)
 			if one.name == "larger" then on:stroke({ bx, by - 4.5, bx, by + 4.5 }, 1.5, SIGN) end
 		end
+	end
+	local left, top, wide = said_at(self)
+	local laid = self.laid --: is(laid, Optional(layouts.Layout))
+	if left and laid then
+		on:shape({ x = left, y = top, w = wide, h = HIGH, round = HIGH / 2 }, RING)
+		on:shape({ x = left, y = top, w = wide, h = HIGH, round = HIGH / 2, border = 1 }, EDGE)
+		on:text(laid, left + PAD, top + (HIGH - laid.height) / 2, SIGN)
 	end
 end
 

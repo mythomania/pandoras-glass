@@ -23,6 +23,8 @@ SHEET.replaceSync(`
 .edited_canvas { position: absolute; pointer-events: none; }
 .edited_place { color: CanvasText; background: Canvas; position: absolute; pointer-events: none; padding: 0.125rem 0.5rem; border-radius: 0.375rem; font-size: 0.8125rem; visibility: hidden; }
 textarea:hover ~ .edited_place, .edited_place[data-stays] { visibility: visible; }
+textarea:read-only:read-only { caret-color: transparent; }
+textarea:read-only ~ .edited_place { visibility: hidden; }
 `);
 document.adoptedStyleSheets.push(SHEET);
 

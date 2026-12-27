@@ -3,6 +3,7 @@
 --
 -- The address of the page says which window is active: after "?" is the address of its thing, as web.reaching has it. So each has a link of its own, and the browser goes back and forth between them.
 -- What belongs only to the UI, such as how far somebody has scrolled, is kept for each thing, also after its window was closed.
+local color_dialog = require("in_page.color_dialog")
 local arounds = require("everything.around")
 local asking = require("in_page.asking")
 local arranging = require("everything.arranging")
@@ -482,6 +483,7 @@ return function(browser, parts)
 
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
+	local own_colors = color_dialog.new(browser)
 	local program = { change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
 		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
@@ -494,14 +496,17 @@ return function(browser, parts)
 		open_inside = nil,
 		-- What is shared can only be moved to the trash from another device.
 		delete = nil,
-		-- What a page doesn't have yet: where a file is from on the web, search in files, picking a color, the next file in the same window.
-		origin_of = nil, open_link = nil, download_from = nil, find_around = nil, pick_color = nil, switch = nil,
+		-- What a page doesn't have yet: where a file is from on the web, search in files, the next file in the same window.
+		origin_of = nil, open_link = nil, download_from = nil, find_around = nil, switch = nil,
 		-- Folders are listed with what the computer sends about each thing (listed.list). Reading only their names has to be on the computer that has them.
 		list = nil,
+		-- What a page remembers of its windows is its own (in_page.writing).
+		kept_view = nil, keep_view = nil,
 		-- Copying out of an archive is only built for the computer that has the files (docs/archives.md).
 		unpack = nil,
 		-- A place for something new is asked in folder windows of the desktop (actions.places).
 		places = nil,
+		palette = shipped.palette, color_dialog = own_colors.dialog, pick_color = own_colors.pick_color,
 		look = { seen = seen, is_dark = look.is_dark, changes = here.changes },
 		follow_link = function(from, address, say)
 			if links.is_web(address) then
@@ -534,6 +539,9 @@ return function(browser, parts)
 		doing = work, small = smalls.small, small_again = smalls.again, usage = usage, slots = slots.new({ is_apart = function(id)
 			local one = people[id]
 			return one ~= nil and one.is_apart == true
+		end, group = function(id)
+			local one = people[id]
+			return one and one.slot_group
 		end, count = 8, usage = usage, state = {}, changed = function() end }), windows = shown.own,
 		person_of = parts.person_of, now_ms = now_ms, log = log, save = save, open = function(one) go(one.at) end, find = function(from) find(from, nil, nil) end, go_to_symbol = function(from)
 			local field = from.text()

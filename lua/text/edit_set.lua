@@ -182,7 +182,7 @@ function M.apply(set, chosen, texts)
 	local locked = {} --: is(locked, List(Number))
 	for i, parts in ipairs(all) do
 		local on = texts[i]
-		if #parts > 0 and not (on and on.can_change) then locked[#locked + 1] = i end
+		if #parts > 0 and (not on or on.is_fixed) then locked[#locked + 1] = i end
 	end
 	if #locked > 0 then return nil, "The text is read-only.", locked end
 	local after, entries = {}, {} --: is(after, List(EditedText)); is(entries, List(EditEntry))

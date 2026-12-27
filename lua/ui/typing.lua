@@ -41,7 +41,7 @@ function M.wear(one, style)
 		ed:compare(one.comparison)
 		ed.differs = one.marks
 		ed:fold_with(one.folding)
-		ed.help, ed.coloring, ed.emphasis, ed.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil
+		ed.help, ed.coloring, ed.emphasis, ed.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.on.can_change
 		one.worn, ed.wants_sight, one.sought = { style = style, editor = ed }, one.sought, false
 		local begins, parts = one.begins, ed.parts
 		if begins and parts then parts:begin_at(begins) end
@@ -54,7 +54,7 @@ function M.wear(one, style)
 	known.editor:compare(one.comparison)
 	known.editor.differs = one.marks
 	known.editor:fold_with(one.folding)
-	known.editor.help, known.editor.coloring, known.editor.emphasis, known.editor.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil
+	known.editor.help, known.editor.coloring, known.editor.emphasis, known.editor.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.on.can_change
 	return known.editor
 end
 --: is_function(M.wear, { field.Field, layouts.Wanted }, { editor.Editor })
@@ -83,7 +83,7 @@ local function applies(command, of)
 	local on, comparison, help = of.on, of.comparison, of.help
 	local helps = command.helps
 	if helps and not (help and help:can(helps)) then return false end
-	return (not command.swaps or comparison ~= nil and comparison.swap ~= nil) and (not command.changes or on.can_change) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil) and (not command.compares or of.comparison ~= nil)
+	return (not command.swaps or comparison ~= nil and comparison.swap ~= nil) and (not command.changes or on.can_change) and (not command.moves or on.can_change or not on.multiline) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil) and (not command.compares or of.comparison ~= nil)
 end
 --: is_function(applies, { text_commands.Command, field.Field }, { Boolean })
 

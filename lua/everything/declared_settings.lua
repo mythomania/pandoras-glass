@@ -270,6 +270,8 @@ function Colors.read(at)
 		secondary_text = setting(at, "secondary_text", COLOR, 0xff454c59, "Secondary text."),
 		border = setting(at, "border", COLOR, 0xffc3c9d4, "Lines and borders."),
 		accent = setting(at, "accent", COLOR, 0xff2f6fde, "Selection and focus."),
+		danger = setting(at, "danger", COLOR, 0xffa51219, "Destructive actions."),
+		picture_background = optional(at, "picture_background", COLOR, "Behind transparent images and models, if transparent_picture_background is \"color\". Not set: the same as background."),
 		crop_shade = setting(at, "crop_shade", COLOR, 0xff000000, "The cropped-off area."),
 	}, Colors)
 end
@@ -307,6 +309,7 @@ function Layer.read(at)
 		corner_radius_scale = setting(at, "corner_radius_scale", number(0, 4), 1, "Corner radius, relative to normal. 0: square."),
 		text_outline_scale = optional(at, "text_outline_scale", number(0, 4), "Width of the outline around text, relative to normal. 0: none. Default: 1 where the text has too little contrast."),
 		click_through_empty_space = setting(at, "click_through_empty_space", SWITCH, false, "Clicks on empty space go to the window behind."),
+		edit_on_open = setting(at, "edit_on_open", SWITCH, false, "Open files ready to edit. Otherwise editing begins with Edit or a double click in the text."),
 		transparent_picture_background = setting(at, "transparent_picture_background", choice({ "nothing", "color", "checkerboard", "picture" }), "color", "What is behind transparent images. picture: the image in background_picture."),
 		opacity = Opacity.read(cascade(at, "opacity", "0: fully transparent, 1: opaque.")),
 		backdrop_effects = BackdropEffects.read(cascade(at, "backdrop_effects", "Effects on what is behind translucent windows and menus, such as blur, applied in order.")),
@@ -477,6 +480,17 @@ function Notebook.read(at)
 	}, Notebook)
 end
 
+local Magnifier = {}
+Magnifier.__index = Magnifier
+function Magnifier.read(at)
+	--: is(at, At)
+	return setmetatable({
+		initial_magnification = setting(at, "initial_magnification", number(1, 64), 2, "Magnification when it's opened, relative to the content around it."),
+		max_magnification = setting(at, "max_magnification", number(1, 64), 16, "Largest magnification, relative to the content around it. The smallest is 1."),
+		magnification_step = setting(at, "magnification_step", number(1.01, 4), 1.25, "Factor per step of the wheel or press of a button."),
+	}, Magnifier)
+end
+
 local Sound = {}
 Sound.__index = Sound
 function Sound.read(at)
@@ -484,6 +498,7 @@ function Sound.read(at)
 	return setmetatable({
 		master_volume_percent = setting(at, "master_volume_percent", whole(0, 100), 100, "Scales everything the app plays. The system's volume isn't changed."),
 		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
+		after_playing = setting(at, "after_playing", choice({ "stop", "next", "repeat" }), "stop", "After an audio file played in a folder ends. next: the folder's next audio file plays. repeat: the same file plays again."),
 	}, Sound)
 end
 
@@ -529,6 +544,7 @@ function Settings.read(at)
 		search_index = SearchIndex.read(section(at, "search_index", "Search in file contents.")),
 		notebooks = named(at, "notebooks", Notebook.read, {}, "Folders with notes, with the path as the name."),
 		sound = Sound.read(section(at, "sound", "Volume of videos and sounds.")),
+		magnifier = Magnifier.read(section(at, "magnifier", "The magnifier.")),
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),
 		key_bindings = entries(at, "key_bindings", TEXTS, commands, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Default: the built-in keys."),
 		pointer_bindings = entries(at, "pointer_bindings", TEXTS, commands, "The same for pointer inputs, such as [\"right:down\"]."),

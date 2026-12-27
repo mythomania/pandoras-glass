@@ -4,7 +4,7 @@
 --   slots.new({ count, usage, state, changed }) -> Slots. state: plain data that is kept, {} at first; changed(): it's to be kept
 --     arrange(contexts, available, initial) -> by slot, from 1 on: the action there, or nil. The slots are those of the first context. One that can't be done now leaves its slot empty.
 --       initial: by slot: what a context begins with. If that is another than it was, it holds again, unless the person has placed something in that context
---       is_apart(id), an option: this one only gets a slot by place()
+--       is_apart(id), an option: this one only gets a slot by place(). group(id), an option: of those with the same group, one slot is enough: one that can be done takes the slot of one that can't
 --     place(context, id, slot): where the person wants it; it stays there, and what was there gets its old slot
 local usages = require("actions.usage")
 
@@ -13,7 +13,7 @@ local M = {}
 -- began: the initial slots that these come from, as text; nil: from before that was kept.
 --: Own = { ids = Map(Number, String), placed = Set(String), began = Optional(String) }
 --: State = Map(String, Own)
---: Options = { is_apart = Function({ String }, { Boolean }), count = Number, usage = usages.Usage, state = State, changed = Function({}, {}) }
+--: Options = { is_apart = Function({ String }, { Boolean }), group = Function({ String }, { Optional(String) }), count = Number, usage = usages.Usage, state = State, changed = Function({}, {}) }
 --: Slots = { arrange = Function({ List(String), List(String), Map(Number, String) }, { Map(Number, String) }), place = Function({ String, String, Number }, {}) }
 
 -- So many times as much one is used before it takes another's slot; with so many uses' weight those set by hand begin.
@@ -54,10 +54,20 @@ function M.new(o)
 			if not context then return out end
 			local own, there, offered, waiting = own_of(context, initial), {}, {}, {}
 			--: is(there, Set(String)); is(offered, Set(String)); is(waiting, List(String))
-			for slot = 1, count do there[own.ids[slot] or ""] = true end
+			local has_slot = {} --: is(has_slot, Set(String))
+			for slot = 1, count do
+				local id = own.ids[slot]
+				local group = id and o.group(id)
+				there[id or ""] = true
+				if group then has_slot[group] = true end
+			end
 			for _, id in ipairs(available) do
 				offered[id] = true
-				if not there[id] and not o.is_apart(id) then waiting[#waiting + 1] = id end
+				local group = o.group(id)
+				if not there[id] and not o.is_apart(id) and not (group and has_slot[group]) then
+					waiting[#waiting + 1] = id
+					if group then has_slot[group] = true end
+				end
 			end
 			local place = {} --: is(place, Map(String, Number))
 			for i, id in ipairs(waiting) do place[id] = i end
@@ -84,7 +94,18 @@ function M.new(o)
 			if is_other then o.changed() end
 			for slot = 1, count do
 				local id = own.ids[slot]
-				if id and offered[id] then out[slot] = id end
+				if id and offered[id] then out[slot], offered[id] = id, nil end
+			end
+			for slot = 1, count do
+				local id = own.ids[slot]
+				local group = id and not out[slot] and o.group(id)
+				if not group then continue end
+				for _, other in ipairs(available) do
+					if offered[other] and o.group(other) == group then
+						out[slot], offered[other] = other, nil
+						break
+					end
+				end
 			end
 			return out
 		end,
@@ -92,6 +113,11 @@ function M.new(o)
 			local own, from = state[context], nil
 			--: is(from, Optional(Number))
 			if not own then return end
+			local group = o.group(id)
+			for i = 1, count do
+				local there = own.ids[i]
+				if group and there and o.group(there) == group then from = i end
+			end
 			for i = 1, count do if own.ids[i] == id then from = i end end
 			if from then own.ids[from] = own.ids[slot] end
 			own.ids[slot], own.placed[id] = id, true

@@ -1,6 +1,6 @@
 -- A lens inside of one window, as that window's overlay (ui.window). It can't leave it.
 --
---   in_window(kind) -> Tool: run(inside) shows that lens over the window, in place of another, or closes it if it's there
+--   in_window(kind, own) -> Tool: run(inside) shows that lens over the window, in place of another, or closes it if it's there. own(): as lens.new has it, asked each time it opens
 local display = require("draw.list")
 local lenses = require("lens.lens")
 local regions = require("draw.region")
@@ -17,14 +17,14 @@ local RADIUS, MOST = 110, 0.35
 local open_in = weak_map()
 --: is(open_in, Map(shows.Inside, lenses.Kind))
 
-local function open(inside, kind)
-	--: is(inside, shows.Inside); is(kind, lenses.Kind)
+local function open(inside, kind, own)
+	--: is(inside, shows.Inside); is(kind, lenses.Kind); is(own, lenses.Own)
 	local win = inside.win
 	-- Asked each time, since a window can be resized while it's open.
 	local function size() return win.w / win.scale, win.h / win.scale end
 	--: is_function(size, {}, { Number, Number })
 	local first_w, first_h = size()
-	local lens = lenses.new(kind, first_w / 2, first_h / 2, min(RADIUS, MOST * min(first_w, first_h)))
+	local lens = lenses.new(kind, first_w / 2, first_h / 2, min(RADIUS, MOST * min(first_w, first_h)), own)
 	-- from_x, from_y: where it's held, from its center, while it's dragged. held: how many buttons are down on the content. is_mapped: whether they went down on what the lens shows; that holds until they're up.
 	-- is_out: the content was told that the pointer left
 	local from_x, from_y, held, is_mapped, is_out = nil, 0, 0, false, false
@@ -159,6 +159,7 @@ local function open(inside, kind)
 		--: is(list, display.DisplayList); is(changed, List(regions.Rect))
 		local w, h = size()
 		local s, all = win.scale, {} --: is(all, List(regions.Rect))
+		lens:say(inside.scale_at(lens.x * s, lens.y * s))
 		for _, one in ipairs(changed) do
 			all[#all + 1] = one
 			local x0, y0, x1, y1 = lens:box_of((one[1] or 0) / s, (one[2] or 0) / s, (one[3] or 0) / s, (one[4] or 0) / s)
@@ -178,12 +179,12 @@ local function open(inside, kind)
 	open_in[inside] = kind
 	inside.over(overlay)
 end
---: is_function(open, { shows.Inside, lenses.Kind }, {})
+--: is_function(open, { shows.Inside, lenses.Kind, lenses.Own }, {})
 
-return function(kind)
-	--: is(kind, lenses.Kind)
+return function(kind, own)
+	--: is(kind, lenses.Kind); is(own, Function({}, { lenses.Own }))
 	local tool = { id = kind.id, run = function(inside)
-		if open_in[inside] ~= kind then return open(inside, kind) end
+		if open_in[inside] ~= kind then return open(inside, kind, own()) end
 		open_in[inside] = nil
 		inside.over(nil)
 	end }

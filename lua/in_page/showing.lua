@@ -603,6 +603,16 @@ function M.new(browser, native, o)
 		settle()
 	end, seen)
 
+	-- Where a text is only read, that begins editing. The browser has selected the word by then.
+	root.listen.dblclick(function(e)
+		local node, area = browser.Element.of(e.target), browser.HTMLTextAreaElement.of(e.target)
+		local field = field_of(node)
+		local opens = field and not field:can_change() and field.opens
+		if not area or not opens or not opens() then return end
+		area.setSelectionRange(area.selectionStart, area.selectionStart, "none")
+		settle()
+	end, seen)
+
 	-- Keys --------------------------------------------------------------------------------------------------------------------
 
 	-- How many items further the key goes in that table.

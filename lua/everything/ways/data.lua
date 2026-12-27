@@ -501,7 +501,8 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			local graph, graph_key, graph_of = nil, "", nil --: is(graph, Optional(graph_view.GraphView)); is(graph_of, Optional(String))
 			local tree_tools, table_tools = { tool }, { cells } --: is(tree_tools, List(way.Tool)); is(table_tools, List(way.Tool))
 			local function tools_now()
-				if is_text or graph or around.is_derived then return nil end
+				if is_text then return text.tools end
+				if graph or around.is_derived then return nil end
 				return seen and table_tools or tree_tools
 			end
 			--: is_function(tools_now, {}, { Optional(List(way.Tool)) })
@@ -596,7 +597,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				if as == "table" and not key then return end
 				local drawn = as == "graph" and graph_here() or nil
 				if as == "graph" and not (drawn and open_graph(drawn)) then return end
-				if as ~= "tree" or was or graph then around.edited(false) end
+				if as ~= "tree" or was or graph or is_text then around.edited(false) end
 				seen, searched = nil, nil
 				if as ~= "graph" then graph = nil end
 				if key then
@@ -803,6 +804,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				if is_text then add_schema_actions() end
 				if is_text or now then
 					add("as_structure", function() show("tree") end)
+					if now then add("as_text", function() show("text") end) end
 					if now then grid_actions.add(out, now.grid, now.shown, around) end
 					return out
 				end

@@ -35,7 +35,8 @@ return function(o)
 		return out
 	end
 	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
-	local properties = require("everything.recognized").found_by(require("film.facts").found_by(metadata.properties))
+	local weights, executables = require("weights.reading"), require("executables.reading").new({ is_there = function(path) return sys.files.status(path) ~= nil end })
+	local properties = require("everything.recognized").found_by(executables.find_by(weights.find_by(require("film.facts").found_by(metadata.properties))))
 	-- What the columns of folders say of what is inside files: of folders on the disk, a few files at a time.
 	local read_values = require("files.read_values")
 	local values = read_values.named(read_values.new({ reader = properties, at_once = 4, most_kept = 100000 }), function(at, name, give)
@@ -74,10 +75,11 @@ return function(o)
 			return {}
 		end)
 	end
+	local sound_voices = require("everything.sound_voices")({ open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end })
 	local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return settings.now().edited_jpeg_quality.value end, write = sys.write_pictures })
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size) return { fonts = person.style(16).fonts, size = size } end
-	local function pixels_of(items, area) return require("drawings.drawn").pixels(sys.memory, sys.glyphs, items, { x = area.x, y = area.y, w = area.width, h = area.height }, letters) end
+	local function pixels_of(items, area, by) return require("drawings.drawn").pixels(sys.memory, sys.glyphs, items, { x = area.x, y = area.y, w = area.width, h = area.height }, by, letters) end
 	local pdf_fonts = require("pdf.fonts")()
 	-- How files of this format open; nil: by size.
 	local function view_of(format)
@@ -97,11 +99,16 @@ return function(o)
 	-- A character card and a chat are other views of the file that they are in, the image or the data, in the same window.
 	local also = require("everything.ways.also")
 	local card, chat = require("everything.ways.card")({ document = document_way, view_of = view_of }), require("everything.ways.chat")({ document = document_way, view_of = view_of })
+	local weights_ways = require("everything.ways.facts")({ id = "weights", data = data_way, reading = { is_named = weights.is_named, matches = weights.matches, show = weights.show } })
+	-- The largest icon of a Windows program, decoded where images are.
+	local executable_ways = require("everything.ways.facts")({ id = "executable", data = data_way, reading = executables, picture_of = function(bytes, side, told)
+		sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
+	end })
 	local ways = {
 		require("everything.ways.folder")({ blank = blank, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
 			local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 			return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
-		end }),
+		end }, sound_voices),
 		also.new(require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }), { others = { also.text(text_way), card }, back = "as_picture" }),
 		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
@@ -110,8 +117,12 @@ return function(o)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),
 		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
+		-- Before the Way for data: a safetensors file begins with JSON, though it isn't named as one.
+		weights_ways.shown,
 		also.new(data_way, { others = { card, chat }, back = "as_structure" }),
 		require("everything.ways.metadata")({ reading = metadata, read_font = require("font.metadata").new({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), data = data_way }),
+		weights_ways.asked,
+		executable_ways.asked,
 		o.run_way,
 		require("everything.ways.link")(),
 		document_way,
@@ -121,6 +132,8 @@ return function(o)
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
 	table.insert(ways, #ways, require("everything.ways.archive")({ folder = ways[1] }))
+	-- After the Way for archives: a program that unpacks itself opens as what is in it.
+	table.insert(ways, #ways, executable_ways.shown)
 	-- Before the Way for data, which would show them as JSON.
 	local opening_boards = require("everything.opening_boards")
 	table.insert(ways, 4, require("everything.ways.board").new({ text = text_way, view_of = view_of, above = o.above, opener = opening_boards.new({

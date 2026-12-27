@@ -153,7 +153,7 @@ Taken by the app's agent, not settled by the user. The design and its reasons ar
 - **Closing the window** (the usual `"closing": "ends"`) answers with status 2 and the file as it is on disk; what was typed and not saved stays as unsaved changes, and isn't written. `"accepts"` writes it.
 - **One ask per thing.** A second ask about the same path is refused (status 4) while the first is open.
 - **A path where nothing is.** Taken by the coordinating agent: an empty text that is written there on Accept, as an editor does; nothing is created before.
-- **A Markdown file, or anything that doesn't open for typing,** opens with Edit on for an ask. Taken by the coordinating agent. It then opens that way the next time too, as a window remembers how it was. Open: whether an ask should leave that as it was.
+- **The thing that is asked about** opens with Edit on for an ask. Taken by the coordinating agent. It then opens that way the next time too, as a window remembers how it was. Open: whether an ask should leave that as it was.
 - **What was typed and not accepted** stays as unsaved changes of the file. When the asking program writes the file anew before it asks again, as `git commit` does after a commit that was aborted by closing the window, the old typing comes back inside the new content, at the place it had. Taken: left so, as nothing typed is thrown away anywhere in the app. Open: whether Give up, or closing, should discard what was typed for an ask.
 - **A file that is asked about opens with the cursor at the start,** and the size, place and view that its window had the last time are forgotten, unless it has unsaved typing. Taken: that; `git commit` writes its message file anew each time, and the remembered cursor landed inside its comment lines.
 - **A wrong `do ask` when the app isn't running** (status 4) still starts it, with the search window. Taken: left so.
@@ -273,3 +273,34 @@ From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts 
 - **Upload progress in a web page is a sentence** with a percentage and "Press Esc to cancel." There is no progress bar and no Cancel button, which a phone needs, as it has no Esc. Taken: nothing built.
 - **A limit that was hit has no way to the setting.** "… Using the CPU instead." (the GPU setting), "some folders are rescanned every 15 minutes: inotify watch limit reached" (a system limit, with nowhere to say how to raise it), the model limits (`max_texture_memory_mebibytes` and the others), and a read-only settings file ("Changes apply and are kept, but not in this file.", with nowhere to say where they are kept). An action on the notice that opens the settings file at that setting would do for those that are settings. Taken: the texts name no setting.
 - **The link for a browser on this computer says when it expires in a sentence:** "It works once and expires after 5 minutes." A countdown beside the link would replace it. Taken: nothing built.
+
+## Reading and editing
+
+- **Unbound letters in a text that is read** show "View only. Press Ctrl+E to edit.", as tables do. Taken: that, and no type-to-find, as Ctrl+F is there and letters can be bound.
+- **Delete in a text that is read** does the same and doesn't move the file to the trash, unlike in images. Taken: that, since somebody who selects a word and presses Delete means the word.
+- **Double click in a text that is read** begins editing, so it doesn't select a word there. Asked for so; selecting a word needs a drag then. Open: whether to select the word and leave editing to Ctrl+E.
+- **A copy of an SVG** is as large as it's shown, so zooming chooses the size. Taken: that, with the size in the list of formats and no field to type one.
+- **The width of a line drawn over an image** counts pixels of the file, so "2 px" over a 16 × 16 icon is an eighth of it. Taken: left so.
+
+## Audio played in a folder
+Built on the user's "we still cant play mp3s in file browser itself" (media.md, "Audio in a folder"). Taken without asking:
+
+- **Each folder window has its own player,** so two windows can play at once. Or one for the whole app, where starting a file anywhere stops the other?
+- **When a file ends** and `sound.after_playing` is `stop`, its row goes back to a plain row and the bar goes away. Paused, both stay.
+- **A file that plays in the folder and is then opened in its own window** plays twice: the folder doesn't stop its own. Taken: left so; stopping the folder's when the window opens needs the window to tell the folder.
+- **Keys in the folder:** only Space (and K) and M. Left, Right, Up, Down and Home keep moving through the folder, so seeking and volume are on the bar. Previous and next audio file have no keys yet.
+- **In the list layout** an audio file's cover isn't shown, as the control is in its place.
+- **The control is a character** (▶, ⏸), not the bar's drawn sign: a `ui.things` Button takes a text or a named picture.
+- **In a page:** nothing follows a file that ended and a file starts at full volume, as the computer's `sound` settings aren't sent to the page. Not confirmed that it plays there: the trial's pointer didn't reach Chromium, and Space on a chosen audio file did nothing.
+- **A renamed or moved file** that plays is stopped, as it's found by its name in the folder.
+
+## Model weights and programs
+- **What opening a .gguf, .safetensors, .exe or ELF file shows.** Taken: its metadata as a tree, since it has no other view (metadata.md). A program that is also an archive opens as the archive, and "Show metadata" shows the rest.
+- **A long text in the tree** (a chat template, a manifest) is shown whole and wrapped, as for image metadata. Taken: that; folding long texts would be a change to the tree for every file.
+- **The tensors' table** is reached with "Show as table" on the "Tensors" row, not shown at once. Taken: the facts first. Its totals are in the facts ("Parameters", "Tensor data"), not a row of the table.
+- **A vocabulary of 150,000 tokens** is in the tree as one folded row; making it took 0.28 s and 110 MB in a trial, in the app's own process. Taken: accepted. Reading it in another process, or leaving large arrays out until they are unfolded, would avoid the pause.
+- **`quantization` of a safetensors file** is the data type of most of its parameters ("F16"). Taken: yes, so one column and one search name cover both formats.
+- **The icon of a Windows program isn't in its info window,** only in folders. Taken: nothing built; the tree would need a row that is a picture.
+- **"Signed by"** names who the file says signed it. Taken: no check of the signature or the chain, and no word for "not verified" beside it.
+- **Programs on Linux have no ending,** so "Show metadata" isn't offered for them in a folder, where only the name is known; opening one shows it. Taken: left so.
+- **In a web page** none of this is shown: the page has no tree for data files and no image metadata either.

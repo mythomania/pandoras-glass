@@ -338,7 +338,7 @@ function M.new(o)
 			--: is(chooser, choosers.Chooser)
 			local has_cameras = #opened.cameras > 0
 
-			local function behind() return around.seen("model", around.thing).behind end
+			local function behind() return around.tried_background() and "color" or around.seen("model", around.thing).behind end
 			--: is_function(behind, {}, { String })
 			local function action(id, run)
 				--: is(id, String); is(run, Function({}, {}))
@@ -381,7 +381,7 @@ function M.new(o)
 				for i = 1, 6 do is_other = is_other or light[i] ~= lit[i] end
 				if is_other and #lit > 0 then request() end
 				noted:read("says")
-				local sheet, top = around.seen("model", around.thing).picture(behind()), {} --: is(top, List(things.Thing))
+				local sheet, top = around.seen("model", around.thing).picture(behind(), around.tried_background()), {} --: is(top, List(things.Thing))
 				local now = showing
 				local load = now and now.load
 				if load then

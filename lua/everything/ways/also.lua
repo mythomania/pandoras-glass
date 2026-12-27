@@ -156,6 +156,7 @@ function M.new(inner, o)
 					local wide, high = now.size(room_w, room_h)
 					if w > 0 and h > 0 and wide and high then left[key()] = { w = w, h = h, wide = wide, high = high } end
 				end
+				around.edited(false)
 				shown = other
 				put(new)
 				local field = new.text and new.text()
@@ -188,17 +189,23 @@ function M.new(inner, o)
 			--: is_function(show_other, { Optional(Other) }, {})
 			show = show_other
 			put(first)
-			told(view)
 			local saved = around.saved
 			local fields = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(fields, Map(String, json.Json))
+			went_back = fields.went_back == true
 			for _, one in ipairs(offered) do
 				local first_of = one.first
-				if fields.as == one.as or fields.as == nil and fields.went_back ~= true and first_of and first_of() then
-					went_back = false
-					return show_other(one)
+				if fields.as == one.as or fields.as == nil and not went_back and first_of and first_of() then
+					-- Before the window is told, so that it never shows the first view in between.
+					return one.open(around, function(new)
+						if new then
+							opened[one.as], shown = new, one
+							put(new)
+						end
+						told(view)
+					end)
 				end
 			end
-			went_back = fields.went_back == true
+			told(view)
 		end
 		--: is_function(made, { way.View, List(Other) }, {})
 		inner.open(around, function(view)

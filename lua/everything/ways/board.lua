@@ -19,6 +19,7 @@ local changes = require("things.changes")
 local display = require("draw.list")
 local drawings = require("drawings.drawing")
 local drawing_tools = require("drawings.tools")
+local color_choosers = require("ui.color_chooser")
 local drawn = require("boards.drawn")
 local invoking = require("actions.invoking")
 local json = require("web.json")
@@ -40,7 +41,7 @@ local M = {}
 --: extends(drawings.Tool, way.Tool)
 --: Pictures = { picture = Function({ String }, { Optional(paints.Image), String }), close = Function({}, {}) }
 --: Opener = { read = Function({ way.Around, String, Optional(String), Function({ Optional(boards.Board), Optional(String) }, {}) }, { Function({}, {}) }), pictures = Function({ Function({}, {}) }, { Pictures }),
---:     change = Function({ way.Around, String, List(Edit), Function({ Optional(String), List(Edit), Optional(String) }, {}) }, {}), new_id = Function({}, { String }), palette = List(drawing_tools.Named), small = Optional(Function({ String, String, Number, Function({ Optional(way.Small) }, {}) }, {})) }
+--:     change = Function({ way.Around, String, List(Edit), Function({ Optional(String), List(Edit), Optional(String) }, {}) }, {}), new_id = Function({}, { String }), palette = List(color_choosers.Named), small = Optional(Function({ String, String, Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: Options = { text = way.Way, opener = Opener, view_of = Function({ String }, { Optional(String) }), above = Function({ String }, { Optional(String) }) }
 -- The plane: x, y: the point of the board at its left upper corner. w, h: its size. inner: where on it everything is.
 --: Frame = { x = Number, y = Number, w = Number, h = Number, inner = planes.Area }
@@ -251,7 +252,7 @@ function M.new(o)
 			if not now then return 0, 0 end
 			return now.x, now.y
 		end, edit = edit, changed = changed, drag_of = function(input) return around.drag_of(input, DRAGS) end, open = open_address, only = TOOLS[format], is_always = true,
-			measure = function(words, size) return painter.measure(words, size) end, color = INK, size = LINE, letters = LETTERS, is_free = true, palette = o.opener.palette, say = around.say, pick_color = around.pick_color, saved = before.drawing, ask = function(label, words, area, got)
+			measure = function(words, size) return painter.measure(words, size) end, color = INK, size = LINE, letters = LETTERS, is_free = true, palette = o.opener.palette, say = around.say, color_dialog = around.color_dialog, pick_color = around.pick_color, saved = before.drawing, ask = function(label, words, area, got)
 				local ask, scale = around.ask_text, plane:shows()
 				if ask then ask(label, words, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = max(120, area.w * scale), h = max(24, area.h * scale) } or nil, got) end
 			end })
@@ -329,11 +330,16 @@ function M.new(o)
 
 		local show
 		local shown_view = nil --: is(shown_view, Optional(way.View))
-		-- A text has no tools.
+		local function tools_now()
+			if is_text then return text and text.tools end
+			return tools
+		end
+		--: is_function(tools_now, {}, { Optional(List(way.Tool)) })
 		local function switch(to_text)
 			--: is(to_text, Boolean)
+			around.edited(false)
 			is_text = to_text
-			if shown_view then shown_view.tools = not is_text and tools or nil end
+			if shown_view then shown_view.tools = tools_now() end
 		end
 		--: is_function(switch, { Boolean }, {})
 		local function made()
@@ -406,7 +412,7 @@ function M.new(o)
 				fields.edits = kept
 				fields.drawing = all.out()
 				return { is = "object", fields = fields }
-			end, tools = not is_text and tools or nil, choosers = function()
+			end, tools = tools_now(), choosers = function()
 				noted:read("as")
 				local own = other()
 				local of = own and own.choosers

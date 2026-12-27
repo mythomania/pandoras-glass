@@ -109,14 +109,14 @@ return function(o)
 			--: is_function(shown_of, { Optional(tiled.Part) }, { shown.Large })
 			-- The same one for all of it, so that the elements that show it stay.
 			local all_of_it = shown_of(nil)
-			local opened = { problem = nil, width = width, height = height, count = whole.count, has_alpha = whole.has_alpha, content = "", is_png = false, grid = nil, close = whole.close, can_save = function() return false end, formats = function() return look and look.formats or {} end,
+			local opened = { problem = nil, width = width, height = height, count = whole.count, has_alpha = whole.has_alpha, finest = whole.finest, content = "", is_png = false, grid = nil, close = whole.close, can_save = function() return false end, formats = function() return look and look.formats or {} end,
 				show = function(_, _, _) return { large = all_of_it, solid = nil, why = nil, stop = nothing } end,
 				fill = function(area, shapes, mode, is_named_nine)
 					local is_mirrored = mode == "mirrored_tile"
 					if #shapes == 0 or not edits then
 						return filled.new(browser, picture_at, function(hear)
 							-- Who opened it closes it.
-							hear({ width = width, height = height, count = whole.count, has_alpha = whole.has_alpha, address = address, tiles = tiles, close = nothing }, nil)
+							hear({ width = width, height = height, count = whole.count, has_alpha = whole.has_alpha, finest = whole.finest, address = address, tiles = tiles, close = nothing }, nil)
 							return nothing
 						end, { part = area, is_mirrored = is_mirrored, is_named_nine = is_named_nine })
 					end
@@ -131,7 +131,7 @@ return function(o)
 									if is_over then return end
 									if read.is ~= "done" then return hear(nil, results.why(read)) end
 									local drawn = browser.URL.createObjectURL(browser.Blob.new({ o.bytes.bytes_of(read.value) }))
-									hear({ width = seen.width, height = seen.height, count = 1, has_alpha = whole.has_alpha, address = drawn, tiles = nil, close = function() browser.URL.revokeObjectURL(drawn) end }, nil)
+									hear({ width = seen.width, height = seen.height, count = 1, has_alpha = whole.has_alpha, finest = 0, address = drawn, tiles = nil, close = function() browser.URL.revokeObjectURL(drawn) end }, nil)
 								end)
 							end)
 						end)
@@ -143,11 +143,11 @@ return function(o)
 						if now.seen == part.seen and not is_anew then return hear({ opened = nil, gone = nil, why = nil }) end
 						open(around, now, function(again, wrong) hear({ opened = again, gone = nil, why = wrong }) end)
 					end)
-				end, crop = function(area, as, shapes, give)
+				end, crop = function(area, as, shapes, by, give)
 					if not edits then return give(nil, nil) end
 					local format = as and as.format
 					edits(function(own)
-						own.make({ file = file_of(part), part = area, is_bare = false, is_png = format == "png", is_jpeg = format == "jpeg", format = format, step = as and as.step, most_bytes = as and as.most_bytes, number = as and as.number, shapes = shapes }, function(made)
+						own.make({ file = file_of(part), part = area, is_bare = false, is_png = format == "png", is_jpeg = format == "jpeg", format = format, step = as and as.step, most_bytes = as and as.most_bytes, number = as and as.number, enlarged_by = by > 1 and by or nil, shapes = shapes }, function(made)
 							if made.is ~= "done" then return give(nil, made.is == "failed" and made.why or nil) end
 							local one = made.value
 							give({ content = adds(own, one.id), read = function(hear) own.read(one.id, function(read) hear(read.is == "done" and read.value or nil) end) end, is_png = one.is_png, format = one.format, lost = one.said, replace = replaces(own, one.id, around) }, nil)

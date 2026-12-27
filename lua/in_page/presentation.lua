@@ -220,8 +220,8 @@ function M.new(browser, bridge, shared)
 						if node then bridge.show_line(node, line) end
 					end, rule)
 				end
-				-- What can't be changed is a text, and no field.
-				if not field:can_change() then main = bridge.read_only(main) end
+				-- What can never be changed is a text, and no field.
+				if not field:can_change() and not field.opens then main = bridge.read_only(main) end
 			else end
 			local out = { title = own.title, look = sheet, top = top, main = main, side = side, dialogs = dialogs, menu = own.menu } --: is_whole(out, things.Page)
 			return out
@@ -368,6 +368,13 @@ function M.new(browser, bridge, shared)
 		document.listen.pointerup(let_go, { capture = true, signal = signal })
 		document.listen.pointercancel(let_go, { capture = true, signal = signal })
 		root.listen.dblclick(function(e) if is_bar(e) then desk.fill(id) end end, { signal = signal })
+		-- As ui.input's types: a text that is only read has fewer keys. It can also be moved through and copied with the browser's.
+		local function types(e, key)
+			--: is(e, browsers.KeyboardEvent); is(key, controls.Key)
+			if not bridge.is_text(e.target) then return false end
+			return not bridge.is_read_only(e.target) or key.key == "delete" or key.key == "backspace" or keys.is_typing(key, true, false)
+		end
+		--: is_function(types, { browsers.KeyboardEvent, controls.Key }, { Boolean })
 		-- After what has the focus had its turn, as in_page.showing listens first.
 		root.listen.keydown(function(e)
 			if e.defaultPrevented or e.isComposing then return end
@@ -375,7 +382,7 @@ function M.new(browser, bridge, shared)
 			local name = bindings.of_key(key)
 			-- It closes the dialog, which the browser does.
 			if key.key == "escape" and root.querySelector("dialog:modal") then return end
-			local is_in_text, selected = bridge.is_text(e.target), browser.getSelection()
+			local is_in_text, selected = types(e, key), browser.getSelection()
 			-- What is selected is the browser's to copy, and it says itself what is pasted.
 			if name == "ctrl+v" or name == "ctrl+c" and not (selected and selected.isCollapsed) then return end
 			-- Only a held binding can have a key that changes others.
@@ -395,7 +402,7 @@ function M.new(browser, bridge, shared)
 		root.listen.keydown(function(e)
 			local key = keys.of(e)
 			if e.isComposing or bindings.is_modifier(key) then return end
-			local ends, is_in_text = offered(), bridge.is_text(e.target)
+			local ends, is_in_text = offered(), types(e, key)
 			if not e.defaultPrevented then
 				for _, one in ipairs(bindings.presses(key)) do
 					if press(one, is_in_text, key.text, true) then
@@ -502,7 +509,7 @@ function M.new(browser, bridge, shared)
 				local out, slots = {}, {} --: is(out, List(things.Item)); is(slots, List(Number))
 				local function add(one, slot)
 					--: is(one, markings.Item); is(slot, Number)
-					out[#out + 1] = { key = one.id, text = one.label, press = function() chosen("run", one.id, slot) end }
+					out[#out + 1] = { states = one.is_destructive and { "destructive" } or nil, key = one.id, text = one.label, press = function() chosen("run", one.id, slot) end }
 				end
 				for slot in pairs(in_slots) do slots[#slots + 1] = slot end
 				table.sort(slots)
