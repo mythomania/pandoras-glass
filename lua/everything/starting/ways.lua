@@ -4,6 +4,8 @@
 --     wave_color(): the color of an audio file's waveform on a tile, as the look has it now (0xAARRGGBB); everything.start makes those tiles again when it changes
 --     saving: a files.saving. letters(size): how text in a picture is written
 --     text_help: of everything.starting.checkers, or nil. run_way: of everything.starting.running, or nil. schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as everything.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil. shipped: everything.shipped
+local moving_levels = require("everything.moving_levels")
+
 return function(o)
 	local sys, settings, person, coloring, data_schemas, loading, font_families, model_way = o.sys, o.settings, o.person, o.coloring, o.schemas, o.loading, o.families, o.model_way
 	local home, on_disk, disk, shipped = o.home, { path_of = o.path_of }, { at = o.folder }, o.shipped
@@ -104,9 +106,13 @@ return function(o)
 	-- What moves with the sound that plays (everything.moving_levels).
 	local function sound_display()
 		local now = sound_now()
-		return { kind = now.visualization.value, bars = now.spectrum_bars.value, scale = now.spectrum_scale.value, fall_ms = now.spectrum_fall_ms.value, hold_ms = now.spectrum_hold_ms.value }
+		return { kind = moving_levels.kind_of(now.visualization.value, now.spectrum_shape.value), bars = now.spectrum_bars.value, scale = now.spectrum_scale.value, fall_ms = now.spectrum_fall_ms.value, hold_ms = now.spectrum_hold_ms.value }
 	end
-	local function show_sound(kind) settings.change({ sound_now().visualization.to(kind) }) end
+	local function show_sound(kind)
+		local visualization, shape = moving_levels.settings_of(kind)
+		local now = sound_now()
+		settings.change(shape and { now.visualization.to(visualization), now.spectrum_shape.to(shape) } or { now.visualization.to(visualization) })
+	end
 	local cache = sys.own_path("cache")
 	local sound_peaks = require("everything.sound_peaks").new({ open = sys.open_film, files = sys.files, memory = sys.memory, place_of = sys.place_of, cache = cache, most_bytes = function() return sound_now().max_waveform_cache_mebibytes.value * 1048576 end, unix_time = sys.unix_time, log = o.log })
 	local sound_voices = require("everything.sound_voices")({ peaks = sound_peaks.wave, open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end, display = sound_display, show = show_sound })

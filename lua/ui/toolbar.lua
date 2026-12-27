@@ -17,15 +17,17 @@
 --     below 1 while only the beginning is known. The same table as long as nothing is different. columns: in a page, which can't read bytes, instead of pairs: the
 --     least and then the largest sample of each of some stretches of equal length, from -127 to 127; a window doesn't look at them
 --     text: widest: one that is as wide as it can get, so that nothing moves when it changes
---     levels: something that moves with the sound, `wide` logical pixels wide. kind: "spectrum": values() are bars from 0 to 1, from left to right, followed by as many marks of
+--     levels: something that moves with the sound, `wide` logical pixels wide. kind: "spectrum" or "smooth" (the same as one curve): values() are bars from 0 to 1, from left to right, followed by as many marks of
 --       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `action`, or else `id`. values is the same function for as long as it's the same display, and
 --       notes what it reads (things.changes) itself: only the display is made anew when that is written, so parts() shouldn't read it
 --   Tip: text, picture: optional
 --   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders. toolbar.wave_groove(wave): like groove, with that waveform.
+--   toolbar.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from): draws what a `levels` part shows
 --   toolbar.live_groove(live, wave, colors) -> an element: the drawing of a slider whose value is live(), as a part of its own. colors: of the value, of the rest, of the outline or 0
 local arranges = require("ui.arrange")
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
+local curves = require("ui.curve")
 local display_lists = require("draw.list")
 local harfbuzz = require("text.harfbuzz")
 local elements = require("ui.elements")
@@ -274,7 +276,8 @@ function M.live_groove(live, wave, colors)
 end
 --: is_function(M.live_groove, { Function({}, { Number }), Optional(Wave), List(Number) }, { elements.Element })
 
--- Draws what moves with a sound at x, y: kind: "spectrum": values are bars from 0 to 1 followed by as many marks of their peaks; else: the samples of a line. The values begin after values[from].
+-- Draws what moves with a sound at x, y: kind: "spectrum": values are bars from 0 to 1 followed by as many marks of their peaks; "smooth": the same values as one
+-- filled curve through the bars' heights, with a line through their peaks above it; else: the samples of a line. The values begin after values[from].
 function M.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from)
 	--: is(list, display_lists.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(kind, String); is(color, Number); is(peak_color, Number); is(values, List(Number)); is(from, Number)
 	local count = #values - from
@@ -287,6 +290,30 @@ function M.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from)
 			list:fill(left, y + h - high, max(1, each - 1), high, color)
 			if peak > level then list:fill(left, y + h - max(1, peak * h), max(1, each - 1), 1, peak_color) end
 		end
+elseif kind == "smooth" then
+		local bars = floor(count / 2)
+		if bars < 1 then return end
+		-- A bar's height is where its middle would be; the curve goes on flat to both edges.
+		local each, heights, peaks = w / bars, curves.through(values, from, bars), curves.through(values, from + bars, bars)
+		local places = #heights
+		local first, wide = x + each / 2, (w - each) / max(1, places - 1)
+		-- Filled as a column for each pixel: a path of this size takes twice as long to fill for each frame (43 % of a core instead of 26 % in a file's own
+		-- window of 760 px, drawn on the processor).
+		for column = 0, max(1, floor(w)) - 1 do
+			local place = min(places - 1, max(0, (x + column + 0.5 - first) / max(1e-9, wide)))
+			local before = floor(place)
+			local low, high = heights[before + 1] or 0, heights[min(places, before + 2)] or 0
+			local tall = max(1, (low + (high - low) * (place - before)) * h)
+			list:fill(x + column, y + h - tall, 1, tall, color)
+		end
+		local above, is_held = { x, y + h - max(1, (peaks[1] or 0) * h) }, false --: is(above, List(Number))
+		for i, peak in ipairs(peaks) do
+			above[#above + 1], above[#above + 2] = first + (i - 1) * wide, y + h - max(1, peak * h)
+			is_held = is_held or (peak - (heights[i] or 0)) * h > 1
+		end
+		above[#above + 1], above[#above + 2] = x + w, y + h - max(1, (peaks[#peaks] or 0) * h)
+		-- Where no peak is above its bar, the line would only thicken the edge.
+		if is_held then list:stroke(above, 1, peak_color) end
 	elseif count > 1 then
 		local line = {} --: is(line, List(Number))
 		for i = 1, count do
@@ -297,8 +324,8 @@ function M.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from)
 	end
 end
 --: is_function(M.draw_levels, { display_lists.DisplayList, Number, Number, Number, Number, String, Number, Number, List(Number), Number }, {})
--- args: 1 for a spectrum and 0 for an oscilloscope, the color, that of the peaks, then the values.
-local function levels(list, w, h, args) M.draw_levels(list, 0, 0, w, h, args[1] == 1 and "spectrum" or "oscilloscope", args[2] or 0, args[3] or 0, args, 3) end
+-- args: 1 for a spectrum, 2 for a smooth one and 0 for an oscilloscope, the color, that of the peaks, then the values.
+local function levels(list, w, h, args) M.draw_levels(list, 0, 0, w, h, args[1] == 1 and "spectrum" or args[1] == 2 and "smooth" or "oscilloscope", args[2] or 0, args[3] or 0, args, 3) end
 --: is(levels, elements.Draw)
 
 -- Makes the drawing of a `levels` part from "kind ink line wide". The same function for the same values, so that the part is only made anew when they say so.
@@ -315,7 +342,7 @@ local function moving(values)
 	local function make(given)
 		--: is(given, String)
 		local kind, ink, line, wide = given:match("^(%S+) (%d+) (%d+) (%d+)$")
-		local args = { kind == "spectrum" and 1 or 0, tonumber(ink) or 0, tonumber(line) or 0 } --: is(args, List(Number))
+		local args = { kind == "spectrum" and 1 or kind == "smooth" and 2 or 0, tonumber(ink) or 0, tonumber(line) or 0 } --: is(args, List(Number))
 		for _, value in ipairs(values()) do args[#args + 1] = value end
 		local drawing = { kind = "drawing", w = tonumber(wide) or 0, h = HIGH - 10, draw = levels, args = args } --: is(drawing, elements.Element)
 		return drawing

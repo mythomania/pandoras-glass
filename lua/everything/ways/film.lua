@@ -697,7 +697,7 @@ return function(o)
 				if display and show and not own.pictures then add("next_visualization", function()
 					show(moving_levels.next_kind(display().kind))
 					settle_levels()
-				end, function() return "Visualization: " .. display().kind end) end
+				end, function() return "Visualization: " .. (moving_levels.NAMES[display().kind] or display().kind) end) end
 				add("slower", function() next_speed(false) end, speed_says)
 				if state.speed ~= 1 then add("usual_speed", function() set_speed(1) end, speed_says) end
 				if #own.sounds > 1 then add("next_sound_track", function() set_sound((state.sound + 1) % #own.sounds) end, function() return "Audio track: " .. sound_label(state.sound) end) end

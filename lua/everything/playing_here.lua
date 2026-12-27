@@ -323,7 +323,7 @@ function M.new(around, voices, host, stage)
 		local after = moving_levels.next_kind(voices.display().kind)
 		voices.show(after)
 		noted:wrote("now")
-		around.say("Visualization: " .. after)
+		around.say("Visualization: " .. (moving_levels.NAMES[after] or after))
 	end
 
 	local function label(id)

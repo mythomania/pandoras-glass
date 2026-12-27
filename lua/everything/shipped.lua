@@ -348,7 +348,7 @@ M.people = {
 	previous_audio = { label = "Previous audio file", words = "sound song track back", is_here = true },
 	next_audio = { label = "Next audio file", words = "sound song track skip", is_here = true },
 	close_player = { label = "Close player", words = "stop audio sound", is_here = true },
-	next_visualization = { label = "Next visualization", words = "spectrum oscilloscope waveform analyzer bars none", is_here = true },
+	next_visualization = { label = "Next visualization", words = "spectrum oscilloscope waveform analyzer bars smooth none", is_here = true },
 	louder = { label = "Increase volume", words = "sound louder up", is_here = true },
 	quieter = { label = "Decrease volume", words = "sound quieter down", is_here = true },
 	master_louder = { label = "Increase master volume", words = "sound louder everything app", is_here = true },
