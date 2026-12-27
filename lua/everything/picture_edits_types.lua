@@ -56,6 +56,7 @@ local own = {
 			{ name = "part", kind = { is = "optional", of = { is = "type", name = "everything.picture_edits.Area" } } },
 			{ name = "is_bare", kind = { is = "yes or no" } },
 			{ name = "is_png", kind = { is = "yes or no" } },
+			{ name = "is_jpeg", kind = { is = "optional", of = { is = "yes or no" } } },
 			{ name = "shapes", kind = { is = "optional", of = { is = "list", of = { is = "type", name = "everything.picture_edits.Shape" } } } },
 		},
 		functions = {},

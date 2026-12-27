@@ -6,7 +6,7 @@
 --   is_jpeg(bytes)
 --   grid(picture, jpeg) -> x, y: where an area can begin and end so that blocks are copied and nothing outside of it is: each a Step (picture.turned). The edges of the picture are always possible
 --   crop(wanted, told): told(new), or told(nil, why). It never blocks for long
---     Wanted: picture: that of `bytes`, which stays open until then. part: as it's seen. jpeg: what look() said. is_png: it has to be a PNG. is_bare: without any metadata, and without any pixel that can't be seen. over: drawn over it, or nil
+--     Wanted: picture: that of `bytes`, which stays open until then. part: as it's seen. jpeg: what look() said. is_png: it has to be a PNG. is_jpeg: it has to be a JPEG, whatever the file is: transparent areas become white. is_bare: without any metadata, and without any pixel that can't be seen. over: drawn over it, or nil
 --     Over: over(area) -> the pixels to put over this area of the picture, one for each of its own: premultiplied 0xAARRGGBB in sRGB
 --     new: bytes, is_png. lost: what the new file doesn't have, for the user, or nil
 local colors = require("picture.colors")
@@ -32,10 +32,12 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 local BAND, SLICE = 2 ^ 21, 4
 -- The tag of TIFF that says which colors it has, and its value for CMYK (6.0, section 16).
 local PHOTOMETRIC, SEPARATED = 262, 5
+-- The bytes of a color profile in one segment of a JPEG: 65533 without the 14 that say what it is.
+local ICC_PIECE = 65519
 
 --: Options = { memory = memories.Memory, reading = readings.Reading, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), quality = Function({}, { Optional(Number) }) }
 --: Over = Function({ pictures.Part }, { memories.UInt32s })
---: Wanted = { picture = pictures.Picture, bytes = String, jpeg = Optional(jpeg_crops.Jpeg), part = pictures.Part, is_png = Boolean, is_bare = Boolean, over = Optional(Over) }
+--: Wanted = { picture = pictures.Picture, bytes = String, jpeg = Optional(jpeg_crops.Jpeg), part = pictures.Part, is_png = Boolean, is_jpeg = Optional(Boolean), is_bare = Boolean, over = Optional(Over) }
 --: New = { bytes = String, is_png = Boolean, lost = Optional(String) }
 --: Told = Function({ Optional(New), Optional(String) }, {})
 --: Cropping = { look = Function({ String }, { Optional(jpeg_crops.Jpeg) }), grid = Function({ pictures.Picture, jpeg_crops.Jpeg }, { turned.Step, turned.Step }), is_jpeg = Function({ String }, { Boolean }), crop = Function({ Wanted, Told }, {}) }
@@ -262,7 +264,14 @@ function M.new(o)
 		local space = profile and icc.space(profile) or ""
 		-- What is drawn can have any color, and only one or three components can.
 		local has_new_colors = over ~= nil and count == 1
+		-- Only a file that isn't a JPEG can have transparent pixels.
+		local has_alpha, is_clear = picture.has_alpha and not header, false
 		if over then lost[1] = doubt_of(picture) end
+		if not header then
+			if picture.count > 1 then lost[#lost + 1] = "Only the first image of the animation is kept." end
+			if picture.bits > 8 then lost[#lost + 1] = "Colors are rounded to 8 bits." end
+			if picture.numbers and picture.numbers ~= "1 13" then lost[#lost + 1] = "Colors can look different, because the picture's color space isn't sRGB and it has no profile that could be stored." end
+		end
 		if read then
 			local kept, said = cropping.kept(read, area.width, area.height, way)
 			head = cropping.segments(kept)
@@ -312,6 +321,14 @@ function M.new(o)
 							local value = deep and 0 or px:get(at)
 							local r, g, b = floor(value / 65536) % 256, floor(value / 256) % 256, value % 256
 							if deep then r, g, b = deep:get(at * 4), deep:get(at * 4 + 1), deep:get(at * 4 + 2) end
+							if has_alpha then
+								local alpha = deep and deep:get(at * 4 + 3) or floor(value / 2 ^ 24)
+								if alpha < from then
+									-- Over white, with the values as they are stored, as other programs do.
+									local share = alpha / from
+									r, g, b, is_clear = from + (r - from) * share, from + (g - from) * share, from + (b - from) * share, true
+								end
+							end
 							local now = drawn and drawn:get(at) or 0
 							if now >= 2 ^ 24 then r, g, b = paint(now, r, g, b, from, from) end
 							return r * scale, g * scale, b * scale
@@ -335,7 +352,10 @@ function M.new(o)
 		end
 		--: is_function(encode, { jpeg_agains.Form, Function({ Number, Number, Boolean }, { Boolean }), Function({}, { memories.Int16s }), Function({}, { Number }), Function({ Number, Number }, {}), Function({ Optional(String) }, {}) }, {})
 
-		local function finish(bytes) told({ bytes = bytes, is_png = false, lost = #lost > 0 and table.concat(lost, "\n") or nil }) end
+		local function finish(bytes)
+			if is_clear then lost[#lost + 1] = "Transparent areas are white, because JPEG has no transparency." end
+			told({ bytes = bytes, is_png = false, lost = #lost > 0 and table.concat(lost, "\n") or nil })
+		end
 		--: is_function(finish, { String }, {})
 		local function all_again()
 			local keeps_profile = profile ~= nil and (count == 1 and not has_new_colors or count == 3 and space ~= "GRAY")
@@ -357,7 +377,17 @@ function M.new(o)
 			end, function(why)
 				if why then return told(nil, why) end
 				local density, marks = "", ""
-				if header then density, marks = written.kept(header, form.keeps_adobe, keeps_profile) end
+				if header then density, marks = written.kept(header, form.keeps_adobe, keeps_profile)
+				elseif profile and keeps_profile then
+					-- ICC.1:2010, B.4: in pieces that fit a segment, each with its number and how many there are.
+					local many = ceil(#profile / ICC_PIECE)
+					if many > 255 then lost[#lost + 1] = "The color profile is removed, because it's too large for a JPEG." else
+						for i = 1, many do
+							local data = "ICC_PROFILE\0" .. string.char(i, many) .. profile:sub((i - 1) * ICC_PIECE + 1, i * ICC_PIECE)
+							marks = marks .. "\255\226" .. string.char(floor((#data + 2) / 256), (#data + 2) % 256) .. data
+						end
+					end
+				end
 				local bytes = ""
 				run(function(pause)
 					bytes = written.file({ width = area.width, height = area.height, bits = form.bits, components = components, quantizers = form.quantizers, density = density, head = head, colors = marks }, replay, pause)
@@ -412,7 +442,7 @@ function M.new(o)
 		--: is(wanted, Wanted); is(told, Told)
 		local function go(read)
 			--: is(read, Optional(readings.Read))
-			if wanted.is_png or not is_jpeg(wanted.bytes) then as_png(wanted, read, told) else as_jpeg(wanted, read, told) end
+			if wanted.is_png or not (wanted.is_jpeg or is_jpeg(wanted.bytes)) then as_png(wanted, read, told) else as_jpeg(wanted, read, told) end
 		end
 		if wanted.is_bare then go(nil) else o.reading.read(wanted.bytes, go) end
 	end
