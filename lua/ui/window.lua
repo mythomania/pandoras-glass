@@ -14,6 +14,7 @@
 --   windows:insides() -> what somebody adds to a window has of each of them
 local bit = require("bit")
 local behinds = require("backdrop.behind")
+local faded = require("ui.faded")
 local atspi = require("ui.atspi")
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -84,7 +85,8 @@ local M = {}
 --: Uses = { next = List(Function({ windows.Window }, {})) }
 --   scale_at(x, y): Is.scale of what is at that point, in device pixels; nil: nothing there has one
 --: Inside = { scale_at = Function({ Number, Number }, { Optional(Number) }), win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), copy_text = Function({ String, String }, {}), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }), paste = Function({ selections.Given }, { Boolean }), wanted_cursor = Function({}, { String }), send = Function({ windows.Event }, {}) }
---: With = { hide = Optional(Function({}, {})), event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }), backs = Optional(Function({}, { List(behinds.Back) })) }
+-- holes(): where the content is fainter (ui.faded).
+--: With = { holes = Optional(Function({}, { List(faded.Hole) })), hide = Optional(Function({}, {})), event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }), backs = Optional(Function({}, { List(behinds.Back) })) }
 --: Size = { w = Number, h = Number }
 --: Options = { takes_keys = Optional(Boolean), with = Optional(Function({ Inside }, { With })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), first = Optional(Size), session = Optional(windows.Session), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), edge = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })), behind = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
 
@@ -521,7 +523,7 @@ local function open_one(system, o, where, heard, uses, native)
 			-- A frame can be drawn again, or a resize follows.
 		end
 	end
-	local drawn, below, backs_are_new = 0, behinds.new(), false
+	local drawn, below, backs_are_new, fainter = 0, behinds.new(), false, faded.new()
 	local function is_stale()
 		local over = overlay
 		return ui.hub.stale or seen ~= nil and (over_is_new or backs_are_new or over ~= nil and over.is_stale())
@@ -543,6 +545,8 @@ local function open_one(system, o, where, heard, uses, native)
 		end
 		local backs = with and with.backs
 		if backs and below:put(backs()) then backs_are_new = true end
+		local holes = with and with.holes
+		if holes and fainter:put(holes()) then backs_are_new = true end
 		if is_stale() and win:ready() then
 			local list, changed = seen, {}
 			--: is(list, Optional(display.DisplayList)); is(changed, List(regions.Rect))
@@ -556,6 +560,7 @@ local function open_one(system, o, where, heard, uses, native)
 				if over_is_new then changed, over_is_new = { { 0, 0, win.w, win.h } }, false end
 				if over then list, changed = over.wrap(list, changed) end
 				list, changed = below:wrap(list, changed, win.w / win.scale, win.h / win.scale, win.scale)
+				list, changed = fainter:wrap(list, changed, win.w / win.scale, win.h / win.scale, win.scale)
 				backs_are_new = false
 				win:show(list, changed)
 				drawn = drawn + 1

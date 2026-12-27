@@ -34,7 +34,9 @@
 --     point(box_of, x, y): a menu is about to open at this position in the window, so actions should apply to what is there. box_of(is_it): the box of the element with a matching path
 --     label(id): a more specific label for one of its actions than the usual one, or nil
 --     zoom(by): multiplies the scale; nil: resets it. No zoom: the size is fixed
---     is_paper: it has a plain background, so it needs an outline to stand out from what is behind it. Pictures don't
+--     is_paper: it has a plain background, so it needs an outline to stand out from what is behind it. Pictures don't. Such a view also shows text that has to stay readable over other
+--       windows, unless the settings say otherwise (`stacking.needs_readable_background`)
+--     readable(w, h): where in a window of that size, in logical pixels, it shows what has to stay readable; nil: everywhere. No view says it yet
 --     toolbars(): controls for what goes on in it, such as playing (ui.toolbar). Their buttons run its actions
 --     choosers(): settings that have a control of their own beside it, such as how it's sorted (ui.chooser). Each is an action, too, with its id
 --     places(): the places inside it that the command palette can jump to
@@ -358,6 +360,7 @@ M.STOPPED = "It was stopped."
 --:   shows_as = Optional(Function({}, { Optional(String) })),
 --:   reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})),
 --:   is_paper = Optional(Boolean),
+--:   readable = Optional(Function({ Number, Number }, { List({ x = Number, y = Number, w = Number, h = Number }) })),
 --:   side_preview = Optional(SidePreview),
 --: }
 -- control: the id of the control beside the window that does the same (everything.shipped, `beside`); nil: none.

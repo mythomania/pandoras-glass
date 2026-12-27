@@ -318,10 +318,29 @@ local function read_code_font(at)
 	return Font.read(at, "code font")
 end
 
+local Stacking = {}
+Stacking.__index = Stacking
+function Stacking.read(at)
+	--: is(at, At)
+	return setmetatable({
+		needs_readable_background = optional(at, "needs_readable_background", SWITCH, "Whether the window shows text that has to stay readable over other windows. Default: on for folders, text, tables and documents, off for images, videos and 3D models.", { unset = "by view" }),
+		opacity_gain = setting(at, "opacity_gain", PART, 0.5, "How much more opaque a window that needs a readable background is while it's over another window. 0: unchanged. 1: opaque."),
+		fade_below = setting(at, "fade_below", PART, 0.5, "How much another window of the app fades where a window that needs a readable background is over it. 0: unchanged. 1: hidden there."),
+	}, Stacking)
+end
+
+-- The states a window can be in, in the order their settings are put over the others: a later one counts more. everything.look_layers applies them.
+local STATES = { "unfocused", "over_window" } --: is(STATES, List(String))
+M.STATES = STATES
+local STATES_ABOUT = { unfocused = "Only while the window isn't focused.", over_window = "Only while the window is over another window." } --: is(STATES_ABOUT, Map(String, String))
+
 local Layer = {}
 Layer.__index = Layer
-function Layer.read(at)
-	--: is(at, At)
+-- is_state: it's the table of a state, which has no states itself.
+local function read_layer(at, is_state)
+	--: is(at, At); is(is_state, Boolean)
+	-- The same settings again for each state. Only declared here: they're read where the layers are put together, with the state's table as one more layer.
+	if not is_state then for _, state in ipairs(STATES) do read_layer(section(at, state, STATES_ABOUT[state] or ""), true) end end
 	return setmetatable({
 		font = read_font(section(at, "font", "Text font.")),
 		code_font = read_code_font(section(at, "code_font", "Code font. It needn't be monospace.")),
@@ -345,7 +364,12 @@ function Layer.read(at)
 		model = Model.read(section(at, "model", "3D models.")),
 		colors = Colors.read(section(at, "colors", "Colors such as #1d2127.")),
 		minimum_text_contrast = MinimumTextContrast.read(cascade(at, "minimum_text_contrast", "Text with less contrast than this gets an outline.")),
+		stacking = Stacking.read(section(at, "stacking", "Windows over other windows.")),
 	}, Layer)
+end
+function Layer.read(at)
+	--: is(at, At)
+	return read_layer(at, false)
 end
 M.read_layer = Layer.read
 
@@ -575,7 +599,7 @@ function Settings.read(at)
 		max_thumbnails_megabytes = setting(at, "max_thumbnails_megabytes", number(0, 1048576), 500, "Thumbnails of images and videos kept on the disk. Above this, those not viewed for the longest are deleted. 0: none are kept."),
 		max_drag_preview_megabytes = setting(at, "max_drag_preview_megabytes", number(0, 512), 16, "Largest image that is previewed in a folder while it's dragged from another app. 0: never."),
 		edited_jpeg_quality = optional(at, "edited_jpeg_quality", whole(1, 100), "Quality of an edited JPEG that has to be re-encoded, such as after cropping its left or top edge. 100: best, largest.", { unset = "as the file" }),
-		appearance = Appearance.read(section(at, "appearance", "Colors, fonts, transparency and views. by_type overrides default, and by_path overrides by_type.")),
+		appearance = Appearance.read(section(at, "appearance", "Colors, fonts, transparency and views. by_type overrides default, and by_path overrides by_type. In each, unfocused and over_window hold the same settings for windows in that state, and override all of the others.")),
 		default_view = read_views(section(at, "default_view", "How files open, by format.")),
 		json_schemas = JsonSchemas.read(section(at, "json_schemas", "JSON Schemas of data files (JSON, YAML, TOML and similar).")),
 		web_access = WebAccess.read(section(at, "web_access", "Loading from the web. A server that is asked learns when a file is opened and this computer's IP address.")),

@@ -1,7 +1,7 @@
 -- Functions for this program's windows that Hyprland only provides through its own socket (as used by "hyprctl"), because Wayland doesn't have them or Hyprland doesn't support them there.
 --
---   hyprland.new({ ask, pid, log }) -> Hyprland. ask(text, told): sends the text to $XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock; told(answer) is called once, with nil if there was none. pid: of
---     this program
+--   hyprland.new({ ask, pid, log, changed }) -> Hyprland. ask(text, told): sends the text to $XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock; told(answer) is called once, with nil if there was none. pid: of
+--     this program. changed: window.stands' `changed`, from Hyprland's event socket (.socket2.sock)
 --   hyprland.window(tag) -> Own: the window with that tag (xdg-toplevel-tag-v1)
 --     own.carry() -> Carry: moves the window with the pointer until stop(). step(): the pointer has moved. A tiled window swaps places with its neighbors
 --     own.pull(side, { shape, least_w, least_h }, tiled) -> Carry: moves its side "n", "e", "s" or "w" with the pointer and keeps the aspect ratio `shape` (width / height). The opposite side stays in place.
@@ -37,7 +37,7 @@ local abs, floor, max = math.abs, math.floor, math.max
 
 --: local Json = json.Json
 --: Ask = Function({ String, Function({ Optional(String) }, {}) }, {})
---: Options = { ask = Ask, pid = Number, log = Function({ String }, {}) }
+--: Options = { ask = Ask, pid = Number, log = Function({ String }, {}), changed = Optional(Function({ Function({}, {}) }, {})) }
 --: Away = { address = String, workspace = String, screen = Optional(String), is_seen = Boolean, recency = Number }
 --: Found = { address = String, x = Number, y = Number, w = Number, h = Number, floats = Boolean }
 --: extends(Found, placed.Box)
@@ -693,7 +693,7 @@ function M.new(o)
 	end
 	--: is_function(set_hidden, { Boolean, Function({ Boolean }, {}) }, {})
 
-	local all_stands = { set_hidden = set_hidden, pointer = point, keeps_press = false, popups_above = false, animates_gaps = true, look = function(told)
+	local all_stands = { changed = o.changed, set_hidden = set_hidden, pointer = point, keeps_press = false, popups_above = false, animates_gaps = true, look = function(told)
 		-- In one batch, so that both are from the same moment. Strings are escaped, so the answers contain no empty lines.
 		o.ask("[[BATCH]]j/clients;j/monitors", function(answer)
 			--: is(answer, Optional(String))

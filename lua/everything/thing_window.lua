@@ -165,6 +165,7 @@ local M = {}
 -- What a window needs of everything.look's Looks. The page has its own (in_page.look_here).
 --: Look = {
 --:   seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }),
+--:   seen_in = Optional(Function({ Optional(String), Optional(String), Optional(Number), List(String), Boolean }, { seens.Seen })),
 --:   is_dark = Function({}, { Boolean }),
 --:   changes = look_changes.Changing,
 --: }
@@ -443,10 +444,20 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	--: is_function(look_key, { String }, { String })
 	-- How opaque this window is at least, because it's over another one of ours and couldn't be read otherwise.
 	local least_opacity = nil --: is(least_opacity, Optional(Number))
-	local function seen_now()
+	-- The look of the window's own thing as a thing of that type, with what the settings say for the states the window is in. Another thing, such as one in a folder, is in no state.
+	local function seen_as(id, at, least)
+		--: is(id, Optional(String)); is(at, String); is(least, Optional(Number))
+		local in_window = program.look.seen_in
+		if at ~= mine.at then return program.look.seen(id, look_key(at)) end
 		noted:read("over")
-		return program.look.seen(view_way and view_way.id, look_key(mine.at), least_opacity)
+		-- A web page's windows have no states.
+		if not in_window then return program.look.seen(id, look_key(at), least) end
+		local window, shown = opened, view
+		local state = window and window.state
+		return in_window(id, look_key(at), least, state and state().names or {}, shown ~= nil and shown.is_paper == true)
 	end
+	--: is_function(seen_as, { Optional(String), String, Optional(Number) }, { seens.Seen })
+	local function seen_now() return seen_as(view_way and view_way.id, mine.at, least_opacity) end
 	--: is_function(seen_now, {}, { seens.Seen })
 	local function stay_readable()
 		least_opacity = declared_settings.READABLE
@@ -2690,7 +2701,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local window = opened
 			if not window then return 0, 0 end
 			return window.size()
-		end, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, kept_view = program.kept_view, keep_view = program.keep_view, tried_background = function()
+		end, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return seen_as(id, one.at, nil) end, kept_view = program.kept_view, keep_view = program.keep_view, tried_background = function()
 			noted:read("trying")
 			return trying
 		end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
