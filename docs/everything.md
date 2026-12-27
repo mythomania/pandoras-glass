@@ -314,6 +314,8 @@ The user went through docs/questions.md. Their words, by entry:
   none": "no"; to "the address it was opened by": "no", "it's completely semantically wrong", "it's trivially true that the image
   was opened from somewhere"; then: "but what if it's opened from somewhere the app doesnt know how to step through- hmm DIP"
 - With next and previous: "what about a scrubber and count"
+- With a scrubber and count: "what if no known index and count"
+- A fault: "a failed drag onto one of our windows seems to... force the cursor to the center?"
 
 ## Status, December 27, 2026
 
