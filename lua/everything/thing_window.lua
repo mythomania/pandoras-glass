@@ -1293,6 +1293,14 @@ function M.open(program, first, saved, told, as, spot, inside)
 				return #what > 0 and run(id, what, { via = event.on and "control" or "key", at = nil }, nil)
 			end }
 		end
+		-- What a key does while it's held is the view's, as what a drag does (Around.drag_of).
+		for id in pairs(program.bindings.held) do
+			out[id] = { run = function(event)
+				local hold, is_down = view and view.hold, event.is_down
+				if not hold or is_down == nil or typed or editing then return false end
+				return hold(id, is_down)
+			end }
+		end
 		out.menu = { run = function(event)
 			end_offer()
 			return open_menu(event)

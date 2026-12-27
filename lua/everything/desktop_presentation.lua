@@ -567,12 +567,14 @@ local function open_window(o, options)
 		local size = ""
 		-- What ends the offer of a field once everybody has had the key that was pressed; it does nothing if that has begun it.
 		local offer_ends = nil --: is(offer_ends, Optional(Function({}, {})))
+		-- The keys of held bindings that are down in this window.
+		local holding = bindings.holding()
 		local function key_event(e)
 			--: is(e, windows.Key)
 			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time }
 			--: is(key, controls.Key)
 			local name = bindings.of_key(key)
-			local event = { x = nil, y = nil, is_held = false, on = nil, text = key.text } --: is(event, bindings.Event)
+			local event = { x = nil, y = nil, is_held = false, on = nil, text = key.text, holding = holding, key = key.key, again = key.again } --: is(event, bindings.Event)
 			if marks:is_open() then
 				if name then bindings.run(o.bindings, marks:commands(), "menu", name, false, event) end
 				return true
@@ -653,11 +655,20 @@ local function open_window(o, options)
 				end
 				return false
 			elseif e.type == "key" then return key_event(e)
+			elseif e.type == "key_up" then
+				bindings.release(holding, e.key)
+				return true
+			elseif e.type == "modifier" then
+				-- Only a held binding can have it, and only where a key would get to the bindings.
+				if marks:is_open() or panel or shown_now:near("typed") then return true end
+				options.press(e.key, given.input:field() ~= nil, { x = nil, y = nil, is_held = false, on = nil, holding = holding, key = e.key, again = false })
+				return true
 			elseif e.type == "scroll" and not e.popup and not marks:is_open() then return wheel_event(e, nil)
 			elseif e.type == "focus" then
 				if e.focused then
 					options.came_forward()
 				else
+					bindings.release(holding, nil)
 					local asked = control("typed")
 					if asked and asked.offer_ends then asked.offer_ends() end
 					marks:close()

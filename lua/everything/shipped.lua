@@ -490,6 +490,14 @@ M.bindings = {
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
 	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
+	-- Flying through a model while these are held, as in games and model viewers (everything.ways.model). Each also applies with Shift held.
+	{ id = "fly forward", scope = "thing", keys = { "w" }, held = true },
+	{ id = "fly back", scope = "thing", keys = { "s" }, held = true },
+	{ id = "fly left", scope = "thing", keys = { "a" }, held = true },
+	{ id = "fly right", scope = "thing", keys = { "d" }, held = true },
+	{ id = "fly down", scope = "thing", keys = { "q" }, held = true },
+	{ id = "fly up", scope = "thing", keys = { "e" }, held = true },
+	{ id = "fly faster", scope = "thing", keys = { "shift" }, held = true },
 	-- What a drag from empty space does on a board (boards.selecting). Dragging an item moves it.
 	{ id = "select area", scope = "thing", pointer = { "content:drag", "content:shift+drag" } },
 	-- With Ctrl the wheel zooms every thing ("larger", "smaller"), a model too.
