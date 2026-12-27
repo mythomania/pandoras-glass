@@ -263,6 +263,7 @@ The user went through docs/questions.md. Their words, by entry:
 - Where a file opened from a folder in a tab goes: "i think it depends what users typically want".
 - The app's own tabs and a compositor's (Hyprland's groups): "both should be supported no?"
 - Selecting with a frame: "blender has different behavior for drag down right vs drag up left, right?"
+- The tab strip: "tab strip would be 'just' ui above right? either above or below the above-window controls"
 
 ## Status, December 27, 2026
 
