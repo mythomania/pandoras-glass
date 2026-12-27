@@ -5,7 +5,9 @@
 --     board(): the one that there is now, or nil. edit(edits, text): makes a change, which has to be in board() afterwards. text: what it does, such as "move 2 items"
 --     changed(): what is shown is something else now
 --     drag_of(input): "select area" or "pan view", or nil: what a drag that begins on empty space does, as everything.way has it
---     open(item, at): a double click on it, or Enter
+--     open(item): a double click on it, or Enter. open_empty(x, y): a double click where nothing is
+--   selecting.top(board, x, y, near) -> the item that a click there means, or nil. near: how far beside it still counts
+--   selecting.holder(board, x, y, near) -> the id of what the end of a line holds on to if it's put there, or nil. That is also a shape without a fill around it, the smallest
 --     new_id: boards.ids
 --   Selecting: hand: for plane:use. key(name) -> whether it used it; name: "left", "shift+left", …, "escape" or "enter"
 --     shown(): the board as it's seen, with what is being moved where it's going to be. chosen() -> the ids, those that still exist
@@ -23,13 +25,13 @@ local M = {}
 --: local Place = boards.Place
 --: local Point = boards.Point
 --: local Edit = boards.Edit
---: Options = { plane = planes.Plane, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), changed = Function({}, {}), drag_of = Function({ String }, { Optional(String) }), open = Function({ Item }, {}), new_id = Function({}, { String }) }
+--: Options = { plane = planes.Plane, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), changed = Function({}, {}), drag_of = Function({ String }, { Optional(String) }), open = Function({ Item }, {}), open_empty = Function({ Number, Number }, {}), new_id = Function({}, { String }) }
 --: Selecting = { hand = planes.Hand, key = Function({ String }, { Boolean }), shown = Function({}, { Optional(Board) }), chosen = Function({}, { List(String) }), choose = Function({ List(String) }, {}), choose_all = Function({}, {}), remove = Function({}, {}), duplicate = Function({}, {}),
 --:     draw = Function({ display.DisplayList, Number, Number, Number }, {}) }
 -- across, down: which side it moves: -1 the left or upper one, 1 the other, 0 none. x, y: on the board. number: of the point of a line, 0 for a side
 --: Handle = { is = OneOf("side", "turn", "point"), across = Number, down = Number, x = Number, y = Number, number = Number }
 -- What the pointer does since it was pressed. from, now: on the board. taken: with Shift, what a click here takes out of the selection. opens: the second press of a double click was on this
---: Drag = { is = OneOf("move", "handle", "area", "pan"), from = Point, now = Point, handle = Optional(Handle), before = List(String), taken = Optional(String), opens = Optional(Item), is_moved = Boolean, shift = Boolean, unit = Number }
+--: Drag = { is = OneOf("move", "handle", "area", "pan"), from = Point, now = Point, handle = Optional(Handle), before = List(String), taken = Optional(String), opens = Optional(Item), opens_empty = Boolean, again = Optional(Function({}, {})), is_moved = Boolean, shift = Boolean, unit = Number }
 
 -- Logical pixels: how far from a line or a handle a press still hits it, for a finger too; the size of a handle; how far above the frame the one for turning is; what is less is a click; the frame around what is selected.
 local NEAR, NEAR_FINGER, HANDLE, ABOVE, TINY, BESIDE = 6, 16, 8, 22, 3, 4
@@ -128,10 +130,42 @@ local function moved_by(place, dx, dy)
 end
 --: is_function(moved_by, { Place, Number, Number }, { Place })
 
+function M.top(board, x, y, near)
+	--: is(board, Board); is(x, Number); is(y, Number); is(near, Number)
+	for is_group = 0, 1 do
+		for i = #board.items, 1, -1 do
+			local one = board.items[i]
+			-- Groups are drawn behind all others.
+			if one and (one.what.is == "group") == (is_group == 1) and not one.belongs.is_locked and is_on(one, x, y, near) then return one end
+		end
+	end
+	return nil
+end
+--: is_function(M.top, { Board, Number, Number, Number }, { Optional(Item) })
+local top_at = M.top
+
+function M.holder(board, x, y, near)
+	--: is(board, Board); is(x, Number); is(y, Number); is(near, Number)
+	local top = top_at(board, x, y, near)
+	local kind = top and top.what.is or "line"
+	if top and kind ~= "line" and kind ~= "stroke" and kind ~= "group" and kind ~= "unknown" then return top.id end
+	local best, least = nil, math.huge --: is(best, Optional(String))
+	for _, one in ipairs(board.items) do
+		local place, is_shape = one.place, one.what.is == "shape"
+		if not is_shape or one.belongs.is_locked or place.width * place.height >= least then continue end
+		local own_x, own_y = around(x, y, place.x + place.width / 2, place.y + place.height / 2, -place.turned_radians)
+		if own_x >= place.x and own_y >= place.y and own_x <= place.x + place.width and own_y <= place.y + place.height then best, least = one.id, place.width * place.height end
+	end
+	return best
+end
+--: is_function(M.holder, { Board, Number, Number, Number }, { Optional(String) })
+
 function M.new(o)
 	--: is(o, Options)
 	local plane = o.plane
 	local selected, drag, hovered = {}, nil, nil --: is(selected, Set(String)); is(drag, Optional(Drag)); is(hovered, Optional(String))
+	-- What the last double click opened. Another press right after it takes the focus from that, and what is under the pointer may have moved, so it opens the same again.
+	local open_again = nil --: is(open_again, Optional(Function({}, {})))
 	-- shown: with the edits of the drag. from_board: what that was made of.
 	local shown, from_board = nil, nil --: is(shown, Optional(Board)); is(from_board, Optional(Board))
 
@@ -158,18 +192,6 @@ function M.new(o)
 		o.changed()
 	end
 	--: is_function(choose, { List(String) }, {})
-	local function top_at(board, x, y, near)
-		--: is(board, Board); is(x, Number); is(y, Number); is(near, Number)
-		for is_group = 0, 1 do
-			for i = #board.items, 1, -1 do
-				local one = board.items[i]
-				-- Groups are drawn behind all others.
-				if one and (one.what.is == "group") == (is_group == 1) and not one.belongs.is_locked and is_on(one, x, y, near) then return one end
-			end
-		end
-		return nil
-	end
-	--: is_function(top_at, { Board, Number, Number, Number }, { Optional(Item) })
 
 	-- Of what is selected. unit: of the board per logical pixel.
 	local function frame_of(items, unit)
@@ -297,15 +319,9 @@ function M.new(o)
 			for i in ipairs(points) do if i == handle.number then points[i] = now.now end end
 			if handle.number == 1 or handle.number == count then
 				-- An end holds on to what it's dropped on.
-				local thing = nil --: is(thing, Optional(String))
-				for i = #board.items, 1, -1 do
-					local one = board.items[i]
-					if one and one.id ~= only.id and one.what.is ~= "line" and one.what.is ~= "stroke" and one.what.is ~= "group" then
-						local place = one.place
-						local x, y = around(now.now.x, now.now.y, place.x + place.width / 2, place.y + place.height / 2, -place.turned_radians)
-						if x >= place.x and y >= place.y and x <= place.x + place.width and y <= place.y + place.height then thing = one.id break end
-					end
-				end
+				local thing, other = M.holder(board, now.now.x, now.now.y, NEAR * now.unit), handle.number == 1 and to or from
+				-- Not both to the same one.
+				if thing == other.thing then thing = nil end
 				if not thing and not boards.can_have(board, "free ends") then return none, "" end
 				local old = handle.number == 1 and from or to
 				local new = { thing = thing, has_arrow = old.has_arrow, is_aimed = thing ~= nil } --: is(new, boards.End)
@@ -414,13 +430,21 @@ function M.new(o)
 		local function start(is, handle, taken)
 			--: is(is, OneOf("move", "handle", "area", "pan")); is(handle, Optional(Handle)); is(taken, Optional(String))
 			local from = is == "pan" and seen_at(at) or p
-			drag = { is = is, from = from, now = from, handle = handle, before = {}, taken = taken, opens = nil, is_moved = false, shift = at.shift, unit = at.unit }
+			drag = { is = is, from = from, now = from, handle = handle, before = {}, taken = taken, opens = nil, opens_empty = false, again = nil, is_moved = false, shift = at.shift, unit = at.unit }
 			update()
 		end
 		--: is_function(start, { OneOf("move", "handle", "area", "pan"), Optional(Handle), Optional(String) }, {})
 		local does = o.drag_of(input_of(at))
 		if at.button == "middle" then
 			if does == "pan view" then start("pan", nil, nil) end
+			return
+		end
+		local again = at.count > 2 and open_again or nil
+		open_again = nil
+		if again then
+			start("area", nil, nil)
+			local now = drag
+			if now then now.again, now.before = again, ids_of(chosen_in(board)) end
 			return
 		end
 		local items = chosen_in(board)
@@ -450,7 +474,7 @@ function M.new(o)
 		-- A finger has no wheel and no other button to move the board with.
 		start(does == "pan view" and not at.shift and "pan" or at.device == "touch" and "pan" or "area", nil, nil)
 		local now = drag
-		if now then now.before = before end
+		if now then now.before, now.opens_empty = before, at.count == 2 and not at.shift end
 	end, move = function(at)
 		local board, now = o.board(), drag
 		if not board or not now then return end
@@ -469,13 +493,19 @@ function M.new(o)
 		local board, now = o.board(), drag
 		local taken, opens = now and now.taken, now and now.opens
 		drag = nil
+		local again, from = now and now.again, now and now.from
+		if now and from and now.opens_empty then again = function() o.open_empty(from.x, from.y) end end
+		if opens then again = function() o.open(opens) end end
+		if again and now and not now.is_moved then
+			open_again = again
+			if opens then choose({ opens.id }) end
+			again()
+			return update()
+		end
 		if board and now and (now.is == "move" or now.is == "handle") then
 			if now.is_moved then
 				local edits, text = edits_of(board, now)
 				if edits[1] then o.edit(edits, text) end
-			elseif opens then
-				choose({ opens.id })
-				o.open(opens)
 			elseif taken then
 				local gone = {} --: is(gone, Set(String))
 				local numbers = boards.numbers(board)
