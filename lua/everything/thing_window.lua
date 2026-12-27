@@ -1403,7 +1403,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if not out[one.id] then needs_all[one.id] = true end
 			-- A function that can't be taken back asks first, as "Delete permanently" does.
 			local person = people[one.id]
-			local question = person and person.is_destructive and person.question
+			local question = person and person.question
 			if person and question then
 				of_things[i] = { id = one.id, needs = one.needs, run = function(args, context)
 					local is_run, only = false, what[1]
@@ -1434,7 +1434,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	local function is_destructive(id)
 		--: is(id, String)
 		local person = people[id]
-		return person and person.is_destructive
+		return person and person.shows_danger
 	end
 	--: is_function(is_destructive, { String }, { Optional(Boolean) })
 	local function label_of(id)
