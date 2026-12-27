@@ -70,6 +70,7 @@ local raster = require("draw.raster")
 local reaching = require("everything.reach")
 local global_keys = require("keys.keys")
 local notices = require("everything.notice")
+local placed = require("window.placed")
 local recently_closed = require("everything.recently_closed")
 local pasting = require("everything.pasting")
 local percent = require("web.percent")
@@ -253,6 +254,8 @@ local MOST_RECENT = 30
 -- When the program starts, how long each window waits for the previous one (ms).
 local PATIENCE_MS = 300
 -- How often, and after how long, a new window is asked again for its place.
+-- How far a reopened window is moved from one that covers its place: about the height of a title bar (logical pixels).
+local TITLE_BAR = 32
 local PLACE_TRIES, PLACE_AGAIN_MS = 10, 50
 -- How long another program may take to say where something is from. What it gives itself may take longer.
 local ANSWER_MS = 1000
@@ -795,6 +798,31 @@ function M.new(o)
 	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean) }, {})
 
 	-- Opens a closed window again, as it was.
+	-- Its state, but beside a window of the same size that has its place, so that both are seen.
+	local function in_free_place(state)
+		--: is(state, Json)
+		local fields = {} --: is(fields, Map(String, Json))
+		for name, one in pairs(values.fields(state)) do fields[name] = one end
+		local place = placed.read(fields.place)
+		if not place then return state end
+		local taken = {} --: is(taken, List(placed.Place))
+		for _, one in ipairs(all) do
+			local its = placed.read(values.fields(one.out()).place)
+			if its and its.screen == place.screen and its.workspace == place.workspace and math.abs(its.w - place.w) <= 1 and math.abs(its.h - place.h) <= 1 then taken[#taken + 1] = its end
+		end
+		local is_free = false
+		while not is_free do
+			is_free = true
+			for _, its in ipairs(taken) do
+				if math.abs(its.x - place.x) <= 1 and math.abs(its.y - place.y) <= 1 then
+					place.x, place.y, is_free = place.x + TITLE_BAR, place.y + TITLE_BAR, false
+				end
+			end
+		end
+		fields.place = placed.out(place)
+		return object(fields)
+	end
+	--: is_function(in_free_place, { Json }, { Json })
 	local function reopen(entry)
 		--: is(entry, recently_closed.Entry)
 		closed.take(entry)
@@ -807,7 +835,7 @@ function M.new(o)
 			one.come_forward()
 			return one.go_to()
 		end end end
-		open_at(entry.at, entry.name, entry.state, function(own, trouble)
+		open_at(entry.at, entry.name, in_free_place(entry.state), function(own, trouble)
 			if own then
 				if not entry.as then done_in.took(key_of(own.thing.at)) end
 			else
