@@ -9,7 +9,7 @@
 --   plane:by(factor, x, y): multiplies the scale. The point x, y of the view stays in place, by default the center
 --   plane:move(x, y): scrolls to the right and down by this many logical pixels
 --   plane:bring(area): scrolls it into view. area: in units of the plane
---   plane:ask(): requests the focus
+--   plane:ask(): requests the focus. plane:yield(): doesn't any more, for when something held on it is to get the focus
 --   plane:grows_with(frame): by() also resizes the window, until it fills the screen; nil: it doesn't. frame: reshape(within, cannot): as in window.window
 --     after(ms, fn): calls fn after this time
 -- Selecting an area, in whole units of the plane:
@@ -82,6 +82,9 @@ local PATIENCE_MS = 200
 -- Something that is drawn over the picture of the plane, below its marks. draw(list, w, h, args, status): w, h: of the whole plane in logical pixels. It's always the same function, and called again when the version has changed.
 -- parted: it's told in status.seen which part of that is visible, and called again when that changes.
 --: Over = { draw = elements.Draw, version = Number, parted = Optional(Boolean) }
+-- An element at a place on the plane, above what is drawn over it and below the marks. x, y, w, h: in units of the plane; the element gets that room at the current scale, and what doesn't fit is cut off.
+-- takes_pointer: false: the pointer and the wheel mean the plane there, as if the element weren't there. Only windows show them (ui.shown).
+--: Held = { key = String, x = Number, y = Number, w = Number, h = Number, element = elements.Element, takes_pointer = Boolean }
 
 --: Within = Function({ popups.Rect }, { Optional(popups.Rect) })
 --: Frame = { reshape = Function({ Within, Function({}, {}) }, {}), after = Function({ Number, Function({}, {}) }, {}) }
@@ -289,6 +292,13 @@ end
 function Plane:ask()
 	self.asks = true
 	self.changes:wrote("wanted")
+	self.changes:wrote("asks")
+end
+
+-- Takes back a request for the focus that wasn't answered, as the plane had it already: it would take the focus from what gets it next.
+function Plane:yield()
+	if not self.asks then return end
+	self.asks = false
 	self.changes:wrote("asks")
 end
 

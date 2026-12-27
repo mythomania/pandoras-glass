@@ -708,6 +708,9 @@ function M.new(o)
 	local function open_inside(one, windows, told)
 		--: is(one, Thing); is(windows, presentations.Presentation); is(told, Function({ Optional(Own), String }, {}))
 		local at, now = o.target_of(o.shelf.real_at(one.at)), program
+		-- At the address that a window of the file has, the one by its path: a file on a board is reached through its vault, and a text is the same in two views only if they have the same address (everything.open_text).
+		local path = disk.path_of(at)
+		if path then at = disk.at_of(reach, path) end
 		find_thing(at, one.name, function(found, why)
 			if not found or not now or is_ending then return told(nil, why) end
 			local was = done_in.before(key_of(at))

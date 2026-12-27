@@ -152,6 +152,7 @@ M.people = {
 	cut_items = { label = "Cut items", words = "clipboard selection move", is_here = true },
 	paste_items = { label = "Paste items", words = "clipboard insert image text file", is_here = true },
 	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
+	open_item_file = { label = "Open in new window", words = "file item own separate", is_here = true },
 	as_board = { label = "Show as board", slot_group = "view", words = "canvas excalidraw drawing", is_here = true },
 	as_picture = { label = "Show as image", slot_group = "view", words = "picture drawing", is_here = true },
 	as_formatted = { label = "Show formatted", slot_group = "view", is_here = true },
@@ -688,6 +689,7 @@ M.groups = {
 		copy_items
 		paste_items
 		open_item_link
+		open_item_file
 		copy
 		take
 		put

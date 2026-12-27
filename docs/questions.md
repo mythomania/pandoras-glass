@@ -228,6 +228,14 @@ Taken by the app's agent for the design in [boards](boards.md), not settled by t
 - **tldraw.** Taken: reading only, and later.
 
 
+- **A text file on a board is live** (built for JSON Canvas in windows; docs/boards.md). Taken, each open:
+  - A Markdown file is shown formatted there, as in its window, and Ctrl+E in it switches to its text. The alternative is its text from the start.
+  - Escape ends editing first and leaves the file with the next press. A click outside leaves at once.
+  - Its controls ("Done editing", Save, "Unsaved changes") are only there while the focus is in it; a text with unsaved changes has no sign on its card otherwise.
+  - Its text is drawn at the board's zoom, so at a small zoom it's too small to read; below 96 by 64 pixels the preview is shown instead.
+  - A double-click on a live file goes into it and no longer opens its window; "Open in new window" is an action for the selected file.
+  - Closing the board asks nothing about the text's unsaved changes: they're kept as those of a closed window.
+
 ## Lists of things that aren't files
 Taken by the agent that wrote the design in [lists](lists.md), not settled by the user. Nothing is built.
 

@@ -117,6 +117,10 @@ M.STOPPED = "It was stopped."
 --   frame: the window, for planes that resize it when zooming; nil: the view doesn't control the size
 --   starts_still: it's shown in a part of another window, where nothing plays before the user has it play
 --   has_side_preview: a View with `side_preview` has it shown there
+--   nest(thing, told) -> a Nest: opens the thing by its own Way in a part of this window (everything.nested), sharing what is unsaved and undone with its other windows. told(is_open, why not). nil: not possible here,
+--     as in a page or in what is nested itself. Only after the view was shown
+--     Nest: element(): what shows it, for the view to place; nil until it's open; whoever describes it is told when that changes. has_focus(): the focus is in it; read while something is described, that is described again
+--       enter(): gives it the focus. close()
 --   window_size() -> w, h: how large the window is now (logical pixels), 0 before it's open
 --   make_room(w, h) -> give_back(): enlarges the window to at least this size (logical pixels), as far as the screen allows, also if the user has resized it. give_back() restores its size,
 --     unless it was resized in the meantime
@@ -171,6 +175,12 @@ M.STOPPED = "It was stopped."
 -- is_missing(thing): whether it's a link to something that isn't there; nil: that isn't known here
 -- empty_text: what a folder shows when nothing is in it; nil: the usual
 --: ChangeFiles = { copy = Function({ thing.Thing, String, Function({ Optional(Change), String }, {}) }, {}), remove = Function({ String, Function({ Optional(Change), String }, {}) }, {}) }
+--: Nest = {
+--:   element = Function({}, { Optional(elements.Element) }),
+--:   has_focus = Function({}, { Boolean }),
+--:   enter = Function({}, {}),
+--:   close = Function({}, {}),
+--: }
 --: Around = {
 --:   knows = Optional(Function({ String }, {})),
 --:   add_to = Optional(Function({ String, Content, String, Boolean, Function({ Boolean }, {}) }, {})),
@@ -208,6 +218,7 @@ M.STOPPED = "It was stopped."
 --:   link_to = Optional(Function({ thing.Thing }, { String })),
 --:   frame = Optional(planes.Frame),
 --:   has_side_preview = Optional(Boolean),
+--:   nest = Optional(Function({ thing.Thing, Function({ Boolean, String }, {}) }, { Optional(Nest) })),
 --:   starts_still = Optional(Boolean),
 --:   window_size = Optional(Function({}, { Number, Number })),
 --:   make_room = Optional(Function({ Number, Number }, { Function({}, {}) })),

@@ -283,6 +283,12 @@ function M.new(o)
 			local address, is_path = painting.address(item)
 			local follow = around.follow_link
 			if not address then return end
+			-- Into a file that is live on the board; one that isn't opens in a window of its own.
+			if is_path then
+				-- The press that led here asked for the focus, which the board has already.
+				plane:yield()
+				if there.enter(item.id) then return end
+			end
 			if is_path then there.open(address) elseif follow then follow(address) end
 		end
 		--: is_function(open_address, { Item }, {})
@@ -339,6 +345,25 @@ function M.new(o)
 			is_going_on, goes_on_since_ms = true, around.now_ms()
 			around.timers:after(0, go_on)
 		end } --: is(over, planes.Over)
+
+		-- The items with files that can be live: turned ones can't, as nothing nested is drawn turned.
+		local function files_on(shown_at)
+			--: is(shown_at, Frame)
+			local out, now, moved = {}, all.shown() --: is(out, List(board_files.Wanted))
+			local seen = seen_last
+			if not now or not around.nest then return out end
+			for _, item in ipairs(now.items) do
+				local what, place = item.what, item.place
+				if what.is ~= "file" or place.turned_radians ~= 0 then else
+					local is_moved = moved ~= nil and moved.ids[item.id] == true
+					local x, y = place.x + (is_moved and moved and moved.dx or 0), place.y + (is_moved and moved and moved.dy or 0)
+					out[#out + 1] = { id = item.id, path = what.address, x = x - shown_at.x, y = y - shown_at.y, w = place.width, h = place.height,
+						is_seen = seen ~= nil and x < seen.x + seen.w and y < seen.y + seen.h and x + place.width > seen.x and y + place.height > seen.y }
+				end
+			end
+			return out
+		end
+		--: is_function(files_on, { Frame }, { List(board_files.Wanted) })
 
 		local function save()
 			if is_saving then return end
@@ -406,12 +431,13 @@ function M.new(o)
 				local own = other()
 				if own then return own.page() end
 				noted:read("")
-				if there.look() then version = version + 1 end
 				local document, now = around.seen("board", around.thing).document, frame
+				local held = now and there.held(files_on(now), plane:shows()) or nil
+				if there.look() then version = version + 1 end
 				look_now()
 				over.version = version
 				if now then plane:frames(now.inner) end
-				return { title = around.thing.name, look = document.sheet, top = {}, main = { kind = "plane", key = "board", label = around.thing.name, w = now and now.w or 1, h = now and now.h or 1, plane = plane, over = over } }
+				return { title = around.thing.name, look = document.sheet, top = {}, main = { kind = "plane", key = "board", label = around.thing.name, w = now and now.w or 1, h = now and now.h or 1, plane = plane, over = over, held = held } }
 			end, size = function(w, h)
 				local own, now = other(), frame
 				if own then return own.size(w, h) end
@@ -496,21 +522,37 @@ function M.new(o)
 					end)
 				end
 				-- Also with nothing selected, so that their keys don't mean the file then.
-				out[#out + 1] = action("delete_items", function() hands.remove(nil) end)
-				out[#out + 1] = action("duplicate_items", hands.duplicate)
-				out[#out + 1] = action("select_all_items", hands.choose_all)
+				-- Not from within a file on the board: a key that it has no use for doesn't change the board around it.
+				local function outside(run)
+					--: is(run, Function({}, {}))
+					return function() if not there.is_entered() then run() end end
+				end
+				--: is_function(outside, { Function({}, {}) }, { Function({}, {}) })
+				out[#out + 1] = action("delete_items", outside(function() hands.remove(nil) end))
+				out[#out + 1] = action("duplicate_items", outside(hands.duplicate))
+				out[#out + 1] = action("select_all_items", outside(hands.choose_all))
 				local only = hands.chosen()
 				-- With nothing selected, their keys mean the file, as in any window.
 				if only[1] then
-					out[#out + 1] = action("copy_items", function() clipboard.copy() end)
-					out[#out + 1] = action("cut_items", function() clipboard.cut() end)
+					out[#out + 1] = action("copy_items", outside(function() clipboard.copy() end))
+					out[#out + 1] = action("cut_items", outside(function() clipboard.cut() end))
 				end
-				out[#out + 1] = action("paste_items", clipboard.paste)
+				out[#out + 1] = action("paste_items", outside(clipboard.paste))
 				local now, id = board, only[1]
 				local item = now and id and not only[2] and now.items[boards.numbers(now)[id] or 0] or nil
 				if item and item.belongs.link then out[#out + 1] = action("open_item_link", function() open_address(item) end) end
+				local path = item and item.what.is == "file" and item.what.address or nil
+				if path then out[#out + 1] = action("open_item_file", function() there.open(path) end) end
 				return out
-			end, cancel = function() return not is_text and hands.key("escape") end, hold = function(id, is_down, input) return not (is_down and is_text) and hands.hold(id, is_down, input) end, again = function(data)
+			end, cancel = function()
+				if is_text then return false end
+				-- Out of a file on the board: the keys and the wheel are the board's again.
+				if there.is_entered() then
+					plane:ask()
+					return true
+				end
+				return hands.key("escape")
+			end, hold = function(id, is_down, input) return not (is_down and is_text) and hands.hold(id, is_down, input) end, again = function(data)
 				local f = values.fields(data)
 				return change_of(values.text(f.text), edits_of(f.forth), edits_of(f.back))
 			end, places = function()
