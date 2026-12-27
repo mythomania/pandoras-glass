@@ -40,6 +40,7 @@ local starts = require("everything.asked")
 local described = require("web.described")
 local declared = require("data.declared")
 local deleting = require("everything.deleting")
+local trash_places = require("everything.trash_place")
 local disk = require("everything.disk")
 local doing = require("everything.doing")
 local files_here = require("everything.files_here")
@@ -217,6 +218,7 @@ local M = {}
 --:   is_file = Function({ String }, { Boolean }),
 --:   read_file = Function({ String }, { Optional(String), Optional(String) }),
 --:   kind = Function({ String }, { Optional(String) }),
+--:   make_folders = Function({ String }, { Optional(String) }),
 --:   copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }),
 --:   folder = Function({ String }, { folders.Folder }),
 --:   find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }),
@@ -228,6 +230,7 @@ local M = {}
 --:   log = Function({ String }, {}),
 --: }
 --: extends(thing_windows.Own, deleting.From)
+--: extends(thing_windows.Own, trash_places.From)
 --: Program = {
 --:   act = Function({ String, String, Optional(String), asking.Asker, Function({}, {}) }, {}),
 --:   capture_screen = Function({}, {}),
@@ -837,7 +840,14 @@ function M.new(o)
 			return thing.part(o.types, one, KIND) and now.open_folder_in.value or now.open_file_in.value
 		end })
 	tab_state, end_tabs = tab_groups.state, tab_groups.ending
-	local travel = travels.new({ reach = reach, types = o.types, open = function(at, name, state, into, told, from)
+	-- The trash as a place (everything.trash_place), once what it asks with is there.
+	local trash_place = nil --: is(trash_place, Optional(trash_places.TrashPlace))
+	-- Asked for here, as this function has as many of the file's modules as LuaJIT lets it use.
+	local TRASH = require("everything.trash_place").PLACE
+	local travel = travels.new({ is_place = function(at) return at == TRASH end, above = function(at)
+		if trash_place then return trash_place.above(at) end
+		return nil, ""
+	end, reach = reach, types = o.types, open = function(at, name, state, into, told, from)
 		-- It takes the place among the tabs that the one before it has.
 		local slot = tab_groups.hold(from)
 		open_at(at, name, state, function(new, why)
@@ -948,7 +958,7 @@ function M.new(o)
 		return disk.path_of(at) or at
 	end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function(by) opening = opening + by end, log = o.log, wake = o.wake, now_ms = o.now_ms, own_folder = own_folder, open = function(at, name, told, spot, onto) open_at(at, name, nil, told, nil, spot, nil, nil, onto) end })
 	local add, copy = pasted.add, pasted.copy
-	local dropping_here = dropping.new({ keys = o.shipped.drops, can_link = true, holds = o.shelf.holds })
+	local dropping_here = dropping.new({ keys = o.shipped.drops, can_link = true, holds = o.shelf.holds, trashes = function(at) return at == TRASH end })
 	local function small_of(path, told)
 		--: is(path, String); is(told, Function({ way.Small }, {}))
 		local at, ask = disk.at_of(reach, path), nothing --: is(ask, Function({}, {}))
@@ -1040,10 +1050,12 @@ function M.new(o)
 						if there then found[#found + 1] = { at = at, seen = result.is == "done" and result.value.at or at, type = there.type, name = name_of(path), value = there.value, can = there.can }
 						else told(nil, name_of(path) .. ": " .. (result.is ~= "done" and results.why(result) or "can't read the file.")) end
 						if left > 0 or #found == 0 then return end
-						if does == "move" then pasted.move(found, folder_at, from, told)
+						if does == "trash" then work.remove(found, told)
+						elseif does == "move" then pasted.move(found, folder_at, from, told)
 						elseif does == "link" then work.link(found, folder_at, told)
 						else copy(found, folder_at, from, told) end
 					end)
+				elseif does == "trash" then continue
 				elseif bytes then
 					local source = one.from
 					local name = naming.of_bytes(one.name, source, one.type) or "Image " .. stamp .. naming.ending(one.type)
@@ -1869,10 +1881,16 @@ function M.new(o)
 	-- The actions for a copy in the clipboard history, in addition to those for any file.
 	local with_copies = { actions_of = function(all_of_them, tell, mover)
 		local out = work.actions_of(all_of_them, tell, mover)
+		-- What is in the trash keeps its name: the trash has noted where it was under the name that it has there.
+		local place, is_trashed = trash_place, #all_of_them > 0
+		for _, one in ipairs(all_of_them) do is_trashed = is_trashed and place ~= nil and place.is_in(one) end
+		if is_trashed then
+			for i = #out, 1, -1 do if (out[i] or { id = "" }).id == "rename" then table.remove(out, i) end end
+		end
 		for _, one in ipairs(o.copies.actions_of(all_of_them, tell)) do out[#out + 1] = one end
 		for _, one in ipairs(o.shelf.actions_of(all_of_them, tell, whole)) do out[#out + 1] = one end
 		return out
-	end, unpack = work.unpack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
+	end, unpack = work.unpack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, put_back = work.put_back, again = work.again } --: is(with_copies, doing.Doing)
 
 	local change_files = { copy = function(one, folder, told)
 		local function done(change, why) told(change, why) end
@@ -1942,6 +1960,8 @@ function M.new(o)
 		for _ in pairs(found) do count = count + 1 end
 		return count
 	end, deleted = gone, busy = function(by) opening = opening + by end, cancel_key = function() return bindings.shown(bound, "cancel") end, now_ms = o.now_ms, wake = o.wake })
+	trash_place = require("everything.trash_place").new({ trash = o.trash, reach = reach, kind = o.kind, make_folders = o.make_folders, confirm = confirm, shown = function(path) return short(o.shown(path)) end, put_back = work.put_back, remove = work.remove,
+		delete = function(items, from, as) if deletes then deletes.ask(items, from, as) end end })
 	-- What somebody can do about the index of the folder at this path. say: beside the window that asks.
 	local function indexing_of(path, say)
 		--: is(path, String); is(say, Function({ String }, {}))
@@ -2094,7 +2114,7 @@ function M.new(o)
 				if path then items[#items + 1] = { path = path, told_by = thing.told_by(one), through = one.at == own.thing.at and own.through or nil } end
 			end
 			if deletes and #items == #things then deletes.ask(items, own) end
-		end, clock = o.clock, written = o.written, share = share and function(path, own)
+		end, trash = trash_place and { at = trash_place.at, title = "Trash", is_in = trash_place.is_in, holds = trash_place.holds, put_back = trash_place.put_back, empty = trash_place.empty } or nil, clock = o.clock, written = o.written, share = share and function(path, own)
 			local why = share(path, bound)
 			if why then own.say(why) end
 		end or nil, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { most = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_licenses = o.licenses and function(own)
@@ -2105,7 +2125,7 @@ function M.new(o)
 			if not path then return own.say(why) end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
 		end,
-		list = function(folder_at, before, told) o.list(folder_at, before, told) end, measure = o.measure, doing = with_copies, small = o.smalls.small, small_again = o.smalls.again, usage = usage, slots = by_use, windows = windows, person_of = o.person_of or function() return o.person end, now_ms = o.now_ms, log = o.log, save = save,
+		list = function(folder_at, before, told, with_hidden) o.list(folder_at, before, told, with_hidden) end, measure = o.measure, doing = with_copies, small = o.smalls.small, small_again = o.smalls.again, usage = usage, slots = by_use, windows = windows, person_of = o.person_of or function() return o.person end, now_ms = o.now_ms, log = o.log, save = save,
 		open = function(one) open_at(one.at, one.name, nil, function(_, trouble)
 			local front = all[#all]
 			if trouble ~= "" and front then front.say(trouble) end

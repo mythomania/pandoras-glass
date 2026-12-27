@@ -4,6 +4,8 @@
 --     open(at, name, state, into, told, from): opens the thing with this state in that presentation, in which `from` is shown until then; told(its window), or told(nil, why)
 --     before(key at) -> the state of a thing that was closed, or nil; took(at): it's shown again
 --     quietly(own, is_quiet): the view of this window is closed without the person closing a window
+--     is_place(at): a place that isn't a folder of a disk or in an archive, and has such folders in it, as the trash: it's gone into and out of like one. nil: there is none
+--     above(at) -> the address and the name of such a place, if it has what is at this address directly in it; nil: the folder above it on the disk does
 --   A place that is gone to has the selection and scroll position that it was left with: by Back and Forward the ones of that visit, else those of its last window.
 local described = require("web.described")
 local disk = require("everything.disk")
@@ -31,6 +33,8 @@ local NOT_KEPT = { visits = true, through = true, session = true, place = true, 
 --:   before = Function({ String }, { Optional(Json) }),
 --:   took = Function({ String }, {}),
 --:   quietly = Function({ Own, Boolean }, {}),
+--:   is_place = Optional(Function({ String }, { Boolean })),
+--:   above = Optional(Function({ String }, { Optional(String), String })),
 --: }
 
 local function fields_of(state)
@@ -50,7 +54,8 @@ function M.new(o)
 	--: is(o, Options)
 	local function is_place(own)
 		--: is(own, Own)
-		local at = own.thing.at
+		local at, is_other = own.thing.at, o.is_place
+		if is_other and is_other(at) then return true end
 		return (own.folder() ~= nil or own.way() == ARCHIVE) and (disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil)
 	end
 	--: is_function(is_place, { Own }, { Boolean })
@@ -106,7 +111,10 @@ function M.new(o)
 	-- The folder that contains what is shown, and the name that this has there.
 	local function parent_of(at)
 		--: is(at, String)
-		local path, inside = disk.path_of(at), disk.inside_of(at)
+		local path, inside, above = disk.path_of(at), disk.inside_of(at), o.above
+		local place, called = nil, "" --: is(place, Optional(String))
+		if above then place, called = above(at) end
+		if place and path then return place, called, name_of(path) end
 		if path then
 			if path == "/" then return nil, "", "" end
 			local up = path:match("^(.+)/[^/]+$") or "/"
@@ -145,6 +153,9 @@ function M.new(o)
 		-- Pressed again while the first press is still being followed: that was meant once.
 		if waiting[own.id] then return true end
 		return go(own, one.at, one.name, nil, left_by)
+	end, to = function(at, name, own)
+		if not is_place(own) or own.thing.at == at then return nil end
+		return function() if not waiting[own.id] then go(own, at, name, nil, left_by) end end
 	end, back = function(own) return step(own, false) end, forward = function(own) return step(own, true) end, up = function(own)
 		if not is_place(own) then return nil end
 		if not (parent_of(own.thing.at)) then return nil end

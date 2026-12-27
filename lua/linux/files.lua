@@ -174,7 +174,7 @@ return function(c, memory)
 			if not ok then return nil, message("cannot read file information of", p, why) end
 			local mode, says_born = st:get_stx_mode(0), st:get_stx_mask(0) / c.STATX_BTIME % 2 >= 1
 			local kind = mode - mode % 4096
-			return { kind = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, number = st:get_stx_ino(0),
+			return { kind = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, is_sticky = math.floor(mode / 512) % 2 == 1 or nil, number = st:get_stx_ino(0),
 				device = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), places = st:get_stx_nlink(0), size = st:get_stx_size(0), mtime = st:get_stx_mtime_tv_sec(0), mtime_ns = st:get_stx_mtime_tv_nsec(0),
 				ctime = st:get_stx_ctime_tv_sec(0), ctime_ns = st:get_stx_ctime_tv_nsec(0), born = says_born and ("%.0f.%09.0f"):format(st:get_stx_btime_tv_sec(0), st:get_stx_btime_tv_nsec(0)) or "" }
 		end, close = function() c.close(own) end }

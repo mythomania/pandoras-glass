@@ -221,7 +221,7 @@ If another program has changed the file, it isn't overwritten: the window offers
 - **A folder's tile has a count and the first 12 names,** and isn't watched. It's made again when its folder's date has changed, which the window looks at when it gets the keyboard. In a web page, it needs "Reload".
 - **From 200 items on, moving goes in batches of 500** (`move_all` in `folders/on_disk.lua`), several thousand per second. The disk process checks each file, renames it, and syncs both folders once per batch. If the first one can't be moved that way, such as to another disk, they are moved one by one, which is much slower. Undoing and redoing use the same batches. Escape stops them too, after the current batch or item; undo or redo again does the rest. Fewer items, copying and the trash go one by one.
 - Read-only files aren't replaced.
-- Deleted files go to the system's trash (`files/trash.lua`).
+- Deleted files go to the system's trash (`files/trash.lua`). "Trash" shows it as a place, with "Put back" and "Empty trash…" (lists.md, "As built: the trash").
 - "Delete permanently" (`deleting.lua`) counts what goes before it can be confirmed, and also removes unsaved changes, undo steps and index entries of it. Links are deleted themselves, except in a window that was opened through one: there the original is deleted, and the question says so. Folders that contain another file system are refused.
 - **Copied content stays available after its window closes,** because the window's Wayland connection stays open until something else is copied. It's lost when the program ends. clipboard.md is the design for keeping it.
 

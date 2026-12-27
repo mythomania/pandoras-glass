@@ -466,3 +466,17 @@ Taken without asking; each is one line to change.
 - **The setting is `button_content`** (`icon`, `label`, `icon_and_label`) in `appearance`. The player's bar always shows signs, as its labels change with what plays.
 - **The search window (Ctrl+K) shows no signs yet:** its first cell takes pictures, not drawn shapes. The marking menu has them.
 - **In the page** the signs are pictures made from the same shapes in the colors of the settings, as its other signs already were, not shapes in the text's own color.
+
+## The trash as a place (December 27, 2026)
+"Trash" (lists.md, "As built: the trash") was ordered by the coordinator from another session's words that the user passed on, not designed with the user. Taken without asking:
+
+- **Its names:** "Trash" for the place, "Put back" for moving an item to where it was (found by "restore", "undelete", "recover" too), "Empty trash…", "Original location", "Date trashed".
+- **A name that is taken:** the question has "Keep both" (the item comes back with a number) and "Cancel"; nothing is ever replaced, and there is no "Replace". With several items, one question for all of them. Cancel is the button that Return presses.
+- **Buttons:** "Put back" and the red "Empty trash…" are among the buttons beside the trash's window; "Delete permanently…" keeps its place. Open: whether "Empty trash…" should be that near.
+- **Undo:** putting back, trashing and dragging out of the trash are undone; an item that goes back into the trash keeps where it was and when it was trashed, but may get another name inside the trash. Deleting permanently and emptying aren't, and say so.
+- **Opening:** from a folder's window the trash shows in that window; from anywhere else it opens as any list does. Items open as files do, though they're in the trash; other file managers refuse that.
+- **Original location** shows the whole path of the folder, not `~`.
+- **Several items that were at the same place under the same name,** put back at once, get numbers without a question.
+- **The trash of a shared folder on another disk** (`.Trash/$uid`) is shown and emptied, but "Move to trash" still makes `.Trash-$uid` there, as before.
+- **Not handled:** notes without an item and items without a note in a trash's folders (they aren't shown and "Empty trash…" leaves them), the `directorysizes` file of the specification, a search source for what is in the trash, the page, Windows.
+- **Cost:** each row is carried as any list row (about a third of a millisecond), then its folder is listed; a trash with tens of thousands of items wasn't tried.

@@ -223,6 +223,8 @@ return function(o)
 			local _, key = require("everything.thing").place_of(at)
 			return key and require("everything.listed_sounds").thing_key(key) or nil
 		end }),
+		-- The trash: its items are files and folders, so they open by the Ways above.
+		require("everything.ways.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "trash", shows = "files.trashed.Listing", kind = require("everything.list_kinds").trash, labels = shipped.list_labels.trash or {} }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.

@@ -1,7 +1,7 @@
 -- The kinds of lists that aren't folders, as data (everything.arranging's Kind): what each can show, be sorted by and be filtered by. The id of a part is the name of the property
 -- that it shows (running.program_rows, schedules.service_rows, everything.sound_rows), and its name ends as everything.words writes its values.
 --
---   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.sounds: what gives and takes sound. list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
+--   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.sounds: what gives and takes sound. list_kinds.trash: what is in the trash (files.trashed, shown by everything.ways.trash). list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
 local arranging = require("everything.arranging")
 
 local M = {}
@@ -68,7 +68,25 @@ M.sounds = { id = "sounds", label = "Audio apps and devices", has_folders = fals
 	} }
 --: is(M.sounds, arranging.Kind)
 
-M.all = { M.programs, M.services, M.sounds } --: is(M.all, List(arranging.Kind))
-M.every = { arranging.FOLDER, M.programs, M.services, M.sounds } --: is(M.every, List(arranging.Kind))
+-- The items are files and folders, so it has a folder's size, date and type, and its filter groups for type and size.
+M.trash = { id = "trash", label = "Trash", has_folders = true, words_in = "title",
+	parts = {
+		{ id = "origin", name = "original_path", label = "Original location", wide = 18, begins_down = false },
+		{ id = "trashed", name = "trashed_at_unix_seconds", label = "Date trashed", wide = 10, begins_down = true },
+		{ id = "size", name = "size_bytes", label = "Size", wide = 5.5, begins_down = true },
+		{ id = "date", name = "changed_at_unix_seconds", label = "Date modified", wide = 10, begins_down = true },
+		{ id = "type", name = "kind", label = "Type", wide = 8.5, begins_down = false },
+	},
+	sort = { by = "trashed", direction = "descending", names = "natural", folders = "mixed" },
+	layout = { as = "list", tiles = "trashed", list = "origin trashed size", preview = "false", preview_wide = "320" },
+	groups = {
+		{ id = "kinds", label = "Type", name = "kind", is = "text", choices = (arranging.FOLDER.groups[1] or { choices = {} }).choices },
+		{ id = "trashed", label = "Date trashed", name = "trashed_at", is = "time", choices = arranging.TIMES },
+		{ id = "size", label = "Size", name = "size_bytes", is = "number", choices = arranging.SIZES },
+	} }
+--: is(M.trash, arranging.Kind)
+
+M.all = { M.programs, M.services, M.sounds, M.trash } --: is(M.all, List(arranging.Kind))
+M.every = { arranging.FOLDER, M.programs, M.services, M.sounds, M.trash } --: is(M.every, List(arranging.Kind))
 
 return M

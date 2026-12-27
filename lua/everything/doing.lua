@@ -13,10 +13,13 @@
 --     unpack(thing, told) -> a Running: copies what an archive contains to where the archive is (docs/archives.md). One top entry comes as itself, several in a folder named after the archive
 --     again(data): restores a change from its `kept` (way.Change), after a restart; nil: it isn't from here
 --     put_in_trash(at, content, told): moves this content to the trash, as if the thing at that address had been deleted with it. told(nil), or told(why)
+--     put_back(places, told): moves items of the trash to the folders and names that they are to have again (BackPlace), which get a number if they're taken
 --
 --   Files, by address:
 --     key(at): the same for all addresses of a thing. is_in_trash(at)
---     put_in_trash(thing, told): told(its address in the trash, ""), or told(nil, why). put_back(thing, folder_at, name, told): out of it; the name must be free. told(nil), or told(why)
+--     put_in_trash(thing, told, as): told(its address in the trash, ""), or told(nil, why). put_back(thing, folder_at, name, told): out of it; the name must be free. told(nil), or told(why)
+--       as: what the trash notes of it instead of where it is and the time of now (Noted), where the trash can do that
+--     trashed(at) -> what the trash has noted of the item at this address: where it was, and when it was trashed; nil: it isn't an item of the trash
 --     keep_in_trash(at, content, told): as Doing's put_in_trash
 --     carry(thing, folder_at, name, trouble, told): moves it to another file system, after the usual way has failed with this trouble. told as for `copy`; if told(why, …), nothing has changed. nil: that wasn't the reason
 --     inside_at(at) -> the address of what the file there contains, as a folder; nil: nothing here can look into it
@@ -33,6 +36,7 @@ local reaching = require("everything.reach")
 local property = require("finding.property")
 local results = require("results")
 local thing = require("everything.thing")
+local trashes = require("files.trash")
 local values = require("web.values")
 local way = require("everything.way")
 
@@ -46,17 +50,24 @@ local M = {}
 --: Put = Function({ Optional(String), String }, {})
 -- why not all of it, what is missing, and what a folder that isn't finished is called meanwhile; nil: there's nothing of it
 --: Copied = Function({ Optional(String), List(results.Loss), Optional(String) }, {})
---: Files = { inside_at = Function({ String }, { Optional(String) }), carry = Function({ Thing, String, String, String, Copied }, { Optional(results.Running) }), key = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }), put_in_trash = Function({ Thing, Put }, {}), put_back = Function({ Thing, String, String, Told }, {}), keep_in_trash = Function({ String, String, Told }, {}), copy = Function({ Thing, String, String, Copied }, { Optional(results.Running) }) }
+--: local Noted = trashes.Noted
+--: BackPlace = {
+--:   thing = Thing,
+--:   folder_at = String,
+--:   name = String,
+--: }
+--: Files = { trashed = Function({ String }, { Optional(Noted) }), inside_at = Function({ String }, { Optional(String) }), carry = Function({ Thing, String, String, String, Copied }, { Optional(results.Running) }), key = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }), put_in_trash = Function({ Thing, Put, Optional(Noted) }, {}), put_back = Function({ Thing, String, String, Told }, {}), keep_in_trash = Function({ String, String, Told }, {}), copy = Function({ Thing, String, String, Copied }, { Optional(results.Running) }) }
 --: Done = Function({ Optional(Change), String }, {})
 --: New = { name = String, is_folder = Boolean, write = Function({ String, Told }, {}) }
 --: Mover = Function({ List(Thing), String, Done }, {})
 --: Added = Function({ Optional(Change), String, String }, {})
 --: Options = { files = Files, reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(way.ToMove), Function({ List(way.MovedItem), String }, {}) }, {})) }
 --: Content = OneOf(String, Function({ String, String, Told }, {}))
---: Doing = { link = Function({ List(Thing), String, Done }, {}), unpack = Function({ Thing, Done }, { results.Running }), actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Running }), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), add_all = Function({ List(New), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), again = Function({ Json }, { Optional(Change) }) }
+--: Doing = { link = Function({ List(Thing), String, Done }, {}), unpack = Function({ Thing, Done }, { results.Running }), actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Running }), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), add_all = Function({ List(New), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), put_back = Function({ List(BackPlace), Done }, {}), again = Function({ Json }, { Optional(Change) }) }
 -- One thing that was moved, and where it is now.
 -- is_back: it was already moved back when undoing the others failed. told_by: its version after the last move; nil: unknown.
---: Step = { folder_at = String, name = String, to_folder_at = String, to_name = String, is_back = Optional(Boolean), told_by = Optional(String) }
+-- noted: it was moved out of the trash, which had noted this of it: moving it back puts it into the trash again as it was, wherever the trash then has it.
+--: Step = { folder_at = String, name = String, to_folder_at = String, to_name = String, is_back = Optional(Boolean), told_by = Optional(String), noted = Optional(Noted) }
 -- told(nil, told_by, what the other file system couldn't keep) or told(why)
 --: NewLink = { name = String, leads_to = String, told_by = String }
 --: Moved = Function({ Optional(String), Optional(String), Optional(String) }, {})
@@ -275,9 +286,10 @@ function M.new(o)
 	--: is_function(relocate, { String, String, String, String, String, Optional(results.ProgressingSteps), Moved }, {})
 
 	-- told(where it is now), or told(nil, why). Its name in the trash can be different.
-	local function throw_away(seen, folder_at, name, told)
+	local function throw_away(seen, folder_at, name, told, as)
 		--: is(seen, String); is(folder_at, String); is(name, String)
 		--: is(told, Function({ Optional(Step), String }, {}))
+		--: is(as, Optional(Noted))
 		local at = thing.in_folder(reach, folder_at, name)
 		local function fail(why)
 			--: is(why, String)
@@ -296,10 +308,10 @@ function M.new(o)
 					local step = { folder_at = folder_at, name = name, to_folder_at = to_folder_at, to_name = to_name, told_by = there and thing.told_by(there) } --: is(step, Step)
 					told(step, "")
 				end)
-			end)
+			end, as)
 		end)
 	end
-	--: is_function(throw_away, { String, String, String, Function({ Optional(Step), String }, {}) }, {})
+	--: is_function(throw_away, { String, String, String, Function({ Optional(Step), String }, {}), Optional(Noted) }, {})
 
 	-- Sequentially: each(item, told), until one fails.
 	local function in_turn(count, each, told)
@@ -336,6 +348,13 @@ function M.new(o)
 				local fields = { folder_at = one.folder_at, name = one.name, to_folder_at = one.to_folder_at, to_name = one.to_name } --: is(fields, Map(String, Json))
 				if one.is_back then fields.is_back = true end
 				if one.told_by then fields.told_by = one.told_by end
+				local noted = one.noted
+				if noted then
+					local of = { path = noted.path, origin = noted.origin } --: is(of, Map(String, Json))
+					local at = noted.trashed_at_unix_seconds
+					if at then of.trashed_at_unix_seconds = at end
+					fields.noted = object(of)
+				end
 				items[i] = object(fields)
 			end
 			return object({ is = "moves", text = text, steps = list(items) })
@@ -347,6 +366,13 @@ function M.new(o)
 				if is_stopped then return done(way.STOPPED) end
 				find_again(one.to_folder_at, one.to_name, one.told_by, false, function(seen, trouble)
 					if not seen then return done(trouble) end
+					-- It came out of the trash: the trash takes it again, under a name that it chooses, with what it had noted.
+					if one.noted then
+						return throw_away(seen, one.to_folder_at, one.to_name, function(again, why)
+							if again then one.folder_at, one.name, one.told_by, one.is_back = again.to_folder_at, again.to_name, again.told_by, true end
+							done(not again and why or nil)
+						end, one.noted)
+					end
 					relocate(seen, one.to_folder_at, one.to_name, one.folder_at, one.name, nil, function(why, told_by)
 						if not why then one.is_back, one.told_by = true, told_by end
 						done(why)
@@ -510,12 +536,13 @@ function M.new(o)
 			if not folder_at or not name then return done(one.name .. " isn't in a folder.") end
 			if is_same(folder_at, to_place) then return done(nil) end
 			if running.is_stopped() then return done("Moving was stopped.") end
+			local noted = files.trashed(one.at)
 			free_name(to_place, name, thing.part(types, one, "folders.folder.Folder") ~= nil, function(free, why)
 				if not free then return done(why) end
 				version_of(one, function(seen) relocate(seen, folder_at, name, to_place, free, inner, function(trouble, told_by, lost)
 					if trouble then return done(trouble) end
 					if lost then notes[#notes + 1] = "“" .. name .. "” was moved, but " .. lost end
-					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, told_by = told_by }
+					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, told_by = told_by, noted = noted }
 					moved[#moved + 1] = one
 					if #all > 1 then running.tell_progress({ done = i, total = #all, unit = "files" }) end
 					done(nil)
@@ -525,6 +552,29 @@ function M.new(o)
 		return running.running
 	end
 	--: is_function(move, { List(Thing), String, String, Done }, { results.Running })
+
+	local function put_back(all, told)
+		--: is(all, List(BackPlace)); is(told, Done)
+		local steps, moved = {}, {} --: is(steps, List(Step)); is(moved, List(Thing))
+		in_turn(#all, function(i, done)
+			local place = all[i]
+			if not place then return done(nil) end
+			local one, to_place = place.thing, thing.place(place.folder_at)
+			local folder_at, name = thing.place_of(one.at)
+			if not folder_at or not name then return done(one.name .. " isn't in a folder.") end
+			local noted = files.trashed(one.at)
+			free_name(to_place, place.name, thing.part(types, one, "folders.folder.Folder") ~= nil, function(free, why)
+				if not free then return done(why) end
+				version_of(one, function(seen) relocate(seen, folder_at, name, to_place, free, nil, function(trouble, told_by)
+					if trouble then return done(trouble) end
+					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, told_by = told_by, noted = noted }
+					moved[#moved + 1] = { at = one.at, seen = one.seen, type = one.type, name = free, value = one.value, can = one.can }
+					done(nil)
+				end) end)
+			end)
+		end, function(why) told(#steps > 0 and moves(called("put back", moved), steps) or nil, why or "") end)
+	end
+	--: is_function(put_back, { List(BackPlace), Done }, {})
 
 	local function remove(all, told)
 		--: is(all, List(Thing))
@@ -536,6 +586,8 @@ function M.new(o)
 			if not one then return done(nil) end
 			local folder_at, name = thing.place_of(one.at)
 			if not folder_at or not name then return done("Only items in a folder can be moved to the trash.") end
+			-- It's there already.
+			if files.is_in_trash(one.at) then return done(nil) end
 			version_of(one, function(seen) throw_away(seen, folder_at, name, function(step, why)
 				if not step then return done(why) end
 				steps[#steps + 1], moved[#moved + 1] = step, one
@@ -908,7 +960,14 @@ function M.new(o)
 			local steps = {} --: is(steps, List(Step))
 			for i, one in ipairs(values.items(f.steps)) do
 				local s = values.fields(one)
-				steps[i] = { folder_at = values.text(s.folder_at), name = values.text(s.name), to_folder_at = values.text(s.to_folder_at), to_name = values.text(s.to_name), is_back = s.is_back == true or nil, told_by = told_by(s.told_by) }
+				local n, noted = s.noted, nil --: is(noted, Optional(Noted))
+				local of = type(n) == "table" and n.is == "object" and n.fields or nil
+				if of then
+					local at, time = of.trashed_at_unix_seconds, nil --: is(time, Optional(Number))
+					if type(at) == "number" then time = at end
+					noted = { path = values.text(of.path), origin = values.text(of.origin), trashed_at_unix_seconds = time }
+				end
+				steps[i] = { folder_at = values.text(s.folder_at), name = values.text(s.name), to_folder_at = values.text(s.to_folder_at), to_name = values.text(s.to_name), is_back = s.is_back == true or nil, told_by = told_by(s.told_by), noted = noted }
 			end
 			return moves(values.text(f.text), steps)
 		elseif kind == "moves of many" then
@@ -1017,7 +1076,7 @@ function M.new(o)
 	end
 	--: is_function(actions_of, { List(Thing), Done, Optional(Mover) }, { List(invoking.Action) })
 
-	return { link = link, unpack = unpack, actions_of = actions_of, move = move, copy = copy, remove = remove, add = add, add_all = add_all, put_in_trash = put_in_trash, again = again }
+	return { link = link, unpack = unpack, actions_of = actions_of, move = move, copy = copy, remove = remove, add = add, add_all = add_all, put_in_trash = put_in_trash, put_back = put_back, again = again }
 end
 --: is_function(M.new, { Options }, { Doing })
 
