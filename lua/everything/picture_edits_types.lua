@@ -57,6 +57,8 @@ local own = {
 			{ name = "is_bare", kind = { is = "yes or no" } },
 			{ name = "is_png", kind = { is = "yes or no" } },
 			{ name = "is_jpeg", kind = { is = "optional", of = { is = "yes or no" } } },
+			{ name = "step", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "most_bytes", kind = { is = "optional", of = { is = "number" } } },
 			{ name = "shapes", kind = { is = "optional", of = { is = "list", of = { is = "type", name = "everything.picture_edits.Shape" } } } },
 		},
 		functions = {},

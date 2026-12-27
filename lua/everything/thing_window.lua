@@ -386,9 +386,9 @@ function M.open(program, first, saved, told, as, spot)
 		--: is(param, invoking.Param)
 		--: is(asking, invoking.Asking)
 		--: is(got, Function({ Optional(Json) }, {}))
-		local choices, person = param.choices, people[asking.action.id]
-		if not choices or not own then return false end
-		program.choose(own, choosing.listed(person and person.label or "", person and person.asks or "", choices, function(value) got(value) end))
+		local person = people[asking.action.id]
+		if not param.choices or not own then return false end
+		program.choose(own, choosing.listed(person and person.label or "", person and person.asks or "", param, function(value) got(value) end))
 		return true
 	end
 	--: is(ask_choice, invoking.Ask)

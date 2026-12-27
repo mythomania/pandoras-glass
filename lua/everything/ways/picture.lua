@@ -7,13 +7,14 @@
 --     grid: where the edges of an area can be so that the file isn't encoded again when it's saved; nil: that makes no difference
 --     show(part or nil, timers, told) -> Showing: that part, or the whole picture. told(): `solid` is available now
 --     again(around, is_anew, hear): checks the file again. is_anew: reopens it even if it's unchanged
---     crop(part, as, shapes, give): give(new): the part as a file, with these shapes (drawings.drawing) over it, or nil. as: "png" or "jpeg": it has to be one; nil: a JPEG stays one, and anything else becomes a PNG. new: content: of the file, or what writes it, if it's on another computer; read(told): then the content itself, or nil; is_png; lost: a message about what the file has and this one doesn't, or nil
+--     crop(part, as, shapes, give): give(new), or give(nil, why): the part as a file, with these shapes (drawings.drawing) over it. as: the format that it has to have, and its quality (everything.picture_formats); nil: a JPEG stays one, and anything else becomes a PNG. new: content: of the file, or what writes it, if it's on another computer; read(told): then the content itself, or nil; is_png; lost: a message about what the file has and this one doesn't, or nil
 --     without(part or nil, shapes, give): that part, or the whole picture, without metadata. give(content, is_png, said), content: as in New: as in picture.metadata.removing; nil: not supported
 --       replace: nil: the content is here. Otherwise it's on the computer of the file: puts it there, and what was there before into the trash. told(before, said): that back in its place, as another Replace, and what the user should know, or ""; told(nil, why)
 --   Again: opened: the new picture. gone: why the file can't be read. why: why it can be read but not shown. All nil: the picture is unchanged
 --   Showing: solid: picture.solid, for an animated picture with transparency
 local changes = require("things.changes")
 local invoking = require("actions.invoking")
+local picture_formats = require("everything.picture_formats")
 local drawings = require("drawings.drawing")
 local json = require("web.json")
 local paints = require("draw.paint")
@@ -35,7 +36,7 @@ local way = require("everything.way")
 --: Again = { opened = Optional(Opened), gone = Optional(String), why = Optional(String) }
 --: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
 --: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, lost = Optional(String), replace = Optional(Replace) }
---: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(String), List(drawings.Shape), Function({ Optional(New) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(drawings.Shape), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
+--: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(drawings.Shape), Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(drawings.Shape), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: extends(drawings.Tool, way.Tool)
 --: Drawn = { plane = planes.Plane, origin = Function({}, { Number, Number }), shapes = Function({}, { List(drawings.Shape) }), edit = Function({ drawings.Edit, String }, {}), size = Number, say = Function({ String }, {}), ask = drawings.Ask, pick_color = Optional(Function({ Function({ Number }, {}) }, {})), saved = Optional(Json) }
@@ -378,7 +379,7 @@ return function(o)
 						if not is_changed() then return nil end
 						-- Few programs can paste anything but PNG.
 						return { name = new_name(true, false), type = "image/png", write = function(give)
-							picture.crop(part, "png", shapes, function(new)
+							picture.crop(part, { format = "png" }, shapes, function(new)
 								if new and new.read then return new.read(give) end
 								local content = new and new.content
 								give(type(content) == "string" and content or nil)
@@ -426,20 +427,16 @@ return function(o)
 					end,
 					actions = function()
 						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
-						-- The file's own format comes last, as a copy in another one is what is asked for more often.
-						local png = { value = "png", label = "PNG", note = "Exact" } --: is(png, invoking.Choice)
-						local jpeg = { value = "jpeg", label = "JPEG", note = picture.has_alpha and "Smaller, not exact. Transparent areas become white" or "Smaller, not exact" } --: is(jpeg, invoking.Choice)
-						local formats = picture.is_png and { jpeg, png } or { png, jpeg } --: is(formats, List(invoking.Choice))
-						rest[1] = { id = "save_copy_as", needs = { { name = "format", wants = "picture format", choices = formats } }, run = function(given, context)
-							local format = given.format == "png" and "png" or given.format == "jpeg" and "jpeg" or nil
-							if not format then
+						rest[1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha) }, run = function(given, context)
+							local how = picture_formats.read(given.format)
+							if not how then
 								around.say("Not saved: a copy can be a PNG or a JPEG.")
 								return context.finish()
 							end
-							-- Encoding a large picture takes a few seconds.
+							-- Encoding a large picture takes a few seconds, and more of them for a size.
 							around.say("Saving a copy…")
-							picture.crop(part, format, shapes, function(new)
-								if new then around.add(new_name(new.is_png, true), new.content, new.lost) else around.say("Can't read the picture.") end
+							picture.crop(part, how, shapes, function(new, why)
+								if new then around.add(new_name(new.is_png, true), new.content, new.lost) else around.say("Not saved: " .. (why or "the picture can't be read") .. ".") end
 								context.finish()
 							end)
 						end }

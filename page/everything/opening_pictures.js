@@ -105,8 +105,8 @@ export default function opening_pictures({ tiles, file_of, edits, folder_at }) {
 				},
 				crop(area, as, shapes, give) {
 					if (!edits) return give(undefined);
-					edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: false, is_png: as === "png", is_jpeg: as === "jpeg", shapes }, (made) => {
-						if (made.is !== "done") return give(undefined);
+					edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: false, is_png: as?.format === "png", is_jpeg: as?.format === "jpeg", step: as?.step, most_bytes: as?.most_bytes, shapes }, (made) => {
+						if (made.is !== "done") return give(undefined, made.is === "failed" ? made.why : undefined);
 						const { id, is_png: became_png, said } = made.value;
 						give({ content: adds(own, id), read: (told) => own.read(id, (read) => told(read.is === "done" ? read.value : undefined)), is_png: became_png, lost: said, replace: replaces(own, id, around) });
 					}));
