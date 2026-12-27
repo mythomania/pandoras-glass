@@ -1,5 +1,8 @@
 # Sound, pictures and film
 
+> The programs under `tests/` and `check/tests/` that this page names were removed on December 28, 2026 (they are in the history at
+> 04d9584b). What they found is as it stood then; nothing runs them now.
+
 Playback and decoding: `lua/sound/`, `lua/sounds/`, `lua/film/`, `lua/picture/` and the sandboxed process in `lua/locked/`. Editing and saving are in making.md, the choice of sound output in computer.md.
 
 Unless a source is given, times and sizes were measured on a Ryzen 9 9900X with FFmpeg 9.1, while other work kept the machine at a load of 28 to 50. Statements marked [M] are from memory and weren't looked up.

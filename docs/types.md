@@ -1,5 +1,8 @@
 # Type checker
 
+> The programs under `tests/` and `check/tests/` that this page names were removed on December 28, 2026 (they are in the history at
+> 04d9584b). What they found is as it stood then; nothing runs them now.
+
 `check/` is a static type checker for this repository's Lua. It infers most types; the rest are annotations in `--:` comments, which LuaJIT ignores.
 
     check/all                                                          # the whole repository
@@ -13,7 +16,7 @@ excludes it. It can still fail in other ways: `error`, a malformed pattern, a li
 
 There is no `any`, no cast and no comment to suppress an error. An unchecked spot would make errors show up in other code that is correct.
 
-`check/tests/document_test.lua` runs every Lua block below. A block followed by an error must produce exactly that error; the others must be accepted.
+A Lua block below that is followed by an error produced exactly that error, and the others were accepted, when `check/tests/document_test.lua` last ran them.
 
 ## When to annotate
 
@@ -344,4 +347,3 @@ Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the s
 `check/tests/all` runs all tests, on at most a quarter of the cores. Many of them generate random programs, run the accepted ones and fail if a value has the wrong type.
 `check/tests/mistakes` tests the tests: it plants bugs in the checker and reports those that no test detects. Known undetected ones are in `unnoticed.txt`.
 
-After changing an error message, print this document with updated output using `check/run tests/document_test.lua fill`.

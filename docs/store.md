@@ -1,5 +1,8 @@
 # The store
 
+> The programs under `tests/` and `check/tests/` that this page names were removed on December 28, 2026 (they are in the history at
+> 04d9584b). What they found is as it stood then; nothing runs them now.
+
 `lua/things/store.lua` keeps a program's data on disk, using SQLite. Programs open a store with `sys.open_store`. Interfaces are described in the headers of the files; this document covers the model, the guarantees and the limits.
 
 Measurements were made on a Ryzen 9 9900X with btrfs under heavy load, so times are upper limits. Phones and other file systems weren't tested.

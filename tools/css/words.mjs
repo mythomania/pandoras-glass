@@ -1,7 +1,7 @@
 // Asks Chromium and Firefox which single words, and which kinds of numbers, each property takes, for lua/pages/known_values.lua. In: the names of the properties, with spaces.
 //
-//   CHROMIUM=... FIREFOX=... tests/apart node tools/css/words.mjs names.txt > lua/pages/known_values.lua
-import { launch } from "../../tests/driver.js";
+//   CHROMIUM=... FIREFOX=... tools/css/apart node tools/css/words.mjs names.txt > lua/pages/known_values.lua
+import { launch } from "./driver.js";
 import fs from "node:fs";
 
 const WORDS = `auto none normal hidden visible scroll clip collapse separate static relative absolute fixed sticky left right center justify start end top middle bottom baseline sub super text-top text-bottom

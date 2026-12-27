@@ -1,5 +1,8 @@
 # Interfaces
 
+> The programs under `tests/` and `check/tests/` that this page names were removed on December 28, 2026 (they are in the history at
+> 04d9584b). What they found is as it stood then; nothing runs them now.
+
 An interface describes something that people do on a computer. Code that uses a folder and code that implements one both depend on `lua/folders/folder.lua`, and neither knows the other. This document covers the rules that all interfaces share, and the reasons behind individual designs. What each function promises is in the header of its file, which is authoritative. System interfaces such as settings, sound and networks are in computer.md.
 
 ## Rules
@@ -60,7 +63,7 @@ An unmarked function counts as unknown: it's called with POST, never cached and 
 1. Write the interface with its contract in the file header. Mark content, passwords, keys and what each function does.
 2. `bin/luajit tools/watched/write.lua folders.folder` generates the watcher (`folder_watched.lua`). Without arguments it regenerates all. A test fails if one is outdated.
 3. If pages need it, `bin/luajit tools/carried/write.lua folders.folder` generates `folder_carried.lua` and `folder_types.lua`. No test detects outdated ones, so run it after every change to the interface.
-4. Run the same tests against every implementation, as `tests/folders_test.lua` does. State an implementation's limits at the top of its file.
+4. State an implementation's limits at the top of its file.
 
 ### Watching (`lua/watching.lua`)
 

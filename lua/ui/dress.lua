@@ -1,6 +1,5 @@
 -- What a look (ui.looks) means in a window: which conditions hold, how large the box of a thing is, and what is drawn behind and
--- in front of it. It doesn't know what the things are; ui.shown does. ui.page says the same in CSS, and
--- tests/page_test.lua compares both.
+-- in front of it. It doesn't know what the things are; ui.shown does. ui.page says the same in CSS.
 --
 --   dress.new({ person, state, pictures }) -> dresser
 --     state: ui.state of the window; pictures(name): the picture that a look names, or nil

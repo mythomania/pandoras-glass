@@ -5,7 +5,7 @@
 --
 -- `take` first adds the interfaces of these files to data/dbus, or replaces them. where: what they are from, with its version, as
 -- "networkmanager 1.58.1". A program that installs no such file says the same itself, as in
--- busctl --xml-interface introspect <name> <path>. tests/dbus_test.lua finds modules that aren't what this makes.
+-- busctl --xml-interface introspect <name> <path>.
 local ROOT = arg[0]:match("^(.*)/tools/dbus/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local descriptions = modules.require("dbus.description")

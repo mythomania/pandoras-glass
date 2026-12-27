@@ -1,5 +1,8 @@
 # Screens and input
 
+> The programs under `tests/` and `check/tests/` that this page names were removed on December 28, 2026 (they are in the history at
+> 04d9584b). What they found is as it stood then; nothing runs them now.
+
 A design. Of drawing on the card, only the second LuaJIT and the search for drivers are built. It uses the words of `types.md`
 and `c.md`.
 

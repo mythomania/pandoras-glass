@@ -1,5 +1,5 @@
 -- The style sheet of a look (ui.looks), as somebody would write it by hand: what ui.dress does in a window, said in CSS.
--- tests/page_test.lua compares both. Get it from ui.page.
+-- Get it from ui.page.
 --
 --   styles.css(page, pictures, within) -> the style sheet of the look of that page, for what is in it. pictures(name): of the
 --     pictures that the look names. within: a selector: only for the page that is in such an element, as one of several in a document (ui.markup's prefix)

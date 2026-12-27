@@ -1,5 +1,5 @@
 -- Writes a description (ui.things) and its look as a page: HTML and CSS as one would write them by hand. It's the same
--- description that ui.shown shows in a window. tests/page_test.lua compares the positions of everything.
+-- description that ui.shown shows in a window.
 --
 --   page.html(page, options) -> the document, with the elements from ui.markup. It's readable without scripts.
 --   page.css(page, pictures) -> the style sheet of its look (ui.styles). page.BASE: the part that is the same for all pages, which has to be

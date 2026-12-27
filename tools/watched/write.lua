@@ -2,7 +2,7 @@
 --
 --   bin/luajit tools/watched/write.lua [folders.folder ...]
 --
--- Without a name, all that are there already. tests/watching_test.lua finds those that aren't what this makes.
+-- Without a name, all that are there already.
 local ROOT = arg[0]:match("^(.*)/tools/watched/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local module = modules.load(ROOT .. "/tools/watched/module.lua")()

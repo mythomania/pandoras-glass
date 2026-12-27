@@ -1,5 +1,5 @@
 -- Shows a description (ui.things) in a window, with the look that it names: the same that ui.page writes as HTML and CSS.
--- What a word of a look means is said twice, in ui.dress and in ui.page, and tests/page_test.lua compares both.
+-- What a word of a look means is said twice, in ui.dress and in ui.page.
 --
 --   shown.new({ person, kept, page, pictures, documents, open }) -> root, for ui.tree and ui.window. page(): the description;
 --     it is asked again when something that it read has changed. kept: the one of this window. pictures(name): what the program

@@ -1,5 +1,8 @@
 # Calling C
 
+> The programs under `tests/` and `check/tests/` that this page names were removed on December 28, 2026 (they are in the history at
+> 04d9584b). What they found is as it stood then; nothing runs them now.
+
 `lua/bind/` is the FFI layer. It turns C headers and additional facts, called **claims**, into type-checked, memory-safe Lua functions. The library calls C in no other way.
 
 A header contains the types of a function, but not what makes a call safe: how long a buffer is, whether C keeps a pointer, who frees the result. Claims state these facts one by one, each with its source. `derive` generates both the Lua type and the wrapper from the C signature and the claims, so they can't disagree.
@@ -25,7 +28,7 @@ A header contains the types of a function, but not what makes a call safe: how l
 - Shipped libraries are listed in `lua/bind/libraries.lua`, their headers are in `data/c/`, their claims in `data/c/claims/`. `bind.all(libraries.libc)` opens a library with every callable function, `bind.load(libraries.libc, { "open" })` with some.
 - `lua/c/*.lua` declares the generated types: `--: is(c, libc.Library)` with `local libc = require("c.libc")`. A function that can't be called is missing there.
 - `tools/claims/keep.lua why libc mmap` shows which facts a function lacks.
-- **After changing a header, claim, library or anything in `lua/bind/`, run `tools/claims/keep.lua`.** `tests/bind_test.lua` fails if this was forgotten.
+- **After changing a header, claim, library or anything in `lua/bind/`, run `tools/claims/keep.lua`.**
 - Load all libraries at startup. After the first call into C, `bind.load` refuses to read files (see "Security").
 
 ## Writing claims
@@ -247,7 +250,6 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
 
 ## Tests
 
-- `tests/bind_test.lua` has the quick tests, `tests/bind/all` the long ones; they need clang.
 - `guarded.lua` runs calls with memory placed against guard pages, so a false claim crashes the test. It can only show that a claim is false.
 - `random.lua` generates C libraries together with true claims, and random programs that use them under AddressSanitizer. Every report is an error in a rule.
 - `mistakes.lua` plants 119 errors in `lua/bind/`, each of which a test must notice. If you change a line it refers to, update it.
