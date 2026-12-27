@@ -101,9 +101,9 @@ return function(tools)
 								item.is, item.leads_to = "link", ("../"):rep(#above) .. link
 							elseif type(size) == "number" and size >= 0 and size == math.floor(size) then
 								item.is, item.size_bytes, item.is_program = "file", size, fields.executable == true
-								if fields.unpacked == true then entry.problem = "it lies beside the archive, in the folder with .unpacked behind its name"
-								elseif not offset or offset < 0 or offset ~= math.floor(offset) then entry.problem = "the archive doesn't say where it is"
-								elseif file.size_bytes and directory.content_at + offset + size > file.size_bytes then entry.problem = "a part of it is missing" end
+								if fields.unpacked == true then entry.problem = "it's stored outside the archive, in the .unpacked folder"
+								elseif not offset or offset < 0 or offset ~= math.floor(offset) then entry.problem = "the archive has no offset for it"
+								elseif file.size_bytes and directory.content_at + offset + size > file.size_bytes then entry.problem = "it's truncated" end
 								directory.has_hashes = directory.has_hashes or fields.integrity ~= nil
 							end
 							known[item], items[#items + 1] = entry, item
@@ -230,7 +230,7 @@ return function(tools)
 			next_({ before = segments, piece = function(piece) return piece end, after = function() return {} end, size_bytes = nil })
 		end
 		if not new then return finish() end
-		if not json.is_utf8(new.path) then return fail(results.failed("names in an asar archive have to be valid UTF-8")) end
+		if not json.is_utf8(new.path) then return fail(results.failed("names in an asar archive must be valid UTF-8")) end
 		if new.is == "folder" then
 			put(split(new.path), { files = { is = "object", fields = {} } })
 			return finish()

@@ -104,8 +104,8 @@ function M.new(o)
 				o.wake(function() go_on(i + 1) end, o.now_ms())
 			end
 			--: is_function(came, { Optional(String), String }, {})
-			o.wake(function() came(nil, "the program didn't provide it in time") end, o.now_ms() + PATIENCE_MS)
-			source.read(type_, function(bytes) came(bytes, "the program didn't provide it") end)
+			o.wake(function() came(nil, "the app didn't provide it in time") end, o.now_ms() + PATIENCE_MS)
+			source.read(type_, function(bytes) came(bytes, "the app didn't provide it") end)
 		end
 		--: is_function(go_on, { Number }, {})
 		go_on(1)

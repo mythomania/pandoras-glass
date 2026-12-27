@@ -17,7 +17,7 @@ local M = {}
 -- What waits below before no more is taken (bytes).
 local MOST_WAITING = 262144
 local ROOM = 16384
-local CUT = "the connection ended without a word"
+local CUT = "the connection was closed"
 
 local Inside = {}
 Inside.__index = Inside
@@ -127,7 +127,7 @@ function M.upgrade(tools, trust, stream, host, done)
 	local session = library.tls_open(trust.certificates, host)
 	if not session then
 		stream:close()
-		tools.wake(function() done(nil, "'" .. host .. "' is no name") end, tools.now_ms())
+		tools.wake(function() done(nil, "'" .. host .. "' isn't a host name") end, tools.now_ms())
 		return function() end
 	end
 	local self = setmetatable({ tools = tools, library = library, memory = trust.memory, session = session, room = trust.memory.Bytes(ROOM), link = nil, on_ready = nil,
@@ -144,7 +144,7 @@ function M.upgrade(tools, trust, stream, host, done)
 		local over = self.over
 		if not result or over then
 			is_done = true
-			local reason = not result and host .. " doesn't prove to be itself, or can't talk with us: " .. why(self) or over == "closed" and CUT or over
+			local reason = not result and host .. ": TLS handshake or certificate check failed: " .. why(self) or over == "closed" and CUT or over
 			self:close()
 			done(nil, reason)
 		end

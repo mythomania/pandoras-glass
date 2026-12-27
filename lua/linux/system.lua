@@ -228,7 +228,7 @@ return function(opts)
 	--: is_function(base, { Which }, { String })
 	local function own_path(which)
 		--: is(which, Which)
-		if not own_name then return nil, "this program has no directories of its own" end
+		if not own_name then return nil, "this app has no directories of its own" end
 		return path.join(base(which), own_name)
 	end
 	--: is_function(own_path, { Which }, { Optional(String), Optional(String) })
@@ -479,7 +479,7 @@ return function(opts)
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
-		or function() return nil, "this program was started without what stores need" end
+		or function() return nil, "this app was started without SQLite" end
 	local capacity = capacities({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms })
 	local index = indexes({ keeping = opts.index_keeping, start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
 
