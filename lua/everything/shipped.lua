@@ -210,6 +210,7 @@ M.people = {
 	look_for_all = { label = "Apply this appearance to all windows", is_here = true },
 	look_usual = { label = "Reset appearance of this window", is_here = true },
 	edit_look = { label = "Settings…", is_here = true },
+	licenses = { label = "Licenses" },
 	open_with = { label = "Add Everything to “Open with” menus", is_here = true },
 	not_open_with = { label = "Remove Everything from “Open with” menus", is_here = true },
 	play_pause = { label = "Play", words = "pause stop resume continue", is_here = true },
@@ -312,6 +313,7 @@ local WORDS = {
 	look_for_type = "let all of this kind look like one",
 	look_for_all = "let everything look like one",
 	look_usual = "let look like the others",
+	licenses = "about legal copyright open source third-party notices",
 	edit_look = "appearance preferences options configuration colors theme opacity transparency keys shortcuts settings.toml",
 	open_with = "open with register default program file types explorer",
 	not_open_with = "open with unregister default program file types explorer",
@@ -514,7 +516,7 @@ M.groups = {
 	{ label = "Playback", ids = "play_pause to_start back forward back_short forward_short back_long forward_long previous_picture next_picture mute louder quieter speed usual_speed faster slower sound_track next_sound_track subtitles next_subtitles" },
 	{ label = "View", ids = "go_to_page as_formatted as_text as_structure as_table as_graph show_font list_as_table find_entry find_in_files show_changes show_changes_since_commit hide_changes larger smaller reset_zoom next_mode mode_fit mode_cover mode_stretch mode_center mode_tile mode_mirrored_tile mode_nine_patch mode_tiled_nine_patch nine_patch_edges reset_view camera turn_left turn_right turn_up turn_down model_light_stronger model_light_weaker model_around_stronger model_around_weaker model_light_left model_light_right model_light_higher model_light_lower model_wider model_narrower model_file_camera model_smoother model_rougher layout layout_tiles layout_list layout_for_all show_size show_date show_type filter filter_rows filter_none filter_always sort sort_by_name sort_by_date sort_by_size sort_by_type sort_ascending sort_descending names_natural names_plain folders_mixed folders_first sort_for_all sort_up sort_down sort_none next_table previous_table show_tables show_unset hide_unset show_line_numbers hide_line_numbers show_wrap hide_wrap show_changed_lines hide_changed_lines show_indent_guides hide_indent_guides show_whitespace hide_whitespace show_same_word hide_same_word show_position hide_position show_position_always hide_position_always go_to_symbol magnifier fisheye glass gravity" },
 	{ label = "Appearance", ids = "more_clear less_clear all_clear marking_opacity hide_buttons show_buttons look_dark look_light look_desktop behind_nothing behind_color behind_checkerboard behind_picture look_for_type look_for_all look_usual edit_look" },
-	{ label = "Program", ids = "find clipboard_history pick_color switch_window switch_same index_folder indexed_folders open_with not_open_with close restart quit" },
+	{ label = "Program", ids = "find clipboard_history pick_color switch_window switch_same index_folder indexed_folders open_with not_open_with licenses close restart quit" },
 }
 --: is(M.groups, List({ label = String, ids = String }))
 

@@ -74,8 +74,8 @@ Possible later: a separate process for loading, which can reach the network and 
 
 ## Built
 
-- The rules, with the scopes "file", "folder", "host" and "everything" (everything.web_access, everything.web_rules), for pictures in Markdown files and for schemas. Blocking works by the settings file; there's no button for it.
-- Loading (everything.remote_pictures), at most 20 MB and 30 seconds each, six at a time.
+- The rules, with the scopes "file", "folder", "host" and "everything" (everything.web_access, everything.web_rules), for pictures in documents and for schemas. Blocking works by the settings file; there's no button for it.
+- Loading (everything.remote_pictures), at most 20 MB and 30 seconds each, six at a time. A server that sends nothing for 20 seconds counts as not answering.
 - "Always in this file" and "Always in this folder" are taken back with the action "Stop loading pictures from the web", in windows. Pages don't have that action yet.
 - A page offers "Load once" and "Always in this file". The other two choices change the computer's settings, so they're only there.
 
