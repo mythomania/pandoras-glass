@@ -4,10 +4,12 @@
 --   only_one(name, asked) -> an end, to be called when the program is over, if this is the first of that name; asked(): somebody has started
 --     it again. nil and why if there is one already, which is told
 -- The name is one of the abstract namespace (unix.7), which goes with the process however that ends, so nothing is left of one that was
--- killed. Every program of this machine can take a name or reach it, so nothing but that somebody was there is learned from it.
+-- killed. linux.one_name makes it fit, however long it is. Every program of this machine can take a name or reach it, so nothing but that
+-- somebody was there is learned from it.
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local sockets = require("linux.sockets")
+local one_name = require("linux.one_name")
 
 -- How many can wait to be taken, and are taken at once.
 local WAITING = 8
@@ -20,7 +22,7 @@ return function(c, memory, socket, log)
 	return function(name, asked)
 		--: is(name, String)
 		--: is(asked, Function({}, {}))
-		name = ("%s %d"):format(name, c.getuid())
+		name = one_name(name, c.getuid())
 		local fd, reason = c.socket(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
 		if not fd then return nil, "cannot see whether it runs already: " .. (reason and c.strerror(reason) or "") end
 		-- As in linux.sockets' connect.
