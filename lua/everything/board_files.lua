@@ -4,7 +4,7 @@
 --     file(path) -> boards.painting's There, the same one until something about it is new. Looks for the file when it's asked for the first time
 --     look() -> whether something about one of them is new. Asks for the previews of those that were found. While something is drawn or described, so that whoever does it is told of new ones
 --     open(path): opens the file in a window of its own. close()
---     path_on(path, told): told(the path of JSON Canvas for the file with this path on the disk, or nil if it isn't in the vault or nobody knows where the board is)
+--     path_on(path, told): told(the path of JSON Canvas for the file with this path on the disk, or nil if it isn't in the vault or nobody knows where the board is; and whether there is a vault: without one, paths begin at the board's folder)
 local links = require("everything.links")
 local painting = require("boards.painting")
 local percent = require("web.percent")
@@ -21,7 +21,7 @@ M.VAULT = ".obsidian"
 local HIGHEST = 32
 
 --: One = { there = painting.There, thing = Optional(thing.Thing) }
---: BoardFiles = { file = Function({ String }, { painting.There }), look = Function({}, { Boolean }), open = Function({ String }, {}), close = Function({}, {}), path_on = Function({ String, Function({ Optional(String) }, {}) }, {}) }
+--: BoardFiles = { file = Function({ String }, { painting.There }), look = Function({}, { Boolean }), open = Function({ String }, {}), close = Function({}, {}), path_on = Function({ String, Function({ Optional(String), Boolean }, {}) }, {}) }
 
 -- The names on the way to it. None can lead out of the vault.
 local function names_of(path)
@@ -40,21 +40,22 @@ function M.new(around, above, told)
 	local reach, all, is_closed = around.reach, {}, false --: is(all, Map(String, One))
 	-- root: the vault. up: how many folders it's above that of the board. waiting: who wants to know it.
 	local root, up, waiting = nil, 0, {} --: is(root, Optional(String)); is(waiting, List(Function({ String }, {}))); is(up, Number)
-	local function found_root(at, count)
-		--: is(at, String); is(count, Number)
-		root, up = at, count
+	local is_vault = false
+	local function found_root(at, count, has_vault)
+		--: is(at, String); is(count, Number); is(has_vault, Boolean)
+		root, up, is_vault = at, count, has_vault
 		for _, one in ipairs(waiting) do one(at) end
 		waiting = {}
 	end
-	--: is_function(found_root, { String, Number }, {})
+	--: is_function(found_root, { String, Number, Boolean }, {})
 	local function look_above(folder, count, first)
 		--: is(folder, String); is(count, Number); is(first, String)
 		reach.find(thing.in_folder(reach, folder, M.VAULT), function(there)
 			--: is(there, results.Result(reaching.Found))
 			if is_closed then return end
-			if there.is == "done" then return found_root(folder, count) end
+			if there.is == "done" then return found_root(folder, count, true) end
 			local outer = above(folder)
-			if not outer or count >= HIGHEST then return found_root(first, 0) end
+			if not outer or count >= HIGHEST then return found_root(first, 0, false) end
 			look_above(outer, count + 1, first)
 		end)
 	end
@@ -140,12 +141,12 @@ function M.new(around, above, told)
 		end)
 	end, path_on = function(path, told)
 		local files = around.files
-		if not files or not above(around.at()) then return told(nil) end
+		if not files or not above(around.at()) then return told(nil, false) end
 		with_root(function()
 			local vault = files.path:match("^(.*)/[^/]*$") or ""
 			for _ = 1, up do vault = vault:match("^(.*)/[^/]*$") or "" end
 			local inside = texts.after(path, vault .. "/")
-			told(inside ~= "" and inside or nil)
+			told(inside ~= "" and inside or nil, is_vault)
 		end)
 	end, close = function() is_closed, waiting = true, {} end }
 end

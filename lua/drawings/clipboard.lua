@@ -5,7 +5,7 @@
 --     lift, remove, paste, text_item: of drawings.tools and its hands. measure(text, size of the letters) -> width, height
 --     copy, copied, say: of everything.way's Around
 --     take: reads what another program gave; nil: only its text counts. take(given, embeds, told): told(what came, why something didn't). embeds: files that are pictures come as pictures
---     path_on(path, told): told(the address under which this board has the file with this path, or nil if it can't have it); nil: none can
+--     path_on(path, told): told(the address under which this board has the file with this path, or nil if it can't have it; and whether its addresses begin at a vault, instead of at its folder); nil: none can
 --   Came: one of text; link: the address of a page of the web; picture: a data: URL, wide and high pixels; path: a file on this computer. name: of a file. With none of them: something that no board can have
 --   Clipboard: copy() and cut() -> whether something was selected. paste()
 --   clipboards.is_picture(name) -> the type of a picture that a board can have embedded, by its name; or nil
@@ -34,7 +34,7 @@ local M = {}
 --:   copied = Function({ selections.Hear }, {}),
 --:   say = Function({ String }, {}),
 --:   take = Optional(Take),
---:   path_on = Optional(Function({ String, Function({ Optional(String) }, {}) }, {})),
+--:   path_on = Optional(Function({ String, Function({ Optional(String), Boolean }, {}) }, {})),
 --: }
 --: Clipboard = { copy = Function({}, { Boolean }), cut = Function({}, { Boolean }), paste = Function({}, {}) }
 
@@ -124,10 +124,10 @@ function M.new(o)
 				local by = seen and seen.w > 0 and seen.h > 0 and math.min(1, MOST * seen.w / w, MOST * seen.h / h) or 1
 				add({ is = "picture", address = picture, crop = nil, is_mirrored_across = false, is_mirrored_down = false }, w * by, h * by, nil)
 			elseif path and can("file") and path_on then
-				return path_on(path, function(address)
+				return path_on(path, function(address, is_vault)
 					if address then add({ is = "file", address = address, part = nil }, LINK_WIDE, LINK_WIDE, nil) else
 						left_out = left_out + 1
-						why = why or "Can't paste “" .. one.name .. "”: outside the vault."
+						why = why or "Can't paste “" .. one.name .. "”: outside the " .. (is_vault and "vault" or "board's folder") .. "."
 					end
 					go(i + 1)
 				end)

@@ -23,7 +23,7 @@ local transfer = require("in_page.transfer")
 --: Embedded = { image = Optional(paints.Image), why = String }
 
 -- Bytes: as everything.opening_boards has it.
-local MOST_EMBEDDED = 16 * 1024 * 1024
+local MOST_EMBEDDED = 16 * 1000 * 1000
 
 return function(o)
 	--: is(o, Options)
@@ -108,7 +108,7 @@ return function(o)
 			end
 			--: is_function(skip, { Optional(String) }, {})
 			if not file or not kind then return skip(nil) end
-			if file.size > MOST_EMBEDDED then return skip(("Can't paste “%s”: larger than %d MB."):format(name, MOST_EMBEDDED / 1024 / 1024)) end
+			if file.size > MOST_EMBEDDED then return skip(("Can't paste “%s”: larger than %d MB."):format(name, MOST_EMBEDDED / 1000000)) end
 			local reader = o.browser.FileReader.new()
 			reader.listen.error(function() skip("Can't paste “" .. name .. "”: the browser can't read it.") end)
 			reader.listen.load(function()

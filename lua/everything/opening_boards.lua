@@ -35,7 +35,7 @@ local MOST = 2048
 -- Around the board in a preview, as a part of its side.
 local BESIDE = 0.03
 -- Bytes: a larger picture isn't embedded in a board, where it's a third larger and is kept with every step.
-local MOST_EMBEDDED = 16 * 1024 * 1024
+local MOST_EMBEDDED = 16 * 1000 * 1000
 -- As everything.program waits for a program that offers something and then doesn't give it.
 local ANSWER_MS = 1000
 
@@ -172,7 +172,7 @@ function M.new(o)
 				end
 				if not bytes or not kind or not kind:find("^image/") then return add(one.text, one.link, nil, 0, 0) end
 				if #bytes > MOST_EMBEDDED then
-					why = why or ("Can't paste “%s”: larger than %d MB."):format(name ~= "" and name or "image", MOST_EMBEDDED / 1024 / 1024)
+					why = why or ("Can't paste “%s”: larger than %d MB."):format(name ~= "" and name or "image", MOST_EMBEDDED / 1000000)
 					return add(nil, nil, nil, 0, 0)
 				end
 				local content, mime = bytes, kind:match("^[^;]+") or kind
