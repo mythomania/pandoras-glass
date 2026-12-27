@@ -108,6 +108,7 @@ local M = {}
 -- is_place(): it's shown as a place now (way.View): a folder, or a file as what is in it
 -- steps: the place that the thing was opened from, for going to its neighbors there (everything.stepping); nil: it offers none. hand(steps): it's another one from now on
 -- show_as(id): shows it in the view that this action of the slot group "view" leads to, if it has that one
+--: PlaceAction = { id = String, run = Function({}, {}) }
 --: Own = {
 --:   visits = Optional(visits.Visits),
 --:   steps = Optional(neighbors.Stepping),
@@ -320,6 +321,7 @@ local M = {}
 --:   find = Function({ Optional(Own) }, {}),
 --:   go_to_symbol = Optional(Function({ Own }, { Optional(Function({}, {})) })),
 --:   go_to_location = Optional(Function({ Own }, { Optional(Function({}, {})) })),
+--:   place_actions = Optional(Function({ Own }, { List(PlaceAction) })),
 --:   switch = Optional(Function({ Own, Boolean }, { Optional(Function({}, {})) })),
 --:   pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}),
 --:   choose = Function({ Own, finders.Listed }, {}),
@@ -1495,6 +1497,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if to_symbol then add("go_to_symbol", now(to_symbol)) end
 		local to_location = own and program.go_to_location and program.go_to_location(own)
 		if to_location then add("go_to_location", now(to_location)) end
+		for _, one in ipairs(own and program.place_actions and program.place_actions(own) or {}) do add(one.id, now(one.run)) end
 		local switch, from = program.switch, own
 		if switch and from then
 			local to_any, to_same = switch(from, false), switch(from, true)

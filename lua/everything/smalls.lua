@@ -5,6 +5,7 @@
 --     small(thing) -> its preview, or nil if it isn't ready or there is none. Whoever calls it while drawing is notified when it's ready
 --     small_at(at): the same for the thing with that address
 --     again(things): makes new previews, and shows the old ones until then. For links, it looks at what they lead to again
+--     again_where(is_meant): the same for every thing that a preview was asked for and whose address is meant, such as those of a server that is back
 --     forget(paths): these files were permanently deleted, so what is kept of them is, too
 --     side(): the maximum size of a picture, in device pixels. most_bytes: only the beginning of larger files is read
 --     target_of(at): as in everything.program: a link looks like what it leads to
@@ -27,7 +28,7 @@ local way = require("everything.way")
 --:     looked = Function({ thing.Thing }, { String }), follow_look = Function({ Function({}, {}) }, { Function({}, {}) }) }
 -- looked(one): the settings that its preview depends on, as a text; "" for none. follow_look(hear): hear() when settings changed.
 --: One = { at = String, small = Optional(way.Small), number = Number, ask = Optional(Function({}, {})) }
---: Smalls = { forget = Function({ List(String) }, {}), of_bytes = Function({ String, String, String, Function({ Optional(way.Small) }, {}) }, {}), small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
+--: Smalls = { forget = Function({ List(String) }, {}), of_bytes = Function({ String, String, String, Function({ Optional(way.Small) }, {}) }, {}), small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}), again_where = Function({ Function({ String }, { Boolean }) }, {}) }
 
 local KEPT, AT_ONCE = 600, 4
 -- The maximum number of names in the preview of a folder.
@@ -256,6 +257,11 @@ return function(o)
 			local there = known[key_of(one) or ""]
 			local ask = there and there.ask
 			if ask then ask() end
+		end
+	end, again_where = function(is_meant)
+		for _, one in pairs(known) do
+			local ask = one.ask
+			if ask and is_meant(one.at) then ask() end
 		end
 	end } --: is(smalls, Smalls)
 	return smalls

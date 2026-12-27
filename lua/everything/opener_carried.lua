@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local folder_carried = require("folders.folder_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "e834bb78"
+local VERSION = "f1af6968"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Opener_of = weak.create() --: is(Opener_of, weak.Weak(carried.Entry, opener.Opener))
@@ -52,6 +52,25 @@ function M.Inside(side)
 end
 --: is_function(M.Inside, { carried.Side }, { carried.Carried(opener.Inside) })
 
+function M.Place(_)
+	local function write(value, way)
+		--: is(value, opener.Place)
+		--: is(way, String)
+		return "{" .. carried.join({ carried.field("address", carried.text.write(value.address, way .. "/address")) }) .. "}"
+	end
+	--: is_function(write, { opener.Place, String }, { String })
+	local function read(value)
+		--: is(value, Optional(json.Json))
+		local f = values.fields(value)
+		return { address = carried.text.read(f.address) }
+	end
+	--: is_function(read, { Optional(json.Json) }, { opener.Place })
+	local function key() return nil end
+	--: is_function(key, { opener.Place }, { Optional(String) })
+	return { write = write, read = read, key = key, version = VERSION }
+end
+--: is_function(M.Place, { carried.Side }, { carried.Carried(opener.Place) })
+
 function M.Opener(side)
 	--: is(side, carried.Side)
 	local function write(value, way)
@@ -70,6 +89,11 @@ function M.Opener(side)
 			local own_given = M.Inside(side).read(given)
 			return carried.give(function(told) return own_open_inside(own_given, told) end, folder_carried.Folder(side), own_way, hear)
 		end }
+		local own_open_place = value.open_place
+		calls["open_place"] = { does = "reads", call = function(given, own_way, hear)
+			local own_given = M.Place(side).read(given)
+			return carried.give(function(told) return own_open_place(own_given, told) end, folder_carried.Folder(side), own_way, hear)
+		end }
 		local entry = side.add(way, "everything.opener.Opener", carried.join({  }), calls)
 		Opener_of.set(entry, value)
 		return entry.text
@@ -86,6 +110,7 @@ function M.Opener(side)
 		local own = {
 			open_folder = function(given, told) return carried.ask(side, at, "open_folder", "reads", M.Where(side).write(given, ""), folder_carried.Folder(side), told) end,
 			open_inside = function(given, told) return carried.ask(side, at, "open_inside", "reads", M.Inside(side).write(given, ""), folder_carried.Folder(side), told) end,
+			open_place = function(given, told) return carried.ask(side, at, "open_place", "reads", M.Place(side).write(given, ""), folder_carried.Folder(side), told) end,
 		} --: is(own, opener.Opener)
 		Opener_at.set(own, at)
 		return own
