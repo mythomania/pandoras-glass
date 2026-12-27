@@ -15,7 +15,7 @@
 --       done(): it has been moved. told(workspace): it's on this workspace, which isn't visible. put() never changes which workspaces are visible
 --     own.reshape(within, cannot): as in window.window. Without animation until rest(), because it follows the mouse wheel
 --     own.go_to(): switches to the window's workspace and focuses the window
---   hyprland.stands: window.stands' Stands
+--   hyprland.stands: window.stands' Stands. Its set_hidden moves the windows to a special workspace of their own and back to the workspaces they were on, by commands
 --
 -- It only reads windows, monitors and workspaces, and only changes windows of this program, never Hyprland's settings. If Hyprland doesn't understand a command, that is logged once and has no other effect.
 --
@@ -27,7 +27,8 @@ local stands = require("window.stands")
 local values = require("web.values")
 local windows = require("window.window")
 
-local M = { NAME = "hyprland" }
+-- HIDING: the special workspace that set_hidden puts this program's windows on. Hyprland shows a special workspace only when asked to, and nothing here asks.
+local M = { NAME = "hyprland", HIDING = "special:everything" }
 
 local abs, floor, max = math.abs, math.floor, math.max
 
@@ -37,6 +38,7 @@ local abs, floor, max = math.abs, math.floor, math.max
 --: local Json = json.Json
 --: Ask = Function({ String, Function({ Optional(String) }, {}) }, {})
 --: Options = { ask = Ask, pid = Number, log = Function({ String }, {}) }
+--: Away = { address = String, workspace = String, screen = Optional(String), is_seen = Boolean, recency = Number }
 --: Found = { address = String, x = Number, y = Number, w = Number, h = Number, floats = Boolean }
 --: extends(Found, placed.Box)
 --: Carry = { step = Function({}, {}), stop = Function({}, {}) }
@@ -469,6 +471,8 @@ function M.new(o)
 			local on = found and now.by_id[values.number(f.monitor)]
 			-- While it's fullscreen, this isn't its normal position. The field was a boolean before 0.42.
 			if not found or not on or f.fullscreen ~= 0 and f.fullscreen ~= false then return nil end
+			-- Put away by set_hidden: where it is now isn't its place.
+			if values.text(values.fields(f.workspace).name) == M.HIDING then return nil end
 			return placed.of(found, now.screens, on, { desktop = M.NAME, workspace = named(values.fields(f.workspace)), floats = found.floats, is_sticky = values.boolean(f.pinned) })
 		end))
 	end
@@ -610,7 +614,77 @@ function M.new(o)
 		return standing
 	end
 	--: is_function(standing_in, { Json, Json }, { stands.Standing })
-	local all_stands = { pointer = point, keeps_press = false, popups_above = false, animates_gaps = true, look = function(told)
+	-- The windows that set_hidden put away, the one used last at the end. workspace: where each was, as a command names it. screen: the monitor that workspace was on, since
+	-- Hyprland drops a workspace without windows and makes it anew on the active monitor.
+	local put_away = nil --: is(put_away, Optional(List(Away)))
+	local function set_hidden(so, done)
+		--: is(so, Boolean); is(done, Function({ Boolean }, {}))
+		local away = put_away
+		if not so then
+			if not away then return done(true) end
+			local new, old, is_placed = {}, {}, {} --: is(new, List(String)); is(old, List(String)); is(is_placed, Set(String))
+			for _, one in ipairs(away) do
+				new[#new + 1] = ("/dispatch hl.dsp.window.move({ workspace = %q, follow = false, window = \"address:%s\" })"):format(one.workspace, one.address)
+				old[#old + 1] = ("/dispatch movetoworkspacesilent %s,address:%s"):format(one.workspace, one.address)
+				local screen = one.screen
+				if screen and not is_placed[one.workspace] and not one.workspace:find("^special") then
+					is_placed[one.workspace] = true
+					new[#new + 1] = ("/dispatch hl.dsp.workspace.move({ workspace = %q, monitor = %q })"):format(one.workspace, screen)
+					old[#old + 1] = ("/dispatch moveworkspacetomonitor %s %s"):format(one.workspace, screen)
+				end
+			end
+			local last = away[#away]
+			return say("showing windows", { "[[BATCH]]" .. table.concat(new, ";"), "[[BATCH]]" .. table.concat(old, ";") }, function(ok)
+				if not ok then return done(false) end
+				put_away = nil
+				done(true)
+				-- The one that was used last has the keyboard again, unless Hyprland would switch workspaces for that. Focusing moves the pointer to the window's center, so it's moved back.
+				if not last or not last.is_seen then return end
+				point(function(x, y)
+					if not x then return end
+					say("giving a window the keyboard", { ("[[BATCH]]/dispatch hl.dsp.focus({ window = \"address:%s\" });/dispatch hl.dsp.cursor.move({ x = %d, y = %d })"):format(last.address, rounded(x), rounded(y)),
+						("[[BATCH]]/dispatch focuswindow address:%s;/dispatch movecursor %d %d"):format(last.address, rounded(x), rounded(y)) }, nothing)
+				end)
+			end)
+		end
+		if away then return done(true) end
+		layout(function(there)
+			if not there then return done(false) end
+			read("clients", function(clients)
+				--: is(clients, Optional(Json))
+				local list = clients ~= nil and attempt(function()
+					local out = {} --: is(out, List(Away))
+					for _, each in ipairs(values.items(clients)) do
+						local f = values.fields(each)
+						local on = values.fields(f.workspace)
+						local workspace = named(on)
+						if f.pid == o.pid and f.mapped == true and workspace and values.text(on.name) ~= M.HIDING then
+							out[#out + 1] = { address = values.text(f.address), workspace = workspace, screen = there.on[workspace], is_seen = there.seen[workspace] == true, recency = values.number(f.focusHistoryID) }
+						end
+					end
+					table.sort(out, function(a, b) return a.recency > b.recency end)
+					return out
+				end) or nil
+				if not list then return done(false) end
+				if #list == 0 then
+					put_away = list
+					return done(true)
+				end
+				local new, old = {}, {} --: is(new, List(String)); is(old, List(String))
+				for _, one in ipairs(list) do
+					new[#new + 1] = ("/dispatch hl.dsp.window.move({ workspace = %q, follow = false, window = \"address:%s\" })"):format(M.HIDING, one.address)
+					old[#old + 1] = ("/dispatch movetoworkspacesilent %s,address:%s"):format(M.HIDING, one.address)
+				end
+				say("hiding windows", { "[[BATCH]]" .. table.concat(new, ";"), "[[BATCH]]" .. table.concat(old, ";") }, function(ok)
+					if ok then put_away = list end
+					done(ok)
+				end)
+			end)
+		end)
+	end
+	--: is_function(set_hidden, { Boolean, Function({ Boolean }, {}) }, {})
+
+	local all_stands = { set_hidden = set_hidden, pointer = point, keeps_press = false, popups_above = false, animates_gaps = true, look = function(told)
 		-- In one batch, so that both are from the same moment. Strings are escaped, so the answers contain no empty lines.
 		o.ask("[[BATCH]]j/clients;j/monitors", function(answer)
 			--: is(answer, Optional(String))

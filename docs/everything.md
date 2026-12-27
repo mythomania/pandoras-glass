@@ -284,6 +284,30 @@ The user went through docs/questions.md. Their words, by entry:
 - A compositor that stacks a window's popups above other windows (sway), and replacing popups by another kind of surface: "can be
   popups on compositors that arent wrong right"
 - Agents deleting their own scratch files, under "anything we for sure no longer need, you're free to delete": "yes can confirm"
+- Which end of Discord a game's sound goes to: "true but i mean discord stream capture"
+- Dead controls while a folder was measured: the row above the window; the pointer "idk, probably tried both"; "visible but dead yes.
+  the other controls worked iirc"; later "hmm seems fine now". Measuring the home folder: "im only getting 60k/s on ~"
+- The dead controls again: "oh god the x/squares not working is back. maybe its when its opened in squares mode like e.g. 'reopen
+  last window'"
+- Painting a value: "should e.g. drag on a list of checkbox controls toggle them all to whatever value the first one was? too ad-hoc?"
+- The side preview with several items chosen: "'several items are selected' in side preview is weird"; "hmm what would a user
+  expect there"; to what other file managers do: "going by what users want?"; then: "i guess we *would* possibly want
+  summaries/aggregate statistics or whatever as well right?", "tangentially related, possibly quick actions for multi-select
+  (contextual actions)", "e.g. archive into any of various formats".
+- Where the side preview is: "also idk if side preview opening on the right (in the same window too) is not ad-hoc", "although tbf i
+  think things opening in separate windows vs same window should both be supported. not sure which side preview should be by
+  default, but global toggle for default (e.g. controls inside window and/or 'standard' controls, and sidebar inside window etc)",
+  "idk!!!"
+- A preview on a held key, and what shows on hover: "would be possibly neat if you could hold a key to open a hover preview possibly
+  inside the window but not sure if that makes sense (ok maybe 'inside the window' is copout and restrictive), or (sorta like
+  windows but less ass) hover contextual actions and stuff (info, open in x/y/z, i guess kinda like a marking menu + info and stuff)"
+- Several things in one window, to my "the missing sibling: a split": "*layout? grid, rows, cols, canvas/freeform etc etc? timeline?
+  idk what timeline is tbf"
+- Next and previous: "should left/right on an image preview go to next/prev item? is it ad hoc for it to bring its directory context?"
+- Layouts, after timeline: "possibly calendar too. idk of course not exhaustive"
+- Next and previous, to my "a window opened from a list remembers that list and where it was in it": "seems arbitrary and
+  potentially unnecessary for it to be mandatory"; to asking the thing's containing folder instead: "implying single containing
+  folder"
 
 ## Status, December 27, 2026
 

@@ -140,6 +140,7 @@ local M = {}
 -- of: the name of what it concerns.
 --: General = {
 --:   of = Optional(String),
+--:   label = Optional(String),
 --:   id = String,
 --:   run = Function({}, {}),
 --:   first = Optional(Function({ Function({}, {}) }, {})),
@@ -238,6 +239,7 @@ local M = {}
 --:   say = Function({ String }, {}),
 --:   asked = Function({ List(String), Optional(String) }, {}),
 --:   show_shelf = Function({ Optional(String) }, {}),
+--:   toggle_windows = Function({}, {}),
 --:   is_opening = Function({}, { Boolean }),
 --:   quit = Function({}, {}),
 --:   is_ending = Function({}, { Boolean }),
@@ -1162,8 +1164,28 @@ function M.new(o)
 		end
 		surface.open()
 	end
-	local function quit()
+	-- Whether "Hide all windows" put the windows away (window.stands' set_hidden): they're open as before, and the desktop doesn't show them.
+	local is_hidden = false
+	local quit
+	local function toggle_windows()
+		local desk = o.stands()
+		local set = desk and desk.set_hidden
+		if not set then return notice("Can't hide windows: not supported on this desktop.", nil) end
+		local now, shown = not is_hidden, finder
+		if now and shown then shown.close() end
+		set(now, function(ok) if ok then is_hidden = now else notice(now and "Can't hide windows." or "Can't show windows.", nil) end end)
+	end
+	quit = function()
 		if is_ending then return end
+		-- A start restores the windows where they are, so they come back first.
+		local desk = is_hidden and o.stands() or nil
+		local set = desk and desk.set_hidden
+		if set then
+			return set(false, function(_)
+				is_hidden = false
+				if quit then quit() end
+			end)
+		end
 		o.windows:tell_places()
 		done_in.settle()
 		o.settings.flush()
@@ -1401,6 +1423,7 @@ function M.new(o)
 		-- Asked for with a start, it opens after the windows of the last run, in front of them.
 		out[#out + 1] = { id = "shelf", run = function() show_shelf(nil) end, by = function(token) if is_starting then shows_shelf, shelf_token = true, token else show_shelf(token) end end }
 		add("clipboard_history", o.copies.show)
+		out[#out + 1] = { id = "hide_all_windows", run = toggle_windows, label = is_hidden and "Show all windows" or nil }
 		add("waiting", function() show_waiting() end)
 		if o.copy_color then add("pick_color", o.copy_color) end
 		for _, one in ipairs(o.lists or {}) do out[#out + 1] = one end
@@ -1596,7 +1619,7 @@ function M.new(o)
 					local general = {} --: is(general, List(palettes.Item))
 					for _, one in ipairs(general_actions()) do
 						local person = o.shipped.people[one.id]
-						if person then general[#general + 1] = { key = "do " .. one.id, is_destructive = person.is_destructive, is_last = person.is_last, label = person.label .. (one.of and " “" .. one.of .. "”" or ""), words = person.words, note = person.about or "", hint = bindings.shown(bound, one.id), run = one.run } end
+						if person then general[#general + 1] = { key = "do " .. one.id, is_destructive = person.is_destructive, is_last = person.is_last, label = (one.label or person.label) .. (one.of and " “" .. one.of .. "”" or ""), words = person.words, note = person.about or "", hint = bindings.shown(bound, one.id), run = one.run } end
 					end
 					all = general
 				end
@@ -2351,7 +2374,7 @@ function M.new(o)
 		by_token = token or by_token
 		for _, path in ipairs(paths) do to_open[#to_open + 1] = path end
 		if not is_starting then open_asked() end
-	end, show_shelf = function(token)
+	end, toggle_windows = toggle_windows, show_shelf = function(token)
 		if is_starting then shows_shelf, shelf_token = true, token else show_shelf(token) end
 	end, dropped = function(given, spot)
 		if is_starting then dropped[#dropped + 1] = { given = given, spot = spot } else take(given, nil, nil, nil, spot) end
