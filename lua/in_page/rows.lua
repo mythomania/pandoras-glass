@@ -194,15 +194,23 @@ local function empty(self, group, height)
 	style.whiteSpace = "pre"
 end
 
--- Groups that aren't near are as high as when they were, or as their lines would be.
+-- Groups that aren't near are as high as when they were, or as their lines would be: by the geometric mean of those that are near, as in ui.heights, since a single line can be a hundred times as high as the others.
 local function measure(self)
 	--: is(self, Rows)
-	local height, measured = 0, 0
+	local logs, height, measured = 0, 0, 0
 	for _, group in ipairs(self.groups) do
-		local lines = group.lines
-		if lines and #lines > 0 and group.is_near then height, measured = height + group.node.offsetHeight, measured + #lines end
+		if group.lines and group.is_near then
+			height = height + group.node.offsetHeight
+			local children = group.node.children
+			for i = 0, children.length - 1 do
+				local line = children.item(i)
+				local high = line and line.getBoundingClientRect().height or 0
+				if high > 0 then logs, measured = logs + math.log(high), measured + 1 end
+			end
+		end
 	end
-	if height > 0 then self.each = height / measured end
+	-- Tiles beside each other share their height, and all are equally high.
+	if measured > 0 then self.each = self.wide > 1 and height / measured or math.exp(logs / measured) end
 	local all, total = has_all(self), self.el.source.count()
 	for at, group in ipairs(self.groups) do
 		local count = max(0, min(self.size, total - (at - 1) * self.size))
@@ -268,7 +276,7 @@ function M.new(o)
 	local seen = function(_) end --: is(seen, Function({ List(browsers.IntersectionEntry) }, {}))
 	-- Two screens before and after.
 	local sight = browser.IntersectionObserver.new(function(entries) seen(entries) end, { rootMargin = "200% 0px", scrollMargin = "200% 0px" })
-	-- each: CSS pixels for each line, as measured last. Until then a guess, as groups without any height would all be in sight, and all be asked for.
+	-- each: CSS pixels for each line, as measured last (the geometric mean). Until then a guess, as groups without any height would all be in sight, and all be asked for.
 	-- later: the next of those that aren't near to be brought up to date; nil if all are. held: where to go, while it isn't known yet where that is, or its lines aren't here. stood: the line that it stood at last.
 	local self = setmetatable({ browser = browser, matcher = o.matcher, when_idle = o.when_idle, table = node, port = o.port, el = o.el, make = o.make, soon = o.soon, shown = o.shown, groups = groups, lines = lines, sight = sight, size = SIZE, wide = 1, each = 30, width = 0,
 		later = nil, marked = nil, held = nil, stood = nil, going = changes.reader(o.soon), watcher = nil, is_closed = false }, Rows)
