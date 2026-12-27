@@ -62,6 +62,7 @@ M.people = {
 	clipboard_on = { label = "Turn on clipboard history", words = "clipboard manager remember copies", is_here = true },
 	clipboard_off = { label = "Turn off clipboard history", words = "clipboard manager stop disable remember copies", is_here = true },
 	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", is_destructive = true, is_here = true },
+	maximize = { label = "Maximize or restore", words = "fullscreen full screen fill window size large", is_here = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
 	unpack = { label = "Extract here", words = "unpack unzip untar decompress archive zip tar" },
@@ -547,6 +548,7 @@ M.bindings = {
 	{ id = "put beside", scope = "thing", keys = { "ctrl+v" }, in_text = true },
 	{ id = "undo", scope = "thing", keys = { "ctrl+z" } },
 	{ id = "redo", scope = "thing", keys = { "ctrl+shift+z", "ctrl+y" } },
+	{ id = "maximize", scope = "thing", keys = { "alt+f10" }, in_text = true },
 	{ id = "close", scope = "thing", keys = { "ctrl+w" }, in_text = true },
 	{ id = "reload", scope = "thing", keys = { "f5", "ctrl+r" }, in_text = true },
 	{ id = "larger", scope = "thing", keys = { "ctrl++", "ctrl+=" }, pointer = { "ctrl+wheel:up" }, in_text = true },
@@ -873,6 +875,7 @@ M.groups = {
 		go_into
 		go_out
 		side_preview
+		maximize
 		layout_for_all
 		show_size
 		show_date

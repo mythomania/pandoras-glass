@@ -339,7 +339,7 @@ function Lasting:come_forward(token)
 	if not self.lost_at then self.inner:come_forward(token) end
 end
 function Lasting:maximize(whether)
-	--: is(whether, Boolean)
+	--: is(whether, Optional(Boolean))
 	self.inner:maximize(whether)
 end
 function Lasting:show_menu(x, y)
