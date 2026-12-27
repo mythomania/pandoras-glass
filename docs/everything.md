@@ -451,6 +451,11 @@ The user went through docs/questions.md. Their words, by entry:
   like they're not moveable now are they. they can be named which... well, i think a lot of the time it's a bad version of
   metadata as a string. perhaps seldom the name indicates something that's not associated with the pointed item itself"
 
+- On having the flag: "which is a subset of arbitrary metadata and often a poor stand-in for something richer". Asked whether
+  richer means a property whose value is another thing: "arbitrary metadata means arbitrary metadata... tbf ideally we'd want to
+  not just allow arbitrary untyped metadata, not least for perf. but anyone can theoretically arbitrarily make new kinds". And:
+  "also by the original 'bookmarks' whatever i probably meant to say browser bookmarks (for example)"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
