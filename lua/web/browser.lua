@@ -89,7 +89,7 @@
 --: WebGLUniformLocation = {}
 --: WebGL2RenderingContext = { ARRAY_BUFFER = Number, ELEMENT_ARRAY_BUFFER = Number, STATIC_DRAW = Number, BYTE = Number, UNSIGNED_BYTE = Number, SHORT = Number, UNSIGNED_SHORT = Number, UNSIGNED_INT = Number, FLOAT = Number,
 --:   TRIANGLES = Number, TRIANGLE_STRIP = Number, TRIANGLE_FAN = Number, DEPTH_TEST = Number, BLEND = Number, ONE = Number, ONE_MINUS_SRC_ALPHA = Number, LESS = Number, COLOR_BUFFER_BIT = Number, DEPTH_BUFFER_BIT = Number,
---:   VERTEX_SHADER = Number, FRAGMENT_SHADER = Number, COMPILE_STATUS = Number, LINK_STATUS = Number, TEXTURE_2D = Number, TEXTURE0 = Number, RGBA = Number, SRGB8_ALPHA8 = Number,
+--:   VERTEX_SHADER = Number, FRAGMENT_SHADER = Number, COMPILE_STATUS = Number, LINK_STATUS = Number, TEXTURE_2D = Number, TEXTURE0 = Number, RGBA = Number, RGBA8 = Number, SRGB8_ALPHA8 = Number,
 --:   TEXTURE_WRAP_S = Number, TEXTURE_WRAP_T = Number, TEXTURE_MIN_FILTER = Number, TEXTURE_MAG_FILTER = Number, REPEAT = Number, MIRRORED_REPEAT = Number, CLAMP_TO_EDGE = Number,
 --:   NEAREST = Number, LINEAR = Number, NEAREST_MIPMAP_NEAREST = Number, LINEAR_MIPMAP_NEAREST = Number, NEAREST_MIPMAP_LINEAR = Number, LINEAR_MIPMAP_LINEAR = Number, MAX_TEXTURE_SIZE = Number,
 --:   UNPACK_PREMULTIPLY_ALPHA_WEBGL = Number, UNPACK_COLORSPACE_CONVERSION_WEBGL = Number, NONE = Number,
@@ -101,7 +101,7 @@
 --:   getProgramParameter = Function({ WebGLProgram, Number }, { Boolean }), getProgramInfoLog = Function({ WebGLProgram }, { Optional(String) }), useProgram = Function({ Optional(WebGLProgram) }, {}),
 --:   getUniformLocation = Function({ WebGLProgram, String }, { Optional(WebGLUniformLocation) }), uniformMatrix4fv = Function({ Optional(WebGLUniformLocation), Boolean, List(Number) }, {}),
 --:   uniform1f = Function({ Optional(WebGLUniformLocation), Number }, {}), uniform1i = Function({ Optional(WebGLUniformLocation), Number }, {}),
---:   uniform3f = Function({ Optional(WebGLUniformLocation), Number, Number, Number }, {}), uniform4f = Function({ Optional(WebGLUniformLocation), Number, Number, Number, Number }, {}),
+--:   uniform2f = Function({ Optional(WebGLUniformLocation), Number, Number }, {}), uniform3f = Function({ Optional(WebGLUniformLocation), Number, Number, Number }, {}), uniform4f = Function({ Optional(WebGLUniformLocation), Number, Number, Number, Number }, {}),
 --:   enableVertexAttribArray = Function({ Number }, {}), disableVertexAttribArray = Function({ Number }, {}), vertexAttribPointer = Function({ Number, Number, Number, Boolean, Number, Number }, {}),
 --:   vertexAttrib4f = Function({ Number, Number, Number, Number, Number }, {}), drawElements = Function({ Number, Number, Number, Number }, {}), drawArrays = Function({ Number, Number, Number }, {}),
 --:   viewport = Function({ Number, Number, Number, Number }, {}), clearColor = Function({ Number, Number, Number, Number }, {}), clear = Function({ Number }, {}), enable = Function({ Number }, {}), disable = Function({ Number }, {}),

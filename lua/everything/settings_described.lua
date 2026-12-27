@@ -129,6 +129,8 @@ function M.type(ids, cards, commands)
 			field("max_draw_seconds_per_frame", { is = "number", is_whole = false, least = 1, most = 600 }, "How long one picture of a 3D model may take before it's given up. Usually 10."),
 			field("max_texture_size_pixels", { is = "number", is_whole = true, least = 1, most = 8192 }, "The longer side of a texture of a 3D model. A larger one is shown less sharp. Usually 2048."),
 			field("max_texture_memory_mebibytes", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most that all textures of a 3D model take. Above it the largest are shown less sharp. Usually 256."),
+			field("max_web_page_geometry_mebibytes", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most geometry of a 3D model that a web page loads by itself. Above it the page shows a picture of the model and offers to load it anyway. Usually 64."),
+			field("max_web_page_texture_memory_mebibytes", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most that all textures of a 3D model take in a web page. Above it the largest are shown less sharp. Usually 64."),
 		}), "Limits for 3D models."),
 		field("max_drag_preview_megabytes", { is = "number", is_whole = false, least = 0, most = 512 }, "Largest picture, in MB, that is previewed in a folder while it's dragged from another application. 0: never."),
 		field("edited_jpeg_quality", { is = "number", is_whole = true, least = 1, most = 100 }, "Quality of an edited JPEG picture that has to be encoded again as a whole, as when its left or top edge was cropped. 100: best, and largest. Not set: as the file was."),

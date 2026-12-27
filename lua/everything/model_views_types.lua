@@ -26,6 +26,13 @@ local own = {
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
+	["everything.model_views.Limits"] = { is = "record",
+		fields = {
+			{ name = "geometry_bytes", kind = { is = "number" } },
+			{ name = "texture_bytes", kind = { is = "number" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
 	["everything.model_views.Run"] = { is = "record",
 		fields = {
 			{ name = "at", kind = { is = "number" } },
@@ -105,6 +112,7 @@ local own = {
 	["everything.model_views.ModelViews"] = { is = "record",
 		fields = {},
 		functions = {
+			{ name = "limits", does = "reads", destroys = false, way = "called", takes = nil, gives = { is = "type", name = "everything.model_views.Limits" }, is_optional = false },
 			{ name = "small", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.model_views.ToPreview" }, gives = { is = "text", holds = "content" }, is_optional = false },
 			{ name = "describe", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "files.file.File" }, gives = { is = "type", name = "everything.model_views.Described" }, is_optional = false },
 			{ name = "geometry", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.model_views.Piece" }, gives = { is = "text", holds = "content" }, is_optional = false },
