@@ -219,6 +219,7 @@ The user went through docs/questions.md. Their words, by entry:
 - And as examples of such adapters: "e.g. categorizing bookmarks and/or browser history and viewing them in something that isn't big list. YouTube and Spotify history idk how impossible to fetch, possibly doable if we open the folders although iirc Spotify has an api and for YouTube we can handle pc using similar approach as web scrobbler".
 - More ideas, nothing ordered: "should we/could we support excalidraw/tldraw etc and in general our own infinite and/or finite canvas"; "maybe kanban too idk".
 - On a canvas format of the app's own: "sounds difficult to design so optional for now". On collaboration on canvases: "up to u, collaborative entire desktop would be funny" (taken: not now).
+- On several people at once, an idea: "we could consider supporting both e.g. wayland multi seat and x11 multi cursor, but also our own remote cursors".
 
 ## Status, December 27, 2026
 
