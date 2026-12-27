@@ -4,6 +4,7 @@
 --     stage: everything.one_playing's: a file that begins here ends what plays in another view, and a window that opens the file takes it over
 --     voices: what plays a file: FFmpeg and the sound server in a window (everything.sound_voices), the browser's <audio> in a page (in_page.playing_here)
 --       first_volume(): of a file that never played, from 0 to 1. after(): "stop", "next" or "repeat": what follows a file that came to its end
+--       display(): what moves with the sound in the bar (Display); show(kind): keeps another kind as the setting
 --       open(thing, wanted, hear, told): told(voice, "") stands at wanted.at, or told(nil, why). hear(): something about the voice may be different
 --     host: the list. thing(key): the item, or nil if it isn't there any more. order(): what is shown, in the shown order. redraw(key): its row shows something else.
 --       chosen(): the keys of the selection
@@ -12,7 +13,7 @@
 --     toolbars(), actions(), label(id): as way.View has them, for as long as something plays, is paused, or has ended without anything following it: the bar then
 --       has the file at its start until another one plays or the bar is closed
 --     close(): the view is gone
---   Voice: times in seconds. go(at, is_dragged): as film.player's. length(): 0 until it's known. problem(): why it can't go on, as a reason for people; nil: it can
+--   Voice: look(): the sound that is heard now (Look), or nil while there is none. times in seconds. go(at, is_dragged): as film.player's. length(): 0 until it's known. problem(): why it can't go on, as a reason for people; nil: it can
 --
 -- Where a file stands and how loud it is are kept as its own window keeps them (everything.ways.film's Kept), so the window goes on from there.
 local changes = require("things.changes")
@@ -20,6 +21,7 @@ local invoking = require("actions.invoking")
 local json = require("web.json")
 local kinds = require("files.kinds")
 local list_view = require("everything.list_view")
+local sound_bars = require("sound.bars")
 local one_playing = require("everything.one_playing")
 local thing = require("everything.thing")
 local toolbars = require("ui.toolbar")
@@ -29,6 +31,20 @@ local way = require("everything.way")
 local M = {}
 
 --: local Json = json.Json
+-- wave: the last samples, from -1 to 1. decibels: as sound.bars takes them. rate: samples a second.
+--: Look = {
+--:   wave = List(Number),
+--:   decibels = List(Number),
+--:   rate = Number,
+--: }
+-- kind: "spectrum", "oscilloscope" or "none". bars, scale, fall_ms, hold_ms: of a spectrum, as sound.bars takes them.
+--: Display = {
+--:   kind = String,
+--:   bars = Number,
+--:   scale = String,
+--:   fall_ms = Number,
+--:   hold_ms = Number,
+--: }
 --: Voice = {
 --:   play = Function({}, {}),
 --:   pause = Function({}, {}),
@@ -40,6 +56,7 @@ local M = {}
 --:   position = Function({}, { Number }),
 --:   length = Function({}, { Number }),
 --:   problem = Function({}, { Optional(String) }),
+--:   look = Function({}, { Optional(Look) }),
 --: }
 --: Wanted = {
 --:   at = Number,
@@ -49,6 +66,8 @@ local M = {}
 --: Voices = {
 --:   first_volume = Function({}, { Number }),
 --:   after = Function({}, { String }),
+--:   display = Function({}, { Display }),
+--:   show = Function({ String }, {}),
 --:   open = Function({ thing.Thing, Wanted, Function({}, {}), Function({ Optional(Voice), String }, {}) }, {}),
 --: }
 --: Host = {
@@ -88,6 +107,9 @@ local M = {}
 
 -- The position is kept this often while a file plays (ms), as everything.ways.film does.
 local KEEP = 30000
+-- What moves with the sound: how often it is made anew (ms: 30 times a second, as each time the window draws its bar again, which took 4 ms in a trial), how wide it is in the bar (logical pixels), and how many points an oscilloscope's line has.
+local FRAME, WIDE, POINTS = 33, 96, 96
+local KINDS = { "spectrum", "oscilloscope", "none" }
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -278,6 +300,63 @@ function M.new(around, voices, host, stage)
 		keep(now)
 	end
 
+	-- What moves with the sound. It is made anew only if the bar was drawn since the last time, so nothing is measured for a bar that nobody sees, and none while nothing sounds.
+	local falling, moving, is_seen, is_ticking, ticked_ms = sound_bars.falling(), {}, false, false, 0 --: is(moving, List(Number))
+	local tick = nil --: is(tick, Optional(Function({}, {})))
+	local function levels()
+		is_seen = true
+		local now = current
+		local again = tick
+		if not is_ticking and again and now and is_playing(now) then
+			is_ticking, ticked_ms = true, around.now_ms()
+			around.timers:after(FRAME, again)
+		end
+		return moving
+	end
+	--: is_function(levels, {}, { List(Number) })
+	tick = function()
+		is_ticking = false
+		local now, again = current, tick
+		if is_closed or not now or not is_seen or not again then return end
+		is_seen = false
+		local display, voice, time = voices.display(), now.voice, around.now_ms()
+		local look = voice and display.kind ~= "none" and voice.look() or nil
+		local out, moves = {}, false --: is(out, List(Number))
+		if display.kind == "spectrum" then
+			falling.take(look and sound_bars.of(look.decibels, look.rate, display.bars, display.scale) or {}, time - ticked_ms, display.fall_ms, display.hold_ms)
+			for _, level in ipairs(falling.levels()) do out[#out + 1] = level end
+			for _, peak in ipairs(falling.peaks()) do
+				out[#out + 1] = peak
+				moves = moves or peak > 0
+			end
+		elseif display.kind == "oscilloscope" and look then
+			-- From where the wave rises through zero, so that a tone stands still.
+			local wave, from = look.wave, 1
+			local half = floor(#wave / 2)
+			for i = 2, half do
+				if (wave[i - 1] or 0) < 0 and (wave[i] or 0) >= 0 then
+					from = i
+					break
+				end
+			end
+			local step = max(1, floor(half / POINTS))
+			for i = 1, POINTS do out[#out + 1] = wave[from + (i - 1) * step] or 0 end
+		end
+		ticked_ms, moving = time, out
+		noted:wrote("levels")
+		if look or moves then
+			is_ticking = true
+			around.timers:after(FRAME, again)
+		end
+	end
+	local function show_next()
+		local kind, after = voices.display().kind, "spectrum"
+		for i, one in ipairs(KINDS) do if one == kind then after = KINDS[i % #KINDS + 1] or after end end
+		voices.show(after)
+		noted:wrote("now")
+		around.say("Visualization: " .. after)
+	end
+
 	local function label(id)
 		--: is(id, String)
 		noted:read("now")
@@ -349,6 +428,7 @@ function M.new(around, voices, host, stage)
 	end, tip = function(value) return { text = percent(value), picture = nil } end, least = 330 } --: is(volume, toolbars.Slider)
 	local bar = { id = "player", label = "Player", is_idle_hidden = function() return false end, parts = function()
 		noted:read("now")
+		noted:read("levels")
 		local now = current
 		if not now then return {} end
 		local whole = clock(length(now))
@@ -357,6 +437,10 @@ function M.new(around, voices, host, stage)
 			{ is = "text", id = "time", text = clock(position(now)) .. " / " .. whole, widest = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") },
 			button("mute", (now.is_muted or now.volume == 0) and "no_sound" or "sound", now.is_muted and "Unmute" or around.label("mute"), nil), volume,
 			{ is = "text", id = "name", text = now.name, widest = now.name, least = 640 }, button("close_player", "close", around.label("close_player"), nil) } --: is(out, List(toolbars.Part))
+		local kind = voices.display().kind
+		if kind ~= "none" then
+			table.insert(out, #out - 1, { is = "levels", id = "next_visualization", label = around.label("next_visualization"), kind = kind, wide = WIDE, values = levels, least = 760 })
+		end
 		return out
 	end } --: is(bar, toolbars.Toolbar)
 	local function actions()
@@ -375,6 +459,7 @@ function M.new(around, voices, host, stage)
 		if not current then return out end
 		add("mute", mute)
 		add("close_player", stop)
+		add("next_visualization", show_next)
 		add("previous_audio", function() if step and not step(-1) then around.say("No previous audio file") end end)
 		add("next_audio", function() if step and not step(1) then around.say("No next audio file") end end)
 		return out

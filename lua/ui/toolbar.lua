@@ -10,6 +10,8 @@
 --     slider: from 0 to 1. wide: in logical pixels; nil: the remaining space. value(), text(): the current value, and as text. set(value, is_dragged): called while it's dragged, and at the end with false
 --       tip(value): what is at that place; nil: nothing is shown while pointing at it
 --     text: widest: one that is as wide as it can get, so that nothing moves when it changes
+--     levels: something that moves with the sound, `wide` logical pixels wide. kind: "spectrum": values() are bars from 0 to 1, from left to right, followed by as many marks of
+--       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `id`
 --   Tip: text, picture: optional
 --   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders
 local arranges = require("ui.arrange")
@@ -28,7 +30,16 @@ local max, min = math.max, math.min
 --: Button = { is = "button", id = String, sign = String, label = String, least = Optional(Number) }
 --: Slider = { is = "slider", id = String, label = String, wide = Optional(Number), value = Function({}, { Number }), text = Function({}, { String }), set = Function({ Number, Boolean }, {}), tip = Optional(Function({ Number }, { Tip })), left = Optional(Function({}, {})), least = Optional(Number) }
 --: Text = { is = "text", id = String, text = String, widest = String, least = Optional(Number) }
---: Part = OneOf(Button, Slider, Text)
+--: Levels = {
+--:   is = "levels",
+--:   id = String,
+--:   label = String,
+--:   kind = String,
+--:   wide = Number,
+--:   values = Function({}, { List(Number) }),
+--:   least = Optional(Number),
+--: }
+--: Part = OneOf(Button, Slider, Text, Levels)
 --: Toolbar = { id = String, label = String, is_idle_hidden = Function({}, { Boolean }), parts = Function({}, { List(Part) }) }
 --: Options = { person = elements.Person, colors = markings.Colors, wide = Number, run = Function({ String }, {}), over = Function({ Optional(Function({}, { Tip })) }, {}), wheel = Function({ String }, {}) }
 
@@ -69,6 +80,27 @@ local function groove(list, w, h, args, status)
 end
 --: is(groove, elements.Draw)
 M.groove = groove
+
+-- args: 1 for a spectrum and 0 for an oscilloscope, the color, that of the peaks, then the values.
+local function levels(list, w, h, args)
+	local color, count = args[2] or 0, #args - 3
+	if args[1] == 1 then
+		local bars = count / 2
+		local each = w / bars
+		for i = 1, bars do
+			local level, peak = args[3 + i] or 0, args[3 + bars + i] or 0
+			local x, high = (i - 1) * each, max(1, level * h)
+			list:fill(x, h - high, max(1, each - 1), high, color)
+			if peak > level then list:fill(x, h - max(1, peak * h), max(1, each - 1), 1, args[3] or 0) end
+		end
+	elseif count > 1 then
+		local line = {} --: is(line, List(Number))
+		for i = 1, count do line[2 * i - 1], line[2 * i] = (i - 1) * w / (count - 1), h / 2 - (args[3 + i] or 0) * h / 2 end
+		list:stroke(line, 1.2, color)
+	end
+end
+--: is(levels, elements.Draw)
+M.levels = levels
 
 local function fixed(w, h, most)
 	--: is(w, Number); is(h, Number); is(most, Boolean)
@@ -160,6 +192,15 @@ function M.shown(bar, o)
 		elseif part.is == "slider" then
 			children[#children + 1] = slider(part, o)
 			if not part.wide then flexible = #children end
+		elseif part.is == "levels" then
+			local id, wide = part.id, part.wide
+			local is = behaviors.button({ name = part.label, press = function() o.run(id) end }) --: is(is, controls.Is)
+			is.cursor = "pointer"
+			local args = { part.kind == "spectrum" and 1 or 0, colors.ink, colors.line } --: is(args, List(Number))
+			for _, value in ipairs(part.values()) do args[#args + 1] = value end
+			local arrange = slid[wide] or fixed(wide, HIGH - 4, false)
+			slid[wide] = arrange
+			children[#children + 1] = { kind = "group", key = id, is = is, arrange = arrange, children = { { kind = "drawing", w = wide, h = HIGH - 10, draw = levels, args = args } } }
 		else
 			children[#children + 1] = { kind = "group", key = part.id, arrange = WIDEST, children = { text(part.text), text(part.widest) } }
 		end

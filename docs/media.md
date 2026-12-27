@@ -371,12 +371,24 @@ An audio file plays in the folder's view, without a window of its own (`lua/ever
 - **On the row:** a control (`control` and `progress` of `everything.list_view`'s `Feed`, data for any list) that is seen while the pointer is over the row, the row is chosen, or its file plays or is paused; and a bar that can be dragged, which seeks when it's let go. In the list layout the control is in the icon's place.
 - **Space** plays or pauses the chosen audio file, or else the one that plays. M mutes it. The arrows and Home keep their meaning in the folder, so seeking and volume are on the bar.
 - **The bar** of a video's window (`View.toolbars`) is shown for it: play or pause, previous and next audio file of the folder in the shown order, the timeline, the time, mute, volume, the name.
+- **What moves with the sound** (`sound.visualization`: `spectrum`, `oscilloscope` or `none`) is in the folder's bar where it's at least 760 px wide; a click on it, or the action Next visualization, goes to the next kind and keeps it as the setting. With `none` nothing is computed. See "Live displays" below.
 - **`sound.after_playing`:** `stop` (default), `next` or `repeat`. After a file that ended with nothing following it, the bar keeps the file at its start with Play, and the row is a plain one again; the bar goes when another file plays or with its Close player button (×), which also ends a file that plays.
 - **Position and volume** are kept in the record of the file's own window (`kept_view`, `keep_view` of `way.Around`): on pause, on a seek, every 30 s, and when it ends or another file begins. The window then opens there. `sound.default_volume_percent` and `sound.master_volume_percent` apply.
 - **What plays it** is behind `playing_here.Voices`: FFmpeg and the sound server in a window (`everything/sound_voices.lua`, only files on a disk), the browser's `<audio>` in a page (`in_page/playing_here.lua`).
 - **Length** of MP3, FLAC, Ogg (Vorbis, Opus) and WAV comes from `lua/film/facts.lua`, without a decoder. An MP3 without a Xing, Info or VBRI header gets its length from the bit rate of the frames in its first 64 KiB: exact to a frame at a constant bit rate, and otherwise off by as much as those frames differ from the rest.
 - **Delay,** measured from the key or the click to the sound in a recording of a null sink, to about 0.03 s, with files of 5 minutes (MP3 with a variable bit rate and a cover, FLAC, Vorbis, AAC, Opus) and WAV, on PulseAudio 17.0 and PipeWire 1.6.11: 0.22 s for the first file after the app started, 0.06 to 0.14 s for each later one; 0.03 to 0.15 s from a click on the timeline to the sound of the new position, with at most 0.09 s of silence; 0.03 to 0.05 s to resume. Each format was heard at the right position after a seek, as the trial files change their tone every 30 s.
 - **Tried** in a hidden sway with a null sink of PulseAudio: control, Space, the bar, seeking, previous and next, `after_playing = "next"`, both layouts, WAV, MP3, FLAC and Ogg, and the own window going on from the kept position. In a page, the control is shown; that it plays was not confirmed (see questions.md).
+
+## Live displays
+
+What moves with the sound that plays. The user asked for it ("i do mean live kind BUT useful kind important too"); what it is was decided by an LLM.
+
+- **The samples** are those that went to the output: `Player:recent(count, out)` (`lua/film/player.lua`) gives the last `count` before the sample that is heard now, by the output's clock, mixed to one channel. The player keeps one second of them anyway, so nothing is decoded for it, and it's in step with what is heard. It works for a video's sound too.
+- **The spectrum** is `lua/sound/spectrum.lua`: a Hann window and a radix-2 FFT of 2048 samples in plain Lua, 32 µs with the compiler on (3 ms without). `lua/sound/bars.lua` makes bars from 40 Hz to 16 kHz on a log or mel scale from −72 to 0 dB, which fall slowly, with marks that hold the peaks; a page uses it with a browser's AnalyserNode (not built yet).
+- **A voice's `look()`** (`playing_here.Voice`) is where a view gets them: the wave, the decibels and the rate, or nil while nothing sounds.
+- **In the folder's bar** it's a `levels` part of `ui.toolbar`, made anew 30 times a second, only while the bar is drawn and something sounds or bars still fall.
+- **Settings:** `sound.visualization`, `spectrum_bars`, `spectrum_scale`, `spectrum_fall_ms`, `spectrum_hold_ms`. The colors are the bar's own.
+- **Cost,** measured in a hidden sway drawn on the processor, the app's own process while a file plays and the bar is shown: 12 % of a core with `none`, 23 % with the spectrum at 30 frames per second, 37 % at 60. So one frame costs about 4 ms, of which the spectrum is 0.03 ms: the rest is the window drawing its bar again.
 
 ## The FFmpeg builds
 ## The FFmpeg builds

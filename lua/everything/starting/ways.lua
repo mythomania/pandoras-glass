@@ -75,7 +75,10 @@ return function(o)
 		end)
 	end
 	local stage = require("everything.one_playing").new()
-	local sound_voices = require("everything.sound_voices")({ open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end })
+	local sound_voices = require("everything.sound_voices")({ open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end, display = function()
+		local now = sound_now()
+		return { kind = now.visualization.value, bars = now.spectrum_bars.value, scale = now.spectrum_scale.value, fall_ms = now.spectrum_fall_ms.value, hold_ms = now.spectrum_hold_ms.value }
+	end, show = function(kind) settings.change({ sound_now().visualization.to(kind) }) end })
 	local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return settings.now().edited_jpeg_quality.value end, write = sys.write_pictures })
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size) return { fonts = person.style(16).fonts, size = size } end

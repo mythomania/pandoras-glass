@@ -15,7 +15,8 @@ local NETWORK = 2
 
 function M.new(browser, types)
 	--: is(browser, browsers.Window); is(types, described.Types)
-	local own = { first_volume = function() return 1 end, after = function() return "stop" end, open = function(one, wanted, hear, told)
+	-- TODO: an AnalyserNode for what moves with the sound; until then a page shows none.
+	local own = { first_volume = function() return 1 end, after = function() return "stop" end, display = function() return { kind = "none", bars = 0, scale = "log", fall_ms = 0, hold_ms = 0 } end, show = function() end, open = function(one, wanted, hear, told)
 		local part, type_ = thing.part(types, one, "files.file.File"), contents.media_type(one.name)
 		local node = browser.document.createElement("audio")
 		local audio = browser.HTMLAudioElement.of(node)
@@ -49,7 +50,7 @@ function M.new(browser, types)
 			-- Not a number until the metadata is there, and without end for a stream.
 			local seconds = audio.duration
 			return seconds == seconds and seconds < math.huge and seconds or 0
-		end, problem = function() return trouble end } --: is(voice, playing_here.Voice)
+		end, problem = function() return trouble end, look = function() return nil end } --: is(voice, playing_here.Voice)
 		told(voice, "")
 	end } --: is(own, playing_here.Voices)
 	return own
