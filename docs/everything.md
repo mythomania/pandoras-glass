@@ -305,6 +305,9 @@ The user went through docs/questions.md. Their words, by entry:
   idk what timeline is tbf"
 - Next and previous: "should left/right on an image preview go to next/prev item? is it ad hoc for it to bring its directory context?"
 - Layouts, after timeline: "possibly calendar too. idk of course not exhaustive"
+- Next and previous, to my "a window opened from a list remembers that list and where it was in it": "seems arbitrary and
+  potentially unnecessary for it to be mandatory"; to asking the thing's containing folder instead: "implying single containing
+  folder"
 
 ## Status, December 27, 2026
 
