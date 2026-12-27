@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "520b4099"
+local VERSION = "bb93680e"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Row_of = weak.create() --: is(Row_of, weak.Weak(carried.Entry, software_rows.Row))
@@ -23,12 +23,6 @@ function M.Row(side)
 		local at = Row_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
-		local own_remove_software = value.remove_software
-		if own_remove_software then
-			calls["remove_software"] = { does = "changes", call = function(_, own_way, hear)
-				return carried.give(own_remove_software, carried.nothing, own_way, hear)
-			end }
-		end
 		local entry = side.add(way, "software.software_rows.Row", carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("properties", carried.list(property_carried.Property(side), side).write(value.properties, way .. "/properties")) }), calls)
 		Row_of.set(entry, value)
 		return entry.text
@@ -42,12 +36,10 @@ function M.Row(side)
 			local entry = side.find(at)
 			return entry and Row_of.get(entry) or values.wrong("Row")
 		end
-		local can = carried.names(f.can)
 		local own = {
 			key = carried.text.read(f.key),
 			name = carried.text.read(f.name),
 			properties = carried.list(property_carried.Property(side), side).read(f.properties),
-			remove_software = can["remove_software"] and function(told) return carried.ask(side, at, "remove_software", "changes", nil, carried.nothing, told) end or nil,
 		} --: is(own, software_rows.Row)
 		Row_at.set(own, at)
 		return own
