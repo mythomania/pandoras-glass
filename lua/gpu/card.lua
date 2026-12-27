@@ -157,6 +157,7 @@ return function(vk, memory, shaders)
 	-- What is there is read for blending, too.
 	local DRAWN = use(vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
 		bor(vk.VK_ACCESS_COLOR_ATTACHMENT_READ_BIT, vk.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT), true)
+	-- Near is 1 and the farthest is 0: a 32-bit float is finest around 0, which makes up for how depth crowds together far away.
 	-- The depth of a picture is compared and written while triangles are drawn into it, and nothing else ever reads it.
 	local DEEP = use(vk.VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, bor(vk.VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT, vk.VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT),
 		bor(vk.VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT, vk.VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT), true)
@@ -782,7 +783,7 @@ return function(vk, memory, shaders)
 		if not pass or not vertex or not fragment then return "the driver takes no shaders" end
 		-- clears: what is there is replaced, however near it is. blends: it's put over what is there, and hides nothing that comes later.
 		for _, name in ipairs({ "clears", "covers", "blends" }) do
-			local how = { compare = name == "clears" and vk.VK_COMPARE_OP_ALWAYS or vk.VK_COMPARE_OP_LESS, writes = name ~= "blends", blends = name == "blends" }
+			local how = { compare = name == "clears" and vk.VK_COMPARE_OP_ALWAYS or vk.VK_COMPARE_OP_GREATER, writes = name ~= "blends", blends = name == "blends" }
 			local pipeline, code = vk.vkCreateGraphicsPipelines(device, { { pStages = { { stage = vk.VK_SHADER_STAGE_VERTEX_BIT, module = vertex },
 				{ stage = vk.VK_SHADER_STAGE_FRAGMENT_BIT, module = fragment } }, pVertexInputState = {},
 				pInputAssemblyState = { topology = vk.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST }, pViewportState = {}, pRasterizationState = {}, pMultisampleState = {},

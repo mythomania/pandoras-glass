@@ -14,7 +14,7 @@ local memories = require("bind.memory")
 
 local M = {}
 
-local floor, huge = math.floor, math.huge
+local floor, huge, max = math.floor, math.huge, math.max
 
 -- places: for each buffer, the byte of the records where it begins. tables: the word where the draws' tables begin.
 -- matrices: the word where the matrices begin. words: all of the records. draws, nodes: how many tables and matrices.
@@ -23,6 +23,7 @@ local floor, huge = math.floor, math.huge
 -- and drawn after all others. matrix: from the mesh's coordinates to the scene's. least, most, boxes, sizes: the primitive's.
 -- index_size: 2 or 4 if the card can read its indices itself, which are then that many bytes each from byte index_at
 -- of the records; otherwise 0.
+--: Fold = { scale = Number, center = List(Number) }
 --: Draw = { at = Number, count = Number, image = Optional(Number), blends = Boolean, matrix = List(Number), least = Optional(List(Number)),
 --:     index_at = Number, index_size = Number,
 --:     most = Optional(List(Number)), boxes = Optional(List(Number)), sizes = Optional(List(Number)) }
@@ -104,10 +105,45 @@ local function mirrors(m)
 end
 --: is_function(mirrors, { List(Number) }, { Boolean })
 
-function M.write(scene, layout, words, has)
+-- How a scene is moved and scaled before its numbers get 32 bits: its middle to the origin, and its size to between
+-- 1 and 2, by a power of two so that the scale rounds nothing. A node that is far from the origin then leaves its
+-- corners their digits, which a card would spend on the distance.
+function M.fold(least, most)
+	--: is(least, List(Number)); is(most, List(Number))
+	local size, center = 0, {}
+	--: is(center, List(Number))
+	for axis = 1, 3 do
+		local low, high = least[axis] or 0, most[axis] or 0
+		size, center[axis] = max(size, high - low), low + (high - low) / 2
+	end
+	local scale = 1
+	if size > 0 and size < huge then
+		while size * scale >= 2 do scale = scale / 2 end
+		while size * scale < 1 do scale = scale * 2 end
+	end
+	return { scale = scale, center = center }
+end
+--: is_function(M.fold, { List(Number), List(Number) }, { Fold })
+
+-- A projection of the scene as one of the folded scene: to_screen and where the eye is.
+function M.folded(fold, to_screen, eye)
+	--: is(fold, Fold); is(to_screen, List(Number)); is(eye, List(Number))
+	local out, at, c, s = {}, {}, fold.center, fold.scale
+	--: is(out, List(Number)); is(at, List(Number))
+	for row = 1, 4 do
+		local x, y, z = to_screen[row] or 0, to_screen[row + 4] or 0, to_screen[row + 8] or 0
+		out[row], out[row + 4], out[row + 8] = x / s, y / s, z / s
+		out[row + 12] = (to_screen[row + 12] or 0) + x * (c[1] or 0) + y * (c[2] or 0) + z * (c[3] or 0)
+	end
+	for axis = 1, 3 do at[axis] = s * ((eye[axis] or 0) - (c[axis] or 0)) end
+	return out, at
+end
+--: is_function(M.folded, { Fold, List(Number), List(Number) }, { List(Number), List(Number) })
+
+function M.write(scene, layout, words, has, fold)
 	--: is(scene, scenes.Scene); is(layout, Layout)
 	--: is(words, memories.UInt32s)
-	--: is(has, Has)
+	--: is(has, Has); is(fold, Fold)
 	local floats, world = words:floats(), scenes.calculate_world_matrices(scene)
 	local places = layout.places
 	local opaque, blended = {}, {}
@@ -132,8 +168,15 @@ function M.write(scene, layout, words, has)
 	end
 	--: is_function(put, { Number, String, Optional(scenes.View), Optional(Number) }, { Boolean })
 	each_shown(scene, function(index, node, mesh)
-		local matrix = world[index] or node.matrix
-		for i = 1, 16 do floats:set(matrix_at + i - 1, matrix[i] or 0) end
+		local given, matrix = world[index] or node.matrix, {}
+		--: is(matrix, List(Number))
+		for i = 1, 16 do
+			local axis = (i - 1) % 4 + 1
+			local value = given[i] or 0
+			if axis <= 3 then value = fold.scale * (i > 12 and value - (fold.center[axis] or 0) or value) end
+			matrix[i] = value
+			floats:set(matrix_at + i - 1, value)
+		end
 		for number, primitive in ipairs(mesh.primitives) do
 			local mode = MODES[primitive.mode]
 			if mode then
@@ -192,7 +235,7 @@ function M.write(scene, layout, words, has)
 	for _, draw in ipairs(blended) do opaque[#opaque + 1] = draw end
 	return opaque
 end
---: is_function(M.write, { scenes.Scene, Layout, memories.UInt32s, Has }, { List(Draw) })
+--: is_function(M.write, { scenes.Scene, Layout, memories.UInt32s, Has, Fold }, { List(Draw) })
 
 function M.bound(scene, has)
 	--: is(scene, scenes.Scene)

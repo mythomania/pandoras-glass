@@ -158,7 +158,7 @@ function M.new(o)
 		local is_good = w >= 1 and h >= 1 and w <= LARGEST and h <= LARGEST and w % 1 == 0 and h % 1 == 0 and w * h <= MOST_PIXELS and #screen == 16 and #eye == 3 and scenes.is_finite(screen, 16) and scenes.is_finite(eye, 3) and (#light == 0 or scenes.is_finite(light, 6))
 		if not is_good then return results.later(tools, told, results.failed("This view can't be drawn.")) end
 		-- How smooth is the computer's setting: it's what the computer can afford.
-		local projection = { to_screen = screen, eye = eye, light = #light == 6 and light or nil, smooth = o.set_of(one.path).smooth } --: is(projection, cameras.Projection)
+		local projection = { to_screen = screen, eye = eye, light = #light == 6 and light or nil, smooth = o.opens(o.set_of(one.path)).smooth } --: is(projection, cameras.Projection)
 		local steps = results.steps()
 		local function run()
 			one.is_drawing = true

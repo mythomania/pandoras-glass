@@ -98,7 +98,7 @@ local function partial_json(one)
 	put("crop", one.crop)
 	local model = {} --: is(model, Map(String, Json))
 	for key, number in pairs(one.model) do
-		if key == "file_camera" then model[key] = number == 1 else model[key] = number end
+		if key == "open_at_first_file_camera" then model[key] = number == 1 else model[key] = number end
 	end
 	if next(model) then fields.model = object(model) end
 	for name, number in pairs(one.sizes) do fields[name] = number end
@@ -477,8 +477,8 @@ function M.new(o)
 			return so ~= nil and tostring(so) or nil
 		elseif key == "layout" then return all.layout and all.layout[part or ""] or nil
 		elseif key == "blur" then return all.blur ~= nil and tostring(all.blur) or nil end
-		if key == "model" and part == "file_camera" then
-			local opens = all.model.file_camera
+		if key == "model" and part == "open_at_first_file_camera" then
+			local opens = all.model.open_at_first_file_camera
 			return opens and tostring(opens == 1) or nil
 		end
 		local number = nil --: is(number, Optional(Number))

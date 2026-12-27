@@ -69,19 +69,21 @@ local WIDEST = 200
 local LIGHT_SIDE, LIGHT_HEIGHT, LIGHT, ABOVE, BELOW = -33.7, 48, 0.8, 0.35, 0.15
 local function light_of(set)
 	--: is(set, Map(String, Number))
-	local side, height = (set.light_side or LIGHT_SIDE) * pi / 180, (set.light_height or LIGHT_HEIGHT) * pi / 180
-	local around = set.around or 1
-	return { math.sin(side) * math.cos(height), math.sin(height), math.cos(side) * math.cos(height), LIGHT * (set.light or 1), ABOVE * around, BELOW * around }
+	local side, height = (set.directional_light_azimuth_degrees or LIGHT_SIDE) * pi / 180, (set.directional_light_elevation_degrees or LIGHT_HEIGHT) * pi / 180
+	local around = set.ambient_light_intensity or 1
+	return { math.sin(side) * math.cos(height), math.sin(height), math.cos(side) * math.cos(height), LIGHT * (set.directional_light_intensity or 1), ABOVE * around, BELOW * around }
 end
 --: is_function(light_of, { Map(String, Number) }, { List(Number) })
 
--- How a model opens with these settings, for whoever draws a preview of it.
-function M.opens(set)
+-- How a model opens and is drawn with these settings (look.json's "model"). Nothing else reads their names, so
+-- that they can move.
+local function opens(set)
 	--: is(set, Map(String, Number))
-	local angle = set.field
-	return { light = light_of(set), field = angle and angle * pi / 180, file_camera = set.file_camera ~= 0, smooth = set.smooth }
+	local angle = set.camera_vertical_field_of_view_degrees
+	return { light = light_of(set), field = angle and angle * pi / 180, file_camera = set.open_at_first_file_camera ~= 0, smooth = set.supersampling_per_axis }
 end
---: is_function(M.opens, { Map(String, Number) }, { cameras.How })
+--: is_function(opens, { Map(String, Number) }, { cameras.How })
+M.opens = opens
 
 -- The view that was stored, if it is one for a box with this diagonal.
 local function view_of(saved, size)
@@ -140,7 +142,8 @@ function M.new(o)
 				local began = o.now_ms()
 				local projection = cameras.project(seen, w, h, now.least, now.most)
 				local set = around.seen("model", around.thing).model
-				lit, smoothed = light_of(set), set.smooth or 2
+				local how = opens(set)
+				lit, smoothed = how.light, how.smooth or 2
 				-- What is drawn smaller to keep up isn't drawn larger for its edges.
 				projection.light, projection.smooth = lit, by == 1 and smoothed or 1
 				now.draw(projection, w, h, function(is_new, stops)
@@ -180,10 +183,17 @@ function M.new(o)
 			-- held: what the drag that is going on does, and where the pointer was last.
 			local held, held_x, held_y, asks = nil, 0, 0, true
 			--: is(held, Optional(String))
+			local wheel = function(_, _, _) end
+			--: is(wheel, Function({ Number, Number, Number }, {}))
 			local function point(p)
 				--: is(p, controls.Pointing)
 				local seen = view
-				if p.is == "press" and seen then
+				if p.is == "wheel" and seen then
+					-- With Ctrl it never comes here: the control's zoom has it (ui.input).
+					if p.dy == 0 or around.drag_of("content:" .. (p.shift and "shift+" or "") .. "wheel") ~= "zoom view" then return false end
+					wheel(p.dy, p.x, p.y)
+					return true
+				elseif p.is == "press" and seen then
 					if p.button == "right" then return false end
 					local does = around.drag_of("content:" .. (p.button == "middle" and "middle+" or p.shift and "shift+" or p.ctrl and "ctrl+" or "") .. "drag")
 					if does ~= "turn view" and does ~= "pan view" then return false end
@@ -221,10 +231,11 @@ function M.new(o)
 				look(new)
 			end
 			--: is_function(zoom_at, { Number, Number, Number }, {})
+			wheel = function(dy, x, y) zoom_at(1.01 ^ -max(-20, min(20, dy)), x, y) end
 			local is = { role = "img", name = around.thing.name, focusable = true, asks = true, point = function(p)
 				size_w, size_h = p.w, p.h
 				return point(p)
-			end, zoom = function(dy, x, y) zoom_at(1.01 ^ -max(-20, min(20, dy)), x, y) end, focused = function() asks = false end }
+			end, zoom = function(dy, x, y) wheel(dy, x, y) end, focused = function() asks = false end }
 			--: is(is, controls.Is)
 			local document = opened.surface(function()
 				is.asks = asks
@@ -298,11 +309,11 @@ function M.new(o)
 				end
 				showing = now
 				local set = around.seen("model", around.thing).model
-				local angle = set.field
-				local first, camera = cameras.frame(now.least, now.most, angle and angle * pi / 180), opened.cameras[1]
+				local how = opens(set)
+				local first, camera = cameras.frame(now.least, now.most, how.field), opened.cameras[1]
 				local stored = view_of(around.saved, cameras.measure(now.least, now.most))
 				opening, view = first, stored or first
-				if camera and not stored and set.file_camera ~= 0 then
+				if camera and not stored and how.file_camera then
 					standing, view = 1, cameras.stand(camera.pose, camera.field, now.least, now.most, camera.half > 0 and camera.half or nil)
 				end
 				now.changed(function()
@@ -317,7 +328,8 @@ function M.new(o)
 				local name = around.thing.name
 				-- look.json may have changed the light.
 				local set = around.seen("model", around.thing).model
-				local light, is_other = light_of(set), (set.smooth or 2) ~= smoothed
+				local how = opens(set)
+				local light, is_other = how.light, (how.smooth or 2) ~= smoothed
 				for i = 1, 6 do is_other = is_other or light[i] ~= lit[i] end
 				if is_other and #lit > 0 then request() end
 				return { title = name, look = around.seen("model", around.thing).picture(behind()), top = {}, main = { kind = "document", key = "model", document = "model", label = name } }
@@ -325,7 +337,11 @@ function M.new(o)
 				return min(WIDE, w or WIDE), min(HIGH, h or HIGH)
 			end, zoom = function(by)
 				if by then zoom_at(by, size_w / 2, size_h / 2) else reset() end
-			end, behind = behind, says = function()
+			end, behind = behind, takes = function()
+				-- As a picture with clear parts: where nothing of the model is drawn, the pointer goes to what is behind the window.
+				if behind() ~= "nothing" then return nil end
+				return {}
+			end, says = function()
 				noted:read("says")
 				if trouble then return trouble end
 				local now = showing
@@ -352,25 +368,25 @@ function M.new(o)
 						new = floor(new * 1000 + 0.5) / 1000
 						set_model(name, new)
 						local seen = view
-						if name == "field" and seen and not seen.pose and not seen.half then
+						if name == "camera_vertical_field_of_view_degrees" and seen and not seen.pose and not seen.half then
 							look(cameras.zoom({ target = seen.target, yaw = seen.yaw, pitch = seen.pitch, distance = seen.distance, field = new * pi / 180, pose = nil, half = nil }, 1, 0, 0))
 						end
 					end)
 				end
 				--: is_function(step, { String, String, Number, Number, Number, Number, Boolean }, {})
-				step("model_light_stronger", "light", 1, 0.25, 0, 10, false)
-				step("model_light_weaker", "light", 1, -0.25, 0, 10, false)
-				step("model_around_stronger", "around", 1, 0.25, 0, 10, false)
-				step("model_around_weaker", "around", 1, -0.25, 0, 10, false)
-				step("model_light_left", "light_side", LIGHT_SIDE, -15, -180, 180, true)
-				step("model_light_right", "light_side", LIGHT_SIDE, 15, -180, 180, true)
-				step("model_light_higher", "light_height", LIGHT_HEIGHT, 15, -90, 90, false)
-				step("model_light_lower", "light_height", LIGHT_HEIGHT, -15, -90, 90, false)
-				step("model_wider", "field", cameras.FIELD * 180 / pi, 5, 1, 170, false)
-				step("model_narrower", "field", cameras.FIELD * 180 / pi, -5, 1, 170, false)
-				step("model_smoother", "smooth", 2, 1, 1, 3, false)
-				step("model_rougher", "smooth", 2, -1, 1, 3, false)
-				all[#all + 1] = action("model_file_camera", function() set_model("file_camera", around.seen("model", around.thing).model.file_camera == 0 and 1 or 0) end)
+				step("model_light_stronger", "directional_light_intensity", 1, 0.25, 0, 10, false)
+				step("model_light_weaker", "directional_light_intensity", 1, -0.25, 0, 10, false)
+				step("model_around_stronger", "ambient_light_intensity", 1, 0.25, 0, 10, false)
+				step("model_around_weaker", "ambient_light_intensity", 1, -0.25, 0, 10, false)
+				step("model_light_left", "directional_light_azimuth_degrees", LIGHT_SIDE, -15, -180, 180, true)
+				step("model_light_right", "directional_light_azimuth_degrees", LIGHT_SIDE, 15, -180, 180, true)
+				step("model_light_higher", "directional_light_elevation_degrees", LIGHT_HEIGHT, 15, -90, 90, false)
+				step("model_light_lower", "directional_light_elevation_degrees", LIGHT_HEIGHT, -15, -90, 90, false)
+				step("model_wider", "camera_vertical_field_of_view_degrees", cameras.FIELD * 180 / pi, 5, 1, 170, false)
+				step("model_narrower", "camera_vertical_field_of_view_degrees", cameras.FIELD * 180 / pi, -5, 1, 170, false)
+				step("model_smoother", "supersampling_per_axis", 2, 1, 1, 3, false)
+				step("model_rougher", "supersampling_per_axis", 2, -1, 1, 3, false)
+				all[#all + 1] = action("model_file_camera", function() set_model("open_at_first_file_camera", around.seen("model", around.thing).model.open_at_first_file_camera == 0 and 1 or 0) end)
 				return all
 			end, looked = function() end, close = function(done)
 				is_closed = true

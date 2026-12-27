@@ -700,7 +700,7 @@ return function(browser, parts)
 			local field = from.text()
 			local list = field and symbols.listed(field, function(place) field:show_place(place) end)
 			return list and function() find(from, nil, list) end
-		end, pick_folder = function(from, got) find(from, got, nil) end, folders = function()
+		end, pick_folder = function(from, got) find(from, got, nil) end, choose = function(from, list) find(from, nil, list) end, folders = function()
 			local many = 0
 			for _, one in ipairs(windows) do if one.own.folder() then many = many + 1 end end
 			return many

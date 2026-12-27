@@ -587,19 +587,19 @@ local function model_limit(name, usual)
 	return limits and limits[name] or usual
 end
 local function limit_models()
-	if sys.limit_models then sys.limit_models(model_limit("memory_mb", 512) * 2 ^ 20, model_limit("read_seconds", 20) * 1000) end
+	if sys.limit_models then sys.limit_models(model_limit("max_reader_memory_mebibytes", 512) * 2 ^ 20, model_limit("max_read_seconds", 20) * 1000) end
 end
 limit_models()
 look.follow(limit_models)
 local model_opening = model_card and read_model and require("model.opening")({ memory = sys.memory, wake = sys.wake,
 	read = function(path, done) read_model({ path = path, bytes = nil }, done) end, beside = model_beside, path_beside = model_path_beside,
 	picture = function(from, done)
-		local side = math.floor(model_limit("texture_side", 2048))
+		local side = math.floor(model_limit("max_texture_size_pixels", 2048))
 		sys.read_picture(from, { fit = { width = side, height = side } }, done)
 	end,
 	drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms,
-		most_bytes = function() return model_limit("geometry_mb", 256) * 2 ^ 20 end, longest_ms = function() return model_limit("draw_seconds", 10) * 1000 end,
-		most_textures = function() return model_limit("textures_mb", 256) * 2 ^ 20 end }) })
+		most_bytes = function() return model_limit("max_geometry_mebibytes", 256) * 2 ^ 20 end, longest_ms = function() return model_limit("max_draw_seconds_per_frame", 10) * 1000 end,
+		most_textures = function() return model_limit("max_texture_memory_mebibytes", 256) * 2 ^ 20 end }) })
 local model_way = model_opening and require("everything.ways.model").new({ now_ms = sys.now_ms, opener = require("everything.opening_models")({ path_of = on_disk.path_of, opening = model_opening, set_of = function(path) return look.seen("model", path).model end }) })
 local text_way = require("everything.ways.text")(coloring, nil, require("everything.text_place"))
 local ways = {

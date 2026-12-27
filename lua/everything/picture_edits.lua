@@ -2,7 +2,7 @@
 --
 --   PictureEdits:
 --     look(file, told): what it is. jpeg: if its blocks can be copied
---     make(wanted, told): a new picture, which is kept here, not in a folder. part: of it, as it's seen; nil: all of it. is_bare: without metadata. is_png: it has to be a PNG. shapes: drawn over it, in units of the picture
+--     make(wanted, told): a new picture, which is kept here, not in a folder. part: of it, as it's seen; nil: all of it. is_bare: without metadata. is_png: it has to be a PNG. is_jpeg: it has to be a JPEG; step, most_bytes: its quality (picture.crop_file). shapes: drawn over it, in units of the picture
 --       Made: id: what the others call it. is_png: whether it became one. said: what the user should know about it
 --     read(id, told): its content
 --     add(what, told): puts it into a folder, as a new file. Fails if the name is taken
@@ -20,7 +20,7 @@ local results = require("results")
 --: Area = { x = Number, y = Number, width = Number, height = Number }
 --: Jpeg = { way = Number, width = Number, height = Number, step_x = Number, step_y = Number }
 --: Look = { is_png = Boolean, is_jpeg = Boolean, jpeg = Optional(Jpeg) }
---: Wanted = { file = files.File, part = Optional(Area), is_bare = Boolean, is_png = Boolean, shapes = Optional(List(Shape)) }
+--: Wanted = { file = files.File, part = Optional(Area), is_bare = Boolean, is_png = Boolean, is_jpeg = Optional(Boolean), step = Optional(String), most_bytes = Optional(Number), shapes = Optional(List(Shape)) }
 --: Made = { id = String, is_png = Boolean, said = Optional(String) }
 --: ToAdd = { id = String, folder = folders.Folder, name = String }
 --: ToReplace = { id = String, file = files.File }

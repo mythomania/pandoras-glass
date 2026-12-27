@@ -24,7 +24,8 @@ local sin, cos, tan, sqrt, max, min, pi = math.sin, math.cos, math.tan, math.sqr
 -- half: of an orthographic camera, half of the height that it shows; 0 for one with perspective.
 --: Standing = { name = String, field = Number, pose = List(Number), half = Number }
 --: View = { target = List(Number), yaw = Number, pitch = Number, distance = Number, field = Number, pose = Optional(List(Number)), half = Optional(Number) }
--- to_screen: from the scene to Vulkan's clip space (y down, depth 0 to 1). eye: where the viewer is.
+-- to_screen: from the scene to Vulkan's clip space (y down), with the depth turned around: 1 at the nearest that is drawn, toward 0 far away.
+-- A 32-bit float then tells distances apart by about a ten-millionth of themselves at every distance, and no far end cuts anything off. eye: where the viewer is.
 -- light: where the light comes from in the scene (x, y, z, of length 1), how strong it is, and how strong the light
 -- from around is from above and from below; without it, the drawer's own.
 --: Projection = { to_screen = List(Number), eye = List(Number), light = Optional(List(Number)), smooth = Optional(Number) }
@@ -38,8 +39,8 @@ local FIELD = 0.6
 M.FIELD = FIELD
 -- How much of the picture's height the box's sphere takes at opening.
 local FILLS = 0.9
--- The nearest that is drawn, as a part of the farthest: a depth of 32-bit floats tells more apart than this.
-local NEAREST = 1e-5
+-- The nearest that is drawn, as a part of the farthest, where the viewer is inside the scene.
+local NEAREST = 1e-6
 
 --: Point = { x = Number, y = Number, z = Number }
 
@@ -183,21 +184,21 @@ function M.project(view, w, h, least, most)
 		local first = away - radius * 1.01
 		local sx, sy, sz = h / w / flat, -1 / flat, -1 / (far - first)
 		return { to_screen = {
-			sx * across.x, sy * above.x, sz * back.x, 0,
-			sx * across.y, sy * above.y, sz * back.y, 0,
-			sx * across.z, sy * above.z, sz * back.z, 0,
-			sx * ex, sy * ey, sz * (ez + first), 1,
+			sx * across.x, sy * above.x, -sz * back.x, 0,
+			sx * across.y, sy * above.y, -sz * back.y, 0,
+			sx * across.z, sy * above.z, -sz * back.z, 0,
+			sx * ex, sy * ey, 1 - sz * (ez + first), 1,
 		}, eye = { eye.x, eye.y, eye.z } }
 	end
 	local f = 1 / tan(view.field / 2)
 	local fx, fy = f * h / w, -f
-	local a, b = far / (near - far), near * far / (near - far)
 	-- clip = P * V * point, with V's rows the axes and the eye moved to the origin.
 	return { to_screen = {
-		fx * across.x, fy * above.x, a * back.x, -back.x,
-		fx * across.y, fy * above.y, a * back.y, -back.y,
-		fx * across.z, fy * above.z, a * back.z, -back.z,
-		fx * ex, fy * ey, a * ez + b, -ez,
+		fx * across.x, fy * above.x, 0, -back.x,
+		fx * across.y, fy * above.y, 0, -back.y,
+		fx * across.z, fy * above.z, 0, -back.z,
+		-- The depth is near / distance, with the far end at infinity: nothing is subtracted, so 32 bits lose nothing.
+		fx * ex, fy * ey, near, -ez,
 	}, eye = { eye.x, eye.y, eye.z } }
 end
 --: is_function(M.project, { View, Number, Number, List(Number), List(Number) }, { Projection })
