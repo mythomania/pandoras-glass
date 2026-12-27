@@ -311,7 +311,7 @@ local function read(self, entry)
 			return value and '["value",' .. number .. "," .. value .. "]" or ""
 		end)
 		if said then return said end
-		line.log("a reading failed: " .. (why or "no reason given"))
+		line.log("a reading failed: " .. (why or "unknown error"))
 		return '["failed","read",' .. number .. "]"
 	end }
 	--: is(reading, Read)
@@ -349,7 +349,7 @@ local function ask(self, entry)
 	local function failed(why)
 		--: is(why, Optional(String))
 		if not is_open or self.over then return end
-		line.log("a question failed: " .. (why or "no reason given"))
+		line.log("a question failed: " .. (why or "unknown error"))
 		finished('["failed","ask",' .. json.number(q) .. "]")
 	end
 	local ok, why = attempt(function()
@@ -416,7 +416,7 @@ local function change(self, entry)
 			return true
 		end)
 		if not result then
-			line.log("a change failed: " .. (why or "no reason given"))
+			line.log("a change failed: " .. (why or "unknown error"))
 			ended("")
 		end
 	end
@@ -454,7 +454,7 @@ local function strictly(self, f)
 		return true
 	end)
 	if ok or self.over then return end
-	self.line.log("a page was refused: " .. (why or "no reason given"))
+	self.line.log("a page was refused: " .. (why or "unknown error"))
 	finish(self, WRONG)
 end
 

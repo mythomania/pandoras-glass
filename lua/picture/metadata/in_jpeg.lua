@@ -108,7 +108,7 @@ function M.read(s, found)
 	for id, parts in pairs(extended) do
 		founds.attempt_part(found, "Extended XMP", function()
 			local size, at, out = sizes[id] or 0, 1, {} --: is(out, List(String))
-			if size > MOST_EXTENDED then error("it's larger than 16 MB", 0) end
+			if size > MOST_EXTENDED then error("it's larger than 16 MiB", 0) end
 			table.sort(parts, function(a, b) return a.at < b.at end)
 			for _, one in ipairs(parts) do
 				if one.at ~= at then error("a part is missing", 0) end

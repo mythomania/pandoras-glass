@@ -4,7 +4,7 @@
 --   toml_read.is_number(source), toml_read.is_date(source)
 -- Node.style of texts: '"', "'", '"""', "'''". Of lists and records: "flow" in brackets; "root"; "header" for one with a line `[a]`; "implied" for one that only the lines of others speak of, as a in `[a.b]`; "dotted" for a in
 -- `a.b = 1`; "tables" for the list that lines `[[a]]` make, and "table" for each of these.
--- Node.spots: all places of its name. Node.spans: the lines that say something of it, with the comments right above and behind them; for one that has a line in brackets, all up to the next such line.
+-- Node.spots: all places of its key. Node.spans: the lines that say something of it, with the comments right above and behind them; for one that has a line in brackets, all up to the next such line.
 -- What begins in a line in brackets has its value from behind its name on, so that each of them has another place.
 local language = require("data.language")
 local tree = require("data.tree")

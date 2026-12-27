@@ -21,7 +21,7 @@ local LEAST = UNIT
 
 function M.size_text(bytes)
 	--: is(bytes, Number)
-	local units, at = { "bytes", "KB", "MB", "GB", "TB", "PB" }, 1
+	local units, at = { "bytes", "kB", "MB", "GB", "TB", "PB" }, 1
 	while bytes >= 1000 and at < #units do bytes, at = bytes / 1000, at + 1 end
 	local unit = units[at] or ""
 	return bytes % 1 == 0 and ("%d %s"):format(bytes, unit) or ("%.1f %s"):format(bytes, unit)

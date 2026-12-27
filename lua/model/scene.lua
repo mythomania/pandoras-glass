@@ -1,4 +1,4 @@
--- A scene: what a reader makes of a file with a 3D model, and what a drawer turns into pictures. It's plain data, without
+-- A scene: what a reader makes of a file with a 3D model, and what a drawer turns into frames. It's plain data, without
 -- functions, so it can be sent between processes as values. Nothing in it says which format it came from or how it's drawn.
 --
 -- Every number that refers to an item of a list (`parent`, `mesh`, `material`, `buffer`, ...) is its index in that list
@@ -57,7 +57,7 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 --: Node = { name = String, parent = Optional(Number), children = List(Number), matrix = List(Number), pose = Optional(Pose),
 --:     mesh = Optional(Number), camera = Optional(Number), skin = Optional(Number), weights = Optional(List(Number)) }
 
--- A picture as it's stored (PNG, JPEG, ...): `size` bytes of a buffer from byte `at`, or a file of its own, if `file` isn't nil:
+-- An image as it's stored (PNG, JPEG, ...): `size` bytes of a buffer from byte `at`, or a file of its own, if `file` isn't nil:
 -- its checked name, as for a Buffer that is "beside". type: its media type, if the model's file says it.
 --: Image = { name = String, type = Optional(String), buffer = Optional(Number), at = Number, size = Number, file = Optional(List(String)) }
 
@@ -80,8 +80,8 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 --:     alpha_mode = String, alpha_cutoff = Number, is_double_sided = Boolean, is_unlit = Boolean }
 
 -- A camera looks along its node's negative Z axis, with Y up.
--- vertical_field_of_view: the angle from the bottom to the top of the picture. aspect: width by height, nil for that of
--- the picture. far: nil for no limit. half_width, half_height: of what an orthographic camera sees.
+-- vertical_field_of_view: the angle from the bottom to the top of the frame. aspect: width by height, nil for that of
+-- the frame. far: nil for no limit. half_width, half_height: of what an orthographic camera sees.
 --: Perspective = { kind = "perspective", name = String, vertical_field_of_view = Number, aspect = Optional(Number), near = Number, far = Optional(Number) }
 --: Orthographic = { kind = "orthographic", name = String, half_width = Number, half_height = Number, near = Number, far = Number }
 --: Camera = OneOf(Perspective, Orthographic)

@@ -106,7 +106,7 @@ return function(outside)
 		local handle = C.dlopen(name:match("[^/]*$"), 0x5)
 		-- RTLD_LAZY + RTLD_GLOBAL: some libraries' modules expect to find what others have.
 		if handle == NULL then handle = C.dlopen(name, 0x101) end
-		if handle == NULL then fail("missing", "cannot load " .. name .. ": " .. (text_of(C.dlerror()) or "no reason given")) end
+		if handle == NULL then fail("missing", "cannot load " .. name .. ": " .. (text_of(C.dlerror()) or "unknown error")) end
 		return handle
 	end
 

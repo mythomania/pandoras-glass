@@ -1,0 +1,36 @@
+-- What runs, as a list that can be followed (finding.listing): a row for each running program, with what it uses now.
+--
+--   Listing: as finding.listing's, of these rows. It measures only while it's followed, and then tells the rows whose numbers are others than the last time
+--   Row: key, name, properties: as finding.listing's. The functions are running.running_program's, for the program with what it has started:
+--     pause, go_on: nil where it can't be paused. ask_to_end, end_now
+--   Properties, of which a row has those that are known:
+--     command: what it was started with. It can have private things in it. process_number. parent_key: of the one that started it. user_name: whose it is. state: "running", "waiting", "paused", "ended"
+--     started_at: a time. processor_share: of one processor since the time before, so 2 is two of them in full. memory_bytes: its own, without what others would have to load anyway
+--     read_bytes_per_second, written_bytes_per_second: from and to disks since the time before. read_bytes, written_bytes: since it began
+local listing = require("finding.listing")
+local property = require("finding.property")
+local results = require("results")
+
+--: local Running = results.Running
+--: local Nothing = results.Nothing
+--: Row = {
+--:   key = results.Key(String),
+--:   name = String,
+--:   properties = List(property.Property),
+--:   pause = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))),
+--:   go_on = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))),
+--:   ask_to_end = results.Idempotent(Function({ results.Told(Nothing) }, { Running })),
+--:   end_now = results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running }))),
+--: }
+--: extends(Row, listing.Row)
+--: Changes = {
+--:   rows = List(Row),
+--:   gone = List(String),
+--: }
+--: Listing = {
+--:   list = results.ReadOnly(Function({ results.Told(results.Part(Row)) }, { Running })),
+--:   find_one = results.ReadOnly(Function({ String, results.Told(Optional(Row)) }, { Running })),
+--:   follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Changes) }, { Running }))),
+--: }
+
+return {}

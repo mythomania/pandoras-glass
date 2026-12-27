@@ -179,6 +179,7 @@ local M = {}
 --:   find_around = Optional(Function({ String, Optional(String), Own }, {})),
 --:   indexing_of = Function({ String, Function({ String }, {}) }, { Optional(way.Indexing) }),
 --:   files_at = Function({ String, Function({ String }, {}) }, { Optional(way.Files) }),
+--:   change_files = Optional(way.ChangeFiles),
 --:   cut = Cutting,
 --:   stop_copying = Function({ Own }, { Boolean }),
 --:   clock = Function({}, { arranging.Clock }),
@@ -401,7 +402,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		if own then program.kept_at_once(own) end
 	end
 	-- A change's text begins with a verb, as in "rename “sea”". What has none here is what an action is called.
-	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", extract = "Extracted", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed" } --: is(PAST, Map(String, String))
+	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", extract = "Extracted", install = "Installed", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed", uninstall = "Uninstalled" } --: is(PAST, Map(String, String))
 	local function did(change, why)
 		--: is(change, Optional(Change))
 		--: is(why, String)
@@ -1313,6 +1314,14 @@ function M.open(program, first, saved, told, as, spot, inside)
 				return #what > 0 and run(id, what, { via = event.on and "control" or "key", at = nil }, nil)
 			end }
 		end
+		-- What a key does while it's held is the view's, as what a drag does (Around.drag_of).
+		for id in pairs(program.bindings.held) do
+			out[id] = { run = function(event)
+				local hold, is_down = view and view.hold, event.is_down
+				if not hold or is_down == nil or typed or editing then return false end
+				return hold(id, is_down)
+			end }
+		end
 		out.menu = { run = function(event)
 			end_offer()
 			return open_menu(event)
@@ -1726,13 +1735,13 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local given = program.is_draft(mine.at) and new.given and new.given() or nil
 			if given then
 				return given.write(function(bytes)
-					if not bytes then return told("its content can't be made", false) end
+					if not bytes then return told("the window returned no content", false) end
 					reach.find(mine.at, function(found)
 						if found.is ~= "done" then return told(results.why(found), false) end
 						local one = thing.read(types, found.value.type, found.value.value)
 						local now = one and thing.part(types, one, by.shows)
 						local at = now and now.value.at
-						if type(at) ~= "string" then return told("its file was replaced by something else", false) end
+						if type(at) ~= "string" then return told("its path no longer points to a file", false) end
 						reach.call(at, "replace", bytes, function(got) told(got.is ~= "done" and results.why(got) or nil, true) end)
 					end)
 				end)
@@ -1917,7 +1926,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local own_thing = mine
 			find_now(function(at, found, one)
 				if found.is ~= "done" then return hear(found) end
-				if not at then return hear(results.failed("The file was replaced by something else.")) end
+				if not at then return hear(results.failed("The path no longer points to a file.")) end
 				reach.call(at, "read", nil, function(got)
 					if got.is ~= "done" then return hear(got) end
 					local value = got.value.value
@@ -1936,7 +1945,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local own_thing = mine
 			find_now(function(at, found, one)
 				if found.is ~= "done" then return hear(found) end
-				if not at then return hear(results.failed("The file was replaced by something else.")) end
+				if not at then return hear(results.failed("The path no longer points to a file.")) end
 				local now = one and thing.part(types, one, by.shows)
 				local size, from = now and now.value.size_bytes, 0
 				local function go_on()
@@ -1975,7 +1984,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				if begun.is ~= "done" then return hear(begun) end
 				local value = begun.value.value
 				local writing = type(value) == "table" and value.is == "object" and value.fields.at or nil
-				if type(writing) ~= "string" then return hear(results.failed("It can't be written in parts.")) end
+				if type(writing) ~= "string" then return hear(results.failed("Large files can't be saved here.")) end
 				local function give_up(result)
 					--: is(result, results.Result(Boolean))
 					reach.call(writing, "give_up", nil, function() hear(result) end)
@@ -2090,7 +2099,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, look_for_folders = function(what)
 			local step, why = program.look.changes.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
-		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
+		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, change_files = program.change_files, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, version = function() return exact_at end, knows = function(version) exact_at, reads = version, true end, is_still = function(version, hear)
 				local own_thing = mine
 				find_now(function(at, found, one)

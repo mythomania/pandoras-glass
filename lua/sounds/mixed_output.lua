@@ -142,7 +142,7 @@ local function add(self, out, frames, rate)
 	--: is(frames, Number)
 	--: is(rate, Number)
 	local sound, to_channels = self.sound, self.output.options.channels
-	local ratio, channels, volume = sound.rate / rate, sound.channels, self.volume
+	local ratio, channels, volume = sound.rate / rate, sound.channels, self.volume * self.output.master
 	local first = floor(self.next)
 	if ratio == 1 and self.next == first then
 		if not keep(self, first, frames) then return false end
@@ -427,6 +427,8 @@ function Output:play(sound, options)
 	return playing
 end
 
+function Output:set_master(volume) self.master = checked_volume(volume) end
+
 function Output:keep_ready(is_wanted)
 	--: is(is_wanted, Boolean)
 	self.is_kept_ready = is_wanted
@@ -457,7 +459,7 @@ end
 return function(options)
 	--: is(options, Options)
 	local playing = {} --: is(playing, Map(Playing, Boolean))
-	local self = setmetatable({ options = options, playing = playing, line = nil, following = nil, opening = nil, problem = nil, tried_at = -AGAIN_MS, idle_since = 0, due_at = nil, is_closed = false,
+	local self = setmetatable({ options = options, playing = playing, master = 1, line = nil, following = nil, opening = nil, problem = nil, tried_at = -AGAIN_MS, idle_since = 0, due_at = nil, is_closed = false,
 		-- Frames given to the line since it was opened, and how many it can take now
 		written = 0, room = 0, left = nil,
 		-- is_resting: the line was told that this is all for now. is_trying: it gets a little silence. timing: when the frame was written of which it is to be found out when it's heard; before_ms: how

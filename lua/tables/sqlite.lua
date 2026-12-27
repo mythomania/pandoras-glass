@@ -527,7 +527,7 @@ function M.tables(options)
 					if not name then return "there is no such column" end
 					if tables.same(cell.value, cell.was) then continue end
 					problem = problem or problem_of(shape, { cell.value })
-					if not shape.can_change[cell.column] then problem = problem or name .. " is a generated column and can't be changed" end
+					if not shape.can_change[cell.column] then problem = problem or name .. " is a generated column" end
 					sets[#sets + 1] = named(name) .. "=" .. literal(cell.value)
 					checks[#checks + 1] = " AND " .. is_it(name, cell.value)
 					for k, key in ipairs(shape.keys) do if key == named(name) then new_key[k], is_renamed = literal(cell.value), true end end

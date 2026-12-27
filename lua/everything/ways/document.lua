@@ -153,7 +153,7 @@ function M.new(o)
 					add("web_everything", "Always from anywhere", "everything")
 				end
 				choices[#choices + 1] = { kind = "button", key = "web_not", look = sheet.choice, text = "Cancel", press = function() ask_about(nil) end }
-				out[#out + 1] = { kind = "text", key = "web", look = sheet.path, text = "Load pictures from the web? Their servers see your IP address and when you open this file." }
+				out[#out + 1] = { kind = "text", key = "web", look = sheet.path, text = "Load images from the web? Their servers see your IP address and when you open this file." }
 				out[#out + 1] = { kind = "group", key = "web ways", look = sheet.both, children = choices }
 				return out
 			end

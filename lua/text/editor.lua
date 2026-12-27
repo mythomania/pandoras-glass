@@ -23,7 +23,8 @@
 --   ed:compare(comparison): shows what differs from another version (text.comparison): what is only there in rows between the lines, and unchanged parts folded to a row each. nil: not any more
 --     ed:visible(...).changes -> { rows, added, words }, or nil: rows are { kind, y, h, sub, words, lines, from }: "removed": sub is a text.layout of what is visible of it, from y + sub_y on, words: the
 --     rectangles in it that differ; "fold": so many unchanged lines. added: the y and h of lines that the other version doesn't have; words: rectangles within them
---   ed:fold_with(folding): hides what is folded there (text.folding). ed:fold_marks(first, last) -> which of these lines can be folded or are. A press on such a mark, or in the gap beside the line, folds or opens it
+--   ed:fold_with(folding): hides what is folded there (text.folding). ed:fold_marks(first, last) -> which of these lines can be folded or are. A press on such a mark, or in the gap beside the line, folds or opens it. ed:is_on_control(x, y): whether a press there does that, or shows unchanged lines, and changes nothing in the selection
+--   ed:point(x, y): the pointer is there, nil: nowhere -> whether something looks otherwise now, and the fold whose sign it is over, or nil. ed:foldable(first, last) -> the y and h of the lines that a press would fold, or nil
 --   ed:caret_rect() -> x, y, height, or nil while the input method hides the
 --     caret. ed:sees_caret(): whether that is near what is visible; y is only estimated otherwise.
 --   ed.coloring: what is known of its colors (writing.coloring), or nil. ed:colors(first, last, colors) -> by the index of a line from first to last, what
@@ -272,7 +273,8 @@ function M.new(on, style)
 	local help = nil --: is(help, Optional(Marking))
 	local unit_of = nil --: is(unit_of, Optional(pieces.Pieces))
 	local found, words_selected = nil, nil --: is(found, Optional(Finding)); is(words_selected, Optional(List(edits.Selection)))
-	local self = setmetatable({ unit = "    ", unit_of = unit_of, help = help, found = found, words_selected = words_selected, wants_sight = false, on = on, folding = folding, comparison = comparison, differs = differs, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
+	local self = setmetatable({ unit = "    ", unit_of = unit_of, help = help, found = found, words_selected = words_selected, wants_sight = false, on = on, folding = folding, comparison = comparison, differs = differs, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil, pointed_fold = nil }, Editor)
+	--: is(self.pointed_fold, Optional(Number))
 	on.shown = {
 		before = function() self:drop_preedit() end,
 		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
@@ -458,21 +460,61 @@ function Editor:fold_marks(first, last)
 end
 --: is_function(Editor.fold_marks, { Editor, Number, Number }, { List(FoldMark) })
 
--- Whether it folded or opened something there.
-local function press_fold(self, x, y)
+-- The start of the lines that a press there folds or opens, or nil.
+local function fold_at(self, x, y)
 	--: is(self, Editor); is(x, Number); is(y, Number)
 	local parts, folding = self.parts, self.folding
-	if not parts or not folding or self.comparison then return false end
+	if not parts or not folding or self.comparison then return nil end
 	local index = parts:line_at_y(y).index
 	local lines = self.layout.lines
 	while index > 1 and (lines[index - 1] or error("no line")).par == (lines[index] or error("no line")).par do index = index - 1 end
 	local mark = self:fold_marks(index, index)[1]
-	if not mark then return false end
+	if not mark then return nil end
 	local is_on = mark.is_folded and x >= mark.x and x < mark.x + mark.w and y >= mark.y and y < mark.y + mark.h
 	local is_beside = x < 0 and x >= -parts.style.size and y >= mark.top and y < mark.y + mark.h
-	return (is_on or is_beside) and folding:toggle(mark.at)
+	return (is_on or is_beside) and mark.at or nil
 end
---: is_function(press_fold, { Editor, Number, Number }, { Boolean })
+--: is_function(fold_at, { Editor, Number, Number }, { Optional(Number) })
+
+function Editor:point(x, y)
+	--: is(x, Optional(Number)); is(y, Optional(Number))
+	local at = x and y and not self:is_in_base(x) and fold_at(self, x, y) or nil
+	local is_new, folding = at ~= self.pointed_fold, self.folding
+	self.pointed_fold = at
+	return is_new, at and folding and folding:hidden(at) or nil
+end
+--: is_function(Editor.point, { Editor, Optional(Number), Optional(Number) }, { Boolean, Optional(foldings.Fold) })
+
+function Editor:foldable(first, last)
+	--: is(first, Number); is(last, Number)
+	local folding, at, lines = self.folding, self.pointed_fold, self.layout.lines
+	local final = lines[last]
+	if not folding or not at or not final or folding:hidden(at) or not folding:can_fold(at) then return nil, nil end
+	local reach, top, bottom = folding:reach(at, final.start), nil, 0 --: is(top, Optional(Number))
+	if not reach then return nil, nil end
+	for i = first, last do
+		local line = lines[i]
+		if line and line.start >= reach.from and line.start < reach.to then top, bottom = top or line.top, line.top + line.height end
+	end
+	return top, top and bottom - top
+end
+--: is_function(Editor.foldable, { Editor, Number, Number }, { Optional(Number), Optional(Number) })
+
+-- The unchanged lines of a comparison that a press there shows, by the first of them, or nil.
+local function hidden_at(self, y)
+	--: is(self, Editor); is(y, Number)
+	local parts = self.parts
+	if not self.comparison or not parts then return nil end
+	for _, placed in ipairs(parts:rows_between(y, y + 1)) do if placed.row.to > placed.row.from then return placed.row.from end end
+	return nil
+end
+--: is_function(hidden_at, { Editor, Number }, { Optional(Number) })
+
+function Editor:is_on_control(x, y)
+	--: is(x, Number); is(y, Number)
+	return hidden_at(self, y) ~= nil or not self:is_in_base(x) and fold_at(self, x, y) ~= nil
+end
+--: is_function(Editor.is_on_control, { Editor, Number, Number }, { Boolean })
 
 function Editor:compare(comparison)
 	--: is(comparison, Optional(comparisons.Comparison))
@@ -1181,21 +1223,18 @@ function Editor:press(x, y, unit, extend, adds)
 	--: is(unit, String)
 	--: is(extend, Optional(Boolean))
 	--: is(adds, Optional(Boolean))
-	local comparison, parts = self.comparison, self.parts
-	if comparison and parts then
-		for _, placed in ipairs(parts:rows_between(y, y + 1)) do
-			if placed.row.to > placed.row.from then
-				self.pressed = nil
-				return comparison:unfold(placed.row.from)
-			end
-		end
+	local comparison, hidden = self.comparison, hidden_at(self, y)
+	if comparison and hidden then
+		self.pressed = nil
+		return comparison:unfold(hidden)
 	end
 	if self:is_in_base(x) then
 		self.pressed = nil
 		return press_base(self, x, y, unit, extend == true)
 	end
 	self.base_chosen = nil
-	if unit == "char" and not extend and not adds and press_fold(self, x, y) then
+	local folding, foldable = self.folding, unit == "char" and not extend and not adds and fold_at(self, x, y)
+	if folding and foldable and folding:toggle(foldable) then
 		self.pressed = nil
 		return
 	end

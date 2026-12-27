@@ -1,11 +1,11 @@
 -- The Ways in which things are shown, in the order in which they're asked. This and everything.start are the places that know which there are.
 --
---   ways({ sys, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
+--   ways({ sys, root, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
 --     saving: a files.saving. letters(size): how text in a picture is written
---     schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as everything.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil. shipped: everything.shipped
+--     text_help: of everything.starting.checkers, or nil. schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as everything.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil. shipped: everything.shipped
 return function(o)
 	local sys, settings, person, coloring, data_schemas, loading, font_families, model_way = o.sys, o.settings, o.person, o.coloring, o.schemas, o.loading, o.families, o.model_way
-	local home, on_disk, disk, shipped = o.home, { path_of = o.path_of }, { at = o.folder }, o.shipped
+	local root, home, on_disk, disk, shipped = o.root, o.home, { path_of = o.path_of }, { at = o.folder }, o.shipped
 	local backgrounds = { check = o.unreadable }
 	local pixels = sys.memory.UInt32s(1)
 	pixels:set(0, 0)
@@ -35,25 +35,54 @@ return function(o)
 		return out
 	end
 	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
+	-- What a film's container says (film.facts), of a file of the disk.
+	local function film_facts(at, told)
+		local path = on_disk.path_of(at)
+		local file = path and sys.files.open(path)
+		local size = file and file:size()
+		if not file or not size then
+			if file then file:close() end
+			return told(nil)
+		end
+		require("film.facts").read(size, function(from, count, give)
+			local view = file:bytes(from, count)
+			give(view and view:text(0, view:size()) or "")
+		end, function(found)
+			file:close()
+			told(found)
+		end)
+	end
+	-- The sound's settings. The output multiplies everything by the master volume, also what plays already.
+	local function sound_now() return settings.now().sound end
+	local volumes = { first = function() return sound_now().default_volume_percent.value / 100 end, master = function() return sound_now().master_volume_percent.value / 100 end,
+		set_master = function(volume) settings.change({ sound_now().master_volume_percent.to(math.floor(volume * 100 + 0.5)) }) end,
+		set_first = function(volume) settings.change({ sound_now().default_volume_percent.to(math.floor(volume * 100 + 0.5)) }) end }
+	if sys.sound then
+		settings.follow(function(now)
+			sys.sound:set_master(now.sound.master_volume_percent.value / 100)
+			return {}
+		end)
+	end
 	local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return settings.now().edited_jpeg_quality.value end, write = sys.write_pictures })
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size) return { fonts = person.style(16).fonts, size = size } end
 	local function pixels_of(items, area) return require("drawings.drawn").pixels(sys.memory, sys.glyphs, items, { x = area.x, y = area.y, w = area.width, h = area.height }, letters) end
 	local pdf_fonts = require("pdf.fonts")()
+	local names_known
+	local function character_names()
+		if not names_known then
+			local packed = sys.files.read_file(root .. "/data/unicode/names.txt.gz")
+			names_known = require("unicode.names").new(packed and require("inflate")(sys.memory).decompress(packed) or "")
+		end
+		return names_known
+	end
 	-- How files of this format open; nil: by size.
 	local function view_of(format)
 		local one = settings.now().default_view[format]
 		return one and one.value
 	end
 	local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, view_of, data_schemas, font_families)
-	local text_way = require("everything.ways.text")(coloring, nil, require("everything.text_place"))
-	local document_way = require("everything.ways.document").new({ text = text_way, view_of = view_of, web = loading and loading.way or nil, drawing = require("everything.drawn_document")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, colorer = coloring.colorer, languages = function() return sys.languages end,
-		path_of = on_disk.path_of, screen = function() return { w = 1920, h = 1080, density = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
-			-- Never a device or a pipe, which a document from somebody else could name.
-			local about = sys.files.status(path)
-			if not about or about.kind ~= "file" then return done(nil, "It isn't there.") end
-			sys.read_picture({ path = path }, { fit = fit }, done)
-		end, picture_of = function(bytes, fit, done) sys.read_picture({ bytes = bytes }, { fit = fit }, done) end }) })
+	local text_way = require("everything.ways.text")(coloring, o.text_help, require("everything.text_place"))
 	local ways = {
 		require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
 			local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -62,15 +91,23 @@ return function(o)
 		require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }),
 		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
-		require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
+		require("everything.ways.font").new(require("everything.opening_fonts")({ reader = sys.read_fonts, path_of = on_disk.path_of, names = character_names }), sys.font_folder and require("everything.installing_fonts").new({ files = sys.files, home = home, folder = sys.font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
+		require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),
 		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
 		data_way,
 		require("everything.ways.metadata")({ reading = metadata, data = data_way }),
 		require("everything.ways.link")(),
-		document_way,
+		require("everything.ways.document").new({ text = text_way, view_of = view_of, web = loading and loading.way or nil, drawing = require("everything.drawn_document")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, colorer = coloring.colorer, languages = function() return sys.languages end,
+			path_of = on_disk.path_of, screen = function() return { w = 1920, h = 1080, density = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
+				-- Never a device or a pipe, which a document from somebody else could name.
+				local about = sys.files.status(path)
+				if not about or about.kind ~= "file" then return done(nil, "No file at this path.") end
+				sys.read_picture({ path = path }, { fit = fit }, done)
+			end, picture_of = function(bytes, fit, done) sys.read_picture({ bytes = bytes }, { fit = fit }, done) end }) }),
 		text_way,
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "programs", shows = "running.program_rows.Listing", row = "running.program_rows.Row", kind = require("everything.list_kinds").programs }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
@@ -88,8 +125,13 @@ return function(o)
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
 	-- Before the Ways for pictures and data, which show the file that a character card is in.
-	local card_ways = require("everything.ways.card")({ document = document_way, view_of = view_of })
-	table.insert(ways, 2, card_ways.first)
-	table.insert(ways, #ways, card_ways.asked)
-	return { list = ways, metadata = metadata, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
+	for _, one in ipairs(ways) do
+		if one.id == "document" then
+			local card_ways = require("everything.ways.card")({ document = one, view_of = view_of })
+			table.insert(ways, 2, card_ways.first)
+			table.insert(ways, #ways, card_ways.asked)
+			break
+		end
+	end
+	return { list = ways, metadata = { read = metadata.read, properties = require("film.facts").found_by(metadata.properties) }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
 end

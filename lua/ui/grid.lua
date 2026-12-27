@@ -1706,7 +1706,7 @@ function Grid:begin(text)
 	if not active then return hint(self, "No cell is selected") end
 	local column = self.table.columns[active.column]
 	if not column then return end
-	if column.is_fixed then return hint(self, column.name .. " is calculated and can't be changed") end
+	if column.is_fixed then return hint(self, "“" .. column.name .. "” is a calculated column") end
 	later(self, function(done)
 		find_row(self, active.key, function(index)
 			local line = self.lines[index]
@@ -1898,7 +1898,7 @@ local function paste(self, given, values, as_typed, moved)
 		if values then
 			local own = values[i]
 			local value = tables.given(own and own[k])
-			if column.is_fixed then return nil, column.name .. " is calculated and can't be changed" end
+			if column.is_fixed then return nil, "“" .. column.name .. "” is a calculated column" end
 			local by_hand = as_typed[i]
 			if by_hand and by_hand[k] then return tables.typed(tables.text(value), column, kinds, before) end
 			-- A formula would refer to other cells there, so its result is pasted.

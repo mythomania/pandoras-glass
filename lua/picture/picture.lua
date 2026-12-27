@@ -135,7 +135,7 @@ local function read_about(self, all, profile)
 	end
 	local known = self.known
 	local wide, high = way > 4 and h or w, way > 4 and w or h
-	if known and (known.width ~= wide or known.height ~= high or known.count ~= max(1, #lengths) or known.has_alpha ~= (list[4] == "1")) then error("the file now contains a different picture", 0) end
+	if known and (known.width ~= wide or known.height ~= high or known.count ~= max(1, #lengths) or known.has_alpha ~= (list[4] == "1")) then error("the file now contains a different image", 0) end
 	self.stored_w, self.stored_h, self.way = w, h, way
 	self.width, self.height = wide, high
 	self.has_alpha, self.alpha_apart, self.format = list[4] == "1", list[5] == "1", list[6] or ""
@@ -345,9 +345,9 @@ local function get_deep(self, process, from, count, wide, deep, first, right, do
 	--: is(self, Picture); is(process, processes.Process); is(from, Number); is(count, Number); is(wide, Number); is(deep, memories.UInt16s); is(first, Number); is(right, Number); is(down, Number); is(done, Function({ Optional(String) }, {}))
 	local memory = self.pool.opts.memory
 	process:ask({ from, count, 0 }, "rows", STEP_MS, function(answer, why)
-		if not answer then return done(why or "the picture can't be read") end
+		if not answer then return done(why or "the image can't be read") end
 		local values = memory.UInt16s(wide * count * 4)
-		if not process:read(0, values:bytes()) then return done("the picture can't be read") end
+		if not process:read(0, values:bytes()) then return done("the image can't be read") end
 		for y = 0, count - 1 do
 			for x = 0, wide - 1 do
 				local at, to = (y * wide + x) * 4, (first + y * down + x * right) * 4
@@ -357,8 +357,8 @@ local function get_deep(self, process, from, count, wide, deep, first, right, do
 		if not self.alpha_apart then return done(nil) end
 		process:ask({ from, count, 1 }, "rows", STEP_MS, function(its, trouble)
 			local alpha = memory.UInt16s(wide * count)
-			if not its then return done(trouble or "the picture can't be read") end
-			if not process:read(0, alpha:bytes()) then return done("the picture can't be read") end
+			if not its then return done(trouble or "the image can't be read") end
+			if not process:read(0, alpha:bytes()) then return done("the image can't be read") end
 			for y = 0, count - 1 do
 				for x = 0, wide - 1 do deep:set((first + y * down + x * right) * 4 + 3, alpha:get(y * wide + x)) end
 			end
@@ -379,12 +379,12 @@ local function get_rows(self, process, from, count, wide, done)
 	process:ask({ from, count, 0 }, "rows", STEP_MS, function(answer, why)
 		if not answer then return done(nil, nil, why) end
 		local px = memory.UInt32s(wide * count)
-		if not process:read(0, px:bytes()) then return done(nil, nil, "the picture can't be read") end
+		if not process:read(0, px:bytes()) then return done(nil, nil, "the image can't be read") end
 		if not self.alpha_apart then return done(px, nil, nil) end
 		process:ask({ from, count, 1 }, "rows", STEP_MS, function(its, trouble)
 			local alpha = memory.Bytes(wide * count)
 			if not its then return done(nil, nil, trouble) end
-			if not process:read(0, alpha) then return done(nil, nil, "the picture can't be read") end
+			if not process:read(0, alpha) then return done(nil, nil, "the image can't be read") end
 			done(px, alpha, nil)
 		end)
 	end)
@@ -509,7 +509,7 @@ end
 --: is_function(read, { Picture, Wanted, Shown }, { Request })
 
 function Picture:read(options, done)
-	if self.is_closed then error("the picture is closed") end
+	if self.is_closed then error("the image is closed") end
 	return read(self, options, done)
 end
 --: is_function(Picture.read, { Picture, Wanted, Shown }, { Request })

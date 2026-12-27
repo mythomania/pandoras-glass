@@ -1,4 +1,4 @@
--- Opens the file of a 3D model: a scene (model.scene) that a reader made of it, and pictures of that by a drawer (model.drawing).
+-- Opens the file of a 3D model: a scene (model.scene) that a reader made of it, and frames of it from a drawer (model.drawing).
 --
 --   opening({ memory, wake, read, beside, path_beside, picture, drawer }) -> Opening. wake: linux.system's
 --     read(path, done): done(model), or done(nil, why) if the file isn't a model that
@@ -7,11 +7,11 @@
 --     beside(path, names, into, done): fills `into` with the first bytes of the file that these names lead to from
 --       the folder of the model's file, one folder or file after the other; done(why), nil if all are there
 --     path_beside(path, names) -> the path of that file, or nil if it isn't below the folder of the model's file
---     picture(from, done): done(what is in this picture file, colors multiplied with alpha), or done(nil). from: path,
+--     picture(from, done): done(what is in this image file, colors multiplied with alpha; and how wide and high the file's image is, if this is a smaller one), or done(nil). from: path,
 --       or bytes
 --   Opening: open(path, is_alone, done): done(opened), or done(nil, why). is_alone: files that the model names aren't read
 --     small(path, side, is_alone, how, done): done(a preview of `side` pixels), or done(nil). how: the light as a Projection has it, the free camera's
---       angle of view (nil: the usual one), and whether it's seen from the file's first camera if it has one
+--       field of view (nil: the default), and whether it's seen from the file's first camera if it has one
 --   Opened: scene, source: what a drawer gets of it, for who makes something else of it. cameras: those of the file that one can stand at. pose: the matrix of the camera's node. lacks: what isn't shown of it
 --     show(done): done(a drawer's Shown), or done(nil, why); not after close(). close(): also closes what was shown
 local cameras = require("model.camera")
@@ -33,12 +33,12 @@ local PIECE = 4 * 1024 * 1024
 --:     read = Function({ String, Function({ Optional(Model), Optional(String) }, {}) }, {}),
 --:     beside = Function({ String, List(String), memories.Bytes, Function({ Optional(String) }, {}) }, {}),
 --:     path_beside = Function({ String, List(String) }, { Optional(String) }),
---:     picture = Function({ From, Function({ Optional(raster.Image) }, {}) }, {}), drawer = drawing.Drawer }
+--:     picture = Function({ From, Function({ Optional(raster.Image), Optional(Number), Optional(Number) }, {}) }, {}), drawer = drawing.Drawer }
 --: Opened = { scene = scenes.Scene, source = drawing.Source, cameras = List(cameras.Standing), lacks = List(scenes.Lack), show = Function({ Function({ Optional(drawing.Shown), Optional(String) }, {}) }, {}), close = Function({}, {}) }
 
 --: Opening = { open = Function({ String, Boolean, Function({ Optional(Opened), Optional(String) }, {}) }, {}), small = Function({ String, Number, Boolean, cameras.How, Function({ Optional(raster.Image) }, {}) }, {}) }
 
--- A picture's colors as they were before they were multiplied with alpha, in a memory of its own.
+-- An image's colors as they were before they were multiplied with alpha, in a memory of its own.
 local function plain(memory, image)
 	--: is(memory, memories.Memory); is(image, raster.Image)
 	local count = image.w * image.h
@@ -123,11 +123,11 @@ return function(o)
 		end, picture = function(index, done)
 			local image = scene.images[index]
 			local buffer = image and image.buffer and scene.buffers[image.buffer]
-			local function decoded(got)
-				--: is(got, Optional(raster.Image))
-				done(got and not is_closed() and plain(o.memory, got) or nil)
+			local function decoded(got, wide, high)
+				--: is(got, Optional(raster.Image)); is(wide, Optional(Number)); is(high, Optional(Number))
+				done(got and not is_closed() and plain(o.memory, got) or nil, wide, high)
 			end
-			--: is_function(decoded, { Optional(raster.Image) }, {})
+			--: is_function(decoded, { Optional(raster.Image), Optional(Number), Optional(Number) }, {})
 			if not image then return done(nil) end
 			local names = image.file
 			if names then

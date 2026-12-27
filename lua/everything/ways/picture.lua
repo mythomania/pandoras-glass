@@ -1,18 +1,18 @@
--- Shows a picture. Edits are kept as steps over the original, so they can still be changed later. They are cropping, and what is drawn over it. The file isn't changed until the user saves. Copying or dragging the picture to another program
+-- Shows an image. Edits are kept as steps over the original, so they can still be changed later. They are cropping, and what is drawn over it. The file isn't changed until the user saves. Copying or dragging the image to another app
 -- provides the edited version.
 --
---   picture({ checkers, opener, draw }) -> a Way. draw: what the tools for drawing over it need (drawings.on_picture): the colors that are offered, and boards.ids; nil: it can't be drawn on. checkers(one, other) -> a picture of 2 by 2 squares in these colors
---   Opener: first(around, told): the picture in the file, or nil if it isn't one. of_content(content, told): the picture for this file content, or nil. small: as in Way. fill_behind: of everything.on_plane
---   Opened: content: of the file. is_png: whether it's a PNG without animation. can_save(): whether an edited version can be saved in the format of the file. close(): the picture is no longer shown
+--   picture({ checkers, opener, draw }) -> a Way. draw: what the tools for drawing over it need (drawings.on_picture): the colors that are offered, and boards.ids; nil: it can't be drawn on. checkers(one, other) -> an image of 2 by 2 squares in these colors
+--   Opener: first(around, told): the image in the file, or nil if it isn't one. of_content(content, told): the image for this file content, or nil. small: as in Way. fill_behind: of everything.on_plane
+--   Opened: content: of the file. is_png: whether it's a PNG without animation. can_save(): whether an edited version can be saved in the format of the file. close(): the image is no longer shown
 --     grid: where the edges of an area can be so that the file isn't encoded again when it's saved; nil: that makes no difference
---     show(part or nil, timers, told) -> Showing: that part, or the whole picture. told(): `solid` is available now
---     fill(part or nil, shapes, mode, is_named_nine, timers) -> picture.filled's Filled: that part, or the whole picture, with these shapes over it, for something that it fills
+--     show(part or nil, timers, told) -> Showing: that part, or the whole image. told(): `solid` is available now
+--     fill(part or nil, shapes, mode, is_named_nine, timers) -> picture.filled's Filled: that part, or the whole image, with these shapes over it, for something that it fills
 --     again(around, is_anew, hear): checks the file again. is_anew: reopens it even if it's unchanged
 --     crop(part, as, shapes, give): give(new), or give(nil, why): the part as a file, with these items (drawings.drawing) over it. as: the format that it has to have, and its quality (everything.picture_formats); nil: a JPEG stays one, and anything else becomes a PNG. new: content: of the file, or what writes it, if it's on another computer; read(told): then the content itself, or nil; is_png; lost: a message about what the file has and this one doesn't, or nil
---     without(part or nil, shapes, give): that part, or the whole picture, without metadata. give(content, is_png, said), content: as in New: as in picture.metadata.removing; nil: not supported
+--     without(part or nil, shapes, give): that part, or the whole image, without metadata. give(content, is_png, said), content: as in New: as in picture.metadata.removing; nil: not supported
 --       replace: nil: the content is here. Otherwise it's on the computer of the file: puts it there, and what was there before into the trash. told(before, said): that back in its place, as another Replace, and what the user should know, or ""; told(nil, why)
---   Again: opened: the new picture. gone: why the file can't be read. why: why it can be read but not shown. All nil: the picture is unchanged
---   Showing: solid: picture.solid, for an animated picture with transparency
+--   Again: opened: the new image. gone: why the file can't be read. why: why it can be read but not shown. All nil: the image is unchanged
+--   Showing: solid: picture.solid, for an animated image with transparency
 local changes = require("things.changes")
 local invoking = require("actions.invoking")
 local picture_formats = require("everything.picture_formats")
@@ -48,7 +48,7 @@ local way = require("everything.way")
 --: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
 --: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, format = Optional(String), lost = Optional(String), replace = Optional(Replace) }
 --: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.Filled }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(boards.Item), Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
---: Opener = { fill_behind = on_plane.FillBehind, first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
+--: Opener = { fill_behind = on_plane.FillBehind, first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})) }
 --: extends(drawings.Tool, way.Tool)
 --: Draw = { palette = List(drawing_tools.Named), new_id = Function({}, { String }) }
 --: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener, draw = Optional(Draw) }
@@ -245,7 +245,7 @@ return function(o)
 					around.replace(to, function(result)
 						if result.is ~= "done" then return done(results.why(result)) end
 						o.opener.of_content(to, function(new)
-							if not new then return done("Can't read the picture.") end
+							if not new then return done("Can't read the image.") end
 							local before = picture
 							picture, whole = new, { x = 0, y = 0, width = new.width, height = new.height }
 							shapes = new_shapes
@@ -312,12 +312,12 @@ return function(o)
 					local old, old_part, old_shapes, its = picture.content, part, shapes, picture
 					around.say("Saving…")
 					picture.crop(part, nil, shapes, function(new)
-						if not new then return around.say("Can't read the picture.") end
+						if not new then return around.say("Can't read the image.") end
 						local lost, confirm, content, there = new.lost, around.confirm, new.content, new.replace
 						-- It may have been closed or changed meanwhile, or while the question was open.
 						local function has_changed()
 							if not is_closed and picture == its and part == old_part and shapes == old_shapes then return false end
-							around.say("Not saved: the picture changed. Try again.")
+							around.say("Not saved: the image changed. Try again.")
 							return true
 						end
 						--: is_function(has_changed, {}, { Boolean })
@@ -575,7 +575,7 @@ return function(o)
 							around.say("Saving…")
 							picture.crop(part, how, shapes, function(new, why)
 								if not new then
-									around.say("Not saved: " .. (why or "the picture can't be read") .. ".")
+									around.say("Not saved: " .. (why or "the image can't be read") .. ".")
 									return context.finish()
 								end
 								add_to(name, new.content, folder, moves, function(is_there)
@@ -602,13 +602,13 @@ return function(o)
 						rest[1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()) }, run = function(given, context)
 							local how = picture_formats.read(given.format)
 							if not how then
-								around.say("Not saved: a copy can't have this format.")
+								around.say("Not saved: unknown format.")
 								return context.finish()
 							end
 							-- Encoding a large picture takes a few seconds, and more of them for a size.
 							around.say("Saving a copy…")
 							picture.crop(part, how, shapes, function(new, why)
-								if new then around.add(new_name(picture_formats.ending(new.is_png, new.format or "jpeg")), new.content, new.lost) else around.say("Not saved: " .. (why or "the picture can't be read") .. ".") end
+								if new then around.add(new_name(picture_formats.ending(new.is_png, new.format or "jpeg")), new.content, new.lost) else around.say("Not saved: " .. (why or "the image can't be read") .. ".") end
 								context.finish()
 							end)
 						end }
@@ -628,7 +628,7 @@ return function(o)
 							-- Encoding a large picture takes a few seconds.
 							around.say("Saving a copy…")
 							picture.crop(part, nil, shapes, function(new)
-								if new then around.add(new_name(new.is_png and "png" or nil), new.content, new.lost) else around.say("Can't read the picture.") end
+								if new then around.add(new_name(new.is_png and "png" or nil), new.content, new.lost) else around.say("Can't read the image.") end
 								context.finish()
 							end)
 						end } } --: is(out, List(invoking.Action))

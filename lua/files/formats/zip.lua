@@ -2,7 +2,7 @@
 --
 --   zip(tools) -> the Format. tools: { now_ms, wake, unix_time(), memory: bind.memory }. An empty file is an archive with nothing in it
 --
--- What nothing here can do: read content that is encrypted or packed in another way than "deflate". Such entries are there, and are renamed and kept as they are.
+-- What nothing here can do: read content that is encrypted or compressed with another method than "deflate". Such entries are there, and are renamed and kept as they are.
 -- When something was changed is known if the archive says it in UTC, as Info-ZIP does; else it has a time without a time zone.
 -- Entries that overlap have no honest reason, and are how a small archive unpacks to a huge one, so such an archive fails.
 -- What was signed is only known by the names of the signatures: META-INF of a jar, and those of Office's documents. An APK's is behind the last entry.
@@ -246,7 +246,7 @@ return function(tools)
 		steps.now(file.read_part({ from_byte = entry.at, count_bytes = ENTRY_BYTES }, function(head)
 			if head.is ~= "done" then return fail(head) end
 			local from = entry.at + ENTRY_BYTES + number(head.value, 27, 2) + number(head.value, 29, 2)
-			if head.value:sub(1, 4) ~= ENTRY or from + entry.packed_bytes > entry.next_at then return fail(results.failed("it's damaged: no local file header at the recorded offset")) end
+			if head.value:sub(1, 4) ~= ENTRY or from + entry.packed_bytes > entry.next_at then return fail(results.failed("it's damaged: its local file header doesn't match the central directory")) end
 			next_(from)
 		end))
 	end

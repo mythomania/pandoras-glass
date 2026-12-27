@@ -1,13 +1,13 @@
--- YAML 1.2.2 as it's written: what is in it, with the place of everything, also if something is wrong with it. The types are those of the core schema (section 10.3), so `no` is a text; what readers of 1.1 take for
+-- YAML 1.2.2 as it's written: what is in it, with the place of everything, also if something is wrong with it. The types are those of the core schema (section 10.3), so `no` is a string; what readers of 1.1 take for
 -- something else is told by `doubt`.
 --
 --   yaml_read.read(text) -> tree.Read. Its root has a node for each document
 --   yaml_read.alone(source) -> the Node of a value that stands alone, or nil and why it isn't one
 --   yaml_read.kind_of(source) -> what a text without quotes is: "text", "number", "yes or no" or "nothing"
 --   yaml_read.doubt(source) -> what others take a text without quotes for, in words, or nil
--- Node.style: "plain", '"', "'", "|", ">", "block", "flow", "pair" (`[a: b]`), or "" where nothing is written. Node.value of what is the same as another (kind "same"): that one's name; Node.same is that one, always one above it.
+-- Node.style: "plain", '"', "'", "|", ">", "block", "flow", "pair" (`[a: b]`), or "" where nothing is written. Node.value of an alias (kind "same"): the anchor's name; Node.same is the anchored node, always above it.
 --
--- A mistake takes the entry that it's in, with all lines that are further in than this one.
+-- A syntax error takes the item that it's in, with all lines that are further in than this one.
 local tree = require("data.tree")
 local utf8 = require("unicode.utf8")
 

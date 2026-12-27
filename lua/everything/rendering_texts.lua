@@ -194,7 +194,7 @@ return function(o)
 				if not one or not read then return told(results.failed("It isn't in the document.")) end
 				steps.now(read(one, function(found)
 					if found.is ~= "done" then return told(found) end
-					if not is_picture(found.value) then return told(results.failed("Unsupported picture format.")) end
+					if not is_picture(found.value) then return told(results.failed("Unsupported image format.")) end
 					told(results.done(in_memory(tools, found.value)))
 				end))
 			end))
@@ -204,7 +204,7 @@ return function(o)
 		if wanted.is_once and not o.can_change then return results.later(tools, told, results.failed("This device can only view.")) end
 		return web.get(remote, path_of(wanted.file), wanted.is_once, function(bytes, why)
 			if not bytes then return told(results.failed(why or "It can't be loaded.")) end
-			if not is_picture(bytes) then return told(results.failed("Unsupported picture format.")) end
+			if not is_picture(bytes) then return told(results.failed("Unsupported image format.")) end
 			told(results.done(in_memory(tools, bytes)))
 		end)
 	end } --: is(own, rendered_texts.RenderedTexts)

@@ -30,7 +30,7 @@ A kind is a file in `lua/backdrop/kinds/` (`backdrop.kind` has the fields) and a
 |---|---|---|
 | Our own window, behind its menus, controls and panels | us (`lua/backdrop/behind.lua`) | everything |
 | Other windows, behind our windows and the command palette | the compositor | whether there's a blur in the list. Its strength is in the compositor's settings |
-| What is behind windows, the command palette, menus and panels in the page | the browser, by `backdrop-filter`; the noise is a picture (`page/everything/backdrop.js`) | `blur` with its radius (always Gaussian), `color` and `noise`, which always comes last. Not the lenses: only Chromium can distort what is behind an element |
+| What is behind windows, the command palette, menus and panels in the page | the browser, by `backdrop-filter`; the noise is a picture (`lua/in_page/backdrop.lua`) | `blur` with its radius (always Gaussian), `color` and `noise`, which always comes last. Not the lenses: only Chromium can distort what is behind an element |
 
 - **Menus and panels are surfaces of their own (popups) over the window's.** So the effect is drawn into the window, below them, where a background is (`ground` in `ui.elements`). Where a popup extends past the window, what is there belongs to other programs. If the list has a blur, the compositor is asked to blur that part (`popup:blur`), and only that, so that nothing is blurred twice. Hyprland does so if its `decoration:blur:popups` is on, which it isn't by default.
 - **The compositor's settings are never changed.** They're the user's, and they apply to all programs.

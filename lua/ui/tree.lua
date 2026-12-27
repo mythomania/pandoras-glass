@@ -1884,6 +1884,8 @@ local function draw_folds(list, inside, node, el, on, first, last, left, gutter)
 	local folding, is_over = on.folding, node.hub.hovered == node.path
 	if not folding or not is_over and #folding.folded == 0 then return end
 	local quiet = el.numbers or el.color
+	local top, high = on:foldable(first, last)
+	if is_over and top and high then inside:fill(left, top, node.w - left, high, el.color % 0x1000000 + 0x18000000) end
 	for _, one in ipairs(on:fold_marks(first, last)) do
 		if one.is_folded then
 			local dots = sign_layout(el.style, "⋯")

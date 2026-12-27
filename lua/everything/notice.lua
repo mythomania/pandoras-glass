@@ -1,6 +1,6 @@
--- A message in its own small window, for when there's no window to show it next to. It closes on a click, with the shortcut that closes the command palette, and after some time.
+-- A notice in its own small window, for when there's no window to show it beside. It closes on a click, with the shortcut that closes the search window, and after some time.
 --
---   notice.open(options, text, clicked) -> close, or nil and why no window could be opened. clicked: nil: the message is about something in progress, and stays until close() is called
+--   notice.open(options, text, clicked) -> close, or nil and why no window could be opened. clicked: nil: the notice is about something in progress, and stays until close() is called
 local bindings = require("ui.bindings")
 local edged = require("ui.edged")
 local elements = require("ui.elements")
