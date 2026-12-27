@@ -10,6 +10,7 @@
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local on_disk = require("files.on_disk")
+local processes = require("linux.processes")
 local sockets = require("linux.sockets")
 
 --: local Descriptor = libc.Descriptor
@@ -18,6 +19,9 @@ local sockets = require("linux.sockets")
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M }
 
 local ROOM = 65536
+-- After changes were read, the next ones are read no sooner than this. The kernel makes one of equal ones that follow each other unread, so a file that is written to all the time costs
+-- 20 readings a second, not one for each write; the first change after a quiet time is still told at once.
+local REST_MS = 50
 -- struct inotify_event: wd, mask, cookie, len, name
 local HEAD = 16
 
@@ -25,8 +29,14 @@ return function(opts)
 	--: is(opts, Options)
 	local c = opts.c
 	local M = {}
+	local now_ms = processes(c).now_ms
 	local fd = nil
 	--: is(fd, Optional(Descriptor))
+	local receive = nil
+	--: is(receive, Optional(Function({}, {})))
+	local function listen()
+		if fd and receive then opts.socket.watch(fd, receive) end
+	end
 	-- The kernel gives the same number for the same file, by whatever path.
 	local watches = {}
 	--: is(watches, Map(Number, List(Watch)))
@@ -43,9 +53,11 @@ return function(opts)
 		for _, one in ipairs(all) do one.heard(what, name) end
 	end
 
-	local function receive()
+	receive = function()
 		local own = fd
 		if not own then return end
+		opts.socket.watch(own, nil)
+		opts.socket.wake(listen, now_ms() + REST_MS)
 		local room = opts.memory.Bytes(ROOM)
 		local count = c.read(own, room)
 		local at = 0
@@ -82,7 +94,7 @@ return function(opts)
 			local new, reason = c.inotify_init1(c.IN_CLOEXEC)
 			if not new then return nil, reason and c.strerror(reason) or "" end
 			fd = new
-			opts.socket.watch(new, receive)
+			listen()
 		end
 		local own = fd
 		if not own then return nil, "" end
@@ -130,6 +142,7 @@ return function(opts)
 	function M.close()
 		local own = fd
 		if own then
+			opts.socket.wake(listen, nil)
 			opts.socket.watch(own, nil)
 			c.close(own)
 		end
