@@ -673,7 +673,15 @@ return function(o)
 				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				noted:wrote("page")
 				around.keep()
-			end, looked = function() if look_again then look_again() end end, reload = function(done)
+			end, looked = function()
+				local links = {} --: is(links, List(Thing))
+				for name in pairs(shown_now) do
+					local one = thing_at(name)
+					if one and one.type == thing.LINK then links[#links + 1] = one end
+				end
+				if #links > 0 then around.small_again(links) end
+				if look_again then look_again() end
+			end, reload = function(done)
 				local now = searching
 				if now then now.again() end
 				hearers[#hearers + 1] = done

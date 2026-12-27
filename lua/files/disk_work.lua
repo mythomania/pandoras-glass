@@ -309,17 +309,28 @@ local function work(disk, memory, random, now_ms)
 		return in_folder(text(given[1]), given[2], function(held)
 			local found, why = disk.list(held.path)
 			if not found then return nil, why end
-			local names = {} --: is(names, List(String))
-			for _, one in ipairs(found) do if one.name:sub(1, 1) ~= "." then names[#names + 1] = one.name end end
-			local folded = {} --: is(folded, Map(String, String))
-			for _, name in ipairs(names) do folded[name] = texts.fold(name) end
-			table.sort(names, function(a, b)
-				local one, other = folded[a] or a, folded[b] or b
-				if one == other then return a < b end
-				return one < other
-			end)
-			local out = { #names } --: is(out, List(Value))
-			for i = 1, math.min(#names, number(given[3])) do out[i + 1] = names[i] end
+			-- Only the first ones are kept while looking, since a folder can have hundreds of thousands.
+			local first, folds, count, most = {}, {}, 0, number(given[3]) --: is(first, List(String)); is(folds, List(String))
+			for _, one in ipairs(found) do
+				local name = one.name
+				if name:sub(1, 1) == "." then continue end
+				count = count + 1
+				local fold, at = texts.fold(name), #first + 1
+				while at > 1 do
+					local before, before_name = folds[at - 1] or "", first[at - 1] or ""
+					if before < fold or before == fold and before_name < name then break end
+					at = at - 1
+				end
+				if at > most then continue end
+				table.insert(first, at, name)
+				table.insert(folds, at, fold)
+				if #first > most then
+					table.remove(first)
+					table.remove(folds)
+				end
+			end
+			local out = { count } --: is(out, List(Value))
+			for _, name in ipairs(first) do out[#out + 1] = name end
 			return out, nil
 		end)
 	end
