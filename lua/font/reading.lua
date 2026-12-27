@@ -6,17 +6,18 @@
 --   Font:
 --     faces: how many the file has. They count from 1, everywhere here
 --     names(told): told(the names of the faces, with their styles), as many as were read in a short time
---     face(index, told): from now on, all is about this one, at the defaults of its axes and features. told(face), or told(nil, why)
+--     face(index, told): from now on, all is about this one, at the defaults of its axes and features. told(face, nil, text), or told(nil, why). text: what font.face reads
 --     set(axes, features): what differs from the defaults, by tag
 --     lay(text, size, width, told): the text in lines no wider than width, in logical pixels. told(laid), or told(nil, why)
 --     characters(first, count, told): characters of the face from this one on, at most so many. told(them), at least one, or told(nil, why)
 --     glyph(id) -> what was read of it by now, for `lay` and `characters`. It's another one after `set`
 --     color(id, size, color, told): the picture of a glyph with colors of its own, at `size` device pixels per em. color: of the text, 0xAARRGGBB. told(picture), or told(nil)
 --     close(): nothing is told any more
---   Face: what the font says of itself, in its own words; "" where it says nothing. ranges: its code points, as text.harfbuzz' unicodes has them. characters: how many. sample: a text for it. letters: two characters
+--   Face: of font.face
 --   Laid: height: logical pixels. glyphs: three numbers for each: its id, and x and y of its origin from the top left
 --   Glyph: contours: as in text.harfbuzz, in units of the face, y up; nil: it has colors
 local contents = require("web.json")
+local faces = require("font.face")
 local files = require("files.on_disk")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
@@ -43,32 +44,6 @@ local WOFF2, COLORED = 3, -1
 local WRONG = "its reader answered wrongly"
 
 --: local Contour = harfbuzz.Contour
---: Axis = { tag = String, name = String, min = Number, default = Number, max = Number, is_hidden = Boolean }
---: Style = { name = String, axes = Map(String, Number) }
---: Feature = { tag = String, name = String }
---: Face = {
---:   family = String,
---:   style = String,
---:   version = String,
---:   manufacturer = String,
---:   designer = String,
---:   description = String,
---:   license = String,
---:   license_url = String,
---:   copyright = String,
---:   glyphs = Number,
---:   characters = Number,
---:   units = Number,
---:   ascender = Number,
---:   descender = Number,
---:   ranges = List(Number),
---:   axes = List(Axis),
---:   styles = List(Style),
---:   features = List(Feature),
---:   sample = String,
---:   letters = String,
---:   is_incomplete = Boolean,
---: }
 --: Glyph = { contours = Optional(List(Contour)) }
 --: Laid = { height = Number, glyphs = List(Number) }
 --: Character = { code = Number, glyph = Number }
@@ -76,7 +51,7 @@ local WRONG = "its reader answered wrongly"
 --: Font = {
 --:   faces = Number,
 --:   names = Function({ Function({ List(String) }, {}) }, {}),
---:   face = Function({ Number, Function({ Optional(Face), Optional(String) }, {}) }, {}),
+--:   face = Function({ Number, Function({ Optional(faces.Face), Optional(String), Optional(String) }, {}) }, {}),
 --:   set = Function({ Map(String, Number), Map(String, Number) }, {}),
 --:   lay = Function({ String, Number, Number, Function({ Optional(Laid), Optional(String) }, {}) }, {}),
 --:   characters = Function({ Number, Number, Function({ Optional(List(Character)), Optional(String) }, {}) }, {}),
@@ -99,61 +74,6 @@ local function hex(text)
 	return (text:gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
 end
 --: is_function(hex, { String }, { String })
-
-local function finite(value, most)
-	--: is(value, Number); is(most, Number)
-	-- NaN isn't as large as itself.
-	if value ~= value or value > most or value < -most then error(WRONG, 0) end
-	return value
-end
---: is_function(finite, { Number, Number }, { Number })
-
--- What a face says of itself, from the JSON object that font.work has written.
-function M.face_of(text)
-	--: is(text, String)
-	local f = values.fields((contents.read(text)))
-	local function word(value) return value ~= nil and values.text(value) or "" end
-	--: is_function(word, { Optional(contents.Json) }, { String })
-	local function map(value)
-		--: is(value, Optional(contents.Json))
-		local out = {} --: is(out, Map(String, Number))
-		for key, one in pairs(values.fields(value)) do out[key] = values.number(one) end
-		return out
-	end
-	--: is_function(map, { Optional(contents.Json) }, { Map(String, Number) })
-	local ranges, axes, styles, features = {}, {}, {}, {} --: is(ranges, List(Number)); is(axes, List(Axis)); is(styles, List(Style)); is(features, List(Feature))
-	local last = -1
-	for i, one in ipairs(values.items(f.ranges)) do
-		local code = values.number(one)
-		-- Ascending, and only characters.
-		if code % 1 ~= 0 or code < last or code > 0x10FFFF then error(WRONG, 0) end
-		ranges[i], last = code, code
-	end
-	if #ranges % 2 ~= 0 then error(WRONG, 0) end
-	for i, one in ipairs(values.items(f.axes)) do
-		local axis = values.fields(one)
-		local least, usual, most = values.number(axis.min), values.number(axis.default), values.number(axis.max)
-		if not (least <= usual and usual <= most) then error(WRONG, 0) end
-		axes[i] = { tag = values.text(axis.tag), name = values.text(axis.name), min = finite(least, 32768), default = usual, max = finite(most, 32768), is_hidden = values.boolean(axis.is_hidden) }
-	end
-	for i, one in ipairs(values.items(f.styles)) do
-		local style = values.fields(one)
-		styles[i] = { name = values.text(style.name), axes = map(style.axes) }
-	end
-	for i, one in ipairs(values.items(f.features)) do
-		local feature = values.fields(one)
-		features[i] = { tag = values.text(feature.tag), name = values.text(feature.name) }
-	end
-	local units, count = values.number(f.units), 0
-	if not (units > 0 and units <= 65536) then error(WRONG, 0) end
-	for i = 1, #ranges, 2 do count = count + (ranges[i + 1] or 0) - (ranges[i] or 0) + 1 end
-	local out = { family = word(f.family), style = word(f.style), version = word(f.version), manufacturer = word(f.manufacturer), designer = word(f.designer), description = word(f.description), license = word(f.license),
-		license_url = word(f.license_url), copyright = word(f.copyright), glyphs = values.number(f.glyphs), characters = count, units = units, ascender = finite(values.number(f.ascender), FARTHEST),
-		descender = finite(values.number(f.descender), FARTHEST), ranges = ranges, axes = axes, styles = styles, features = features, sample = word(f.sample), letters = word(f.letters), is_incomplete = values.boolean(f.is_incomplete) }
-	--: is(out, Face)
-	return out
-end
---: is_function(M.face_of, { String }, { Face })
 
 local function new_font(o, process, file, count)
 	--: is(o, Options); is(process, processes.Process); is(file, files.File); is(count, Number)
@@ -194,7 +114,7 @@ local function new_font(o, process, file, count)
 		local function number()
 			if at >= size then error(WRONG, 0) end
 			at = at + 1
-			return finite(all:get(at - 1), FARTHEST)
+			return faces.finite(all:get(at - 1), FARTHEST)
 		end
 		--: is_function(number, {}, { Number })
 		for _ = 1, number() do
@@ -256,10 +176,11 @@ local function new_font(o, process, file, count)
 			if not (size > 0 and size <= MOST_SAID) then error(WRONG, 0) end
 			local room = memory.Bytes(size)
 			if not process:read(0, room) then error(WRONG, 0) end
-			local face = M.face_of(room:text(0, size))
+			local text = room:text(0, size)
+			local face = faces.read(text)
 			glyphs, kept, asked_axes, asked_features = {}, 0, {}, {}
-			told(face, nil)
-		end, function(why) told(nil, why) end)
+			told(face, nil, text)
+		end, function(why) told(nil, why, nil) end)
 	end, set = function(axes, features)
 		local is_axis, is_feature = false, false
 		for tag, value in pairs(axes) do is_axis = is_axis or asked_axes[tag] ~= value end
@@ -287,9 +208,9 @@ local function new_font(o, process, file, count)
 			local how_many, height, all_size = numbers[1] or -1, numbers[2] or -1, numbers[3] or -1
 			if how_many < 0 or height < 0 or how_many * 3 > all_size then error(WRONG, 0) end
 			local all, places = doubles(all_size), {} --: is(places, List(Number))
-			for i = 0, how_many * 3 - 1 do places[i + 1] = finite(all:get(i), FARTHEST) end
+			for i = 0, how_many * 3 - 1 do places[i + 1] = faces.finite(all:get(i), FARTHEST) end
 			take_outlines(all, how_many * 3, all_size)
-			told({ height = finite(height / 64, FARTHEST), glyphs = places }, nil)
+			told({ height = faces.finite(height / 64, FARTHEST), glyphs = places }, nil)
 			forget()
 		end, function(why) told(nil, why) end)
 	end, characters = function(first, most, told)
@@ -300,7 +221,7 @@ local function new_font(o, process, file, count)
 			for i = 0, how_many - 1 do
 				local code = all:get(i * 2)
 				if not (code >= 0 and code <= 0x10FFFF and code % 1 == 0) then error(WRONG, 0) end
-				out[i + 1] = { code = code, glyph = finite(all:get(i * 2 + 1), FARTHEST) }
+				out[i + 1] = { code = code, glyph = faces.finite(all:get(i * 2 + 1), FARTHEST) }
 			end
 			take_outlines(all, how_many * 2, all_size)
 			told(out, nil)

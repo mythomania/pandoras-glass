@@ -12,6 +12,7 @@ local fields = require("ui.field")
 local files = require("files.file")
 local markings = require("ui.marking")
 local paints = require("draw.paint")
+local opening_fonts = require("in_page.opening_fonts")
 local pictures = require("in_page.pictures")
 local picture = require("everything.ways.picture")
 local presentations = require("everything.presentation")
@@ -50,6 +51,6 @@ local ways = require("everything.way")
 --: Color = Function({ text_colors.What, results.Told(text_colors.Colors) }, { results.Running })
 --: local PictureAt = Function({ String, Number, Number }, { paints.Image })
 --: Parts = { person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), colorer = Function({ Color }, { colorers.Colorer }), picture_of = Function({ String, Number, Number }, { paints.Image }), bytes = asking.Bytes, is_old_wanted = Function({}, { Boolean }), bridge = Bridge,
---:   put_there = Function({ Function({ browsers.Element }, {}) }, { documents.Shown }), canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.Shown }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), framed_pdf = Optional(pdf.NewFramed), help_with = Function({ fields.Field, Helping }, {}) }
+--:   put_there = Function({ Function({ browsers.Element }, {}) }, { documents.Shown }), canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.Shown }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), framed_pdf = Optional(pdf.NewFramed), font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}

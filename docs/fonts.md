@@ -66,6 +66,8 @@ TTF, OTF, TTC and WOFF files open as a specimen (`lua/everything/ways/font.lua`)
 - The names of characters are in `data/unicode/names.txt.gz`, which `tools/character_names.lua` makes from the Unicode Character Database.
 - In folders, a font is shown with a few of its letters (`lua/font/letters.lua`).
 
+In a page, the browser draws all of it with the file itself, as a `FontFace` (`page/everything/font_specimen.js`). The computer only says what the locked process has read (`lua/everything/font_views.lua`): names, axes, features, blocks, the names of the characters that are seen, and the outlines of the letters for a preview. Browsers only show the first font of a collection, and fonts can't be installed from a page.
+
 ### Installing
 
 "Install…" copies the file to `$XDG_DATA_HOME/fonts`, for this user only, and "Uninstall…" moves a file in that folder with the same content to the trash. Both ask first, name the file, and can be undone. Fonts installed for all users are never touched (`lua/everything/installing_fonts.lua`).

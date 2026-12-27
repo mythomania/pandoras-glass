@@ -1,6 +1,6 @@
 -- Sharing with other devices, off until the person turns it on: the web page, and what each device sees of what is shared.
 --
---   sharing({ sys, log, state, source, home, saving, settings, look, reach, types, disk, trash, models, ways, coloring, schemas, sources, notebook_folders, index_of }) -> sharing: everything.sharing. prepare(told): builds the page, told(why): why it can't be built, or nil.
+--   sharing({ sys, character_names, log, state, source, home, saving, settings, look, reach, types, disk, trash, models, ways, coloring, schemas, sources, notebook_folders, index_of }) -> sharing: everything.sharing. prepare(told): builds the page, told(why): why it can't be built, or nil.
 --     serve(now, bases, devices, keep) -> everything.web_page's Page, or nil and why
 --     models, ways, schemas, sources: of the modules here with these names. source: the folder of the program. disk: linux.system's disk_folders(). index_of(path): its index, or nil
 return function(o)
@@ -13,7 +13,7 @@ return function(o)
 	local tiles
 	-- What each device has done, for as long as the program runs.
 	local histories, made_pictures, open_models = {}, {}, {}
-	local model_writer = nil
+	local model_writer, font_line = nil, nil
 	local function begin_shared(now, gives, device, is_private)
 		local shared_folder = require("everything.shared_folder")
 		histories[device] = histories[device] or shared_folder.history()
@@ -42,6 +42,11 @@ return function(o)
 				page_limits = function() return { geometry_bytes = model_limits().max_web_page_geometry_mebibytes.value * 2 ^ 20, texture_bytes = model_limits().max_web_page_texture_memory_mebibytes.value * 2 ^ 20 } end,
 				set_of = function(path) return look.seen("model", path).model end, opens = require("everything.ways.model").opens })
 		end
+		local function fonts_of(shared)
+			local serving_fonts = require("everything.serving_fonts")
+			font_line = font_line or serving_fonts.line()
+			return serving_fonts.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reader = sys.read_fonts, path_of = shared.path_of, names = o.character_names, line = font_line })
+		end
 		local function documents_of(shared)
 			return require("everything.rendering_texts")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, path_of = shared.path_of, can_change = change ~= nil,
 				web = loading and { may = loading.drawn.may, get = loading.get, allow = function(path, done) loading.access.allow(path, "file", "", done) end } or nil })
@@ -55,12 +60,12 @@ return function(o)
 		local place, name = (path or ""):match("^(.*)/([^/]+)$")
 		if kind == "dir" then
 			local own = limited(disk.at(path), path, false)
-			return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false), documents = documents_of(own) }
+			return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false), fonts = fonts_of(own), documents = documents_of(own) }
 		end
 		if kind == "file" and name then
 			place = place == "" and "/" or place
 			local own = limited(require("folders.single")(disk.at(place), name), place, true)
-			return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), documents = documents_of(own), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = require("everything.thing").in_folder(reach, "", name) }
+			return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), fonts = fonts_of(own), documents = documents_of(own), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = require("everything.thing").in_folder(reach, "", name) }
 		end
 		return nil, (name or "The shared item") .. " no longer exists."
 	end

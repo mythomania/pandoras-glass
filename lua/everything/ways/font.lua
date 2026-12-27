@@ -6,6 +6,7 @@
 --   Hears: set_axis(tag, value): the user has moved the slider of an axis
 --   Opened: faces: how many the file has, from 1. names(told): told(those of the faces). face(index, told): from now on, it's about this one: told(face) as font.reading has it, or told(nil, why)
 --     shown: the content of the `document` element. set_text, set and trouble: as in font.view; set_face is up to the opener. close(): all of it
+local faces = require("font.face")
 local bars = require("ui.bar")
 local choosers = require("ui.chooser")
 local elements = require("ui.elements")
@@ -15,9 +16,9 @@ local installings = require("everything.installing_fonts")
 local json = require("web.json")
 local kinds = require("files.kinds")
 local changes = require("things.changes")
-local readings = require("font.reading")
 local searching = require("ui.search")
 local shown = require("ui.shown")
+local texts = require("unicode.texts")
 local things = require("ui.things")
 local values = require("web.values")
 local way = require("everything.way")
@@ -31,7 +32,7 @@ local M = {}
 --: Opened = {
 --:   faces = Number,
 --:   names = Function({ Function({ List(String) }, {}) }, {}),
---:   face = Function({ Number, Function({ Optional(readings.Face), Optional(String) }, {}) }, {}),
+--:   face = Function({ Number, Function({ Optional(faces.Face), Optional(String) }, {}) }, {}),
 --:   shown = Shown,
 --:   close = Function({}, {}),
 --: }
@@ -48,8 +49,8 @@ local LONGEST = 160
 local function brief(text)
 	--: is(text, String)
 	local line = text:match("^%s*([^\r\n]*)") or ""
-	if #line <= LONGEST then return line end
-	return (line:sub(1, LONGEST):gsub("[\128-\191]*$", ""):gsub("[\194-\244]$", "")) .. "…"
+	local short = texts.first(line, LONGEST)
+	return short == line and line or short .. "…"
 end
 --: is_function(brief, { String }, { String })
 
@@ -85,7 +86,7 @@ function M.new(opener, installing)
 		local before = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(before, Map(String, Json))
 		-- axes, features: what differs from the defaults of the face.
 		local opened, face, index, names, axes, features = nil, nil, 1, {}, numbers_of(before.axes), numbers_of(before.features)
-		--: is(opened, Optional(Opened)); is(face, Optional(readings.Face)); is(index, Number); is(names, List(String)); is(axes, Map(String, Number)); is(features, Map(String, Number))
+		--: is(opened, Optional(Opened)); is(face, Optional(faces.Face)); is(index, Number); is(names, List(String)); is(axes, Map(String, Number)); is(features, Map(String, Number))
 		local first = before.face
 		if type(first) == "number" and first >= 1 and first % 1 == 0 then index = first end
 
@@ -122,7 +123,7 @@ function M.new(opener, installing)
 		-- The text that the font brought along, which another face replaces as long as nobody has changed it.
 		local offered = "" --: is(offered, String)
 		local function show(new)
-			--: is(new, readings.Face)
+			--: is(new, faces.Face)
 			local own = face
 			face = new
 			if field:text() == "" or own and field:text() == offered then field:replace_with(new.sample) end
@@ -132,7 +133,7 @@ function M.new(opener, installing)
 			look_installed()
 			changed()
 		end
-		--: is_function(show, { readings.Face }, {})
+		--: is_function(show, { faces.Face }, {})
 		local function pick_face(number)
 			--: is(number, Number)
 			local now = opened
@@ -146,14 +147,14 @@ function M.new(opener, installing)
 		--: is_function(pick_face, { Number }, {})
 
 		local function name_of(own)
-			--: is(own, readings.Face)
+			--: is(own, faces.Face)
 			local name = own.family ~= "" and own.family or around.thing.name
 			return own.style ~= "" and name .. " " .. own.style or name
 		end
-		--: is_function(name_of, { readings.Face }, { String })
+		--: is_function(name_of, { faces.Face }, { String })
 		-- The named style that the axes are at.
 		local function style_now(own)
-			--: is(own, readings.Face)
+			--: is(own, faces.Face)
 			for number, style in ipairs(own.styles) do
 				local is_it = true
 				for _, axis in ipairs(own.axes) do is_it = is_it and (style.axes[axis.tag] or axis.default) == (axes[axis.tag] or axis.default) end
@@ -161,7 +162,7 @@ function M.new(opener, installing)
 			end
 			return nil
 		end
-		--: is_function(style_now, { readings.Face }, { Optional(Number) })
+		--: is_function(style_now, { faces.Face }, { Optional(Number) })
 
 		local function never() return false end
 		local face_chooser = { id = "font_face", label = around.label("font_face"), says = function()
@@ -172,7 +173,9 @@ function M.new(opener, installing)
 			local choices = {} --: is(choices, List(choosers.Choice))
 			for i = 1, opened and opened.faces or 0 do choices[i] = { id = ("%d"):format(i), label = names[i] or ("Face %d"):format(i), is_on = i == index } end
 			return { { label = "", is = "one", choices = choices } }
-		end, pick = function(id) pick_face(tonumber(id) or 1) end } --: is(face_chooser, choosers.Chooser)
+		end, pick = function(id) 
+			for i = 1, opened and opened.faces or 0 do if id == ("%d"):format(i) then return pick_face(i) end end
+		end } --: is(face_chooser, choosers.Chooser)
 		local style_chooser = { id = "font_style", label = around.label("font_style"), says = function()
 			noted:read("")
 			local own = face
@@ -186,7 +189,8 @@ function M.new(opener, installing)
 			return { { label = "", is = "one", choices = choices } }
 		end, pick = function(id)
 			local own = face
-			local style = own and own.styles[tonumber(id) or 0]
+			local style = nil --: is(style, Optional(faces.Style))
+			for i, one in ipairs(own and own.styles or {}) do if id == ("%d"):format(i) then style = one end end
 			if not own or not style then return end
 			axes = {}
 			for _, axis in ipairs(own.axes) do
@@ -280,7 +284,7 @@ function M.new(opener, installing)
 		--: is_function(uninstall, {}, {})
 
 		local function about(own)
-			--: is(own, readings.Face)
+			--: is(own, faces.Face)
 			local out = {} --: is(out, List(String))
 			local function add(text) if text ~= "" then out[#out + 1] = text end end
 			--: is_function(add, { String }, {})
@@ -289,7 +293,7 @@ function M.new(opener, installing)
 			add(counted(own.glyphs, "glyph", "glyphs"))
 			return table.concat(out, " · ")
 		end
-		--: is_function(about, { readings.Face }, { String })
+		--: is_function(about, { faces.Face }, { String })
 
 		opener.open(around, { set_axis = set_axis }, function(new, why)
 			if not new then

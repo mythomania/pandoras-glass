@@ -15,6 +15,10 @@ local drawing_tools = require("drawings.tools")
 local fields = require("ui.field")
 local folder = require("everything.ways.folder")
 local opening_boards = require("in_page.opening_boards")
+local opening_fonts = require("in_page.opening_fonts")
+local contents = require("in_page.contents")
+local font_views_carried = require("everything.font_views_carried")
+local font_way = require("everything.ways.font")
 local opening_models = require("in_page.opening_models")
 local opening_pictures = require("in_page.opening_pictures")
 local ids = require("boards.ids")
@@ -118,6 +122,9 @@ function M.new(o, told)
 		for _, one in ipairs(shipped.palette) do palette[#palette + 1] = { label = one.label, color = one.color } end
 		local all_pictures = pictures.new({ browser = o.browser, tiles = found.value, bytes = parts.bytes, side = side })
 		ways[#ways + 1] = folder({ blank = o.blank })
+		-- Before pictures, for which the computer is asked about every file that isn't a text.
+		ways[#ways + 1] = font_way.new(opening_fonts({ fonts = coming("fonts", font_views_carried.FontViews(side), side, log), file_of = file_of, address_of = function(part) return contents.address(o.browser, part, "font/sfnt") end, specimen = parts.font_specimen, picture_of = parts.picture_of,
+			ink = function() return seen(nil, nil, nil).document.ink end }), nil)
 		ways[#ways + 1] = picture({ -- The ids of pages need no bytes.
 			draw = o.can_change and { palette = palette, new_id = function() return ids(function() return "" end) end } or nil, opener = opening_pictures({ browser = o.browser, all = all_pictures, bytes = parts.bytes, picture_at = parts.picture_at, side = side, file_of = file_of, edits = o.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
 			reach.find(at, function(there)
