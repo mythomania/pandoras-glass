@@ -128,7 +128,8 @@ function M.new(o)
 	local function is_shown(opened, size)
 		--: is(opened, picture.Picture)
 		--: is(size, Number)
-		if not SHOWN[opened.format] then return false end
+		-- Of an image inside another file, a browser would get that file.
+		if not SHOWN[opened.format] or opened.is_packed then return false end
 		-- A browser plays what moves, and a tile of each of its pictures would be far more.
 		return opened.count > 1 or size <= steps.SMALL and (opened.finest < 0 or opened.width * opened.height <= SMALL_PIXELS)
 	end
@@ -138,7 +139,8 @@ function M.new(o)
 		--: is(file, files.File)
 		--: is(told, results.Told(tiles.Look))
 		return with(file, told, function(opened, content, _, tell)
-			local seen = { width = opened.width, height = opened.height, count = opened.count, has_alpha = opened.has_alpha, is_small = is_shown(opened, #content), media_type = SHOWN[opened.format] or "", finest = opened.finest }
+			local problem = opened.problem
+			local seen = { width = opened.width, height = opened.height, count = opened.count, has_alpha = opened.has_alpha, is_small = is_shown(opened, #content), media_type = SHOWN[opened.format] or "", finest = opened.finest, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, shows_preview = opened.shows_preview }
 			--: is(seen, tiles.Look)
 			tell(results.done(seen))
 		end)
@@ -172,7 +174,7 @@ function M.new(o)
 				own.now(written.write(image, function(made)
 					if made.is == "done" then
 						local bytes = made.value
-						if not tile and SHOWN[opened.format] and opened.finest == 0 and opened.count == 1 and #bytes >= CLEARLY * #content then bytes = content end
+						if not tile and SHOWN[opened.format] and not opened.is_packed and opened.finest == 0 and opened.count == 1 and #bytes >= CLEARLY * #content then bytes = content end
 						written.keep(file, keeps, bytes)
 						return tell(results.done(bytes))
 					end

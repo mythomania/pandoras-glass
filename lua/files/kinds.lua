@@ -26,7 +26,7 @@ M.all = {
 --: is(M.all, List(Kind))
 
 local ENDINGS = {
-	image = "png jpg jpeg jpe jfif gif webp avif jxl bmp svg svgz tif tiff ico heic heif psd psb xcf kra raw dng cr2 cr3 nef arw orf rw2 tga exr hdr qoi ora",
+	image = "png jpg jpeg jpe jfif gif webp avif jxl bmp svg svgz tif tiff ico heic heif psd psb xcf kra raw dng cr2 cr3 nef arw orf rw2 tga exr hdr qoi ora krz",
 	video = "mp4 m4v mkv webm mov avi wmv flv mpg mpeg mts m2ts ogv 3gp vob",
 	audio = "mp3 m4a m4b aac flac ogg oga opus wav wma aiff aif ape alac mid midi",
 	document = "pdf doc docx docm odt rtf ppt pptx odp epub mobi azw3 djvu pages key",

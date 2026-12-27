@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "25c187ac"
+local VERSION = "0784f1c6"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Tiles_of = weak.create() --: is(Tiles_of, weak.Weak(carried.Entry, tiles.Tiles))
@@ -17,13 +17,13 @@ function M.Look(_)
 	local function write(value, way)
 		--: is(value, tiles.Look)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")), carried.field("count", carried.number.write(value.count, way .. "/count")), carried.field("has_alpha", carried.boolean.write(value.has_alpha, way .. "/has_alpha")), carried.field("is_small", carried.boolean.write(value.is_small, way .. "/is_small")), carried.field("media_type", carried.text.write(value.media_type, way .. "/media_type")), carried.field("finest", carried.number.write(value.finest, way .. "/finest")) }) .. "}"
+		return "{" .. carried.join({ carried.field("width", carried.number.write(value.width, way .. "/width")), carried.field("height", carried.number.write(value.height, way .. "/height")), carried.field("count", carried.number.write(value.count, way .. "/count")), carried.field("has_alpha", carried.boolean.write(value.has_alpha, way .. "/has_alpha")), carried.field("is_small", carried.boolean.write(value.is_small, way .. "/is_small")), carried.field("media_type", carried.text.write(value.media_type, way .. "/media_type")), carried.field("finest", carried.number.write(value.finest, way .. "/finest")), carried.field("problem", carried.optional(carried.text).write(value.problem, way .. "/problem")), carried.field("shows_preview", carried.boolean.write(value.shows_preview, way .. "/shows_preview")) }) .. "}"
 	end
 	--: is_function(write, { tiles.Look, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { width = carried.number.read(f.width), height = carried.number.read(f.height), count = carried.number.read(f.count), has_alpha = carried.boolean.read(f.has_alpha), is_small = carried.boolean.read(f.is_small), media_type = carried.text.read(f.media_type), finest = carried.number.read(f.finest) }
+		return { width = carried.number.read(f.width), height = carried.number.read(f.height), count = carried.number.read(f.count), has_alpha = carried.boolean.read(f.has_alpha), is_small = carried.boolean.read(f.is_small), media_type = carried.text.read(f.media_type), finest = carried.number.read(f.finest), problem = carried.optional(carried.text).read(f.problem), shows_preview = carried.boolean.read(f.shows_preview) }
 	end
 	--: is_function(read, { Optional(json.Json) }, { tiles.Look })
 	local function key() return nil end
