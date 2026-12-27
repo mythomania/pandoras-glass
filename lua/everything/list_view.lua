@@ -12,6 +12,8 @@
 --         It's seen while the pointer is over the row, the row is chosen, or it's on (is_on); nil: this row has none. is_going: what it controls runs now. Over a
 --         row's picture in the list layout, the control is then seen only while the pointer is over the row, and a small mark on the picture otherwise; there
 --         it isn't seen for a chosen row either, so that the picture is
+--       sign(key): a small sign before the name of this item that says how it stands, such as changed in its repository: text: one character. label: the same for who can't
+--         see it. state: the state by which the look colors it; nil: this item has none
 --       progress(key): how far something has come with this item, from 0 to 1, shown on its row; seek(share, is_dragged): the person wants it elsewhere; nil: nothing goes on
 --       find(key, got): got(the thing with a key that isn't directly in the list, as those of the squares that are in others), or got(nil); nil: there are none
 --       measured: what the things take up with all that they contain (everything.measuring), for a kind with parts that are `measured`. It's asked to measure once such a part is shown or sorted by; nil: nothing is
@@ -87,7 +89,9 @@ local M = {}
 --:   find = Optional(Function({ String, Function({ Optional(Thing) }, {}) }, {})),
 --:   control = Optional(Function({ String }, { Optional(RowControl) })),
 --:   progress = Optional(Function({ String }, { Optional(RowProgress) })),
+--:   sign = Optional(Function({ String }, { Optional(RowSign) })),
 --: }
+--: RowSign = { text = String, label = String, state = String }
 --: RowControl = {
 --:   sign = String,
 --:   label = String,
@@ -426,6 +430,23 @@ function M.new(o, around, feed)
 		return bar
 	end
 	--: is_function(progress_of, { String }, { Optional(things.Thing) })
+	-- The name of a thing as its cell, with the sign of the feed before it, if it has one. to: where the name leads as a link; nil: it's no link.
+	local function title_of(key, to)
+		--: is(key, String); is(to, Optional(String))
+		local ask = feed.sign
+		local sign = ask and is_there(key) and ask(key) or nil
+		if not sign then
+			local plain = { look = rule("title"), text = name_of(key) } --: is(plain, things.Cell)
+			if to then plain = { look = rule("title"), thing = { kind = "link", key = "open", text = has.supply.name(key), to = to } } end
+			return plain
+		end
+		local mark = { kind = "text", key = "sign", look = rule("sign"), states = { sign.state }, text = sign.text, label = sign.label } --: is(mark, things.Thing)
+		local named = { kind = "text", key = "name", look = rule("signed_name"), text = name_of(key) } --: is(named, things.Thing)
+		if to then named = { kind = "link", key = "open", look = rule("signed_link"), text = has.supply.name(key), to = to } end
+		local signed = { look = rule("title"), thing = { kind = "group", key = "signed", look = rule("signed"), children = { mark, named } } } --: is(signed, things.Cell)
+		return signed
+	end
+	--: is_function(title_of, { String, Optional(String) }, { things.Cell })
 	-- What a tile shows of a thing: its picture, or what stands for one. look(name): the rule of that name in the sheet of the tiles; size: theirs, as that sheet was made for.
 	local function seen_of(key, small, look, size)
 		--: is(key, String); is(small, Optional(way.Small)); is(look, Function({ String }, { looks.Rule })); is(size, Number)
@@ -447,8 +468,8 @@ function M.new(o, around, feed)
 		local small = nil --: is(small, Optional(way.Small))
 		if not is_unseen then small = small_of(key) end
 		local seen = seen_of(key, small, rule, scale)
-		local link_to, title = around.link_to, { look = rule("title"), text = name_of(key) } --: is(title, things.Cell)
-		if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } } end
+		local link_to = around.link_to
+		local title = title_of(key, link_to and one and link_to(one) or nil)
 		local cells = { seen, title } --: is(cells, List(things.Cell))
 		local texts = {} --: is(texts, List(String))
 		for _, part in ipairs(parts) do
@@ -483,8 +504,8 @@ function M.new(o, around, feed)
 			icon = { kind = "group", key = "middle", look = rule("icon_middle"), children = layers }
 		elseif control then icon = { kind = "group", key = "box", look = rule("icon_control"), children = { control } }
 		elseif one and thing.part(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", look = rule("icon_place"), children = {} } end
-		local link_to, title = around.link_to, { look = rule("title"), text = name_of(key) } --: is(title, things.Cell)
-		if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } } end
+		local link_to = around.link_to
+		local title = title_of(key, link_to and one and link_to(one) or nil) --: is(title, things.Cell)
 		if progress then
 			local name = link_to and one and { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } or { kind = "text", key = "name", text = has.supply.name(key) } --: is(name, things.Thing)
 			title = { look = rule("title"), thing = { kind = "group", key = "going", look = rule("title_group"), children = { name, progress } } }

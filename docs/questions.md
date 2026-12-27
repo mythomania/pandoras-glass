@@ -698,3 +698,18 @@ The user said: "audio waveform in the folder item preview kinda really small", a
 - **The kept waveforms grew** from 8.5 to 25 kB a file for it (int16 beside int8), so the default limit of 128 MiB holds about 5,000 files instead of 15,000. Open: whether the limit should grow with it.
 
 Also taken for "we might want to make sure we can preview even for 1gb audio file": of a file of more than 34 minutes only a quarter second of each of its 4096 stretches is decoded, so the time no longer grows with the length. Open: the marks for clipping in a long file's spectrogram overview come from those bursts now and miss clipping that is shorter than a stretch more often than before; A long file's tile shows the first coarse round and is drawn again as more is known, and its measuring gives way to files that have no picture yet and begins anew after them (taken: ended and begun anew, not paused, so that one process measures at a time).
+
+## Folders in a repository (December 27, 2026)
+
+Built on the coordinator's pick of what comes next, not on words of the user's; program.md, "Folders in a repository", says what is there. All of these were taken by the agent that built it.
+
+- **Where the sign is.** Taken: before the name, in tiles and in the list alike. Other file managers put an emblem on a corner of the icon; here a tile's picture can be a photo, a text or a folder's color, and a sign over it would need a plate of its own.
+- **The signs.** Taken: `!` conflicted, `●` changed, `+` new, `–` ignored, in the colors of the marks beside changed lines (red, blue, green, pale), and the words "Conflicted", "Changed", "New", "Ignored" for the column and the filter. Git's own words are "modified" and "untracked". Open: the characters, the words, and whether ignored things get a sign at all or are only paler.
+- **A folder with something new in it counts as changed,** not as new; only a folder that no commit has is new.
+- **Staged or not is the same,** as in `repositories.repository`: a file is changed if it isn't as in the last commit.
+- **Git is only run shut in.** A repository's own settings can make `git status` start programs. Taken: with bwrap, always; without bwrap, no signs. There is no setting for it, unlike `text_checking.confine_checkers`. Open: whether there should be one, and whether a repository the person trusts may run git as it is.
+- **The search window doesn't know the status.** A search for everything changed in a repository would ask git for the whole repository, which is right when somebody asks for it; it would be one more source of the search. Not built. In a folder, the filter has it.
+- **The column is called "Repository status".** Open: a shorter name.
+- **When it's read again.** Taken: whenever the folder is listed again, so after a change in it, Reload, and when its window is looked at again. A commit or a change of branch made elsewhere that touches no file of the folder shows only then; nothing follows `.git`.
+- **The next version control system.** Only git is installed on this machine (jj, hg, svn, pijul, fossil, bzr and darcs aren't), so git is the only implementation. Jujutsu would be next, as `lua/repositories/jj.lua` already runs it for the other interface. A Jujutsu repository that keeps a `.git` beside its `.jj` gets Git's signs now; what its own implementation would add is where the folder stands as Jujutsu sees it (a change, not a branch).
+- **In a web page** folders have no signs: the reading would have to be served to the page.
