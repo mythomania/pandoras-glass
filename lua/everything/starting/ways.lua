@@ -1,11 +1,11 @@
 -- The Ways in which things are shown, in the order in which they're asked. This and everything.start are the places that know which there are.
 --
---   ways({ sys, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
+--   ways({ sys, root, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
 --     saving: a files.saving. letters(size): how text in a picture is written
 --     schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as everything.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil. shipped: everything.shipped
 return function(o)
 	local sys, settings, person, coloring, data_schemas, loading, font_families, model_way = o.sys, o.settings, o.person, o.coloring, o.schemas, o.loading, o.families, o.model_way
-	local home, on_disk, disk, shipped = o.home, { path_of = o.path_of }, { at = o.folder }, o.shipped
+	local root, home, on_disk, disk, shipped = o.root, o.home, { path_of = o.path_of }, { at = o.folder }, o.shipped
 	local backgrounds = { check = o.unreadable }
 	local pixels = sys.memory.UInt32s(1)
 	pixels:set(0, 0)
@@ -40,6 +40,14 @@ return function(o)
 	local function letters(size) return { fonts = person.style(16).fonts, size = size } end
 	local function pixels_of(items, area) return require("drawings.drawn").pixels(sys.memory, sys.glyphs, items, { x = area.x, y = area.y, w = area.width, h = area.height }, letters) end
 	local pdf_fonts = require("pdf.fonts")()
+	local names_known
+	local function character_names()
+		if not names_known then
+			local packed = sys.files.read_file(root .. "/data/unicode/names.txt.gz")
+			names_known = require("unicode.names").new(packed and require("inflate")(sys.memory).decompress(packed) or "")
+		end
+		return names_known
+	end
 	-- How files of this format open; nil: by size.
 	local function view_of(format)
 		local one = settings.now().default_view[format]
@@ -55,6 +63,7 @@ return function(o)
 		require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }),
 		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
+		require("everything.ways.font").new(require("everything.opening_fonts")({ reader = sys.read_fonts, path_of = on_disk.path_of, names = character_names })),
 		require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),

@@ -49,6 +49,7 @@
 --     read_model(from, done) -> { cancel }: the 3D model of a file, read in a locked process (model.reading's read). from: { path } or
 --       { bytes }. done(model, why) is called while the program waits for something. Whoever gets a model closes it
 --     pdf: PDF files, and the library for them, which has to be downloaded once (pdf.opening)
+--     read_fonts: a font.reading Reader, for font files, not for the fonts of the program
 --     problem_with_films(): why there can't be any, for people, or nil; sound alone can always be played
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
@@ -517,6 +518,7 @@ return function(opts)
 		staying = staying.new,
 		sound = output,
 		pdf = require("pdf.opening")({ start = start, files = on_disk, memory = memory, root = opts.root, wake = socket.wake, now_ms = process.now_ms, platform = "linux-" .. opts.architecture, folder = own_data and own_data .. "/libraries" }),
+		read_fonts = require("font.reading").new({ start = start, files = on_disk, memory = memory, root = opts.root, wake = socket.wake, now_ms = process.now_ms }),
 		open_film = media.open_film,
 		problem_with_films = media.problem_with_films,
 		open_picture = media.open_picture,

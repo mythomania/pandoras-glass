@@ -1,0 +1,301 @@
+-- Shows a font file: what it says of itself, a text in it that can be changed, and its characters.
+--
+--   ways.new(opener) -> a Way
+--   Opener: everything.opening_fonts for windows
+--     open(around, hears, told): told(opened), or told(nil, why). small(side, told, of): as Way's
+--   Hears: set_axis(tag, value): the user has moved the slider of an axis
+--   Opened: faces: how many the file has, from 1. names(told): told(those of the faces). face(index, told): from now on, it's about this one: told(face) as font.reading has it, or told(nil, why)
+--     shown: the content of the `document` element. set_text, set and trouble: as in font.view; set_face is up to the opener. close(): all of it
+local bars = require("ui.bar")
+local choosers = require("ui.chooser")
+local elements = require("ui.elements")
+local features_of = require("font.features")
+local invoking = require("actions.invoking")
+local json = require("web.json")
+local kinds = require("files.kinds")
+local changes = require("things.changes")
+local readings = require("font.reading")
+local searching = require("ui.search")
+local shown = require("ui.shown")
+local things = require("ui.things")
+local values = require("web.values")
+local way = require("everything.way")
+
+local M = {}
+
+--: local Json = json.Json
+--: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), is_still = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), trouble = Method({}, { Optional(String) }) }
+--: extends(Shown, shown.Shown)
+--: Hears = { set_axis = Function({ String, Number }, {}) }
+--: Opened = {
+--:   faces = Number,
+--:   names = Function({ Function({ List(String) }, {}) }, {}),
+--:   face = Function({ Number, Function({ Optional(readings.Face), Optional(String) }, {}) }, {}),
+--:   shown = Shown,
+--:   close = Function({}, {}),
+--: }
+--: Opener = {
+--:   open = Function({ way.Around, Hears, Function({ Optional(Opened), Optional(String) }, {}) }, {}),
+--:   small = Function({ Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}),
+--: }
+
+-- Logical pixels.
+local WIDE, HIGH = 820, 720
+-- Longer texts of a font about itself are cut off here.
+local LONGEST = 160
+
+local function brief(text)
+	--: is(text, String)
+	local line = text:match("^%s*([^\r\n]*)") or ""
+	if #line <= LONGEST then return line end
+	return (line:sub(1, LONGEST):gsub("[\128-\191]*$", ""):gsub("[\194-\244]$", "")) .. "…"
+end
+--: is_function(brief, { String }, { String })
+
+local function counted(count, one, many)
+	--: is(count, Number); is(one, String); is(many, String)
+	return count == 1 and "1 " .. one or json.number(count) .. " " .. many
+end
+--: is_function(counted, { Number, String, String }, { String })
+
+local function numbers_of(value)
+	--: is(value, Optional(Json))
+	return attempt(function()
+		local out = {} --: is(out, Map(String, Number))
+		for tag, one in pairs(values.fields(value)) do out[tag] = values.number(one) end
+		return out
+	end) or {}
+end
+--: is_function(numbers_of, { Optional(Json) }, { Map(String, Number) })
+local function json_of(numbers)
+	--: is(numbers, Map(String, Number))
+	local out = {} --: is(out, Map(String, Json))
+	for tag, one in pairs(numbers) do out[tag] = one end
+	return { is = "object", fields = out }
+end
+--: is_function(json_of, { Map(String, Number) }, { Json })
+
+function M.new(opener)
+	--: is(opener, Opener)
+	local function open(around, told)
+		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		if kinds.of(around.thing.name) ~= "font" then return told(nil) end
+		local noted, saved = changes.new(), around.saved
+		local before = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(before, Map(String, Json))
+		-- axes, features: what differs from the defaults of the face.
+		local opened, face, index, names, axes, features = nil, nil, 1, {}, numbers_of(before.axes), numbers_of(before.features)
+		--: is(opened, Optional(Opened)); is(face, Optional(readings.Face)); is(index, Number); is(names, List(String)); is(axes, Map(String, Number)); is(features, Map(String, Number))
+		local first = before.face
+		if type(first) == "number" and first >= 1 and first % 1 == 0 then index = first end
+
+		local function changed()
+			local now = opened
+			if now then now.shown:set(axes, features) end
+			noted:wrote("")
+			around.keep()
+		end
+		--: is_function(changed, {}, {})
+		local function set_axis(tag, value)
+			--: is(tag, String); is(value, Number)
+			local new = {} --: is(new, Map(String, Number))
+			for one, there in pairs(axes) do new[one] = there end
+			new[tag] = value
+			for _, axis in ipairs(face and face.axes or {}) do if axis.tag == tag and axis.default == value then new[tag] = nil end end
+			axes = new
+			changed()
+		end
+		--: is_function(set_axis, { String, Number }, {})
+
+		local field = around.kept:field("sample", { now_ms = around.now_ms, changed = function(read)
+			local now = opened
+			if now then now.shown:set_text(read()) end
+		end })
+		-- The text that the font brought along, which another face replaces as long as nobody has changed it.
+		local offered = "" --: is(offered, String)
+		local function show(new)
+			--: is(new, readings.Face)
+			local own = face
+			face = new
+			if field:text() == "" or own and field:text() == offered then field:replace_with(new.sample) end
+			offered = new.sample
+			local now = opened
+			if now then now.shown:set_text(field:text()) end
+			changed()
+		end
+		--: is_function(show, { readings.Face }, {})
+		local function pick_face(number)
+			--: is(number, Number)
+			local now = opened
+			if not now or number == index then return end
+			now.face(number, function(new, why)
+				if not new then return around.say("Can't show this face: " .. (why or "it can't be read") .. ".") end
+				index, axes, features = number, {}, {}
+				show(new)
+			end)
+		end
+		--: is_function(pick_face, { Number }, {})
+
+		local function name_of(own)
+			--: is(own, readings.Face)
+			local name = own.family ~= "" and own.family or around.thing.name
+			return own.style ~= "" and name .. " " .. own.style or name
+		end
+		--: is_function(name_of, { readings.Face }, { String })
+		-- The named style that the axes are at.
+		local function style_now(own)
+			--: is(own, readings.Face)
+			for number, style in ipairs(own.styles) do
+				local is_it = true
+				for _, axis in ipairs(own.axes) do is_it = is_it and (style.axes[axis.tag] or axis.default) == (axes[axis.tag] or axis.default) end
+				if is_it then return number end
+			end
+			return nil
+		end
+		--: is_function(style_now, { readings.Face }, { Optional(Number) })
+
+		local function never() return false end
+		local face_chooser = { id = "font_face", label = around.label("font_face"), says = function()
+			noted:read("")
+			return names[index] or ("%d of %d"):format(index, opened and opened.faces or 1)
+		end, is_kept = never, clear = nil, field = nil, groups = function()
+			noted:read("")
+			local choices = {} --: is(choices, List(choosers.Choice))
+			for i = 1, opened and opened.faces or 0 do choices[i] = { id = ("%d"):format(i), label = names[i] or ("Face %d"):format(i), is_on = i == index } end
+			return { { label = "", is = "one", choices = choices } }
+		end, pick = function(id) pick_face(tonumber(id) or 1) end } --: is(face_chooser, choosers.Chooser)
+		local style_chooser = { id = "font_style", label = around.label("font_style"), says = function()
+			noted:read("")
+			local own = face
+			local style = own and own.styles[style_now(own) or 0]
+			return style and style.name or nil
+		end, is_kept = never, clear = nil, field = nil, groups = function()
+			noted:read("")
+			local choices, own = {}, face --: is(choices, List(choosers.Choice))
+			local now = own and style_now(own)
+			for i, style in ipairs(own and own.styles or {}) do choices[i] = { id = ("%d"):format(i), label = style.name, is_on = i == now } end
+			return { { label = "", is = "one", choices = choices } }
+		end, pick = function(id)
+			local own = face
+			local style = own and own.styles[tonumber(id) or 0]
+			if not own or not style then return end
+			axes = {}
+			for _, axis in ipairs(own.axes) do
+				local value = style.axes[axis.tag]
+				if value and value ~= axis.default then axes[axis.tag] = math.max(axis.min, math.min(axis.max, value)) end
+			end
+			changed()
+		end } --: is(style_chooser, choosers.Chooser)
+		local function usual_features()
+			features = {}
+			changed()
+		end
+		--: is_function(usual_features, {}, {})
+		local feature_chooser = { id = "font_features", label = around.label("font_features"), says = function()
+			noted:read("")
+			local count = 0
+			for _ in pairs(features) do count = count + 1 end
+			return count > 0 and ("%d changed"):format(count) or nil
+		end, is_kept = never, clear = usual_features, field = nil, groups = function()
+			noted:read("")
+			local choices = {} --: is(choices, List(choosers.Choice))
+			for _, one in ipairs(features_of.shown(face and face.features or {})) do
+				local value = features[one.tag]
+				choices[#choices + 1] = { id = one.tag, label = one.label, note = one.tag, is_on = value == nil and one.is_usual or value == 1 }
+			end
+			return { { label = "", is = "any", choices = choices } }
+		end, pick = function(id)
+			local new = {} --: is(new, Map(String, Number))
+			for tag, value in pairs(features) do new[tag] = value end
+			for _, one in ipairs(features_of.shown(face and face.features or {})) do
+				if one.tag == id then new[id] = new[id] == nil and (one.is_usual and 0 or 1) or nil end
+			end
+			features = new
+			changed()
+		end } --: is(feature_chooser, choosers.Chooser)
+
+		local function about(own)
+			--: is(own, readings.Face)
+			local out = {} --: is(out, List(String))
+			local function add(text) if text ~= "" then out[#out + 1] = text end end
+			--: is_function(add, { String }, {})
+			add(brief(own.version))
+			add(counted(own.characters, "character", "characters"))
+			add(counted(own.glyphs, "glyph", "glyphs"))
+			return table.concat(out, " · ")
+		end
+		--: is_function(about, { readings.Face }, { String })
+
+		opener.open(around, { set_axis = set_axis }, function(new, why)
+			if not new then
+				around.refuse("Can't show this font: " .. (why or "it can't be read") .. ".")
+				return told(nil)
+			end
+			opened = new
+			local is_closed = false
+			local view = { page = function()
+				noted:read("")
+				local sheet, own = around.seen("font", around.thing).font_file, face
+				local top = {} --: is(top, List(things.Thing))
+				if own then
+					top[#top + 1] = { kind = "heading", key = "name", text = name_of(own) }
+					top[#top + 1] = { kind = "text", key = "about", look = sheet.about, text = about(own) }
+					for _, pair in ipairs({ { "Designer", own.designer }, { "License", own.license ~= "" and own.license or own.license_url } }) do
+						if pair[2] ~= "" then top[#top + 1] = { kind = "text", key = pair[1], look = sheet.about, text = pair[1] .. ": " .. brief(pair[2]) } end
+					end
+					top[#top + 1] = { kind = "field", key = "sample", label = "Sample text", field = field }
+				end
+				return { title = around.thing.name, look = sheet, top = top, main = { kind = "document", key = "font", document = "font", label = own and name_of(own) or around.thing.name } }
+			end, documents = function() return new.shown end, size = function(w, h) return math.min(WIDE, w or WIDE), math.min(HIGH, h or HIGH) end, says = function()
+				local trouble = new.shown:trouble() or face and face.is_incomplete and "the file is incomplete" or nil
+				return trouble and "Can't show all of this font: " .. trouble .. "." or nil
+			end, choosers = function()
+				noted:read("")
+				local out, own = {}, face --: is(out, List(choosers.Chooser))
+				if new.faces > 1 then out[#out + 1] = face_chooser end
+				if own and #own.styles > 1 then out[#out + 1] = style_chooser end
+				if own and #features_of.shown(own.features) > 0 then out[#out + 1] = feature_chooser end
+				return out
+			end, out = function() return { is = "object", fields = { face = index, axes = json_of(axes), features = json_of(features) } } end, actions = function()
+				noted:read("")
+				local out = {} --: is(out, List(invoking.Action))
+				if next(axes) or next(features) then
+					out[#out + 1] = { id = "font_usual", needs = {}, run = function(_, context)
+						axes, features = {}, {}
+						changed()
+						context.finish()
+					end }
+				end
+				return out
+			end, looked = way.nothing, close = function(done)
+				is_closed = true
+				new.close()
+				done()
+			end, is_paper = true } --: is(view, way.View)
+			index = math.min(index, new.faces)
+			new.face(index, function(own, stops)
+				if is_closed then return end
+				if not own then
+					around.refuse("Can't show this font: " .. (stops or "it can't be read") .. ".")
+					new.close()
+					return told(nil)
+				end
+				show(own)
+				told(view)
+			end)
+			if new.faces > 1 then new.names(function(all)
+				names = all
+				noted:wrote("")
+			end) end
+		end)
+	end
+	local function small(_, _, side, told, of)
+		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		if kinds.of(of.name) ~= "font" then return told(nil) end
+		opener.small(side, told, of)
+	end
+	local own = { id = "font", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
+	return own
+end
+--: is_function(M.new, { Opener }, { way.Way })
+
+return M
