@@ -316,6 +316,13 @@ The user went through docs/questions.md. Their words, by entry:
 - With next and previous: "what about a scrubber and count"
 - With a scrubber and count: "what if no known index and count"
 - A fault: "a failed drag onto one of our windows seems to... force the cursor to the center?"
+- Opening a .kra: "how can i open a kra as folder without opening preview"
+- Tabs and opening: "did we ever establish when to open the file in the same tab"; to my asking when the same tab is the right place:
+  "???? new tab should be ctrl+click no?"; to middle click and Ctrl+double click, since Ctrl+click toggles the selection in a list:
+  "possibly both yes. whatever's intuitive right?"
+- Icons: "also why almost everything names instead of icons"; to icons for the handful everyone knows with the name on hover and
+  words for everything else: "yes sounds about right"; on list/tiles/squares: "these could be a radio button bar sorta thing with
+  icons maybe but up to u"
 
 ## Status, December 27, 2026
 
