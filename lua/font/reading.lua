@@ -40,7 +40,7 @@ local MOST_KEPT = 4000
 -- Bytes of text in one question, whose hex has to fit in a message.
 local PIECE, MOST_TEXT = 90, 2 ^ 14
 -- As in font.work.
-local WOFF2, COLORED = 3, -1
+local COLORED = -1
 local WRONG = "its reader answered wrongly"
 
 --: local Contour = harfbuzz.Contour
@@ -254,7 +254,7 @@ function M.new(o)
 		if not file then return told(nil, why or "it can't be read") end
 		local own = file
 		local size = own:size()
-		local work = { directory = o.root .. "/lua/", module = "font/work", libraries = { "harfbuzz" }, film = own, readable = {}, limits = { memory = MOST_MEMORY, file = MOST_FILE }, start_ms = START_MS }
+		local work = { directory = o.root .. "/lua/", module = "font/work", libraries = { "harfbuzz" }, film = own, readable = { o.root .. "/data/brotli/dictionary.bin.gz" }, limits = { memory = MOST_MEMORY, file = MOST_FILE }, start_ms = START_MS }
 		--: is(work, processes.Work)
 		local process, cause = nil, nil --: is(process, Optional(processes.Process)); is(cause, Optional(String))
 		if size then process, cause = o.start(work) end
@@ -271,7 +271,7 @@ function M.new(o)
 			running:close()
 			own:close()
 			if not numbers then return told(nil, stops or "its reader failed") end
-			told(nil, count == WOFF2 and "WOFF2 files aren't supported yet" or "it isn't a font file, or it's damaged")
+			told(nil, "it isn't a font file, or it's damaged")
 		end)
 	end }
 	--: is(reader, Reader)
