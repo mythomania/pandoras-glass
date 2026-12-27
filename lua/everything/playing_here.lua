@@ -22,6 +22,7 @@ local json = require("web.json")
 local kinds = require("files.kinds")
 local list_view = require("everything.list_view")
 local moving_levels = require("everything.moving_levels")
+local each_frame = require("everything.each_frame")
 local one_playing = require("everything.one_playing")
 local thing = require("everything.thing")
 local toolbars = require("ui.toolbar")
@@ -98,6 +99,8 @@ local M = {}
 
 -- The position is kept this often while a file plays (ms), as everything.ways.film does.
 local KEEP = 30000
+-- A position is drawn again when it has moved by one part in so many of the file: half a pixel on a timeline of 1000.
+local FINEST = 2000
 -- How wide what moves with the sound is in the bar (logical pixels).
 local WIDE = 96
 
@@ -212,7 +215,10 @@ function M.new(around, voices, host, stage)
 			local position, is_playing = now.position, now.is_wanted
 			if voice then position, is_playing = voice.is_over() and 0 or voice.position(), voice.is_playing() end
 			return { position = position, volume = now.volume, is_muted = now.is_muted, speed = now.speed, is_playing = is_playing }
-		end, stop = stop } --: is(holder, one_playing.Holder)
+		end, stop = stop, look = function()
+			local voice = now.voice
+			return voice and voice.look() or nil
+		end } --: is(holder, one_playing.Holder)
 		now.holder = holder
 		current = now
 		stage.begin(holder)
@@ -320,7 +326,7 @@ function M.new(around, voices, host, stage)
 		local after = moving_levels.next_kind(voices.display().kind)
 		voices.show(after)
 		noted:wrote("now")
-		around.say("Visualization: " .. after)
+		around.say("Visualization: " .. (moving_levels.NAMES[after] or after))
 	end
 
 	local function label(id)
@@ -392,7 +398,20 @@ function M.new(around, voices, host, stage)
 			end } --: is(new, one_playing.Remote)
 		return new
 	end
-	local timeline = { is = "slider", id = "timeline", label = "Position", value = function()
+	-- Where the file is, for what draws it for each frame (ui.toolbar's `live`): while it plays, "position" is written for the screen's next frame, or as much later
+	-- as it takes to move by a FINEST of the whole.
+	local next_frame = each_frame.new(around.timers, function() noted:wrote("position") end)
+	local function share_now()
+		noted:read("now")
+		noted:read("position")
+		local now = current
+		local whole = now and length(now) or 0
+		if not now or whole <= 0 then return 0 end
+		if is_playing(now) and not now.dragged then next_frame(whole * 1000 / FINEST) end
+		return min(1, position(now) / whole)
+	end
+	--: is_function(share_now, {}, { Number })
+	local timeline = { is = "slider", id = "timeline", label = "Position", live = share_now, value = function()
 		local now = current
 		return now and length(now) > 0 and min(1, position(now) / length(now)) or 0
 	end, text = function()
@@ -438,7 +457,7 @@ function M.new(around, voices, host, stage)
 		-- A click on what moves plays or pauses, as in the file's own window; the button beside it goes to the next kind, also from none.
 		local kind = voices.display().kind
 		if kind ~= "none" then
-			table.insert(out, #out - 1, { is = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", kind = kind, wide = WIDE, values = levels_now, least = 760 })
+			table.insert(out, #out - 1, { is = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", kind = kind, wide = WIDE, values = levels_now, least = 600 })
 		end
 		table.insert(out, #out - 1, button("next_visualization", "levels", around.label("next_visualization"), 560))
 		return out
@@ -478,7 +497,7 @@ function M.new(around, voices, host, stage)
 		if not now or now.key ~= key or now.is_ended then return nil end
 		local whole = length(now)
 		local voice = now.voice
-		return { share = whole > 0 and min(1, position(now) / whole) or 0, seek = function(share, is_dragged) seek(now, share, is_dragged) end, wave = voice and voice.peaks() or nil }
+		return { share = whole > 0 and min(1, position(now) / whole) or 0, seek = function(share, is_dragged) seek(now, share, is_dragged) end, wave = voice and voice.peaks() or nil, live = share_now }
 	end, toolbars = function()
 		noted:read("now")
 		return current and { bar } or {}

@@ -479,9 +479,12 @@ The user asked: "should e.g. drag on a list of checkbox controls toggle them all
 The user asked "how can i open a kra as folder without opening preview". "Open as…" (Ctrl+Shift+Enter, the marking menu, the search) lists a file's views and opens it in the chosen one; in that list, Ctrl+Enter opens it in a new tab and Shift+Enter in a new window.
 
 - **A choice holds for that one open.** The coordinator's decision, from the user's "it should depend on what users are actually doing in those cases": a file that is also a place (`.kra`) opens as itself on a plain open, and "Open as…" is the way in. Taken: that; the window doesn't keep the chosen view for the next plain open.
-- **"Always open … files this way"** at the end of the list, which would set `default_view`: decided, not built. `default_view` has no entry for a Krita or OpenRaster file, an SVG or an audio file, and a file with a card has two settings at once (its format's and `character_card`), so "this way" isn't one setting's value for every view.
+- **"Always open … files as…"** is the last line of the list. It opens a second list of the same views, and the one chosen there becomes the `default_view` for the kind; a choice in the first list still holds for one open only. Taken: two lists, since the line itself is the highlighted one when it's run, so there is no "highlighted view" to take. Open: whether a key on a view's line should set it at once.
+- **A kind names itself:** the view that can be a default says which `default_view` entry it is and what the kind is called ("layered image", "SVG", "audio", "JSON", "character card"). New entries: `layered_image` (image, archive), `svg` (image, text), `audio` (player, spectrogram). The entries themselves are still declared in one place (`declared_settings`), as every setting is. A file under two entries follows the more specific one: for a card in a JSON file, choosing the card sets `character_card`, and choosing the tree or the text sets the format's entry and turns the card off. The line then reads "Always open files of this kind as…", as the views name two kinds.
+- **The mark:** "✓" before the label of the view that the settings open such files in.
+- **"Close" isn't in a list item's menu anymore:** there it closed the folder's window, not anything of the item. "Open as…" stands next to "Open". A person's own arrangement is kept; one that had only adapted to use starts over.
 - **The action is offered for every file,** also for one with a single view, where choosing it says "“notes.txt” has only one view." Which views a file has is only known once a Way has opened it, and nothing is opened before the person chooses the action. Taken: that.
-- **The list names the views as the open window does** ("Show as archive", "Show as image"), the one that "Open" gives first. Open: whether it should mark that one.
+- **The list names the views as the open window does** ("Show as archive", "Show as image"), the one that "Open" gives first. Open: whether the order should stay the same when the default changes.
 - **A file that a window shows already** comes forward in that window and changes to the chosen view there, where "Open" would only bring it forward. Taken: that.
 - **Only the keys** open the chosen view in a new tab or window; Ctrl+click and Shift+click on a line of the list do what a click does.
 - **The page** doesn't have the action.
@@ -519,6 +522,13 @@ From public sources, nothing run against a real client. The official client's pa
 - **The search finds a row by its name only,** as it does a running program: "Level 1" is found, its app "Trial Game" isn't, unless the name has it.
 - **A window title that changes** shows in the list with the next change of the sound server, not by itself: the view asks for titles every 2 s while it's drawn, the list asks nothing between changes.
 
+## Sound connections: not in the page (December 27, 2026)
+Decided by the coordinator of this work, not by the user.
+
+- **The page is what a device gets from "Share with a device…":** one folder, and nothing of the computer outside it (`lua/everything/web_page.lua`, its `begins`). A device with a link was handed that folder. What plays and records on the computer, and connecting it, isn't part of that, and `can_change` of a share is about the folder's files. Taken: the sound view and the list "Audio apps and devices" are not in the page until sharing can hand over something other than a folder. The same holds for running programs and services, which aren't there either.
+- **Ready for that day:** `SoundGraph` and the keeper of remembered connections are carried as they are (`lua/sounds/sound_graph_carried.lua`, `connection_keeper_carried.lua`), and the view's Way only uses `reach`.
+- **Still to do then:** a line in the share's `begins`; the Way in `lua/in_page/views.lua`, with icons served to the page and no window titles; an action in the page's search; a trial in a browser.
+
 ## Signs on controls (December 27, 2026)
 Taken without asking; each is one line to change.
 - **Which actions have a sign** is in program.md ("Signs"). Edit, New tab, Maximize, Reset zoom, Side preview and Delete permanently stay words, as their signs would read as something else beside the others.
@@ -553,3 +563,20 @@ Taken by the agent that built them, not settled by the user.
 The user: "also idk why 'move to trash' isnt marked as destructive", and "clearly for normal people its basically delete right?". The coordinator decided: "Move to trash" is drawn in the danger color and still doesn't ask. In `shipped.people`, `shows_danger` is the color and `question` is the asking, apart from each other.
 - **Also drawn so, taken by the agent that built it:** "Delete item" of the clipboard history (it reads as deleting, though Undo brings the item back), "Uninstall…" of a font (its file goes to the trash), and "End" of a running program (it can't be undone, and the program may lose what it had).
 - **Not drawn so:** Cut; deleting items, rows or matches inside a document (an edit with Undo, and nothing is written before Save); "Remove from shelf" and "Clear shelf" (the items stay in the clipboard history); the "Disconnect" actions and "Forget this connection" of sound (connecting again brings all of it back); "Stop" of a run in its own window (closing the window does the same); Close and Quit (unsaved changes are kept).
+
+## History (December 27, 2026)
+
+The view of undo steps ([history.md](history.md)), after "btw no undo history view yet?". The outline came from the coordinator; the user's words on history are "history is just a graph of values", Undo "depends on ***INTENT***" and "ideally should be obvious what is being undone". Taken without asking:
+
+- **One list for everything, filtered for one thing.** "History" lists the steps of all open windows; "Show history" opens the same list with the thing's name in its filter. So a file of the same name elsewhere shows too, and the column "In" tells them apart. Open: whether a thing's history should be exact (by address), which needs the filter to take a condition on a property.
+- **"Show history" with one item selected in a folder** filters by that item's name, which finds the steps that name it ("Rename “a.txt”"), not the steps of its own window, such as typing in it, unless that window is open.
+- **Steps belong to windows, as before.** A step done in a folder's window is listed under the folder, not under the file it changed. A closed window's steps leave the list until "Reopen closed window". Open: whether history should stay with the thing rather than with the window. It would need steps kept by address, as texts already keep theirs.
+- **No branches:** a new step after undoing still discards what was undone, and the list shows nothing of it. history.md says what a graph would take. Open: whether to build that next, and for which things first.
+- **Sorted by time, while Undo goes by window:** in a window that has both typing and other steps (a setting changed between two edits), Undo takes all typing first. The list shows them as they happened, so "Go to this step" on the setting's row also undoes typing that the list shows below it. Open: whether Undo itself should go by time.
+- **Two actions on a row:** "Go to this step" (the state right after it) and "Undo this step and later ones" (the state before it). Enter opens the row's properties, as in the other lists, and doesn't go there. Open: whether Enter or a double click should go to the step.
+- **Taking a jump back** is "Go to this step" on the row marked "Current state before the last jump"; a jump isn't a step of its own. A jump is as many Undos or Redos as it spans, in the step's own window: each is said there, and one that fails ends the jump and is marked "failed" with the reason.
+- **No preview** of what a step looked like. The rows say which steps are done and undone; nothing shows the content at a step. A cheap one would be the comparison view on a text's earlier state.
+- **Typing from before the last start has no time,** and sorts before everything of this run. A text's edits keep a clock of their own that says nothing after a restart.
+- **Not in the list:** a table's cell edits and typing in a board's text (Undo works, the steps can't be listed yet), and what never was a step: "Delete permanently", "End", "Stop service", "Disconnect from everything", closing a window, copying. Open: whether those should be rows that say "can't be undone", which is the uniform log (program.md, "Planned") rather than this list.
+- **Nothing is written down beyond what Undo already kept** ("preserved history doesnt mean write everything all the time"): the list reads the windows. A window's steps now keep their time across restarts.
+- **Not in the page.**

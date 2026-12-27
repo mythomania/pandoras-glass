@@ -424,6 +424,9 @@ local function read_views(at)
 	out.character_card = optional(at, "character_card", choice({ "card", "file" }), "Character cards, in a PNG or as JSON. card: formatted. Default: as the picture or the JSON.", { unset = "file" })
 	out.sillytavern_chat = optional(at, "sillytavern_chat", choice({ "chat", "file" }), "SillyTavern chats (JSON Lines). chat: formatted. Default: as JSON Lines.", { unset = "file" })
 	for _, one in ipairs({ { id = "csv", label = "CSV" }, { id = "tsv", label = "TSV" } }) do out[one.id] = optional(at, one.id, choice({ "table", "text" }), one.label .. " files. Default: table.", { unset = "table" }) end
+	out.layered_image = optional(at, "layered_image", choice({ "image", "archive" }), "Krita and OpenRaster files. archive: the files in it, as a folder. Default: image.", { unset = "image" })
+	out.svg = optional(at, "svg", choice({ "image", "text" }), "SVG files. Default: image.", { unset = "image" })
+	out.audio = optional(at, "audio", choice({ "player", "spectrogram" }), "Audio files. Default: player.", { unset = "player" })
 	return out
 end
 --: is_function(read_views, { At }, { Views })
@@ -545,6 +548,7 @@ function Sound.read(at)
 		after_playing = setting(at, "after_playing", choice({ "stop", "next", "repeat" }), "stop", "After an audio file played in a folder ends. next: the folder's next audio file plays. repeat: the same file plays again."),
 		while_windows_hidden = setting(at, "while_windows_hidden", choice({ "play", "pause" }), "play", "Audio and video while “Hide all windows” has the windows hidden. pause: what plays is paused, and plays again when the windows are shown."),
 		visualization = setting(at, "visualization", choice({ "spectrum", "oscilloscope", "none" }), "spectrum", "What moves with the audio that plays. none: nothing is computed."),
+		spectrum_shape = setting(at, "spectrum_shape", choice({ "smooth", "bars" }), "smooth", "Form of the spectrum. smooth: one curve through the heights of the bars."),
 		max_waveform_cache_mebibytes = setting(at, "max_waveform_cache_mebibytes", number(0, 65536), 128, "Disk space limit for the waveforms kept of audio files. Above it, the least recently used are deleted. 0: none are kept."),
 		spectrum_bars = setting(at, "spectrum_bars", whole(4, 128), 24, "Number of bars of the spectrum."),
 		spectrum_scale = setting(at, "spectrum_scale", choice({ "log", "mel" }), "log", "Frequency scale of the spectrum, 40 Hz–16 kHz."),

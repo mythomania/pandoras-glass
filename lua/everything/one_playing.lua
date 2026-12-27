@@ -9,11 +9,16 @@
 --     announce(remote) -> Told: something can be controlled from outside the app's windows (everything.mpris): a folder's file, and an audio or video file's own window,
 --       which plays beside whatever else does. Told.changed(is_seek): something about it is different; is_seek: its position jumped. Told.leave(): it's gone
 --     remote() -> the one that such controls are about: the one that was announced or began to play last; nil: none
---     watch(heard): heard(is_seek) whenever remote() gives another one, or something about it changed
+--     watch(heard) -> stop: heard(is_seek) whenever remote() gives another one, or something about it changed, until stop()
+--     sounds(is_it): whether the holder plays now, and is_it(its address). look(is_it) -> its sound as it's heard now (everything.moving_levels' Look), for another view of
+--       the same thing, such as a side preview beside the folder that plays it; nil: it isn't the holder's, or nothing is heard. One file has an address in each folder view
+--       that reaches it, so the caller says which addresses are its thing's
 --     pause_all() -> resume: pauses every announced one that plays. resume() plays those of them that are still there and don't play
---   Holder: at: the address of what it plays. state(): where it is. stop(): also called when it's paused or over, and does nothing then
+--   Holder: at: the address of what it plays. state(): where it is. stop(): also called when it's paused or over, and does nothing then. look(): as its voice's or player's; nil: it has none
 --   Remote: at, name: the file's. state(): as a Holder's. length(): seconds, 0: unknown. about(): what the file says of itself, by lower-case names such as "title" and "artist"
 --     play(), pause(), go(seconds), set_volume(from 0 to 1), stop(). step(by) -> whether there was a file to go to, 1: the next, -1: the one before; nil: there are no others
+local moving_levels = require("everything.moving_levels")
+
 local M = {}
 
 -- position: seconds. volume: from 0 to 1, as it is when not muted.
@@ -28,6 +33,7 @@ local M = {}
 --:   at = String,
 --:   state = Function({}, { Handed }),
 --:   stop = Function({}, {}),
+--:   look = Optional(Function({}, { Optional(moving_levels.Look) })),
 --: }
 --: Remote = {
 --:   at = String,
@@ -52,7 +58,9 @@ local M = {}
 --:   hand = Function({ String }, { Optional(Handed) }),
 --:   announce = Function({ Remote }, { Told }),
 --:   remote = Function({}, { Optional(Remote) }),
---:   watch = Function({ Function({ Boolean }, {}) }, {}),
+--:   watch = Function({ Function({ Boolean }, {}) }, { Function({}, {}) }),
+--:   sounds = Function({ Function({ String }, { Boolean }) }, { Boolean }),
+--:   look = Function({ Function({ String }, { Boolean }) }, { Optional(moving_levels.Look) }),
 --:   pause_all = Function({}, { Function({}, {}) }),
 --: }
 
@@ -108,7 +116,24 @@ function M.new()
 			if take_out(one) and was_last then tell(false) end
 		end } --: is(told, Told)
 		return told
-	end, remote = function() return remotes[#remotes] end, watch = function(heard) watchers[#watchers + 1] = heard end, pause_all = function()
+	end, remote = function() return remotes[#remotes] end, watch = function(heard)
+		watchers[#watchers + 1] = heard
+		return function()
+			for i, each in ipairs(watchers) do
+				if each == heard then
+					table.remove(watchers, i)
+					return
+				end
+			end
+		end
+	end, sounds = function(is_it)
+		local now = holder
+		return now ~= nil and is_it(now.at) and now.state().is_playing
+	end, look = function(is_it)
+		local now = holder
+		local look = now and is_it(now.at) and now.look or nil
+		return look and look() or nil
+	end, pause_all = function()
 		local paused = {} --: is(paused, List(Remote))
 		for _, one in ipairs(remotes) do if one.state().is_playing then paused[#paused + 1] = one end end
 		for _, one in ipairs(paused) do one.pause() end

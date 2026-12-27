@@ -350,6 +350,25 @@ The user went through docs/questions.md. Their words, by entry:
   whether the folder view gets its own gesture: "*for now* depends on how often users would want one vs the other"; whether a choice
   sticks: "??? for both questions it should depend on what users are actually doing in those cases no?"
 - "ooo imagine telemetry (esp. for things the app thinks are friction)"
+- The menu with all actions: "oh also btw the burger menu is like. bad. intractable kinda. its like command palette but everything in
+  one place. we gotta think about ui carefully. i guess its fine to leave the ui hanging around possibly but this is absolutely 100%
+  not ideal at all"
+- Trash and danger: "also idk why 'move to trash' isnt marked as destructive"; same red or a milder degree: "up to u but clearly for
+  normal people its basically delete right?"
+- The breadth list from another session (trash view with restore, drives, remote folders, bookmarks and tags, git status, printing,
+  help; then mail, calendar, chat, photo library, passwords, system settings), most useful first: "order most useful first: yeah"
+- The menu with all actions, the fact: "no i just opened it and it LITERALLY takes up the full screen. ~110% height; ~97% width"
+- History: "btw no undo history view yet?"
+- Settings and packages: "ooo i wonder if ~/git/rhizone/settings/ would be important"; to my talk of wiring it in: "??? who said
+  anything about wiring it in"; "why cant we edit and manage every os' settings/packages"; "similarly with ~/git/rhizone/run-game/.
+  although this is super niche so fine to not move up"; to my listing the per-program work as an obstacle: "irrelevant, if we dont
+  do it who will. idk if you understand our goal here for `everything` as a whole"; to it being what lets the app manage a computer
+  and not only its files: "possibly"
+- `~/git/rhizone/run-game`: "manages ren'py, nwjs etc runtimes; save editing; eventually 'native' running/saves for twine (sugarcube,
+  harlowe) by running it in somewhere we control"; "the motivating problem is some renpy games not coming with the linux part"
+- What `everything` does to all the software out there, in one word. To my "OS": "ok wouldn't disagree, but that's what it is not
+  what it does to all the software out there"; to "subsumes": "right part of speech, yes it is a goal but not how i'd phrase it
+  either"; the user's word: "unifies."
 
 ## Status, December 27, 2026
 
