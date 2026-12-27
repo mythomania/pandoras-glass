@@ -1478,7 +1478,14 @@ function M.open(program, first, saved, told, as, spot, inside)
 		-- What a key does while it's held is the view's, as what a drag does (Around.drag_of).
 		for id in pairs(program.bindings.held) do
 			out[id] = { run = function(event)
-				local hold, is_down = view and view.hold, event.is_down
+				local hold, is_down, input = view and view.hold, event.is_down, event.input
+				-- Whatever can be moved in the window pans with this key, unless the view has its own way.
+				if id == "pan view" and is_down ~= nil and not typed then
+					local is_used = hold ~= nil and hold(id, is_down, input)
+					local pan = opened and opened.pan
+					if pan and not (is_down and is_used) then is_used = pan(is_down) or is_used end
+					return is_used
+				end
 				-- The key of a pointer input also counts while a tool is in the hand, which had the key before the bindings.
 				if not hold or is_down == nil or is_down and (typed or editing and not event.input) then return false end
 				return hold(id, is_down, event.input)

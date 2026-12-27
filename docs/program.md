@@ -115,6 +115,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |
 | Show changes since last commit | | the same for the last commit of the Git repository. Lines that differ are also marked beside the text (documents.md) |
 | Show as text, tree, table, graph, board or image, Show formatted | Ctrl+T: the next of them | in the order of `M.offers` in `shipped.lua`, then from the beginning; for data files, CSV, boards, SVG, documents, character cards, chats and layered images |
+| pan | Space+drag | whatever is larger than its window: images, boards, models, folders, texts (“pan view” in `pointer_bindings`). `Is.pan` of `ui/control.lua` for what isn't a scrolled view |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Next picture mode, or a mode by name | S | how a picture fills its window, see below |
 | Rename, Move to trash | F2, Delete | |

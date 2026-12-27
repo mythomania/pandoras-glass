@@ -786,6 +786,11 @@ function Plane:is(on)
 			-- Everything is visible, so there's nothing to scroll.
 			return self.giving ~= nil or self.w * scale > room.w + 0.5 or self.h * scale > room.h + 0.5
 		end,
+		pan = function(dx, dy) self:move(-dx, -dy) end,
+		can_pan = function()
+			local scale, room = self.shown or 1, self.room
+			return self.w * scale > room.w + 0.5 or self.h * scale > room.h + 0.5
+		end,
 		drag = function(d)
 			local held, giving = self.held, self.giving
 			if giving and drag_area(self, giving, d) then return end

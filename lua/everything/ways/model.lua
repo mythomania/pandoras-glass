@@ -244,7 +244,12 @@ function M.new(o)
 			local is = { role = "img", name = around.thing.name, focusable = true, asks = true, point = function(p)
 				size_w, size_h = p.w, p.h
 				return point(p)
-			end, zoom = function(dy, x, y) wheel(dy, x, y) end, focused = function() asks = false end }
+			end, pan = function(dx, dy)
+				local seen = view
+				if not seen then return end
+				moved()
+				look(cameras.move(seen, -dx / max(1, size_h), dy / max(1, size_h)))
+			end, can_pan = function() return view ~= nil end, zoom = function(dy, x, y) wheel(dy, x, y) end, focused = function() asks = false end }
 			--: is(is, controls.Is)
 			local document = opened.surface(function()
 				is.asks = asks
