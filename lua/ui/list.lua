@@ -195,17 +195,22 @@ function ListBox:frame(fill, line, halo)
 	--: is(fill, Number); is(line, Number); is(halo, Optional(Number))
 	local choice, frames, stays = self.o.choice, self.o.frames, false
 	if not frames then return nil end
+	-- What was chosen before the frame began, for when it's canceled.
+	local before = {} --: is(before, List(String))
 	return { fill = fill, line = line, halo = halo, begins = function(how)
 		stays = how ~= ""
 		return frames(how)
 	end, chosen = function(keys, is_start)
-		if is_start then self.framed_with = stays and all_chosen(self) or {} end
+		if is_start then
+			before = all_chosen(self)
+			self.framed_with = stays and before or {}
+		end
 		local all, has = {}, {} --: is(all, List(String)); is(has, Set(String))
 		for _, some in ipairs({ self.framed_with, keys }) do
 			for _, key in ipairs(some) do if not has[key] then all[#all + 1], has[key] = key, true end end
 		end
 		choice:choose(all)
-	end }
+	end, canceled = function() choice:choose(before) end }
 end
 --: is_function(ListBox.frame, { ListBox, Number, Number, Optional(Number) }, { Optional(controls.Frame) })
 
