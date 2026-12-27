@@ -11,6 +11,7 @@
 --     closed(key, how, is_unsaved, is_wanted): the window was closed. how: the view's state. is_wanted: keep that state even if there are no texts
 --     left(key, how, is_unsaved, is_wanted): the same for a window whose changes no other window of the thing had. Unsaved ones that another such window has left stay, and before() gives them after these
 --     took(key): a window has what before() gave, and keeps it itself from now on
+--     stands(key, how, is_unsaved): a view that no window keeps the state of is like this now. before() gives it, also if the program ends without closing the view; so before closed or left, took has to be called
 --     settle(): writes pending edits
 --     moved(after): after(key) -> the thing's new location, or nil if it hasn't moved
 --     forget(is_gone): is_gone(key): the thing there was permanently deleted, so its texts and undo steps are, too
@@ -35,7 +36,7 @@ local M = {}
 -- A text that was edited since the program started. waiting: the part of its last step that isn't written yet. since: when that began.
 --: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(OneOf(journals.New, journals.More)), since = Number }
 --: Options = { journal = journals.Journal, saved = Optional(Json), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
---: Written_ = { took = Function({ String }, {}), left = Function({ String, Json, Boolean, Boolean }, {}), forget = Function({ Function({ String }, { Boolean }) }, {}), unsaved = Function({}, { List(String) }), is_unsaved = Function({ String }, { Boolean }), texts = Function({ String }, { Map(String, fields.Saved) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.Saved }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
+--: Written_ = { stands = Function({ String, Json, Boolean }, {}), took = Function({ String }, {}), left = Function({ String, Json, Boolean, Boolean }, {}), forget = Function({ Function({ String }, { Boolean }) }, {}), unsaved = Function({}, { List(String) }), is_unsaved = Function({ String }, { Boolean }), texts = Function({ String }, { Map(String, fields.Saved) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.Saved }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
 
 local DAYS = 60
 -- The most that can be lost if the program or computer crashes (ms).
@@ -312,6 +313,11 @@ function M.new(o)
 			entry.how = table.remove(entry.more)
 			if not entry.how and next(entry.texts) == nil then entry.is_unsaved = false end
 			o.changed()
+		end,
+		stands = function(key, how, is_unsaved)
+			if not is_unsaved and not all[key] then return end
+			local entry = entry_of(key)
+			entry.how, entry.is_unsaved, entry.seen = how, is_unsaved, o.unix_time()
 		end,
 		settle = function()
 			for _, one in pairs(live) do settle_one(one) end

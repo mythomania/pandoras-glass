@@ -140,7 +140,18 @@ local M = {}
 --:   for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(everything_looks.Step), String }),
 --: }
 --: extends(everything_looks.Looks, Look)
+--: extends(Program, Place)
+-- Where a thing is shown, and who is told what becomes of that: the program itself has one for windows of their own.
+--: Place = {
+--:   windows = presentations.Presentation,
+--:   gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }),
+--:   left = Function({ Own }, {}),
+--:   restored = Function({ Own, String }, {}),
+--:   came_forward = Function({ Own }, {}),
+--: }
+-- open_inside(thing, presentation, told): shows it in there, in a part of another window (everything.nested); told as by open. nil: not supported here
 --: Program = {
+--:   open_inside = Optional(Function({ Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})),
 --:   open_again = Optional(Function({ Thing, Optional(Own) }, {})),
 --:   places = Optional(Places),
 --:   is_draft = Function({ String }, { Boolean }),
@@ -264,13 +275,15 @@ local function end_of(path)
 end
 --: is_function(end_of, { String }, { String })
 
-function M.open(program, first, saved, told, as, spot)
+function M.open(program, first, saved, told, as, spot, inside)
+	--: is(inside, Optional(Place))
 	--: is(spot, Optional(presentations.Spot))
 	--: is(as, Optional(String))
 	--: is(program, Program)
 	--: is(first, Thing)
 	--: is(saved, Optional(Json))
 	--: is(told, Function({ Optional(Own), String }, {}))
+	local place = inside or program --: is(place, Place)
 	local reach, types, people = program.reach, program.types, program.people
 	local mine, own_fields = first, type(saved) == "table" and saved.is == "object" and saved.fields or {}
 	--: is(mine, Thing); is(own_fields, Map(String, Json))
@@ -1636,12 +1649,12 @@ function M.open(program, first, saved, told, as, spot)
 			dropping = text
 			noted:wrote("dropping")
 		end
-		local window, why = program.windows.open({ spot = spot, person = person_here, title = title_of(mine.name), kept = kept, view = new, first = first_size, page = function() return program.layout(new.page(), items) end, seen = seen_now, controls = controls, press = press,
+		local options = { spot = spot, person = person_here, title = title_of(mine.name), kept = kept, view = new, first = first_size, page = function() return program.layout(new.page(), items) end, seen = seen_now, controls = controls, press = press,
 			remembered = remembered, remember = function(name, one)
 				remembered[name] = one
 				program.save()
-			end, restored = function(workspace) program.restored(now_own, workspace) end, came_forward = function()
-				program.came_forward(now_own)
+			end, restored = function(workspace) place.restored(now_own, workspace) end, came_forward = function()
+				place.came_forward(now_own)
 				-- The folders in it aren't watched.
 				if new.things then looked() end
 			end,
@@ -1694,11 +1707,18 @@ function M.open(program, first, saved, told, as, spot)
 				if stop then stop() end
 				for _, each in ipairs(stops) do each() end
 				local is_unsaved = new.unsaved ~= nil and new.unsaved()
-				if program.gone(now_own, is_lost, out, is_unsaved, is_unsaved or #done > 0 or #undone > 0) and opened then opened.forget() end
+				if place.gone(now_own, is_lost, out, is_unsaved, is_unsaved or #done > 0 or #undone > 0) and opened then opened.forget() end
 				local last = lent
-				if last and not last.is_made then return last.make(function() new.close(function() program.left(now_own) end) end) end
-				new.close(function() program.left(now_own) end)
+				if last and not last.is_made then return last.make(function() new.close(function() place.left(now_own) end) end) end
+				new.close(function() place.left(now_own) end)
+			end } --: is(options, presentations.Options)
+		local side, preview_beside, open_inside, own_things = new.side_preview, place.windows.preview_beside, program.open_inside, new.things
+		if side and preview_beside and open_inside and own_things then
+			options = preview_beside({ options = options, side = side, things = own_things, person = person_here, window = function() return opened end, close = now_own.close, open = function(one, windows, hear)
+				open_inside(one, windows, function(other, why) hear(other ~= nil, why) end)
 			end })
+		end
+		local window, why = place.windows.open(options)
 		if not window then
 			new.close(way.nothing)
 			return told(nil, why or "there is no window")
@@ -1924,7 +1944,7 @@ function M.open(program, first, saved, told, as, spot)
 		end, files = program.files_at(mine.at, say), change_look = change_look, set_model = set_model, look_for_folders = function(what)
 			local step, why = program.look.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
-		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
+		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, version = function() return exact_at end, knows = function(version) exact_at, reads = version, true end, is_still = function(version, hear)
 				local own_thing = mine
 				find_now(function(at, found, one)
@@ -1979,6 +1999,6 @@ function M.open(program, first, saved, told, as, spot)
 	--: is_function(ask_way, { Number }, {})
 	ask_way(1)
 end
---: is_function(M.open, { Program, Thing, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot) }, {})
+--: is_function(M.open, { Program, Thing, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Place) }, {})
 
 return M

@@ -95,6 +95,9 @@ choice("folder_layout", "layout", "view", "as", { "tiles", "list" }, "Whether fo
 add("folder_layout", "layout", "tile_details", "tiles", "words", "What is below the names of the tiles.").choices = parts
 add("folder_layout", "layout", "list_columns", "list", "words", "The columns of the list.").choices = parts
 
+add("folder_layout", "layout", "side_preview", "preview", "switch", "Show a preview of the selected file beside the folder.")
+number("folder_layout", "layout", "side_preview_width", "preview_wide", 80, 4000, "Width of that preview, in logical pixels.")
+
 add("typing_help", "help", "problem_markers", "problems", "switch", "Mark errors in the text.")
 add("typing_help", "help", "completion_suggestions", "completion", "switch", "Show suggestions while typing.")
 add("typing_help", "help", "hover_explanations", "explanations", "switch", "Explain what is under the pointer.")

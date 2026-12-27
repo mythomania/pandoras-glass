@@ -50,7 +50,8 @@ local ways = require("everything.way")
 --:   given_of = Function({ browsers.DataTransfer, Optional(browsers.DragEvent) }, { selections.Given }), pick_files = Function({ Function({ selections.Given }, {}) }, {}), difference = Function({ fields.Field }, { Optional(Difference) }), read_only = Function({ things.Field }, { things.Text }), is_text = Function({ Optional(browsers.EventTarget) }, { Boolean }), show_line = Function({ browsers.Element, Number }, {}) }
 --: Downloads = { add = Function({ List(Thing), Own }, {}), stop = Function({ Own }, { Boolean }) }
 --: DownloadOptions = { types = described.Types, file_of = Function({ Thing }, { files.File }), now_ms = Function({}, { Number }) }
---: Uploads = { add_from = Function({ selections.Given, String, Own }, { Boolean }), stop = Function({ Own }, { Boolean }) }
+-- add_from(given, folder_at, from, picture_name): picture_name: without an ending, for a picture that isn't a file.
+--: Uploads = { add_from = Function({ selections.Given, String, Own, String }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 --: UploadOptions = { reach = reaching.Reach, doing = doing.Doing, now_ms = Function({}, { Number }) }
 --: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Side }
 -- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil. file_at(at, told): the file of the thing there, or nil

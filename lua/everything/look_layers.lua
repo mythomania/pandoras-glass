@@ -98,6 +98,7 @@ local function value_of(one, setting)
 	end
 	local texts = texts_in(one, into)
 	local text = texts and texts[key]
+	if text and kind == "switch" then return text == "true" elseif text and kind == "number" then return (json.read(text)) end
 	if not text or kind ~= "words" then return text end
 	local items = {} --: is(items, List(Json))
 	for word in text:gmatch("%S+") do items[#items + 1] = word end
@@ -113,7 +114,8 @@ local function set(one, setting, value)
 		if type(value) ~= "boolean" then return "true or false" end
 		if into == "blur" then one.blur = value elseif into == "through" then one.through = value end
 		local switches, numbers = switches_in(one, into), numbers_in(one, into)
-		if switches then switches[key] = value elseif numbers then numbers[key] = value and 1 or 0 end
+		local texts = texts_in(one, into)
+		if texts then texts[key] = tostring(value) elseif switches then switches[key] = value elseif numbers then numbers[key] = value and 1 or 0 end
 		return nil
 	end
 	local numbers = numbers_in(one, into)
@@ -136,7 +138,10 @@ local function set(one, setting, value)
 		return nil
 	end
 	local text = "" --: is(text, String)
-	if kind == "words" then
+	if kind == "number" then
+		if type(value) ~= "number" or value < setting.least or value > setting.most then return ("a number from %s to %s"):format(setting.least, setting.most) end
+		text = tostring(value)
+	elseif kind == "words" then
 		if type(value) ~= "table" or value.is ~= "list" then return "a list of texts" end
 		local all = {} --: is(all, List(String))
 		for _, word in ipairs(value.items) do if type(word) == "string" and not word:find("%s") then all[#all + 1] = word else return "a list of texts" end end

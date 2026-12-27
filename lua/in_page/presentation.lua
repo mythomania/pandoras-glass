@@ -54,6 +54,11 @@ function M.new(browser, bridge, shared)
 	-- copied: what was copied here last, as long as nothing else was. Browsers only tell what is on the clipboard when somebody pastes with their own keys or menu. pasted: what is being pasted right now.
 	local copied = nil --: is(copied, Optional(selections.Offered))
 	local pasted = nil --: is(pasted, Optional(selections.Given))
+	local function on_clipboard()
+		if pasted then return pasted end
+		return copied and selections.from_here(copied, function(run) browser.queueMicrotask(run) end) or nil
+	end
+	--: is_function(on_clipboard, {}, { Optional(selections.Given) })
 	local function set_copied(offered)
 		--: is(offered, Optional(selections.Offered))
 		local before = copied
@@ -314,9 +319,11 @@ function M.new(browser, bridge, shared)
 			passing.take(given)
 			passing.over(false)
 		end
-		root.listen.paste(function(e)
-			local data = e.clipboardData
-			if not data then return end
+		-- The browser tells what has the selected text, which can be outside of the window that has the focus.
+		document.listen.paste(function(e)
+			local data, focused = e.clipboardData, document.activeElement
+			local is_focused = focused ~= nil and focused ~= document.body
+			if not data or not root.contains(is_focused and focused or browser.Element.of(e.target)) then return end
 			pasted = bridge.given_of(data, nil)
 			if press("ctrl+v", bridge.is_text(e.target)) then e.preventDefault() end
 			pasted = nil
@@ -383,10 +390,7 @@ function M.new(browser, bridge, shared)
 			copy = function(offered)
 				if not copying.offered(browser, offered, true) then shared.log("The browser didn't allow copying.") end
 				set_copied(offered)
-			end, copied = function(hear) hear(nil) end, clipboard = function()
-				if pasted then return pasted end
-				return copied and selections.from_here(copied, function(run) browser.queueMicrotask(run) end) or nil
-			end, open_chooser = open_chooser, at = at, box = function(is_it)
+			end, copied = function(hear) hear(on_clipboard()) end, clipboard = on_clipboard, open_chooser = open_chooser, at = at, box = function(is_it)
 				local nodes = root.querySelectorAll("[id]")
 				for i = 0, nodes.length - 1 do
 					local node = nodes.item(i)
@@ -420,7 +424,7 @@ function M.new(browser, bridge, shared)
 	end
 	--: is_function(open, { presentations.Options }, { Optional(Window), Optional(String) })
 
-	return { own = { REMEMBERED = { "place" }, open = open, open_palette = function(options) return palettes.open(browser, bridge, shared.bindings, shared.log, options) end },
+	return { own = { preview_beside = nil, REMEMBERED = { "place" }, open = open, open_palette = function(options) return palettes.open(browser, bridge, shared.bindings, shared.log, options) end },
 		activate = desk.activate, active = desk.active, is_single = desk.is_single, name = function(named) next_named = named end }
 end
 --: is_function(M.new, { browsers.Window, parts.Bridge, parts.Shared }, { parts.Shown })

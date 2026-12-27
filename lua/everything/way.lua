@@ -103,6 +103,8 @@ M.STOPPED = "It was stopped."
 --: Given = { name = String, type = String, write = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- What a View gets from its window:
 --   frame: the window, for planes that resize it when zooming; nil: the view doesn't control the size
+--   starts_still: it's shown in a part of another window, where nothing plays before the user has it play
+--   has_side_preview: a View with `side_preview` has it shown there
 --   make_room(w, h) -> give_back(): enlarges the window to at least this size (logical pixels), as far as the screen allows, also if the user has resized it. give_back() restores its size,
 --     unless it was resized in the meantime
 --   begins: the first BEGINS bytes of the file, to check whether the Way supports it. read: the whole content, read once for all Ways that are asked. read_again: the current content
@@ -173,6 +175,8 @@ M.STOPPED = "It was stopped."
 --:   opens = Function({ controls.Press }, { Boolean }),
 --:   link_to = Optional(Function({ thing.Thing }, { String })),
 --:   frame = Optional(planes.Frame),
+--:   has_side_preview = Optional(Boolean),
+--:   starts_still = Optional(Boolean),
 --:   make_room = Optional(Function({ Number, Number }, { Function({}, {}) })),
 --:   applied = Optional(Applied),
 --:   thing = thing.Thing,
@@ -226,6 +230,8 @@ M.STOPPED = "It was stopped."
 --: Manys = { of = Function({ List(thing.Thing) }, { Optional(Many) }), whole = Function({ List(thing.Thing), Function({ List(thing.Thing) }, {}) }, { Function({}, {}) }) }
 -- has(thing): it's one of the chosen ones.
 --: Things = { has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}) }
+-- A preview beside the thing, of what is chosen in it. wide(): in logical pixels; nil: it's hidden. set_wide(wide): the user has changed it.
+--: SidePreview = { wide = Function({}, { Optional(Number) }), set_wide = Function({ Number }, {}) }
 --: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, { Boolean }), text = String }
 -- rects(): the area that takes the pointer, in whole logical pixels.
 -- says: a key that changes whenever rects would. is_part: instead, the boxes of the elements at these paths. If all are nil, the region is computed from what the window shows.
@@ -273,6 +279,7 @@ M.STOPPED = "It was stopped."
 --:   looked = Function({}, {}),
 --:   reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})),
 --:   is_paper = Optional(Boolean),
+--:   side_preview = Optional(SidePreview),
 --: }
 -- control: the id of the control beside the window that does the same (everything.shipped, `beside`); nil: none.
 --: AskedFor = { control = Optional(String), action = String, fits = Function({ String, Optional(String) }, { Boolean }), title = Function({ String }, { String }) }

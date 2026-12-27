@@ -1,4 +1,5 @@
 -- The elements that describe a UI, as plain data: four kinds, and parts, which are created when needed. docs/ui.md, "Elements".
+local asking = require("ui.asking")
 local bars = require("ui.bar")
 local colorer = require("writing.colorer")
 local controls = require("ui.control")
@@ -7,6 +8,8 @@ local editor = require("text.editor")
 local looks = require("ui.looks")
 local layouts = require("text.layout")
 local place = require("ui.place")
+local states = require("ui.state")
+local timers = require("ui.timer")
 
 local M = {}
 
@@ -76,7 +79,11 @@ local M = {}
 -- only: the content of a view with a single element (M.only).
 --: View = { kind = "view", only = Optional(Element), grows = Optional(Boolean), ends = Optional(Boolean), holds = Optional(looks.Sheet), key = Optional(String), is = Optional(controls.Is), place = Optional(place.Place), bar = Optional(bars.Bar), waiting = Optional(Function({ String }, { Element })), source = controls.Source, item = Function({ String }, { Element }), fill = Fill }
 -- make(given): called again only if make or given changed, or something that it read.
---: Part = { kind = "part", is_page = Optional(Boolean), key = Optional(String), is = Optional(controls.Is), make = Function({ String }, { Element }), given = String }
+-- guest: what is in this part has a ui.kept of its own, whose names begin at the part, as if it were the root of a window. Another guest needs another key. From ui.kept's guest().
+--   is_quiet: nothing in it gets the focus by asking for it, only through the user, or while the focus is in it.
+--   at: the path of the part, while it exists; set by ui.tree.
+--: Guest = { at = Optional(String), is_quiet = Boolean, place = Function({ String }, { place.Place }), let_go = Function({ String }, {}), state = states.State, timers = timers.Timers, asking = asking.Asking }
+--: Part = { guest = Optional(Guest), kind = "part", is_page = Optional(Boolean), key = Optional(String), is = Optional(controls.Is), make = Function({ String }, { Element }), given = String }
 --: Element = OneOf(Text, Drawing, Group, View, Part)
 
 function M.part(key, make, given)

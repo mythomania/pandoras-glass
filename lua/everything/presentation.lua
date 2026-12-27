@@ -5,9 +5,13 @@
 --     PaletteOptions: page, pictures, commands: ui.palette's. takes(given): whether something can be pasted or dropped there, as in ui.window's Passing; take(given)
 --       closed(lost): it's gone; lost: why, if the desktop is
 --     PaletteWindow: close(). copy(offered): to the clipboard; also works while one of its items runs. pass_on(): the next window can come to the front because of what was just pressed
+--   presentation.preview_beside(beside) -> the Options for open with a preview of what is chosen in the window; nil: not supported
+--     Beside: options: those without it. side: whether and how it's shown. things: of the View. window(): the window, once it's open. close(): something in the preview closes the window
+--       open(thing, presentation, told): shows the thing in that presentation. told(is_open, why)
 --   presentation.REMEMBERED: the names of what it wants to have again after a new start (options.remembered), such as the position on the screen
 --   Options: view: what is shown. page(): its content, with what the layout puts around it. seen(): how it looks at the moment. first: its size to begin with
 --     controls(): what there is besides the content. Which side it's on, when it's visible, and which gesture does what is up to the presentation
+--     around: what is around the content in the window: root(content) -> what is shown instead of the content. is_part(path): that element takes the pointer, where empty parts let it through
 --     press(name, is_in_text, event) -> whether that was bound to something (ui.bindings' scope "thing"). name: of a key, or a control and a gesture, such as "handle:drag"
 --     picks(paths) -> whether that click was the answer to a question, so that it does nothing else
 --     remember(name, value): one of REMEMBERED is another now. restored(workspace): the desktop put the window there. used(): something was done in it: a good time to save
@@ -36,6 +40,7 @@ local paints = require("draw.paint")
 local planes = require("ui.plane")
 local seens = require("everything.seen")
 local selections = require("window.selections")
+local thing = require("everything.thing")
 local things = require("ui.things")
 local toolbars = require("ui.toolbar")
 local way = require("everything.way")
@@ -55,12 +60,14 @@ local M = {}
 --: Spot = { screen = String, x = Number, y = Number }
 --: Passing = { under = Optional(Function({ List(String), Number, Number }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given, Optional(Spot) }, {}) }
 -- spot: where a new window should be.
---: Options = { spot = Optional(Spot), person = Optional(elements.Person), title = String, kept = keeping.Kept, view = way.View, first = Optional(Size), page = Function({}, { things.Page }), seen = Function({}, { seens.Seen }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), picks = Function({ List(String) }, { Boolean }),
+--: Around = { root = Function({ Function({ String }, { elements.Element }) }, { Function({ String }, { elements.Element }) }), is_part = Function({ String }, { Boolean }) }
+--: Options = { around = Optional(Around), spot = Optional(Spot), person = Optional(elements.Person), title = String, kept = keeping.Kept, view = way.View, first = Optional(Size), page = Function({}, { things.Page }), seen = Function({}, { seens.Seen }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), picks = Function({ List(String) }, { Boolean }),
 --:   remembered = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), came_forward = Function({}, {}), move_refused = Function({}, {}), used = Function({}, {}), passing = Passing, closed = Function({ Boolean }, {}) }
 --: Window = { open_chooser = Function({ String }, {}), close = Function({}, {}), forget = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), set_title = Function({ String }, {}), size = Function({}, { Number, Number }), reshape = Function({ planes.Within, Function({}, {}) }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}), clipboard = Function({}, { Optional(selections.Given) }),
 --:   at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.Item), List(markings.Item), markings.Chosen }, {}), hide_controls = Function({}, { Boolean }), move = Function({}, { Boolean }), drag = Function({ selections.Offered, Optional(String) }, { Boolean }), tools = List(Tool) }
 --: PaletteOptions = { title = String, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = bindings.Commands, seen = Function({}, { seens.Seen }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given }, {}), closed = Function({ Optional(String) }, {}) }
 --: PaletteWindow = { close = Function({}, {}), copy = Function({ selections.Offered }, {}), pass_on = Function({}, {}) }
---: Presentation = { REMEMBERED = List(String), open_palette = Function({ PaletteOptions }, { Optional(PaletteWindow), Optional(String) }), open = Function({ Options }, { Optional(Window), Optional(String) }) }
+--: Beside = { options = Options, side = way.SidePreview, things = way.Things, window = Function({}, { Optional(Window) }), person = elements.Person, close = Function({}, {}), open = Function({ thing.Thing, Presentation, Function({ Boolean, String }, {}) }, {}) }
+--: Presentation = { preview_beside = Optional(Function({ Beside }, { Options })), REMEMBERED = List(String), open_palette = Function({ PaletteOptions }, { Optional(PaletteWindow), Optional(String) }), open = Function({ Options }, { Optional(Window), Optional(String) }) }
 
 return M

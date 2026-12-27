@@ -32,6 +32,7 @@ local popups = require("window.popup")
 local presentations = require("everything.presentation")
 local raster = require("draw.raster")
 local shown = require("ui.shown")
+local side_preview = require("everything.side_preview")
 local toolbars = require("ui.toolbar")
 local typing = require("ui.typing")
 local ui_windows = require("ui.window")
@@ -148,7 +149,7 @@ end
 
 -- As in ui.beside. raw: the bindings decide what a gesture on it does. at: it belongs to a box in the window.
 --: Stand = { raw = Boolean, make = Function({ String }, { elements.Element }) }
-local SIDES = { top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_left = { "top_left", "top_right" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" }, bottom_end = { "bottom_right", "bottom_left" } }
+local SIDES = { top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_left = { "top_left", "top_right" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" }, below = { "bottom", "bottom" }, bottom_end = { "bottom_right", "bottom_left" } }
 --: is(SIDES, Map(String, List(String)))
 
 local function open_window(o, options)
@@ -313,7 +314,8 @@ local function open_window(o, options)
 			local now, win = control(id), inside and inside.win
 			local bar, run = now and now.toolbar, now and now.run
 			if not bar or not run or not win then return nothing() end
-			return toolbars.shown(bar, { person = person, colors = colors_now(), wide = math.max(TOOLBAR, math.floor(win.w / win.scale)), run = run, over = function(new)
+			local at = now and now.at
+			return toolbars.shown(bar, { person = person, colors = colors_now(), wide = at and math.floor(at.w) or math.max(TOOLBAR, math.floor(win.w / win.scale)), run = run, over = function(new)
 				tip_of, tip_on = new, id
 				noted:wrote("tip")
 			end, wheel = function(part) if turn_wheel then turn_wheel(part) end end })
@@ -386,7 +388,7 @@ local function open_window(o, options)
 		local place = {} --: is(place, Map(String, Number))
 		for i, one in ipairs(o.beside) do place[one.id] = i end
 		for _, one in ipairs(options.controls()) do
-			local how, side = STANDS[one.id], one.at and "over_bottom" or sides[one.id]
+			local how, side = STANDS[one.id], one.at and ((one.buttons or one.id == "said") and "below" or "over_bottom") or sides[one.id]
 			if side then out[#out + 1] = { key = one.id, side = side, at = one.at, make = how and how.make or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), raw = how ~= nil and how.raw, is_kept = one.is_kept or one.id == open_id } end
 		end
 		local last = place.name or 0
@@ -416,7 +418,10 @@ local function open_window(o, options)
 		local shown_now = besides.new({ controls = stand, now_ms = given.now_ms, is_open = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end, place = function(control, before, above, no_room)
 			local at, box, scale = SIDES[control.side] or {}, control.at, win.scale
 			local anchor, gravity, dx, dy = at[1] or "bottom", at[2] or "bottom", 0, 0
-			if before then
+			if before and box then
+				-- Away from that edge of the box.
+				dy = (control.side == "below" and before.y + before.h + GAP * scale or before.y - GAP * scale) - (box.y + box.h) * scale
+			elseif before then
 				-- An offset from the same corner of the window that the one before has.
 				local gap = GAP * scale
 				if gravity:find("left") then dx = before.x - gap - (anchor:find("right") and win.w or 0) else dx = before.x + before.w + gap - (anchor:find("right") and win.w or 0) end
@@ -521,7 +526,8 @@ local function open_window(o, options)
 					took_ms = computed_at - began
 				elseif where.is_part then
 					local all = {} --: is(all, List(popups.Rect))
-					for _, one in ipairs(given.boxes(where.is_part)) do
+					local is_part, around = where.is_part, options.around
+					for _, one in ipairs(given.boxes(function(path) return is_part(path) or around ~= nil and around.is_part(path) end)) do
 						local x0, y0, x1, y1 = math.max(0, math.floor(one.x)), math.max(0, math.floor(one.y)), math.min(w, math.ceil(one.x + one.w)), math.min(h, math.ceil(one.y + one.h))
 						if x1 > x0 and y1 > y0 then all[#all + 1] = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 } end
 					end
@@ -746,6 +752,7 @@ local function open_window(o, options)
 		local now = placed.read(remembered.place)
 		own.take(given, now and x and y and { screen = now.screen, x = now.x + x, y = now.y + y } or nil)
 	end } --: is(passing, ui_windows.Passing)
+	local content = shown.new({ person = options.person or person, kept = options.kept, page = options.page, large = view.large, pictures = view.pictures, documents = view.documents })
 	local window, why = o.windows:open({ title = options.title, person = person, kept = options.kept, bare = true, floats = true, size = view.size, first = options.first, session = { id = type(id) == "string" and id or nil, began = function(new)
 			options.remember("session", new)
 		end, place = place, spot = options.spot, moved = function(now) options.remember("place", placed.out(now)) end, restored = function(workspace) if workspace then options.restored(workspace) end end }, shape = view.shape and function()
@@ -768,7 +775,7 @@ local function open_window(o, options)
 			if not view.is_paper or seen.window >= 1 or not effects.asks_blur(seen.backdrop.window) then return nil end
 			return is_free and seen.round.window or 0
 		end, frame = function(root) return root end, paused = options.used, used = options.used, log = o.log,
-		root = shown.new({ person = options.person or person, kept = options.kept, page = options.page, large = view.large, pictures = view.pictures, documents = view.documents }),
+		root = options.around and options.around.root(content) or content,
 		passing = passing, closed = function(lost) options.closed(lost ~= nil) end })
 	if not window then return nil, why end
 	opened = window
@@ -800,5 +807,5 @@ end
 
 return function(o)
 	--: is(o, Options)
-	return { REMEMBERED = { "session", "place" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options) end }
+	return { preview_beside = side_preview, REMEMBERED = { "session", "place" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options) end }
 end

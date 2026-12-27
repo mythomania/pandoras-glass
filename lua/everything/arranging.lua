@@ -7,7 +7,7 @@
 --     column of the list, a line below the names of the tiles, and what a folder is sorted by. It has to be in the listing of the folder already, as nothing is read for it
 --     name: as properties are called, with the unit at the end. value(all, i). sorts(all, i): what it's sorted by, if that's something else. wide: its column, in heights of the text
 --   arranging.orders: by name, and by each part
---   Layout: a map: as: "tiles" or "list"; tiles, list: the ids of the parts that each shows, separated by spaces. What isn't said is as in arranging.LAYOUT
+--   Layout: a map: as: "tiles" or "list"; tiles, list: the ids of the parts that each shows, separated by spaces. preview: whether what is chosen is shown beside them, "true" or "false"; preview_wide: how wide that is (logical pixels). What isn't said is as in arranging.LAYOUT
 --   arranging.shown(layout) -> the parts that it shows, in the order of arranging.parts
 --   arranging.text(part, all, i, written, count) -> for people; "": unknown. written: ui words, as everything.words' of; nil: as it is. count: how many items a folder has, if known
 --   arranging.by_name(name, is_plain) -> the value for names. Digits count as numbers, so that "2" comes before "10", and a name comes before the same with more behind it, whatever its ending is.
@@ -42,7 +42,7 @@ local M = {}
 
 M.SORT = { by = "name", direction = "ascending", names = "natural", folders = "mixed" }
 --: is(M.SORT, Map(String, String))
-M.LAYOUT = { as = "tiles", tiles = "size", list = "size date type" }
+M.LAYOUT = { as = "tiles", tiles = "size", list = "size date type", preview = "false", preview_wide = "320" }
 --: is(M.LAYOUT, Map(String, String))
 
 M.TIMES = {

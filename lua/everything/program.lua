@@ -76,6 +76,7 @@ local shipped = require("everything.shipped")
 local slots = require("actions.slots")
 local sources = require("everything.sources")
 local smalls = require("everything.smalls")
+local link_files = require("files.link_files")
 local naming = require("loose.naming")
 local property = require("finding.property")
 local taking = require("loose.taking")
@@ -340,12 +341,22 @@ function M.new(o)
 		o.log("Unsaved changes can't be backed up: " .. why)
 		for _, one in ipairs(all) do one.say("Unsaved changes can't be backed up: " .. why .. ". Save the file to keep them.") end
 	end })
+	-- Those that are shown in a part of another window (open_inside); whether their state is in done_in.
+	local insides = {} --: is(insides, Map(Own, Boolean))
 	-- done(): it's on the disk, or failed.
 	local function keep(done)
 		--: is(done, Function({}, {}))
 		local open, lines, use, placed_in = {}, {}, {}, {}
 		--: is(open, List(Json)); is(lines, List(Json)); is(use, Map(String, Json)); is(placed_in, Map(String, Json))
 		for i, one in ipairs(all) do open[i] = one.out() end
+		for one in pairs(insides) do
+			local key, is_elsewhere = key_of(one.thing.at), false
+			for _, other in ipairs(all) do is_elsewhere = is_elsewhere or one.is_shared() and other.is_shared() and key_of(other.thing.at) == key end
+			if not is_elsewhere then
+				insides[one] = true
+				done_in.stands(key, one.out(), one.is_unsaved())
+			end
+		end
 		local numbers = {} --: is(numbers, List(Number))
 		for number in pairs(leaving) do numbers[#numbers + 1] = number end
 		table.sort(numbers)
@@ -616,6 +627,52 @@ function M.new(o)
 	end
 	--: is_function(through_of, { Json }, { Optional(String) })
 	-- spot: where a new window should be. is_again: also if there's a window with it. Those of the last run are opened as they were, so with `before` it's the same.
+	-- Windows, by id, whose things were permanently deleted, so nothing may be kept of them.
+	local is_deleted = {} --: is(is_deleted, Map(Number, Boolean))
+	local function find_thing(at, name, told)
+		--: is(at, String); is(name, String); is(told, Function({ Optional(Thing), String }, {}))
+		reach.find(at, function(found)
+			if found.is ~= "done" then return told(nil, name .. ": " .. results.why(found)) end
+			local one = thing.read(o.types, found.value.type, found.value.value)
+			if not one then return told(nil, name .. " can't be shown.") end
+			if one.type == thing.LINK then return told(nil, "Can't open “" .. name .. "”: the link's target “" .. values.text(one.value.leads_to) .. "” doesn't exist.") end
+			-- The result includes the available functions, but its address or name can be missing.
+			local own = { at = thing.place(at), seen = found.value.at, type = one.type, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
+			told(own, "")
+		end)
+	end
+	--: is_function(find_thing, { String, String, Function({ Optional(Thing), String }, {}) }, {})
+	-- What was done in a view that is closed now. all: the windows without this one.
+	local function keep_closed(own, out, is_unsaved, is_wanted)
+		--: is(own, Own); is(out, Json); is(is_unsaved, Boolean); is(is_wanted, Boolean)
+		local key, is_elsewhere = key_of(own.thing.at), false
+		for _, one in ipairs(all) do is_elsewhere = is_elsewhere or one ~= own and one.is_shared() and key_of(one.thing.at) == key end
+		if own.as or is_deleted[own.id] then -- Nothing of it is kept.
+		elseif not own.is_shared() then done_in.left(key, out, is_unsaved, is_wanted)
+		-- What isn't saved is still in the other window.
+		elseif not is_elsewhere then done_in.closed(key, out, is_unsaved, is_wanted) end
+	end
+	--: is_function(keep_closed, { Own, Json, Boolean, Boolean }, {})
+	-- It isn't one of `all`: it's restored with what it's in, if at all, and what counts windows doesn't count it.
+	local function open_inside(one, windows, told)
+		--: is(one, Thing); is(windows, presentations.Presentation); is(told, Function({ Optional(Own), String }, {}))
+		local at, now = o.target_of(o.shelf.real_at(one.at)), program
+		find_thing(at, one.name, function(found, why)
+			if not found or not now or is_ending then return told(nil, why) end
+			local was = done_in.before(key_of(at))
+			thing_windows.open(now, found, was, function(own, trouble)
+				if own and was then done_in.took(key_of(at)) end
+				if own then insides[own] = false end
+				told(own, trouble)
+			end, nil, nil, { windows = windows, gone = function(own, _, out, is_unsaved, is_wanted)
+				if insides[own] then done_in.took(key_of(own.thing.at)) end
+				insides[own] = nil
+				keep_closed(own, out, is_unsaved, is_wanted)
+				return false
+			end, left = nothing, restored = nothing, came_forward = nothing })
+		end)
+	end
+	--: is_function(open_inside, { Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})
 	local function open_at(at, name, before, told, as, spot, is_again)
 		--: is(is_again, Optional(Boolean))
 		--: is(spot, Optional(presentations.Spot))
@@ -677,15 +734,10 @@ function M.new(o)
 			told(own, why)
 		end
 		--: is_function(finish, { Optional(Own), String }, {})
-		reach.find(at, function(found)
+		find_thing(at, name, function(one, why)
 			local now = program
-			if found.is ~= "done" then return finish(nil, name .. ": " .. results.why(found)) end
-			local one = thing.read(o.types, found.value.type, found.value.value)
-			if not one or not now then return finish(nil, name .. " can't be shown.") end
-			if one.type == thing.LINK then return finish(nil, "Can't open “" .. name .. "”: the link's target “" .. values.text(one.value.leads_to) .. "” doesn't exist.") end
-			-- The result includes the available functions, but its address or name can be missing.
-			local own = { at = thing.place(at), seen = found.value.at, type = one.type, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
-			thing_windows.open(now, own, was, finish, as, spot)
+			if not one or not now then return finish(nil, why) end
+			thing_windows.open(now, one, was, finish, as, spot)
 		end)
 	end
 	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean) }, {})
@@ -822,8 +874,8 @@ function M.new(o)
 					-- Without network access there's nothing to offer.
 					local said = source and o.download and one.is_converted and "The browser gave a converted copy of the picture. “Download original” gets the file itself." or nil
 					add(name, bytes, folder_at, from, nil, said, source and origins.properties(source, one.is_converted == true) or nil, spot)
-				elseif link then add(naming.of_link(link, one.title), naming.link_file(link), folder_at, from, nil, nil, nil, spot)
-				elseif text then add("Text " .. stamp .. ".txt", text, folder_at, from, nil, nil, nil, spot) end
+				elseif link then add(link_files.name(link, one.title), link_files.content(link), folder_at, from, nil, nil, nil, spot)
+				elseif text then add("Text " .. stamp .. (one.type == "text/html" and ".html" or ".txt"), text, folder_at, from, nil, nil, nil, spot) end
 			end
 		end)
 	end
@@ -1399,8 +1451,6 @@ function M.new(o)
 		return out
 	end, unpack = work.unpack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
 	local share = o.share
-	-- Windows, by id, whose things were permanently deleted, so nothing may be kept of them.
-	local is_deleted = {} --: is(is_deleted, Map(Number, Boolean))
 	local deletes = nil --: is(deletes, Optional(deleting.Deleting))
 	local function confirm(asked)
 		--: is(asked, confirms.Asked)
@@ -1497,7 +1547,7 @@ function M.new(o)
 		return folder
 	end
 	--: is_function(folder_around, { String }, { Optional(String) })
-	program = { is_draft = is_draft, pick_color = o.pick_color, confirm = confirm, find_around = function(path, text, from)
+	program = { open_inside = open_inside, is_draft = is_draft, pick_color = o.pick_color, confirm = confirm, find_around = function(path, text, from)
 		local folder = folder_around(path)
 		if not folder then return end
 		open_at(disk.at_of(reach, folder), name_of(folder), nil, function(own, trouble)
@@ -1643,12 +1693,7 @@ function M.new(o)
 			local path = disk.path_of(at)
 			return path and o.applied(path) or nil
 		end, texts = function(at) return done_in.texts(key_of(at)) end, adopt = function(at, name, text) done_in.adopt(key_of(at), name, text) end, gone = function(own, is_lost, out, is_unsaved, is_wanted)
-			local key, is_shared, is_elsewhere = key_of(own.thing.at), own.is_shared(), false
-			for _, one in ipairs(all) do is_elsewhere = is_elsewhere or one ~= own and one.is_shared() and key_of(one.thing.at) == key end
-			if own.as or is_deleted[own.id] then -- Nothing of it is kept.
-			elseif not is_shared then done_in.left(key, out, is_unsaved, is_wanted)
-			-- What isn't saved is still in the other window.
-			elseif not is_elsewhere then done_in.closed(key, out, is_unsaved, is_wanted) end
+			keep_closed(own, out, is_unsaved, is_wanted)
 			-- If the connection to the compositor was lost, all windows are gone, but the user hasn't closed them.
 			if is_lost and not is_ending then
 				keep(nothing)
