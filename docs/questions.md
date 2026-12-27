@@ -384,10 +384,24 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **What is seen while a tab is dragged** is a small picture of the window's content, as for a dragged file, not the tab.
 - **With the strip above the controls** (`strip_position = "above_controls"`), where the strip stands while the controls are hidden has not been looked at.
 
-## Connecting sound
+## Sound connections: the sound server
 - **How the app talks to PipeWire.** Taken: PipeWire's own protocol over its socket, in Lua (`lua/sounds/pipewire_native.lua`), for what there is, connecting and disconnecting; no library and no `pw-link`. Levels come through the PulseAudio protocol that PipeWire also serves, as a volume meter gets them. On PulseAudio alone nothing can be connected, and the view says so.
 - **"Plug the game into the voice chat" is plain connections.** PipeWire mixes everything that is connected to an input, so nothing is put between: the game is connected to the voice chat beside the microphone. Taken: no virtual microphone. A voice chat that cancels noise or echo may treat the game as noise; not tried with a real one.
 - **A connection made here stays after the app quits,** until one of its two ends goes away. Taken: that, as a person asked for it, and quitting shouldn't cut a call. It isn't made again when the game or the voice chat is restarted: nothing remembers it.
 - **What the desktop connected by itself and a person removed here stays removed** while both ends live (seen with WirePlumber 0.5.18; other versions and pipewire-media-session not tried). It comes back when the program starts its audio again.
 - **Which connections count as the person's.** Taken: every one that the session manager (WirePlumber, pipewire-media-session) didn't make: from here, `pw-link`, qpwgraph, or a module of the server.
 - **A level meter listens.** Each meter is a recording stream of this app on the thing it shows, so a desktop that shows who records may show the app while the view is open. Taken: meters only on what is shown, only while the view is visible, and they don't keep a device awake.
+
+## Sound connections (December 27, 2026)
+
+What the first version of the view took (docs/sound_connections.md); the user has said nothing on any of these.
+
+- **Two columns, "Audio from" and "Audio to",** placed by the app. Taken: programs before devices, by name; a tile keeps its row while the view is open, so the order isn't the one with the fewest crossing lines after something was connected.
+- **What is shown without "Show idle audio":** programs and devices that sound goes through now, everything at a connection that a person made, and what such things are connected to. Monitors, idle devices and apps' own level meters are hidden. Is that "what does the user care about"?
+- **A program that records nothing after it was disconnected here** stays shown until the view closes, then it's hidden like anything idle.
+- **No icons and no window titles yet:** a tile has a plain square and what the program says that it plays, then its name ("Level 1 · Trial Game"). The app has no lookup of the desktop's icons and no list of other apps' windows.
+- **Plugging a game into a voice chat leaves the game on the loudspeakers and the microphone in the chat.** With that line selected, the search offers "Disconnect “Game” from “Speakers”" and "Disconnect “Microphone” from “Chat”". Should the drag ask, or offer these at once on the line?
+- **A removed connection can't be undone** with Ctrl+Z; dragging again connects it. One that the session manager made doesn't come back by itself.
+- **Movement:** stripes run along a line, faster and stronger with the level; each tile has a meter. Pulses or one of the two alone may read better.
+- **Lines are chosen with the pointer only;** arrow keys go through tiles and lines in one order, and nothing shows which line the keyboard is on.
+- **The page** doesn't have the view: devices aren't handed the computer's sound.
