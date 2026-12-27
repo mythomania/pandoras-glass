@@ -421,7 +421,7 @@ return function(o)
 					--: is(is_on, Boolean)
 					local now = player
 					if not now or now.is_playing == is_on then return end
-					if is_on then now:play() else now:pause() end
+					if is_on then play(now) else now:pause() end
 					changed()
 				end
 				--: is_function(set_playing, { Boolean }, {})
