@@ -24,6 +24,15 @@ export function fail(why) {
 }
 
 /**
+ * The value if it's an instance of this class.
+ * @template T
+ * @param {unknown} value
+ * @param {new (...args: any) => T} Class
+ * @returns {T | undefined}
+ */
+export const instance = (value, Class) => value instanceof Class ? value : undefined;
+
+/**
  * What `..` and tostring make of it. LuaJIT writes a number with 14 digits, and rounds a half to the even digit.
  * @param {string | number | boolean | undefined} value
  */

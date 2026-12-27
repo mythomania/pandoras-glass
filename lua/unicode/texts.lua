@@ -2,6 +2,7 @@
 -- page/unicode/texts.js stands for this file. No position ever comes out of them, and no length but that of size.
 --
 --   starts(text, beginning) -> whether it begins with that
+--   after(text, beginning) -> what follows that beginning, or nil if it begins with something else
 --   fold(text) -> with small letters for A to Z, and nothing else changed
 --   capital(text) -> with capital letters for a to z, and nothing else changed
 --   repeats(text, part) -> whether it is part again and again, at least once
@@ -16,6 +17,12 @@ function M.starts(text, beginning)
 	--: is(text, String)
 	--: is(beginning, String)
 	return text:sub(1, #beginning) == beginning
+end
+
+function M.after(text, beginning)
+	--: is(text, String)
+	--: is(beginning, String)
+	return M.starts(text, beginning) and text:sub(#beginning + 1) or nil
 end
 
 function M.fold(text)
