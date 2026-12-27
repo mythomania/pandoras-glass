@@ -54,9 +54,9 @@ local ways = require("everything.way")
 --: Uploads = { add_from = Function({ selections.Given, String, Own }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 --: UploadOptions = { reach = reaching.Reach, doing = doing.Doing, now_ms = Function({}, { Number }) }
 --: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Side }
--- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil. file_at(at, told): the file of the thing there, or nil
+-- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil. file_at(at, told): the file of the thing there, or nil. file_of(part): of a thing that is one
 --: FileAt = Function({ String, Function({ Optional(files.File) }, {}) }, {})
---: DocumentOptions = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), color = Color, language_of = Function({ String }, { Optional(String) }), tiles = tiles.Tiles, picture_at = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}), file_at = FileAt }
+--: DocumentOptions = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), color = Color, language_of = Function({ String }, { Optional(String) }), tiles = tiles.Tiles, picture_at = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}), file_at = FileAt, file_of = Function({ Thing }, { files.File }) }
 --: Helping = { name = String, wants = Function({}, { seens.Help }), colors = Function({}, { markings.Colors }), ask = Function({ Function({ text_helping.TextHelping }, { results.Running }) }, { results.Running }) }
 -- A Side whose contents stay the bytes that came: where a function gives a results.Content, a name comes instead, and take(name) gives the bytes, only while it's being told. For what is large and no text.
 --: Buffers = { side = carried.Side, take = Function({ String }, { Optional(browsers.ArrayBuffer) }) }

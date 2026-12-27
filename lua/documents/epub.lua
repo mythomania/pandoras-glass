@@ -7,6 +7,7 @@
 local archives = require("documents.archive")
 local documents = require("documents.document")
 local html = require("documents.html")
+local percent = require("web.percent")
 local results = require("results")
 local source = require("documents.source")
 local tags = require("documents.tags")
@@ -72,6 +73,12 @@ function M.reader(tools)
 					for number, text in ipairs(new) do if text ~= parts[number] then files[paths[number] or ""] = text end end
 					return archive.write(files, heard)
 				end, finish = function(document, its)
+					local numbers = {} --: is(numbers, Map(String, Number))
+					for number, path in ipairs(paths) do numbers[path] = number end
+					document.leads_to = source.leads_to(its, function(part, address)
+						local name = address:match("#(.+)$")
+						return address:sub(1, 1) == "#" and part or numbers[path_from(paths[part] or "", address)], name and percent.decoded(name)
+					end)
 					document.read_picture = function(picture, heard)
 						local at = its.marks[picture]
 						if not at then return results.later(tools, heard, results.failed("this picture isn't one of this document")) end

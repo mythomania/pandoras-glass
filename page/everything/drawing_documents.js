@@ -1,7 +1,7 @@
 // Shows Markdown files for lua/everything/ways/document.lua in a page: the computer reads them (lua/everything/rendered_texts.lua), and the browser lays them out, scrolls, searches and copies.
 // lua/everything/drawn_document.lua is the one for windows.
 //
-//   drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) -> { draw(around, offer) -> a Drawn, reads }. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/in_page/parts.lua
+//   drawing_documents({ documents, color, language_of, tiles, picture_at, file_at, file_of }) -> { draw(around, offer) -> a Drawn, glance(content, format, told, of), reads }. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/in_page/parts.lua
 import { ColoredTexts, places_in, SHEET } from "../colored.js";
 import { pictures } from "../web/pictures.js";
 import { PACKED } from "./formatted.js";
@@ -9,7 +9,8 @@ import * as links from "./links.js";
 import * as looks from "../ui/looks.js";
 /** @import { DocumentOptions } from "../in_page/parts.js" */
 /** @import { Drawn } from "./ways/document.js" */
-/** @import { Around } from "./way.js" */
+/** @import { Around, Drawing, Small, SmallOf } from "./way.js" */
+/** @import { Document } from "./seen.js" */
 /** @import { Surface } from "../in_page/drawn.js" */
 /** @import { Running } from "../results.js" */
 /** @import { File } from "./rendered_texts.js" */
@@ -31,8 +32,71 @@ const AHEAD = "600px";
 /** @param {number} color 0xAARRGGBB */
 const css = (color) => `${looks.hex(0xff000000 + color % 2 ** 24)}${Math.floor(color / 2 ** 24).toString(16).padStart(2, "0")}`;
 
+/** The colors that the rules of from_document leave open. @param {HTMLElement} host @param {Document} document */
+function put_colors(host, document) {
+	for (const name of /** @type {const} */ (["pale", "line", "accent", "raised"])) host.style.setProperty(`--${name}`, css(document[name]));
+}
+
+/** For previews, which have the size that they are given and are only looked at, whatever the page has for documents. */
+const STILL = new CSSStyleSheet();
+STILL.replaceSync(`
+:host { overflow: clip !important; pointer-events: none !important; }
+.body { padding: 0.8em; }
+.body > * { content-visibility: visible; }
+.body > :first-child { margin-block-start: 0; }
+`);
+/** By the rules of from_document, which are the same for all previews. @type {Map<string, CSSStyleSheet>} */
+const sheets = new Map();
+/** @param {string} rules */
+function sheet_of(rules) {
+	const known = sheets.get(rules);
+	if (known) return known;
+	const made = new CSSStyleSheet();
+	made.replaceSync(rules);
+	sheets.set(rules, made);
+	return made;
+}
+
+/** A preview of a document, as everything.way has it. @param {string} html @param {string} rules @returns {Small} */
+function small_of(html, rules) {
+	const template = document.createElement("template");
+	template.innerHTML = html;
+	const body = template.content.firstElementChild;
+	/** @param {Drawing} o */
+	const drawn = (o) => {
+		const host = document.createElement("div"), size = new CSSStyleSheet();
+		host.inert = true;
+		host.style.fontSize = `${o.size}px`;
+		host.append(template.content.cloneNode(true));
+		size.replaceSync(`:host { height: ${o.high}px !important; }`);
+		/** @type {Document | undefined} */
+		let worn;
+		/** @type {Surface} */
+		const surface = {
+			is() {
+				// Asked whenever the page has changed, as when its colors have.
+				const { document } = o.seen();
+				if (document !== worn) {
+					worn = document;
+					put_colors(host, document);
+					host.style.color = css(document.ink);
+				}
+				return { role: "document" };
+			},
+			put(node) {
+				const root = node.shadowRoot ?? node.attachShadow({ mode: "open" });
+				root.adoptedStyleSheets = [sheet_of(rules), OWN, STILL, size];
+				root.replaceChildren(host);
+			},
+			wants() {},
+		};
+		return /** @type {any} In a page, a document is a Surface. */ (surface);
+	};
+	return { text: [...body?.children ?? []].map((one) => one.textContent).join("\n"), drawn };
+}
+
 /** @param {DocumentOptions} o */
-export default function drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) {
+export default function drawing_documents({ documents, color, language_of, tiles, picture_at, file_at, file_of }) {
 	const all = pictures(tiles);
 	/** @param {Around} around @param {(address: string) => void} offer @returns {Drawn} */
 	const draw = (around, offer) => {
@@ -166,8 +230,8 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			} else if (link?.getAttribute("href") === "#") {
 				e.preventDefault();
 				if (to.startsWith("?load=")) offer(to.slice("?load=".length));
-				// To another chapter, which is a part of the same page here.
-				else if (PACKED.has(format_now)) { if (!go(to.split("#")[1] ?? "")) around.say("This place isn't in the document."); }
+				// A link inside a book leads to a part of this page, or to nothing.
+				else if (PACKED.has(format_now)) around.say("This place isn't in the document.");
 				else around.follow_link?.(to);
 			}
 			// Everything else is the browser's.
@@ -201,7 +265,7 @@ export default function drawing_documents({ documents, color, language_of, tiles
 				});
 			},
 			wear(document, scale) {
-				for (const name of /** @type {const} */ (["pale", "line", "accent", "raised"])) host.style.setProperty(`--${name}`, css(document[name]));
+				put_colors(host, document);
 				host.style.fontSize = `${scale}em`;
 			},
 			ask: () => void (asks = true),
@@ -231,5 +295,9 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			},
 		};
 	};
-	return { draw, reads: true };
+	/** @param {string} _ @param {string} format @param {(small: Small | undefined) => void} told @param {SmallOf} of */
+	const glance = (_, format, told, of) => documents((there) => void there.read_beginning({ format, file: file_of(of.part) }, (result) => {
+		told(result.is === "done" ? small_of(result.value.html, result.value.css) : undefined);
+	}));
+	return { draw, glance, reads: true };
 }

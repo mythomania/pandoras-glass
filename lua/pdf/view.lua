@@ -191,6 +191,8 @@ function View:set_scale(scale)
 	local page = self:page()
 	local spot, before = self.spots[page], self:scale()
 	self.own_scale = scale and max(LEAST_SCALE, min(MOST_SCALE, scale))
+	-- Not shown yet: the place is still the one of last time, at this scale.
+	if self.w == 0 then return end
 	move(self, page, spot and spot.y * self:scale() / before or MARGIN, 0)
 end
 

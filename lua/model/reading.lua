@@ -226,7 +226,7 @@ return function(opts)
 			later(function() fail("Can't read this model: " .. (why or "the file can't be read") .. ".") end)
 			return request
 		end
-		local work = { directory = opts.root .. "/lua/", module = "model/work", libraries = {}, film = file,
+		local work = { directory = opts.root .. "/lua/", module = "model/work", libraries = {}, film = file, readable = {},
 			limits = { memory = opts.most_memory or MOST_MEMORY, file = most_described + most_made }, start_ms = START_MS }
 		--: is(work, processes.Work)
 		local started, trouble = opts.start(work)

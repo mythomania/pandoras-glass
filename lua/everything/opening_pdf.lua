@@ -1,11 +1,12 @@
 -- Opens PDF files for everything.ways.pdf in a window.
 --
---   opening_pdf({ pdf, path_of, network, saving, tools, screen }) -> an Opener. pdf: linux.system's: pdf.opening. network: linux.network's, or nil: nothing can be downloaded. screen(): the size in logical pixels, and the density
+--   opening_pdf({ pdf, path_of, network, saving, tools, screen, fonts }) -> an Opener. fonts(): those for text whose font isn't in the document. pdf: linux.system's: pdf.opening. network: linux.network's, or nil: nothing can be downloaded. screen(): the size in logical pixels, and the density
 local addresses = require("net.addresses")
 local changes = require("things.changes")
 local dns = require("net.dns")
 local libraries = require("pdf.libraries")
 local openings = require("pdf.opening")
+local pdfs = require("pdf.pdf")
 local pdf_way = require("everything.ways.pdf")
 local results = require("results")
 local savings = require("files.saving")
@@ -14,7 +15,7 @@ local visiting = require("net.visiting")
 local web_loading = require("everything.web_loading")
 
 --: extends(views.View, pdf_way.Shown)
---: Options = { pdf = openings.Opening, path_of = Function({ String }, { Optional(String) }), network = Optional(web_loading.Network), saving = savings.Saving, tools = libraries.Tools, screen = Function({}, { views.Screen }) }
+--: Options = { pdf = openings.Opening, path_of = Function({ String }, { Optional(String) }), network = Optional(web_loading.Network), saving = savings.Saving, tools = libraries.Tools, screen = Function({}, { views.Screen }), fonts = Function({}, { List(pdfs.Font) }) }
 
 -- A preview is only made of files up to this size (bytes).
 local MOST_SMALL = 256 * 2 ^ 20
@@ -57,7 +58,7 @@ return function(o)
 	end, open = function(around, password, told)
 		local path = o.path_of(around.at())
 		if not path then return told(nil, "it isn't a file on this computer", false) end
-		reader.open(path, password, function(document, why, needs_password)
+		reader.open(path, password, o.fonts(), function(document, why, needs_password)
 			if not document then return told(nil, why, needs_password) end
 			local view = views.new({ document = document, kept = around.kept, name = function() return around.thing.name end, screen = o.screen, copy = around.copy, said = around.say, follow = function(address)
 				local follow = around.follow_link
@@ -68,7 +69,7 @@ return function(o)
 	end, small = function(side, told, of)
 		local path, size = o.path_of(of.at), of.part.value.size_bytes
 		if not path or type(size) ~= "number" or size > MOST_SMALL or not library or not library.path() then return told(nil) end
-		reader.open(path, nil, function(document)
+		reader.open(path, nil, o.fonts(), function(document)
 			if not document then return told(nil) end
 			local now, is_drawn = document, false
 			-- Called as soon as the size of its first page is known.

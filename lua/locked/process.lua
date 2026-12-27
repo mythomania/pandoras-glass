@@ -2,10 +2,11 @@
 -- the kernel refuses nearly everything else (docs/media.md, "The process that decodes"). linux.locked and windows.locked start them.
 --
 --   processes({ start, wake, now_ms, log }) -> start; start: a StartOther
---   start({ directory, module, libraries, film, limits, start_ms }) -> a
+--   start({ directory, module, libraries, film, readable, limits, start_ms }) -> a
 --     Process, or nil and why. directory, module, libraries: as in start.lua;
 --     film: a file for it to read (files.on_disk), or nil. It stays the caller's, and
 --     where it is in the file has nothing to do with where the process is;
+--     readable: paths of more files that it may read, opened before it's locked. Not a user's files: whatever takes the process over can put what is in them into its answers;
 --     limits: how much memory it may have, and how much may be in what it shares with this side (bytes); start_ms: how long it may calculate until it's locked. What only waits to be started has
 --     minutes: a virus scanner can read a whole library first, which takes half a minute on a slow computer
 --   Process:
@@ -44,7 +45,7 @@ local LEAST_MS = 10
 --: Other = { hear = Function({ Optional(Function({}, {})) }, {}), read = Function({ Number }, { Optional(String) }), write = Function({ String }, {}), settle = Function({ String }, { Boolean }), progress = Function({}, { Optional(Number), Number }), look = Function({ Number, memories.Bytes }, { Boolean }), leave = Function({ Optional(Number), Function({ String }, {}) }, {}), close = Function({}, {}) }
 --: StartOther = Function({ Work }, { Optional(Other), Optional(String) })
 --: Options = { start = StartOther, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
---: Work = { directory = String, module = String, libraries = List(String), film = Optional(on_disk.File), limits = Limits, start_ms = Number }
+--: Work = { directory = String, module = String, libraries = List(String), film = Optional(on_disk.File), readable = List(String), limits = Limits, start_ms = Number }
 --: Done = Function({ Optional(message.Message), Optional(String) }, {})
 --: Question = { bytes = String, most_ms = Number, done = Done }
 
