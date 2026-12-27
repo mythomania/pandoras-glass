@@ -1,6 +1,6 @@
 # Lists of things that aren't files
 
-A design, nothing built. The user's words are in everything.md ("task manager, disk usage, io usage?", "adapters? systemd/other init systems?", "no complaints about more general", and the two lines on the squares view). Everything else here was concluded by an LLM. Questions for the user are at the end and in [questions.md](questions.md).
+A design. Built so far: step 1 of the build order (the folder's view over rows that are filed by key), as described under "The view" with the names that it got. The user's words are in everything.md ("task manager, disk usage, io usage?", "adapters? systemd/other init systems?", "no complaints about more general", and the two lines on the squares view). Everything else here was concluded by an LLM. Questions for the user are at the end and in [questions.md](questions.md).
 
 ## What is missing
 
@@ -49,17 +49,13 @@ To check when building: whether `tools/carried` generates for a type function li
 
 **`ways/folder.lua` is split, not copied.** Its body becomes `everything/list_view.lua`: the view over `Rows`. Two Ways use it: `folder` (shows `folders.folder.Folder`, rows from the `Listed` it has today, so a folder window still keeps about 100 bytes per file) and `list` (shows `finding.listing.Listing`, rows from the listing through `reach`). What only folders have (finding in files, drops, cut, the held item) is passed in by the folder Way.
 
-**`everything/rows.lua`**, what the view reads:
+**As built:**
 
-```
-Rows = { count(), key_at(i), index_of(key),    -- in the current order
-         properties(key), thing(key), mark(key),
-         arrange(sort, conditions),              -- another order or filter: sorts everything once
-         apply(changes),                         -- by key
-         noted }                                 -- things.changes: "all" when order or membership changed, "entry KEY" when a row's values did
-```
-
-**`lua/things/ordered.lua`** is the one new data structure: keys in a balanced tree with a count in each node, ordered by (value of the sort property, key). Unknown values come last in both directions, as now. It gives `count`, `key_at`, `index_of`, insert and remove in O(log n). (`things.sorted` does the same for one text and shifts an array, which is O(n) per move; it can move onto this later.)
+- **`everything/list_view.lua`** is the view. A Way hands it a `Feed` (the kind of list, the address of a key, how to read again) and calls `came(has)` with all there is, or `changed(keys)`.
+- **`everything/arranging.lua`** has the kinds as data (`arranging.FOLDER`: parts, filter groups, default sort and layout) and `Supply`: what a list has by key (mark, name, value of a part, properties). `arranging.supply(listed)` makes one from a folder's listing.
+- **`everything/arranged.lua`** keeps which keys are shown and in which order: `show` (another order or filter, O(n log n)), `came` (the same list again: compared by mark, O(n + k log n)), `changed(keys)` (O(k log n)), and `count`, `key_at`, `index_of` in O(log n). It was first called `rows.lua` here; the page's table lines are `in_page/rows.lua`.
+- **`lua/things/ordered.lua`** is the one new data structure: a treap with a count in each node, over a comparison of two keys. It gives `count`, `key_at`, `index_of`, `put` and `take` in O(log n). (`things.sorted` does the same for one text and shifts an array, which is O(n) per move; it can move onto this later.)
+- **Memory:** the order keeps 150 to 240 bytes per shown item (a mark, a value, the name as it's sorted, and seven numbers of the tree), measured with 30,000 files; before, it kept two lists of names. Sorting them takes 40 ms, and a listing in which nothing changed 0.7 ms.
 
 - **Columns** are property names. `arranging.parts` becomes data: for each kind, `shipped.lists[kind]` names the columns it shows at first, their order and width. The "Columns" group of the layout chooser offers every property name that the loaded rows have, labeled by `shipped` or else `words.label(name)`. The header buttons sort, as now.
 - **Sorting** by any property. Numbers and times begin descending, texts ascending (today's `begins_down`). `folders first` and natural names stay options of the folder's kind.
@@ -186,7 +182,7 @@ Each of those still needs its own access handed in `start.lua` (a bus name, a se
 
 ## Build order
 
-1. `things.ordered`, `everything.rows`, `list_view.lua`; the folder Way on them with columns as data. No change in behavior, except that a change no longer sorts everything.
+1. `things.ordered`, `everything.arranged`, `list_view.lua`; the folder Way on them with columns as data. No change in behavior, except that a change no longer sorts everything. *Built.*
 2. `finding.listing`, the `list` Way, `starting/lists.lua`, the search source; processes.
 3. `take_back`, and the question before `Destructive` functions.
 4. Services.
