@@ -103,7 +103,7 @@ function M.new(o)
 		local own = now
 		if not own or own.given ~= given or next(own.read) == nil then return given end
 		local there = own.read
-		return { types = given.types, take = given.take, done = given.done, read_part = nil, read = function(mime, fn)
+		return { keys = given.keys, can_move = given.can_move, shows = given.shows, types = given.types, take = given.take, done = given.done, read_part = nil, read = function(mime, fn)
 			local bytes = there[mime]
 			if bytes then return o.wake(function() fn(bytes) end, o.now_ms()) end
 			given.read(mime, fn)

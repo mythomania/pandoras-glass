@@ -37,7 +37,7 @@ a name resolves to.
 
 ## Scopes
 
-- **Everything** is a setting: `"web_access": { "allow": [ conditions, … ], "block": [ … ] }`, in the settings file. The sites from which schemas are always loaded (`schemas.sites`) become entries of it.
+- **Everything** is a setting: `web_access.allow` and `web_access.block` in the [settings](settings.md), lists of conditions such as `{ domain = "example.org", kind = "picture" }`. The hosts from which schemas were always loaded (`schemas.sites` in look.json) became entries of `allow`, for schemas alone.
 - **One file** is state of the app about that file. It isn't written into the file or its attributes, as a file from elsewhere could then permit itself.
   - The file is identified by the file system: device, inode number and creation time. So it keeps its permission when it's renamed or moved on the same disk.
   - Many programs save by replacing the file, so another file at the last known location counts as the same one, and its new identity is noted. Whoever can replace the file there gets its permission with it, which is a request

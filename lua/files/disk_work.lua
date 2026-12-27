@@ -3,14 +3,17 @@
 --   disk_work(files, memory, random, now_ms) -> does(name, given) -> values, or nil and why not. files: files.on_disk's Files
 --     STATUS: the status of a listed item, as Fields. Operations apply to exactly that item, and fail if another one has replaced it. FOLDER: two values: its path, and its STATUS, or
 --       disk_work.OUTERMOST for the root that a user chose by path. The status can't be omitted
---     list(FOLDER): Items of Fields: a Status with a name, and leads_to for a link. find_one(FOLDER, name): one of these, or NONE
+--     list(FOLDER): Items of texts. Each is apart.values' packed of up to LISTED entries: a name, then its status as a text (from_text). find_one(FOLDER, name): Fields, a Status with a name, and leads_to for a link; or NONE
+--     glance(FOLDER, most): how many names there are that aren't hidden, then the first of them by name, up to `most`
 --     is_there(path, STATUS): fails if it isn't
 --     read_now(path, from, count): of the current file -> bytes, Status. read(path, STATUS, from, count)
 --     begin(FOLDER, name): starts a new file, begin_again(path, STATUS): a replacement of this file. Both return an id for write(id, bytes), give_up(id) and finish(id) -> Status
 --     remove(path, STATUS): anything but a folder. delete(path, STATUS): the same, but fails if the file has other places. remove_folder(path, STATUS)
 --     add_folder(FOLDER, name) -> Status. add_link(FOLDER, name, leads_to) -> Status
 --     add_name(from, STATUS, FOLDER, name): a hard link -> Status. rename(from, STATUS, FOLDER, name) -> Status
---     set_is_program(path, STATUS, whether) -> Status
+--     rename_all(FOLDER, FOLDER, packed): moves many from one folder to another, in this order. packed: apart.values' of three texts for each: its name; its status as a text, or "": whatever is there; and
+--       its new name, or "": its own, with a number if that is taken. It ends at the first that can't be moved -> packed of two texts for each that was: its new name and status, and why it ended, or ""
+--     set_is_program(path, STATUS, whether) -> Status. set_changed_at(path, STATUS, seconds, nanoseconds) -> Status
 --     begin_copy(path, STATUS, FOLDER, name) -> id: of a file, or of a folder with everything in it, with its permissions, times, attributes and links. go_on_copying(id) -> done or not, files, bytes, and
 --       when it's done Status, Items of Fields: what, why: what couldn't be read or kept. Each call does a part. Until all of it is on the disk, it's called NAME.part, also if the program is killed.
 --       stop_copying(id): what was copied so far stays, for a folder
@@ -31,12 +34,14 @@ local memories = require("bind.memory")
 local paths = require("path")
 local named_texts = require("files.named_texts")
 local on_disk = require("files.on_disk")
+local texts = require("unicode.texts")
 local property = require("finding.property")
 
 --: local Value = apart_values.Value
 --: local Status = on_disk.Status
 
 local NONE = apart_values.NONE
+local LISTED = 500
 -- At least this much is read at once, as some files don't say their size, such as those in /proc.
 local LEAST = 4096
 -- Used in place of a STATUS.
@@ -70,6 +75,37 @@ local function to_status(value)
 		ctime = number(own.ctime), ctime_ns = number(own.ctime_ns), born = text(own.born), is_hidden = own.is_hidden == true or nil }
 end
 --: is_function(to_status, { Optional(Value) }, { Optional(Status) })
+-- A Status as a text of about 100 bytes, for long lists. leads_to: of a link.
+local function to_text(status, leads_to)
+	--: is(status, Status); is(leads_to, String)
+	return ("%s\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%s\0%s\0%s"):format(status.kind, status.size, status.mtime, status.mtime_ns, status.rights, status.number, status.device, status.places, status.ctime, status.ctime_ns,
+		status.is_hidden and "h" or "", status.born, leads_to)
+end
+--: is_function(to_text, { Status, String }, { String })
+local function from_text(all)
+	--: is(all, String)
+	local parts, from = {}, 1 --: is(parts, List(String))
+	for i = 1, 12 do
+		local to = all:find("\0", from, true) or error("a status was expected", 0)
+		parts[i], from = all:sub(from, to - 1), to + 1
+	end
+	local function at(i)
+		--: is(i, Number)
+		return tonumber(parts[i] or "") or error("a number was expected", 0)
+	end
+	--: is_function(at, { Number }, { Number })
+	local status = { kind = KINDS[parts[1] or ""] or "other", size = at(2), mtime = at(3), mtime_ns = at(4), rights = at(5), number = at(6), device = at(7), places = at(8), ctime = at(9), ctime_ns = at(10),
+		is_hidden = parts[11] == "h" or nil, born = parts[12] or "" } --: is(status, Status)
+	return status, all:sub(from)
+end
+--: is_function(from_text, { String }, { Status, String })
+-- Its kind, size, time of the last change in Unix seconds, and whether it's hidden, without the rest.
+local function glance_at(all)
+	--: is(all, String)
+	local kind, size, mtime, ns = all:match("^(%w+)%z(%d+)%z(%-?%d+)%z(%d+)%z")
+	return kind or "other", tonumber(size or "") or 0, (tonumber(mtime or "") or 0) + (tonumber(ns or "") or 0) / 1e9, all:find("^%w+%z%d+%z%-?%d+%z%d+%z%d+%z%d+%z%d+%z%d+%z%-?%d+%z%d+%zh") ~= nil
+end
+--: is_function(glance_at, { String }, { String, Number, Number, Boolean })
 local function status_of(value)
 	--: is(value, Optional(Value))
 	return to_status(value) or error("its previous status is missing", 0)
@@ -259,14 +295,45 @@ local function work(disk, memory, random, now_ms)
 		return in_folder(text(given[1]), given[2], function(held)
 			local found, why = disk.list(held.path)
 			if not found then return nil, why end
-			local items = {}
-			--: is(items, List(Value))
+			local parts, items = {}, {}
+			--: is(parts, List(Value)); is(items, List(Value))
 			for _, one in ipairs(found) do
 				-- nil: removed in the meantime.
 				local status = disk.status(at(held, one.name))
-				if status then items[#items + 1] = named(at(held, one.name), one.name, status) end
+				if status then items[#items + 1], items[#items + 2] = one.name, to_text(status, status.kind == "link" and disk.read_link(at(held, one.name)) or "") end
+				if #items == 2 * LISTED then parts[#parts + 1], items = apart_values.packed(items), {} end
 			end
-			return { { kind = "items", items = items } }, nil
+			if #items > 0 then parts[#parts + 1] = apart_values.packed(items) end
+			return { { kind = "items", items = parts } }, nil
+		end)
+	end
+	function does.glance(given)
+		return in_folder(text(given[1]), given[2], function(held)
+			local found, why = disk.list(held.path)
+			if not found then return nil, why end
+			-- Only the first ones are kept while looking, since a folder can have hundreds of thousands.
+			local first, folds, count, most = {}, {}, 0, number(given[3]) --: is(first, List(String)); is(folds, List(String))
+			for _, one in ipairs(found) do
+				local name = one.name
+				if name:sub(1, 1) == "." then continue end
+				count = count + 1
+				local fold, at = texts.fold(name), #first + 1
+				while at > 1 do
+					local before, before_name = folds[at - 1] or "", first[at - 1] or ""
+					if before < fold or before == fold and before_name < name then break end
+					at = at - 1
+				end
+				if at > most then continue end
+				table.insert(first, at, name)
+				table.insert(folds, at, fold)
+				if #first > most then
+					table.remove(first)
+					table.remove(folds)
+				end
+			end
+			local out = { count } --: is(out, List(Value))
+			for _, name in ipairs(first) do out[#out + 1] = name end
+			return out, nil
 		end)
 	end
 	local function read(held, now, from, count)
@@ -520,12 +587,71 @@ local function work(disk, memory, random, now_ms)
 			return kept(to, name)
 		end)
 	end
+	function does.rename_all(given)
+		local wanted = apart_values.unpacked(text(given[5]))
+		return in_folder(text(given[1]), given[2], function(from) return in_folder(text(given[3]), given[4], function(to)
+			local out, ended = {}, "" --: is(out, List(Value))
+			local function move(name, before, asked)
+				--: is(name, String); is(before, Optional(Status)); is(asked, String)
+				local now = disk.status(at(from, name))
+				if not now then return nil, name .. " no longer exists" end
+				if before and not is_still(now, before) then return nil, name .. " has changed since it was loaded" end
+				local stem, ending = name:match("^(.+)(%.[^.]+)$")
+				local first, last = name, "" --: is(first, String); is(last, String)
+				if now.kind ~= "dir" and stem and ending then first, last = stem, ending end
+				local new, number = asked ~= "" and asked or name, 1
+				while true do
+					local there = disk.status(at(to, new))
+					if not there then
+						local ok, why = disk.rename_to_free(at(from, name), at(to, new))
+						if ok then break end
+						there = disk.status(at(to, new))
+						if not there or is_same(there, now) then return nil, why end
+					end
+					if asked ~= "" then return nil, new .. " already exists" end
+					number = number + 1
+					new = first .. " " .. number .. last
+				end
+				local after = disk.status(at(to, new))
+				if after and is_still(after, now) then
+					out[#out + 1], out[#out + 2] = new, to_text(after, "")
+					return true, nil
+				end
+				give_back(to, new, from, name)
+				return nil, name .. " has changed since it was loaded"
+			end
+			--: is_function(move, { String, Optional(Status), String }, { Optional(Boolean), Optional(String) })
+			for i = 1, #wanted, 3 do
+				local before = text(wanted[i + 1])
+				local ok, why = move(text(wanted[i]), before ~= "" and (from_text(before)) or nil, text(wanted[i + 2]))
+				if not ok then ended = why or "unknown reason" break end
+			end
+			-- Both, once for all of them. If the computer stops before that, some can still be in their old place.
+			if #out > 0 then
+				disk.sync_dir(to.path)
+				disk.sync_dir(from.path)
+			end
+			return { apart_values.packed(out), ended }, nil
+		end) end)
+	end
 	function does.set_is_program(given)
 		local path, before = text(given[1]), status_of(given[2])
 		return with_file(path, before, function(held)
 			local ok, why = disk.set_rights(held.path, with_program(before.rights, given[3] == true))
 			if not ok then return nil, why end
 			ok, why = disk.sync_dir(paths.dirname(path))
+			local now = held.status()
+			if not ok or not now then return nil, why end
+			return { to_value(now) }, nil
+		end)
+	end
+
+	function does.set_changed_at(given)
+		local path, before = text(given[1]), status_of(given[2])
+		return with_file(path, before, function(held)
+			local set = disk.set_changed
+			if not set then return nil, "times can't be set here" end
+			local ok, why = set(held.path, number(given[3]), number(given[4]))
 			local now = held.status()
 			if not ok or not now then return nil, why end
 			return { to_value(now) }, nil
@@ -860,4 +986,4 @@ local function work(disk, memory, random, now_ms)
 end
 --: is_function(work, { on_disk.Files, memories.Memory, Function({ Number }, { String }), Function({}, { Number }) }, { Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }) })
 
-return { work = work, to_value = to_value, to_status = to_status, is_same = is_same, OUTERMOST = OUTERMOST }
+return { work = work, from_text = from_text, glance_at = glance_at, to_value = to_value, to_status = to_status, is_same = is_same, OUTERMOST = OUTERMOST }

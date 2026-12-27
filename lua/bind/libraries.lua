@@ -23,12 +23,6 @@ return function(root)
 			directories = { c .. "harfbuzz/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/harfbuzz/comments.claims", c .. "claims/harfbuzz/looked-up.claims" },
 			platforms = all, root = root, kept = c .. "kept/harfbuzz.PLATFORM", builds = {} },
-		box2d = { name = "box2d", version = "box2d 3.2.0", headers = { "box2d.h" },
-			directories = { c .. "box2d/", c .. "LIBC/" }, defines = {},
-			claims = { c .. "claims/box2d/checks.claims", c .. "claims/box2d/looked-up.claims" },
-			root = root, kept = c .. "kept/box2d.PLATFORM",
-			-- b2GetVersion gives a struct, which isn't a text to compare.
-			builds = { ["linux-x86_64"] = { ["8c7d66a0914c8ee0"] = "box2d 3.2.0" }, ["linux-aarch64"] = { ["58239a2c61d76bf9"] = "box2d 3.2.0" } } },
 		ffmpeg = { name = "ffmpeg", version = "ffmpeg 9.1", headers = { "libavformat/avformat.h", "libavcodec/avcodec.h", "libavutil/imgutils.h",
 				"libavutil/pixdesc.h", "libavutil/channel_layout.h", "libavutil/mem.h", "libavutil/log.h", "libavutil/display.h",
 				"libswscale/swscale.h", "libswresample/swresample.h", "comb.h" },

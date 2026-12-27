@@ -40,6 +40,7 @@ local own = {
 			{ name = "replace", does = "can repeat", destroys = true, way = "called", takes = { is = "text", holds = "content" }, gives = { is = "type", name = "files.file.File" }, is_optional = true },
 			{ name = "replace_in_pieces", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "files.file.Coming" }, gives = { is = "type", name = "files.file.Writing" }, is_optional = true },
 			{ name = "set_is_program", does = "can repeat", destroys = false, way = "called", takes = { is = "yes or no" }, gives = { is = "type", name = "files.file.File" }, is_optional = true },
+			{ name = "set_changed_at", does = "can repeat", destroys = false, way = "called", takes = { is = "number" }, gives = { is = "type", name = "files.file.File" }, is_optional = true },
 			{ name = "delete_everywhere", does = "can repeat", destroys = true, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
 			{ name = "list_properties", does = "reads", destroys = false, way = "called", takes = nil, gives = { is = "list", of = { is = "type", name = "finding.property.Property" } }, is_optional = true },
 			{ name = "set_property", does = "can repeat", destroys = false, way = "called", takes = { is = "type", name = "finding.property.Property" }, gives = { is = "nothing" }, is_optional = true },

@@ -70,9 +70,9 @@ The key is a system-wide shortcut where the desktop offers them to programs (KDE
 | another program | copied | stays |
 | anywhere, if it's text, an image or a link | copied | stays |
 
-- **Moving is what dragging does everywhere in our program,** and it's what cutting and pasting does. One case differs from a direct drag: files dragged from another program straight into our folder are always copied. From the shelf they are moved if that program allowed moving.
-- **To other programs we only offer copying,** so that nothing is deleted by dragging it out. This stays. On Windows, dragging only copies so far, so it does here too.
-- **Choosing:** hold Ctrl to copy, Shift to move, as in other file managers. No drag of ours has this yet, so it belongs to all of them and not to the shelf. Until then: "Copy here".
+- **Moving is what dragging does everywhere in our program,** and it's what cutting and pasting does. One case differs from a direct drag: files dragged from another program straight into our folder are copied unless Shift is held. From the shelf they are moved if that program allowed moving.
+- **To other programs we only offer copying,** so that nothing is deleted by dragging it out, unless Shift is held when the drag starts. On Windows, dragging only copies so far, so it does here too.
+- **Choosing:** hold Ctrl to copy, Shift to move, as in other file managers. Every drag of ours has this (`everything/dropping.lua`), with Alt for a link.
 - **While dragging, the target says "Move" or "Copy".**
 
 ## What others do

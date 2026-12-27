@@ -1,6 +1,6 @@
 -- Finds the visible area of a drawn surface as rectangles, for a window that lets the pointer through elsewhere.
 --
---   filled(surface, scale, most) -> Rects, `scale`: surface pixels per logical pixel. nil: the surface is empty or completely filled
+--   filled(surface, scale, most) -> Rects. surface: a Surface of draw.raster, or anything else with these fields. `scale`: surface pixels per logical pixel. nil: the surface is empty or completely filled
 --     In whole logical pixels, at most `most` of them. Shapes that need more get a coarser grid: 2 pixels, 4 and so on
 --
 -- Areas much fainter than the rest, such as soft shadows, count as transparent. Anything thinner than THIN is extended by LEEWAY pixels on both sides, since it would be too hard to hit otherwise.
@@ -10,6 +10,8 @@ local raster = require("draw.raster")
 
 --: local Rect = popups.Rect
 --: local Bytes = memories.Bytes
+--: Drawn = { px = memories.UInt32s, w = Number, h = Number, stride = Number, new = memories.Memory }
+--: extends(raster.Surface, Drawn)
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
@@ -71,7 +73,7 @@ end
 --: is_function(rects_of, { Bytes, Number, Number, Number, Number }, { Optional(List(Rect)) })
 
 local function filled(surface, scale, most)
-	--: is(surface, raster.Surface); is(scale, Number); is(most, Number)
+	--: is(surface, Drawn); is(scale, Number); is(most, Number)
 	local px, stride = surface.px, surface.stride
 	local strongest = 0
 	for y = 0, surface.h - 1 do
@@ -106,6 +108,6 @@ local function filled(surface, scale, most)
 		cell = cell * 2
 	end
 end
---: is_function(filled, { raster.Surface, Number, Number }, { Optional(List(Rect)) })
+--: is_function(filled, { Drawn, Number, Number }, { Optional(List(Rect)) })
 
 return filled

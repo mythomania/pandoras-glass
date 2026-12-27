@@ -2,10 +2,11 @@
 -- provides the edited version.
 --
 --   picture({ checkers, opener, draw }) -> a Way. draw(wanted) -> the tools for drawing over it (drawings.tools); nil: it can't be drawn on. checkers(one, other) -> a picture of 2 by 2 squares in these colors
---   Opener: first(around, told): the picture in the file, or nil if it isn't one. of_content(content, told): the picture for this file content, or nil. small: as in Way
+--   Opener: first(around, told): the picture in the file, or nil if it isn't one. of_content(content, told): the picture for this file content, or nil. small: as in Way. fill_behind: of everything.on_plane
 --   Opened: content: of the file. is_png: whether it's a PNG without animation. can_save(): whether an edited version can be saved in the format of the file. close(): the picture is no longer shown
 --     grid: where the edges of an area can be so that the file isn't encoded again when it's saved; nil: that makes no difference
 --     show(part or nil, timers, told) -> Showing: that part, or the whole picture. told(): `solid` is available now
+--     fill(part or nil, shapes, mode, is_named_nine, timers) -> picture.filled's Filled: that part, or the whole picture, with these shapes over it, for something that it fills
 --     again(around, is_anew, hear): checks the file again. is_anew: reopens it even if it's unchanged
 --     crop(part, as, shapes, give): give(new), or give(nil, why): the part as a file, with these shapes (drawings.drawing) over it. as: the format that it has to have, and its quality (everything.picture_formats); nil: a JPEG stays one, and anything else becomes a PNG. new: content: of the file, or what writes it, if it's on another computer; read(told): then the content itself, or nil; is_png; lost: a message about what the file has and this one doesn't, or nil
 --     without(part or nil, shapes, give): that part, or the whole picture, without metadata. give(content, is_png, said), content: as in New: as in picture.metadata.removing; nil: not supported
@@ -16,7 +17,10 @@ local changes = require("things.changes")
 local invoking = require("actions.invoking")
 local picture_formats = require("everything.picture_formats")
 local drawings = require("drawings.drawing")
+local fillings = require("picture.filled")
+local filling = require("ui.filling")
 local json = require("web.json")
+local nine_patch = require("picture.nine_patch")
 local paints = require("draw.paint")
 local pictures = require("picture.picture")
 local on_plane = require("everything.on_plane")
@@ -31,13 +35,14 @@ local way = require("everything.way")
 
 --: local Json = json.Json
 --: local Part = pictures.Part
---: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(popups.Rect)) }) }
+--: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(popups.Rect)) }), rects_of = Function({ Function({ Number }, { Number }), Function({ Number }, { Number }), Number, Number, List(popups.Rect) }, { Optional(List(popups.Rect)) }) }
 --: Showing = { large = shown.Large, solid = Optional(Solid), stop = Function({}, {}) }
+--: FilledWith = { picture = Opened, part = Part, shapes = List(drawings.Shape), is_mirrored = Boolean }
 --: Again = { opened = Optional(Opened), gone = Optional(String), why = Optional(String) }
 --: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
---: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, lost = Optional(String), replace = Optional(Replace) }
---: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(drawings.Shape), Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(drawings.Shape), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
---: Opener = { first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
+--: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, format = Optional(String), lost = Optional(String), replace = Optional(Replace) }
+--: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(drawings.Shape), String, Boolean, timers.Timers }, { fillings.Filled }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(drawings.Shape), Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(drawings.Shape), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
+--: Opener = { fill_behind = on_plane.FillBehind, first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: extends(drawings.Tool, way.Tool)
 --: Drawn = { plane = planes.Plane, origin = Function({}, { Number, Number }), shapes = Function({}, { List(drawings.Shape) }), edit = Function({ drawings.Edit, String }, {}), size = Number, say = Function({ String }, {}), ask = drawings.Ask, pick_color = Optional(Function({ Function({ Number }, {}) }, {})), saved = Optional(Json) }
 --: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener, draw = Optional(Function({ Drawn }, { drawings.Drawing })) }
@@ -92,7 +97,7 @@ return function(o)
 				local crop_to = nil --: is(crop_to, Optional(Function({ planes.Area }, {})))
 				--: is(part, pictures.Part); is(showing, Optional(Showing)); is(is_cropping, Boolean)
 				local solid_number, is_closed = 0, false
-				local placed = on_plane.new(around, "picture")
+				local placed = on_plane.new(around, "picture", o.opener.fill_behind)
 				local plane = placed.plane
 				local function is_cropped() return part.width ~= whole.width or part.height ~= whole.height end
 				--: is_function(is_cropped, {}, { Boolean })
@@ -200,13 +205,14 @@ return function(o)
 					end)
 				end
 				-- The name of a copy: that of the file, what was done to it, and the ending of what it became. If it's taken, the folder adds a number.
-				local function new_name(is_png, is_other)
-					--: is(is_png, Boolean); is(is_other, Boolean)
+				local function new_name(new_ending)
+					--: is(new_ending, Optional(String))
 					local stem, ending = around.thing.name:match("^(.+)%.([^.]+)$")
 					local done = #shapes > 0 and " edited" or is_cropped() and " cropped" or ""
-					return (stem or around.thing.name) .. done .. (is_png and ".png" or is_other and ".jpg" or ending and "." .. ending or "")
+					new_ending = new_ending or ending
+					return (stem or around.thing.name) .. done .. (new_ending and "." .. new_ending or "")
 				end
-				--: is_function(new_name, { Boolean, Boolean }, { String })
+				--: is_function(new_name, { Optional(String) }, { String })
 				-- Writes new content to the file, and updates the visible part and the undo steps.
 				local function write(to, new_part, new_shapes, done)
 					--: is(to, String); is(new_part, pictures.Part); is(new_shapes, List(drawings.Shape))
@@ -347,12 +353,68 @@ return function(o)
 				local function is_drawing() return drawing ~= nil and drawing.is_drawing() end
 				--: is_function(is_drawing, {}, { Boolean })
 				look_at(part)
+				-- How it fills its window. While it's edited, all of it is seen as it is.
+				local function mode()
+					noted:read("")
+					return (is_cropping or is_drawing()) and "fit" or around.seen("picture", around.thing).picture_mode
+				end
+				--: is_function(mode, {}, { String })
+				local last_mode, is_settled = "fit", false
+				local function settle(now)
+					--: is(now, String)
+					if now == last_mode then return end
+					last_mode = now
+					local rest = now == "cover" and "cover" or now == "center" and "original" or "whole"
+					plane:grows_with(now == "fit" and around.frame or nil)
+					plane:rests(rest)
+					-- The scale is kept that it had when the window was open last.
+					if now == "fit" then
+						plane:fit("all")
+						local seen_now = visible()
+						-- While it's edited, that's only for now.
+						if not is_cropping and not is_drawing() then placed.hug(seen_now.width, seen_now.height) end
+					elseif is_settled or plane.fits and plane.fits ~= rest then plane:fit(rest) end
+				end
+				--: is_function(settle, { String }, {})
+				-- filled: what is seen. coming: what takes its place once it's there.
+				local filled, coming, filled_with = nil, nil, nil --: is(filled, Optional(fillings.Filled)); is(coming, Optional(fillings.Filled)); is(filled_with, Optional(FilledWith))
+				local function empty()
+					local last, next_one = filled, coming
+					if last then last.stop() end
+					if next_one then next_one.stop() end
+					filled, coming, filled_with = nil, nil, nil
+				end
+				local function fill(now)
+					--: is(now, String)
+					local is_mirrored, last = now == "mirrored_tile", filled_with
+					-- The file of the one before is closed, so its animation can't go on. It's seen until the new one is there.
+					if last and last.picture ~= picture and filled then filled.stop() end
+					if not last or last.picture ~= picture or last.part ~= part or last.shapes ~= shapes or last.is_mirrored ~= is_mirrored then
+						filled_with = { picture = picture, part = part, shapes = shapes, is_mirrored = is_mirrored }
+						local new = picture.fill(is_cropped() and part or nil, shapes, now, not is_changed() and nine_patch.is_named(around.thing.name), kept:timers())
+						if coming then coming.stop() end
+						coming = new
+					end
+					local new = coming
+					if new and (new.image() or not filled) then
+						if filled then filled.stop() end
+						filled, coming = new, nil
+					end
+					return filled
+				end
+				--: is_function(fill, { String }, { Optional(fillings.Filled) })
 				told({ about = function()
 						noted:read("")
 						return ("%d × %d"):format(part.width, part.height)
 					end, page = function()
 						noted:read("")
-						local now = visible()
+						local now, how = visible(), mode()
+						settle(how)
+						is_settled = true
+						if how ~= "fit" and how ~= "cover" and how ~= "center" then
+							local of = fill(how)
+							if of then return placed.page(now.width, now.height, behind(), nil, nil, { of = of, mode = how, insets = around.seen("picture", around.thing).insets }) end
+						else empty() end
 						return placed.page(now.width, now.height, behind(), left_out(), drawing and (#shapes > 0 or is_drawing()) and drawing.over(now.width, now.height) or nil)
 					end, size = function(w, h)
 						noted:read("")
@@ -362,6 +424,8 @@ return function(o)
 						token, is_closed = token + 1, true
 						local last = showing
 						if last then last.stop() end
+						empty()
+						placed.close()
 						picture.close()
 						done()
 					end, says = function()
@@ -374,11 +438,12 @@ return function(o)
 					end, choosers = drawing and drawing.choosers or nil, shape = function()
 						noted:read("")
 						local now = visible()
+						if mode() ~= "fit" then return nil end
 						return placed.shape(now.width, now.height)
 					end, given = function()
 						if not is_changed() then return nil end
 						-- Few programs can paste anything but PNG.
-						return { name = new_name(true, false), type = "image/png", write = function(give)
+						return { name = new_name("png"), type = "image/png", write = function(give)
 							picture.crop(part, { format = "png" }, shapes, function(new)
 								if new and new.read then return new.read(give) end
 								local content = new and new.content
@@ -398,8 +463,12 @@ return function(o)
 						return showing and showing.large
 					end, pictures = function(name)
 						local colors = around.seen("picture", around.thing).checkers
-						return name == seens.CHECKERS and o.checkers(colors.one, colors.other) or nil
-					end, behind = behind, is_shaped = function()
+						if name == seens.CHECKERS then return o.checkers(colors.one, colors.other) end
+						return placed.pictures(name)
+					end, behind = behind, mode = function()
+						if is_cropping or is_drawing() then return nil end
+						return mode()
+					end, is_shaped = function()
 						noted:read("")
 						-- While cropping, the whole picture has to be visible, including the corners.
 						if is_cropping or is_drawing() then return true end
@@ -414,8 +483,19 @@ return function(o)
 						-- Animated pictures use the union of all frames.
 						if not all then return {} end
 						local x, y, scale = plane.left, plane.top, plane:shows()
-						local boxes, says = drawing and drawing.boxes() or {}, solid_number
+						local boxes, says = {}, solid_number --: is(boxes, List(popups.Rect))
+						for i, one in ipairs(drawing and drawing.boxes() or {}) do boxes[i] = { x = one.x, y = one.y, w = one.w, h = one.h } end
 						for _, one in ipairs(boxes) do says = says .. " " .. one.x .. " " .. one.y .. " " .. one.w .. " " .. one.h end
+						local how, of = mode(), filled
+						if how == "stretch" or filling.is_tiled(how) or filling.is_nine(how) then
+							if not of then return nil end
+							local edges = filling.is_nine(how) and filling.insets(around.seen("picture", around.thing).insets or of.insets, of.width, of.height) or { 0, 0, 0, 0 }
+							local top, right, bottom, left = edges[1] or 0, edges[2] or 0, edges[3] or 0, edges[4] or 0
+							says = ("%s%s %s %s %d %d %d %d %d %d"):format(says, all.is_known() and " known" or "", how, tostring(scale), w, h, top, right, bottom, left)
+							return { says = says, rects = function()
+								return all.rects_of(filling.along(how, of.width, w, scale, left, right, top + bottom > 0 and scale or 1), filling.along(how, of.height, h, scale, top, bottom, left + right > 0 and scale or 1), w, h, boxes)
+							end }
+						end
 						return { says = says .. (all.is_known() and " known " or " ") .. x .. " " .. y .. " " .. scale .. " " .. w .. " " .. h, rects = function()
 							local out = all.rects(x, y, scale, NEAR, w, h)
 							if not out or #boxes == 0 then return out end
@@ -427,16 +507,16 @@ return function(o)
 					end,
 					actions = function()
 						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
-						rest[1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha) }, run = function(given, context)
+						rest[1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()) }, run = function(given, context)
 							local how = picture_formats.read(given.format)
 							if not how then
-								around.say("Not saved: a copy can be a PNG or a JPEG.")
+								around.say("Not saved: a copy can't have this format.")
 								return context.finish()
 							end
 							-- Encoding a large picture takes a few seconds, and more of them for a size.
 							around.say("Saving a copy…")
 							picture.crop(part, how, shapes, function(new, why)
-								if new then around.add(new_name(new.is_png, true), new.content, new.lost) else around.say("Not saved: " .. (why or "the picture can't be read") .. ".") end
+								if new then around.add(new_name(picture_formats.ending(new.is_png, new.format or "jpeg")), new.content, new.lost) else around.say("Not saved: " .. (why or "the picture can't be read") .. ".") end
 								context.finish()
 							end)
 						end }
@@ -455,7 +535,7 @@ return function(o)
 							-- Encoding a large picture takes a few seconds.
 							around.say("Saving a copy…")
 							picture.crop(part, nil, shapes, function(new)
-								if new then around.add(new_name(new.is_png, false), new.content, new.lost) else around.say("Can't read the picture.") end
+								if new then around.add(new_name(new.is_png and "png" or nil), new.content, new.lost) else around.say("Can't read the picture.") end
 								context.finish()
 							end)
 						end } } --: is(out, List(invoking.Action))

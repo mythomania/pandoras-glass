@@ -6,8 +6,12 @@
 --     buffers' bytes already are. has(mesh, primitive) -> whether the bytes of this primitive were found sound
 --     (scene.check_primitive); the others are left out
 --   on_card.bound(scene, has) -> the corners of the box around all that is drawn, or nil if nothing is
+--   on_card.each_shown(scene, f): f(index, node, mesh) for each node below the roots that has a mesh, once, parents first
+--   on_card.mirrors(matrix) -> whether it turns triangles around
 --
 -- A buffer's bytes begin at a multiple of 4, so floats that the file aligned to their buffer are aligned in the records.
+local checking = require("model.checking")
+local folds = require("model.fold")
 local scenes = require("model.scene")
 local solid = require("gpu.solid")
 local memories = require("bind.memory")
@@ -23,11 +27,11 @@ local floor, huge, max = math.floor, math.huge, math.max
 -- and drawn after all others. matrix: from the mesh's coordinates to the scene's. least, most, boxes, sizes: the primitive's.
 -- index_size: 2 or 4 if the card can read its indices itself, which are then that many bytes each from byte index_at
 -- of the records; otherwise 0.
---: Fold = { scale = Number, center = List(Number) }
+--: local Fold = folds.Fold
 --: Draw = { at = Number, count = Number, image = Optional(Number), blends = Boolean, matrix = List(Number), least = Optional(List(Number)),
 --:     index_at = Number, index_size = Number,
 --:     most = Optional(List(Number)), boxes = Optional(List(Number)), sizes = Optional(List(Number)) }
---: Has = Function({ Number, Number }, { Boolean })
+--: local Has = checking.Has
 --: Pictured = { id = Number, w = Number, h = Number }
 
 local MODES = { triangles = solid.modes.triangles, triangle_strip = solid.modes.strip, triangle_fan = solid.modes.fan }
@@ -69,6 +73,7 @@ local function each_shown(scene, f)
 	end
 end
 --: is_function(each_shown, { scenes.Scene, Function({ Number, scenes.Node, scenes.Mesh }, {}) }, {})
+M.each_shown = each_shown
 
 function M.lay(scene)
 	--: is(scene, scenes.Scene)
@@ -104,41 +109,9 @@ local function mirrors(m)
 	return at(1) * (at(6) * at(11) - at(7) * at(10)) - at(5) * (at(2) * at(11) - at(3) * at(10)) + at(9) * (at(2) * at(7) - at(3) * at(6)) < 0
 end
 --: is_function(mirrors, { List(Number) }, { Boolean })
+M.mirrors = mirrors
 
--- How a scene is moved and scaled before its numbers get 32 bits: its middle to the origin, and its size to between
--- 1 and 2, by a power of two so that the scale rounds nothing. A node that is far from the origin then leaves its
--- corners their digits, which a card would spend on the distance.
-function M.fold(least, most)
-	--: is(least, List(Number)); is(most, List(Number))
-	local size, center = 0, {}
-	--: is(center, List(Number))
-	for axis = 1, 3 do
-		local low, high = least[axis] or 0, most[axis] or 0
-		size, center[axis] = max(size, high - low), low + (high - low) / 2
-	end
-	local scale = 1
-	if size > 0 and size < huge then
-		while size * scale >= 2 do scale = scale / 2 end
-		while size * scale < 1 do scale = scale * 2 end
-	end
-	return { scale = scale, center = center }
-end
---: is_function(M.fold, { List(Number), List(Number) }, { Fold })
-
--- A projection of the scene as one of the folded scene: to_screen and where the eye is.
-function M.folded(fold, to_screen, eye)
-	--: is(fold, Fold); is(to_screen, List(Number)); is(eye, List(Number))
-	local out, at, c, s = {}, {}, fold.center, fold.scale
-	--: is(out, List(Number)); is(at, List(Number))
-	for row = 1, 4 do
-		local x, y, z = to_screen[row] or 0, to_screen[row + 4] or 0, to_screen[row + 8] or 0
-		out[row], out[row + 4], out[row + 8] = x / s, y / s, z / s
-		out[row + 12] = (to_screen[row + 12] or 0) + x * (c[1] or 0) + y * (c[2] or 0) + z * (c[3] or 0)
-	end
-	for axis = 1, 3 do at[axis] = s * ((eye[axis] or 0) - (c[axis] or 0)) end
-	return out, at
-end
---: is_function(M.folded, { Fold, List(Number), List(Number) }, { List(Number), List(Number) })
+M.fold, M.folded = folds.fold, folds.folded
 
 function M.write(scene, layout, words, has, fold)
 	--: is(scene, scenes.Scene); is(layout, Layout)

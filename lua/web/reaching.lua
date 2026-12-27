@@ -12,11 +12,13 @@
 --     "calls/…", which is there as long as it's kept, and the way to it is never gone again, as that would change something again
 --   reached:follow(at, name, hear) -> a Running
 --   reached:change(key, at, name, given, hear): as call, but hear gets an Answer, and what comes of it is at "calls/{key}/…"
+--   reached:put(at, write) -> the JSON of a thing that is given out without having been asked for there. write(side, at): as its kind's Carried
 --   reached:close(): every results.Writing that such a call gave, and that is neither finished nor given up, is given up. Until then it's there, however much else was given out
 --   reached:way_of(at, name, given) -> the address of what a function that reads gives. reached:way_beside(at, key) -> that of another one in the same list
 --
 -- A thing that was given out is kept for a while. If it's no longer there, the way is gone again from where something is, by calling what reads. An address ends in "#" and a
 -- hash of what the thing was told with, so that what was done for one doesn't reach another that is at its place now.
+local ways = require("web.addresses")
 local carried = require("web.carried")
 local hash = require("web.hash")
 local percent = require("web.percent")
@@ -25,8 +27,9 @@ local results = require("results")
 
 local M = {}
 
--- After so many things, those that weren't used since the last time this many came are forgotten.
-local MOST = 20000
+-- After so many things, those that weren't used since the last time this many came are forgotten. Those that a list gave are found again when they're needed; what a change gave isn't, nor what nothing tells from others beside it,
+-- so more of it is kept, and long lists don't push it out. With a file goes about 5 KB.
+local MOST, MOST_OF_CALLS = 1500, 20000
 -- What results.Writing has: it holds something until one of the last two.
 local WRITING = { "write", "finish", "give_up" }
 -- Of the hash (hex digits).
@@ -38,43 +41,37 @@ local DIGITS = 12
 --: Options = { begins = Beginnings, log = Function({ String }, {}), change_key = Optional(Function({}, { String })) }
 -- is_dated: when it was changed is in the hash.
 --: Given = { entry = carried.Entry, hash = String, is_dated = Boolean }
+--: Kept = { now = Map(String, Given), before = Map(String, Given), kept = Number, most = Number }
 
 local Reached = {}
 Reached.__index = Reached
 
--- A part of a way: a key, or what a function was given. Without what separates parts, and without bytes that JSON can't have.
-local function escaped(text)
-	--: is(text, String)
-	local pattern = json.is_utf8(text) and "[%z\1-\31/#%%+~]" or "[%z\1-\31/#%%+~\128-\255]"
-	local parts, from = {}, 1
-	--: is(parts, List(String))
-	while true do
-		local at = text:find(pattern, from)
-		if not at then break end
-		parts[#parts + 1] = text:sub(from, at - 1) .. ("%%%02X"):format(text:byte(at) or 0)
-		from = at + 1
-	end
-	return table.concat(parts) .. text:sub(from)
+local function kept_for(self, way)
+	--: is(self, Reached); is(way, String)
+	return (way:sub(1, 6) == "calls/" or way:find("/~", 1, true)) and self.of_calls or self.of_lists
 end
---: is_function(escaped, { String }, { String })
+--: is_function(kept_for, { Reached, String }, { Kept })
 
 local function look(self, way)
 	--: is(self, Reached)
 	--: is(way, String)
-	local given = self.now[way]
+	local own = kept_for(self, way)
+	local given = own.now[way]
 	if given then return given end
-	given = self.before[way] or self.writing[way]
-	if given then self.now[way] = given end
+	given = own.before[way] or self.writing[way]
+	if given then own.now[way] = given end
 	return given
 end
 --: is_function(look, { Reached, String }, { Optional(Given) })
 
 function M.new(o)
 	--: is(o, Options)
-	local now, before = {}, {}
-	--: is(now, Map(String, Given))
-	--: is(before, Map(String, Given))
-	local self = setmetatable({ begins = o.begins, log = o.log, now = now, before = before, count = 0, kept = 0, side = nil, writing = {}, change_key = o.change_key }, Reached)
+	local function kept(most)
+		--: is(most, Number)
+		return { now = {}, before = {}, kept = 0, most = most }
+	end
+	--: is_function(kept, { Number }, { Kept })
+	local self = setmetatable({ begins = o.begins, log = o.log, of_lists = kept(MOST), of_calls = kept(MOST_OF_CALLS), count = 0, side = nil, writing = {}, change_key = o.change_key }, Reached)
 	--: is(self.side, Optional(carried.Side))
 	self.writing = {}
 	--: is(self.writing, Map(String, Given))
@@ -94,12 +91,13 @@ function M.new(o)
 			local text = "{" .. carried.join({ carried.field("at", json.any_text(at)), '"can":[' .. table.concat(can, ",") .. "]", values }) .. "}"
 			local entry = { at = at, type = type_, text = text, calls = calls, holds = carried.holds() } --: is(entry, carried.Entry)
 			local given = { entry = entry, hash = mark, is_dated = values:find('"changed_at_unix_seconds":', 1, true) ~= nil } --: is(given, Given)
-			self.now[way] = given
+			local own = kept_for(self, way)
+			own.now[way] = given
 			local is_writing = way:find("^calls/") ~= nil
 			for _, name in ipairs(WRITING) do is_writing = is_writing and calls[name] ~= nil end
 			if is_writing then self.writing[way] = given end
-			self.kept = self.kept + 1
-			if self.kept >= MOST then self.before, self.now, self.kept = self.now, {}, 0 end
+			own.kept = own.kept + 1
+			if own.kept >= own.most then own.before, own.now, own.kept = own.now, {}, 0 end
 			return entry
 		end,
 		find = function(at)
@@ -108,7 +106,7 @@ function M.new(o)
 			return given and given.hash == mark and given.entry or nil
 		end,
 		step = function(way, key, number)
-			if key then return (way:gsub("%++$", "")) .. "/" .. escaped(key) end
+			if key then return (way:gsub("%++$", "")) .. "/" .. percent.key(key) end
 			return way .. ("/~%d"):format(number)
 		end,
 		ask = function() error("only a page asks", 0) end,
@@ -224,14 +222,6 @@ local function answer(told, lasts)
 end
 --: is_function(answer, { carried.Told, Boolean }, { Answer })
 
-local function way_of(at, name, given)
-	--: is(at, String)
-	--: is(name, String)
-	--: is(given, Optional(Json))
-	return (at:match("^[^#]*") or "") .. (name == "list_more" and "" or "/" .. name .. (given ~= nil and "=" .. escaped(json.write_any(given)) or ""))
-end
---: is_function(way_of, { String, String, Optional(Json) }, { String })
-
 -- Goes to an address and to those of all things in what is given there, and then: act(entry, is_dated). is_dated: each of them has a hash that says which one it is. What a
 -- device begins at has none, as it's no other one later.
 local function go_to_all(self, at, given, steps, fail, act)
@@ -275,7 +265,7 @@ local function ask(self, at, name, given, change_way, hear)
 		if not call then return fail(results.failed("This isn't supported.")) end
 		local way = change_way
 		-- What a change is given can be a whole file, and isn't in its address.
-		if call.does == "reads" then way = way_of(entry.at, name, given) end
+		if call.does == "reads" then way = ways.way_of(entry.at, name, given) end
 		local own_way = way
 		if not own_way then return fail(results.failed("This device can only read.")) end
 		local ok, why = attempt(function()
@@ -329,6 +319,16 @@ function Reached:get(at, name, query, hear)
 end
 --: is_function(Reached.get, { Reached, String, String, String, Function({ Answer }, {}) }, { results.Running })
 
+-- What is at an address is given out without being asked for there, and its JSON returned: as if the list that it's in had been read. write: of the kind's Carried.
+function Reached:put(way, write)
+	--: is(self, Reached); is(way, String); is(write, Function({ carried.Side, String }, { String }))
+	local side = self.side
+	if not side then return nil end
+	carried.begin()
+	return write(side, way)
+end
+--: is_function(Reached.put, { Reached, String, Function({ carried.Side, String }, { String }) }, { Optional(String) })
+
 -- Forgets a thing and what it's a part of, up to what a function gave, so that this function is called again.
 local function forget(self, way)
 	--: is(self, Reached)
@@ -336,7 +336,8 @@ local function forget(self, way)
 	-- What came of a change can't be had again, nor what nothing tells from others beside it.
 	if way:sub(1, 6) == "calls/" or way:find("/~", 1, true) then return end
 	while true do
-		self.now[way], self.before[way] = nil, nil
+		local own = kept_for(self, way)
+		own.now[way], own.before[way] = nil, nil
 		local around, part = way:match("^(.*)/([^/]*)$")
 		if not around or not part then return end
 		local given = look(self, around)
@@ -389,19 +390,19 @@ function Reached:follow(at, name, hear)
 		local call = found.value.calls[name]
 		local follow = call and call.follow
 		if not follow then return hear({ is = "interrupted", why = "Live updates aren't supported for this." }) end
-		steps.now(follow(way_of(found.value.at, name, nil), hear))
+		steps.now(follow(ways.way_of(found.value.at, name, nil), hear))
 	end)
 	return steps.running
 end
 --: is_function(Reached.follow, { Reached, String, String, Function({ carried.Followed }, {}) }, { results.Running })
 
-function Reached:way_of(at, name, given) return way_of(at, name, given) end
+function Reached:way_of(at, name, given) return ways.way_of(at, name, given) end
 --: is_function(Reached.way_of, { Reached, String, String, Optional(Json) }, { String })
 
 function Reached:way_beside(at, key)
 	--: is(at, String)
 	--: is(key, String)
-	return ((at:match("^[^#]*") or ""):gsub("[^/]*$", "")) .. escaped(key)
+	return ways.beside(at, key)
 end
 --: is_function(Reached.way_beside, { Reached, String, String }, { String })
 

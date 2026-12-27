@@ -58,7 +58,10 @@ return function(o)
 	local reader = markdown.reader(o.tools, nil)
 	return function(around, offer)
 		--: is(around, way.Around); is(offer, Function({ String }, {}))
-		local is_once = false
+		-- Why pictures from the web couldn't be loaded, by their address.
+		local is_once, failures = false, {} --: is(failures, Map(String, String))
+		local try_again = function(_) end --: is(try_again, Function({ String }, {}))
+		local restyle = function() end
 		local person = around.person
 		local function style_of(letters)
 			--: is(letters, String)
@@ -100,7 +103,10 @@ return function(o)
 			local wide = math.ceil(COLUMN * TEXT * scale * math.max(1, o.screen().density))
 			if remote and from_web then
 				return from_web.read(remote, own, is_once, { width = wide, height = wide * 4 }, function(found, why)
-					if found then told(results.done(found)) else told(results.failed(why or "It can't be read.")) end
+					if found then return told(results.done(found)) end
+					failures[remote] = why or "It can't be read."
+					told(results.failed(why or "It can't be read."))
+					restyle()
 				end)
 			end
 			if not path then return results.later(o.tools, told, results.failed("It isn't a file.")) end
@@ -120,16 +126,37 @@ return function(o)
 				return halo and { color = halo.color, wide = halo.wide } or nil
 			end, is_clear = true, colored = function() return nil end, instead = function(address)
 				local remote, from_web = links.loaded(address), o.web
-				if not remote or not from_web or is_once or from_web.may(o.path_of(around.at()), remote) then return nil end
-				local offer_of = links.offer(remote) --: is(offer_of, Optional(from_document.Offer))
+				if not remote or not from_web then return nil end
+				local offer_of = nil --: is(offer_of, Optional(from_document.Offer))
+				local why = failures[remote]
+				if why then offer_of = links.failure(remote, why)
+				elseif not is_once and not from_web.may(o.path_of(around.at()), remote) then offer_of = links.offer(remote) end
 				return offer_of
 			end, follow = function(address)
 				local offered = links.offered(address)
 				if offered then return offer(offered) end
+				local again = links.again(address)
+				if again then return try_again(again) end
 				local follow = around.follow_link
 				if follow then follow(address) end
 			end })
 		local part = parts.new(viewing, { name = function() return around.thing.name end, kept = around.kept, place = "document", ring = 0, screen = o.screen })
+		-- Once for all that fail at the same time, and not while it's laid out.
+		local is_due = false
+		restyle = function()
+			if is_due then return end
+			is_due = true
+			around.timers:after(0, function()
+				is_due = false
+				if is_closed then return end
+				let_go()
+				viewing:restyle()
+			end)
+		end
+		try_again = function(address)
+			failures[address] = nil
+			restyle()
+		end
 		local document, last = nil, nil --: is(document, Optional(documents.Document)); is(last, Optional(results.Running))
 		local own = { shown = part, show = function(text, ready)
 			local before = last
@@ -179,7 +206,7 @@ return function(o)
 				else end
 			end)
 		end, load = function(once)
-			is_once = is_once or once
+			is_once, failures = is_once or once, {}
 			let_go()
 			viewing:restyle()
 		end, close = function()

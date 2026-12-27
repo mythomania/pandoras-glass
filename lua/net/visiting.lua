@@ -164,7 +164,7 @@ return function(options)
 		end }
 	end
 	--: is_function(ask, { Request, Hearing }, { results.Running })
-	return { ask = ask, fetch = function(address, most_bytes, told)
+	local visitor = { ask = ask, fetch = function(address, most_bytes, told)
 		local pieces, count, from, kind, problem, running = {}, 0, address, "", nil, nil
 		--: is(pieces, List(String)); is(problem, Optional(results.Trouble)); is(running, Optional(results.Running))
 		local own = ask({ method = "GET", address = address, headers = {}, body = "" }, { head = function(at, head)
@@ -188,5 +188,6 @@ return function(options)
 		end })
 		running = own
 		return own
-	end }
+	end } --: is(visitor, Visitor)
+	return visitor
 end

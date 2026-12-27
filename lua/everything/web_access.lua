@@ -87,7 +87,7 @@ function M.new(o)
 			local path, device, number, born = text_of(f.path), number_of(f.device), number_of(f.number), text_of(f.born)
 			local function wrong(why) o.log("web_access: " .. why) end
 			--: is_function(wrong, { String }, {})
-			if path and device and number and born then entries[#entries + 1] = { is_folder = f.is_folder == true, path = path, device = device, number = number, born = born, allow = rules.read_rules(f.allow, wrong), block = rules.read_rules(f.block, wrong) } end
+			if path and device and number and born then entries[#entries + 1] = { is_folder = f.is_folder == true, path = path, device = device, number = number, born = born, allow = rules.read_rules(f.allow, wrong), block = rules.read_blocks(f.block, wrong) } end
 		end
 	elseif text then o.log("can't read " .. o.path) else end
 

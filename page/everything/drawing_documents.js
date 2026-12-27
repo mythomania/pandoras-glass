@@ -1,11 +1,12 @@
 // Shows Markdown files for lua/everything/ways/document.lua in a page: the computer reads them (lua/everything/rendered_texts.lua), and the browser lays them out, scrolls, searches and copies.
 // lua/everything/drawn_document.lua is the one for windows.
 //
-//   drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) -> draw(around, offer) -> a Drawn. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/everything/page_program.lua
+//   drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) -> draw(around, offer) -> a Drawn. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/in_page/parts.lua
 import { ColoredTexts, places_in, SHEET } from "../colored.js";
 import { pictures } from "../web/pictures.js";
+import * as links from "./links.js";
 import * as looks from "../ui/looks.js";
-/** @import { DocumentOptions } from "./page_program.js" */
+/** @import { DocumentOptions } from "../in_page/parts.js" */
 /** @import { Drawn } from "./ways/document.js" */
 /** @import { Around } from "./way.js" */
 /** @import { Surface } from "../drawn.js" */
@@ -60,6 +61,18 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			to?.scrollIntoView({ block: "start" });
 			return to !== undefined;
 		}
+		/** Says why a picture from the web isn't there, in its place. @param {HTMLImageElement} image @param {string} address @param {string} why */
+		function failed(image, address, why) {
+			const link = document.createElement("a"), { says } = links.failure(address, why);
+			Object.assign(link, { href: "#", title: address, textContent: image.alt ? `${image.alt} · ${says}` : says });
+			link.addEventListener("click", (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				link.replaceWith(image);
+				load(image);
+			});
+			image.replaceWith(link);
+		}
 		/** @param {HTMLImageElement} image */
 		function load(image) {
 			let is_over = false, stop = () => {}, revoke = () => {};
@@ -74,7 +87,10 @@ export default function drawing_documents({ documents, color, language_of, tiles
 				if (!/^(https?:)?\/\//i.test(address)) return picture_at(around.at(), address, told);
 				documents((there) => {
 					if (is_over) return;
-					const loading = there.load_picture({ file: own_file, address, is_once }, (result) => told(result.is === "done" ? result.value : undefined));
+					const loading = there.load_picture({ file: own_file, address, is_once }, (result) => {
+						if (result.is === "failed" && !is_over) failed(image, address, result.why);
+						told(result.is === "done" ? result.value : undefined);
+					});
 					stop = () => loading.stop();
 				});
 			};

@@ -76,11 +76,27 @@ function M.new(opener)
 					needs_password = true
 				else trouble = "Can't show this PDF file: " .. (why or "it can't be read") .. "." end
 				noted:wrote("")
-				around.sized()
 				done()
 			end)
 		end
 		--: is_function(begin, { Optional(String), Function({}, {}) }, {})
+		local function size(w, h)
+			--: is(w, Optional(Number)); is(h, Optional(Number))
+			local now = opened
+			if not now then return SAYS_W, SAYS_H end
+			local wide, high = now.document.size(1)
+			local scale = math.min(PIXELS_PER_POINT, (math.min(MOST_WIDE, w or MOST_WIDE) - BESIDE) / wide)
+			return math.floor(wide * scale + BESIDE), math.floor(math.min(MOST_HIGH, h or MOST_HIGH, high * scale + BESIDE))
+		end
+		--: is_function(size, { Optional(Number), Optional(Number) }, { Number, Number })
+		-- In a window that only had something to say before, which is too small for a page.
+		local function begin_here(password)
+			--: is(password, Optional(String))
+			begin(password, function()
+				local make_room = around.make_room
+				if opened and make_room then make_room(size(nil, nil)) end
+			end)
+		end
 		local function saying(sheet)
 			--: is(sheet, looks.Sheet)
 			local state, why = opener.state()
@@ -104,8 +120,8 @@ function M.new(opener)
 			elseif needs_password then
 				local field = around.kept:field("pdf password", { password = true, now_ms = around.now_ms })
 				say("password", is_wrong and "The password is incorrect." or "This file is protected with a password.")
-				out[#out + 1] = { kind = "field", key = "password field", label = "Password", field = field, done = function(how) if how == "enter" then begin(field:text(), way.nothing) end end }
-				button("open", "Open", function() begin(field:text(), way.nothing) end)
+				out[#out + 1] = { kind = "field", key = "password field", label = "Password", field = field, done = function(how) if how == "enter" then begin_here(field:text()) end end }
+				button("open", "Open", function() begin_here(field:text()) end)
 			end
 			return out
 		end
@@ -117,19 +133,13 @@ function M.new(opener)
 			local name = around.thing.name
 			if now then return { title = name, look = sheet, top = {}, main = { kind = "document", key = "pdf", document = "pdf", label = name } } end
 			-- It was downloaded, for this window or another one.
-			if not is_opening and not trouble and not needs_password and opener.state() == "ready" then around.timers:after(0, function() begin(nil, way.nothing) end) end
+			if not is_opening and not trouble and not needs_password and opener.state() == "ready" then around.timers:after(0, function() begin_here(nil) end) end
 			return { title = name, look = sheet, top = {}, main = { kind = "group", key = "says", children = saying(sheet) } }
 		end, documents = function()
 			local now = opened
 			if not now then error("no document is open", 0) end
 			return now.shown
-		end, size = function(w, h)
-			local now = opened
-			if not now then return SAYS_W, SAYS_H end
-			local wide, high = now.document.size(1)
-			local scale = math.min(PIXELS_PER_POINT, (math.min(MOST_WIDE, w or MOST_WIDE) - BESIDE) / wide)
-			return math.floor(wide * scale + BESIDE), math.floor(math.min(MOST_HIGH, h or MOST_HIGH, high * scale + BESIDE))
-		end, close = function(done)
+		end, size = size, close = function(done)
 			is_closed = true
 			local now = opened
 			if now then now.shown:close() end

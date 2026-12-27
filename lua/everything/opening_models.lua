@@ -20,7 +20,7 @@ local LARGEST = 16384
 -- A preview is only made of files up to this size (bytes).
 local MOST_SMALL = 64 * 1024 * 1024
 
--- set_of(path): what look.json says of the model at this path ("model").
+-- set_of(path): what the settings say of the model at this path ("model").
 --: Options = { path_of = Function({ String }, { Optional(String) }), opening = model_opening.Opening, set_of = Function({ String }, { Map(String, Number) }) }
 
 local Document = {}

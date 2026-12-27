@@ -13,6 +13,7 @@ local on_disk = require("files.on_disk")
 local results = require("results")
 local savings = require("files.saving")
 local unpacked = require("files.unpacked")
+local visiting = require("net.visiting")
 local inflates = require("inflate")
 
 local M = {}
@@ -38,10 +39,9 @@ local BLOCK = 512
 
 --: Library = { path = Function({}, { Optional(String) }), address = addresses.Address, bytes = Number, host = String, licenses = String, build = Build, folder = String }
 --: Options = { files = on_disk.Files, platform = String, folder = Optional(String) }
---: Visitor = { fetch = Function({ addresses.Address, Number, results.Told({ address = addresses.Address, content_type = String, content = String }) }, { results.Running }) }
 --: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
 --: extends(Tools, results.Tools)
---: Fetching = { visitor = Visitor, saving = savings.Saving, tools = Tools, library = Library }
+--: Fetching = { visitor = visiting.Visitor, saving = savings.Saving, tools = Tools, library = Library }
 --: Member = { path = String, left = Number, padding = Number, parts = List(String) }
 
 function M.find(o)

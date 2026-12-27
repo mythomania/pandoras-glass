@@ -30,7 +30,7 @@ local playing_watched = require("media.playing_watched")
 --: OpenedFilm_start_player = { does = "opening.OpenedFilm.start_player", on = OpenedFilm, answer = Optional(watching.Answer(playing.Player)) }
 --: OpenedFilm_close = { does = "opening.OpenedFilm.close", on = OpenedFilm }
 --: FilmOpener_open = { does = "opening.FilmOpener.open", on = opening.FilmOpener, given = file.File, result = Optional(results.Result(watching.SeenWithLosses(OpenedFilm))) }
---: Call = OneOf(OpenedPicture_close, PictureOpener_open, OpenedFilm_list_problems, OpenedFilm_start_player, OpenedFilm_close, FilmOpener_open, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read, playing_watched.Player_look, playing_watched.Player_play, playing_watched.Player_pause, playing_watched.Player_go_to, playing_watched.Player_drag_to, playing_watched.Player_step, playing_watched.Player_set_speed, playing_watched.Player_set_volume, playing_watched.Player_choose_sound, playing_watched.Player_choose_subtitles, playing_watched.Player_close)
+--: Call = OneOf(OpenedPicture_close, PictureOpener_open, OpenedFilm_list_problems, OpenedFilm_start_player, OpenedFilm_close, FilmOpener_open, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read, playing_watched.Player_look, playing_watched.Player_play, playing_watched.Player_pause, playing_watched.Player_go_to, playing_watched.Player_drag_to, playing_watched.Player_step, playing_watched.Player_set_speed, playing_watched.Player_set_volume, playing_watched.Player_choose_sound, playing_watched.Player_choose_subtitles, playing_watched.Player_close)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { OpenedPicture = Optional(Function({ OpenedPicture }, {})), PictureOpener = Optional(Function({ opening.PictureOpener }, {})), OpenedFilm = Optional(Function({ OpenedFilm }, {})), FilmOpener = Optional(Function({ opening.FilmOpener }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})), Player = Optional(Function({ playing.Player }, {})) }
 
@@ -433,6 +433,8 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.set_is_program" then
 		file_watched.visit(call, file_visitor(visitor))
+	elseif call.does == "file.File.set_changed_at" then
+		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.delete_everywhere" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.list_properties" then
@@ -510,6 +512,8 @@ function M.to_text(call)
 	elseif call.does == "file.File.replace_in_pieces" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.set_is_program" then
+		return file_watched.to_text(call)
+	elseif call.does == "file.File.set_changed_at" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.delete_everywhere" then
 		return file_watched.to_text(call)
