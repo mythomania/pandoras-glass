@@ -383,3 +383,17 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **A window dragged by its handle onto another window** doesn't join it: there the desktop moves the window and the program hears nothing until it's over. "Move tab to new window" has no counterpart for joining yet; taken: a window with one tab has no strip to drag from, so joining two single windows goes by dragging a file or by "Open in new tab".
 - **What is seen while a tab is dragged** is a small picture of the window's content, as for a dragged file, not the tab.
 - **With the strip above the controls** (`strip_position = "above_controls"`), where the strip stands while the controls are hidden has not been looked at.
+
+## Sound connections (December 27, 2026)
+
+What the first version of the view took (docs/sound_connections.md); the user has said nothing on any of these.
+
+- **Two columns, "Audio from" and "Audio to",** placed by the app. Taken: programs before devices, by name; a tile keeps its row while the view is open, so the order isn't the one with the fewest crossing lines after something was connected.
+- **What is shown without "Show idle audio":** programs and devices that sound goes through now, everything at a connection that a person made, and what such things are connected to. Monitors, idle devices and apps' own level meters are hidden. Is that "what does the user care about"?
+- **A program that records nothing after it was disconnected here** stays shown until the view closes, then it's hidden like anything idle.
+- **No icons and no window titles yet:** a tile has a plain square and what the program says that it plays, then its name ("Level 1 · Trial Game"). The app has no lookup of the desktop's icons and no list of other apps' windows.
+- **Plugging a game into a voice chat leaves the game on the loudspeakers and the microphone in the chat.** With that line selected, the search offers "Disconnect “Game” from “Speakers”" and "Disconnect “Microphone” from “Chat”". Should the drag ask, or offer these at once on the line?
+- **A removed connection can't be undone** with Ctrl+Z; dragging again connects it. One that the session manager made doesn't come back by itself.
+- **Movement:** stripes run along a line, faster and stronger with the level; each tile has a meter. Pulses or one of the two alone may read better.
+- **Lines are chosen with the pointer only;** arrow keys go through tiles and lines in one order, and nothing shows which line the keyboard is on.
+- **The page** doesn't have the view: devices aren't handed the computer's sound.
