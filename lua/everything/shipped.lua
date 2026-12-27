@@ -258,6 +258,9 @@ M.people = {
 	mute = { label = "Mute", words = "sound volume silent unmute", is_here = true },
 	louder = { label = "Increase volume", words = "sound louder up", is_here = true },
 	quieter = { label = "Decrease volume", words = "sound quieter down", is_here = true },
+	master_louder = { label = "Increase master volume", words = "sound louder everything app", is_here = true },
+	master_quieter = { label = "Decrease master volume", words = "sound quieter everything app", is_here = true },
+	use_as_default_volume = { label = "Use as default volume", words = "sound start new videos", is_here = true },
 	speed = { label = "Speed", words = "playback rate faster slower", is_here = true },
 	faster = { label = "Increase speed", words = "playback rate faster", is_here = true },
 	slower = { label = "Decrease speed", words = "playback rate slower slow motion", is_here = true },
@@ -479,6 +482,9 @@ M.bindings = {
 	{ id = "mute", scope = "thing", keys = { "m" } },
 	{ id = "louder", scope = "thing", keys = { "up" }, pointer = { "volume:wheel:up" } },
 	{ id = "quieter", scope = "thing", keys = { "down" }, pointer = { "volume:wheel:down" } },
+	{ id = "master_louder", scope = "thing", keys = { "ctrl+up" } },
+	{ id = "master_quieter", scope = "thing", keys = { "ctrl+down" } },
+	{ id = "use_as_default_volume", scope = "thing" },
 	{ id = "faster", scope = "thing", keys = { "]", ">" } },
 	{ id = "slower", scope = "thing", keys = { "[", "<" } },
 	{ id = "usual_speed", scope = "thing", keys = { "backspace" } },
@@ -677,6 +683,9 @@ M.groups = {
 		mute
 		louder
 		quieter
+		master_louder
+		master_quieter
+		use_as_default_volume
 		speed
 		usual_speed
 		faster

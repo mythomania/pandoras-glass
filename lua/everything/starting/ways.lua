@@ -52,6 +52,17 @@ return function(o)
 			told(found)
 		end)
 	end
+	-- The sound's settings. The output multiplies everything by the master volume, also what plays already.
+	local function sound_now() return settings.now().sound end
+	local volumes = { first = function() return sound_now().default_volume_percent.value / 100 end, master = function() return sound_now().master_volume_percent.value / 100 end,
+		set_master = function(volume) settings.change({ sound_now().master_volume_percent.to(math.floor(volume * 100 + 0.5)) }) end,
+		set_first = function(volume) settings.change({ sound_now().default_volume_percent.to(math.floor(volume * 100 + 0.5)) }) end }
+	if sys.sound then
+		settings.follow(function(now)
+			sys.sound:set_master(now.sound.master_volume_percent.value / 100)
+			return {}
+		end)
+	end
 	local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return settings.now().edited_jpeg_quality.value end, write = sys.write_pictures })
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size) return { fonts = person.style(16).fonts, size = size } end
@@ -81,7 +92,7 @@ return function(o)
 		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
 		require("everything.ways.font").new(require("everything.opening_fonts")({ reader = sys.read_fonts, path_of = on_disk.path_of, names = character_names }), sys.font_folder and require("everything.installing_fonts").new({ files = sys.files, home = home, folder = sys.font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
-		require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, facts = film_facts, beside = subtitles_beside, small = function(from, side, told)
+		require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),
 		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),

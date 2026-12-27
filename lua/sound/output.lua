@@ -17,6 +17,7 @@
 --       they aren't ready, and then it is asked again. Asked at any place,
 --       since playing can begin anew somewhere. What it gives is copied.
 --     volume: from 0 to 1, which multiplies the samples. from: where to begin
+--   output:set_master(volume): from 0 to 1, which multiplies everything that it plays, also what plays already
 --   output:keep_ready(is_wanted): whether it is connected all the time, and not only from the first sound on
 --   output:find_wait_ms(): what the last short sound took until it was heard, by the server's answers; nil before. PipeWire's
 --     counts what it took as heard, so it can be some 20 ms more there
@@ -195,7 +196,7 @@ local function prepared(self, from, count)
 	--: is(self, Playing)
 	local samples = self.sound.read(from, count)
 	if not samples then return nil end
-	local size, volume = count * self.sound.channels, self.volume
+	local size, volume = count * self.sound.channels, self.volume * self.output.master
 	local out = self.output.opts.memory.Floats(size)
 	for i = 0, size - 1 do
 		local v = samples:get(i)
@@ -466,6 +467,8 @@ function Output:play(sound, options)
 	return playing
 end
 
+function Output:set_master(volume) self.master = checked_volume(volume) end
+
 function Output:keep_ready(is_wanted)
 	--: is(is_wanted, Boolean)
 	self.is_kept_ready = is_wanted
@@ -493,7 +496,7 @@ function M.output(opts)
 	--: is(streams, Map(Number, Playing))
 	-- tried_at: when it was connected last. asked_at: when the server was asked for a sign of life, as long as there's none;
 	-- answered_at: when it gave one last. is_stuck: it answers, but hasn't begun with a sound for longer than any waits. due_at: when step runs next, if it does. step: this very function names it for wake.
-	local self = setmetatable({ opts = opts, playing = playing, streams = streams, conn = nil, problem = nil, tried_at = -AGAIN, answered_at = 0,
+	local self = setmetatable({ opts = opts, playing = playing, streams = streams, conn = nil, problem = nil, master = 1, tried_at = -AGAIN, answered_at = 0,
 		asked_at = nil, is_stuck = false, is_kept_ready = false, wait_ms = nil, due_at = nil, last_group = 0,
 		step = function() end }, Output)
 	function self.step() step(self) end
