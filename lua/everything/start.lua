@@ -274,6 +274,8 @@ do
 		if not seen[one.id] then table.insert(known_names.commands, { name = one.id }) end
 		seen[one.id] = true
 	end end
+	-- Actions without a key can get one.
+	for id in pairs(shipped.people) do if not seen[id] then table.insert(known_names.commands, { name = id }) end end
 	table.sort(known_names.commands, function(a, b) return a.name < b.name end)
 end
 local settings = own_settings.new({ problem = function()

@@ -27,6 +27,8 @@
 --   bindings.release(holding, key): the key came up: each command that it holds is told (is_down false), and then the press that waited for it is run, unless one of them used the hold.
 --     key nil: all of them, as when the focus is lost or the window closes; no press is run then
 --   bindings.of_press(press) -> the notation of a press on something, such as "mouse:double"
+--   A key of the user's that types or edits doesn't apply in a text, also if the default keys of its command do
+--   bindings.name_of(key) -> a key of this notation as shown to users: "Ctrl+Shift+Z"
 --   bindings.shown(bound, id, is_in_text) -> the key of the command as shown to users, or nil. is_in_text: while a text is typed; a key that belongs to the text then, such as Delete, isn't shown
 local texts = require("unicode.texts")
 local controls = require("ui.control")
@@ -99,6 +101,16 @@ function M.presses(e)
 end
 --: is_function(M.presses, { controls.Key }, { List(String) })
 
+local EDITS = { enter = true, backspace = true, delete = true, tab = true, left = true, right = true, up = true, down = true, home = true, ["end"] = true, pageup = true, pagedown = true, space = true } --: is(EDITS, Set(String))
+local function is_for_text(key)
+	--: is(key, String)
+	if key:find("ctrl+", 1, true) or key:find("alt+", 1, true) or key:find("super+", 1, true) then return false, false end
+	local last = key:match("^shift%+(.+)$") or key
+	local types = last == "space" or texts.first(last, 1) == last
+	return types, types or EDITS[last] == true
+end
+--: is_function(is_for_text, { String }, { Boolean, Boolean })
+
 function M.bind(list, own, own_pointer)
 	--: is(list, List(Binding))
 	--: is(own, Map(String, List(String)))
@@ -109,13 +121,17 @@ function M.bind(list, own, own_pointer)
 		local keys = own[given.id] or given.keys or {}
 		local pointer = own_pointer and own_pointer[given.id] or given.pointer or {}
 		local one = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = given.in_text, if_unused = given.if_unused, held = given.held } --: is(one, Binding)
+		local outside = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = false, if_unused = given.if_unused, held = given.held } --: is(outside, Binding)
 		if one.held then held[one.id] = true end
 		if not by_id[one.id] and keys[1] then by_id[one.id], in_text[one.id] = keys[1], one.in_text == true end
 		for _, presses in ipairs({ keys, pointer }) do
 			for _, press in ipairs(presses) do
 				local at = one.scope .. " " .. press
 				local there = by_press[at] or {} --: is(there, List(Binding))
-				there[#there + 1], by_press[at] = one, there
+				local types, edits = is_for_text(press)
+				-- The search field's own commands can be put on Tab and the like.
+				local is_outside = presses == keys and own[one.id] ~= nil and one.scope ~= "text" and (types or edits and one.scope ~= "palette")
+				there[#there + 1], by_press[at] = is_outside and outside or one, there
 				if one.held and presses == keys and not press:find("shift+", 1, true) and press ~= "shift" then
 					local with = by_press[one.scope .. " shift+" .. press] or {} --: is(with, List(Binding))
 					with[#with + 1], by_press[one.scope .. " shift+" .. press] = one, with
@@ -229,21 +245,27 @@ end
 local NAMES = { ctrl = "Ctrl", alt = "Alt", shift = "Shift", super = "Super", escape = "Esc", enter = "Enter", delete = "Delete", space = "Space", menu = "Menu", up = "↑", down = "↓", left = "←", right = "→" }
 --: is(NAMES, Map(String, String))
 
-function M.shown(bound, id, is_in_text)
-	--: is(bound, Bound)
-	--: is(id, String)
-	--: is(is_in_text, Optional(Boolean))
-	local key, parts = bound.by_id[id], {}
-	--: is(parts, List(String))
-	if not key then return nil end
-	-- What a text does with other keys, such as Ctrl+Z, is what the command does, too.
-	if is_in_text and not bound.in_text[id] and not key:match("ctrl%+") and not key:match("alt%+") and not key:match("super%+") then return nil end
+function M.name_of(key)
+	--: is(key, String)
+	local parts = {} --: is(parts, List(String))
 	-- The key itself can be +.
 	local before, last = key:match("^(.*%+)(.+)$")
 	for part in (before or ""):gmatch("[^+]+") do parts[#parts + 1] = NAMES[part] or texts.capital(part) end
 	last = last or key
 	parts[#parts + 1] = NAMES[last] or texts.capital(last)
 	return table.concat(parts, "+")
+end
+--: is_function(M.name_of, { String }, { String })
+
+function M.shown(bound, id, is_in_text)
+	--: is(bound, Bound)
+	--: is(id, String)
+	--: is(is_in_text, Optional(Boolean))
+	local key = bound.by_id[id]
+	if not key then return nil end
+	-- What a text does with other keys, such as Ctrl+Z, is what the command does, too.
+	if is_in_text and not bound.in_text[id] and not key:match("ctrl%+") and not key:match("alt%+") and not key:match("super%+") then return nil end
+	return M.name_of(key)
 end
 --: is_function(M.shown, { Bound, String, Optional(Boolean) }, { Optional(String) })
 

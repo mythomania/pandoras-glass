@@ -56,6 +56,7 @@ local json = require("web.json")
 local listed = require("everything.listed")
 local lists = require("draw.list")
 local indexed_folders = require("everything.indexed_folders")
+local key_setting = require("everything.key_setting")
 local looking = require("everything.looking")
 local looks = require("everything.look")
 local markings = require("ui.marking")
@@ -456,12 +457,13 @@ function M.new(o)
 	local bound = bindings.bind(o.shipped.bindings, {}, nil)
 	o.settings.follow(function(settings)
 		local own_keys = settings.key_bindings.value
-		local new = bindings.bind(o.shipped.bindings, own_keys, settings.pointer_bindings.value)
-		bound.by_press, bound.by_id, bound.in_text = new.by_press, new.by_id, new.in_text
+		local new = bindings.bind(key_setting.with_own(o.shipped.bindings, own_keys, function(id) return o.shipped.people[id] ~= nil end), own_keys, settings.pointer_bindings.value)
+		bound.by_press, bound.by_id, bound.in_text, bound.held, bound.with_key = new.by_press, new.by_id, new.in_text, new.held, new.with_key
 		typing.bind(own_keys)
 		return {}
 	end)
 	local windows = o.present(bound)
+	local key_setter = nil --: is(key_setter, Optional(key_setting.Setter))
 
 	-- Open things ------------------------------------------------------------------------------------------------
 
@@ -1173,6 +1175,10 @@ function M.new(o)
 		return why == nil
 	end
 	--: is_function(change, { declared.Change }, { Boolean })
+	key_setter = key_setting.new({ defaults = o.shipped.bindings, own = function() return o.settings.now().key_bindings.value end, bound = bound, name = function(id)
+		local person = o.shipped.people[id]
+		return person and person.label
+	end, keep = function(id, keys) return change(o.settings.now().key_bindings.to(id, keys)) end })
 	-- wants_key: the wish that they asked for here just now.
 	local is_started, wants_key = false, nil --: is(wants_key, Optional(String))
 	local function set_key(is_on)
@@ -1689,7 +1695,7 @@ function M.new(o)
 		end)
 		if not wants_folder then for _, one in ipairs(o.sources or {}) do searched[#searched + 1] = one end end
 		local message = not list and not wants_folder and introduction or nil
-		local new, why = finders.open({ message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, reopen = reopen_last, picked = picked, sources = searched, chosen = chosen, wake = o.wake, selects = selects, complete = function(typed, told) complete(typed, told, base) end, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
+		local new, why = finders.open({ keys = key_setter and { shown = function(id) return bindings.shown(bound, id) end, listen = key_setter.listen } or nil, message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, reopen = reopen_last, picked = picked, sources = searched, chosen = chosen, wake = o.wake, selects = selects, complete = function(typed, told) complete(typed, told, base) end, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then

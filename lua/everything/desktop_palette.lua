@@ -2,6 +2,7 @@
 --
 --   desktop_palette({ windows, person, bindings, blurs, log }) -> everything.presentation's open_palette
 local bindings = require("ui.bindings")
+local controls = require("ui.control")
 local edged = require("ui.edged")
 local effects = require("backdrop.effects")
 local elements = require("ui.elements")
@@ -40,7 +41,9 @@ local function desktop_palette(tools)
 				end }
 				return { event = function(e)
 					if e.type ~= "key" then return false end
-					local name = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time })
+					local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time } --: is(key, controls.Key)
+					if o.hear and o.hear(key) then return true end
+					local name = bindings.of_key(key)
 					return name ~= nil and bindings.run(tools.bindings, commands, "palette", name, true, { x = nil, y = nil, is_held = false, on = nil })
 				end, after = function() end, show = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
 			end, closed = o.closed })
