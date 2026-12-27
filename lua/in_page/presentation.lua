@@ -44,7 +44,10 @@ local function path_of(browser, id)
 	local rest = id:match("^w%d+:(.*)$")
 	if not rest then return nil end
 	local out = {} --: is(out, List(String))
-	for part in (rest .. "/"):gmatch("([^/]*)/") do out[#out + 1] = part == "%" and "" or browser.decodeURIComponent((part:gsub("%+", " "))) end
+	for part in (rest .. "/"):gmatch("([^/]*)/") do
+		-- As in ui.tree: a key can have a "/" itself.
+		out[#out + 1] = part == "%" and "" or (browser.decodeURIComponent((part:gsub("%+", " "))):gsub("%%", "%%25"):gsub("/", "%%2F"):gsub("#", "%%23"))
+	end
 	return table.concat(out, "/")
 end
 --: is_function(path_of, { browsers.Window, String }, { Optional(String) })
@@ -70,6 +73,9 @@ local function pixels(length)
 	--: is(length, Number)
 	return math.floor(length + 0.5) .. "px"
 end
+
+-- How far a wheel or touchpad turns for one press of what is bound to it (CSS pixels), as in a window.
+local WHEEL_STEP = 60
 
 function M.new(browser, bridge, shared)
 	--: is(browser, browsers.Window); is(bridge, parts.Bridge); is(shared, parts.Shared)
@@ -340,6 +346,26 @@ function M.new(browser, bridge, shared)
 		options.came_forward()
 		browser.queueMicrotask(function() if not signal.aborted and desk.active() == id then shared.activated(id) end end)
 
+		-- The wheel over the content, where bindings come before scrolling, as in a window. Not with Ctrl, which is the browser's zoom.
+		local turned, is_turn_taken = 0, false
+		root.listen.wheel(function(e)
+			local target = browser.Element.of(e.target)
+			if e.defaultPrevented or e.ctrlKey or e.metaKey or e.shiftKey or not target or target.closest("header, menu, dialog") then return end
+			local by = e.deltaY / (e.deltaMode == 0 and WHEEL_STEP or 1)
+			if by == 0 then return end
+			local name = by < 0 and "wheel:up" or "wheel:down"
+			if #(shared.bindings.by_press["thing " .. name] or {}) == 0 then return end
+			if turned * by < 0 then turned = 0 end
+			turned = turned + by
+			if math.abs(turned) >= 1 then
+				-- One notch of a wheel comes as one event, and browsers differ in how far it goes.
+				turned = 0
+				local x, y = inside(e.clientX, e.clientY)
+				is_turn_taken = options.press(name, false, { x = x, y = y, is_held = false })
+				settled()
+			end
+			if is_turn_taken then e.preventDefault() end
+		end, { passive = false, signal = signal })
 		-- The bar, but nothing in it that does something itself.
 		local function is_bar(e)
 			--: is(e, browsers.MouseEvent)

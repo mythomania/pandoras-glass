@@ -251,7 +251,7 @@ local function mark_of(el, mark, before)
 	for i, state in ipairs(mark.states or {}) do states[i] = state end
 	-- This has no ARIA equivalent, because it's hidden from screen readers.
 	if list and list.o.choice:has(mark.key) then states[#states + 1] = "is-chosen" end
-	return element("span", attributes():add("id", before .. id_of(mark.key)):add("class", class(mark.look, states)):add("style", place_on(el, { x = mark.x, y = mark.y, w = mark.w, h = mark.h })).list, {})
+	return element("span", attributes():add("id", before .. id_of(mark.key)):add("class", class(mark.look, states)):add("style", place_on(el, { x = mark.x, y = mark.y, w = mark.w, h = mark.h })).list, mark.text and mark.text ~= "" and { words(mark.text) } or {})
 end
 --: is_function(mark_of, { things.Plane, planes.Mark, String }, { Piece })
 
