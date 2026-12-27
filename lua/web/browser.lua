@@ -3,18 +3,48 @@
 --   Class.new(...): new Class(...). Class.of(value): the value if it's an instance of that class, or else nil
 --   node.listen.click(hear, how): node.addEventListener("click", hear, how), so that each event has its own type. node.unlisten.click(hear): removes it
 --   null becomes nil. A function can only be called on its object, not kept
+--   array.put(i, value): array[i] = value, for typed arrays, whose indices count from 0. array.at(i) reads one
+--   A promise is heard with promise["then"](done, failed), as `then` is a word of Lua
 -- Only what is used is here. What browsers have, and where it can be null: the IDL of the standards (https://github.com/w3c/webref); which event is of which class is only in their prose.
 
---: Style = { background = String, colorScheme = String }
---: Listening = { capture = Optional(Boolean), once = Optional(Boolean), passive = Optional(Boolean) }
+--: Style = { background = String, colorScheme = String, getPropertyValue = Function({ String }, { String }), setProperty = Function({ String, String }, {}), removeProperty = Function({ String }, {}) }
+--: Listening = { capture = Optional(Boolean), once = Optional(Boolean), passive = Optional(Boolean), signal = Optional(AbortSignal) }
+--: function Listen(E) return Function({ Function({ E }, {}), Optional(Listening) }, {}) end
+--: AbortEvents = { abort = Listen(Event) }
+--: AbortSignal = { aborted = Boolean, listen = AbortEvents }
+--: AbortController = { signal = AbortSignal, abort = Function({}, {}) }
+--: AbortControllers = { new = Function({}, { AbortController }) }
 --: Event = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}) }
---: MouseEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean }
+-- button: 0 is the main one. clientX, clientY: CSS pixels, relative to the visible part of the page.
+--: MouseEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, clientX = Number, clientY = Number }
+--: PointerEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, clientX = Number, clientY = Number, pointerId = Number }
+--: extends(PointerEvent, MouseEvent)
+--: KeyboardEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), isComposing = Boolean }
+-- The data can only be read and written while the event is handled.
+--: DataTransfer = { types = List(String), dropEffect = String, effectAllowed = String, setData = Function({ String, String }, {}) }
+--: DragEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), relatedTarget = Optional(EventTarget), preventDefault = Function({}, {}), clientX = Number, clientY = Number, dataTransfer = Optional(DataTransfer) }
+--: ClipboardEvent = { target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), clipboardData = Optional(DataTransfer) }
 --: EventTarget = {}
---: NodeEvents = { click = Function({ Function({ MouseEvent }, {}), Optional(Listening) }, {}) }
---: Element = { role = Optional(String), textContent = Optional(String), closest = Function({ String }, { Optional(Element) }), getAttribute = Function({ String }, { Optional(String) }), append = Function({ Element }, {}), remove = Function({}, {}), listen = NodeEvents }
---: Root = { style = Style }
+--: NodeEvents = { click = Listen(MouseEvent), dblclick = Listen(MouseEvent), pointerdown = Listen(PointerEvent), pointermove = Listen(PointerEvent), pointerup = Listen(PointerEvent), pointercancel = Listen(PointerEvent), keydown = Listen(KeyboardEvent), paste = Listen(ClipboardEvent), copy = Listen(ClipboardEvent), cut = Listen(ClipboardEvent), dragstart = Listen(DragEvent), dragover = Listen(DragEvent), dragleave = Listen(DragEvent), drop = Listen(DragEvent), close = Listen(Event) }
+--: DOMRect = { left = Number, top = Number, right = Number, bottom = Number, width = Number, height = Number }
+--: DOMTokenList = { contains = Function({ String }, { Boolean }), toggle = Function({ String, Boolean }, {}) }
+-- Counted from 0. That of `children` follows what changes, that of querySelectorAll doesn't.
+--: NodeList = { length = Number, item = Function({ Number }, { Optional(Element) }) }
+--: FocusOptions = { preventScroll = Optional(Boolean) }
+--: Element = { role = Optional(String), textContent = Optional(String), closest = Function({ String }, { Optional(Element) }), getAttribute = Function({ String }, { Optional(String) }), append = Function({ Element }, {}), remove = Function({}, {}), replaceChildren = Function({ Rest(Element) }, {}), listen = NodeEvents,
+--:   id = String, className = String, classList = DOMTokenList, style = Style, hidden = Boolean, tabIndex = Number, parentElement = Optional(Element), children = NodeList, setAttribute = Function({ String, String }, {}), contains = Function({ Optional(Element) }, { Boolean }), querySelector = Function({ String }, { Optional(Element) }), querySelectorAll = Function({ String }, { NodeList }),
+--:   focus = Function({ FocusOptions }, {}), getBoundingClientRect = Function({}, { DOMRect }), setPointerCapture = Function({ Number }, {}), clientWidth = Number, offsetTop = Number, offsetHeight = Number, scrollTop = Number }
+--: extends(Element, EventTarget)
+--: HTMLDialogElement = { showModal = Function({}, {}), close = Function({}, {}) }
+--: Dialogs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLDialogElement) }) }
+--: Selection = { isCollapsed = Boolean }
+--: ResizeObserver = { observe = Function({ Element }, {}), disconnect = Function({}, {}) }
+--: ResizeObservers = { new = Function({ Function({}, {}) }, { ResizeObserver }) }
+--: CSSStyleSheet = { replaceSync = Function({ String }, {}) }
+--: CSSStyleSheets = { new = Function({}, { CSSStyleSheet }) }
+--: AdoptedStyleSheets = { push = Function({ CSSStyleSheet }, {}) }
 --: Elements = { of = Function({ Optional(EventTarget) }, { Optional(Element) }) }
---: Document = { title = String, body = Element, documentElement = Root, querySelector = Function({ String }, { Optional(Element) }), createElement = Function({ String }, { Element }), listen = NodeEvents }
+--: Document = { title = String, body = Element, documentElement = Element, activeElement = Optional(Element), adoptedStyleSheets = AdoptedStyleSheets, getElementById = Function({ String }, { Optional(Element) }), elementFromPoint = Function({ Number, Number }, { Optional(Element) }), execCommand = Function({ String }, {}), querySelector = Function({ String }, { Optional(Element) }), createElement = Function({ String }, { Element }), listen = NodeEvents }
 
 --: Location = { search = String, pathname = String }
 --: History = { pushState = Function({ Optional(String), String, String }, {}), replaceState = Function({ Optional(String), String, String }, {}) }
@@ -27,8 +57,62 @@
 
 --: Blob = { size = Number, type = String }
 --: BlobOptions = { type = Optional(String) }
---: Blobs = { new = Function({ List(String), Optional(BlobOptions) }, { Blob }) }
---: Urls = { createObjectURL = Function({ Blob }, { String }) }
+-- Of a text: { browser.TextEncoder.new().encode(text) }.
+--: Blobs = { new = Function({ List(ArrayBufferView), Optional(BlobOptions) }, { Blob }) }
+--: TextEncoder = { encode = Function({ String }, { TypedArray }) }
+--: TextEncoders = { new = Function({}, { TextEncoder }) }
+--: Urls = { createObjectURL = Function({ Blob }, { String }), revokeObjectURL = Function({ String }, {}) }
+-- What is decoded, for a canvas or a texture. close: its memory is free at once.
+--: ImageBitmap = { width = Number, height = Number, close = Function({}, {}) }
+--: BitmapOptions = { premultiplyAlpha = Optional(String), colorSpaceConversion = Optional(String), resizeWidth = Optional(Number), resizeHeight = Optional(Number) }
+
+--: function Promise(T) return { ["then"] = Function({ Function({ T }, {}), Optional(Function({ Error }, {})) }, {}) } end
+--: Error = { message = String }
+
+-- Bytes, and views of them, which copy nothing: each has these bytes from byteOffset on, which has to be a multiple of its elements' size. All offsets and indices count from 0. For numbers of Lua: Float32Array.from({ 1, 2 }).
+--: ArrayBuffer = { byteLength = Number, slice = Function({ Number, Optional(Number) }, { ArrayBuffer }) }
+--: ArrayBuffers = { new = Function({ Number }, { ArrayBuffer }) }
+-- What takes any of them, such as WebGL's bufferData, takes this.
+--: ArrayBufferView = { buffer = ArrayBuffer, byteOffset = Number, byteLength = Number }
+-- at: nil if there is none; less than 0 counts from the end. put: nothing happens if there is none. subarray(from, to) of the same bytes, without `to` itself.
+--: TypedArray = { buffer = ArrayBuffer, byteOffset = Number, byteLength = Number, length = Number, at = Function({ Number }, { Optional(Number) }), put = Function({ Number, Number }, {}), set = Function({ TypedArray, Optional(Number) }, {}), subarray = Function({ Number, Optional(Number) }, { TypedArray }) }
+--: extends(TypedArray, ArrayBufferView)
+-- new(buffer, byteOffset, length)
+--: TypedArrays = { new = Function({ ArrayBuffer, Optional(Number), Optional(Number) }, { TypedArray }), from = Function({ List(Number) }, { TypedArray }) }
+
+-- WebGL 2 (https://registry.khronos.org/webgl/specs/latest/2.0/), as far as models are drawn with it. The words in capitals are its numbers.
+-- bufferData(target, size, usage): of so many bytes, all 0. texImage2D(target, level, internalformat, format, type, source).
+--: WebGLBuffer = {}
+--: WebGLTexture = {}
+--: WebGLShader = {}
+--: WebGLProgram = {}
+--: WebGLUniformLocation = {}
+--: WebGL2RenderingContext = { ARRAY_BUFFER = Number, ELEMENT_ARRAY_BUFFER = Number, STATIC_DRAW = Number, BYTE = Number, UNSIGNED_BYTE = Number, SHORT = Number, UNSIGNED_SHORT = Number, UNSIGNED_INT = Number, FLOAT = Number,
+--:   TRIANGLES = Number, TRIANGLE_STRIP = Number, TRIANGLE_FAN = Number, DEPTH_TEST = Number, BLEND = Number, ONE = Number, ONE_MINUS_SRC_ALPHA = Number, LESS = Number, COLOR_BUFFER_BIT = Number, DEPTH_BUFFER_BIT = Number,
+--:   VERTEX_SHADER = Number, FRAGMENT_SHADER = Number, COMPILE_STATUS = Number, LINK_STATUS = Number, TEXTURE_2D = Number, TEXTURE0 = Number, RGBA = Number, SRGB8_ALPHA8 = Number,
+--:   TEXTURE_WRAP_S = Number, TEXTURE_WRAP_T = Number, TEXTURE_MIN_FILTER = Number, TEXTURE_MAG_FILTER = Number, REPEAT = Number, MIRRORED_REPEAT = Number, CLAMP_TO_EDGE = Number,
+--:   NEAREST = Number, LINEAR = Number, NEAREST_MIPMAP_NEAREST = Number, LINEAR_MIPMAP_NEAREST = Number, NEAREST_MIPMAP_LINEAR = Number, LINEAR_MIPMAP_LINEAR = Number, MAX_TEXTURE_SIZE = Number,
+--:   UNPACK_PREMULTIPLY_ALPHA_WEBGL = Number, UNPACK_COLORSPACE_CONVERSION_WEBGL = Number, NONE = Number,
+--:   createBuffer = Function({}, { Optional(WebGLBuffer) }), bindBuffer = Function({ Number, Optional(WebGLBuffer) }, {}), deleteBuffer = Function({ Optional(WebGLBuffer) }, {}),
+--:   bufferData = Function({ Number, Number, Number }, {}), bufferSubData = Function({ Number, Number, ArrayBufferView }, {}),
+--:   createShader = Function({ Number }, { Optional(WebGLShader) }), shaderSource = Function({ WebGLShader, String }, {}), compileShader = Function({ WebGLShader }, {}),
+--:   getShaderParameter = Function({ WebGLShader, Number }, { Boolean }), getShaderInfoLog = Function({ WebGLShader }, { Optional(String) }),
+--:   createProgram = Function({}, { Optional(WebGLProgram) }), attachShader = Function({ WebGLProgram, WebGLShader }, {}), bindAttribLocation = Function({ WebGLProgram, Number, String }, {}), linkProgram = Function({ WebGLProgram }, {}),
+--:   getProgramParameter = Function({ WebGLProgram, Number }, { Boolean }), getProgramInfoLog = Function({ WebGLProgram }, { Optional(String) }), useProgram = Function({ Optional(WebGLProgram) }, {}),
+--:   getUniformLocation = Function({ WebGLProgram, String }, { Optional(WebGLUniformLocation) }), uniformMatrix4fv = Function({ Optional(WebGLUniformLocation), Boolean, List(Number) }, {}),
+--:   uniform1f = Function({ Optional(WebGLUniformLocation), Number }, {}), uniform1i = Function({ Optional(WebGLUniformLocation), Number }, {}),
+--:   uniform3f = Function({ Optional(WebGLUniformLocation), Number, Number, Number }, {}), uniform4f = Function({ Optional(WebGLUniformLocation), Number, Number, Number, Number }, {}),
+--:   enableVertexAttribArray = Function({ Number }, {}), disableVertexAttribArray = Function({ Number }, {}), vertexAttribPointer = Function({ Number, Number, Number, Boolean, Number, Number }, {}),
+--:   vertexAttrib4f = Function({ Number, Number, Number, Number, Number }, {}), drawElements = Function({ Number, Number, Number, Number }, {}), drawArrays = Function({ Number, Number, Number }, {}),
+--:   viewport = Function({ Number, Number, Number, Number }, {}), clearColor = Function({ Number, Number, Number, Number }, {}), clear = Function({ Number }, {}), enable = Function({ Number }, {}), disable = Function({ Number }, {}),
+--:   blendFunc = Function({ Number, Number }, {}), depthFunc = Function({ Number }, {}), depthMask = Function({ Boolean }, {}),
+--:   createTexture = Function({}, { Optional(WebGLTexture) }), bindTexture = Function({ Number, Optional(WebGLTexture) }, {}), deleteTexture = Function({ Optional(WebGLTexture) }, {}), activeTexture = Function({ Number }, {}),
+--:   texImage2D = Function({ Number, Number, Number, Number, Number, ImageBitmap }, {}), texParameteri = Function({ Number, Number, Number }, {}), generateMipmap = Function({ Number }, {}),
+--:   pixelStorei = Function({ Number, Number }, {}), getParameter = Function({ Number }, { Number }), isContextLost = Function({}, { Boolean }) }
+--: WebGLOptions = { alpha = Optional(Boolean), antialias = Optional(Boolean), depth = Optional(Boolean), premultipliedAlpha = Optional(Boolean) }
+--: CanvasEvents = { webglcontextlost = Function({ Function({ Event }, {}), Optional(Listening) }, {}), webglcontextrestored = Function({ Function({ Event }, {}), Optional(Listening) }, {}) }
+-- getContext("webgl2", options): nil where there is none.
+--: HTMLCanvasElement = { width = Number, height = Number, getContext = Function({ String, Optional(WebGLOptions) }, { Optional(WebGL2RenderingContext) }), listen = CanvasEvents }
 
 -- Months count from 0.
 --: Date = { getTime = Function({}, { Number }), getFullYear = Function({}, { Number }), getMonth = Function({}, { Number }), getDate = Function({}, { Number }), getHours = Function({}, { Number }), getMinutes = Function({}, { Number }), getSeconds = Function({}, { Number }) }
@@ -43,9 +127,15 @@
 
 --: Timer = {}
 --: Console = { warn = Function({ String }, {}) }
---: WindowEvents = { pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Function({ Function({ Event }, {}), Optional(Listening) }, {}) }
---: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents,
---:   Element = Elements, Blob = Blobs, URL = Urls, Date = Dates, Intl = Intl,
+-- key: nil if all was removed.
+--: StorageEvent = { key = Optional(String) }
+--: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(Listening) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Listen(Event), resize = Listen(Event), copy = Listen(ClipboardEvent) }
+--: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
+--:   AbortController = AbortControllers, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, ResizeObserver = ResizeObservers,
+--:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,
+--:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
+--:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),
+--:   Element = Elements, Blob = Blobs, TextEncoder = TextEncoders, URL = Urls, Date = Dates, Intl = Intl,
 --:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
 --:   setTimeout = Function({ Function({}, {}), Number }, { Timer }), clearTimeout = Function({ Optional(Timer) }, {}) }
 

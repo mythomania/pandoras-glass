@@ -106,8 +106,8 @@ bin/everything change=~/Pictures           # the same, and the browser can chang
 
 - The app builds the page's program when sharing is turned on, if the sources have changed since; that takes about 10 s the first time, and then only what changed is compiled again. The result and what was compiled are in the cache directory. That's another process of the repository's LuaJIT (`lua/everything/page_start.lua`, started as in `lua/companions.lua`), which runs `check/page.lua`; it needs no shell and nothing from PATH. `page/build` runs the same for other pages.
 - `lua/everything/web_page.lua` serves the page and says what a device can reach.
-- `lua/everything/page_program.lua` is the page's program, started by `page/everything/start.js`: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
-- `page/everything/page_presentation.js` shows the windows. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.
+- `lua/in_page/program.lua` is the page's program, started by `page/everything/start.js`: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
+- `lua/in_page/presentation.lua` shows the windows, with `desk.lua` (their places), `bar.lua` (the bar at the top of each) and `palette.lua`. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.
 - Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`: `everything/reach`, `everything/opening_pictures`, `everything/text_files`, `everything/handed`, `unicode/encodings`, `unicode/encoding_guess`, `ui/field`, `window/transfer`. The views themselves are the same.
 - `page/drawn.js` has the `<canvas>` of a document that the program draws itself, such as a model, and tells it what the pointer, the wheel and two fingers do.
 - `page/sheets.js` turns looks into style sheets in the page, so the settings and the size of things apply there, too.
@@ -118,7 +118,7 @@ Not at `lua/window`: that interface passes drawings and raw input. A page made o
 
 The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua`, which takes a description (`ui.things`), a size, a shape, drag and drop, and callbacks. `ui.window` implements it on `lua/window`; the page implements it with elements.
 
-`thing_window.lua` is shared: what a window shows, what can be done with it, and which controls there are. How they are shown and reached is up to an `everything.presentation`: `desktop_presentation.lua` draws the handle, the name and the marking menu and handles raw input. `page_presentation.js` creates elements: a bar at the top of each window with the path, messages, the menu and Close, because a finger can't point at something without pressing it. Dragging the bar moves the window, and a double click on it maximizes it.
+`thing_window.lua` is shared: what a window shows, what can be done with it, and which controls there are. How they are shown and reached is up to an `everything.presentation`: `desktop_presentation.lua` draws the handle, the name and the marking menu and handles raw input. `lua/in_page/presentation.lua` creates elements: a bar at the top of each window with the path, messages, the menu and Close, because a finger can't point at something without pressing it. Dragging the bar moves the window, and a double click on it maximizes it.
 
 ### Windows in a page
 
@@ -131,7 +131,7 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 
 ### Appearance settings
 
-The page begins with the `appearance` of the computer's settings. What is changed in the page (`page/everything/look_here.js`) lies over it and never changes that file: a phone may need something else, and a device that can only read can have its own appearance. It's kept in the browser's `localStorage`: the dark or light theme and the settings of everything and of types for all shares, those of single things by share. That includes how folders are sorted, filtered and laid out. "Reset the appearance in this browser" in the command palette removes it all.
+The page begins with the `appearance` of the computer's settings. What is changed in the page (`lua/in_page/look_here.lua`) lies over it and never changes that file: a phone may need something else, and a device that can only read can have its own appearance. It's kept in the browser's `localStorage`: the dark or light theme and the settings of everything and of types for all shares, those of single things by share. That includes how folders are sorted, filtered and laid out. "Reset the appearance in this browser" in the command palette removes it all.
 
 ### HTML
 
@@ -222,6 +222,8 @@ keep_previous_versions = true
 ### Loading
 
 - The page's program has a hash in its address and is cached permanently. Files and image tiles have the time of their last change in the address and are cached permanently, too (`results.Lasting`).
+- Answers of `results.Content` are sent as bytes, without JSON. In the page they become a text. For large contents that aren't texts, such as a model's geometry, `Parts.buffers()` gives a `Side` that keeps the browser's `ArrayBuffer` instead (`page/web/asking.js`).
+- Only JSON is compressed, not bytes. `lua/deflate.lua` makes geometry 27 to 52 % of its size, at 7 to 14 MB/s: up to 0.5 s for a piece of 4 MiB, during which the computer's app would stand still. That is faster only below about 40 to 75 Mbit/s, so it would have to be done in parts, and only for slow connections.
 - Folder listings appear from the cache immediately and are then checked; if nothing changed, the answer is an empty 304.
 - Opening the page without a connection comes later, with a service worker. Until then nothing may prevent it: no addresses that work only once, and no data that only exists in the first HTML.
 

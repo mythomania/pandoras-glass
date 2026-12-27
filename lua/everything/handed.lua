@@ -6,9 +6,10 @@
 --       as it has to make them; nil: such things are only given to this program
 --   handed.instead(offered, given, address) -> Offered: gives other programs a different content than the thing's own. address(name, content) -> the address of a file with it, or nil
 --   handed.OWN: the type used within this program. handed.read(text) -> verb and the addresses, or nil. The addresses include the version hashes
-local handing = require("loose.handing")
 local json = require("web.json")
+local percent = require("web.percent")
 local selections = require("window.selections")
+local texts = require("unicode.texts")
 local thing = require("everything.thing")
 local values = require("web.values")
 local way = require("everything.way")
@@ -35,7 +36,7 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 	for i, one in ipairs(all) do
 		at[i] = one.seen
 		local path = path_of(one.at)
-		if path then addresses[#addresses + 1], paths[#paths + 1] = handing.address_of(path), shown(path) elseif files_of then loose[#loose + 1] = one end
+		if path then addresses[#addresses + 1], paths[#paths + 1] = percent.file(path), shown(path) elseif files_of then loose[#loose + 1] = one end
 	end
 	-- The addresses of all of them as files, of which some may have to be made first.
 	local function as_files(give)
@@ -45,20 +46,22 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 			if not made then return give(nil) end
 			local out = {} --: is(out, List(String))
 			for i, one in ipairs(addresses) do out[i] = one end
-			for _, path in ipairs(made) do out[#out + 1] = handing.address_of(path) end
+			for _, path in ipairs(made) do out[#out + 1] = percent.file(path) end
 			give(out)
 		end)
 	end
 	--: is_function(as_files, { Function({ Optional(List(String)) }, {}) }, {})
 	local own = json.write_any({ is = "object", fields = { verb = verb, at = { is = "list", items = at } } })
 	local first = all[1]
-	local picture, picture_path = first and #all == 1 and PICTURES[(first.name:match("%.([^.]+)$") or ""):lower()] or nil, first and path_of(first.at)
+	local picture, picture_path = first and #all == 1 and PICTURES[texts.fold(first.name:match("%.([^.]+)$") or "")] or nil, first and path_of(first.at)
 	local types = { M.OWN } --: is(types, List(String))
 	if #addresses > 0 or #loose > 0 then types = { M.OWN, "text/uri-list", "x-special/gnome-copied-files" } end
 	if picture and picture_path then types[#types + 1] = picture end
 	local text = #paths > 0 and selections.text(table.concat(paths, "\n")) or nil
 	for _, mime in ipairs(text and text.types or {}) do types[#types + 1] = mime end
-	return { types = types, keeps = { M.OWN, text and text.types[1] or nil }, write = function(mime, give)
+	local keeps, plain = { M.OWN }, text and text.types[1] --: is(keeps, List(String))
+	if plain then keeps[#keeps + 1] = plain end
+	return { types = types, keeps = keeps, write = function(mime, give)
 		if mime == M.OWN then give(own)
 		elseif mime == "text/uri-list" then as_files(function(files) give(files and table.concat(files, "\r\n") .. "\r\n") end)
 		elseif mime == "x-special/gnome-copied-files" then as_files(function(files) give(files and (verb == "take" and "cut" or "copy") .. "\n" .. table.concat(files, "\n")) end)
@@ -89,7 +92,7 @@ function M.read(text)
 	local at = {} --: is(at, List(String))
 	local verb = attempt(function()
 		local f = values.fields(json.read_any(text))
-		for i, one in ipairs(values.items(f.at)) do at[i] = values.text(one) end
+		for _, one in ipairs(values.items(f.at)) do at[#at + 1] = values.text(one) end
 		return values.text(f.verb)
 	end)
 	if not verb then return nil, at end
