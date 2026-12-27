@@ -218,6 +218,7 @@ The user went through docs/questions.md. Their words, by entry:
 - Ideas, nothing ordered: "hmm i guess maybe also being able to save and load window arrangements and have multiple open at a time and/or groups and arbitrary metadata for filtering etc"; "also thinking about adapters for the user's data like pad/lumens goals"; "standard things too like todo, calendar, alarm, stopwatch etc idk like a home assistant".
 - And as examples of such adapters: "e.g. categorizing bookmarks and/or browser history and viewing them in something that isn't big list. YouTube and Spotify history idk how impossible to fetch, possibly doable if we open the folders although iirc Spotify has an api and for YouTube we can handle pc using similar approach as web scrobbler".
 - More ideas, nothing ordered: "should we/could we support excalidraw/tldraw etc and in general our own infinite and/or finite canvas"; "maybe kanban too idk".
+- On a canvas format of the app's own: "sounds difficult to design so optional for now". On collaboration on canvases: "up to u, collaborative entire desktop would be funny" (taken: not now).
 
 ## Status, December 27, 2026
 
