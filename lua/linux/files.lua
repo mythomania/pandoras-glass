@@ -262,6 +262,69 @@ return function(c, memory)
 		return out
 	end
 
+	-- What a directory holds, with the size of each file, read as it's asked for and not sorted: for going through very many (files.on_disk's list_sized).
+	-- One call of the kernel gives all names that fit into NAMES bytes, with what kind each is, so only a file is asked about by itself, and by its name in the open
+	-- directory, not by a path from the root. The memory for the names is used again by the next directory that is opened after this one is closed.
+	local NAMES = 65536
+	local spare, sized_st = {}, c.new.statx(1) --: is(spare, List(memories.Bytes))
+	function M.list_sized(p)
+		--: is(p, String)
+		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC + c.O_NOFOLLOW)
+		if not fd then return nil, message("cannot list", p, reason) end
+		local st = sized_st
+		local ok, why = c.statx(fd, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, st)
+		if not ok then
+			c.close(fd)
+			return nil, message("cannot read file information of", p, why)
+		end
+		local room = table.remove(spare) or memory.Bytes(NAMES)
+		-- at, filled: where the next record begins in `room`, and how much of it the kernel wrote. is_over: nothing more is read.
+		local at, filled, is_over = 0, 0, false
+		local function close()
+			if is_over then return end
+			is_over = true
+			c.close(fd)
+			spare[#spare + 1] = room
+		end
+		local function next()
+			while not is_over do
+				if at >= filled then
+					-- 0: the end. nil: it can't be read, or no longer.
+					local count = c.posix_getdents(fd, room, 0)
+					if not count or count <= 0 then return nil, false, 0 end
+					at, filled = 0, count
+				end
+				-- A record, as the kernel writes it (struct linux_dirent64, man2/getdents.2:179-185; musl's struct dirent, arch/generic/bits/dirent.h): the inode's number and
+				-- an offset, 8 bytes each; d_reclen, how long the record is, 2 bytes; d_type, 1 byte; then the name, which ends with a zero. What follows that zero
+				-- up to d_reclen isn't written (linux 7.3.5, fs/readdir.c:352-376), so the name's end is looked for from its beginning.
+				local from = at
+				local length = room:get(from + 16) + 256 * room:get(from + 17)
+				if length < 20 or from + length > filled then return nil, false, 0 end
+				at = from + length
+				local kind, to = room:get(from + 18), from + 19
+				while to < at and room:get(to) ~= 0 do to = to + 1 end
+				local count = to - from - 19
+				-- "." and "..".
+				if count == 1 and room:get(from + 19) == 46 or count == 2 and room:get(from + 19) == 46 and room:get(from + 20) == 46 then continue end
+				if kind == c.DT_DIR then return room:text(from + 19, count), true, 0 end
+				-- A file system that doesn't say what kind something is (DT_UNKNOWN, man2/getdents.2:132-152) is asked as for a file. A link is asked about itself.
+				if kind ~= c.DT_REG and kind ~= c.DT_UNKNOWN then return room:text(from + 19, count), false, 0 end
+				local name = room:text(from + 19, count)
+				-- It fails for one that was removed in the meantime, which is then left out.
+				if c.statx(fd, name, c.AT_EMPTY_PATH + c.AT_SYMLINK_NOFOLLOW, c.STATX_BASIC_STATS, st) then
+					local mode = st:get_stx_mode(0)
+					local is = mode - mode % 4096
+					if is == c.S_IFDIR then return name, true, 0 end
+					return name, false, is == c.S_IFREG and st:get_stx_size(0) or 0
+				end
+			end
+			return nil, false, 0
+		end
+		--: is_function(next, {}, { Optional(String), Boolean, Number })
+		return { device = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), next = next, close = close }
+	end
+	--: is_function(M.list_sized, { String }, { Optional(on_disk.Sized), Optional(String) })
+
 	function M.realpath(p)
 		--: is(p, String)
 		local real, reason = c.realpath(named(p), memory.Bytes(c.PATH_MAX))
@@ -650,7 +713,7 @@ return function(c, memory)
 	--: extends(File, on_disk.File)
 	-- These, as files.on_disk has them.
 	function M.on_disk()
-		return { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, hold = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
+		return { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, list_sized = M.list_sized, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, hold = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
 	end
 	--: is_function(M.on_disk, {}, { on_disk.Files })
 

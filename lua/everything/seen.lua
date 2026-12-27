@@ -380,8 +380,8 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 			title = { of = "cell", align = wides and "start" or "center", size = 0.875, least_w = wides and 1 or nil },
 			note = { of = "cell", align = "center", size = 0.75, color = palest },
 			nothing = { color = palest, across = 1, down = 1 },
-			-- A row's control keeps its room while it isn't seen, so that nothing moves when the pointer comes.
-			control = { of = "button", size = 0.75, across = 0.375, down = 0.0625, round = INNER * round, solid = 0, when = { { within = "row", hovered = true, solid = 1 }, { within = "row", chosen = true, solid = 1 }, { state = "on", solid = 1 }, { hovered = true, fill = over }, { active = true, ring = accented } } },
+			-- A row's control keeps its room while it isn't seen, so that nothing moves when the pointer comes. It's seen while the keys are on it, wherever it's hidden otherwise.
+			control = { of = "button", size = 0.75, across = 0.375, down = 0.0625, round = INNER * round, solid = 0, when = { { within = "row", hovered = true, solid = 1 }, { within = "row", chosen = true, solid = 1 }, { state = "on", solid = 1 }, { hovered = true, fill = over }, { active = true, ring = accented, solid = 1 } } },
 			extras = { of = "cell", least_h = 1.375 },
 			extras_group = { of = "group", lay = { kind = "places", gap = 0.375, columns = { { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { "control", "progress" } } } },
 			progress = { of = "range" },
@@ -399,7 +399,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 			-- A row's control over its picture. Its plate is this opaque whatever the look says of surfaces, as any picture can be under the sign. It hides most of
 			-- the picture, so it's seen while the pointer is over the row, and for what is on but doesn't go (a paused file); what goes has the mark instead.
 			local plate = color("plate", thin(paper, 0.8))
-			rules.icon_over = { of = "button", size = 0.75, across = 0.375, down = 0.0625, round = INNER * round, fill = plate, solid = 0, when = { { state = "on", solid = 1 }, { state = "going", solid = 0 }, { within = "row", hovered = true, solid = 1 }, { hovered = true, fill = color("plate-over", thin(mixed(ink, paper, OVER), 0.9)) }, { active = true, ring = accented } } }
+			rules.icon_over = { of = "button", size = 0.75, across = 0.375, down = 0.0625, round = INNER * round, fill = plate, solid = 0, when = { { state = "on", solid = 1 }, { state = "going", solid = 0 }, { within = "row", hovered = true, solid = 1 }, { hovered = true, fill = color("plate-over", thin(mixed(ink, paper, OVER), 0.9)) }, { active = true, ring = accented, solid = 1 } } }
 			-- The mark of what goes: three bars of 2 pixels on a plate of their own, 10 pixels wide and high, at the lower corner of the picture where a line ends. It
 			-- gives way to the control.
 			rules.icon_going = { of = "group", least_h = ICON, lay = { kind = "places", to_end = true, columns = { { kind = "share", of = 1 }, { kind = "fit" } }, lines = { { ".", "icon_going_sign" } } }, when = { { within = "row", hovered = true, solid = 0 } } }

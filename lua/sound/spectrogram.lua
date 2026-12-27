@@ -1,7 +1,8 @@
 -- The spectrogram of a sound: the levels of its frequencies over time, as bytes, and their picture. everything.sound_spectrograms makes tiles of a file with it.
 --
 -- A Strip is what was measured of some columns of time: for each the level of each of BINS frequencies (the i-th is i * rate / SIZE Hz, from 0), as a byte from
--- 0 (FLOOR decibels or less, also silence) to 255 (0 dB, a sine as loud as possible), and whether a sample in it reached full scale. Rows and colors are only chosen
+-- 0 (FLOOR decibels or less, also silence) to 255 (0 dB, a sine as loud as possible), and whether a sample in it reached full scale. is_whole: all samples of
+-- its time were taken, so no such sample is missing; whoever takes them says so. Rows and colors are only chosen
 -- when its picture is made, so another scale or other colors need nothing measured again.
 --
 --   spectrogram.strip(memory, columns) -> Strip, all silent
@@ -10,17 +11,20 @@
 --       first: which sample of the strip's time the first one is, per: how many samples a column has: a column with a sample of any channel at CLIPPED or more is marked
 --     Reader.measure(at, strip, column): the spectrum of the SIZE samples from the `at`-th that were taken (0 is the first; what is outside is silence), a Hann window
 --       (sound.spectrum): each level of the column becomes the larger one of this and what it was
---   spectrogram.rows(scale, rate, all, from, count) -> Rows: which frequencies `count` rows from the `from`-th (0 is the top one) of a picture with `all` rows show, up to
+--   spectrogram.rows(scale, rate, all, from, count) -> Rows (the scales are sound.scales'): which frequencies `count` rows from the `from`-th (0 is the top one) of a picture with `all` rows show, up to
 --     rate / 2 at the top. scale: "linear" from 0 Hz, "log" from LOWEST Hz, "mel" from 0 Hz (O'Shaughnessy's formula, 2595 * log10(1 + f / 700))
 --   spectrogram.colors(name) -> 256 colors (0xAARRGGBB) from the quietest to the loudest: "magma", "viridis" (matplotlib's maps, even to the eye) or "gray"
 --   spectrogram.paint(strip, rows, colors, px, from, to, ticks): writes the rows `from` to `to` (0-based, of `rows`) of a picture as wide as the strip has columns.
---     A row with several frequencies shows the loudest, one between two what lies between. ticks: so many rows from the first are TICK where a column is marked
+--     A row with several frequencies shows the loudest, one between two what lies between. ticks: so many rows from the first are TICK where a column is marked,
+--     or where `also` (a byte for each column, or nil) isn't 0, and in the column on each side of such a one: a picture is shown at down to half its size, where
+--     one column alone would be half a pixel
 local memories = require("bind.memory")
+local scales = require("sound.scales")
 local spectrum = require("sound.spectrum")
 
 local M = {}
 
-local abs, floor, log, max, min = math.abs, math.floor, math.log, math.max, math.min
+local abs, floor, max, min = math.abs, math.floor, math.max, math.min
 
 -- How many samples a spectrum is made of, and how many frequencies it has: 46 ms at 44.1 kHz, 21.5 Hz apart.
 M.SIZE, M.BINS = 2048, 1024
@@ -28,8 +32,7 @@ M.SIZE, M.BINS = 2048, 1024
 M.FLOOR = -120
 -- A sample this large counts as clipped: full scale of 16 bits is 32767 / 32768.
 M.CLIPPED = 0.999
--- Where the log scale begins (Hz): two frequencies of the spectrum.
-M.LOWEST = 40
+M.LOWEST = scales.LOWEST
 M.TICK = 0xFFFF2A2A
 M.SCALES, M.MAPS = { "log", "mel", "linear" }, { "magma", "viridis", "gray" }
 
@@ -39,6 +42,7 @@ local SIZE, BINS, FLOOR, CLIPPED = M.SIZE, M.BINS, M.FLOOR, M.CLIPPED
 --:   columns = Number,
 --:   levels = memories.Bytes,
 --:   clipped = memories.Bytes,
+--:   is_whole = Boolean,
 --: }
 --: Reader = {
 --:   take = Function({ memories.Floats, Number, Number, Number, Number, Strip }, {}),
@@ -53,7 +57,7 @@ local SIZE, BINS, FLOOR, CLIPPED = M.SIZE, M.BINS, M.FLOOR, M.CLIPPED
 
 function M.strip(memory, columns)
 	--: is(memory, memories.Memory); is(columns, Number)
-	local strip = { columns = columns, levels = memory.Bytes(columns * BINS), clipped = memory.Bytes(columns) } --: is(strip, Strip)
+	local strip = { columns = columns, levels = memory.Bytes(columns * BINS), clipped = memory.Bytes(columns), is_whole = false } --: is(strip, Strip)
 	return strip
 end
 --: is_function(M.strip, { memories.Memory, Number }, { Strip })
@@ -103,24 +107,11 @@ function M.reader()
 end
 --: is_function(M.reader, {}, { Reader })
 
-local function mel(hz) return 2595 * log(1 + hz / 700) / log(10) end
---: is_function(mel, { Number }, { Number })
-
 function M.rows(scale, rate, all, from, count)
 	--: is(scale, String); is(rate, Number); is(all, Number); is(from, Number); is(count, Number)
-	local top, lowest = rate / 2, min(M.LOWEST, rate / 8)
-	local top_mel = mel(top)
-	-- The frequency at this height: 0 at the bottom of the picture, 1 at its top.
-	local function hz_at(height)
-		--: is(height, Number)
-		if scale == "linear" then return height * top end
-		if scale == "mel" then return 700 * (10 ^ (height * top_mel / 2595) - 1) end
-		return lowest * (top / lowest) ^ height
-	end
-	--: is_function(hz_at, { Number }, { Number })
 	local rows, per_bin = {}, rate / SIZE --: is(rows, List(Row))
 	for i = 0, count - 1 do
-		local low, high = hz_at(1 - (from + i + 1) / all) / per_bin, hz_at(1 - (from + i) / all) / per_bin
+		local low, high = scales.frequency(scale, rate, 1 - (from + i + 1) / all) / per_bin, scales.frequency(scale, rate, 1 - (from + i) / all) / per_bin
 		local row = nil --: is(row, Optional(Row))
 		if high - low >= 1 then
 			local first = max(0, min(BINS - 1, floor(low + 0.5)))
@@ -168,9 +159,15 @@ function M.colors(name)
 end
 --: is_function(M.colors, { String }, { List(Number) })
 
-function M.paint(strip, rows, colors, px, from, to, ticks)
+function M.paint(strip, rows, colors, px, from, to, ticks, also)
 	--: is(strip, Strip); is(rows, List(Row)); is(colors, List(Number)); is(px, memories.UInt32s); is(from, Number); is(to, Number); is(ticks, Number)
+	--: is(also, Optional(memories.Bytes))
 	local levels, clipped, columns, tick = strip.levels, strip.clipped, strip.columns, M.TICK
+	local function is_marked(c)
+		--: is(c, Number)
+		return c >= 0 and c < columns and (clipped:get(c) ~= 0 or also ~= nil and also:get(c) ~= 0)
+	end
+	--: is_function(is_marked, { Number }, { Boolean })
 	for r = from, to do
 		local row = rows[r + 1]
 		if not row then return end
@@ -184,10 +181,10 @@ function M.paint(strip, rows, colors, px, from, to, ticks)
 				end
 			else level = floor(levels:get(at + first) * (1 - share) + levels:get(at + last) * share + 0.5) end
 			-- A dark row below a tick, so that it stands out on loud high frequencies.
-			px:set(base + c, r < ticks and clipped:get(c) ~= 0 and (r < ticks - 1 and tick or 0xFF000000) or colors[level + 1] or 0)
+			px:set(base + c, r < ticks and (is_marked(c) or is_marked(c - 1) or is_marked(c + 1)) and (r < ticks - 1 and tick or 0xFF000000) or colors[level + 1] or 0)
 		end
 	end
 end
---: is_function(M.paint, { Strip, List(Row), List(Number), memories.UInt32s, Number, Number, Number }, {})
+--: is_function(M.paint, { Strip, List(Row), List(Number), memories.UInt32s, Number, Number, Number, Optional(memories.Bytes) }, {})
 
 return M

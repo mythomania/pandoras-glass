@@ -92,6 +92,13 @@ function M.new(o)
 		if not last or o.now_ms() - last >= FRAME then
 			if not goes_on and not o.sounds() then
 				made_ms = nil
+				-- Before anything has sounded, as in a window that opens paused: the empty display, and not nothing, which in a window would be an empty frame.
+				local display = o.display()
+				local count = display.kind == "spectrum" and 2 * display.bars or display.kind == "oscilloscope" and POINTS or 0
+				if #moving ~= count then
+					moving = {}
+					for i = 1, count do moving[i] = 0 end
+				end
 				return moving
 			end
 			make()

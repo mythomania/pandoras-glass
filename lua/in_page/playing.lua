@@ -1,26 +1,56 @@
 -- Plays films and sound in a page, with the browser's own player and its controls. On the desktop it's everything.ways.film.
 --
---   playing.new(browser, put_there) -> a Way with the id "film". put_there(put): a document that is a <div> of the page, and put(node) when it's there
+--   playing.new(browser, put_there, from) -> a Way with the id "film". put_there(put): a document that is a <div> of the page, and put(node) when it's there
+--     from: spectrograms(told): told(the computer's sound.spectrograms); file_of(part): the File that a Thing is; bytes: as in in_page.asking
+--
+-- A file with sound alone has its spectrogram below the player, once the computer has made it: a <figure> with the picture as an <img>, the frequencies and the
+-- times as lists of labels over it, and a line at the position. A click in it goes to that time. docs/media.md, "The spectrogram", says what a window has more.
+local asking = require("in_page.asking")
 local browsers = require("web.browser")
 local changes = require("things.changes")
 local contents = require("in_page.contents")
+local files = require("files.file")
 local invoking = require("actions.invoking")
 local json = require("web.json")
+local results = require("results")
+local scales = require("sound.scales")
 local shown = require("ui.shown")
+local spectrograms = require("sound.spectrograms")
+local thing = require("everything.thing")
 local values = require("web.values")
 local way = require("everything.way")
 
 local M = {}
 
 --: local Json = json.Json
+-- A label of the spectrogram. at: where it is, as CSS.
+--: Label = { text = String, at = String }
 
 -- Until its own size is known, and of sound (CSS pixels).
 local WIDE, HIGH, SOUND_WIDE, SOUND_HIGH = 640, 360, 420, 90
 -- MediaError's.
 local NETWORK = 2
+-- The spectrogram: its size below the player, how far two labels are apart at least along the frequencies and along the time, and how long the computer is
+-- asked again when it can't answer now (CSS pixels, ms).
+local PICTURE_WIDE, PICTURE_HIGH, APART_HZ, APART_TIME, AGAIN_MS = 640, 256, 28, 72, 1000
+local LABEL = "position:absolute;font:11px/1 system-ui,sans-serif;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000;white-space:nowrap;pointer-events:none;"
 
-function M.new(browser, put_there)
-	--: is(browser, browsers.Window); is(put_there, Function({ Function({ browsers.Element }, {}) }, { shown.Shown }))
+--: From = {
+--:   spectrograms = Function({ Function({ spectrograms.Spectrograms }, {}) }, {}),
+--:   file_of = Function({ thing.Thing }, { files.File }),
+--:   bytes = asking.Bytes,
+--: }
+
+-- A share from 0 to 1 as CSS, to a hundredth of a percent.
+local function percent(share)
+	--: is(share, Number)
+	local all = math.floor(share * 10000 + 0.5)
+	return ("%d.%02d%%"):format(math.floor(all / 100), all % 100)
+end
+--: is_function(percent, { Number }, { String })
+
+function M.new(browser, put_there, from)
+	--: is(browser, browsers.Window); is(put_there, Function({ Function({ browsers.Element }, {}) }, { shown.Shown })); is(from, From)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		local type_ = contents.media_type(around.thing.name)
@@ -58,11 +88,113 @@ function M.new(browser, put_there)
 		end
 		--: is_function(action, { String, Function({}, {}) }, { invoking.Action })
 		local actions = { action("play_pause", toggle), action("mute", function() video.muted = not video.muted end) } --: is(actions, List(invoking.Action))
-		local document = put_there(function(place) place.replaceChildren(node) end)
 		local is_sound = type_:find("^audio/") ~= nil
+		-- place: where the player is. figure: the spectrogram, once it's there. address: of its picture, which is this view's to revoke.
+		local place, figure, address, is_closed = nil, nil, nil, false
+		--: is(place, Optional(browsers.Element)); is(figure, Optional(browsers.Element)); is(address, Optional(String))
+		local document = put_there(function(there)
+			place = there
+			there.replaceChildren(node)
+			if figure then there.append(figure) end
+		end)
+		local function labeled(name, texts)
+			--: is(name, String); is(texts, List(Label))
+			local list = browser.document.createElement("ol")
+			list.setAttribute("aria-label", name)
+			list.style.cssText = "list-style:none;margin:0;padding:0;"
+			for _, one in ipairs(texts) do
+				local item = browser.document.createElement("li")
+				item.textContent = one.text
+				item.style.cssText = LABEL .. one.at
+				list.append(item)
+			end
+			return list
+		end
+		--: is_function(labeled, { String, List(Label) }, { browsers.Element })
+		local function show(look, picture)
+			--: is(look, spectrograms.Look); is(picture, String)
+			local new, image, line = browser.document.createElement("figure"), browser.document.createElement("img"), browser.document.createElement("div")
+			local name = ("Spectrogram of %s: frequencies up to %s over %s"):format(around.thing.name, scales.hertz(look.rate / 2), scales.clock(look.seconds, false))
+			new.style.cssText = ("position:relative;inline-size:min(100%%,%dpx);block-size:%dpx;margin-block-start:8px;overflow:hidden;cursor:pointer;"):format(PICTURE_WIDE, PICTURE_HIGH)
+			image.setAttribute("alt", name)
+			image.setAttribute("src", picture)
+			image.style.cssText = "display:block;inline-size:100%;block-size:100%;"
+			line.style.cssText = "position:absolute;inset-block:0;inline-size:1px;background:#fff;box-shadow:0 0 0 1px rgb(0 0 0 / 60%);pointer-events:none;left:0;"
+			line.setAttribute("aria-hidden", "true")
+			local function place_at(hz)
+				--: is(hz, Number)
+				return (1 - scales.height(look.scale, look.rate, hz)) * PICTURE_HIGH
+			end
+			--: is_function(place_at, { Number }, { Number })
+			local low, high = scales.frequency(look.scale, look.rate, 0), look.rate / 2
+			local hertz, times = {}, {} --: is(hertz, List(Label)); is(times, List(Label))
+			local values = look.scale == "linear" and scales.even(scales.FREQUENCIES, low, high, APART_HZ * high / PICTURE_HIGH) or scales.rounds(low, high, place_at, APART_HZ)
+			table.sort(values)
+			for i = #values, 1, -1 do
+				local y = place_at(values[i] or 0)
+				-- The highest ones leave the top to the times.
+				if y >= 30 and y <= PICTURE_HIGH - 6 then hertz[#hertz + 1] = { text = scales.hertz(values[i] or 0), at = ("left:4px;top:%dpx;transform:translateY(-50%%);"):format(math.floor(y + 0.5)) } end
+			end
+			local a_pixel = look.seconds / PICTURE_WIDE
+			for _, time in ipairs(scales.even(scales.TIMES, 0, look.seconds, APART_TIME * a_pixel)) do
+				if time / look.seconds < 0.93 then times[#times + 1] = { text = scales.clock(time, APART_TIME * a_pixel <= 0.5), at = ("left:calc(%s + 3px);top:10px;"):format(percent(time / look.seconds)) } end
+			end
+			new.append(image)
+			new.append(labeled("Frequencies", hertz))
+			new.append(labeled("Times", times))
+			new.append(line)
+			local function follow()
+				line.style.setProperty("left", percent(math.max(0, math.min(1, video.currentTime / look.seconds))))
+			end
+			video.listen.timeupdate(follow)
+			follow()
+			new.listen.click(function(e)
+				local box = new.getBoundingClientRect()
+				if box.width <= 0 then return end
+				video.currentTime = math.max(0, math.min(1, (e.clientX - box.left) / box.width)) * look.seconds
+				follow()
+			end)
+			figure = new
+			noted:wrote("size")
+			if place then place.append(new) end
+		end
+		--: is_function(show, { spectrograms.Look, String }, {})
+		-- Asks the computer until it answers, as it may be measuring: told(value), or nothing if there is none.
+		local function patiently(call, told)
+			--: is(call, Function({ results.Told(T) }, { results.Running })); is(told, Function({ T }, {}))
+			local function go()
+				if is_closed then return end
+				call(function(result)
+					if is_closed then return end
+					if result.is == "done" then return told(result.value) end
+					if result.is == "not now" then
+						browser.setTimeout(go, result.again_in_ms or AGAIN_MS)
+					else
+						-- A file without sound, or one the computer can't read: no spectrogram.
+					end
+				end)
+			end
+			go()
+		end
+		--: is_function(patiently, { Function({ results.Told(T) }, { results.Running }), Function({ T }, {}) }, {})
+		if is_sound then
+			from.spectrograms(function(there)
+				local file = from.file_of(around.part)
+				patiently(function(hear) return there.look(file, hear) end, function(look)
+					--: is(look, spectrograms.Look)
+					patiently(function(hear) return there.read(file, hear) end, function(content)
+						--: is(content, String)
+						local made = browser.URL.createObjectURL(browser.Blob.new({ from.bytes.bytes_of(content) }, { type = "image/jpeg" }))
+						address = made
+						show(look, made)
+					end)
+				end)
+			end)
+		end
 		local function size()
 			noted:read("size")
 			if video.videoWidth > 0 and video.videoHeight > 0 then return video.videoWidth, video.videoHeight end
+			if figure then return PICTURE_WIDE, SOUND_HIGH + PICTURE_HIGH + 8 end
 			if is_sound or video.readyState > 0 then return SOUND_WIDE, SOUND_HIGH end
 			return WIDE, HIGH
 		end
@@ -88,6 +220,9 @@ function M.new(browser, put_there)
 			local now = video.ended and 0 or video.currentTime --: is(now, Number)
 			return { is = "object", fields = { at = now } }
 		end, looked = way.nothing, close = function(done)
+			is_closed = true
+			local made = address
+			if made then browser.URL.revokeObjectURL(made) end
 			video.pause()
 			-- Ends the connection.
 			node.removeAttribute("src")
@@ -99,6 +234,6 @@ function M.new(browser, put_there)
 	local own = { id = "film", shows = "files.file.File", open = open, small = nil } --: is(own, way.Way)
 	return own
 end
---: is_function(M.new, { browsers.Window, Function({ Function({ browsers.Element }, {}) }, { shown.Shown }) }, { way.Way })
+--: is_function(M.new, { browsers.Window, Function({ Function({ browsers.Element }, {}) }, { shown.Shown }), From }, { way.Way })
 
 return M

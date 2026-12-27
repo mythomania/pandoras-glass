@@ -272,6 +272,18 @@ The user went through docs/questions.md. Their words, by entry:
   attempt". To showing fewer things: "also probably yes although probably more likely to be 'what does the user care abuot'". To
   asking from the thing itself (select it, see only its path): "possibly".
 - Windows and weak machines: "also re: our multi window jank - how badly do u think itd work on windows or less powerful machines"
+- A patchbay: "patchbay is where u put ur spagetti for it to be spagetti all in one place i guess 💀 just looked up the irl one"
+- Many windows on Windows: "but isnt multi window well established (e.g. windowkill)". Drawing on the CPU by default: "for now*".
+- Priorities: on the 23–33% of a core with any window open: "imo going wide more important but yes we'd have to look at that
+  eventually". On about 100 MB per process: "oof. but yeah backlog too maybe. the goal here is to be a thing people would actually
+  use first"
+- While a folder was measured for the squares: "while squares was loading the x and 'squares' text wasnt clickable, not sure if
+  still the case"
+- Hiding everything: "ooh can keybind to hide/unhide all"; all the app's windows: "yeah the windows at once"; as a global key: "yeah"
+- On Squares against ncdu: "is ncdu still faster than squares"
+- A compositor that stacks a window's popups above other windows (sway), and replacing popups by another kind of surface: "can be
+  popups on compositors that arent wrong right"
+- Agents deleting their own scratch files, under "anything we for sure no longer need, you're free to delete": "yes can confirm"
 
 ## Status, December 27, 2026
 

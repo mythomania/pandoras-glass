@@ -219,7 +219,7 @@ local M = {}
 --:   kind = Function({ String }, { Optional(String) }),
 --:   copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }),
 --:   folder = Function({ String }, { folders.Folder }),
---:   find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look, Function({}, {}) }),
+--:   find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }),
 --:   journal = journals.Journal,
 --:   unix_time = Function({}, { Number }),
 --:   now_ms = Function({}, { Number }),
@@ -1080,7 +1080,7 @@ function M.new(o)
 		return out
 	end
 	--: is_function(roots, {}, { List(looking.Root) })
-	local look, warm_look = o.find(roots)
+	local look = o.find(roots)
 	local function short(path)
 		--: is(path, String)
 		return path:sub(1, #o.home + 1) == o.home .. "/" and "~" .. path:sub(#o.home + 1) or path
@@ -1555,8 +1555,7 @@ function M.new(o)
 		if before then before.close() end
 		local mine = nil --: is(mine, Optional(finders.Finder))
 		local wants_folder = wants == "folder"
-		-- The names in the folders are listed while the person still types.
-		warm_look()
+
 		local function open_found(at, name)
 			-- "Go to location": the window goes to the folder. A file opens a window of its own.
 			local path = disk.path_of(at)

@@ -34,6 +34,8 @@ local M = {}
 --:   smaller_count = Number,
 --:   smaller_bytes = Number,
 --: }
+-- unnamed_count, unnamed_bytes: files directly in it that count as kept until small ones are next given up there, but have no Node: each had less than the share of all
+-- bytes when it came, and that only grows, so they are certain to be given up then. A pass meets mostly these, and a Node for each was most of what it cost.
 --: Node = {
 --:   name = String,
 --:   depth = Number,
@@ -45,6 +47,8 @@ local M = {}
 --:   smaller_count = Number,
 --:   smaller_bytes = Number,
 --:   kept = List(Node),
+--:   unnamed_count = Number,
+--:   unnamed_bytes = Number,
 --: }
 --: Tally = {
 --:   enter = Function({ String }, {}),
@@ -87,12 +91,12 @@ local NO_NODES = {} --: is(NO_NODES, List(Node))
 
 function M.tally(share, most_depth)
 	--: is(share, Number); is(most_depth, Number)
-	local root = { name = "", depth = 0, is_folder = true, is_open = true, bytes = 0, files = 0, unknown = 0, smaller_count = 0, smaller_bytes = 0, kept = {} } --: is(root, Node)
+	local root = { name = "", depth = 0, is_folder = true, is_open = true, bytes = 0, files = 0, unknown = 0, smaller_count = 0, smaller_bytes = 0, kept = {}, unnamed_count = 0, unnamed_bytes = 0 } --: is(root, Node)
 	-- open: the folders that the pass is in, the measured one first. count: how many nodes are kept; after: how many were, when small ones were last given up everywhere.
 	local open, count, after = { root }, 1, 0 --: is(open, List(Node))
 	local function count_of(node)
 		--: is(node, Node)
-		local n = 1
+		local n = 1 + node.unnamed_count
 		for _, one in ipairs(node.kept) do n = n + count_of(one) end
 		return n
 	end
@@ -101,6 +105,8 @@ function M.tally(share, most_depth)
 	local function give_up(node, least)
 		--: is(node, Node); is(least, Number)
 		if node.depth == 0 then return end
+		node.smaller_count, node.smaller_bytes, count = node.smaller_count + node.unnamed_count, node.smaller_bytes + node.unnamed_bytes, count - node.unnamed_count
+		node.unnamed_count, node.unnamed_bytes = 0, 0
 		local kept = {} --: is(kept, List(Node))
 		for _, one in ipairs(node.kept) do
 			if one.is_open or one.bytes >= least and one.depth <= most_depth then
@@ -115,24 +121,30 @@ function M.tally(share, most_depth)
 	local function give_up_all(node, least)
 		--: is(node, Node); is(least, Number)
 		give_up(node, least)
-		for _, one in ipairs(node.kept) do if #one.kept > 0 then give_up_all(one, least) end end
+		for _, one in ipairs(node.kept) do if #one.kept > 0 or one.unnamed_count > 0 then give_up_all(one, least) end end
 	end
 	--: is_function(give_up_all, { Node, Number }, {})
-	local function put(node)
-		--: is(node, Node)
-		local into = open[#open] or root
-		into.kept[#into.kept + 1] = node
+	-- One more is kept in `into`, as a Node or unnamed.
+	local function count_one(into)
+		--: is(into, Node)
 		count = count + 1
 		-- A folder with very many files: those that are small beside the folder alone are small beside everything.
-		if #into.kept > 2 / share then give_up(into, share * math.max(root.bytes, into.bytes)) end
+		if #into.kept + into.unnamed_count > 2 / share then give_up(into, share * math.max(root.bytes, into.bytes)) end
 		if count > math.max(LEAST_KEPT, 2 * after) then
 			give_up_all(root, share * root.bytes)
 			after = count
 		end
 	end
+	--: is_function(count_one, { Node }, {})
+	local function put(node)
+		--: is(node, Node)
+		local into = open[#open] or root
+		into.kept[#into.kept + 1] = node
+		count_one(into)
+	end
 	--: is_function(put, { Node }, {})
 	local own = { enter = function(name)
-		local node = { name = name, depth = #open, is_folder = true, is_open = true, bytes = 0, files = 0, unknown = 0, smaller_count = 0, smaller_bytes = 0, kept = {} } --: is(node, Node)
+		local node = { name = name, depth = #open, is_folder = true, is_open = true, bytes = 0, files = 0, unknown = 0, smaller_count = 0, smaller_bytes = 0, kept = {}, unnamed_count = 0, unnamed_bytes = 0 } --: is(node, Node)
 		put(node)
 		open[#open + 1] = node
 	end, add = function(name, bytes)
@@ -142,7 +154,12 @@ function M.tally(share, most_depth)
 			into.smaller_count, into.smaller_bytes = into.smaller_count + 1, into.smaller_bytes + bytes
 			return
 		end
-		put({ name = name, depth = #open, is_folder = false, is_open = false, bytes = bytes, files = 1, unknown = 0, smaller_count = 0, smaller_bytes = 0, kept = NO_NODES })
+		-- What is directly in the measured folder is never given up.
+		if into.depth > 0 and bytes < share * root.bytes then
+			into.unnamed_count, into.unnamed_bytes = into.unnamed_count + 1, into.unnamed_bytes + bytes
+			return count_one(into)
+		end
+		put({ name = name, depth = #open, is_folder = false, is_open = false, bytes = bytes, files = 1, unknown = 0, smaller_count = 0, smaller_bytes = 0, kept = NO_NODES, unnamed_count = 0, unnamed_bytes = 0 })
 	end, fail = function()
 		for _, one in ipairs(open) do one.unknown = one.unknown + 1 end
 	end, leave = function()
@@ -155,7 +172,7 @@ function M.tally(share, most_depth)
 		local out = {} --: is(out, List(Use))
 		local function tell(node, key)
 			--: is(node, Node); is(key, String)
-			out[#out + 1] = { key = key, is_folder = node.is_folder, bytes = node.bytes, files = node.files, unknown = node.unknown, smaller_count = node.smaller_count, smaller_bytes = node.smaller_bytes }
+			out[#out + 1] = { key = key, is_folder = node.is_folder, bytes = node.bytes, files = node.files, unknown = node.unknown, smaller_count = node.smaller_count + node.unnamed_count, smaller_bytes = node.smaller_bytes + node.unnamed_bytes }
 			for _, one in ipairs(node.kept) do tell(one, key == "" and one.name or key .. "/" .. one.name) end
 		end
 		--: is_function(tell, { Node, String }, {})
