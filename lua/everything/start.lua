@@ -377,6 +377,22 @@ local character_names = require("everything.character_names")({ read_file = func
 -- Properties that people set (docs/properties.md). Without the store there is nowhere for those that a thing can't keep itself, so nothing is offered.
 -- Searches saved as places (everything.saved_searches), kept in the same store. They search as the search window does, which the program has once it's there.
 local saved_searches
+-- The places that aren't folders of a disk, by address (everything.program's `places`), once the program has them.
+local places_known = {}
+-- What a row says of where the thing at an address is, whatever place that is: a web address itself; of what is in the trash, the trash; of a file or folder, the
+-- folder that it's in; of a row of a list, the list.
+local function where_is(at)
+	if require("everything.links").is_web(at) then return at end
+	local path = on_disk.path_of(require("everything.thing").place(at))
+	if path then
+		if trash.is_in(path) then return require("everything.trash_place").TITLE end
+		local folder = path:match("^(.+)/[^/]+/*$") or "/"
+		return folder == home and "~" or folder:sub(1, #home + 1) == home .. "/" and "~" .. folder:sub(#home + 1) or folder
+	end
+	local place = require("everything.thing").place_of(at)
+	local named = place and places_known[place]
+	return named and named.name or place or ""
+end
 local set_properties
 if clipboard.keeper then
 	local kept = require("finding.settable_in_store")({ store = clipboard.keeper.person, tools = tools_ })
@@ -387,22 +403,13 @@ if clipboard.keeper then
 	set_properties = require("everything.starting.bookmarks")({ files = sys.files, random = sys.random, open_database = sys.open_database, cache = sys.own_path("cache"), home = home, config = os.getenv("XDG_CONFIG_HOME"), tools = tools_,
 		kept = kept, store = clipboard.keeper.person, path_of = on_disk.path_of,
 		properties = require("everything.set_properties").new({ kept = kept, path_of = on_disk.path_of, at_of = function(path) return on_disk.at_of(reach, path) end, folder = disk.at,
-			kinds = require("finding.kinds_in_store")({ store = clipboard.keeper.person }), find = things.find, today = function() return (days.parts(zones.clock(zone, sys.unix_time()))) end }) })
+			kinds = require("finding.kinds_in_store")({ store = clipboard.keeper.person }), find = things.find, where = where_is, today = function() return (days.parts(zones.clock(zone, sys.unix_time()))) end }) })
 	set_properties.follow(function(keys) if saved_searches then saved_searches.changed(keys) end end)
 end
 saved_searches = clipboard.keeper and require("everything.saved_searches").new({ store = clipboard.keeper.person, tools = tools_, look = function(words, add, ended, reads, only) return program.search(words, add, ended, reads, only) end,
 	in_store = set_properties and set_properties.find_kept or nil, path_of = on_disk.path_of, folder = disk.at, roots = function() return program.searched_folders() end,
 	begin = function(at, listing) begins[at] = function(side) return require("everything.search_rows_carried").Listing(side).write(listing, at) end end }) or nil
 local kind_of = set_properties and set_properties.kind_of or nil
--- The places that aren't folders of a disk, by address (everything.program's `places`), once the program has them.
-local places_known = {}
--- What a list says of where a thing is that is in no folder: a web address itself, of a row the list that it's in.
-local function where_is(at)
-	if require("everything.links").is_web(at) then return at end
-	local place = require("everything.thing").place_of(at)
-	local named = place and places_known[place]
-	return named and named.name or place or ""
-end
 local ways = require("everything.starting.ways")({ things = things, where_is = where_is, sys = sys, properties = set_properties, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
 	open = function(at, title) program.open(at, title) end, at_of_path = function(path) return on_disk.at_of(reach, path) end,
 	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped, wave_color = function() return look.seen(nil, nil).colors.pale end, log = log,
