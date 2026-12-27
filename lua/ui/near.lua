@@ -8,6 +8,7 @@
 --   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
 --     backdrop(): what is done to what lies behind its backgrounds (elements' ground). near:backs(out): adds where they lie over the window, as backdrop.behind has it
 --   near:box() -> where it is, in device pixels from the window's top left corner; nil: the compositor hasn't said yet
+--   near:lead(by): this much after its end belongs to it when it's fitted to the screen, but is empty and lets the pointer through (logical pixels): for what follows it
 --   near:put(place): moves it. near:show(): draws if something changed. near:is_drawn(). near:next_ms(). near:close()
 --   near.gone: whether the compositor has closed it
 local behinds = require("backdrop.behind")
@@ -43,11 +44,11 @@ local STEP = 108
 local Near = {}
 Near.__index = Near
 
-local function whole_place(place, w, h)
-	--: is(place, Place); is(w, Number); is(h, Number)
-	return { rect = place.rect, w = max(1, ceil(w)), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.dx, dy = place.dy, adjust = place.adjust, grab = false, translucent = true }
+local function whole_place(place, w, h, after)
+	--: is(place, Place); is(w, Number); is(h, Number); is(after, Number)
+	return { room_after = ceil(after), rect = place.rect, w = max(1, ceil(w)) + ceil(after), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.dx, dy = place.dy, adjust = place.adjust, grab = false, translucent = true }
 end
---: is_function(whole_place, { Place, Number, Number }, { popups.Place })
+--: is_function(whole_place, { Place, Number, Number, Number }, { popups.Place })
 
 function M.open(o)
 	--: is(o, Options)
@@ -69,7 +70,7 @@ function M.open(o)
 	local ui = tree.new({ opens = false, person = o.person, kept = o.kept, w = ROOM, h = ROOM, scale = win.scale,
 		root = function() return { kind = "group", arrange = arrange, children = { inner } } end })
 	ui:update()
-	local popup, why = win:open_popup(whole_place(o.place, wants.w * win.scale, wants.h * win.scale))
+	local popup, why = win:open_popup(whole_place(o.place, wants.w * win.scale, wants.h * win.scale, 0))
 	if not popup then
 		-- What it has read would go on telling it, and keep the whole window.
 		ui:close()
@@ -77,7 +78,7 @@ function M.open(o)
 	end
 	local input = inputs.new(ui, o.now_ms, { set = o.copy_text, get = function(which, fn) win:get_clipboard(which, fn) end })
 	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
-	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, gone = false, is_inside = false }, Near)
+	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, after = 0, gone = false, is_inside = false }, Near)
 end
 --: is_function(M.open, { Options }, { Optional(Near), Optional(String) })
 
@@ -137,7 +138,7 @@ function Near:box()
 	local popup = self.popup
 	if self.gone or not popup:ready() then return nil end
 	local x, y = popup:position()
-	return { x = x, y = y, w = popup.w, h = popup.h }
+	return { x = x, y = y, w = ceil(self.w * self.win.scale), h = popup.h }
 end
 --: is_function(Near.box, { Near }, { Optional(popups.Rect) })
 
@@ -155,7 +156,14 @@ end
 function Near:put(place)
 	--: is(place, Place)
 	self.place = place
-	self.popup:move(whole_place(place, self.wants.w * self.win.scale, self.wants.h * self.win.scale))
+	self.popup:move(whole_place(place, self.wants.w * self.win.scale, self.wants.h * self.win.scale, self.after * self.win.scale))
+end
+
+function Near:lead(by)
+	--: is(by, Number)
+	if self.gone or self.after == by then return end
+	self.after = by
+	self:put(self.place)
 end
 
 function Near:show()
