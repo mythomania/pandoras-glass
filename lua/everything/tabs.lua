@@ -2,7 +2,8 @@
 -- its own Back and Forward. This says which ones share a window and in which order; the window itself is the presentation's (presentation.Window's add and come).
 --
 --   tabs.new(options) -> Tabs
---     open(at, name, state, into, told): opens the thing with this state, in that presentation if there is one; told(its window), or told(nil, why)
+--     open(at, name, state, into, told, wanted, spot): opens the thing with this state, in that presentation if there is one; told(its window), or told(nil, why). spot: where a window of its own should be
+--     stands(): window.stands' Stands, or nil: for where the pointer is when a tab is dropped on nothing
 --     find(own): asks the person what to open as a new tab of that window. opens_in(thing, as_place): what the settings say about where it opens from another window; as_place: if it turns out to be gone through like a folder
 --     own_of(id): the window with that id, if it's open. takes(given), take(given, own): whether files that are dragged can be opened, and opens them as tabs of that window
 --     quietly(own): its tab closes next without the person closing it, as it goes elsewhere
@@ -18,6 +19,7 @@ local changes = require("things.changes")
 local json = require("web.json")
 local presentations = require("everything.presentation")
 local selections = require("window.selections")
+local stands = require("window.stands")
 local thing = require("everything.thing")
 local stepping = require("everything.stepping")
 local thing_window = require("everything.thing_window")
@@ -42,7 +44,8 @@ local M = {}
 --:   waiting = List(Function({ Optional(presentations.Presentation) }, {})),
 --: }
 --: Options = {
---:   open = Function({ String, String, Optional(Json), Optional(presentations.Presentation), Function({ Optional(Own), String }, {}), Optional(thing_window.Wanted) }, {}),
+--:   open = Function({ String, String, Optional(Json), Optional(presentations.Presentation), Function({ Optional(Own), String }, {}), Optional(thing_window.Wanted), Optional(presentations.Spot) }, {}),
+--:   stands = Function({}, { Optional(stands.Stands) }),
 --:   find = Function({ Own }, {}),
 --:   quietly = Function({ Own }, {}),
 --:   own_of = Function({ Number }, { Optional(Own) }),
@@ -67,6 +70,8 @@ local M = {}
 
 -- Of a window's state, what is the window's and not the tab's: only the tab that is shown hears of it.
 local OF_WINDOW = { "session", "place" } --: is(OF_WINDOW, List(String))
+-- In the state of a tab that moves to another window: its view goes on with what it was doing (way.Around's goes_on). Never kept.
+local GOES_ON = "goes_on"
 -- What a dragged tab is offered as, only within this program: the id of its window, in digits.
 local TAB = "application/x-everything-tab"
 -- "Go to tab 1" to "Go to tab 9".
@@ -166,20 +171,37 @@ function M.new(o)
 		if to and to ~= own then show(to) end
 	end
 	--: is_function(step, { Own, Number }, {})
-	-- In a window of its own from now on, as it is.
-	local function move_out(own)
-		--: is(own, Own)
+	-- In a window of its own from now on, as it is. spot: where; nil: where new windows go.
+	local function move_out(own, spot)
+		--: is(own, Own); is(spot, Optional(presentations.Spot))
 		local out = {} --: is(out, Map(String, Json))
 		for name, one in pairs(values.fields(own.out())) do out[name] = one end
 		for _, name in ipairs(OF_WINDOW) do out[name] = nil end
-		out.tabs = nil
+		out.tabs, out[GOES_ON] = nil, true
 		closes(own)
 		o.quietly(own)
 		local at, name = own.thing.at, own.thing.name
 		own.close()
-		o.open(at, name, { is = "object", fields = out }, nil, function(_, why) if why ~= "" then o.changed() end end)
+		o.open(at, name, { is = "object", fields = out }, nil, function(_, why) if why ~= "" then o.changed() end end, nil, spot)
 	end
-	--: is_function(move_out, { Own }, {})
+	--: is_function(move_out, { Own, Optional(presentations.Spot) }, {})
+	-- Where the pointer is, on desktops that tell (Hyprland): Wayland doesn't say where a drag ended that nothing took.
+	local function find_pointer(told)
+		--: is(told, Function({ Optional(presentations.Spot) }, {}))
+		local desktop = o.stands()
+		local point = desktop and desktop.pointer
+		if not desktop or not point then return told(nil) end
+		point(function(x, y)
+			if not x then return told(nil) end
+			desktop.look(function(standing)
+				for _, screen in ipairs(standing and standing.screens or {}) do
+					if x >= screen.x and y >= screen.y and x < screen.x + screen.w and y < screen.y + screen.h then return told({ screen = screen.name, x = x - screen.x, y = y - screen.y }) end
+				end
+				told(nil)
+			end)
+		end)
+	end
+	--: is_function(find_pointer, { Function({ Optional(presentations.Spot) }, {}) }, {})
 	-- A tab goes to the window of `onto`, at that place there; nil: after `onto`. Within its window it only changes its place.
 	local function move_to(own, onto, index)
 		--: is(own, Own); is(onto, Own); is(index, Optional(Number))
@@ -198,7 +220,7 @@ function M.new(o)
 		local out = {} --: is(out, Map(String, Json))
 		for name, one in pairs(values.fields(own.out())) do out[name] = one end
 		for _, name in ipairs(OF_WINDOW) do out[name] = nil end
-		out.tabs = nil
+		out.tabs, out[GOES_ON] = nil, true
 		closes(own)
 		o.quietly(own)
 		local where, name = own.thing.at, own.thing.name
@@ -213,8 +235,8 @@ function M.new(o)
 		local shown = own
 		for _, one in ipairs(all_of(own)) do if one.is_shown_tab() then shown = one end end
 		shown.drag_tab({ types = { TAB }, write = function(_, give) give(tostring(own.id)) end, ended = function(is_taken)
-			-- Dropped where nothing takes a tab: it becomes a window.
-			if not is_taken and #all_of(own) > 1 then move_out(own) end
+			-- Dropped where nothing takes a tab: it becomes a window, at the pointer if the desktop tells where that is.
+			if not is_taken and #all_of(own) > 1 then find_pointer(function(spot) if place_of(own) and #all_of(own) > 1 then move_out(own, spot) end end) end
 		end, can_move = nil --[=[ it's no file ]=], keeps = nil --[=[ never on the clipboard ]=] })
 	end
 	--: is_function(drag, { Own }, {})
@@ -253,11 +275,17 @@ function M.new(o)
 			out[i] = { label = one.thing.name, is_shown = one.is_shown_tab(), is_unsaved = one.is_unsaved(), show = function() show(one) end, close = one.close, drag = function() drag(one) end }
 		end
 		return out
-	end, takes = function(given) return given.types[TAB] and TAB or o.takes(given) end, joins = function(given) return given.types[TAB] == true end, take = function(given, onto, index)
+	end, takes = function(given) return given.types[TAB] and TAB or o.takes(given) end, joins = function(given) return given.types[TAB] == true end, carries = function(own, offered)
+		local types = { TAB } --: is(types, List(String))
+		for _, one in ipairs(offered.types) do types[#types + 1] = one end
+		return { types = types, write = function(type_, give) if type_ == TAB then give(tostring(own.id)) else offered.write(type_, give) end end, ended = offered.ended, can_move = offered.can_move, keeps = offered.keeps }
+	end, take = function(given, onto, index)
 		if not given.types[TAB] then return o.take(given, onto) end
 		given.read(TAB, function(text)
-			given.done()
 			local own = text and o.own_of(tonumber(text) or -1)
+			-- A window's thing that was dragged from something that is no window of its own (a preview beside a folder) is opened as a file.
+			if not own and o.takes(given) then return o.take(given, onto) end
+			given.done()
 			if own then move_to(own, onto, index) end
 		end)
 	end, show = show, opens_in = o.opens_in, closes = closes, open = function(one, own, steps, view) open_in(one.at, one.name, own, steps, view) end, actions = function(own)
@@ -275,7 +303,7 @@ function M.new(o)
 			local to = all[i]
 			if to then add("go_to_tab_" .. i, function() show(to) end) end
 		end
-		add("move_tab_to_new_window", function() move_out(own) end)
+		add("move_tab_to_new_window", function() move_out(own, nil) end)
 		add("close_window", function()
 			-- The one that is shown goes last, so that no other one is shown in between.
 			for _, one in ipairs(all_of(own)) do if one ~= own then one.close() end end
