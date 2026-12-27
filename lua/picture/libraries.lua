@@ -1,0 +1,33 @@
+-- Where the library is that writes pictures in more formats than the program does itself (WebP, AVIF, GIF): tools/pictures.sh builds it into the person's data folder, as it's too large
+-- to come with the program (docs/converting.md, section 7).
+--
+--   libraries.find({ files, root, architecture, folder }) -> find() -> the library as linux.lua takes it, or nil and what to tell the person. folder: where it's put; nil: nowhere
+--     It's looked for each time, so nothing has to be restarted after it was built
+local on_disk = require("files.on_disk")
+
+-- As tools/pictures.sh builds it: its SHA-256, which is its file's name, too, and its size in bytes. tools/pictures.sh reads this line.
+--: Build = { sha256 = String, size = Number }
+local BUILDS = {
+	x86_64 = { sha256 = "1bf566e0c74e2ef53bd5fce035d3961b4b203f5d63f67ab1de8eefd3cfc93023", size = 6557120 },
+}
+--: is(BUILDS, Map(String, Build))
+
+local M = {}
+
+--: Options = { files = on_disk.Files, root = String, architecture = String, folder = Optional(String) }
+
+function M.find(o)
+	--: is(o, Options)
+	return function()
+		local build, folder = BUILDS[o.architecture], o.folder
+		if not build or not folder then return nil, "Writing WebP, AVIF and GIF isn't supported on this platform." end
+		-- What it consists of was compared when it was put there. lua/bind looks at all of it again whenever it's loaded.
+		local path = folder .. "/" .. build.sha256 .. ".so"
+		local there = o.files.stat(path)
+		if there and there.size == build.size then return "write=" .. path end
+		return nil, "WebP, AVIF and GIF need a library that isn't installed. To build it, run " .. o.files.shown((o.files.realpath(o.root) or o.root) .. "/tools/pictures.sh") .. "."
+	end
+end
+--: is_function(M.find, { Options }, { Function({}, { Optional(String), Optional(String) }) })
+
+return M

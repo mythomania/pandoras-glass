@@ -172,7 +172,7 @@ function M.apply(set, chosen, texts)
 				end
 			end
 		end
-		if #bad > 0 then return nil, "The text has changed there since.", bad end
+		if #bad > 0 then return nil, "The text has changed since.", bad end
 		set, chosen = now, kept
 	end
 	local all, why = M.parts(set, chosen)
@@ -184,7 +184,7 @@ function M.apply(set, chosen, texts)
 		local on = texts[i]
 		if #parts > 0 and not (on and on.can_change) then locked[#locked + 1] = i end
 	end
-	if #locked > 0 then return nil, "The text can't be changed.", locked end
+	if #locked > 0 then return nil, "The text is read-only.", locked end
 	local after, entries = {}, {} --: is(after, List(EditedText)); is(entries, List(EditEntry))
 	for i, text in ipairs(set.texts) do
 		local parts, on, by = all[i] or {}, texts[i], 0

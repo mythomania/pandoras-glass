@@ -21,7 +21,7 @@ return function(service, address, told)
 		local stop = nil --: is(stop, Optional(Function({}, {})))
 		stop = request_made.hear.Response(object.at(answer.handle), function(got)
 			if stop then stop() end
-			told((not got or got.response > 1) and "Can't open the link: no application for it was found" or nil)
+			told((not got or got.response > 1) and "Can't open the link: no app opens it" or nil)
 		end)
 	end)
 end

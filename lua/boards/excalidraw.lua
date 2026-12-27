@@ -176,7 +176,7 @@ local function read_all(content, pause)
 	end }, pause)
 	if not root then return nil, why end
 	local kind, all, files = root.fields.type, root.fields.elements, root.fields.files
-	if not kind or kind.value ~= "excalidraw" or not all then return nil, "this isn't a drawing of Excalidraw" end
+	if not kind or kind.value ~= "excalidraw" or not all then return nil, "it isn't an Excalidraw file" end
 	for _, one in ipairs(inside) do
 		local around, own = there[one.container], there[one.id]
 		if around and own and not around.text then around.text, own.item = one, nil end
@@ -369,7 +369,7 @@ function M.reader(tools)
 				if one.set.height and own.kind == "stickynote" then one.set.baseHeight = item.place.height end
 			else
 				local kind = type_of(item)
-				if not kind then return nil, what.is == "text" and "a text has no Markdown there" or ("there is no %s on this kind of board"):format(what.is) end
+				if not kind then return nil, what.is == "text" and "Excalidraw has no Markdown text" or ("Excalidraw has no %s"):format(what.is) end
 				if #changing.points(item) == 1 then return nil, "a line needs two points" end
 				one.set = element(id, kind, fields)
 			end

@@ -545,7 +545,7 @@ return function(opts)
 		if f then return f end
 		local hbface, why = open_face(file, at)
 		if not hbface then return nil, why end
-		if hbface.glyph_count == 0 then return nil, file .. " has no glyphs (not a font file HarfBuzz reads)" end
+		if hbface.glyph_count == 0 then return nil, file .. " has no glyphs: not a supported font file" end
 		local font = opts.hb.font(hbface, hbface.upem, variations, synthetic, features)
 		local metrics = font:extents("ltr")
 		next_id = next_id + 1

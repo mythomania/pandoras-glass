@@ -12,7 +12,7 @@
 --     has_keys: whether Up, Down, Enter and Tab are for the items
 --     help:choose(index), help:close_popup()
 --   For the field: help:typed(text) after something was typed, help:touched() after any change to the text or the selection, help:key(e) and help:takes(e): whether a key is for the popup,
---     help:hover(at): the pointer is over this byte, nil: over none. help:hold(whether): the pointer is over the popup, which stays then
+--     help:hover(at, text): the pointer is over this byte, nil: over none. text: what stands there instead, as Markdown, if it's more than its own words, such as folded lines. help:hold(whether): the pointer is over the popup, which stays then
 --   help:says() -> the popup in words, for a screen reader; "": there is none. field_help.plain(text): Markdown as text. field_help.said(one): one of texts with its kind
 --   help.changes: whoever shows the popup reads it. help:close()
 local changes = require("things.changes")
@@ -229,7 +229,7 @@ local function show_about(self, at, by_pointer, with_explanation)
 			--: is(all, List(String))
 			for _, one in ipairs(all) do if one:find("%S") then explained[#explained + 1] = { kind = nil, text = one } end end
 			shown_now()
-			if not by_pointer and #popup.texts == 0 then self.o.say("Nothing is known about this") end
+			if not by_pointer and #popup.texts == 0 then self.o.say("No information") end
 		end)
 	end
 	self.stop = function()
@@ -269,7 +269,7 @@ function Help:fix()
 		--: is(found, List(helped.Found)); is(items, List(Item))
 		local first = found[1]
 		if not first then return self.o.say("No error here") end
-		if #items == 0 then return self.o.say("No fix is known for this") end
+		if #items == 0 then return self.o.say("No fixes available") end
 		show(self, { kind = "fixes", at = first.from_byte, to = first.to_byte, texts = said_of(found), items = items, active = 1, has_keys = true, caret = on.caret, is_called = true, by_pointer = false })
 	end)
 end
@@ -436,17 +436,22 @@ local function later(self, ms, f)
 end
 --: is_function(later, { Help, Number, Function({}, {}) }, {})
 
-function Help:hover(at)
-	--: is(at, Optional(Number))
+function Help:hover(at, text)
+	--: is(at, Optional(Number)); is(text, Optional(String))
 	if at == self.hovered then return end
 	self.hovered, self.moves = at, self.moves + 1
 	local popup = self.popup
 	if popup and not popup.by_pointer or popup and at and at >= popup.at and at <= popup.to then return end
 	if popup then later(self, LEAVE_MS, function() if not self.is_held then self:close_popup() end end) end
-	if not at or not self.helped:has_any() then return end
+	if not at or not text and not self.helped:has_any() then return end
 	later(self, HOVER_MS, function()
 		local now, wants = self.popup, self.o.wants()
 		if now and not now.by_pointer or self.is_held then return end
+		if text then
+			self:close_popup()
+			local own = { kind = "about", at = at, to = at, texts = { { kind = nil, text = text } }, items = {}, active = 0, has_keys = false, caret = self.on.caret, is_called = false, by_pointer = true } --: is(own, Popup)
+			return show(self, own)
+		end
 		if wants.explanations or #self:marks(at, at) > 0 then show_about(self, at, true, wants.explanations) end
 	end)
 end

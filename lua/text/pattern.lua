@@ -151,7 +151,7 @@ local function parse(source, ignores_case)
 	-- After a backslash: a class, or a code point.
 	local function escaped()
 		local sign = source:sub(at, at)
-		if sign == "" then fail("It ends with a backslash.") return nil, 0 end
+		if sign == "" then fail("Trailing backslash.") return nil, 0 end
 		at = at + 1
 		local class = CLASSES[sign]
 		if class then return class, 0 end
@@ -160,10 +160,10 @@ local function parse(source, ignores_case)
 			local digits = source:match("^%x%x", at)
 			if sign == "u" then digits = source:match("^%x%x%x%x", at) end
 			local braces = sign == "u" and source:match("^{(%x+)}", at)
-			if braces then at = at + #braces + 2 elseif digits then at = at + #digits else fail("There should be a number in hexadecimal after \\" .. sign .. ".") end
+			if braces then at = at + #braces + 2 elseif digits then at = at + #digits else fail("Expected hexadecimal digits after \\" .. sign .. ".") end
 			return nil, min(tonumber(braces or digits or "0", 16) or 0, 0x10ffff)
 		end
-		if sign:find("%d") then fail("Going back to a group (\\" .. sign .. ") isn't supported.") elseif sign:find("%a") then fail("Unknown sign: \\" .. sign) end
+		if sign:find("%d") then fail("Backreferences (\\" .. sign .. ") aren't supported.") elseif sign:find("%a") then fail("Unknown escape: \\" .. sign) end
 		local point, size = point_at(source, at - 1)
 		at = at - 1 + max(1, size)
 		return nil, point or 0
@@ -186,7 +186,7 @@ local function parse(source, ignores_case)
 		end
 		--: is_function(one_point, {}, { Optional(List(Range)), Number })
 		while not wrong do
-			if at > #source then fail("A “[” isn't closed.") break end
+			if at > #source then fail("Unclosed “[”.") break end
 			if source:sub(at, at) == "]" then at = at + 1 break end
 			local class, from = one_point()
 			if class then
@@ -196,7 +196,7 @@ local function parse(source, ignores_case)
 				if source:sub(at, at) == "-" and source:sub(at + 1, at + 1) ~= "]" and at < #source then
 					at = at + 1
 					local other, last = one_point()
-					if other or last < from then fail("The range in “[…]” is the wrong way around.") end
+					if other or last < from then fail("Reversed range in “[…]”.") end
 					to = last
 				end
 				ranges[#ranges + 1] = range(from, to)
@@ -221,7 +221,7 @@ local function parse(source, ignores_case)
 			elseif source:sub(at, at) == "?" then fail("“(" .. source:sub(at, at + 1) .. "” isn't supported.")
 			else groups = groups + 1 number = groups end
 			local inner = either and either() or { is = "row", all = {} } --: is(inner, Node)
-			if source:sub(at, at) ~= ")" then fail("A “(” isn't closed.") end
+			if source:sub(at, at) ~= ")" then fail("Unclosed “(”.") end
 			at = at + 1
 			if number == 0 then return inner end
 			return { is = "group", of = inner, number = number }
@@ -244,7 +244,7 @@ local function parse(source, ignores_case)
 			local class, point = escaped()
 			return { is = "set", ranges = class or { range(lowered(point), lowered(point)) }, is_not = false }
 		elseif sign == "*" or sign == "+" or sign == "?" then
-			fail("There is nothing to repeat before “" .. sign .. "”.")
+			fail("Nothing to repeat before “" .. sign .. "”.")
 		end
 		local point, size = point_at(source, at)
 		at = at + max(1, size)
@@ -264,13 +264,13 @@ local function parse(source, ignores_case)
 					if whole and a then
 						size, least = #whole, tonumber(a)
 						most = comma == "" and least or b ~= "" and tonumber(b) or math.huge
-						if (least or 0) > MOST_TIMES or most ~= math.huge and (most or 0) > MOST_TIMES then fail("Something can be repeated at most " .. MOST_TIMES .. " times.") end
-						if (most or 0) < (least or 0) then fail("“" .. whole .. "” is the wrong way around.") end
+						if (least or 0) > MOST_TIMES or most ~= math.huge and (most or 0) > MOST_TIMES then fail("A quantifier can repeat at most " .. MOST_TIMES .. " times.") end
+						if (most or 0) < (least or 0) then fail("“" .. whole .. "”: the minimum is larger than the maximum.") end
 					end
 				end
 				if not least or not most then break end
 				local kind = one.is --: is(kind, String)
-				if kind == "at" or kind == "several" then fail("There is nothing to repeat before “" .. sign .. "”.") end
+				if kind == "at" or kind == "several" then fail("Nothing to repeat before “" .. sign .. "”.") end
 				at = at + size
 				local is_lazy = source:sub(at, at) == "?"
 				if is_lazy then at = at + 1 end
@@ -293,7 +293,7 @@ local function parse(source, ignores_case)
 		return { is = "either", all = all }
 	end
 	local out = either()
-	if not wrong and at <= #source then fail("There is a “)” without a “(”.") end
+	if not wrong and at <= #source then fail("Unmatched “)”.") end
 	return out, groups, wrong
 end
 --: is_function(parse, { String, Boolean }, { Node, Number, Optional(String) })
@@ -422,7 +422,7 @@ function M.new(source, ignores_case)
 	if wrong then return nil, wrong end
 	local steps = {} --: is(steps, List(Step))
 	compile(node, steps)
-	if #steps > MOST_STEPS then return nil, "It repeats too much." end
+	if #steps > MOST_STEPS then return nil, "The pattern is too complex." end
 	steps[#steps + 1] = { is = "match", set = nil, what = nil, x = 0, y = 0 }
 	local begins, needs, count = beginnings(steps), needed(node), #steps
 

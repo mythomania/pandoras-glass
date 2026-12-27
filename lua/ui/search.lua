@@ -119,7 +119,7 @@ local function words(state)
 	local wrong = state.wrong
 	if wrong then return wrong end
 	if count == 0 then return state.is_done and "No results" or "Searching…" end
-	local all = ("%d"):format(count) .. (state.is_done and "" or " so far")
+	local all = ("%d"):format(count) .. (state.is_done and "" or "+")
 	if not at then return all .. " found" end
 	return ("%d of "):format(at) .. all .. (state.said ~= "" and ": " .. state.said or "")
 end
@@ -138,7 +138,7 @@ local function line_bar(self, editing, own)
 			end
 			if how ~= "left" then self:close() end
 		end },
-		{ kind = "text", key = "lines", look = own.search_note, text = ("Line, 1 to %d"):format(editing.count_lines()) },
+		{ kind = "text", key = "lines", look = own.search_note, text = ("1–%d"):format(editing.count_lines()) },
 		{ kind = "button", key = "close", look = own.search_button, text = "Close", keys = { "escape" }, press = function() self:close() end },
 	} }
 end

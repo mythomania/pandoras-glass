@@ -14,8 +14,8 @@
 --     hold(key, first, value, name): one more that is shown, though it isn't in the contents and whatever the filter says, such as what is dragged over it; nil: none
 --     count(), key_at(index), has(key): of what is shown. total(): of what there is
 --     index_of(key) -> its index and true; or, for one that isn't shown, where it was among those that still are, and false
---     stays(key) -> as ui.control's Source has it: after came or changed, for a key that is somewhere else now, the next one after its old place that didn't move; after show, nothing
---       stays in place
+--     stays(key, from_beginning) -> as ui.control's Source has it: after came or changed, for a key that is somewhere else now, the next one after its old place that didn't move; after show, nothing
+--       stays in place. from_beginning: nor does it if the key was the first before the change
 --   Each call costs O(log n) unless it says otherwise. It keeps a mark, a value and a name for each key, besides what things.ordered keeps.
 local ordered = require("things.ordered")
 
@@ -42,7 +42,7 @@ local M = {}
 --:   key_at = Function({ Number }, { Optional(String) }),
 --:   has = Function({ String }, { Boolean }),
 --:   index_of = Function({ String }, { Number, Boolean }),
---:   stays = Function({ String }, { Optional(String), Boolean }),
+--:   stays = Function({ String, Boolean }, { Optional(String), Boolean }),
 --: }
 
 local NOTHING = { keys = function() return {} end, mark = function() return nil end } --: is(NOTHING, Contents)
@@ -74,6 +74,8 @@ function M.new()
 	-- Since the last came or changed: moved: those that are different. left: of these, the ones that were shown. after: what followed each of them when it was taken out.
 	-- After show: spots: where those that aren't shown any more were among the others.
 	local moved, left, after, spots, is_new = {}, {}, {}, {}, true
+	-- The first key when stays() was last asked: several changes can come before the view asks again.
+	local first_before, is_asked = nil, true --: is(first_before, Optional(String))
 	--: is(moved, Set(String)); is(left, Set(String)); is(after, Map(String, String)); is(spots, Map(String, Number))
 
 	local function set(key, is_first, value, name)
@@ -99,6 +101,7 @@ function M.new()
 		--: is(keys, List(String))
 		local now = filing
 		moved, left, after, spots, is_new = {}, {}, {}, {}, false
+		if is_asked then first_before, is_asked = order.key_at(1), false end
 		local new = {} --: is(new, List(String))
 		if not now then return new end
 		for _, key in ipairs(keys) do
@@ -180,8 +183,11 @@ function M.new()
 				return next_ and order.index_of(next_) or order.count() + 1, false
 			end
 			return math.min(spots[key] or 1, order.count() + 1), false
-		end, stays = function(key)
+		end, stays = function(key, from_beginning)
 			if is_new then return nil, true end
+			local was_first = key == first_before
+			is_asked = true
+			if from_beginning and was_first and not is_new then return nil, true end
 			if not left[key] or not marks[key] then return nil, false end
 			return follower(key), false
 		end } --: is(own, Arranged)

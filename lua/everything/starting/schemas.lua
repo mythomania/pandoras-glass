@@ -13,7 +13,7 @@ return function(o)
 		local held, why = sys.files.hold(path, true)
 		if not held then return nil, why end
 		local about, text = held.status(), nil
-		if not about or about.kind ~= "file" then why = "it isn't an ordinary file" elseif about.size > schema_files.MOST_BYTES then why = "it's too large" else text, why = sys.files.read_file(held.path) end
+		if not about or about.kind ~= "file" then why = "it isn't a regular file" elseif about.size > schema_files.MOST_BYTES then why = "it's too large" else text, why = sys.files.read_file(held.path) end
 		held.close()
 		return text, why
 	end
@@ -52,10 +52,10 @@ return function(o)
 		path_of = on_disk.path_of, place_of = sys.place_of, read_picture = sys.read_picture })
 	local known_schemas = schema_files.new({ settings = schemas_now, may = loading and loading.may_schema or function() return false end, home = home, read_local = read_local_schema, fetch = fetch_schema, list = listed_schemas, kept = read_kept_schema, keep = function(address, text)
 		local ok, why = sys.files.make_private(schemas_kept)
-		if not ok then return "Can't keep the schema: " .. tostring(why) end
-		saving.replace(kept_schema(address), text, function(_, trouble) if trouble then log("Can't keep the schema: " .. trouble) end end)
+		if not ok then return "Can't store the schema: " .. tostring(why) end
+		saving.replace(kept_schema(address), text, function(_, trouble) if trouble then log("Can't store the schema: " .. trouble) end end)
 	end })
-	local data_schemas = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = loading and loading.allow_schema or function() return "This program was started without the network." end, choose = function(path, address) return settings.change({ settings.now().json_schemas.by_file_name.to(schema_files.pattern_of(path), address) }) end, is_chosen = function(path)
+	local data_schemas = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = loading and loading.allow_schema or function() return "Everything was started without network access." end, choose = function(path, address) return settings.change({ settings.now().json_schemas.by_file_name.to(schema_files.pattern_of(path), address) }) end, is_chosen = function(path)
 		return settings.now().json_schemas.by_file_name.value[schema_files.pattern_of(path)] ~= nil
 	end }
 	return { data = data_schemas, settings = schemas_now, list = listed_schemas, kept = read_kept_schema, loading = loading }

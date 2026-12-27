@@ -27,6 +27,7 @@ local layouts = require("text.layout")
 local percent = require("web.percent")
 local pieces = require("text.pieces")
 local place = require("ui.place")
+local heights = require("ui.heights")
 local states = require("ui.state")
 local texts = require("unicode.texts")
 local region = require("draw.region")
@@ -57,7 +58,8 @@ Node.__index = Node
 --   wholes: the number of groups that are drawn as one picture.
 --   guests: the parts with a ui.kept of their own, by path.
 --   is_anew: the root or the page was rebuilt since the last update. sized: the number of resizes.
---: Hub = { guests = Map(String, elements.Guest), opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
+--   page: the path of the part that has the page: how much room that has is what a look's `below` and `above` mean.
+--: Hub = { page = Optional(String), guests = Map(String, elements.Guest), opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
 
 -- State of views.
 --   items: the existing item nodes, by key. at: the scroll position; place: the same, shared with others. version: the last processed version of the place's
@@ -65,7 +67,7 @@ Node.__index = Node
 --   pass: the number of times it was filled. due: it has to be filled again; filling: that is in progress. reveal: the key of an item to scroll into view.
 --   sheet, sized: elements.View's holds, and hub.sized, at the time when it got its height. over, under: as in elements.Room. is_moved: it's being placed so that its content stays in place, even beyond its beginning or end. has_gone: it's being filled because it was scrolled.
 --   past_end: somebody scrolled a text further than its estimated end; it stays at the end while the lines there turn out higher.
---: Seen = { past_end = Boolean, sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
+--: Seen = { high = heights.Heights, wide = Number, past_end = Boolean, sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
 
 -- Paths and names --------------------------------------------------------------
 
@@ -432,6 +434,7 @@ local function make(node)
 	-- A window puts a frame around its page, so that isn't always the root.
 	local is_page = false --: is(is_page, Boolean)
 	if result and result.kind == "part" then is_page = result.is_page == true and not guest_at(hub, node.path .. "/") else end
+	if is_page then hub.page = node.path end
 	if not node.parent or is_page then hub.is_anew = true end
 	if not result then
 		hub.errors[#hub.errors + 1] = node.path .. ": " .. (why or "")
@@ -449,7 +452,7 @@ local function new_seen(node, at, before)
 	--: is(before, Optional(Seen))
 	local items = before and before.items or {}
 	--: is(items, Map(String, Node))
-	local seen = { past_end = false, sheet = nil, sized = 0, over = 0, under = 0, is_moved = false, has_gone = false, items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = nil,
+	local seen = { high = heights.new(), wide = -1, past_end = false, sheet = nil, sized = 0, over = 0, under = 0, is_moved = false, has_gone = false, items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = nil,
 		count = 0, pass = before and before.pass or 0, due = before ~= nil and before.due, filling = false, reveal = nil }
 	--: is(seen, Seen)
 	node.seen = seen
@@ -830,26 +833,41 @@ local function in_a_menu(node)
 end
 --: is_function(in_a_menu, { Node }, { Boolean })
 
--- The visible part of the whole, from 0 to 1. Items at the same height form a row, and each of them counts as an equal
--- part of it, so this works for any arrangement that scrolls vertically.
-local function extent(shown, first, count, h)
+-- The visible part of the whole, from 0 to 1, by height: that of the items that have been in view is known (ui.heights), and the others count as high as those on average, so a
+-- few high items among many low ones don't change how large the part is while it moves. Items at the same height form a row, and each of them counts as an equal part of it, so
+-- this works for any arrangement that scrolls vertically.
+local function extent(known, shown, first, count, h)
+	--: is(known, heights.Heights)
 	--: is(shown, List(Node))
 	--: is(first, Number)
 	--: is(count, Number)
 	--: is(h, Number)
 	local top, bottom = shown[1], shown[#shown]
 	if not top or not bottom then return 0, 1 end
-	local before, after, next_y, row = 0, 0, nil, 0
-	for _, child in ipairs(shown) do
-		if child.y == top.y then before = before + 1 elseif not next_y then next_y = child.y end
-		if child.y == bottom.y then after, row = after + 1, max(row, child.h) end
+	-- Each row is as high as the next one is further down; the last one as its highest item.
+	local from, y, high = 1, top.y, 0
+	for n, child in ipairs(shown) do
+		if child.y ~= y then
+			for i = from, n - 1 do known:note(count, first + i - 1, (child.y - y) / (n - from)) end
+			from, y, high = n, child.y, 0
+		end
+		high = max(high, child.h)
 	end
-	local high = max(1e-9, next_y and next_y - top.y or top.h)
-	local hidden, seen = max(0, -top.y) / high, min(1, max(0, h - bottom.y) / max(1e-9, row))
-	local last = first + #shown - 1
-	return (first - 1 + before * hidden) / count, last == count and seen >= 1 and 1 or (last - after + after * seen) / count
+	for i = from, #shown do known:note(count, first + i - 1, high / (#shown - from + 1)) end
+	local above, whole = known:before(first), known:whole()
+	local is_start, is_end = first == 1 and top.y >= 0, first + #shown - 1 == count and bottom.y + bottom.h <= h + 1e-6
+	if above and whole and whole > 0 then
+		if is_start and is_end then return 0, 1 end
+		local part = min(1, h / max(whole, h))
+		if is_end then return 1 - part, 1 end
+		-- Not at the end, so it doesn't say that it is.
+		local start = is_start and 0 or min(max(0, (above - top.y) / whole), 1 - part - 1e-6)
+		return max(0, start), max(0, start) + part
+	end
+	-- Nothing in it has a height.
+	return 0, 1
 end
---: is_function(extent, { List(Node), Number, Number, Number }, { Number, Number })
+--: is_function(extent, { heights.Heights, List(Node), Number, Number, Number }, { Number, Number })
 
 -- Places the visible items, and removes those that are no longer visible, except for one with the focus, which has to
 -- keep receiving keys.
@@ -958,7 +976,9 @@ local function fill_items(node, seen, el)
 	local bar = el.bar
 	if bar then
 		bar.changes:read("wanted")
-		bar:set(node.path, extent(shown, first, count, node.h))
+		-- Another width wraps the items anew.
+		if seen.wide ~= node.w then seen.high, seen.wide = heights.new(), node.w end
+		bar:set(node.path, extent(seen.high, shown, first, count, node.h))
 	end
 	for key, child in pairs(seen.items) do
 		if child.pass ~= pass then
@@ -1033,6 +1053,12 @@ local function begin_at(node, from)
 	--: is(from, Number)
 	local el, seen = node.el, node.seen
 	if el.kind ~= "view" or not seen or seen.count == 0 then return end
+	local whole = seen.high:whole()
+	local at, inside = seen.high:index_at(from * (whole or 0))
+	if from > 0 and whole and at and inside then
+		-- As extent measures it. Whether this is the end shows when it's filled.
+		return go_to(node, seen, el.source.key_at(at), at, -inside)
+	end
 	local index = min(seen.count, floor(from * seen.count) + 1)
 	go_to(node, seen, el.source.key_at(index), index, from == 0 and huge or 0)
 	if from == 0 then return end
@@ -1190,8 +1216,10 @@ function UI:resize(w, h, scale)
 	local hub = self.hub
 	-- One to the same size doesn't reach the views inside, as nothing is measured again.
 	if w ~= self.w or h ~= self.h then hub.sized = hub.sized + 1 end
+	local by_w = w - self.w
 	self.w, self.h, hub.scale, hub.stale = w, h, scale, true
-	hub.state:resize(w)
+	-- What is beside the page keeps its width until it has been arranged again.
+	hub.state:resize(hub.state.w + by_w)
 	hub.damage = { { 0, 0, ceil(w * scale), ceil(h * scale) } }
 end
 
@@ -1625,9 +1653,11 @@ function UI:run_timers(now)
 end
 --: is_function(UI.run_timers, { UI, Number }, { Optional(Number) })
 
--- What the guests know of their size and want of the focus.
+-- What the page and the guests know of their size, and what guests want of the focus.
 local function ask_guests(hub)
 	--: is(hub, Hub)
+	local page = hub.page and hub.by_path[hub.page]
+	if page and page.w ~= hub.state.w then hub.state:resize(page.w) end
 	for at, guest in pairs(hub.guests) do
 		local node, state = hub.by_path[at], guest.state
 		if node and state.w ~= node.w then state:resize(node.w) end
@@ -1854,6 +1884,8 @@ local function draw_folds(list, inside, node, el, on, first, last, left, gutter)
 	local folding, is_over = on.folding, node.hub.hovered == node.path
 	if not folding or not is_over and #folding.folded == 0 then return end
 	local quiet = el.numbers or el.color
+	local top, high = on:foldable(first, last)
+	if is_over and top and high then inside:fill(left, top, node.w - left, high, el.color % 0x1000000 + 0x18000000) end
 	for _, one in ipairs(on:fold_marks(first, last)) do
 		if one.is_folded then
 			local dots = sign_layout(el.style, "⋯")

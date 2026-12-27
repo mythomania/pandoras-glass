@@ -1,6 +1,6 @@
 # Lists of things that aren't files
 
-A design. Built so far: step 1 of the build order (the folder's view over rows that are filed by key), as described under "The view" with the names that it got. The user's words are in everything.md ("task manager, disk usage, io usage?", "adapters? systemd/other init systems?", "no complaints about more general", and the two lines on the squares view). Everything else here was concluded by an LLM. Questions for the user are at the end and in [questions.md](questions.md).
+A design. Built so far: steps 1 and 2 of the build order: the folder's view over rows that are filed by key, as described under "The view" with the names that it got, and the list of running programs, as described under "As built: lists and processes". The user's words are in everything.md ("task manager, disk usage, io usage?", "adapters? systemd/other init systems?", "no complaints about more general", and the two lines on the squares view). Everything else here was concluded by an LLM. Questions for the user are at the end and in [questions.md](questions.md).
 
 ## What is missing
 
@@ -63,6 +63,21 @@ To check when building: whether `tools/carried` generates for a type function li
 - **Tiles** show the thing's preview (`Way.small` for its type, or the plain tile), the title, and the chosen properties below it.
 - **Opening a row** opens its thing with the Ways. A process or a service has none yet and shows by name; a view of a thing's properties is a small Way that can follow, and isn't part of this.
 - **In the search window,** each listing is one more `everything.sources` Source, asked when named (`in:processes firefox`), made by one adapter from `Listing` (`sources.found` over `finding.by_looking`). The lists themselves are found by their names, as "Shelf" is.
+
+## As built: lists and processes
+
+- **`lua/finding/listing.lua`** has `Row` (`key`, `name`, `properties`), `Changes` and `Listing`, without a type parameter: nothing in the code has one of its own. A kind of list declares its `Row` with the functions of its things directly on it, as a `PlacedFile` has `remove`, and a `Changes` and `Listing` of those: `lua/running/program_rows.lua`. The checker doesn't take those for a `finding.listing.Listing` (a list of rows of one kind could get another kind's row put in), so a Way is made per kind and reads the rows as they are carried, where they're the same.
+- **`listing.of`** isn't built: the processes don't come from a library's `list`. It comes with the services.
+- **`lua/everything/ways/list.lua`** is the Way: `list(o, { id, shows, row, kind })`. It follows first and lists then, keeps each row by key, and hands `everything.list_view` a `Supply` over the rows' properties. What is done to a row goes to the row with that key as it is now, not to the version that was shown.
+- **`lua/everything/list_kinds.lua`** has the kinds as data: for programs the columns, the default sort (processor, descending), and filter groups for state and memory. The id of a part is the property's name.
+- **`lua/everything/starting/lists.lua`** puts the listing into `begins` at `programs` and gives the action "Running programs" (`everything do running_programs`). `linux.system` hands `process_rows(interval_ms)` (`lua/linux/running_rows.lua`), which gets `/proc`, signals and nothing else.
+- **`lua/running/process_rows.lua`** is the sampler. `running.processes` got `one(pid, began)` for the row's functions.
+- **Sort, filter and columns** of such a list are kept by its window while it's open. The settings have them for folders only; a section per kind is still to add.
+- **The view stays at the beginning** of such a list when rows come before the first one (`stays_at_beginning` of the view's `Feed`); a folder keeps what is seen in place, as before.
+- **Offered on a row:** Pause, Continue, End. "End now" (`end_now`) isn't offered until the question before `Destructive` functions exists (step 3).
+- **Measured,** in a process namespace with 3,000 idle processes and 4 busy ones, on one core: listing `/proc` 3 to 5 ms; a pass 30 to 35 ms (3,770 files read, about 8 µs each, most of it the kernel making `stat`), in parts of 64 processes of under 1 ms each; 4 or 5 rows told. With the general way of reading a file (`linux.files.read_file`: five calls and a 64 KB buffer each) it was 90 to 130 ms, so `/proc` is read with one buffer in three calls. That is 1.5% of a core at 2 seconds and 3,000 processes, and 0.5% at 1,000, so the interval stays at 2 seconds and the sampler stays in the app's process.
+- **Carrying a row** to a follower (JSON and its hash) costs about 0.3 ms, far more than reading it. So rows are listed and told in parts of 32 (about 14 ms each), and the first two times, when every row is new or gets its first rates, take 0.3 s per 1,000 processes in all.
+- **Not built of what is below:** the search source (`in:processes`), the order standing still while a button is down or a menu is open, a view that keeps its place when scrolled down in a list that re-sorts (it follows rows that didn't move, as a folder does), tiles and squares for programs, `parent_key` shown as a tree, a page in the background that stops following.
 
 ## Live updates and their cost
 
@@ -183,7 +198,7 @@ Each of those still needs its own access handed in `start.lua` (a bus name, a se
 ## Build order
 
 1. `things.ordered`, `everything.arranged`, `list_view.lua`; the folder Way on them with columns as data. No change in behavior, except that a change no longer sorts everything. *Built.*
-2. `finding.listing`, the `list` Way, `starting/lists.lua`, the search source; processes.
+2. `finding.listing`, the `list` Way, `starting/lists.lua`; processes. *Built, without the search source.*
 3. `take_back`, and the question before `Destructive` functions.
 4. Services.
 5. `space_use` as a listing, `contained_bytes`, the squares layout.

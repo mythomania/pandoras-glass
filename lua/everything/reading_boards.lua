@@ -21,7 +21,7 @@ return function(o)
 		local reader = o.readers[what.format]
 		if not reader or count >= MOST then
 			local no = { is = "not now", why = "Too many boards are being read.", again_in_ms = AGAIN_MS } --: is(no, results.Result(board_views.Changed))
-			local unknown = results.failed("This kind of board isn't known.") --: is(unknown, results.Result(board_views.Changed))
+			local unknown = results.failed("Unsupported board format.") --: is(unknown, results.Result(board_views.Changed))
 			return results.later(o.tools, told, reader and no or unknown)
 		end
 		count = count + 1
@@ -37,7 +37,7 @@ return function(o)
 			if is_over then return end
 			if content.is ~= "done" then return finish(content) end
 			stop = opening_boards.changed(o.tools, reader, content.value, what.edits, function(new, unfit, why)
-				if not new then return finish(results.failed(why or "This board can't be written.")) end
+				if not new then return finish(results.failed(why or "Can't write this board.")) end
 				local out = { content = new, unfit = unfit } --: is(out, board_views.Changed)
 				finish(results.done(out))
 			end)
@@ -50,7 +50,7 @@ return function(o)
 	end, read = function(what, told)
 		local reader = o.readers[what.format]
 		if not reader then
-			local unknown = results.failed("This kind of board isn't known.") --: is(unknown, results.Result(String))
+			local unknown = results.failed("Unsupported board format.") --: is(unknown, results.Result(String))
 			return results.later(o.tools, told, unknown)
 		end
 		if count >= MOST then
@@ -85,7 +85,7 @@ return function(o)
 				for i, one in ipairs(file.board.holds) do holds[i] = json.any_text(one) end
 				local background = file.board.background
 				written = '{"items":[' .. table.concat(items, ",") .. '],"holds":[' .. table.concat(holds, ",") .. "]" .. (background and ',"background":' .. json.any_text(background) or "") .. "}"
-			end, function() if written then finish(results.done(written)) else finish(results.failed(trouble or "This board can't be read.")) end end)
+			end, function() if written then finish(results.done(written)) else finish(results.failed(trouble or "Can't read this board.")) end end)
 		end
 		--: is_function(read, { String }, {})
 		local text = what.text

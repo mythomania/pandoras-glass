@@ -62,25 +62,25 @@ return function(o)
 			local own = limited(require("folders.single")(disk.at(place), name), place, true)
 			return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), documents = documents_of(own), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = require("everything.thing").in_folder(reach, "", name) }
 		end
-		return nil, (name or "What was shared") .. " isn't there anymore."
+		return nil, (name or "The shared item") .. " no longer exists."
 	end
 	-- By where the sources are, as several versions can be installed.
 	local script_path = (sys.own_directory("cache") or state) .. "/page-" .. hash.hex(hash.sha256(sys.files.realpath(source) or source)):sub(1, 16) .. ".js"
 	local function prepare(told)
 		local stream, trouble = sys.build_page(script_path)
-		if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
+		if not stream then return told("Can't build the web page: " .. tostring(trouble)) end
 		stream:watch(function()
 			local text, why = stream:read(65536)
 			if text == "" then return end
 			stream:close()
 			-- After an error, an older page is still there, which might not fit.
-			told(text ~= "done" and "The web page can't be built: " .. tostring(text or why) or nil)
+			told(text ~= "done" and "Can't build the web page: " .. tostring(text or why) or nil)
 		end)
 	end
 	-- Search in a shared folder doesn't read metadata, because its results would tell others what is in it, such as prompts.
 	local function serve(now, bases, devices, keep)
 		local script = sys.files.read_file(script_path)
-		if not script then return nil, "The web page couldn't be built." end
+		if not script then return nil, "Can't build the web page." end
 		local tools = { now_ms = sys.now_ms, wake = sys.wake }
 		tiles = tiles or require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) })
 		return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)

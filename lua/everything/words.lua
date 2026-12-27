@@ -1,4 +1,5 @@
--- Formats the names and values of any interface for display. The end of a name determines the unit of a number: size_bytes, changed_at_unix_seconds.
+-- Formats the names and values of any interface for display. The end of a name determines the unit of a number: size_bytes, changed_at_unix_seconds, read_bytes_per_second,
+-- processor_share (1 is all of one, written as 100%).
 --
 --   words.label(name): "changed_at_unix_seconds" -> "Changed at"
 --   words.type(name): the display name of a type
@@ -17,7 +18,7 @@ local M = {}
 local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
 local UNITS = { "bytes", "KB", "MB", "GB", "TB", "PB" }
 -- Longer ones first.
-local ENDS = { "_unix_seconds", "_seconds", "_bytes", "_ms" }
+local ENDS = { "_bytes_per_second", "_unix_seconds", "_seconds", "_bytes", "_share", "_ms" }
 local LINE = 160
 
 function M.bytes(count)
@@ -81,6 +82,9 @@ function M.new(o)
 		if type(value) == "number" then
 			if name:sub(-13) == "_unix_seconds" then return time_text(value) end
 			if name:sub(-6) == "_bytes" then return M.bytes(value) end
+			if name:sub(-17) == "_bytes_per_second" then return M.bytes(value) .. "/s" end
+			-- Of one: 2 is two of them in full.
+			if name:sub(-6) == "_share" then return json.number(math.floor(value * 1000 + 0.5) / 10) .. "%" end
 			if name:sub(-8) == "_seconds" then return seconds_text(value) end
 			if name:sub(-3) == "_ms" then return seconds_text(value / 1000) end
 			return json.number(value)

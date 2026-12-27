@@ -258,7 +258,7 @@ function wrong(type_, kind, said)
 		local choices = M.choices(type_)
 		return choices and one_of(choices) or same or first
 	elseif type_.is == "record" then return kind ~= "record" and "Expected an object." or nil
-	elseif type_.is == "list" then return kind ~= "list" and "Expected a list." or nil
+	elseif type_.is == "list" then return kind ~= "list" and "Expected an array." or nil
 	elseif type_.is == "null" then return kind ~= "nothing" and "Expected null." or nil
 	elseif type_.is == "boolean" then return kind ~= "yes or no" and "Expected true or false." or nil
 	elseif type_.is == "number" then
@@ -269,7 +269,7 @@ function wrong(type_, kind, said)
 			for _, one in ipairs(choices) do if number and tonumber(one) == number then return nil end end
 			return one_of(choices)
 		end
-		if number and type_.is_whole and number % 1 ~= 0 then return "Expected a whole number." end
+		if number and type_.is_whole and number % 1 ~= 0 then return "Expected an integer." end
 		if number and (not least or number >= least) and (not most or number <= most) then return nil end
 		return least and most and ("Expected a number from %g to %g."):format(least, most) or least and "Expected a number of at least " .. least .. "." or most and "Expected a number of at most " .. most .. "." or "Expected a number."
 	elseif type_.is == "text" then
@@ -279,7 +279,7 @@ function wrong(type_, kind, said)
 			return one_of(choices)
 		end
 		if type_.pattern == M.SIX_DIGITS and not (kind == "text" and said:find(COLOR)) then return "Expected a color such as #1d2127." end
-		if kind == "number" or kind == "yes or no" or kind == "nothing" or kind == "record" or kind == "list" then return "Expected text." end
+		if kind == "number" or kind == "yes or no" or kind == "nothing" or kind == "record" or kind == "list" then return "Expected a string." end
 		local length = type_.least or type_.most
 		if not length or kind ~= "text" then return nil end
 		local _, further = said:gsub("[\128-\191]", "")

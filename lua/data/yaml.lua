@@ -38,7 +38,7 @@ end
 
 function M.text_source(text, like, in_brackets)
 	--: is(text, String); is(like, String); is(in_brackets, Boolean)
-	if not json.is_utf8(text) then return nil, "It isn't UTF-8." end
+	if not json.is_utf8(text) then return nil, "Not UTF-8." end
 	local has_control = find(text, "[%z\1-\8\11-\31\127]") ~= nil
 	local lines = text:match("^(.-)\n*$") or text
 	if (like == "|" or like == ">") and not in_brackets and not has_control and find(text, "\n", 1, true) and lines ~= "" and not find(lines, "^[ \t\n]") then
@@ -145,7 +145,7 @@ local function value(source)
 	local read = reader.read(source, nil)
 	local one = read.root.items[1]
 	for _, each in ipairs(read.mistakes) do if not each.why:find(ALIAS) then return nil, each.why, 0 end end
-	if not one or #read.root.items ~= 1 then return nil, "Only one value can be here.", 0 end
+	if not one or #read.root.items ~= 1 then return nil, "Only one value is allowed here.", 0 end
 	return one, nil, #read.comments
 end
 --: is_function(value, { String }, { Optional(Node), Optional(String), Number })
@@ -397,7 +397,7 @@ end, pieces = function(given, needs_names)
 	end
 	for _, top in ipairs(read.root.items) do
 		if needs_names then
-			if top.kind ~= "record" then return nil, "Can't paste here: entries need a name." end
+			if top.kind ~= "record" then return nil, "Can't paste here: items need a key." end
 			for _, one in ipairs(top.items) do put(one) end
 		elseif top.kind == "list" and top.style == "block" then for _, one in ipairs(top.items) do put(one) end
 		else put(top) end

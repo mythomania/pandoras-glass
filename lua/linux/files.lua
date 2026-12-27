@@ -290,12 +290,12 @@ return function(c, memory)
 	local function sync_dir(p)
 		--: is(p, String)
 		local fd, reason = c.open(p, c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
-		if not fd then return nil, message("cannot be sure of the names in", p, reason) end
+		if not fd then return nil, message("cannot sync directory", p, reason) end
 		local ok, why = sync(fd)
 		c.close(fd)
 		-- EINVAL: a file system that can't do this for directories (fsync(2)).
 		if ok or why == c.EINVAL then return true end
-		return nil, message("cannot be sure of the names in", p, why)
+		return nil, message("cannot sync directory", p, why)
 	end
 	--: is_function(sync_dir, { String }, { Optional(Boolean), Optional(String) })
 
@@ -376,10 +376,10 @@ return function(c, memory)
 	-- Waits until the disk has all of it. Its name is stored apart: sync_dir.
 	function File:sync()
 		local fd = self.fd
-		if not fd then return nil, "cannot store " .. self.path .. ": it is closed" end
+		if not fd then return nil, "cannot sync " .. self.path .. ": it is closed" end
 		local ok, reason = sync(fd)
 		if ok then return true end
-		return nil, message("cannot store", self.path, reason)
+		return nil, message("cannot sync", self.path, reason)
 	end
 	--: is_function(File.sync, { File }, { Optional(Boolean), Optional(String) })
 
@@ -477,13 +477,13 @@ return function(c, memory)
 		local size, reason = c.listxattr(named(p), room)
 		if not size then
 			if reason == c.EOPNOTSUPP then return found end
-			return nil, message("cannot read what is known about", p, reason)
+			return nil, message("cannot read the extended attributes of", p, reason)
 		end
 		for full in room:text(0, size):gmatch("[^%z]+") do
 			local name = full:match("^user%.(.+)$")
 			if name then
 				local count, why = c.getxattr(named(p), full, room)
-				if count then found[#found + 1] = { name = name, text = room:text(0, count) } elseif why ~= c.ENODATA then return nil, message("cannot read what is known about", p, why) end
+				if count then found[#found + 1] = { name = name, text = room:text(0, count) } elseif why ~= c.ENODATA then return nil, message("cannot read the extended attributes of", p, why) end
 			end
 		end
 		return found
@@ -495,7 +495,7 @@ return function(c, memory)
 		if name == "" or name:find("%z") then return nil, ("%q isn't a valid name"):format(name) end
 		local ok, reason = c.setxattr(named(p), "user." .. name, memory.view(text), 0)
 		if ok then return true end
-		return nil, message("cannot write " .. name .. " about", p, reason)
+		return nil, message("cannot set attribute " .. name .. " on", p, reason)
 	end
 	--: is_function(M.set_attribute, { String, String, String }, { Optional(Boolean), Optional(String) })
 
@@ -505,7 +505,7 @@ return function(c, memory)
 		if name == "" or name:find("%z") then return true end
 		local ok, reason = c.removexattr(named(p), "user." .. name)
 		if ok or reason == c.ENODATA then return true end
-		return nil, message("cannot remove " .. name .. " from", p, reason)
+		return nil, message("cannot remove attribute " .. name .. " from", p, reason)
 	end
 	--: is_function(M.remove_attribute, { String, String }, { Optional(Boolean), Optional(String) })
 
@@ -519,7 +519,7 @@ return function(c, memory)
 		--: is(p, String); is(rights, Number)
 		local ok, reason = c.chmod(named(p), rights)
 		if ok then return true end
-		return nil, message("cannot change who may use", p, reason)
+		return nil, message("cannot change the permissions of", p, reason)
 	end
 	--: is_function(M.set_rights, { String, Number }, { Optional(Boolean), Optional(String) })
 
@@ -542,11 +542,11 @@ return function(c, memory)
 	function M.sync_file_system(p)
 		--: is(p, String)
 		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC)
-		if not fd then return nil, message("cannot store", p, reason) end
+		if not fd then return nil, message("cannot sync", p, reason) end
 		local ok, why = c.syncfs(fd)
 		c.close(fd)
 		if ok then return true end
-		return nil, message("cannot store", p, why)
+		return nil, message("cannot sync", p, why)
 	end
 	--: is_function(M.sync_file_system, { String }, { Optional(Boolean), Optional(String) })
 

@@ -20,7 +20,7 @@ local M = {}
 --: Options = { tools = results.Tools, look = file_at.Look, field = fields.Field }
 --: Drafted = { look = file_at.Look, text = Function({}, { Optional(String) }), set = Function({ String, String }, { Function({}, {}) }), clear = Function({}, {}), compare = Function({ results.Told(String) }, { results.Running }), rebase = Function({ results.Told(Boolean) }, { results.Running }), out = Function({}, { Optional(json.Json) }), back = Function({ Optional(json.Json) }, {}) }
 
-local CHANGED = "another program changed the file"
+local CHANGED = "another app changed the file"
 
 function M.new(o)
 	--: is(o, Options)

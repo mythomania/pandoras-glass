@@ -240,7 +240,7 @@ function M.any_reader(tools, readers)
 	end
 	return { formats = formats, read = function(original, told)
 		local reader = by_name[original.format.name]
-		if not reader then return results.later(tools, told, results.failed(original.format.name .. " can't be read here")) end
+		if not reader then return results.later(tools, told, results.failed(original.format.name .. " isn't supported")) end
 		return reader.read(original, told)
 	end }
 end

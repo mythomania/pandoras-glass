@@ -95,13 +95,13 @@ local function fields_of(item, by_id)
 			return true
 		end
 		--: is_function(add, { String, boards.End, Optional(Point) }, { Boolean })
-		if not add("from", what.from, points[1]) or not add("to", what.to, points[#points]) then return nil, "a line needs something at both ends on this kind of board" end
+		if not add("from", what.from, points[1]) or not add("to", what.to, points[#points]) then return nil, "a JSON Canvas edge must connect two nodes" end
 		if what.from.has_arrow then fields.fromEnd = "arrow" end
 		if not what.to.has_arrow then fields.toEnd = "none" end
 		if what.text and what.text ~= "" then fields.label = what.text end
 		return fields, nil
 	end
-	if place.turned_radians ~= 0 then return nil, "nothing is turned on this kind of board" end
+	if place.turned_radians ~= 0 then return nil, "JSON Canvas has no rotation" end
 	fields.x, fields.y, fields.width, fields.height = whole(place.x), whole(place.y), whole(place.width), whole(place.height)
 	if what.is == "text" then fields.type, fields.text = "text", what.text
 	elseif what.is == "file" then
@@ -112,7 +112,7 @@ local function fields_of(item, by_id)
 		fields.type = "group"
 		if what.text ~= "" then fields.label = what.text end
 	elseif what.is == "unknown" then fields.type = what.name
-	else return nil, ("there is no %s on this kind of board"):format(what.is) end
+	else return nil, ("JSON Canvas has no %s"):format(what.is) end
 	return fields, nil
 end
 --: is_function(fields_of, { Item, Map(String, Item) }, { Optional(schema.Fields), Optional(String) })
