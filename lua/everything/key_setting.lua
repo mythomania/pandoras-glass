@@ -6,8 +6,12 @@
 --   Setter: listen(id) -> Listening
 --   Listening: says(): what the person can do now. hear(key) -> what came of it, once it's over ("": nothing to say); nil: it still listens. changed: the commands that got other keys
 --   key_setting.with_own(defaults, own, is_action) -> the defaults, and a binding for each action with a key of the person's that has none there
+--   A command of the settings can be an action with arguments (actions.given), such as "set_property name=rating value=5": a binding of its own, under that text
+--   key_setting.action_of(id) -> the id of the action that such a command runs; of any other its own
+--   key_setting.named(keys, pointer) -> the person's keys by command, with an entry for each action with arguments that is only bound to the pointer, as nothing else names it
 local bindings = require("ui.bindings")
 local controls = require("ui.control")
+local given = require("actions.given")
 
 local M = {}
 
@@ -33,6 +37,25 @@ local SCOPE, SCOPES = "thing", { "thing", "text" } --: is(SCOPES, List(String))
 local function is_free_in_text(key) return key:find("ctrl+", 1, true) ~= nil or key:find("alt+", 1, true) ~= nil or key:find("super+", 1, true) ~= nil or key:find("^f%d+$") ~= nil or key:find("^shift%+f%d+$") ~= nil end
 --: is_function(is_free_in_text, { String }, { Boolean })
 
+function M.action_of(id)
+	--: is(id, String)
+	local own, has = given.read(id)
+	return own and has and own.id or id
+end
+--: is_function(M.action_of, { String }, { String })
+
+function M.named(keys, pointer)
+	--: is(keys, Keys); is(pointer, Keys)
+	local out = {} --: is(out, Keys)
+	for id, own in pairs(keys) do out[id] = own end
+	for id in pairs(pointer) do
+		local _, has = given.read(id)
+		if has and not out[id] then out[id] = {} end
+	end
+	return out
+end
+--: is_function(M.named, { Keys, Keys }, { Keys })
+
 function M.with_own(defaults, own, is_action)
 	--: is(defaults, List(bindings.Binding)); is(own, Keys); is(is_action, Function({ String }, { Boolean }))
 	local out, has, ids = {}, {}, {} --: is(out, List(bindings.Binding)); is(has, Set(String)); is(ids, List(String))
@@ -42,7 +65,8 @@ function M.with_own(defaults, own, is_action)
 	for _, id in ipairs(ids) do
 		local is_free = true
 		for _, key in ipairs(own[id] or {}) do is_free = is_free and is_free_in_text(key) end
-		out[#out + 1] = { id = id, scope = SCOPE, keys = {}, in_text = is_free }
+		local with, has = given.read(id)
+		out[#out + 1] = { id = id, scope = SCOPE, keys = {}, in_text = is_free, runs = with and has and with.id or nil, args = with and has and with.args or nil }
 	end
 	return out
 end

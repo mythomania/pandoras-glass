@@ -1,6 +1,7 @@
 -- Shows the metadata of an image or a font as a tree. It's converted to JSON, which the Way for data files displays (docs/metadata.md).
 --
---   metadata({ reading, read_font, data }) -> a Way. reading: picture.metadata.reading's. read_font: of font.metadata; nil: fonts aren't read here. data: everything.ways.data's Way
+--   metadata({ reading, read_font, data, set }) -> a Way. reading: picture.metadata.reading's. read_font: of font.metadata; nil: fonts aren't read here. data: everything.ways.data's Way
+--     set(thing) -> the properties that people set on it (finding.settable), which are the first section, "Properties"; nil: they aren't shown
 local as_document = require("character_cards.as_document")
 local cards = require("character_cards.card")
 local entries = require("picture.metadata.entries")
@@ -8,6 +9,8 @@ local font_metadata = require("font.metadata")
 local interpreting = require("picture.metadata.interpreting")
 local json = require("web.json")
 local kinds = require("files.kinds")
+local property_kind = require("finding.property_kind")
+local settable = require("finding.settable")
 local readings = require("picture.metadata.reading")
 local recognized = require("everything.recognized")
 local results = require("results")
@@ -15,7 +18,7 @@ local thing = require("everything.thing")
 local way = require("everything.way")
 
 --: local Entry = entries.Entry
---: Options = { reading = readings.Reading, read_font = Optional(font_metadata.Read), data = way.Way }
+--: Options = { reading = readings.Reading, read_font = Optional(font_metadata.Read), data = way.Way, set = Optional(Function({ thing.Thing }, { settable.Settable })) }
 
 -- For files in a folder, whose content hasn't been read yet.
 local ENDINGS = {} --: is(ENDINGS, Set(String))
@@ -26,6 +29,8 @@ local CARD, GREETINGS, EXAMPLES = "Character card", "Alternate greetings", "Exam
 local CARD_TEXTS = {} --: is(CARD_TEXTS, Set(String))
 for _, one in ipairs({ "Description", "Personality", "Scenario", "First message", "System prompt", "Post-history instructions", "Creator's notes", "Group only greetings" }) do CARD_TEXTS[one] = true end
 
+-- The section of what people set.
+local SET = "Properties"
 -- About as many as the window has room for.
 local LINES = 22
 
@@ -84,21 +89,43 @@ return function(o)
 				return { content = front .. own, format = "chat_markdown", summary = as_document.counted(cards.words(own), "word", "words") }
 			end
 			--: is_function(render, { List(String), String }, { Optional(way.Rendered) })
+			local has_set = false
+			-- Tells the sections, after the one of what people set, where each name is one line with all that it has.
+			local function tell(all, hear)
+				--: is(all, List(Entry)); is(hear, results.Told(String))
+				local set = o.set
+				if not set then
+					sections = all
+					return hear(results.done(entries.write(all)))
+				end
+				set(around.thing).list(function(listed)
+					local names, said = {}, {} --: is(names, List(String)); is(said, Map(String, String))
+					for _, one in ipairs(listed.is == "done" and listed.value or {}) do
+						local before = said[one.name]
+						if not before then names[#names + 1] = one.name end
+						said[one.name] = (before and before .. ", " or "") .. property_kind.said(one)
+					end
+					local own, with = {}, {} --: is(own, List(Entry)); is(with, List(Entry))
+					for i, name in ipairs(names) do own[i] = entries.text(name, said[name] or "") end
+					has_set = #own > 0
+					if has_set then with[1] = entries.group(SET, own) end
+					for _, one in ipairs(all) do with[#with + 1] = one end
+					sections = with
+					hear(results.done(entries.write(with)))
+				end)
+			end
+			--: is_function(tell, { List(Entry), results.Told(String) }, {})
 			local function read_with(read, hear)
 				--: is(read, Function({ results.Told(String) }, {})); is(hear, results.Told(String))
 				if read_font then
 					return read_font(around.at(), function(all, why)
 						if not all then return hear(results.failed("Can't read this font: " .. (why or "it can't be read") .. ".")) end
-						sections = all
-						hear(results.done(entries.write(all)))
+						tell(all, hear)
 					end)
 				end
 				read(function(content)
 					if content.is ~= "done" then return hear(content) end
-					o.reading.read(content.value, function(found)
-						sections = found.sections
-						hear(results.done(readings.json(found)))
-					end)
+					o.reading.read(content.value, function(found) tell(found.sections, hear) end)
 				end)
 			end
 			--: is_function(read_with, { Function({ results.Told(String) }, {}), results.Told(String) }, {})
@@ -106,7 +133,11 @@ return function(o)
 				if first.is ~= "done" then return told(nil) end
 				local text = first.value
 				local saved = around.saved --: is(saved, Optional(json.Json))
-				if saved == nil then saved = { is = "object", fields = { as = "tree", open = { is = "list", items = read_font and opened_of(sections) or expanded(sections) } } } end
+				if saved == nil then
+					local open = read_font and opened_of(sections) or expanded(sections)
+					if has_set and not read_font then open[#open + 1] = "/0/" .. SET end
+					saved = { is = "object", fields = { as = "tree", open = { is = "list", items = open } } }
+				end
 				local function part_of(one)
 					--: is(one, thing.Thing)
 					return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".json", value = {}, can = {} }

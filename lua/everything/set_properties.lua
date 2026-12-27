@@ -4,12 +4,16 @@
 --   set_properties.new(options) -> SetProperties; options:
 --     kept: a finding.settable_in_store InStore, which has the properties of what can't keep them itself, and what was set recently
 --     path_of(at) -> the path on a disk of this computer, or nil. folder(path): the folder there (folders.folder)
+--     kinds: the kinds declared for names (finding.kinds_in_store); nil: every value is a text
 --   SetProperties:
 --     of(thing) -> its Settable: of a file on a disk its own properties, and the kept ones for what the file doesn't take; of anything else the kept ones, by its address
 --     actions_of(things, told) -> "set_property" and "remove_property" for these things. told: everything.doing's Done
 --       set_property takes `name` and `value`. Without a value the property is only there, which finding.property calls a tag with this name; one that is there stays.
 --       With a value it replaces what the thing has under that name, but a "tag", of which a thing has any number
 --       remove_property takes `name`: every property of that name goes, and the one without a value that is called so
+--       With `kinds`: the value of a name with a declared kind is asked and read as that kind says, and "set_property_kind" declares one (everything.property_kinds)
+--     kind_of(name) -> the declared Kind, or nil. names() -> the names that a person may want to see of things: those with a kind, and those that were set lately
+--     follow(hear) -> stops it. hear(): properties of some things, or the kinds, are different now
 --     source(id, label, scope, open) -> a Source of the search window (everything.sources): the things whose properties are kept in the store, found by them as typed
 --       (everything.typed_search). open(at, name): shows what is at an address
 local doing = require("everything.doing")
@@ -17,9 +21,13 @@ local folders = require("folders.folder")
 local invoking = require("actions.invoking")
 local palettes = require("ui.palette")
 local percent = require("web.percent")
+local kinds_in_store = require("finding.kinds_in_store")
 local property = require("finding.property")
+local property_kind = require("finding.property_kind")
+local property_kinds = require("everything.property_kinds")
 local results = require("results")
 local settable = require("finding.settable")
+local settable_as_text = require("finding.settable_as_text")
 local settable_in_store = require("finding.settable_in_store")
 local sources = require("everything.sources")
 local thing = require("everything.thing")
@@ -34,11 +42,15 @@ local M = {}
 --:   kept = settable_in_store.InStore,
 --:   path_of = Function({ String }, { Optional(String) }),
 --:   folder = Function({ String }, { folders.Folder }),
+--:   kinds = Optional(kinds_in_store.Kinds),
 --: }
 --: SetProperties = {
 --:   of = Function({ Thing }, { settable.Settable }),
 --:   actions_of = Function({ List(Thing), doing.Done }, { List(invoking.Action) }),
 --:   source = Function({ String, String, List(String), Function({ String, String }, {}) }, { sources.Source }),
+--:   kind_of = Function({ String }, { Optional(property_kind.Kind) }),
+--:   names = Function({}, { List(String) }),
+--:   follow = Function({ Function({}, {}) }, { Function({}, {}) }),
 --: }
 -- One thing's part of a step: what it lost and what it got.
 --: Step = {
@@ -55,10 +67,8 @@ local MOST_FOUND = 20
 -- As people read one: "to read", "for: the harbor project".
 function M.said(one)
 	--: is(one, property.Property)
-	if one.is == "text" then return one.name == TAG and one.text or one.name .. ": " .. one.text
-	elseif one.is == "number" then return one.name .. ": " .. tostring(one.number)
-	elseif one.is == "time" then return one.name .. ": " .. tostring(one.unix_seconds)
-	else return one.name .. ": " .. (one.is_so and "yes" or "no") end
+	if one.is == "text" and one.name == TAG then return one.text end
+	return one.name .. ": " .. property_kind.said(one)
 end
 --: is_function(M.said, { property.Property }, { String })
 
@@ -72,7 +82,15 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	local kept = o.kept
+	local kept, kinds = o.kept, o.kinds
+	local hearers = {} --: is(hearers, Map(Function({}, {}), Boolean))
+	local function changed() for hear in pairs(hearers) do hear() end end
+	--: is_function(changed, {}, {})
+	local function kind_of(name)
+		--: is(name, String)
+		return kinds and kinds.of(name) or nil
+	end
+	--: is_function(kind_of, { String }, { Optional(property_kind.Kind) })
 
 	-- The file is looked up for each call: a change of its attributes makes it another version, which the one that was found before isn't.
 	local function own_of(path)
@@ -130,7 +148,7 @@ function M.new(o)
 		--: is(one, Thing)
 		local path, beside = o.path_of(one.at), kept.of(one.at)
 		if not path then return beside end
-		return settable.either(own_of(path), beside)
+		return settable.either(settable_as_text(own_of(path), kind_of), beside)
 	end
 	--: is_function(of, { Thing }, { settable.Settable })
 
@@ -147,7 +165,10 @@ function M.new(o)
 		local function go_on(i)
 			--: is(i, Number)
 			local step = steps[is_back and #steps + 1 - i or i]
-			if not step then return hear(nil) end
+			if not step then
+				changed()
+				return hear(nil)
+			end
 			local gone, come = is_back and step.put or step.taken, is_back and step.taken or step.put
 			local function put(j)
 				--: is(j, Number)
@@ -223,18 +244,42 @@ function M.new(o)
 				if one.name ~= TAG and not is_value[one.text] then values[#values + 1], is_value[one.text] = { value = one.text, label = one.text, note = one.name }, true end
 			end
 		end
-		out[1] = { id = "set_property", needs = { { name = "name", wants = "property name", label = "Property name", choices = names, typed = as_typed }, { name = "value", wants = "property value", label = "Value", choices = values, typed = as_typed } }, run = function(given, context)
+		out[1] = { id = "set_property", needs = { { name = "name", wants = "property name", label = "Property name", choices = names, typed = as_typed }, { name = "value", wants = "property value", label = "Value", choices = values, typed = as_typed, for_given = function(given)
+			local name = given.name
+			local kind = type(name) == "string" and kind_of(name) or nil
+			return kind and type(name) == "string" and property_kinds.value_param(kind, name, kept.recent()) or nil
+		end } }, run = function(given, context)
 			local name, value = given.name, given.value
 			if type(name) ~= "string" or name == "" or type(value) ~= "string" then return context.finish() end
+			local kind = value ~= "" and kind_of(name) or nil
 			local new, is_one_of_many = M.meant(name, value)
-			kept.note_used(new)
-			run(things, "set “" .. M.said(new) .. "” on " .. called(things), function(now)
-				local taken = {} --: is(taken, List(property.Property))
+			local all, why = { new }, nil --: is(all, List(property.Property)); is(why, Optional(String))
+			if kind then
+				local of_kind, no = property_kind.value(kind, name, value)
+				all, why, is_one_of_many = of_kind or {}, no, false
+			end
+			if why then
+				told(nil, "Can't set “" .. name .. "”: " .. why .. ".")
+				return context.finish()
+			end
+			local said = {} --: is(said, List(String))
+			for i, one in ipairs(all) do
+				kept.note_used(one)
+				said[i] = i == 1 and M.said(one) or property_kind.said(one)
+			end
+			run(things, "set “" .. table.concat(said, ", ") .. "” on " .. called(things), function(now)
+				local taken, put = {}, {} --: is(taken, List(property.Property)); is(put, List(property.Property))
 				for _, one in ipairs(now) do
-					if settable.is_same(one, new) then return {}, {} end
-					if one.name == new.name and not is_one_of_many then taken[#taken + 1] = one end
+					local stays = one.name ~= name or is_one_of_many
+					for _, each in ipairs(all) do stays = stays or settable.is_same(one, each) end
+					if not stays then taken[#taken + 1] = one end
 				end
-				return taken, { new }
+				for _, each in ipairs(all) do
+					local is_there = false
+					for _, one in ipairs(now) do is_there = is_there or settable.is_same(one, each) end
+					if not is_there then put[#put + 1] = each end
+				end
+				return taken, put
 			end, told, context.finish)
 		end }
 		out[2] = { id = "remove_property", needs = { { name = "name", wants = "property name", label = "Property name", choices = names, typed = as_typed } }, run = function(given, context)
@@ -246,6 +291,7 @@ function M.new(o)
 				return taken, {}
 			end, told, context.finish)
 		end }
+		if kinds then out[3] = property_kinds.action(kinds, names, told, changed) end
 		return out
 	end
 	--: is_function(actions_of, { List(Thing), doing.Done }, { List(invoking.Action) })
@@ -256,7 +302,7 @@ function M.new(o)
 		local found = { id = id, label = label, scope = scope, asked = "always", open = function(_)
 			return { ask = function(words, add, ended)
 				--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
-				local conditions = typed_search(words)
+				local conditions = typed_search(words, kind_of)
 				if #conditions == 0 then
 					ended()
 					return nil
@@ -286,7 +332,17 @@ function M.new(o)
 	end
 	--: is_function(source, { String, String, List(String), Function({ String, String }, {}) }, { sources.Source })
 
-	local own = { of = of, actions_of = actions_of, source = source } --: is(own, SetProperties)
+	local own = { of = of, actions_of = actions_of, source = source, kind_of = kind_of, names = function()
+		local out, has = kinds and kinds.names() or {}, {} --: is(has, Set(String))
+		for _, name in ipairs(out) do has[name] = true end
+		for _, one in ipairs(kept.recent()) do if not has[one.name] then out[#out + 1], has[one.name] = one.name, true end end
+		if not has[TAG] then out[#out + 1] = TAG end
+		table.sort(out)
+		return out
+	end, follow = function(hear)
+		hearers[hear] = true
+		return function() hearers[hear] = nil end
+	end } --: is(own, SetProperties)
 	return own
 end
 --: is_function(M.new, { Options }, { SetProperties })

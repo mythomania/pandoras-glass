@@ -5,6 +5,7 @@
 --     names (optional): an everything.known_names KnownNames, which knows the names in a folder that has no index
 --       Whoever gives it says that each root is all of the folder at its path. Only then an index answers for names as well; without it names are listed from the root's folder, which can be less than
 --       what is at the path, as with what is shared
+--     kind_of (optional): as everything.typed_search takes it
 --     titled (optional): things are also found by what they're called, where `names` knows that (its Titled); such a root is asked of `names` although it has an index
 --     folder_at(path), index(path): as in everything.file_search. nil: roots have no path, and what a .gitignore leaves out is found as well
 --     roots(): the folders. at: the address. name: its display name. folder: the folder itself. path: on the disk, or nil
@@ -24,6 +25,7 @@ local file_search = require("everything.file_search")
 local known_names = require("everything.known_names")
 local left_out = require("folders.left_out")
 local property = require("finding.property")
+local property_kind = require("finding.property_kind")
 local reaching = require("everything.reach")
 local results = require("results")
 local text_files = require("everything.text_files")
@@ -39,7 +41,7 @@ local M = {}
 --: Found = { thing = thing.Thing, places = List(String), line = Optional(String), rank = Number }
 -- place: the index that knows the root's names, if there is one. known: the names that are kept of it, if it has no index
 --: Walk = { root = Root, list = Function({ results.Told(results.Part(folder_finding.Found)) }, { results.Running }), place = Optional(file_search.Place), known = Optional(known_names.Known) }
---: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.FolderAt), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(known_names.KnownNames), titled = Optional(Boolean) }
+--: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.FolderAt), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(known_names.KnownNames), titled = Optional(Boolean), kind_of = Optional(Function({ String }, { Optional(property_kind.Kind) })) }
 --: Look = Function({ String, Function({ List(Found) }, {}), Function({ Boolean }, {}), Optional(String) }, { results.Running })
 -- The part of MOST that names can take, so that some is left for contents.
 local MOST_NAMES = 200
@@ -124,7 +126,7 @@ function M.new(o)
 	return function(words, add, told_end, reads_what)
 		--: is(told_end, Function({ Boolean }, {})); is(reads_what, Optional(String))
 		local lines = weak_map() --: is(lines, Map(files.File, String))
-		local conditions, sought = typed_search(words)
+		local conditions, sought = typed_search(words, o.kind_of)
 		-- Only says why a file was found, so any of the properties that fit will do.
 		local function line_of(all)
 			--: is(all, List(property.Property))

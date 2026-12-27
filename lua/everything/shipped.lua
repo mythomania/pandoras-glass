@@ -335,6 +335,7 @@ M.people = {
 	open_parent = { label = "Open the row above it", is_here = true },
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
 	set_property = { label = "Set property…", words = "tag label mark flag star favorite bookmark comment note metadata attribute add" },
+	set_property_kind = { label = "Set property type…", words = "kind declare number date list choice metadata attribute tag" },
 	remove_property = { label = "Remove property…", words = "tag label mark flag star favorite bookmark comment note metadata attribute untag delete" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
@@ -899,6 +900,7 @@ M.groups = {
 		remove_from_shelf
 		set_property
 		remove_property
+		set_property_kind
 		remove
 		put_back
 		delete_permanently

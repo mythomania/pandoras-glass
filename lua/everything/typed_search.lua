@@ -1,14 +1,16 @@
 -- What the user types to search files, as conditions (finding.property). Words have to occur in any property. A property name with a colon looks in that one only: camera:x100, prompt:"golden hour", taken:2024-07.
 --
---   typed_search(text) -> conditions, List(String): the texts to look for, for showing where they are
+--   typed_search(text, kind_of) -> conditions, List(String): the texts to look for, for showing where they are
 --     taken: a year, month or day, or two of them with ".." between, one of which can be left out. It means the local time where the picture was taken
 --     length, width, height, fps: of a film (film.facts): a number, two with ".." between, one of which can be left out, or one behind > or <. length:10min.. length:<90s length:1:30..2:00 width:1920 fps:>50
 --       A length is in seconds, with "min" or "h" behind it in these, or as on a clock. codec: of its pictures or its sound
 --     Without a value, such as "camera:", it finds all files that have the property.
 --     Any other name with a colon is the property that is called so, as it is typed: tag:blue, for:harbor, for:"the harbor project". A property of any name can be set on a thing
 --       (finding.settable), so the names can't be listed here. What begins with a slash behind the colon, such as an address (https://…), is a normal word
+--     kind_of(name) -> the kind that is declared for such a name (finding.property_kind), whose values are then compared as it says: rating:>3, due:2026-12, done:yes; nil: all are texts
 local days = require("times.days")
 local property = require("finding.property")
+local property_kind = require("finding.property_kind")
 
 -- A name that can be typed is another line here. All of these come from picture.metadata.interpreting.
 local NAMES = { camera = "camera", lens = "lens", prompt = "prompt", model = "model", author = "author", keyword = "keywords", keywords = "keywords", description = "description", software = "software", taken = "taken_at",
@@ -91,8 +93,8 @@ local function taken(value)
 end
 --: is_function(taken, { String }, { Optional(property.Condition) })
 
-return function(text)
-	--: is(text, String)
+return function(text, kind_of)
+	--: is(text, String); is(kind_of, Optional(Function({ String }, { Optional(property_kind.Kind) })))
 	local out, said, at = {}, {}, 1 --: is(out, List(property.Condition)); is(said, List(String))
 	while true do
 		local from = text:find("%S", at)
@@ -111,7 +113,12 @@ return function(text)
 		local wanted = type(value) == "string" and value or ""
 		at = type(stop) == "number" and stop or #text + 1
 		local own = nil --: is(own, Optional(property.Condition))
-		if name and wanted == "" then own = { is = "has", name = name }
+		local kind = name and wanted ~= "" and not NAMES[key] and not NUMBERS[key] and key ~= "codec" and kind_of and kind_of(name) or nil
+		local of_kind = kind and name and property_kind.conditions(kind, name, wanted) or nil
+		if of_kind then
+			for i, one in ipairs(of_kind) do if i == 1 then own = one else out[#out + 1] = one end end
+			said[#said + 1] = wanted
+		elseif name and wanted == "" then own = { is = "has", name = name }
 		elseif name == NAMES.taken then own = taken(wanted)
 		elseif NUMBERS[key] then own = measured(key, wanted)
 		elseif key == "codec" then

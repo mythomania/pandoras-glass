@@ -3,6 +3,7 @@
 --
 --   Binding: id: of the command. scope: where it applies, defined by the caller. keys: such as "ctrl+shift+z", with the modifiers in this order: ctrl, alt, shift, super; key names are those of
 --     window.window. pointer: inputs named by the caller, such as "right:down" or "handle:drag"; they contain a colon, which no key does.
+--     runs, args: the binding runs the command with this id, with these arguments, which the caller gives it; nil: its own, without any
 --     The key "character" stands for each that types one, except a space and with Ctrl, Alt or Super held. if_unused: only applies if neither what has the focus nor another binding has a use for the key. in_text: also applies while typing in a text, and takes precedence over the text
 --     held: the command isn't run once but told when the key goes down and when it comes up (event.is_down), as for moving while it's held. Its repeats do nothing. It applies with Shift held too,
 --     so that Shift can be bound as a held key of its own ("shift", "ctrl", "alt", "super")
@@ -32,10 +33,11 @@
 --   bindings.shown(bound, id, is_in_text) -> the key of the command as shown to users, or nil. is_in_text: while a text is typed; a key that belongs to the text then, such as Delete, isn't shown
 local texts = require("unicode.texts")
 local controls = require("ui.control")
+local json = require("web.json")
 
 local M = {}
 
---: Binding = { id = String, scope = String, keys = Optional(List(String)), pointer = Optional(List(String)), in_text = Optional(Boolean), if_unused = Optional(Boolean), held = Optional(Boolean) }
+--: Binding = { id = String, scope = String, keys = Optional(List(String)), pointer = Optional(List(String)), in_text = Optional(Boolean), if_unused = Optional(Boolean), held = Optional(Boolean), runs = Optional(String), args = Optional(Map(String, json.Json)) }
 -- key: without modifiers, as the release names it. again: a repeat. is_down: only for a held binding. input: only for the key of a pointer input: that input.
 --: Event = { x = Optional(Number), y = Optional(Number), is_held = Boolean, on = Optional(String), text = Optional(String), press = Optional(String), is_unused = Optional(Boolean),
 --:     holding = Optional(Holding), key = Optional(String), again = Optional(Boolean), is_down = Optional(Boolean), input = Optional(String) }
@@ -120,8 +122,8 @@ function M.bind(list, own, own_pointer)
 	for _, given in ipairs(list) do
 		local keys = own[given.id] or given.keys or {}
 		local pointer = own_pointer and own_pointer[given.id] or given.pointer or {}
-		local one = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = given.in_text, if_unused = given.if_unused, held = given.held } --: is(one, Binding)
-		local outside = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = false, if_unused = given.if_unused, held = given.held } --: is(outside, Binding)
+		local one = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = given.in_text, if_unused = given.if_unused, held = given.held, runs = given.runs, args = given.args } --: is(one, Binding)
+		local outside = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = false, if_unused = given.if_unused, held = given.held, runs = given.runs, args = given.args } --: is(outside, Binding)
 		if one.held then held[one.id] = true end
 		if not by_id[one.id] and keys[1] then by_id[one.id], in_text[one.id] = keys[1], one.in_text == true end
 		for _, presses in ipairs({ keys, pointer }) do
