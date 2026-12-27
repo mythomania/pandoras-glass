@@ -218,10 +218,10 @@ function WindowControls.read(at)
 		playback_speed = setting(at, "playback_speed", SWITCH, true, "The playback speed."),
 		audio_track = setting(at, "audio_track", SWITCH, true, "The audio track."),
 		subtitles = setting(at, "subtitles", SWITCH, true, "The subtitles."),
-		folder_filter = setting(at, "folder_filter", SWITCH, true, "The folder filter."),
+		list_filter = setting(at, "list_filter", SWITCH, true, "The filter of folders and other lists."),
 		table_filter = setting(at, "table_filter", SWITCH, true, "The table filter."),
 		sort_order = setting(at, "sort_order", SWITCH, true, "The sort order of folders and tables."),
-		folder_layout = setting(at, "folder_layout", SWITCH, true, "The view switch: tiles or list."),
+		list_layout = setting(at, "list_layout", SWITCH, true, "The view switch of folders and other lists: tiles or list."),
 	}, WindowControls)
 end
 
