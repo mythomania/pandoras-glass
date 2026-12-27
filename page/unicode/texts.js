@@ -9,6 +9,15 @@ export function starts(text, beginning) {
 }
 
 /**
+ * What follows that beginning, or undefined if it begins with something else.
+ * @param {string} text
+ * @param {string} beginning
+ */
+export function after(text, beginning) {
+	return text.startsWith(beginning) ? text.slice(beginning.length) : undefined;
+}
+
+/**
  * Small letters for A to Z, and nothing else.
  * @param {string} text
  */

@@ -8,6 +8,7 @@ The type checker provides the types that make this possible.
 - `check/all` compiles the modules that `page/` imports and all `*_carried.lua` modules, so a construct that the compiler refuses is an error there, too.
 - What was compiled is kept (`check/cache.lua`): the JavaScript of a module depends on its source and on the sources of everything that it requires, directly or not. An unchanged tree takes under 1 s, a changed module 3 to 4 s, and one that almost everything uses, such as `lua/results.lua`, about 10 s, like a full build.
 - `page/` contains the hand-written JavaScript. A file there replaces the Lua module with the same path, such as `page/unicode/texts.js`. The others are about the DOM, which browsers handle themselves: text fields, scrolling, dialogs.
+- `lua/web/browser.lua` has the types of what a browser provides, for Lua that only runs in a page, such as `lua/everything/page_program.lua`. `page/everything/start.js` passes `window` to that.
 
 ## Output
 
@@ -26,6 +27,16 @@ One Lua file becomes one ES module with a source map, readable, with comments ke
 | conditions on numbers and texts | `!== undefined`, because 0 and `""` are false in JavaScript |
 | `%`, number to text | `mod`, `text` from `page/lua.js` where the native operators could differ |
 | patterns | regular expressions; the pattern must be a literal |
+
+Objects of the browser have the names that they have in JavaScript, and null becomes nil (`check/javascript/browser.lua`):
+
+| Lua | JavaScript |
+|---|---|
+| `browser.Blob.new(parts, options)` | `new browser.Blob(parts, options)` |
+| `browser.Element.of(e.target)` | `e.target` if it's `instanceof Element`, or else `undefined` |
+| `document.listen.click(hear, options)`, `unlisten` | `document.addEventListener("click", hear, options)`, `removeEventListener`; each event has its own type |
+| `storage.getItem(name)` | `storage.getItem(name) ?? undefined` |
+| `local now = performance.now` | refused: a function of the browser needs its object |
 
 **Unsupported constructs are compile errors** with a suggested alternative (`refusals.lua`): other metatables, `pcall`, varargs, coroutines, `goto`, custom iterators, `bit`, `%b` and `%f` patterns, most `string.format` directives, gaps in lists, and mutual recursion.
 
