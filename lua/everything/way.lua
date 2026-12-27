@@ -81,11 +81,14 @@ local controls = require("ui.control")
 
 local M = {}
 
+M.STOPPED = "It was stopped."
+
 --: local Json = json.Json
 -- A change that was made. text: such as "rename “sea”". back, forth: undo and redo. told(nil), or told(why) if it failed.
+-- stop(): ends going back or forth early, if that takes a while; told(M.STOPPED) follows, unless it was finished anyway. The next back or forth in the same direction does the rest.
 -- brought(is_forth): the items that are in folders because of the change, or because it was undone.
 --: Brought = { folder_at = String, name = String }
---: Change = { text = String, brought = Optional(Function({ Boolean }, { List(Brought) })), kept = Optional(Function({}, { Json })), back = Function({ Function({ Optional(String) }, {}) }, {}), forth = Function({ Function({ Optional(String) }, {}) }, {}) }
+--: Change = { text = String, stop = Optional(Function({}, {})), brought = Optional(Function({ Boolean }, { List(Brought) })), kept = Optional(Function({}, { Json })), back = Function({ Function({ Optional(String) }, {}) }, {}), forth = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- is_shaped: it has transparent parts, and so its own shape. way: the Way that made it, once known.
 -- table: the first rows, for ui.grid_shown.
 -- count: of a folder, how many items it has that aren't hidden.

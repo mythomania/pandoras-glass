@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "59351095"
+local VERSION = "f484905b"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local ModelViews_of = weak.create() --: is(ModelViews_of, weak.Weak(carried.Entry, model_views.ModelViews))
@@ -71,6 +71,25 @@ function M.ToPreview(side)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 --: is_function(M.ToPreview, { carried.Side }, { carried.Carried(model_views.ToPreview) })
+
+function M.Limits(_)
+	local function write(value, way)
+		--: is(value, model_views.Limits)
+		--: is(way, String)
+		return "{" .. carried.join({ carried.field("geometry_bytes", carried.number.write(value.geometry_bytes, way .. "/geometry_bytes")), carried.field("texture_bytes", carried.number.write(value.texture_bytes, way .. "/texture_bytes")) }) .. "}"
+	end
+	--: is_function(write, { model_views.Limits, String }, { String })
+	local function read(value)
+		--: is(value, Optional(json.Json))
+		local f = values.fields(value)
+		return { geometry_bytes = carried.number.read(f.geometry_bytes), texture_bytes = carried.number.read(f.texture_bytes) }
+	end
+	--: is_function(read, { Optional(json.Json) }, { model_views.Limits })
+	local function key() return nil end
+	--: is_function(key, { model_views.Limits }, { Optional(String) })
+	return { write = write, read = read, key = key, version = VERSION }
+end
+--: is_function(M.Limits, { carried.Side }, { carried.Carried(model_views.Limits) })
 
 function M.Run(_)
 	local function write(value, way)
@@ -199,6 +218,10 @@ function M.ModelViews(side)
 		local at = ModelViews_at.get(value)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local own_limits = value.limits
+		calls["limits"] = { does = "reads", call = function(_, own_way, hear)
+			return carried.give(own_limits, M.Limits(side), own_way, hear)
+		end }
 		local own_small = value.small
 		calls["small"] = { does = "reads", lasts = true, call = function(given, own_way, hear)
 			local own_given = M.ToPreview(side).read(given)
@@ -238,6 +261,7 @@ function M.ModelViews(side)
 			return entry and ModelViews_of.get(entry) or values.wrong("ModelViews")
 		end
 		local own = {
+			limits = function(told) return carried.ask(side, at, "limits", "reads", nil, M.Limits(side), told) end,
 			small = function(given, told) return carried.ask(side, at, "small", "reads", M.ToPreview(side).write(given, ""), carried.content, told) end,
 			describe = function(given, told) return carried.ask(side, at, "describe", "reads", file_carried.File(side).write(given, ""), M.Described(side), told) end,
 			geometry = function(given, told) return carried.ask(side, at, "geometry", "reads", M.Piece(side).write(given, ""), carried.content, told) end,

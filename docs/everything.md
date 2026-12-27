@@ -221,6 +221,8 @@ The user went through docs/questions.md. Their words, by entry:
 - On a canvas format of the app's own: "sounds difficult to design so optional for now". On collaboration on canvases: "up to u, collaborative entire desktop would be funny" (taken: not now).
 - On several people at once, an idea: "we could consider supporting both e.g. wayland multi seat and x11 multi cursor, but also our own remote cursors".
 - And on drawing such cursors: "for cursors we'd possibly want to be able to draw them as separate windows so not clipped by windows right? so might need clickthrough and/or window resize + move depending on observed latency".
+- An idea: "hmm the mouse could carry its own inventory- ahem i mean marking menu. its trigger condition would probably need to be slightly different vs standard ones to avoid conflict and idk what could use it. temp clipboard?"
+- Its reference: "warframe gear wheel/emote wheel...".
 
 ## Status, December 27, 2026
 
