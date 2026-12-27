@@ -72,7 +72,7 @@ local function places(o)
 		if graph and keeper then views = require("everything.sound_views").of(tools, graph, keeper) else
 			local function refuse(told) return results.later(tools, told, results.failed("PipeWire is required")) end
 			local function refuse_change(_, told) return refuse(told) end
-			views = { look = refuse, follow = function() return { stop = function() end } end, connect = refuse_change, disconnect = refuse_change, remember = refuse_change, forget = refuse_change, levels = nil }
+			views = { look = refuse, follow = function() return { stop = function() end } end, connect = refuse_change, disconnect = refuse_change, remember = refuse_change, remember_kept = refuse_change, forget = refuse_change, levels = nil }
 		end
 		return views
 	end

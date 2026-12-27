@@ -4,6 +4,8 @@
 --   identity_of(thing, graph) -> what is remembered of a thing. fits(identity, thing) -> whether a thing is one that was meant
 --   keeper(opts) -> Keeper. opts: graph: a sounds.sound_graph.SoundGraph. tools: results.Tools. read() -> what was kept. write(all): keeps it for the next start
 --     remember(from, to, graph): two things of a graph that was looked at. Nothing happens if it is remembered already
+--     add(remembered): remembers what a list() had, such as one that was forgotten. Nothing happens if it is remembered already. Connections aren't made between
+--       things that were both there when it was last looked at: those are as a person left them
 --     forget(remembered): by what it says, not by which table it is. Connections that exist stay
 --     list() -> all that is remembered, not to be changed
 --     close(): it follows nothing from then on
@@ -42,6 +44,7 @@ local sound_graph = require("sounds.sound_graph")
 --: }
 --: Keeper = {
 --:   remember = Function({ Thing, Thing, sound_graph.Graph }, {}),
+--:   add = Function({ Remembered }, {}),
 --:   forget = Function({ Remembered }, {}),
 --:   list = Function({}, { List(Remembered) }),
 --:   close = Function({}, {}),
@@ -136,6 +139,13 @@ function M.keeper(opts)
 		all[#all + 1] = new
 		-- These two are as the person just left them.
 		handled[from.key .. ">" .. to.key] = true
+		opts.write(all)
+		follow()
+		look()
+	end, add = function(remembered)
+		--: is(remembered, Remembered)
+		for _, one in ipairs(all) do if is_same(one.from, remembered.from) and is_same(one.to, remembered.to) then return end end
+		all[#all + 1] = remembered
 		opts.write(all)
 		follow()
 		look()

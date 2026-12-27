@@ -10,6 +10,8 @@
 -- Remembered: a connection made here is remembered (SoundViews.remember) and made again when both its ends are there. One that isn't connected now is a dashed line,
 --   and an end that isn't there a pale tile; one that is connected has a dot at each end. "Forget this connection" ends it; Disconnect doesn't. An end moved onto
 --   another tile is remembered there instead.
+-- Undo: connecting, disconnecting, forgetting and moving an end are each a Step, which the window undoes and does again (way.Change). A step holds keys of things: after
+--   a program started its audio again they're others, and the step says that it can't be undone.
 -- How loud: the things that give and are shown are followed (SoundViews.levels) while this is drawn, and not otherwise: each drawing notes its time, and a following
 --   that wasn't drawn for UNSEEN_MS ends. What takes has no level of its own: it shows the loudest of what comes in.
 -- Stripes in the color of the meters run along a line while sound flows, wider and faster the louder it is as it's heard (in dB); a silent line is thin and still.
@@ -53,6 +55,22 @@ local way = require("everything.way")
 -- windows(told): told(the windows of all programs), or told(nil) where the desktop doesn't say them.
 -- called(names) -> what the program's desktop entry calls it, or nil if it has none.
 
+-- The two ends of a connection, with what they were called when it was changed.
+--: Ends = {
+--:   from = String,
+--:   to = String,
+--:   from_name = String,
+--:   to_name = String,
+--: }
+-- What a person did at once. cut: the connections that it ended. made: those that it made. forgotten: what isn't remembered any more because of it. remembered: what
+-- is remembered because of it, known when it was first done.
+--: Step = {
+--:   text = String,
+--:   cut = List(Ends),
+--:   made = List(Ends),
+--:   forgotten = List(sound_views.Kept),
+--:   remembered = List(sound_views.Kept),
+--: }
 --: Options = {
 --:   icon = Function({ icon_files.Names, Function({ Optional(paints.Image) }, {}) }, {}),
 --:   windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}),
@@ -157,6 +175,16 @@ local function write_identity(one)
 	return out
 end
 --: is_function(write_identity, { sound_views.Identity }, { Json })
+
+local function read_kept(value)
+	--: is(value, Optional(Json))
+	local f = type(value) == "table" and value.is == "object" and value.fields or nil
+	local from, to = f and read_identity(f.from), f and read_identity(f.to)
+	if not from or not to then return nil end
+	local kept = { from = from, to = to } --: is(kept, sound_views.Kept)
+	return kept
+end
+--: is_function(read_kept, { Optional(Json) }, { Optional(sound_views.Kept) })
 
 local function read_graph(value)
 	--: is(value, Json)
@@ -387,40 +415,103 @@ return function(o)
 			end)
 		end
 		--: is_function(look, {}, {})
-		-- verb: "connect" or "disconnect", the function's name and the word of what is said if it fails.
-		local function change(verb, from, to, after)
-			--: is(verb, String); is(from, String); is(to, String); is(after, Optional(Function({}, {})))
-			local from_name, to_name = name_of(from), name_of(to)
-			if verb == "disconnect" then keeps[from], keeps[to] = true, true end
-			reach.call(at, verb, { is = "object", fields = { from = from, to = to } }, function(result)
-				if is_closed then return end
-				if result.is == "done" then
-					if after then after() end
-				else
-					around.say(("Can't %s “%s” %s “%s”: %s."):format(verb, from_name, verb == "connect" and "to" or "from", to_name, (results.why(result):gsub("%.$", ""))))
-				end
-				look()
-			end)
-		end
-		--: is_function(change, { String, String, String, Optional(Function({}, {})) }, {})
-		local function remember(from, to)
+		local function pair_of(from, to)
 			--: is(from, String); is(to, String)
-			reach.call(at, "remember", { is = "object", fields = { from = from, to = to } }, function(result)
-				if is_closed then return end
-				if result.is == "done" then return look() end
-				around.say(("Can't remember the connection: %s."):format((results.why(result):gsub("%.$", ""))))
+			local ends = { from = from, to = to, from_name = name_of(from), to_name = name_of(to) } --: is(ends, Ends)
+			return ends
+		end
+		--: is_function(pair_of, { String, String }, { Ends })
+		-- Calls a function of the SoundViews: told_(nil, what it gave), or told_(why) without the period.
+		local function ask(name, given, told_)
+			--: is(name, String); is(given, Json); is(told_, Function({ Optional(String), Optional(Json) }, {}))
+			reach.call(at, name, given, function(result)
+				if result.is == "done" then return told_(nil, result.value.value) end
+				told_((results.why(result):gsub("%.$", "")), nil)
 			end)
 		end
-		--: is_function(remember, { String, String }, {})
-		local function forget_all(lines)
-			--: is(lines, List(Line))
-			for _, line in ipairs(lines) do
-				for _, one in ipairs(line.remembered) do
-					reach.call(at, "forget", { is = "object", fields = { from = write_identity(one.from), to = write_identity(one.to) } }, function()
-						if not is_closed then look() end
+		--: is_function(ask, { String, Json, Function({ Optional(String), Optional(Json) }, {}) }, {})
+		-- Does a step (is_forth) or undoes it, one call after the other, and looks again. told_(why, how many calls were done before the one that failed), or
+		-- told_(nil, how many there were). is_first: what it made is remembered as the things are now, and the step notes what that is.
+		local function run(step, is_forth, is_first, told_)
+			--: is(step, Step); is(is_forth, Boolean); is(is_first, Boolean); is(told_, Function({ Optional(String), Number }, {}))
+			local calls = {} --: is(calls, List(Function({ Function({ Optional(String) }, {}) }, {})))
+			local function change(ends, verb)
+				--: is(ends, Ends); is(verb, String)
+				calls[#calls + 1] = function(go)
+					if verb == "disconnect" then keeps[ends.from], keeps[ends.to] = true, true end
+					ask(verb, { is = "object", fields = { from = ends.from, to = ends.to } }, function(why)
+						go(why and ("Can't %s “%s” %s “%s”: %s."):format(verb, ends.from_name, verb == "connect" and "to" or "from", ends.to_name, why) or nil)
 					end)
 				end
 			end
+			--: is_function(change, { Ends, String }, {})
+			-- name: "forget" or "remember_kept".
+			local function keep(kept, name)
+				--: is(kept, sound_views.Kept); is(name, String)
+				calls[#calls + 1] = function(go)
+					ask(name, { is = "object", fields = { from = write_identity(kept.from), to = write_identity(kept.to) } }, function(why)
+						go(why and ("Can't %s the connection: %s."):format(name == "forget" and "forget" or "remember", why) or nil)
+					end)
+				end
+			end
+			--: is_function(keep, { sound_views.Kept, String }, {})
+			if is_forth then
+				for _, one in ipairs(step.cut) do change(one, "disconnect") end
+				for _, one in ipairs(step.forgotten) do keep(one, "forget") end
+				for _, one in ipairs(step.made) do
+					change(one, "connect")
+					if is_first then
+						calls[#calls + 1] = function(go)
+							ask("remember", { is = "object", fields = { from = one.from, to = one.to } }, function(why, value)
+								if why then return go(("Can't remember the connection: %s."):format(why)) end
+								local f = type(value) == "table" and value.is == "object" and value.fields or nil
+								local kept = f and read_kept(f.kept)
+								if f and kept and f.is_new == true then step.remembered[#step.remembered + 1] = kept end
+								go(nil)
+							end)
+						end
+					end
+				end
+				if not is_first then for _, one in ipairs(step.remembered) do keep(one, "remember_kept") end end
+			else
+				for _, one in ipairs(step.made) do change(one, "disconnect") end
+				for _, one in ipairs(step.remembered) do keep(one, "forget") end
+				for _, one in ipairs(step.forgotten) do keep(one, "remember_kept") end
+				for _, one in ipairs(step.cut) do change(one, "connect") end
+			end
+			local at_call = 0
+			local function go(why)
+				--: is(why, Optional(String))
+				local call = not why and calls[at_call + 1] or nil
+				if call then
+					at_call = at_call + 1
+					return call(go)
+				end
+				if not is_closed then look() end
+				told_(why, why and at_call - 1 or at_call)
+			end
+			go(nil)
+		end
+		--: is_function(run, { Step, Boolean, Boolean, Function({ Optional(String), Number }, {}) }, {})
+		-- Does what a person asked for, and hands it to the window to be undone if any of it was done. after(): all of it was.
+		local function carry_out(step, after)
+			--: is(step, Step); is(after, Optional(Function({}, {})))
+			run(step, true, true, function(why, count)
+				if is_closed then return end
+				if why then around.say(why) end
+				if count > 0 then
+					around.did({ text = step.text, back = function(done) run(step, false, false, function(trouble) done(trouble) end) end, forth = function(done) run(step, true, false, function(trouble) done(trouble) end) end })
+				end
+				if not why and after then after() end
+			end)
+		end
+		--: is_function(carry_out, { Step, Optional(Function({}, {})) }, {})
+		local function forget_all(lines)
+			--: is(lines, List(Line))
+			local first = lines[1]
+			local step = { text = #lines == 1 and first and ("forget the connection from “%s” to “%s”"):format(name_of(first.from), name_of(first.to)) or ("forget %d connections"):format(#lines), cut = {}, made = {}, forgotten = {}, remembered = {} } --: is(step, Step)
+			for _, line in ipairs(lines) do for _, one in ipairs(line.remembered) do step.forgotten[#step.forgotten + 1] = one end end
+			carry_out(step, nil)
 		end
 		--: is_function(forget_all, { List(Line) }, {})
 
@@ -510,10 +601,7 @@ return function(o)
 					if not sound_connections.can_connect(from, to) then giver, taker = to, from end
 					local gives, takes_ = giver.gives_key, taker.takes_key
 					if gives and takes_ then
-						change("connect", gives, takes_, function()
-							remember(gives, takes_)
-							choice:only({ "line\n" .. giver.key .. "\n" .. taker.key })
-						end)
+						carry_out({ text = ("connect “%s” to “%s”"):format(name_of(gives), name_of(takes_)), cut = {}, made = { pair_of(gives, takes_) }, forgotten = {}, remembered = {} }, function() choice:only({ "line\n" .. giver.key .. "\n" .. taker.key }) end)
 					end
 				end
 			else
@@ -521,16 +609,16 @@ return function(o)
 				local stays = line and laid.by_key[now.is_from and line.to or line.from]
 				local was = line and (now.is_from and line.from or line.to)
 				local other = onto and laid.by_key[onto] or nil
-				if line and stays and onto ~= was then
-					local function move()
-						local from, to = other and (now.is_from and other.gives_key or stays.gives_key), other and (now.is_from and stays.takes_key or other.takes_key)
-						if not from or not to then return end
-						forget_all({ line })
-						change("connect", from, to, function() remember(from, to) end)
+				if line and stays and was and onto ~= was then
+					local from, to = other and (now.is_from and other.gives_key or stays.gives_key) or nil, other and (now.is_from and stays.takes_key or other.takes_key) or nil
+					local step = { text = ("disconnect “%s” from “%s”"):format(name_of(line.from), name_of(line.to)), cut = {}, made = {}, forgotten = {}, remembered = {} } --: is(step, Step)
+					for i, pair in ipairs(line.pairs) do step.cut[i] = pair_of(pair.from, pair.to) end
+					if from and to then
+						step.text = ("connect “%s” to “%s” instead of “%s”"):format(name_of(from), name_of(to), name_of(was))
+						for i, one in ipairs(line.remembered) do step.forgotten[i] = one end
+						step.made[1] = pair_of(from, to)
 					end
-					-- Connected at its new end once, after the first of its connections is gone, or at once if it had none.
-					for i, pair in ipairs(line.pairs) do change("disconnect", pair.from, pair.to, i == 1 and move or nil) end
-					if #line.pairs == 0 then move() end
+					if #step.cut + #step.made > 0 then carry_out(step, nil) end
 				end
 			end
 			changed()
@@ -689,7 +777,10 @@ return function(o)
 		--: is_function(beside_chosen, {}, { sound_connections.Others })
 		local function disconnect_all(lines)
 			--: is(lines, List(Line))
-			for _, line in ipairs(lines) do for _, pair in ipairs(line.pairs) do change("disconnect", pair.from, pair.to, nil) end end
+			local first = lines[1]
+			local step = { text = #lines == 1 and first and ("disconnect “%s” from “%s”"):format(name_of(first.from), name_of(first.to)) or ("disconnect %d connections"):format(#lines), cut = {}, made = {}, forgotten = {}, remembered = {} } --: is(step, Step)
+			for _, line in ipairs(lines) do for _, pair in ipairs(line.pairs) do step.cut[#step.cut + 1] = pair_of(pair.from, pair.to) end end
+			carry_out(step, nil)
 		end
 		--: is_function(disconnect_all, { List(Line) }, {})
 
