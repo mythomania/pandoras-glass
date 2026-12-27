@@ -6,8 +6,11 @@
 --     buffers' bytes already are. has(mesh, primitive) -> whether the bytes of this primitive were found sound
 --     (scene.check_primitive); the others are left out
 --   on_card.bound(scene, has) -> the corners of the box around all that is drawn, or nil if nothing is
+--   on_card.each_shown(scene, f): f(index, node, mesh) for each node below the roots that has a mesh, once, parents first
+--   on_card.mirrors(matrix) -> whether it turns triangles around
 --
 -- A buffer's bytes begin at a multiple of 4, so floats that the file aligned to their buffer are aligned in the records.
+local checking = require("model.checking")
 local scenes = require("model.scene")
 local solid = require("gpu.solid")
 local memories = require("bind.memory")
@@ -27,7 +30,7 @@ local floor, huge, max = math.floor, math.huge, math.max
 --: Draw = { at = Number, count = Number, image = Optional(Number), blends = Boolean, matrix = List(Number), least = Optional(List(Number)),
 --:     index_at = Number, index_size = Number,
 --:     most = Optional(List(Number)), boxes = Optional(List(Number)), sizes = Optional(List(Number)) }
---: Has = Function({ Number, Number }, { Boolean })
+--: local Has = checking.Has
 --: Pictured = { id = Number, w = Number, h = Number }
 
 local MODES = { triangles = solid.modes.triangles, triangle_strip = solid.modes.strip, triangle_fan = solid.modes.fan }
@@ -69,6 +72,7 @@ local function each_shown(scene, f)
 	end
 end
 --: is_function(each_shown, { scenes.Scene, Function({ Number, scenes.Node, scenes.Mesh }, {}) }, {})
+M.each_shown = each_shown
 
 function M.lay(scene)
 	--: is(scene, scenes.Scene)
@@ -104,6 +108,7 @@ local function mirrors(m)
 	return at(1) * (at(6) * at(11) - at(7) * at(10)) - at(5) * (at(2) * at(11) - at(3) * at(10)) + at(9) * (at(2) * at(7) - at(3) * at(6)) < 0
 end
 --: is_function(mirrors, { List(Number) }, { Boolean })
+M.mirrors = mirrors
 
 -- How a scene is moved and scaled before its numbers get 32 bits: its middle to the origin, and its size to between
 -- 1 and 2, by a power of two so that the scale rounds nothing. A node that is far from the origin then leaves its
