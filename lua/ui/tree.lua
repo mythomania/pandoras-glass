@@ -2710,6 +2710,31 @@ function M.show_frame(node, frame, from_x, from_y, to_x, to_y)
 end
 --: is_function(M.show_frame, { Node, Optional(controls.Frame), Number, Number, Number, Number }, {})
 
+-- Whether something that is in an element is drawn at this x (in the UI, from M.place_in), at whatever height: a line of a text, a field, a view, or what something in it draws.
+-- What the element draws itself, such as its background, isn't.
+function M.has_at(node, x)
+	--: is(node, Node); is(x, Number)
+	local function has(one)
+		--: is(one, Node)
+		if one.sx == -huge or x < one.sx or x >= one.sx + one.w then return false end
+		local el = one.el
+		if el.kind == "view" then return true end
+		if el.kind == "drawing" then return one.parent ~= node end
+		if el.kind == "text" then
+			if el.editor then return true end
+			for _, line in ipairs(text_layout(one, el).lines) do
+				if x >= one.sx + line.x and x < one.sx + line.x + line.width then return true end
+			end
+			return false
+		end
+		for _, child in ipairs(one.nodes) do if has(child) then return true end end
+		return false
+	end
+	--: is_function(has, { Node }, { Boolean })
+	return has(node)
+end
+--: is_function(M.has_at, { Node, Number }, { Boolean })
+
 -- How far the text of a field is scrolled to the left to show its caret; less than 0 if there are line numbers beside it.
 function M.slide_of(node)
 	--: is(node, Node)

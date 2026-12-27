@@ -356,6 +356,8 @@ function M.new(o)
 		noted:wrote("lines")
 	end
 	field.on:follow(function(a, b, s)
+		-- Whoever changes the text needn't be this: a stroke that is given up undoes its edit there (ui.kept).
+		again()
 		-- Derived text is replaced as a whole, so offsets can't be mapped. Open entries are found again by key, including those that don't exist yet.
 		local seen_before = o.is_derived and now_seen
 		if seen_before and is_begun then

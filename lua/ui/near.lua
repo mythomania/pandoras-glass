@@ -3,13 +3,17 @@
 --
 --   near.open(options) -> near, or nil and an error. options:
 --     root: the content. kept: its ui.kept. copy_text(which, text): as in ui.window's Inside. place: the position, as for open_popup in window.window, without a size
+--       It's never larger than the window's room() on its screen: the content is laid out in that width, and what is still beyond it is cut off. Content that can be longer
+--       has to scroll by itself, as ui.chooser's panel does. The compositor may always slide it to keep it on the screen, whatever the place's `adjust` says
 --       passes: the pointer goes to what is below it
 --     pointer(what, x, y, e) -> whether the event was handled: called for pointer events before the content gets them: "enter", "move", "leave", "press", "release". x, y: from the window's top left corner, in
 --       logical pixels. cursor(shape): called when the pointer's shape changes
---   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
+--   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:give_up(): as ui.input's. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
 --     backdrop(): what is done to what lies behind its backgrounds (elements' ground). near:backs(out): adds where they lie over the window, as backdrop.behind has it
 --   near:box() -> where it is, in device pixels from the window's top left corner; nil: the compositor hasn't said yet
---   near:lead(by): this much after its end belongs to it when it's fitted to the screen, but is empty and lets the pointer through (logical pixels): for what follows it
+--   near:lead(by): this much after its end belongs to it when it's fitted to the screen, but is empty and lets the pointer through (logical pixels): for what follows it.
+--     With it, it's never wider than room(): what follows and has no room there is fitted to the screen by itself
+--   near:is_placed() -> whether box() answers the place it has now: not while the compositor still has to say where a moved one is
 --   near:put(place): moves it. near:show(): draws if something changed. near:is_drawn(). near:next_ms(). near:close()
 --   near:hold(is_held): while held it keeps the width it has, whatever its content would take: wider content is cut off at its end, and narrower content leaves the rest empty
 --   near.gone: whether the compositor has closed it
@@ -34,6 +38,8 @@ local ROOM = 4000
 -- What a step of a wheel scrolls, in logical pixels.
 local STEP = 60
 local BUTTONS = { "left", "middle", "right" }
+-- A compositor that hasn't said for this long where a moved one is, is taken not to say it (ms).
+local UNANSWERED_MS = 300
 --: is(BUTTONS, List(String))
 
 --: Place = { rect = popups.Rect, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)), passes = Optional(Boolean) }
@@ -46,9 +52,22 @@ local STEP = 108
 local Near = {}
 Near.__index = Near
 
+-- What the place allows, and sliding: without it, a popup with no room on either side of its anchor would reach off the screen.
+local function sliding(adjust)
+	--: is(adjust, Optional(List(String)))
+	local out, has_x, has_y = {}, false, false --: is(out, List(String))
+	for i, name in ipairs(adjust or {}) do
+		out[i], has_x, has_y = name, has_x or name == "slide_x", has_y or name == "slide_y"
+	end
+	if not has_x then out[#out + 1] = "slide_x" end
+	if not has_y then out[#out + 1] = "slide_y" end
+	return out
+end
+--: is_function(sliding, { Optional(List(String)) }, { List(String) })
+
 local function whole_place(place, w, h, after)
 	--: is(place, Place); is(w, Number); is(h, Number); is(after, Number)
-	return { room_after = ceil(after), rect = place.rect, w = max(1, ceil(w)) + ceil(after), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.dx, dy = place.dy, adjust = place.adjust, passes = place.passes, grab = false, translucent = true }
+	return { room_after = ceil(after), rect = place.rect, w = max(1, ceil(w)) + ceil(after), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.dx, dy = place.dy, adjust = sliding(place.adjust), passes = place.passes, grab = false, translucent = true }
 end
 --: is_function(whole_place, { Place, Number, Number, Number }, { popups.Place })
 
@@ -72,10 +91,13 @@ function M.open(o)
 	-- Saves the content's preferred size for the popup. What a held one has beyond its width would lie in the room after it, which belongs to what follows.
 	local cut = { widths = function(children) return children.at(1):widths() end, place = function(children, room)
 		local child = children.at(1)
-		local _, wide = child:widths()
+		local narrow, wide = child:widths()
+		-- Logical pixels of the window, which are the popup's.
+		local most_w, most_h = win:room()
+		if most_w then wide = max(narrow, min(wide, most_w)) end
 		local w, h = child:measure(wide, nil)
 		child:put(0, 0)
-		wants.w, wants.h = max(w, wide), h
+		wants.w, wants.h = min(max(w, wide), most_w or math.huge), min(h, most_h or math.huge)
 		return held.w or room.w, room.h or h
 	end } --: is(cut, elements.Arrange)
 	local inner = { kind = "group", arrange = cut, clip = { border = 0, round = 0 }, children = { elements.part("near", o.root) } } --: is(inner, elements.Element)
@@ -90,7 +112,7 @@ function M.open(o)
 	end
 	local input = inputs.new(ui, o.now_ms, { set = o.copy_text, get = function(which, fn) win:get_clipboard(which, fn) end })
 	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
-	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, after = 0, gone = false, is_inside = false, held = held }, Near)
+	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, after = 0, put_ms = o.now_ms(), gone = false, is_inside = false, held = held }, Near)
 end
 --: is_function(M.open, { Options }, { Optional(Near), Optional(String) })
 
@@ -143,6 +165,9 @@ function Near:key(e)
 	return self.input:key(e)
 end
 
+function Near:give_up() return self.input:give_up() end
+--: is_function(Near.give_up, { Near }, { Boolean })
+
 function Near:field()
 	local field, x, y = self.input:field()
 	return field, x, y
@@ -170,9 +195,17 @@ end
 
 function Near:put(place)
 	--: is(place, Place)
-	self.place = place
-	self.popup:move(whole_place(place, self.w * self.win.scale, self.h * self.win.scale, self.after * self.win.scale))
+	self.place, self.put_ms = place, self.o.now_ms()
+	local after, most = self.after, self.win:room()
+	if most then after = max(0, min(after, most - self.w)) end
+	self.popup:move(whole_place(place, self.w * self.win.scale, self.h * self.win.scale, after * self.win.scale))
 end
+
+function Near:is_placed()
+	if self.gone or not self.popup:ready() then return false end
+	return self.popup:is_placed() or self.o.now_ms() - self.put_ms >= UNANSWERED_MS
+end
+--: is_function(Near.is_placed, { Near }, { Boolean })
 
 function Near:hold(is_held)
 	--: is(is_held, Boolean)

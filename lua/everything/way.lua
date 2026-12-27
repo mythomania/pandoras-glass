@@ -22,8 +22,10 @@
 --     ask: provides a parameter of an action directly on the thing, such as an area of a picture
 --     again(data): restores a change from Change.kept, after a restart
 --     tools: editing tools, the first one is the default; nil: it's read-only, or always editable, like a text
---     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names, told): the user has just added these, so they get selected once they exist; told() then, unless the user has selected something else since. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to). hover(paths): what is shown beside the pointer while it rests there; nil: nothing
---     history: only for views with their own undo, such as texts
+--     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names, told): the user has just added these, so they get selected once they exist; told() then, unless the user has selected something else since. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to). hover(paths): what is shown beside the pointer while it rests there; nil: nothing. steps(): the everything.stepping through them as they are shown now, which goes along with what is opened from there; nil: none
+--     is_place: it shows what is in the thing as a folder is shown, so the thing is gone through like one: what is opened from it goes on in the same window (everything.travel)
+--     history: only for views with their own undo, such as texts. can(is_forth), step(is_forth) -> whether it was done, text: what the next step back is called
+--       steps() -> all its steps that are done, the oldest first, and all that are undone, the one that Redo does next last. nil: it can't list them
 --     behind(): the background for transparent parts, as in everything.look; nil: the thing isn't transparent
 --     mode(): how it fills its window (ui.filling), if that can be changed now; nil: it can't
 --     is_shaped(): it currently has its own shape, so its window has no rounded corners
@@ -33,11 +35,16 @@
 --     point(box_of, x, y): a menu is about to open at this position in the window, so actions should apply to what is there. box_of(is_it): the box of the element with a matching path
 --     label(id): a more specific label for one of its actions than the usual one, or nil
 --     zoom(by): multiplies the scale; nil: resets it. No zoom: the size is fixed
---     is_paper: it has a plain background, so it needs an outline to stand out from what is behind it. Pictures don't
+--     is_paper: it has a plain background, so it needs an outline to stand out from what is behind it. Pictures don't. Such a view also shows text that has to stay readable over other
+--       windows, unless the settings say otherwise (`stacking.needs_readable_background`)
+--     readable(w, h): where in a window of that size, in logical pixels, it shows what has to stay readable; nil: everywhere. No view says it yet
 --     toolbars(): controls for what goes on in it, such as playing (ui.toolbar). Their buttons run its actions
 --     choosers(): settings that have a control of their own beside it, such as how it's sorted (ui.chooser). Each is an action, too, with its id
 --     places(): the places inside it that the command palette can jump to
 --     looked(): the thing may have been changed by others, so check again
+--     shows_as(): of a view with other views (the actions with the slot group "view" in everything.shipped): the id of the one that leads to what is shown now, which isn't offered meanwhile; nil: none does
+--     default_of(id): of such an action, also the one that shows_as gives: the Default of its view; nil: no setting says whether files of this kind open so
+--       Default: label: the kind of file, as in "Always open JSON files as…". is_now: by the settings, files of this kind open in this view. set(): they do from now on
 --     hold(id, is_down, input) -> whether it has a use for it: the key of a held binding (ui.bindings) went down or came up, such as one that moves while it's held. Each that it took comes up again
 --       input: the key is held for this pointer input, such as "content:space+drag", which the binding with this id has: while it's down, the view asks drag_of for that name instead of the one
 --       without the key. When it comes up: whether a drag used it, as what the key does otherwise is only left out then
@@ -71,6 +78,7 @@ local timers = require("ui.timer")
 local described = require("web.described")
 local declared = require("data.declared")
 local declared_settings = require("everything.declared_settings")
+local edits = require("text.edit")
 local descriptions = require("data.description")
 
 local elements = require("ui.elements")
@@ -78,6 +86,7 @@ local invoking = require("actions.invoking")
 local json = require("web.json")
 local listed = require("everything.listed")
 local listing = require("finding.listing")
+local stepping = require("everything.stepping")
 local keeping = require("ui.kept")
 local paints = require("draw.paint")
 local planes = require("ui.plane")
@@ -120,6 +129,7 @@ M.STOPPED = "It was stopped."
 -- What a View gets from its window:
 --   frame: the window, for planes that resize it when zooming; nil: the view doesn't control the size
 --   starts_still: it's shown in a part of another window, where nothing plays before the user has it play
+--   goes_on: `saved` is of a view that was open until now, in a tab that moved to this window: what it was doing goes on, so a film that played plays
 --   has_side_preview: a View with `side_preview` has it shown there
 --   nest(thing, told) -> a Nest: opens the thing by its own Way in a part of this window (everything.nested), sharing what is unsaved and undone with its other windows. told(is_open, why not). nil: not possible here,
 --     as in a page or in what is nested itself. Only after the view was shown
@@ -156,9 +166,11 @@ M.STOPPED = "It was stopped."
 --   drag_of(input): what a drag on the content is bound to: the id of the first binding for a pointer input such as "content:drag", "content:shift+drag", "content:middle+drag" or, with a key held (View.hold), "content:space+drag", or nil. The View does it. among: only these count, as each kind of thing has its own; nil: all
 --   keep(): out() has changed. sized(): size() has changed
 --   follow_link(address): somebody pressed a link in the thing. A web address opens in the browser, everything else is a file, seen from the thing. nil: nothing can be opened
+--   view_setting(id): the entry of the setting `default_view` with this id, or nil if there is none; nil: settings can't be changed here
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
 --   against: another file, whose text is the base that this one's is compared with for as long as the view is open. follow(told) -> stop(): told(bytes) once it's read and again when it changes; told(nil, why) if it can't be read
 -- change_model(f): f(its settings for models) -> the Change of one. nil: nothing can be written here.
+-- steps_in(folder_at, sort, filter): the everything.stepping through a folder that is shown so (everything.folder_steps); nil: there is none here
 -- arrange(kind, arranged): what the settings say of this list, whose kind has that id (everything.list_kinds); what is nil in it stays. arrange_all(kind, what): what they say of that ("sort", "filter" or "layout") for this list holds for all lists of its kind from now on. nil: nothing can be written here. clock(): nil: nobody knows it
 -- A file that the program itself uses, such as its settings. While a window shows it, the text in the window applies, even if it isn't saved yet.
 --   description: the allowed content
@@ -188,7 +200,18 @@ M.STOPPED = "It was stopped."
 --:   close = Function({}, {}),
 --: }
 --: Against = { name = String, follow = Function({ Function({ Optional(String), String }, {}) }, { Function({}, {}) }) }
+-- An entry of the setting `default_view`. value: what it has; nil: nothing was set. set(value): changes it; nil: takes the entry out of the settings, so that the usual view counts, also when that becomes another one
+--: ViewSetting = {
+--:   value = Optional(String),
+--:   set = Function({ Optional(String) }, {}),
+--: }
+--: Default = {
+--:   label = String,
+--:   is_now = Boolean,
+--:   set = Function({}, {}),
+--: }
 --: Around = {
+--:   view_setting = Optional(Function({ String }, { Optional(ViewSetting) })),
 --:   against = Optional(Against),
 --:   knows = Optional(Function({ String }, {})),
 --:   add_to = Optional(Function({ String, Content, String, Boolean, Function({ Boolean }, {}) }, {})),
@@ -214,11 +237,12 @@ M.STOPPED = "It was stopped."
 --:   render = Optional(Function({ List(String), String }, { Optional(Rendered) })),
 --:   timers = timers.Timers,
 --:   files = Optional(Files),
---:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
+--:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {})),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   is_cut = Optional(Function({ String }, { Boolean })),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(thing.Thing) })),
 --:   arrange = Optional(Function({ String, arranging.Arranged }, {})),
+--:   steps_in = Optional(Function({ String, Map(String, String), Map(String, String) }, { stepping.Stepping })),
 --:   arrange_all = Optional(Function({ String, OneOf("sort", "filter", "layout") }, {})),
 --:   change_model = Optional(Function({ Function({ declared_settings.Model }, { declared.Change }) }, {})),
 --:   clock = Optional(Function({}, { arranging.Clock })),
@@ -229,6 +253,7 @@ M.STOPPED = "It was stopped."
 --:   has_side_preview = Optional(Boolean),
 --:   nest = Optional(Function({ thing.Thing, Function({ Boolean, String }, {}) }, { Optional(Nest) })),
 --:   starts_still = Optional(Boolean),
+--:   goes_on = Optional(Boolean),
 --:   window_size = Optional(Function({}, { Number, Number })),
 --:   make_room = Optional(Function({ Number, Number }, { Function({}, {}) })),
 --:   applied = Optional(Applied),
@@ -283,10 +308,36 @@ M.STOPPED = "It was stopped."
 --: Many = { folder_at = String, status = Function({ Number }, { String }), is_folder = Function({ Number }, { Boolean }), count = Number, at = Function({ Number }, { String }), name = Function({ Number }, { String }), thing = Function({ Number }, { Optional(thing.Thing) }) }
 --: Manys = { of = Function({ List(thing.Thing) }, { Optional(Many) }), whole = Function({ List(thing.Thing), Function({ List(thing.Thing) }, {}) }, { Function({}, {}) }) }
 -- has(thing): it's one of the chosen ones.
---: Things = { has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String), Optional(Function({}, {})) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}), hover = Optional(Function({ List(String) }, { Optional(Hovered) })) }
+--: Things = { steps = Optional(Function({}, { Optional(stepping.Stepping) })), has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String), Optional(Function({}, {})) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}), hover = Optional(Function({ List(String) }, { Optional(Hovered) })) }
 -- A preview beside the thing, of what is chosen in it. wide(): in logical pixels; nil: it's hidden. set_wide(wide): the user has changed it.
---: SidePreview = { wide = Function({}, { Optional(Number) }), set_wide = Function({ Number }, {}) }
---: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, { Boolean }), text = String }
+-- several(): what the view says of the chosen things while they're more than one; nil: nothing, or the view never does. Whoever describes something with it is told when it's different.
+--: SidePreview = {
+--:   wide = Function({}, { Optional(Number) }),
+--:   set_wide = Function({ Number }, {}),
+--:   several = Optional(Function({}, { Optional(Several) })),
+--: }
+-- count: how many are chosen. tiles(): a table of their previews, all of them, in the order of the view; look: the sheet that it's written for; pictures, documents: what its
+-- names stand for, as ui.shown's. summed(): what they have together (arranging.summed). read(keys): reads what is inside the things with these keys, for what that has as unread
+--: Several = {
+--:   count = Number,
+--:   tiles = Function({}, { things.Thing }),
+--:   look = looks.Sheet,
+--:   pictures = Function({ String }, { Optional(paints.Image) }),
+--:   documents = Function({ String }, { shown.Shown }),
+--:   summed = Function({}, { arranging.Summed }),
+--:   read = Function({ List(String) }, {}),
+--: }
+-- of: what tells the step from every other one. text: what it did, as History.text names it.
+--: OwnStep = {
+--:   of = edits.Edit,
+--:   text = String,
+--: }
+--: History = {
+--:   can = Function({ Boolean }, { Boolean }),
+--:   step = Function({ Boolean }, { Boolean }),
+--:   text = String,
+--:   steps = Optional(Function({}, { List(OwnStep), List(OwnStep) })),
+--: }
 -- rects(): the area that takes the pointer, in whole logical pixels.
 -- says: a key that changes whenever rects would. is_part: instead, the boxes of the elements at these paths. If all are nil, the region is computed from what the window shows.
 --: Takes = { is_part = Optional(Function({ String }, { Boolean })), says = Optional(String), rects = Optional(Function({}, { Optional(List(popups.Rect)) })) }
@@ -327,14 +378,18 @@ M.STOPPED = "It was stopped."
 --:   again = Optional(Function({ Json }, { Optional(Change) })),
 --:   label = Optional(Function({ String }, { Optional(String) })),
 --:   things = Optional(Things),
+--:   is_place = Optional(Boolean),
 --:   history = Optional(History),
 --:   zoom = Optional(Function({ Optional(Number) }, {})),
 --:   behind = Optional(Function({}, { String })),
 --:   is_shaped = Optional(Function({}, { Boolean })),
 --:   takes = Optional(Function({ Number, Number }, { Optional(Takes) })),
 --:   looked = Function({}, {}),
+--:   shows_as = Optional(Function({}, { Optional(String) })),
+--:   default_of = Optional(Function({ String }, { Optional(Default) })),
 --:   reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})),
 --:   is_paper = Optional(Boolean),
+--:   readable = Optional(Function({ Number, Number }, { List({ x = Number, y = Number, w = Number, h = Number }) })),
 --:   side_preview = Optional(SidePreview),
 --: }
 -- control: the id of the control beside the window that does the same (everything.shipped, `beside`); nil: none.

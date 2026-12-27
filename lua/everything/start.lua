@@ -188,7 +188,9 @@ local journal = require("everything.journal").new({
 -- Each thing that is there from the start is a line in `begins`: what it's called in addresses, and what writes it. Only `open` is: nothing is there that nobody has opened.
 local disk = sys.disk_folders()
 local trash = sys.trash(disk.at)
-local opener = require("everything.opening")({ at = disk.at, kind = function(path) return sys.files.kind(path) end, home = home, tools = { now_ms = sys.now_ms, wake = sys.wake }, formats = require("everything.starting.archives")(sys) })
+-- Folders on other machines: made once there are settings, which have the saved ones.
+local remote_places
+local opener = require("everything.opening")({ place = function(address, told) return remote_places.place(address, told) end, at = disk.at, kind = function(path) return sys.files.kind(path) end, home = home, tools = { now_ms = sys.now_ms, wake = sys.wake }, formats = require("everything.starting.archives")(sys) })
 local notations = require("colors.notation")
 local copying = require("everything.copies")
 local tools_ = { now_ms = sys.now_ms, wake = sys.wake }
@@ -204,7 +206,7 @@ local begins = { open = function(side) return require("everything.opener_carried
 local shelf_folder = require("everything.shelf_folder").new({ history = history, folder_at = disk.at, path_of = on_disk.path_of, tools = tools_ })
 begins[require("everything.shelf").PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(shelf_folder.folder, require("everything.shelf").PLACE) end
 -- What an address can lead to: with more here, other kinds of things are there.
-local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types"), require("everything.sound_views_types"), require("everything.sound_rows_types"), require("disks.drive_rows_types") })
+local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types"), require("sounds.sound_graph_types"), require("sounds.connection_keeper_types"), require("everything.sound_rows_types"), require("everything.history_rows_types"), require("files.trashed_types"), require("software.software_rows_types"), require("disks.drive_rows_types") })
 
 -- Where things go that aren't put into a folder, and what is removed ------------------------------------
 
@@ -309,6 +311,9 @@ local function open_settings()
 	if path then program.asked({ path }) else program.say(why) end
 end
 look = require("everything.look").new({ first = shipped.look, settings = settings, usual_font = fonts.usual })
+-- changed: told when a machine comes or goes, once the windows are there to say it.
+remote_places = require("everything.starting.remote")({ sys = sys, root = root, state = state, log = log, confirm = function(asked) program.confirm(asked) end, changed = function(server) if program then program.remote_changed(server) end end,
+	settings = function() return settings end, again = function(server) if program then program.look_again(server) end end })
 -- For other editors, which know settings.toml from this file (docs/settings.md). After the start, as nobody waits for it.
 sys.wake(function()
 	local folder = sys.own_path("cache")
@@ -329,6 +334,7 @@ if sys.graphics then
 	card_changed()
 end
 clipboard.follow(settings)
+require("everything.starting.popups")({ sys = sys, settings = settings })
 -- It can be a link, or be in a linked folder, and it doesn't have to be there yet.
 require("everything.following_files").new({ files = sys.files, follow = follow, at_of = function(path) return on_disk.folder_at(reach, path) end })(settings_path, settings.again)
 sys.hear_shade(look.by_desktop)
@@ -364,6 +370,7 @@ end
 local models = require("everything.starting.models")({ sys = sys, look = look, settings = settings, path_of = on_disk.path_of })
 local character_names = require("everything.character_names")({ read_file = function(path) return (sys.files.read_file(path)) end, memory = sys.memory, root = root })
 local ways = require("everything.starting.ways")({ sys = sys, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
+	open = function(at, title) program.open(at, title) end, at_of_path = function(path) return on_disk.at_of(reach, path) end,
 	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped, wave_color = function() return look.seen(nil, nil).colors.pale end, log = log,
 	run_way = require("everything.starting.running")({ sys = sys, path_of = on_disk.path_of }),
 	text_help = require("everything.starting.checkers")({ sys = sys, settings = settings, languages = sys.languages, path_of = on_disk.path_of, getenv = os.getenv }),
@@ -425,7 +432,12 @@ end
 tools[#tools + 1] = { id = "shelf", run = function() program.show_shelf(nil) end }
 tools[#tools + 1] = { id = "hide_all_windows", run = function() program.toggle_windows() end }
 local sound_connections = require("everything.starting.sound_connections").places({ sys = sys, saving = saving, state = state, log = log, open = function(at, title) program.open(at, title) end })
-local listings = require("everything.starting.lists")({ sys = sys, sounds = sound_connections.listed, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end, reach = reach, shipped = shipped, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of,
+local remote_search = remote_places.saved and shipped.sources.servers and require("everything.remote_source")({ id = "servers", label = shipped.sources.servers.label, scope = shipped.sources.servers.scope, saved = remote_places.saved, open = function(address, name)
+	-- Only what the person asks for here logs in.
+	remote_places.remote.connect(address)
+	program.open(on_disk.place_at(reach, address), name)
+end })
+local listings = require("everything.starting.lists")({ sys = sys, sounds = sound_connections.listed, software = require("everything.starting.software")({ sys = sys, home = home, getenv = os.getenv }), trash = trash, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end, reach = reach, shipped = shipped, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of,
 	say = say, notify = function(text, clicked) program.notify(text, clicked) end, notifies_drives = function() return settings.now().notify_connected_drives.value end })
 for at, write in pairs(listings.begins) do begins[at] = write end
 -- After the windows are there: it connects to the system's bus.
@@ -436,6 +448,10 @@ for _, one in ipairs(sound_connections.tools) do listings.tools[#listings.tools 
 -- In every window's search too, as the shelf is.
 for _, one in ipairs(listings.tools) do tools[#tools + 1] = one end
 for _, one in ipairs(copies.tools) do tools[#tools + 1] = one end
+if remote_search then
+	listings.tools[#listings.tools + 1] = { id = "connect_to_server", run = function() program.open_list(remote_search.listed) end }
+	tools[#tools + 1] = listings.tools[#listings.tools]
+end
 tools[#tools + 1] = require("everything.font_shown")({ confirm = function(asked) program.confirm(asked) end, say = function(text) program.say(text) end, name_of = sys.fonts.name, shown = sys.files.shown })
 local pick = require("everything.eyedropper").new({ windows = windows, person = person, stands = sys.stands, take_screens = sys.take_screens, pick_elsewhere = sys.pick_color, picture_of = picture_of, style = ways.letters,
 	colors = function() return look.seen(nil, nil).panel end, write = function(color) return notations.by_id(settings.now().color_notation.value).write(color) end,
@@ -460,10 +476,10 @@ local endings = shipped.opens
 for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
 
 local versions = require("everything.versions").new({ source = source, root = root, id_path = state .. "/newest", files = sys.files, execute = function(line) os.execute(line) end, wake = sys.wake, now_ms = sys.now_ms, own_state = own_state })
-program = require("everything.program").new({ versions = versions, stands = sys.stands, origin_of = require("everything.origins").new(sys.files), open_link = sys.open_address and function(address, told) sys.open_address(address, function(why) if why then told(why) end end) end,
-	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, palette = shipped.palette, pick_color = function(got) pick(function(color) if color then got(color) end end) end, lists = listings.tools, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = { name = "Clipboard history", empty = nil }, [require("everything.shelf").PLACE] = { name = require("everything.shelf").TITLE, empty = "Drag files, images or text here" } }, shelf = shelf, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways.list, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+program = require("everything.program").new({ history = listings.history, versions = versions, stands = sys.stands, hiding = require("everything.hiding").new({ set_hidden = sys.set_windows_hidden, stage = ways.stage, sound = function() return settings.now().sound.while_windows_hidden.value end }), origin_of = require("everything.origins").new(sys.files), open_link = sys.open_address and function(address, told) sys.open_address(address, function(why) if why then told(why) end end) end,
+	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, palette = shipped.palette, pick_color = function(got) pick(function(color) if color then got(color) end end) end, lists = listings.tools, copy_color = function() copy_color(nil) end, copies = copies, places = listings.named({ [copying.PLACE] = { name = "Clipboard history", empty = nil }, [require("everything.shelf").PLACE] = { name = require("everything.shelf").TITLE, empty = "Drag files, images or text here" }, [require("everything.trash_place").PLACE] = { name = require("everything.trash_place").TITLE, empty = "Trash is empty" } }), shelf = shelf, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways.list, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
-		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = picture_of, tabs_above = function() return settings.now().tabs.strip_position.value == "above_controls" end })
+		return require("everything.desktop_presentation")({ states = require("everything.window_states").new({ stands = sys.stands, wake = sys.wake, now_ms = sys.now_ms }), windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = picture_of, tabs_above = function() return settings.now().tabs.strip_position.value == "above_controls" end })
 	end,
 	indexes = { folders = indexes.folders, open = function(bound, pending)
 		return require("everything.indexed_window").open({ folders = indexes.folders, shown = sys.files.shown, bytes = require("everything.words").bytes, open_settings = open_settings, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, pending)
@@ -497,6 +513,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 			for _, one in ipairs(sources.notes({ folders = notebooks.folders, look = look, has_texts = function(path) return has_index(path) end, path_of = on_disk.path_of, read = read, open = open })) do out[#out + 1] = one end
 		end
 		for _, one in ipairs(listings.sources) do out[#out + 1] = one end
+		if remote_search then out[#out + 1] = remote_search.source end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications
 		if apps and sys.applications then
@@ -528,13 +545,27 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		layout = around.all[shipped.around],
 		blank = ways.blank,
 	},
+	remote = remote_places.places,
 	look = look, licenses = source .. "/licenses", settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
 	file_system_of = function(path)
 		local there = sys.files.status(path)
 		return there and there.device
 	end,
-	trash = trash, shown = sys.files.shown, file_with = given.file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
-	open_inside = opener.open_inside, given_place = given.place, room = function(path) return sys.room and sys.room(path) or nil end,
+	trash = trash, make_folders = function(path)
+		-- From the first folder that is missing on: those above it are there.
+		local missing = {}
+		while path ~= "/" and path ~= "" and not sys.files.kind(path) do
+			missing[#missing + 1] = path
+			path = path:match("^(.+)/[^/]+$") or "/"
+		end
+		for i = #missing, 1, -1 do
+			local ok, why = sys.files.make_dir(missing[i])
+			if not ok then return why or "the folder can't be created" end
+		end
+		return nil
+	end, shown = sys.files.shown, file_with = given.file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
+	open_place = function(address, told) return remote_places.place(address, told) end,
+	open_inside = opener.open_inside, packing = require("everything.starting.packing")(sys), given_place = given.place, room = function(path) return sys.room and sys.room(path) or nil end,
 	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = ways.metadata.properties, folder_at = disk.at, index = index_of, names = indexes.names }) end })
 
 local page
@@ -591,6 +622,7 @@ clipboard.close()
 sharing.stop()
 indexes.close()
 if page then page:stop() end
+remote_places.close()
 disk.close()
 saving.finish()
 if answers then answers.stop() end

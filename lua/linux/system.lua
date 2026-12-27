@@ -17,6 +17,8 @@
 --   sys:
 --     graphics: list() -> the graphics cards (gpu.cards); choose(which, told): which of them draws windows, as in linux.card. At first, none does;
 --       draws(): whether one does now
+--     popups: choose(way): how what is beside a window is shown: "by_desktop": as popups, or as parts of the window on a desktop that draws popups above all windows (wayland.placing's
+--       popups_over_windows); "popups"; "part_of_window": that wherever the desktop says where windows are. At first "by_desktop"
 --     now_ms(): a monotonic clock, milliseconds
 --     memory: bind.memory
 --     fonts: text.fonts; fonts.face reads any file it is given the path of
@@ -24,6 +26,7 @@
 --     locale: the person's, such as "ja_JP.UTF-8", or on Windows "ja-JP"
 --     decode_png(data) -> a surface (draw.raster), or nil and why (draw.png)
 --     stands() -> window.stands' Stands, or nil where the desktop doesn't tell where windows are
+--     set_windows_hidden(is_hidden, done): linux.desktops' set_hidden
 --     problem_with_window(where) -> why no window can be there, by window.places, or nil
 --     open_window(opts, where) -> window.window, or nil and why; where: as window.window takes it, nil: an ordinary one; opts: { title,
 --       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
@@ -394,6 +397,13 @@ return function(opts)
 
 	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list = file.list, replace_file = file.replace_file, remove = file.remove }, is_alive = process.alive,
 		now_ms = process.now_ms, bus = function() return open_bus("session") end, scripts = opts.root .. "/data", log = log })
+	-- As popups.choose() has it.
+	local popups_way = "by_desktop"
+	local function attaches()
+		local other = desktops.other()
+		return popups_way == "part_of_window" or popups_way == "by_desktop" and other ~= nil and other.popups_over_windows
+	end
+	--: is_function(attaches, {}, { Boolean })
 
 	local function problem_with_window(where)
 		--: is(where, places.Where)
@@ -457,7 +467,7 @@ return function(opts)
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
 			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
-			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop = desktops.other(), reads_tags = pins_by_tags, conn = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop = desktops.other(), attaches = attaches, reads_tags = pins_by_tags, conn = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
 			glyphs = images_of_glyphs, card = card_of_all(),
 			read_keymap = function(text)
 				return keyboard.from_text(text, function()
@@ -524,6 +534,7 @@ return function(opts)
 		open_window = open_window,
 		problem_with_window = problem_with_window,
 		stands = desktops.stands,
+		set_windows_hidden = desktops.set_hidden,
 		windows = desktops.windows,
 		replace_file = file.replace_file,
 		open_store = open_store,
@@ -532,6 +543,10 @@ return function(opts)
 		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
 		libarchive = require("linux.archives")({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }, env),
 		place_of = place_of,
+		popups = { choose = function(way)
+			--: is(way, String)
+			popups_way = way
+		end },
 		graphics = {
 			list = function() return gpu_cards.list({ list = file.list, read_file = file.read_file }) end,
 			draws = function() return card ~= nil and card:shares(nil, nil) end,
@@ -583,7 +598,7 @@ return function(opts)
 		trash = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			local clock = zone()
-			return trash({ at = at, files = on_disk, home = home, data = base("data"), user = opts.c.getuid(), zone = clock and zones.read("here", clock) or zones.utc, unix_time = process.unix_time })
+			return trash({ at = at, files = on_disk, home = home, data = base("data"), user = opts.c.getuid(), zone = clock and zones.read("here", clock) or zones.utc, unix_time = process.unix_time, later = function(run) socket.wake(run, process.now_ms()) end })
 		end,
 		hear_shade = function(told)
 			--: is(told, Function({ Boolean }, {}))

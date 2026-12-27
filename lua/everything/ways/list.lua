@@ -2,7 +2,7 @@
 --
 --   list(o, of) -> a Way. o: as everything.list_view has them. of: id: of the Way. shows: the type of the listing. row: the type of its rows. kind: what can be shown, sorted and
 --     filtered (everything.arranging); the id of a part is the name of the property that it shows. labels: of the actions that are worded for this kind of list, by their ids
---     (everything.shipped's list_labels)
+--     (everything.shipped's list_labels). is_place: its rows lead to places, such as folders, so it is a place itself: what is opened from it goes on in the same window (everything.travel)
 --
 -- A row is known by its key, which is never that of another thing, so what is done to a row goes to the one with that key as it is now, not to the version that was shown: its
 -- numbers are others every few seconds.
@@ -22,6 +22,7 @@ local way = require("everything.way")
 --:   row = String,
 --:   kind = arranging.Kind,
 --:   labels = Map(String, String),
+--:   is_place = Optional(Boolean),
 --: }
 -- What is kept of a row. row: as it came. mark: another one when it has changed. named: its properties by name, for the columns
 --: Kept = {
@@ -174,6 +175,7 @@ return function(o, of)
 		local view = shown.view
 		local close = view.close
 		view.label = function(id) return of.labels[id] end
+		if of.is_place then view.is_place = true end
 		view.close = function(done)
 			following.stop()
 			if close then close(done) elseif done then done() end

@@ -1,7 +1,7 @@
 -- Functions for this program's windows that Hyprland only provides through its own socket (as used by "hyprctl"), because Wayland doesn't have them or Hyprland doesn't support them there.
 --
---   hyprland.new({ ask, pid, log }) -> Hyprland. ask(text, told): sends the text to $XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock; told(answer) is called once, with nil if there was none. pid: of
---     this program
+--   hyprland.new({ ask, pid, log, changed }) -> Hyprland. ask(text, told): sends the text to $XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock; told(answer) is called once, with nil if there was none. pid: of
+--     this program. changed: window.stands' `changed`, from Hyprland's event socket (.socket2.sock)
 --   hyprland.window(tag) -> Own: the window with that tag (xdg-toplevel-tag-v1)
 --     own.carry() -> Carry: moves the window with the pointer until stop(). step(): the pointer has moved. A tiled window swaps places with its neighbors
 --     own.pull(side, { shape, least_w, least_h }, tiled) -> Carry: moves its side "n", "e", "s" or "w" with the pointer and keeps the aspect ratio `shape` (width / height). The opposite side stays in place.
@@ -37,7 +37,7 @@ local abs, floor, max = math.abs, math.floor, math.max
 
 --: local Json = json.Json
 --: Ask = Function({ String, Function({ Optional(String) }, {}) }, {})
---: Options = { ask = Ask, pid = Number, log = Function({ String }, {}) }
+--: Options = { ask = Ask, pid = Number, log = Function({ String }, {}), changed = Optional(Function({ Function({}, {}) }, {})) }
 --: Away = { address = String, workspace = String, screen = Optional(String), is_seen = Boolean, recency = Number }
 --: Found = { address = String, x = Number, y = Number, w = Number, h = Number, floats = Boolean }
 --: extends(Found, placed.Box)
@@ -45,7 +45,7 @@ local abs, floor, max = math.abs, math.floor, math.max
 --: Shape = { shape = Number, least_w = Number, least_h = Number }
 -- Cursor position, and the window's position once its animation has ended.
 --: Glance = { x = Number, y = Number, left = Number, top = Number, workspace = String, floats = Boolean }
---: Own = { carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}) }
+--: Own = { carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}), around = Function({ Function({ Optional(placed.Box) }, {}) }, {}) }
 -- on: the names of the workspaces, as used in commands, with the name of the monitor that each is on.
 -- seen: those that are visible on a monitor.
 --: Layout = { screens = List(Screen), by_id = Map(Number, Screen), on = Map(String, String), seen = Set(String) }
@@ -693,7 +693,7 @@ function M.new(o)
 	end
 	--: is_function(set_hidden, { Boolean, Function({ Boolean }, {}) }, {})
 
-	local all_stands = { set_hidden = set_hidden, pointer = point, keeps_press = false, popups_above = false, animates_gaps = true, look = function(told)
+	local all_stands = { changed = o.changed, set_hidden = set_hidden, pointer = point, keeps_press = false, popups_above = false, animates_gaps = true, look = function(told)
 		-- In one batch, so that both are from the same moment. Strings are escaped, so the answers contain no empty lines.
 		o.ask("[[BATCH]]j/clients;j/monitors", function(answer)
 			--: is(answer, Optional(String))
@@ -741,7 +741,8 @@ function M.new(o)
 				waiting = nil
 				if go_on then go_on() end
 			end)
-		end, go_to = function() go_to(tag) end, put = function(done, told)
+		-- Never a part of the window here: Hyprland draws a floating window's popups with it (0.57.2, renderWorkspaceWindows), and gives the pointer outside of a window only to its popups.
+		end, around = function(told) told(nil) end, go_to = function() go_to(tag) end, put = function(done, told)
 			local function go_on()
 				local to, there = wanted, now
 				if to and there then put(tag, to, there, done, told) else done() end

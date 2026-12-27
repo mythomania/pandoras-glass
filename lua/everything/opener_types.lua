@@ -16,11 +16,18 @@ local own = {
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
+	["everything.opener.Place"] = { is = "record",
+		fields = {
+			{ name = "address", kind = { is = "text", holds = "nothing private" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
 	["everything.opener.Opener"] = { is = "record",
 		fields = {},
 		functions = {
 			{ name = "open_folder", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.opener.Where" }, gives = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
 			{ name = "open_inside", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.opener.Inside" }, gives = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
+			{ name = "open_place", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.opener.Place" }, gives = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)

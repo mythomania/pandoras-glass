@@ -25,16 +25,17 @@ undo = ["ctrl+z"]
 | Table | |
 |---|---|
 | (top) | `graphics_card`, `color_notation`, `notify_connected_drives`, `live_list_interval_seconds`, `most_files_read_to_sort`, `max_drag_preview_megabytes`, `max_thumbnails_megabytes`, `edited_jpeg_quality` |
-| `appearance` | `color_scheme`, and the same settings in five layers, where later ones override earlier ones: `default`, `light` or `dark`, `by_type`, `by_path` |
+| `appearance` | `color_scheme`, and the same settings in five layers, where later ones override earlier ones: `default`, `light` or `dark`, `by_type`, `by_path`; and in each of them the same settings again for windows in a state: `unfocused`, `over_window` |
 | `model_limits` | memory and time for 3D models |
 | `default_view`, `json_schemas` | how files open, by format, and what is known of data files |
 | `web_access` | what is loaded from the web without asking, and what never is: lists of conditions ([web_access.md](web_access.md)) |
 | `text_checking` | installed programs that check texts, such as ShellCheck: which for which language (`checkers`), whether they are shut in, limits |
 | `clipboard_history`, `sharing`, `search_index`, `notebooks` | |
+| `saved_servers` | folders on servers that the search window offers by name: `[saved_servers."Name"] address = "sftp://user@host/path"`. No passwords ([program.md](program.md), "Folders on servers") |
 | `tabs` | where a plain open of a folder or a file leads (same tab, new tab, new window), and where the tab strip is |
 | `sound` | master volume, and the volume a video or sound starts with |
 | `magnifier` | its magnification when opened, the largest, and per step |
-| `desktop` | global shortcuts for search and the shelf, running without windows, drops on the desktop |
+| `desktop` | global shortcuts for search and the shelf, running without windows, drops on the desktop, and `controls_beside_windows`: whether the controls beside a window are popups or part of the window (`by_desktop`, `popups`, `part_of_window`; [screens.md](screens.md), "Part of the window") |
 | `key_bindings`, `pointer_bindings` | by action; they replace the default ones of that action, and an empty list removes them |
 
 "Settings…" in the search window (Ctrl+K) opens the file like any other TOML file, with all settings, their defaults and what they mean.
@@ -60,9 +61,35 @@ Two things are put together:
 
 So `by_type.picture.opacity.default` counts more than `default.opacity.window`: what is said of pictures is more specific than what is said of windows. The marking menu is at least 90 % opaque unless a line of its own says otherwise, as it has to be readable over anything.
 
+## Windows in a state
+
+A window can be in states: `unfocused` (it doesn't have the keyboard) and `over_window` (some of it lies over another window, of any app). Every layer of `appearance` has a table for each state with the same settings as the layer itself, which count while the window is in that state:
+
+```toml
+[appearance.default.unfocused.opacity]
+window = 0.5
+
+[appearance.by_type.picture.over_window]
+transparent_picture_background = "checkerboard"
+```
+
+3. **The tables of a state are put over all ordinary layers,** in the same order among themselves: `default.unfocused`, `light.unfocused` or `dark.unfocused`, `by_type.….unfocused`, `by_path.….unfocused`, then the same for `over_window`. So what is said for a state counts more than anything said without one, and for a window in both states `over_window` counts more than `unfocused`.
+
+A state whose tables say nothing changes nothing, and costs nothing. The states are listed once, in `declared_settings.STATES`; another one (hovered, on another workspace) is a name there, a description, and whoever knows when a window is in it (`everything/window_states.lua`).
+
+Whether a window is over another one is only known where the desktop tells where windows are: on Hyprland and Sway. Elsewhere no window is ever in `over_window`. `unfocused` is known everywhere.
+
+`stacking`, in every layer, is for what has to be read over another window:
+
+| Line | |
+|---|---|
+| `needs_readable_background` | whether the window shows text that has to stay readable. Not set: the view says (folders, text, tables, documents: yes; images, videos, 3D models: no) |
+| `opacity_gain` | how much more opaque such a window is while it's over another one: 0 nothing, 1 opaque, 0.5 (the default) halfway from its opacity to opaque |
+| `fade_below` | how much another window of the app fades where such a window is over it: 0 nothing, 1 gone there, default 0.5 |
+
 ## Lists
 
-Each kind of list has one table in every layer of `appearance`, `lists.<kind>`: `folder` for folders, `programs` for the running programs, `services` for the services, `sounds` for the audio apps and devices, `drives` for the drives. It holds the sort order, the filter and the view:
+Each kind of list has one table in every layer of `appearance`, `lists.<kind>`: `folder` for folders, `programs` for the running programs, `services` for the services, `sounds` for the audio apps and devices, `drives` for the drives, `history` for the history, `software` for the installed software. It holds the sort order, the filter and the view:
 
 ```toml
 [appearance.default.lists.folder]

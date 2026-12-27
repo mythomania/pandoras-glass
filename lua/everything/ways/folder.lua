@@ -25,7 +25,7 @@ return function(o, voices, stage)
 		--: is(ask_again, Optional(Function({}, {})))
 		--: is(look_again, Optional(Function({ Optional(Function({}, {})) }, {})))
 		local list_folder = around.list or function(at, _, done) listed.list(reach, types, at, done) end
-		--: is_function(list_folder, { String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})
+		--: is_function(list_folder, { String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {})
 		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
 		local sample = around.sample
 		local playing = nil --: is(playing, Optional(playing_here.Playing))
@@ -74,6 +74,9 @@ return function(o, voices, stage)
 				hearers[#hearers + 1] = done
 				if look_again then look_again() end
 			end, ask = function() if ask_again then ask_again() end end })
+
+		local steps_in, own_things = around.steps_in, shown.view.things
+		if steps_in and own_things then own_things.steps = function() return steps_in(folder_at, shown.how()) end end
 
 		-- The audio file that plays here belongs to the view: it goes on while the person does something else in the folder, and ends with the view.
 		if voices then
@@ -162,6 +165,7 @@ return function(o, voices, stage)
 				for _, hear in ipairs(heard) do hear(trouble) end
 				if is_told then return end
 				is_told = true
+				shown.view.is_place = true
 				told(shown.view)
 			end)
 		end

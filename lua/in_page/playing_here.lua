@@ -12,6 +12,7 @@ local contents = require("in_page.contents")
 local described = require("web.described")
 local files = require("files.file")
 local moving_levels = require("everything.moving_levels")
+local curves = require("ui.curve")
 local toolbars = require("ui.toolbar")
 local waveforms = require("sound.waveforms")
 local timers = require("ui.timer")
@@ -68,6 +69,33 @@ function M.shape(kind, values)
 			add(right, top)
 			add(right, 1)
 		end
+	elseif kind == "smooth" then
+		-- As toolbar.draw_levels: the curve through the bars' heights, flat to both edges. Before it, joined at the left edge where nothing is seen of it, a band
+		-- along the curve through the peaks.
+		local bars = floor(#values / 2)
+		local heights, peaks = curves.through(values, 0, bars), curves.through(values, bars, bars)
+		local function along(of, lower, is_back)
+			--: is(of, List(Number)); is(lower, Number); is(is_back, Boolean)
+			local count = #of
+			for n = 1, count do
+				local i = is_back and count + 1 - n or n
+				add((0.5 + (i - 1) * (bars - 1) / max(1, count - 1)) / bars, 1 - max(0.04, of[i] or 0) + lower)
+			end
+		end
+		--: is_function(along, { List(Number), Number, Boolean }, {})
+		if bars > 0 then
+			add(0, 1)
+			add(0, 1 - max(0.04, peaks[1] or 0))
+			along(peaks, 0, false)
+			add(1, 1 - max(0.04, peaks[#peaks] or 0))
+			add(1, 1 - max(0.04, peaks[#peaks] or 0) + 0.04)
+			along(peaks, 0.04, true)
+			add(0, 1 - max(0.04, peaks[1] or 0) + 0.04)
+			add(0, 1 - max(0.04, heights[1] or 0))
+			along(heights, 0, false)
+			add(1, 1 - max(0.04, heights[#heights] or 0))
+			add(1, 1)
+		end
 	else
 		-- A line: along its upper side and back along its lower one.
 		local count = #values
@@ -83,7 +111,7 @@ function M.new(browser, types, sound, from)
 	local chosen = nil --: is(chosen, Optional(String))
 	local function display()
 		local set = sound.display()
-		local now = { kind = chosen or set.kind, bars = set.bars, scale = set.scale, fall_ms = set.fall_ms, hold_ms = set.hold_ms } --: is(now, moving_levels.Display)
+		local now = { kind = chosen or moving_levels.kind_of(set.kind, set.shape or "bars"), bars = set.bars, scale = set.scale, fall_ms = set.fall_ms, hold_ms = set.hold_ms } --: is(now, moving_levels.Display)
 		return now
 	end
 	--: is_function(display, {}, { moving_levels.Display })

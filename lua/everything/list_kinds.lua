@@ -1,8 +1,7 @@
 -- The kinds of lists that aren't folders, as data (everything.arranging's Kind): what each can show, be sorted by and be filtered by. The id of a part is the name of the property
--- that it shows (running.program_rows, schedules.service_rows, everything.sound_rows, disks.drive_rows), and its name ends as everything.words writes its values.
+-- that it shows (running.program_rows, schedules.service_rows, everything.sound_rows, everything.history_rows, software.software_rows, disks.drive_rows), and its name ends as everything.words writes its values.
 --
---   list_kinds.places: the ids of the Ways of lists whose rows lead to folders (a row's open_place): going on from such a list stays in its window, as from a folder
---   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.sounds: what gives and takes sound. list_kinds.drives: the volumes of the disks. list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
+--   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.sounds: what gives and takes sound. list_kinds.history: the steps that can be undone and redone. list_kinds.trash: what is in the trash (files.trashed, shown by everything.ways.trash). list_kinds.software: what is installed. list_kinds.drives: the volumes of the disks. list_kinds.places: the addresses of the lists that are places, as a folder is: the drives. list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
 local arranging = require("everything.arranging")
 
 local M = {}
@@ -69,6 +68,63 @@ M.sounds = { id = "sounds", label = "Audio apps and devices", has_folders = fals
 	} }
 --: is(M.sounds, arranging.Kind)
 
+-- The items are files and folders, so it has a folder's size, date and type, and its filter groups for type and size.
+M.trash = { id = "trash", label = "Trash", has_folders = true, words_in = "title",
+	parts = {
+		{ id = "origin", name = "original_path", label = "Original location", wide = 18, begins_down = false },
+		{ id = "trashed", name = "trashed_at_unix_seconds", label = "Date trashed", wide = 10, begins_down = true },
+		{ id = "size", name = "size_bytes", label = "Size", wide = 5.5, begins_down = true },
+		{ id = "date", name = "changed_at_unix_seconds", label = "Date modified", wide = 10, begins_down = true },
+		{ id = "type", name = "kind", label = "Type", wide = 8.5, begins_down = false },
+	},
+	sort = { by = "trashed", direction = "descending", names = "natural", folders = "mixed" },
+	layout = { as = "list", tiles = "trashed", list = "origin trashed size", preview = "false", preview_wide = "320" },
+	groups = {
+		{ id = "kinds", label = "Type", name = "kind", is = "text", choices = (arranging.FOLDER.groups[1] or { choices = {} }).choices },
+		{ id = "trashed", label = "Date trashed", name = "trashed_at", is = "time", choices = arranging.TIMES },
+		{ id = "size", label = "Size", name = "size_bytes", is = "number", choices = arranging.SIZES },
+	} }
+--: is(M.trash, arranging.Kind)
+
+-- Sorted by `order` (everything.history_rows): the newest step first, and a window's steps as Undo takes them.
+M.history = { id = "history", label = "History", has_folders = false, words_in = nil,
+	parts = {
+		{ id = "thing", name = "thing", label = "In", wide = 12, begins_down = false },
+		{ id = "state", name = "state", label = "State", wide = 5, begins_down = false },
+		{ id = "done_at", name = "done_at_unix_seconds", label = "When", wide = 10, begins_down = true },
+		{ id = "note", name = "note", label = "Note", wide = 20, begins_down = false },
+		{ id = "order", name = "order", label = "Order", wide = 8, begins_down = true },
+	},
+	sort = { by = "order", direction = "descending", names = "natural", folders = "mixed" },
+	layout = { as = "list", tiles = "thing state", list = "thing state done_at note", preview = "false", preview_wide = "320" },
+	groups = {
+		{ id = "state", label = "State", name = "state", is = "text", choices = { choice("done", "Done", nil, nil), choice("undone", "Undone", nil, nil), choice("failed", "Can't undo or redo", nil, nil) } },
+	} }
+--: is(M.history, arranging.Kind)
+
+-- A choice of a text group is found by its id, which is the value itself: here a source's name as everything.starting.software gives it, one word.
+-- The id of a group is letters only: the view reads a choice as the group's id, a space and the choice's.
+M.software = { id = "software", label = "Installed software", has_folders = false, words_in = nil,
+	parts = {
+		{ id = "version", name = "version", label = "Version", wide = 8, begins_down = false },
+		{ id = "source", name = "source", label = "Source", wide = 7, begins_down = false },
+		{ id = "size_bytes", name = "size_bytes", label = "Size", wide = 5.5, begins_down = true },
+		{ id = "installed", name = "installed_unix_seconds", label = "Installed", wide = 10, begins_down = true },
+		{ id = "installed_as", name = "installed_as", label = "Installed as", wide = 6.5, begins_down = false },
+		{ id = "package", name = "package", label = "Package", wide = 12, begins_down = false },
+		{ id = "note", name = "note", label = "Description", wide = 24, begins_down = false },
+		{ id = "origin", name = "origin", label = "From", wide = 14, begins_down = false },
+	},
+	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
+	layout = { as = "list", tiles = "version source", list = "version source size_bytes installed installed_as", preview = "false", preview_wide = "320" },
+	groups = {
+		{ id = "source", label = "Source", name = "source", is = "text", choices = { choice("NixOS", "NixOS system", nil, nil), choice("NixOS-user", "NixOS user packages", nil, nil), choice("Nix-profile", "Nix profile", nil, nil),
+			choice("Flatpak-system", "Flatpak (system)", nil, nil), choice("Flatpak-user", "Flatpak (user)", nil, nil), choice("dpkg", "dpkg", nil, nil), choice("pacman", "pacman", nil, nil), choice("apk", "apk", nil, nil),
+			choice("Files", "Files only", nil, nil) } },
+		{ id = "reason", label = "Installed as", name = "installed_as", is = "text", choices = { choice("requested", "Requested", nil, nil), choice("dependency", "Dependency", nil, nil) } },
+	} }
+--: is(M.software, arranging.Kind)
+
 M.drives = { id = "drives", label = "Drives", has_folders = false, words_in = nil,
 	parts = {
 		{ id = "free_bytes", name = "free_bytes", label = "Free", wide = 5.5, begins_down = true },
@@ -89,9 +145,10 @@ M.drives = { id = "drives", label = "Drives", has_folders = false, words_in = ni
 	} }
 --: is(M.drives, arranging.Kind)
 
+-- The addresses of the lists that are places (way.View's is_place): what is opened from a row there goes on in the same window, as from a folder.
 M.places = { drives = true } --: is(M.places, Set(String))
 
-M.all = { M.programs, M.services, M.sounds, M.drives } --: is(M.all, List(arranging.Kind))
-M.every = { arranging.FOLDER, M.programs, M.services, M.sounds, M.drives } --: is(M.every, List(arranging.Kind))
+M.all = { M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.software } --: is(M.all, List(arranging.Kind))
+M.every = { arranging.FOLDER, M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.software } --: is(M.every, List(arranging.Kind))
 
 return M

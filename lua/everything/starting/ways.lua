@@ -1,9 +1,12 @@
 -- The Ways in which things are shown, in the order in which they're asked. This and everything.start are the places that know which there are.
 --
 --   ways({ sys, character_names, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped, wave_color, log }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
+--     open(at, title): shows what is at an address. at_of_path(path) -> the address of a file or folder of the disk
 --     wave_color(): the color of an audio file's waveform on a tile, as the look has it now (0xAARRGGBB); everything.start makes those tiles again when it changes
 --     saving: a files.saving. letters(size): how text in a picture is written
 --     text_help: of everything.starting.checkers, or nil. run_way: of everything.starting.running, or nil. schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as everything.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil. shipped: everything.shipped
+local moving_levels = require("everything.moving_levels")
+
 return function(o)
 	local sys, settings, person, coloring, data_schemas, loading, font_families, model_way = o.sys, o.settings, o.person, o.coloring, o.schemas, o.loading, o.families, o.model_way
 	local home, on_disk, disk, shipped = o.home, { path_of = o.path_of }, { at = o.folder }, o.shipped
@@ -104,9 +107,13 @@ return function(o)
 	-- What moves with the sound that plays (everything.moving_levels).
 	local function sound_display()
 		local now = sound_now()
-		return { kind = now.visualization.value, bars = now.spectrum_bars.value, scale = now.spectrum_scale.value, fall_ms = now.spectrum_fall_ms.value, hold_ms = now.spectrum_hold_ms.value }
+		return { kind = moving_levels.kind_of(now.visualization.value, now.spectrum_shape.value), bars = now.spectrum_bars.value, scale = now.spectrum_scale.value, fall_ms = now.spectrum_fall_ms.value, hold_ms = now.spectrum_hold_ms.value }
 	end
-	local function show_sound(kind) settings.change({ sound_now().visualization.to(kind) }) end
+	local function show_sound(kind)
+		local visualization, shape = moving_levels.settings_of(kind)
+		local now = sound_now()
+		settings.change(shape and { now.visualization.to(visualization), now.spectrum_shape.to(shape) } or { now.visualization.to(visualization) })
+	end
 	local cache = sys.own_path("cache")
 	local sound_peaks = require("everything.sound_peaks").new({ open = sys.open_film, files = sys.files, memory = sys.memory, place_of = sys.place_of, cache = cache, most_bytes = function() return sound_now().max_waveform_cache_mebibytes.value * 1048576 end, unix_time = sys.unix_time, log = o.log })
 	local sound_voices = require("everything.sound_voices")({ peaks = sound_peaks.wave, open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end, display = sound_display, show = show_sound })
@@ -116,7 +123,7 @@ return function(o)
 		local now = sound_now()
 		return now.spectrogram_scale.value, now.spectrogram_colors.value
 	end
-	local spectrograms = require("everything.ways.spectrogram")({ tiles = spectrogram_tiles, look = spectrogram_look, path_of = on_disk.path_of, peaks_of = sound_peaks.of })
+	local spectrograms = require("everything.ways.spectrogram")({ tiles = spectrogram_tiles, look = spectrogram_look, path_of = on_disk.path_of, peaks_of = sound_peaks.of, view_of = function() return settings.now().default_view.audio.value end })
 	settings.follow(function()
 		spectrograms.restyle()
 		return {}
@@ -187,10 +194,14 @@ return function(o)
 	local archive_way = require("everything.ways.archive")({ folder = folder_way })
 	-- An image with layers is an archive as well, and opens as its flattened image.
 	local flattened = require("picture.flattened")
-	local contents = archive_way.other(function(begins) return flattened.recognize(begins) ~= nil end)
+	local LAYERED = { id = "layered_image", value = "archive", label = "layered image" }
+	local contents = archive_way.other(function(begins) return flattened.recognize(begins) ~= nil end, function() return LAYERED end, function() return view_of("layered_image") == "archive" end)
+	-- An image that is a text has more formats than SVG, which is the one with a setting.
+	local SVG = { id = "svg", value = "text", label = "SVG" }
+	local function svg_of(around) return require("files.kinds").ending(around.thing.name) == "svg" and SVG or nil end
 	local ways = {
 		folder_way,
-		also.new(require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }), { others = { also.text(text_way), card, contents }, back = "as_picture" }),
+		also.new(require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }), { others = { also.text(text_way, svg_of, function(around) return svg_of(around) ~= nil and view_of("svg") == "text" end), card, contents }, back = "as_picture" }),
 		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
 		require("everything.ways.font").new(require("everything.opening_fonts")({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), sys.font_folder and require("everything.installing_fonts").new({ files = sys.files, home = home, folder = sys.font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
@@ -223,7 +234,16 @@ return function(o)
 			local _, key = require("everything.thing").place_of(at)
 			return key and require("everything.listed_sounds").thing_key(key) or nil
 		end }),
-		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "drives", shows = "disks.drive_rows.Listing", row = "disks.drive_rows.Row", kind = require("everything.list_kinds").drives, labels = shipped.list_labels.drives or {} }),
+		-- The trash: its items are files and folders, so they open by the Ways above.
+		require("everything.ways.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "trash", shows = "files.trashed.Listing", kind = require("everything.list_kinds").trash, labels = shipped.list_labels.trash or {},
+			-- As paths are written elsewhere: the home folder as "~".
+			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "history", shows = "everything.history_rows.Listing", row = "everything.history_rows.Row", kind = require("everything.list_kinds").history, labels = shipped.list_labels.history or {} }),
+		require("everything.ways.row")({ id = "history_step", shows = "everything.history_rows.Row", kind = require("everything.list_kinds").history, gone = "no longer in the history", data = data_way, leaves_out = { "title", "order" }, parent = nil }),
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "software", shows = "software.software_rows.Listing", row = "software.software_rows.Row", kind = require("everything.list_kinds").software, labels = shipped.list_labels.software or {} }),
+		require("everything.ways.software")({ id = "software_row", shows = "software.software_rows.Row", kind = require("everything.list_kinds").software, document = document_way, running_at = "programs", open = o.open, at_of_path = o.at_of_path,
+			read_icon = function(path, side, told) sys.read_picture({ path = path }, { fit = { width = side, height = side } }, function(image) told(image) end) end }),
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "drives", shows = "disks.drive_rows.Listing", row = "disks.drive_rows.Row", kind = require("everything.list_kinds").drives, labels = shipped.list_labels.drives or {}, is_place = true }),
 		-- A row of that list is opened as its folder (everything.program's lead); this shows what is known of it where it's opened as itself, such as a window from the last run.
 		require("everything.ways.row")({ id = "drive", shows = "disks.drive_rows.Row", kind = require("everything.list_kinds").drives, gone = "no longer connected", data = data_way, leaves_out = { "title" }, parent = nil }),
 		require("everything.ways.unknown")(),
@@ -244,5 +264,5 @@ return function(o)
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
-	return { list = ways, peaks_of = sound_peaks.of, spectrograms = { tiles = spectrogram_tiles, look = spectrogram_look }, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
+	return { list = ways, stage = stage, peaks_of = sound_peaks.of, spectrograms = { tiles = spectrogram_tiles, look = spectrogram_look }, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
 end

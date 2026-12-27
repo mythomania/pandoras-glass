@@ -13,6 +13,7 @@
 --   input:keeps(e) -> whether the focused element wants this key before key bindings are checked (controls.Is)
 --   input:uses(e) -> whether the focused element has its own function for this key, so that it shouldn't be used outside of the window's content
 --   input:wheel(x, y, dy, dx, ctrl) -> whether something scrolled; input:key(e) -> whether the key was handled
+--   input:give_up() -> whether a selection frame or a stroke that paints a value was going on, which is given up: for Escape, before anything else gets the key
 --   input:pans(is_on): from now on a drag with the left button moves what is shown instead of doing what it does otherwise, or no longer; one that is going on goes on. -> is_on: whether something
 --     under the pointer can be moved, and nothing is different if not; otherwise whether there was such a drag
 --   input:hover(): has to be called after drawing, because a different element may be under the pointer; -> whether that's the case
@@ -55,7 +56,10 @@ Input.__index = Input
 -- lifting: the field whose selected text was pressed. The selection is only changed on release if the pointer hasn't moved.
 -- Items are being chosen with a frame. x, y: where it began, which moves along with the items. boxes: where they were the last time. has: those that it touches; one that has been scrolled out of sight stays as it was.
 --: Framing = { path = String, x = Number, y = Number, boxes = Map(String, controls.Box), has = Map(String, Boolean), timer = Optional(timers.Timer) }
---: Gesture = { framing = Optional(Framing), lifting = Optional(String), how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number, was = Optional(controls.Box), at = Optional(controls.Box), is_loose = Boolean }
+-- A value is being painted (below, "Painting a value"). path: the element that was pressed; so: the value. within: the element whose rows it goes by, once the pointer has reached one, and rest: the path of the pressed element
+-- from its row on. x, y: where the pointer was last. was: what those that were changed had, by path, and order: these in the order of their change. stroke: ui.kept's, of where it's made.
+--: Painting = { path = String, so = Boolean, within = Optional(String), rest = String, x = Number, y = Number, was = Map(String, String), order = List(String), stroke = Function({ String }, {}) }
+--: Gesture = { painting = Optional(Painting), framing = Optional(Framing), lifting = Optional(String), how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number, was = Optional(controls.Box), at = Optional(controls.Box), is_loose = Boolean }
 
 function M.new(ui, now_ms, clipboard, dragged)
 	--: is(ui, tree.UI)
@@ -484,7 +488,7 @@ function Input:down(x, y, button, how)
 	local field = is and is.edit
 	local lifts = node and field and self.dragged and self.last_count == 1 and not how.shift and is_on_selected(node, field, x, y)
 	if node and field and not lifts then press_field(node, field, x, y, self.last_count, how.shift, how.alt) end
-	local gesture = { framing = nil, lifting = lifts and path or nil, how = how, x = x, y = y, last_y = y, paths = paths, selecting = nil, scrolling = nil,
+	local gesture = { painting = nil, framing = nil, lifting = lifts and path or nil, how = how, x = x, y = y, last_y = y, paths = paths, selecting = nil, scrolling = nil,
 		dragging = is and is.drag and not is.press and not is.disabled and path or nil, over = false,
 		count = self.last_count, was = before, at = nil, is_loose = false }
 	--: is(gesture, Gesture)
@@ -499,6 +503,182 @@ function Input:down(x, y, button, how)
 	end
 	self:hover()
 end
+
+-- Painting a value --------------------------------------------------------------------------
+--
+-- A press on an element that holds a yes or no (controls.Is' set) that is dragged on is a stroke: the element gets the value that the press would give it, at once, and so does every one like it
+-- that the pointer crosses from then on, if it has the other value. Those like it are the elements that have its place in a sibling of an element around it: the others in its group, which are its
+-- own siblings, or the same control in the other rows of its list, which are in the siblings of its row. Only elements with a key count as being around it, as only they are part of a path.
+-- Which of these it is, is settled by the first one that the pointer reaches, the innermost first. The pointer needn't be on the control itself: its row counts, which is that sibling, and where
+-- no other row is beside it, all that is beside it in what the rows are in. One that stands for several values ("mixed") is left alone, as `set` couldn't put it back.
+-- Escape puts everything back (Input:give_up). What keeps undo steps hears of the stroke through ui.kept's stroke.
+
+--: Row = { path = String, x = Number, y = Number, w = Number, h = Number }
+
+local function paintable(node)
+	--: is(node, Optional(tree.Node))
+	local is = is_of(node)
+	if is and is.set and is.press and not is.disabled and (is.checked == "true" or is.checked == "false") then return is end
+	return nil
+end
+--: is_function(paintable, { Optional(tree.Node) }, { Optional(controls.Is) })
+
+-- The nearest element with a key around node; nil beyond a group that is above the others.
+local function named_above(node)
+	--: is(node, tree.Node)
+	if tree.above_of(node.el) then return nil end
+	local one = node.parent
+	while one and one.path ~= one.name do
+		if tree.above_of(one.el) then return nil end
+		one = one.parent
+	end
+	return one
+end
+--: is_function(named_above, { tree.Node }, { Optional(tree.Node) })
+
+local function add_named(node, out)
+	--: is(node, tree.Node); is(out, List(tree.Node))
+	for _, child in ipairs(node.nodes) do
+		if child.path == child.name then out[#out + 1] = child else add_named(child, out) end
+	end
+end
+--: is_function(add_named, { tree.Node, List(tree.Node) }, {})
+
+-- Whether the line from x0, y0 to x1, y1 touches the box (Liang–Barsky).
+local function crosses(x0, y0, x1, y1, x, y, w, h)
+	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	local from, to, dx, dy = 0, 1, x1 - x0, y1 - y0
+	local function cut(p, q)
+		--: is(p, Number); is(q, Number)
+		if p == 0 then return q >= 0 end
+		local t = q / p
+		if p < 0 then from = max(from, t) else to = min(to, t) end
+		return from <= to
+	end
+	--: is_function(cut, { Number, Number }, { Boolean })
+	return cut(-dx, x0 - x) and cut(dx, x + w - x0) and cut(-dy, y0 - y) and cut(dy, y + h - y0)
+end
+--: is_function(crosses, { Number, Number, Number, Number, Number, Number, Number, Number }, { Boolean })
+
+-- The elements like the pressed one in the siblings of `row` in `within` that the pointer has crossed on its way from x0, y0 to x1, y1. rest: the path of the pressed one from its row on.
+local function crossed(self, within, row, rest, x0, y0, x1, y1)
+	--: is(self, Input); is(within, tree.Node); is(row, tree.Node); is(rest, String); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	local rows, siblings, out = {}, {}, {} --: is(rows, List(Row)); is(siblings, List(tree.Node)); is(out, List(String))
+	add_named(within, siblings)
+	local own = nil --: is(own, Optional(Row))
+	for _, child in ipairs(siblings) do
+		local node = rest == "" and child or node_of(self, child.path .. rest)
+		if child.sx ~= -huge and tree.laid(child) and (child == row or paintable(node)) then
+			local x, y, w, h = tree.box_of(child)
+			-- Only what is seen of it.
+			local around = child.parent
+			while around and around ~= within.parent do
+				if tree.clips(around.el) and around.sx ~= -huge then
+					local ax, ay, aw, ah = tree.box_of(around)
+					local right, bottom = min(x + w, ax + aw), min(y + h, ay + ah)
+					x, y = max(x, ax), max(y, ay)
+					w, h = right - x, bottom - y
+				end
+				around = around.parent
+			end
+			local one = { path = node and node.path or "", x = x, y = y, w = w, h = h } --: is(one, Row)
+			if child == row then own = one elseif w > 0 and h > 0 then rows[#rows + 1] = one end
+		end
+	end
+	local left, _, wide = tree.box_of(within)
+	local top, bottom = min(y0, y1), max(y0, y1)
+	for _, one in ipairs(rows) do
+		if one.y <= bottom and one.y + one.h >= top then
+			local x, w = left, wide
+			-- With another row beside it, only the row itself counts.
+			if own and own.y < one.y + one.h and own.y + own.h > one.y then x, w = one.x, one.w end
+			for _, other in ipairs(rows) do
+				if w ~= wide then break end
+				if other ~= one and other.y < one.y + one.h and other.y + other.h > one.y then x, w = one.x, one.w end
+			end
+			if crosses(x0, y0, x1, y1, x, one.y, w, one.h) then out[#out + 1] = one.path end
+		end
+	end
+	return out
+end
+--: is_function(crossed, { Input, tree.Node, tree.Node, String, Number, Number, Number, Number }, { List(String) })
+
+-- Begins a stroke at the pressed element, if that holds a yes or no. Whether it did.
+local function begin_stroke(self, gesture, path)
+	--: is(self, Input); is(gesture, Gesture); is(path, Optional(String))
+	local node, hub = node_of(self, path), self.ui.hub
+	local is = paintable(node)
+	local set = is and is.set
+	if not path or not node or not is or not set or node.path ~= node.name then return false end
+	local kept = hub.kept
+	local stroke = function(how) kept:stroke(how) end --: is(stroke, Function({ String }, {}))
+	local around = node --: is(around, Optional(tree.Node))
+	while around do
+		local guest = hub.guests[around.path]
+		local own = guest and guest.stroke
+		if own then
+			stroke = own
+			break
+		end
+		around = around.parent
+	end
+	local so = is.checked ~= "true"
+	gesture.painting = { path = path, so = so, within = nil, rest = "", x = gesture.x, y = gesture.y, was = { [path] = is.checked or "" }, order = { path }, stroke = stroke }
+	stroke("begins")
+	set(so)
+	self.ui:answer()
+	return true
+end
+--: is_function(begin_stroke, { Input, Gesture, Optional(String) }, { Boolean })
+
+local function end_stroke(self, gesture)
+	--: is(self, Input); is(gesture, Gesture)
+	local painting = gesture.painting
+	gesture.painting, gesture.over = nil, true
+	if painting then painting.stroke("ends") end
+	self.ui:answer()
+end
+--: is_function(end_stroke, { Input, Gesture }, {})
+
+-- The pointer has moved to x, y during a stroke.
+local function paint_to(self, gesture, painting, x, y)
+	--: is(self, Input); is(gesture, Gesture); is(painting, Painting); is(x, Number); is(y, Number)
+	catch_up(self)
+	local x0, y0, first, within = painting.x, painting.y, node_of(self, painting.path), painting.within
+	painting.x, painting.y = x, y
+	if not first then return end_stroke(self, gesture) end
+	local hit = {} --: is(hit, List(String))
+	if within then
+		local all, row = node_of(self, within), first --: is(row, Optional(tree.Node))
+		while row and all and named_above(row) ~= all do row = named_above(row) end
+		if not all or not row then return end_stroke(self, gesture) end
+		hit = crossed(self, all, row, painting.rest, x0, y0, x, y)
+	else
+		local row = first
+		local all = named_above(row)
+		while all do
+			local rest = painting.path:sub(#row.path + 1)
+			hit = crossed(self, all, row, rest, x0, y0, x, y)
+			if #hit > 0 then
+				painting.within, painting.rest = all.path, rest
+				break
+			end
+			row, all = all, named_above(all)
+		end
+	end
+	local so = tostring(painting.so)
+	for _, path in ipairs(hit) do
+		local is = paintable(node_of(self, path))
+		local set = is and is.set
+		if is and set and is.checked ~= so then
+			if not painting.was[path] then painting.was[path], painting.order[#painting.order + 1] = is.checked or "", path end
+			set(painting.so)
+			self.ui:answer()
+			catch_up(self)
+		end
+	end
+end
+--: is_function(paint_to, { Input, Gesture, Painting, Number, Number }, {})
 
 local function claim(self, gesture, x, y)
 	--: is(self, Input)
@@ -530,11 +710,20 @@ local function claim(self, gesture, x, y)
 		end
 	end
 	local path, is = pressable(self, gesture.paths)
+	-- Beside what an item shows, a drag is one from between the items, where those reach across their view (controls.Frame's in_items).
+	local pressed = node_of(self, path)
+	local item = pressed and pressed.parent
+	if item and item.el.kind == "part" then item = item.parent end
+	local view_is = is_of(item)
+	local view_frame = view_is and view_is.frame
+	if pressed and item and item.el.kind == "view" and view_is and view_frame and view_frame.in_items and not touch and not tree.has_at(pressed, gesture.x) then path, is = item.path, view_is end
 	local frame, can, what = is and is.frame, is and is.can_drag, { text = nil, paths = gesture.paths }
 	--: is(what, Dragged)
 	if is and is.drag and not is.disabled and not (can and not can()) then
 		gesture.dragging = path
 		drag(node_of(self, path), gesture.x, gesture.y, true, gesture.how)
+	elseif begin_stroke(self, gesture, path) then
+		catch_up(self)
 	elseif path and frame and not touch and frame.begins(gesture.how.ctrl and "ctrl+" or gesture.how.shift and "shift+" or "") then
 		gesture.framing = { path = path, x = gesture.x, y = gesture.y, boxes = {}, has = {}, timer = nil }
 		frame.chosen({}, true)
@@ -633,13 +822,18 @@ function Input:move(x, y)
 	end
 	if gesture.over then return end
 	catch_up(self)
-	if not gesture.selecting and not gesture.scrolling and not gesture.dragging and not gesture.framing
+	if not gesture.selecting and not gesture.scrolling and not gesture.dragging and not gesture.framing and not gesture.painting
 		and max(abs(x - gesture.x), abs(y - gesture.y)) >= (SLOP[gesture.how.device] or 4) then
 		claim(self, gesture, x, y)
 		-- Once the system handles the drag, this UI ignores it.
 		if not self.gesture then return self:leave() end
 	end
 	if gesture.framing then return frame_to(self, gesture.framing) end
+	local painting = gesture.painting
+	if painting then
+		paint_to(self, gesture, painting, x, y)
+		return self:hover()
+	end
 	if gesture.dragging then
 		drag(node_of(self, gesture.dragging), x, y, false, gesture.how)
 		self:hover()
@@ -685,6 +879,7 @@ function Input:up(x, y, button)
 		end_frame(self, gesture.framing)
 		return self:hover()
 	end
+	if gesture and gesture.painting then end_stroke(self, gesture) end
 	if gesture and gesture.dragging and not gesture.over then drag(node_of(self, gesture.dragging), x, y, false, gesture.how, true) end
 	if not gesture or gesture.over or gesture.scrolling or gesture.dragging then
 		self:hover()
@@ -710,6 +905,7 @@ end
 function Input:cancel()
 	local pointing, gesture = self.pointing, self.gesture
 	if gesture and gesture.framing then end_frame(self, gesture.framing) end
+	if gesture and gesture.painting then end_stroke(self, gesture) end
 	self.gesture, self.pointing, self.panned = nil, nil, nil
 	-- An element that got the press would otherwise wait for its release.
 	if pointing then point_at(node_of(self, pointing.path), pointing_of("release", self.x, self.y, pointing.button, pointing.how, 0, 0, 0)) end
@@ -1043,10 +1239,30 @@ function Input:uses(e)
 end
 --: is_function(Input.uses, { Input, controls.Key }, { Boolean })
 
--- Gives up a selection frame that is being drawn: what was chosen before it is chosen again. Whether there was one. For Escape, before anything else gets it.
-function Input:give_up_frame()
+-- Gives up a selection frame that is being drawn: what was chosen before it is chosen again. Or a stroke that paints a value: all that it changed is as before. Whether there was one. For Escape,
+-- before anything else gets it.
+function Input:give_up()
 	local gesture = self.gesture
-	local framing = gesture and gesture.framing
+	local framing, painting = gesture and gesture.framing, gesture and gesture.painting
+	if painting then
+		self.gesture = nil
+		-- What keeps undo steps takes its own back first; `set` is for what is still different then.
+		painting.stroke("gives up")
+		catch_up(self)
+		for i = #painting.order, 1, -1 do
+			local path = painting.order[i] or ""
+			local is = paintable(node_of(self, path))
+			local set = is and is.set
+			if is and set and is.checked ~= painting.was[path] then
+				set(painting.was[path] == "true")
+				self.ui:answer()
+				catch_up(self)
+			end
+		end
+		self.ui:answer()
+		self:hover()
+		return true
+	end
 	if not framing then return false end
 	local is = is_of(node_of(self, framing.path))
 	local canceled = is and is.frame and is.frame.canceled
@@ -1056,11 +1272,11 @@ function Input:give_up_frame()
 	self.ui:answer()
 	return true
 end
---: is_function(Input.give_up_frame, { Input }, { Boolean })
+--: is_function(Input.give_up, { Input }, { Boolean })
 
 function Input:key(e)
 	--: is(e, controls.Key)
-	if e.key == "escape" and self:give_up_frame() then return true end
+	if e.key == "escape" and self:give_up() then return true end
 	local taken = hand_on(self, e)
 	-- Like :focus-visible in browsers: the focus indicator is only shown when the keyboard is used.
 	local hub = self.ui.hub

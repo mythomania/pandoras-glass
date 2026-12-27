@@ -69,6 +69,14 @@ local TAB = 4
 
 local open
 -- As `open`, once it's known that it's a text. is_first: no other window shows it.
+-- What a step of a text is called, by the kind of its edit (text.edit): kinds of typing are single words, other kinds are descriptions.
+local function step_text(kind)
+	--: is(kind, String)
+	return kind:find(" ", 1, true) and kind or kind == "pasting" and "paste" or "typing"
+end
+--: is_function(step_text, { String }, { String })
+M.step_text = step_text
+
 local function show(around, coloring, join, told, file, s, is_first, own, begins)
 	--: is(around, way.Around); is(coloring, Coloring); is(join, Optional(Join)); is(told, Function({ Optional(Text) }, {}))
 	--: is(file, File); is(s, State); is(is_first, Boolean); is(own, Map(String, json.Json)); is(begins, String)
@@ -570,7 +578,12 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		return out
 	end, history = { text = "typing", can = function(is_forth)
 		return on:can_step(is_forth)
-	end, step = function(is_forth) return on:step(is_forth) end }, looked = function() look_again(nil, false) end, reload = function(done)
+	end, step = function(is_forth) return on:step(is_forth) end, steps = function()
+		local done, undone = {}, {} --: is(done, List(way.OwnStep)); is(undone, List(way.OwnStep))
+		for i, one in ipairs(on.on.done) do done[i] = { of = one, text = step_text(one.kind) } end
+		for i, one in ipairs(on.on.undone) do undone[i] = { of = one, text = step_text(one.kind) } end
+		return done, undone
+	end }, looked = function() look_again(nil, false) end, reload = function(done)
 		s.hearers[#s.hearers + 1] = done
 		look_again(nil, false)
 	end })

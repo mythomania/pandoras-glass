@@ -716,9 +716,10 @@ function M.new(o)
 			set(to, false)
 			return true
 		end } --: is(is, controls.Is)
-		local color, wave = ink.color.value, el.wave
-		return box(worn, mask, may, ink, { key = el.key, is = is, names = NO_NAMES, middle = true, own = { size * FIELD_LEAST, size * FIELD }, children = { { kind = "group", arrange = arranged, children = {
-			{ kind = "drawing", w = 0, h = 0, draw = wave and toolbars.wave_groove(wave) or toolbars.groove, args = { value, color, dresses.thin(color, 0.3), ink.halo and ink.halo.color or 0 } } } } } })
+		local color, wave, live = ink.color.value, el.wave, el.live
+		local drawing = { kind = "drawing", w = 0, h = 0, draw = wave and toolbars.wave_groove(wave) or toolbars.groove, args = { value, color, dresses.thin(color, 0.3), ink.halo and ink.halo.color or 0 } } --: is(drawing, elements.Element)
+		if live then drawing = toolbars.live_groove(live, wave, { color, dresses.thin(color, 0.3), ink.halo and ink.halo.color or 0 }) end
+		return box(worn, mask, may, ink, { key = el.key, is = is, names = NO_NAMES, middle = true, own = { size * FIELD_LEAST, size * FIELD }, children = { { kind = "group", arrange = arranged, children = { drawing } } } })
 	end
 	--: is_function(range_of, { Dress, Around, things.Range }, { elements.Element })
 
@@ -1178,7 +1179,9 @@ function M.new(o)
 				is.columns = names
 				-- Gray is seen on everything that text with a halo can be on.
 				local line, halo = ink.color.value, ink.halo and ink.halo.color
-				if list then is.frame = list:frame(halo and 0x50808080 or line % 2 ^ 24 + 0x28 * 2 ^ 24, line, halo) end
+				local frame = list and list:frame(halo and 0x50808080 or line % 2 ^ 24 + 0x28 * 2 ^ 24, line, halo)
+				if frame then frame.in_items = not (rule.lay and rule.lay.kind == "tiles") end
+				is.frame = frame
 				-- What was asked for together with showing something else, such as by an undo that ends a search.
 				local now = tables[path]
 				if now then

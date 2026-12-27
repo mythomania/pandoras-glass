@@ -5,6 +5,7 @@
 --     small(thing) -> its preview, or nil if it isn't ready or there is none. Whoever calls it while drawing is notified when it's ready
 --     small_at(at): the same for the thing with that address
 --     again(things): makes new previews, and shows the old ones until then. For links, it looks at what they lead to again
+--     again_where(is_meant): the same for every thing that a preview was asked for and whose address is meant, such as those of a server that is back
 --     forget(paths): these files were permanently deleted, so what is kept of them is, too
 --     side(): the maximum size of a picture, in device pixels. most_bytes: only the beginning of larger files is read
 --     target_of(at): as in everything.program: a link looks like what it leads to
@@ -27,7 +28,7 @@ local way = require("everything.way")
 --:     looked = Function({ thing.Thing }, { String }), follow_look = Function({ Function({}, {}) }, { Function({}, {}) }) }
 -- looked(one): the settings that its preview depends on, as a text; "" for none. follow_look(hear): hear() when settings changed.
 --: One = { at = String, small = Optional(way.Small), number = Number, ask = Optional(Function({}, {})) }
---: Smalls = { forget = Function({ List(String) }, {}), of_bytes = Function({ String, String, String, Function({ Optional(way.Small) }, {}) }, {}), small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
+--: Smalls = { forget = Function({ List(String) }, {}), of_bytes = Function({ String, String, String, Function({ Optional(way.Small) }, {}) }, {}), small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}), again_where = Function({ Function({ String }, { Boolean }) }, {}) }
 
 local KEPT, AT_ONCE = 600, 4
 -- The maximum number of names in the preview of a folder.
@@ -79,7 +80,23 @@ return function(o)
 			if glance then return glance(folder.at, NAMES, list) end
 			return list(nil)
 		end
-		if not file then return done() end
+		if not file then
+			-- A thing that is no file, such as a row of a list: the Way that shows its type makes the preview from what the thing has, and there is nothing to read.
+			for _, own in ipairs(o.ways) do
+				local small, part = own.small, thing.part(o.types, one, own.shows)
+				if small and part then
+					local of = { at = one.at, name = one.name, reach = reach, types = o.types, part = part } --: is(of, way.SmallOf)
+					return small("", function(hear) hear(results.failed("It isn't a file.")) end, o.side(), function(found)
+						if found then
+							found.way = own.id
+							told(found)
+						end
+						done()
+					end, of)
+				end
+			end
+			return done()
+		end
 		local file_at, size = file.seen, file.value.size_bytes
 		local function read(hear)
 			--: is(hear, results.Told(String))
@@ -127,7 +144,7 @@ return function(o)
 		--: is(one, thing.Thing)
 		local folder = thing.part(o.types, one, "folders.folder.Folder")
 		local own = thing.part(o.types, one, "files.file.File") or folder
-		if not own then return nil end
+		if not own then return one.at .. " " .. one.seen end
 		local told_by = thing.told_by(one)
 		local changed, size = own.value.changed_at_unix_seconds, own.value.size_bytes
 		local key = one.at --: is(key, String)
@@ -256,6 +273,11 @@ return function(o)
 			local there = known[key_of(one) or ""]
 			local ask = there and there.ask
 			if ask then ask() end
+		end
+	end, again_where = function(is_meant)
+		for _, one in pairs(known) do
+			local ask = one.ask
+			if ask and is_meant(one.at) then ask() end
 		end
 	end } --: is(smalls, Smalls)
 	return smalls

@@ -8,6 +8,7 @@
 --     add(name, content, folder_at, from, told, said, properties, spot, opens): a new file. spot: where its window should be, if it's opened. Without a folder, it's added to own_folder and opened. opens: it's opened in any case. told: its window, if it was opened, or why not; or nil. said: as in thing_window's Program
 --     copy(things, folder_at, from, told), move(things, folder_at, from, told): with the progress shown in that window
 --     unpack(things, from, told): each archive to where it is, one after the other; told for each
+--     pack(things, folder_at, name, format, from, told): doing's pack, with the progress shown in that window
 --     download(address, folder_at, from, opens): the file at that address of the web, opened if `opens`; nil: not possible on this system
 --     put(text, folder_at, from, spot): what was cut, copied or dragged in this program, as everything.handed wrote it
 local changes = require("things.changes")
@@ -29,7 +30,7 @@ local M = {}
 --: Opened = Function({ Optional(Own), String }, {})
 -- stays(thing): it's copied even when it's to be moved. nil: nothing is
 --: Options = { stays = Optional(Function({ Thing }, { Boolean })), many = Optional(way.Manys), reach = reaching.Reach, types = described.Types, work = doing.Doing, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), busy = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Running })), log = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot), Optional(Own) }, {}) }
---: Pasting = { put_list = Function({ List(Thing), String, String, Optional(Own), Optional(String) }, {}), unpack = Function({ List(Thing), Optional(Own), doing.Done }, {}), download = Optional(Function({ String, String, Own, Boolean }, {})), cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), move = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {}) }
+--: Pasting = { pack = Function({ List(Thing), String, String, String, Optional(Own), doing.Done }, {}), put_list = Function({ List(Thing), String, String, Optional(Own), Optional(String) }, {}), unpack = Function({ List(Thing), Optional(Own), doing.Done }, {}), download = Optional(Function({ String, String, Own, Boolean }, {})), cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), move = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {}) }
 --: Downloaded = { name = String, content = String, properties = List(property.Text) }
 --: Copying = { from = Optional(Own), running = results.Running, told = doing.Done }
 -- numbers: by key, of the thing in it. thing(i): as it was when it was cut
@@ -113,13 +114,14 @@ function M.new(o)
 	-- What is being copied, and the window that says so.
 	local copying = {} --: is(copying, List(Copying))
 	-- Large copies take a while, so progress is shown, and the program goes on until they're finished.
-	-- how: "move", "copy" or "unpack", which has no folder_at.
-	local function transfer(how, things, folder_at, from, told)
+	-- how: "move", "copy", "unpack", which has no folder_at, or "pack", which has the name and the format of the archive.
+	local function transfer(how, things, folder_at, from, told, name_of_new, format)
 		--: is(how, String); is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
+		--: is(name_of_new, Optional(String)); is(format, Optional(String))
 		o.busy(1)
 		local many = o.many and o.many.of(things)
 		local files, of, percent, is_over = 0, "", nil, false --: is(percent, Optional(Number)); is(of, String)
-		local name, is_said = doing.called(how == "move" and "Moving" or how == "copy" and "Copying" or "Extracting", things, many and many.count), false
+		local name, is_said = doing.called(how == "move" and "Moving" or how == "copy" and "Copying" or how == "pack" and "Compressing" or "Extracting", things, many and many.count), false
 		local function ended(change, why)
 			is_over = true
 			o.busy(-1)
@@ -131,7 +133,8 @@ function M.new(o)
 		--: is(ended, doing.Done)
 		local running = nil --: is(running, Optional(results.Running))
 		local first = things[1]
-		if how == "move" then running = work.move(things, folder_at, "move", ended) elseif how == "copy" then running = work.copy(things, folder_at, ended) elseif first then running = work.unpack(first, ended) end
+		if how == "move" then running = work.move(things, folder_at, "move", ended) elseif how == "copy" then running = work.copy(things, folder_at, ended)
+		elseif how == "pack" then running = work.pack(things, folder_at, name_of_new or "", format or "", ended) elseif first then running = work.unpack(first, ended) end
 		if is_over or not running then return end
 		copying[#copying + 1] = { from = from, running = running, told = told }
 		local follow = running.follow_progress
@@ -148,7 +151,9 @@ function M.new(o)
 		end
 		o.wake(show, o.now_ms() + PROGRESS_MS)
 	end
-	--: is_function(transfer, { String, List(Thing), String, Optional(Own), doing.Done }, {})
+	--: is_function(transfer, { String, List(Thing), String, Optional(Own), doing.Done, Optional(String), Optional(String) }, {})
+	local function pack(things, folder_at, name, format, from, told) transfer("pack", things, folder_at, from, told, name, format) end
+	--: is_function(pack, { List(Thing), String, String, String, Optional(Own), doing.Done }, {})
 	local function copy(things, folder_at, from, told) transfer("copy", things, folder_at, from, told) end
 	--: is_function(copy, { List(Thing), String, Optional(Own), doing.Done }, {})
 	local function move(things, folder_at, from, told) transfer("move", things, folder_at, from, told) end
@@ -220,13 +225,17 @@ function M.new(o)
 		end
 		--: is(told, doing.Done)
 		if verb == "take" then cutting.stop() end
-		if verb == "take" or verb == "move" then return move(things, folder_at, from, told) end
 		local many = o.many
+		if verb == "trash" then
+			if many then many.whole(things, function(all) work.remove(all, told) end) end
+			return
+		end
+		if verb == "take" or verb == "move" then return move(things, folder_at, from, told) end
 		if not many then return end
 		many.whole(things, function(all) if verb == "link" then work.link(all, folder_at, told) else copy(all, folder_at, from, told) end end)
 	end
 	--: is_function(put_list, { List(Thing), String, String, Optional(Own), Optional(String) }, {})
-	-- does: for things that were dragged, into a folder: "copy", "move" or "link"; nil: "move".
+	-- does: for things that were dragged, into a folder: "copy", "move" or "link"; nil: "move". "trash": into the trash (everything.trash_place), which moves them there.
 	local function put_things(text, folder_at, from, spot, does)
 		--: is(does, Optional(String))
 		--: is(spot, Optional(presentations.Spot))
@@ -246,7 +255,9 @@ function M.new(o)
 				if from then from.did(change, why) elseif why ~= "" then o.log(why) end
 			end
 			--: is(told, doing.Done)
-			if folder_at then
+			if verb == "trash" then
+				if #found > 0 then work.remove(found, told) end
+			elseif folder_at then
 				if verb == "take" then cutting.stop() end
 				if verb == "copy" then copy(found, folder_at, from, told) elseif verb == "link" then work.link(found, folder_at, told) else
 					local staying, moving, stays = {}, {}, o.stays --: is(staying, List(Thing)); is(moving, List(Thing))
@@ -310,7 +321,7 @@ function M.new(o)
 
 	--: is_function(put_things, { String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {})
 
-	local pasting = { unpack = unpack, download = fetch and download or nil, cut = cutting, stop_copying = stop_copying, add = add, copy = copy, move = move, put = put_things, put_list = put_list } --: is(pasting, Pasting)
+	local pasting = { unpack = unpack, pack = pack, download = fetch and download or nil, cut = cutting, stop_copying = stop_copying, add = add, copy = copy, move = move, put = put_things, put_list = put_list } --: is(pasting, Pasting)
 	return pasting
 end
 --: is_function(M.new, { Options }, { Pasting })

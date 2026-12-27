@@ -1,8 +1,10 @@
 -- Reads and sets window positions through our own JavaScript inside the desktop: data/kwin/placing.js in KWin, or the extension in data/gnome in GNOME Shell. Both use the same JSON format; the transport is provided by the caller.
 --
---   scripted.new({ name, tells_front, keeps_press, popups_above, ask, log }) -> placing.Desktop. ask(request, told): both are JSON. told(answer) is called once; told(nil, why) if there was none
+--   scripted.new({ name, tells_front, keeps_press, popups_above, popups_over_windows, ask, log }) -> placing.Desktop. ask(request, told): both are JSON. told(answer) is called once; told(nil, why) if there was none
 -- Requests: { "do": "look" }, { "do": "put", "id", "to" } { "do": "focus", "id" } or, if tells_front, { "do": "front" }, whose answer is { "program" }: the app id of the window that has the focus. to: placing.To, where `on` is the name of the screen. The answer to "look" is placing.Seen, where `visible` is a list. The others return {}. In case of an error, the answer is
 -- { "problem" }
+-- For set_hidden: { "do": "hide" } minimizes the program's windows that aren't minimized, and answers { "hidden" }: which ones, and the one used last, in a form of the script's own.
+-- { "do": "show", "hidden" } takes that back and gives the one used last the keyboard, if it's on the workspace that is shown.
 local json = require("web.json")
 local placed = require("window.placed")
 local placing = require("wayland.placing")
@@ -13,7 +15,7 @@ local M = {}
 --: local Json = json.Json
 --: local Seen = placing.Seen
 --: Ask = Function({ String, Function({ Optional(String), Optional(String) }, {}) }, {})
---: Options = { name = String, tells_front = Boolean, keeps_press = Boolean, popups_above = Boolean, ask = Ask, log = Function({ String }, {}) }
+--: Options = { name = String, tells_front = Boolean, keeps_press = Boolean, popups_above = Boolean, popups_over_windows = Boolean, ask = Ask, log = Function({ String }, {}) }
 
 local function box_of(value)
 	--: is(value, Optional(Json))
@@ -63,7 +65,29 @@ function M.new(o)
 	end
 	--: is_function(ask, { String, Map(String, Json), Function({ Optional(Json) }, {}) }, {})
 
-	return { name = o.name, keeps_press = o.keeps_press, popups_above = o.popups_above, look = function(told)
+	-- What "hide" answered, until "show" took it back.
+	local hidden = nil --: is(hidden, Optional(Json))
+	local function set_hidden(so, done)
+		--: is(so, Boolean); is(done, Function({ Boolean }, {}))
+		local before = hidden
+		if so == (before ~= nil) then return done(true) end
+		if before then
+			return ask("show", { hidden = before }, function(answer)
+				--: is(answer, Optional(Json))
+				if answer == nil then return done(false) end
+				hidden = nil
+				done(true)
+			end)
+		end
+		ask("hide", {}, function(answer)
+			--: is(answer, Optional(Json))
+			hidden = values.fields(answer).hidden
+			done(hidden ~= nil)
+		end)
+	end
+	--: is_function(set_hidden, { Boolean, Function({ Boolean }, {}) }, {})
+
+	return { name = o.name, keeps_press = o.keeps_press, popups_above = o.popups_above, popups_over_windows = o.popups_over_windows, set_hidden = set_hidden, look = function(told)
 		ask("look", {}, function(answer)
 			--: is(answer, Optional(Json))
 			told(answer ~= nil and attempt(function() return seen_of(answer) end) or nil)

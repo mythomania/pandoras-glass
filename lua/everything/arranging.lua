@@ -11,12 +11,16 @@
 --     is_count: a count that can be large, written short: "7.24 B", "495 M"
 --       It's offered where there are such files. with: another property that is said with it, as "1920 × 1080"; it's then sorted by the product of both
 --     measured: it's the thing with all that it contains, so it's only known once that was measured, which begins when somebody shows the part or sorts by it (everything.measuring)
+--     summed: of several things it's said as their sum (arranging.summed); else as what all of them have, or from the least to the most
+--     whole: of a summed part: the id of the measured part that is the same with all that a thing contains. A sum takes that where it's known, and is "at least" where a thing
+--       that contains others has none
 --   Group: choices of the filter, of which one or several can be on. id: what the filter calls it. name: the property that they are about
 --     is: "text": the property is one of the chosen. Each choice is shown with how many things have it, and those that none has aren't shown.
 --       "time": it's from `days` days before today on, and before `to_days`. "number": it's from `from` to `to`, both inclusive. Of these, one choice is on at most
 --     of: as a Part's: the property is inside the files of these kinds. The group is offered where there are such files, each choice with how many have it, once all of them are read
 --       While one of its choices is on, a file of these kinds that wasn't read yet is hidden, as nobody knows whether it fits
 --     A choice with has = false: the files of these kinds that were read and don't have the property
+--     one, many: of a choice of a "text" group: what one thing and several things with it are called after their count, as "image" and "images"; nil: they aren't counted (arranging.summed)
 --   Supply: what a list has, by key, for all of this. keys(), mark(key): as everything.arranged's Contents. name(key): what people call it. is_folder(key)
 --     value(key, part): what it has for the part with this id; nil: unknown. sorts(key, part): what it's sorted by. said(key, name): the text property with this name, for counting
 --     properties(key): what the filter compares. text(key, part, count): for people, where it isn't what `written` makes of the value; nil: it is. count: as in arranging.text
@@ -24,6 +28,7 @@
 --     reading: of what has to be read. left(kinds) -> how many things of these kinds aren't read yet. all(kinds): reads them all. stop(): no more are read
 --     is_read(key): what is inside it is known
 --     want, there, reading, is_read: nil: nothing has to be read
+--     is_least(key, part): what value(key, part) says is a lower bound, as of a folder with parts that can't be read; nil: never
 --   Read: what was read of the things of one list: known(key), want(key, is_first), stop(): as files.read_values has them, by the list's keys
 --   arranging.supply(listed, read) -> the Supply of what is in a folder (everything.listed), with its names as keys. read: a Read; nil: nothing is read
 --   arranging.offered(kind, supply) -> the parts that it has something for
@@ -34,6 +39,10 @@
 --   Layout: a map: as: "tiles", "list", or "squares" for a kind with squares_by; tiles, list: the ids of the parts that each shows, separated by spaces. preview: whether what is chosen is shown beside them, "true" or "false"; preview_wide: how wide that is (logical pixels). What isn't said is as in the kind's layout
 --   arranging.shown(kind, layout) -> the parts that it shows, in the order of the kind's
 --   arranging.text(part, supply, key, written, count) -> for people; "": unknown. written: ui words, as everything.words' of; nil: as it is. count: how many items a folder has, if known
+--   arranging.summed(kind, supply, keys, written) -> a Summed: what the things with these keys have together, from what the supply knows now; nothing is read or measured for it
+--     kinds: how many there are of each choice of the kind's "text" groups, such as "9 images, 4 videos, 1 folder"; "": the kind has none that are counted
+--     lines: one for each part that says something of them: label, and text, such as "at least 4.2 GB" or "Mar 3 – Dec 27"
+--     unread: the keys of those that have a part which isn't read yet, so that a line can say more once they are (supply.want)
 --   arranging.by_name(name, is_plain) -> the value for names. Digits count as numbers, so that "2" comes before "10", and a name comes before the same with more behind it, whatever its ending is.
 --     is_plain: lexicographic instead, byte by byte
 --   Sort: a map: by: the id of an order; direction: "ascending" or "descending"; names: "natural" or "plain"; folders: "mixed" or "first". What isn't said is as in the kind's sort.
@@ -65,6 +74,8 @@ local M = {}
 --:   is_count = Optional(Boolean),
 --:   measured = Optional(Boolean),
 --:   bar = Optional(Boolean),
+--:   summed = Optional(Boolean),
+--:   whole = Optional(String),
 --: }
 --: Choice = {
 --:   id = String,
@@ -74,6 +85,8 @@ local M = {}
 --:   from = Optional(Number),
 --:   to = Optional(Number),
 --:   has = Optional(Boolean),
+--:   one = Optional(String),
+--:   many = Optional(String),
 --: }
 --: Group = {
 --:   id = String,
@@ -118,8 +131,18 @@ local M = {}
 --:   there = Optional(Function({ String }, { Boolean })),
 --:   reading = Optional(Reading),
 --:   is_read = Optional(Function({ String }, { Boolean })),
+--:   is_least = Optional(Function({ String, String }, { Boolean })),
 --: }
 --: extends(Supply, arranged.Contents)
+--: Line = {
+--:   label = String,
+--:   text = String,
+--: }
+--: Summed = {
+--:   kinds = String,
+--:   lines = List(Line),
+--:   unread = List(String),
+--: }
 --: Written = Function({ String, Optional(Json) }, { Optional(String) })
 -- What the look of a folder says of this.
 --: Arranged = {
@@ -178,15 +201,15 @@ M.RESOLUTIONS = {
 --: is(M.RESOLUTIONS, List(Choice))
 
 local file_kinds = {} --: is(file_kinds, List(Choice))
-for i, one in ipairs(kinds.all) do file_kinds[i] = { id = one.id, label = one.label, days = nil, to_days = nil, from = nil, to = nil } end
+for i, one in ipairs(kinds.all) do file_kinds[i] = { id = one.id, label = one.label, days = nil, to_days = nil, from = nil, to = nil, one = one.counted, many = one.counted_many } end
 
 -- Files of model weights (weights.reading), which files.kinds has no kind for.
 local WEIGHTS = ".gguf .safetensors"
 M.parts = {
-	{ id = "size", name = "size_bytes", label = "Size", wide = 5.5, begins_down = true },
+	{ id = "size", name = "size_bytes", label = "Size", wide = 5.5, begins_down = true, summed = true, whole = "contained" },
 	{ id = "date", name = "changed_at_unix_seconds", label = "Date modified", wide = 10, begins_down = true },
 	{ id = "type", name = "kind", label = "Type", wide = 8.5, begins_down = false },
-	{ id = "length", name = "length_seconds", label = "Length", wide = 5, begins_down = true, of = "video audio" },
+	{ id = "length", name = "length_seconds", label = "Length", wide = 5, begins_down = true, of = "video audio", summed = true },
 	{ id = "dimensions", name = "width_px", label = "Dimensions", wide = 7.5, begins_down = true, of = "image video", with = "height_px" },
 	{ id = "frame_rate", name = "frames_per_second", label = "Frame rate", wide = 5.5, begins_down = true, of = "video" },
 	{ id = "font_family", name = "font_family", label = "Family", wide = 11, begins_down = false, of = "font" },
@@ -195,7 +218,7 @@ M.parts = {
 	{ id = "parameters", name = "parameter_count", label = "Parameters", wide = 6.5, begins_down = true, of = WEIGHTS, is_count = true },
 	{ id = "quantization", name = "quantization", label = "Quantization", wide = 7.5, begins_down = false, of = WEIGHTS },
 	{ id = "context_length", name = "context_length_tokens", label = "Context length", wide = 8, begins_down = true, of = WEIGHTS },
-	{ id = "contained", name = "contained_bytes", label = "Size with contents", wide = 9, begins_down = true, measured = true },
+	{ id = "contained", name = "contained_bytes", label = "Size with contents", wide = 9, begins_down = true, measured = true, summed = true },
 }
 --: is(M.parts, List(Part))
 
@@ -427,12 +450,9 @@ end
 
 -- As weights.tensor writes counts, without zeros at the end: thousands (k), millions (M), billions (B), trillions (T).
 local SHORT = { { from = 1e12, letter = "T" }, { from = 1e9, letter = "B" }, { from = 1e6, letter = "M" }, { from = 1e3, letter = "k" } }
-function M.text(part, supply, key, written, count)
-	--: is(part, Part); is(supply, Supply); is(key, String); is(written, Optional(Written)); is(count, Optional(Number))
-	local own = supply.text(key, part.id, count)
-	if own then return own end
-	local value = supply.value(key, part.id)
-	if value == nil then return "" end
+-- A value of a part, for people.
+local function said(part, value, written)
+	--: is(part, Part); is(value, Value); is(written, Optional(Written))
 	if part.is_count and type(value) == "number" then
 		for _, one in ipairs(SHORT) do
 			local n = value / one.from
@@ -441,7 +461,77 @@ function M.text(part, supply, key, written, count)
 	end
 	return written and written(part.name, value) or tostring(value)
 end
+--: is_function(said, { Part, Value, Optional(Written) }, { String })
+function M.text(part, supply, key, written, count)
+	--: is(part, Part); is(supply, Supply); is(key, String); is(written, Optional(Written)); is(count, Optional(Number))
+	local own = supply.text(key, part.id, count)
+	if own then return own end
+	local value = supply.value(key, part.id)
+	if value == nil then return "" end
+	return said(part, value, written)
+end
 --: is_function(M.text, { Part, Supply, String, Optional(Written), Optional(Number) }, { String })
+
+function M.summed(kind, supply, keys, written)
+	--: is(kind, Kind); is(supply, Supply); is(keys, List(String)); is(written, Optional(Written))
+	local counted = {} --: is(counted, List(String))
+	for _, group in ipairs(kind.groups) do
+		if group.is ~= "text" then continue end
+		local counts = {} --: is(counts, Map(String, Number))
+		for _, key in ipairs(keys) do
+			local text = supply.said(key, group.name)
+			if text then counts[text] = (counts[text] or 0) + 1 end
+		end
+		for _, one in ipairs(group.choices) do
+			local count, single, several = counts[one.id] or 0, one.one, one.many
+			if count > 0 and single and several then counted[#counted + 1] = json.number(count) .. " " .. (count == 1 and single or several) end
+		end
+	end
+	local wholes = {} --: is(wholes, Set(String))
+	for _, part in ipairs(kind.parts) do if part.whole then wholes[part.whole] = true end end
+	local lines, unread, is_unread, is_read, is_least = {}, {}, {}, supply.is_read, supply.is_least --: is(lines, List(Line)); is(unread, List(String)); is(is_unread, Set(String))
+	for _, part in ipairs(M.offered(kind, supply)) do
+		if wholes[part.id] then continue end
+		local of, whole = part.of, part.whole
+		-- sum, least: of a summed part. first, last: the keys of those with the least and the most, by what they're sorted by.
+		local sum, least, known, first, last, low, high = 0, false, 0, nil, nil, nil, nil
+		--: is(first, Optional(String)); is(last, Optional(String)); is(low, Optional(Value)); is(high, Optional(Value))
+		for _, key in ipairs(keys) do
+			if of then
+				if not is_of(supply.said(key, "kind") or "", supply.name(key), of) then continue end
+				if is_read and not is_read(key) then
+					if not is_unread[key] then unread[#unread + 1], is_unread[key] = key, true end
+					least = true
+					continue
+				end
+			end
+			if part.summed then
+				local value = whole and supply.value(key, whole) or nil
+				if value ~= nil and whole and is_least and is_least(key, whole) then least = true end
+				-- What contains others says nothing of them by itself.
+				if value == nil and not (whole and supply.is_folder(key)) then value = supply.value(key, part.id) end
+				if type(value) == "number" then sum, known = sum + value, known + 1 else least = least or whole ~= nil end
+				continue
+			end
+			local by = supply.sorts(key, part.id)
+			if by == nil then continue end
+			known = known + 1
+			if type(by) == "number" and (type(low) ~= "number" or by < low) or type(by) == "string" and (type(low) ~= "string" or by < low) then first, low = key, by end
+			if type(by) == "number" and (type(high) ~= "number" or by > high) or type(by) == "string" and (type(high) ~= "string" or by > high) then last, high = key, by end
+		end
+		if known == 0 then continue end
+		if part.summed then
+			local text = said(part, sum, written)
+			lines[#lines + 1] = { label = part.label, text = least and "at least " .. text or text }
+		elseif first and last then
+			local from, to = M.text(part, supply, first, written, nil), M.text(part, supply, last, written, nil)
+			if low == high or from == to then lines[#lines + 1] = { label = part.label, text = from }
+			elseif type(low) == "number" then lines[#lines + 1] = { label = part.label, text = from .. " – " .. to } end
+		end
+	end
+	return { kinds = table.concat(counted, ", "), lines = lines, unread = unread }
+end
+--: is_function(M.summed, { Kind, Supply, List(String), Optional(Written) }, { Summed })
 
 local DAY = 86400
 function M.conditions(kind, filter, clock)

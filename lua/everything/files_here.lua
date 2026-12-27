@@ -1,7 +1,10 @@
 -- everything.doing's Files, for what is on the disk of this computer.
 --
 --   files_here(options) -> Files; options: reach. folder(path): the folder on disk. copy(entry, place, told): of folders.on_disk. trash: files.trash' Trash
+--     between: everything.files_between's transfer, for what is on another machine; nil: there is none
 --     open_inside: everything.opener's, for what is copied out of an archive (docs/archives.md). room(path) -> how many bytes can still be written there, or nil if the system doesn't say. wake, now_ms
+--     packing: files.packing's, for new archives; nil: none are made here
+local addresses = require("folders.remote_address")
 local disk = require("everything.disk")
 local doing = require("everything.doing")
 local folders = require("folders.folder")
@@ -9,29 +12,40 @@ local reaching = require("everything.reach")
 local results = require("results")
 local thing = require("everything.thing")
 local on_disk = require("files.on_disk")
+local packings = require("files.packing")
 local trashes = require("files.trash")
 local opener = require("everything.opener")
 local words = require("everything.words")
 
---: Options = { open_inside = Function({ opener.Inside, results.Told(folders.Folder) }, { results.Running }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)), Optional(Boolean) }, { Optional(results.Running) }), reach = reaching.Reach, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
+--: Options = { between = Optional(Function({ thing.Thing, String, String, Boolean, doing.Copied }, { Optional(results.Running) })), packing = Optional(packings.Packing), open_inside = Function({ opener.Inside, results.Told(folders.Folder) }, { results.Running }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)), Optional(Boolean) }, { Optional(results.Running) }), reach = reaching.Reach, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
 
 local NOT_HERE = "Only files and folders on this computer can be moved to the trash."
+
+local function same_server(a, b)
+	--: is(a, String); is(b, String)
+	local first, second = addresses.read(a, true), addresses.read(b, true)
+	return first ~= nil and second ~= nil and addresses.server_of(first) == addresses.server_of(second)
+end
+--: is_function(same_server, { String, String }, { Boolean })
 
 return function(o)
 	--: is(o, Options)
 	local reach, trash = o.reach, o.trash
 
-	local function put_in_trash(one, told)
-		--: is(one, thing.Thing); is(told, doing.Put)
+	local function put_in_trash(one, told, as)
+		--: is(one, thing.Thing); is(told, doing.Put); is(as, Optional(trashes.Noted))
 		local path = disk.path_of(one.at)
+		local far = not path and disk.place_of(one.at)
+		local server = far and addresses.read(far.address, true)
+		if server then return told(nil, "There is no trash on “" .. server.host .. "”. To delete “" .. one.name .. "” there: “Delete permanently…”.") end
 		if not path then return told(nil, NOT_HERE) end
 		trash.put(path, thing.told_by(one), function(now, why)
 			local place, name = (now or ""):match("^(.*)/([^/]+)$")
 			if not place or not name then return told(nil, why) end
 			told(thing.in_folder(reach, disk.folder_at(reach, place), name), "")
-		end)
+		end, as)
 	end
-	--: is_function(put_in_trash, { thing.Thing, doing.Put }, {})
+	--: is_function(put_in_trash, { thing.Thing, doing.Put, Optional(trashes.Noted) }, {})
 
 	-- What is at these names below a folder: next_(the entry), or next_(nil) for the folder itself.
 	local function find_below(steps, folder, names, fail, next_)
@@ -147,6 +161,8 @@ return function(o)
 		--: is(takes, Boolean)
 		--: is(one, thing.Thing); is(folder_at, String); is(name, String); is(told, doing.Copied)
 		local path, to = disk.path_of(one.at), disk.path_of(thing.place(folder_at))
+		local far = o.between and o.between(one, folder_at, name, takes, told)
+		if far then return far end
 		local inside = not path and not takes and disk.inside_of(thing.place(one.at)) or nil
 		if inside and to then return copy_out(inside, to, name, told) end
 		if (path or inside) and not to and disk.inside_of(thing.place(folder_at)) then
@@ -172,11 +188,78 @@ return function(o)
 		return steps.running
 	end
 	--: is_function(transfer, { thing.Thing, String, String, Boolean, doing.Copied }, { Optional(results.Running) })
+	-- A new archive called name in that folder, with these things in it, each under its own name. Nothing of it is there unless all of it is (folder.add_file_in_pieces).
+	local function pack(all, folder_at, name, format, told)
+		--: is(all, List(thing.Thing)); is(folder_at, String); is(name, String); is(format, String); is(told, doing.Copied)
+		local packing, to = o.packing, disk.path_of(thing.place(folder_at))
+		local writer = packing and packing.writer(format)
+		if not packing or not writer or not to then return nil end
+		local steps, items, total, taken = results.steps_with_progress(), {}, 0, {}
+		--: is(items, List(packings.Item)); is(taken, Set(String))
+		local function fail(why)
+			--: is(why, String)
+			writer.close()
+			told(why, {}, nil)
+		end
+		--: is_function(fail, { String }, {})
+		local function write()
+			local add = o.folder(to).add_file_in_pieces
+			if not add then return fail("Files can't be added there.") end
+			steps.now(add({ name = name, size_bytes = nil }, function(begun)
+				if begun.is ~= "done" then return fail(results.why(begun)) end
+				local writing = begun.value
+				local running = packing.write(writer, items, total, writing.write, function(written)
+					-- Not as one of the steps, which may have been stopped.
+					if written.is ~= "done" then return writing.give_up(function() told(written.is == "stopped" and "it was stopped" or results.why(written), {}, nil) end) end
+					steps.now(writing.finish(function(finished)
+						if finished.is ~= "done" then return told(results.why(finished), {}, nil) end
+						told(nil, written.value, nil)
+					end))
+				end)
+				local follow = running.follow_progress
+				if follow then follow(steps.tell_progress) end
+				steps.now(running)
+			end))
+		end
+		--: is_function(write, {}, {})
+		local function find(i)
+			--: is(i, Number)
+			local one = all[i]
+			if not one then return write() end
+			if steps.is_stopped() then return fail("it was stopped") end
+			local path = disk.path_of(one.at)
+			local parent, own_name = (path or ""):match("^(.*)/([^/]+)/*$")
+			if not path or not parent or not own_name then return fail("“" .. one.name .. "” isn't a file or folder on this computer.") end
+			if taken[own_name] then return fail("Two of them are called “" .. own_name .. "”.") end
+			if (to .. "/"):sub(1, #path + 1) == path .. "/" then return fail("An archive can't be made inside a folder that it contains.") end
+			taken[own_name] = true
+			local seen = thing.told_by(one)
+			steps.now(folders.find_seen(o.folder(parent == "" and "/" or parent), own_name, seen ~= "" and seen or nil, function(found)
+				if found.is ~= "done" then return fail(results.why(found)) end
+				local entry = found.value
+				items[#items + 1] = { path = own_name, entry = entry }
+				if entry.is == "file" then total = total + (entry.file.size_bytes or 0) else end
+				if entry.is ~= "folder" then return find(i + 1) end
+				measure(steps, entry, fail, function(bytes)
+					total = total + bytes
+					find(i + 1)
+				end)
+			end))
+		end
+		--: is_function(find, { Number }, {})
+		o.wake(function() find(1) end, o.now_ms())
+		return steps.running
+	end
+	--: is_function(pack, { List(thing.Thing), String, String, String, doing.Copied }, { Optional(results.Running) })
 	local function copy(one, folder_at, name, told) return transfer(one, folder_at, name, false, told) end
 	--: is_function(copy, { thing.Thing, String, String, doing.Copied }, { Optional(results.Running) })
 	local function carry(one, folder_at, name, trouble, told)
 		--: is(one, thing.Thing); is(folder_at, String); is(name, String); is(trouble, String); is(told, doing.Copied)
-		if not trouble:find(on_disk.ELSEWHERE, 1, true) then return nil end
+		if not trouble:find(on_disk.ELSEWHERE, 1, true) then
+			-- Between a server and anything else, a move is always a copy and then a removal. On one server, the server moves it or says why not.
+			local from, to = disk.place_of(one.at), disk.place_of(thing.place(folder_at))
+			if not from and not to or from and to and same_server(from.address, to.address) then return nil end
+		end
 		return transfer(one, folder_at, name, true, told)
 	end
 	--: is_function(carry, { thing.Thing, String, String, String, doing.Copied }, { Optional(results.Running) })
@@ -184,6 +267,9 @@ return function(o)
 	local files = { inside_at = function(at) return disk.inside_at_of(reach, at) end, key = function(at) return disk.path_of(at) or at end, is_in_trash = function(at)
 		local path = disk.path_of(at)
 		return path ~= nil and trash.is_in(path)
+	end, trashed = function(at)
+		local path, noted = disk.path_of(at), trash.noted
+		return path and noted and trash.is_in(path) and noted(path) or nil
 	end, put_in_trash = put_in_trash, put_back = function(one, folder_at, name, told)
 		local from, to = disk.path_of(one.at), disk.path_of(thing.place(folder_at))
 		if not from or not to then return told(NOT_HERE) end
@@ -192,6 +278,6 @@ return function(o)
 		local path = disk.path_of(at)
 		if not path then return told(NOT_HERE) end
 		trash.add(path, content, function(new_path, why) told(not new_path and why or nil) end)
-	end, copy = copy, carry = carry } --: is(files, doing.Files)
+	end, copy = copy, carry = carry, pack = o.packing and pack or nil } --: is(files, doing.Files)
 	return files
 end

@@ -1,6 +1,7 @@
--- What the view "Sound connections" shows of what gives and takes sound (everything.sound_views), and where: columns that nobody arranges, what gives on the left, what takes on
+-- What the view "Sound connections" shows of what gives and takes sound (a sounds.connection_keeper.Keeper and its graph, as the view read them), and where: columns that nobody arranges, what gives on the left, what takes on
 -- the right, what does both in the middle, and one line per connection. It draws nothing (everything.ways.sound_connections does).
 --
+--   sound_connections.graph_of(looked) -> what a sounds.sound_graph's look gave, as the Graph that everything here takes, with nothing remembered
 --   sound_connections.with_absent(graph) -> the graph with a thing for each end of a remembered connection that isn't there (is_absent(its key)), called by what
 --     was remembered of it; of a program that has other things there, with their process, so that it's shown as one of its places
 --   sound_connections.shown(graph, shows_everything, keeps) -> the things and lines that are shown: the one place that decides it
@@ -34,22 +35,48 @@
 --   sound_connections.near(points, x, y) -> how far a place is from that line, and how far along it the nearest point is, from 0 to 1
 local icon_files = require("applications.icon_files")
 local other_windows = require("wayland.other_windows")
-local sound_views = require("everything.sound_views")
+local connection_keeper = require("sounds.connection_keeper")
+local sound_graph = require("sounds.sound_graph")
 
 local M = {}
 
 local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 
---: local Thing = sound_views.Thing
+-- What the view read of a sounds.sound_graph's Thing and Line, and of what the keeper remembers. kind and made_by are whatever text was read: the view also makes
+-- things for ends that aren't there, of the kind that was remembered.
+--: Thing = {
+--:   key = String,
+--:   gives = Boolean,
+--:   kind = String,
+--:   name = String,
+--:   about = Optional(String),
+--:   icon_name = Optional(String),
+--:   process_number = Optional(Number),
+--:   application_id = Optional(String),
+--:   program_file = Optional(String),
+--:   other_side = Optional(String),
+--:   is_busy = Boolean,
+--: }
+--: Connection = {
+--:   from = String,
+--:   to = String,
+--:   is_busy = Boolean,
+--:   made_by = String,
+--: }
+--: Graph = {
+--:   things = List(Thing),
+--:   lines = List(Connection),
+--:   remembered = List(connection_keeper.Fitting),
+--: }
 -- from, to: keys of things that a remembered connection is between.
 --: KeptLine = {
 --:   from = String,
 --:   to = String,
---:   remembered = sound_views.Kept,
+--:   remembered = connection_keeper.Remembered,
 --: }
 --: Shown = {
 --:   things = List(Thing),
---:   lines = List(sound_views.Line),
+--:   lines = List(Connection),
 --:   kept = List(KeptLine),
 --: }
 -- key: of its first thing. thing: that one. members: the keys of all its things. gives_key, takes_key: the thing that a new line from it or to it is connected at.
@@ -82,7 +109,7 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --:   is_busy = Boolean,
 --:   made_by = String,
 --:   pairs = List(Pair),
---:   remembered = List(sound_views.Kept),
+--:   remembered = List(connection_keeper.Remembered),
 --: }
 -- A program with several places: its name above them, and the box around all of it.
 --: Group = {
@@ -178,13 +205,24 @@ function M.is_absent(key)
 end
 --: is_function(M.is_absent, { String }, { Boolean })
 
+function M.graph_of(looked)
+	--: is(looked, sound_graph.Graph)
+	local out = { things = {}, lines = {}, remembered = {} } --: is(out, Graph)
+	for i, one in ipairs(looked.things) do
+		out.things[i] = { key = one.key, gives = one.gives, kind = one.kind, name = one.name, about = one.about, icon_name = one.icon_name, process_number = one.process_number, application_id = one.application_id, program_file = one.program_file, other_side = one.other_side, is_busy = one.is_busy }
+	end
+	for i, one in ipairs(looked.lines) do out.lines[i] = { from = one.from, to = one.to, is_busy = one.is_busy, made_by = one.made_by } end
+	return out
+end
+--: is_function(M.graph_of, { sound_graph.Graph }, { Graph })
+
 function M.with_absent(graph)
-	--: is(graph, sound_views.Graph)
-	local out = { things = {}, lines = graph.lines, remembered = {} } --: is(out, sound_views.Graph)
+	--: is(graph, Graph)
+	local out = { things = {}, lines = graph.lines, remembered = {} } --: is(out, Graph)
 	for i, one in ipairs(graph.things) do out.things[i] = one end
 	local made = {} --: is(made, Set(String))
 	local function stand_in(identity)
-		--: is(identity, sound_views.Identity)
+		--: is(identity, connection_keeper.Identity)
 		local key = ABSENT .. (identity.gives and "gives" or "takes") .. "\n" .. identity.kind .. "\n" .. identity.application .. "\n" .. (identity.about or "")
 		if made[key] then return key end
 		made[key] = true
@@ -201,13 +239,13 @@ function M.with_absent(graph)
 		out.things[#out.things + 1] = { key = key, gives = identity.gives, kind = identity.kind, name = identity.application, about = identity.about or identity.said, icon_name = identity.icon_name, process_number = is_one and process or nil, application_id = is_program and identity.application or nil, program_file = identity.program_file, other_side = nil, is_busy = false }
 		return key
 	end
-	--: is_function(stand_in, { sound_views.Identity }, { String })
+	--: is_function(stand_in, { connection_keeper.Identity }, { String })
 	for i, one in ipairs(graph.remembered) do
 		out.remembered[i] = { from = one.from, to = one.to, from_keys = #one.from_keys > 0 and one.from_keys or { stand_in(one.from) }, to_keys = #one.to_keys > 0 and one.to_keys or { stand_in(one.to) } }
 	end
 	return out
 end
---: is_function(M.with_absent, { sound_views.Graph }, { sound_views.Graph })
+--: is_function(M.with_absent, { Graph }, { Graph })
 
 function M.icon_names(thing)
 	--: is(thing, Thing)
@@ -219,8 +257,8 @@ end
 --: is_function(M.icon_names, { Thing }, { icon_files.Names, String })
 
 function M.called(graph, called)
-	--: is(graph, sound_views.Graph); is(called, Function({ icon_files.Names }, { Optional(String) }))
-	local out = { things = {}, lines = graph.lines, remembered = graph.remembered } --: is(out, sound_views.Graph)
+	--: is(graph, Graph); is(called, Function({ icon_files.Names }, { Optional(String) }))
+	local out = { things = {}, lines = graph.lines, remembered = graph.remembered } --: is(out, Graph)
 	for i, one in ipairs(graph.things) do
 		local copy = { key = one.key, gives = one.gives, kind = one.kind, name = one.name, about = one.about, icon_name = one.icon_name, process_number = one.process_number, application_id = one.application_id, program_file = one.program_file, other_side = one.other_side, is_busy = one.is_busy } --: is(copy, Thing)
 		if one.kind == "program" then copy.name = called((M.icon_names(copy))) or one.name end
@@ -228,16 +266,16 @@ function M.called(graph, called)
 	end
 	return out
 end
---: is_function(M.called, { sound_views.Graph, Function({ icon_files.Names }, { Optional(String) }) }, { sound_views.Graph })
+--: is_function(M.called, { Graph, Function({ icon_files.Names }, { Optional(String) }) }, { Graph })
 
 -- Between which things the remembered connections are shown.
 local function kept_of(graph)
-	--: is(graph, sound_views.Graph)
+	--: is(graph, Graph)
 	local kept, connected, things = {}, {}, {} --: is(kept, List(KeptLine)); is(connected, Set(String)); is(things, Map(String, Thing))
 	for _, line in ipairs(graph.lines) do connected[line.from .. ">" .. line.to] = true end
 	for _, one in ipairs(graph.things) do things[one.key] = one end
 	for _, one in ipairs(graph.remembered) do
-		local remembered = { from = one.from, to = one.to } --: is(remembered, sound_views.Kept)
+		local remembered = { from = one.from, to = one.to } --: is(remembered, connection_keeper.Remembered)
 		for _, from in ipairs(one.from_keys) do
 			-- By the taker's process, or all as one where none is known: whether one of them has this giver, and the first.
 			local is_served, first = {}, {} --: is(is_served, Map(Number, Boolean)); is(first, Map(Number, String))
@@ -257,10 +295,10 @@ local function kept_of(graph)
 	end
 	return kept
 end
---: is_function(kept_of, { sound_views.Graph }, { List(KeptLine) })
+--: is_function(kept_of, { Graph }, { List(KeptLine) })
 
 function M.shown(graph, shows_everything, keeps)
-	--: is(graph, sound_views.Graph); is(shows_everything, Boolean); is(keeps, Set(String))
+	--: is(graph, Graph); is(shows_everything, Boolean); is(keeps, Set(String))
 	local kept = kept_of(graph)
 	if shows_everything then
 		local all = { things = graph.things, lines = graph.lines, kept = kept } --: is(all, Shown)
@@ -293,7 +331,7 @@ function M.shown(graph, shows_everything, keeps)
 	for _, one in ipairs(kept) do if shown[one.from] and shown[one.to] then out.kept[#out.kept + 1] = one end end
 	return out
 end
---: is_function(M.shown, { sound_views.Graph, Boolean, Set(String) }, { Shown })
+--: is_function(M.shown, { Graph, Boolean, Set(String) }, { Shown })
 
 -- By what a program is the same one in all that it plays and records.
 local function program_of(thing)
