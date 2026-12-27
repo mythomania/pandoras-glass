@@ -74,6 +74,7 @@ return function(o)
 			return {}
 		end)
 	end
+	local stage = require("everything.one_playing").new()
 	local sound_voices = require("everything.sound_voices")({ open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end })
 	local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return settings.now().edited_jpeg_quality.value end, write = sys.write_pictures })
 	-- Without the size of the interface: a picture has its own.
@@ -91,12 +92,12 @@ return function(o)
 		require("everything.ways.folder")({ blank = blank, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
 			local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 			return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
-		end }, sound_voices),
+		end }, sound_voices, stage),
 		require("everything.ways.also_text")(require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }), { text = text_way, back = "as_picture" }),
 		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
 		require("everything.ways.font").new(require("everything.opening_fonts")({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), sys.font_folder and require("everything.installing_fonts").new({ files = sys.files, home = home, folder = sys.font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
-		require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
+		require("everything.ways.film")({ stage = stage, open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),
 		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),

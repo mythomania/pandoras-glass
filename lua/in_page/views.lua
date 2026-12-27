@@ -14,6 +14,7 @@ local pdf = require("in_page.pdf")
 local drawing_tools = require("drawings.tools")
 local fields = require("ui.field")
 local folder = require("everything.ways.folder")
+local one_playing = require("everything.one_playing")
 local opening_boards = require("in_page.opening_boards")
 local opening_fonts = require("in_page.opening_fonts")
 local contents = require("in_page.contents")
@@ -123,7 +124,7 @@ function M.new(o, told)
 		local palette = {} --: is(palette, List(drawing_tools.Named))
 		for _, one in ipairs(shipped.palette) do palette[#palette + 1] = { label = one.label, color = one.color } end
 		local all_pictures = pictures.new({ browser = o.browser, tiles = found.value, bytes = parts.bytes, side = side })
-		ways[#ways + 1] = folder({ blank = o.blank }, playing_here.new(o.browser, o.types))
+		ways[#ways + 1] = folder({ blank = o.blank }, playing_here.new(o.browser, o.types), one_playing.new())
 		-- Before pictures, for which the computer is asked about every file that isn't a text.
 		ways[#ways + 1] = font_way.new(opening_fonts({ fonts = coming("fonts", font_views_carried.FontViews(side), side, log), file_of = file_of, address_of = function(part) return contents.address(o.browser, part, "font/sfnt") end, specimen = parts.font_specimen, picture_of = parts.picture_of,
 			ink = function() return seen(nil, nil, nil).document.ink end }), nil)

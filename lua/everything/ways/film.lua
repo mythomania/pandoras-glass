@@ -7,6 +7,7 @@
 --     facts(at, told): told(film.facts' Facts of the file there), or told(nil); nil: nothing is said about the video
 --     volumes: nil: a video begins as loud as it is. first(): the volume of one that is opened for the first time; master(): what everything is multiplied by; both from 0 to 1.
 --       set_master(volume), set_first(volume): write the settings
+--     stage: everything.one_playing's; nil: none. A file that plays in a folder goes on in the window that opens it, where it is
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
@@ -19,6 +20,7 @@ local languages = require("text.language")
 local lines_drawn = require("film.lines_drawn")
 local memories = require("bind.memory")
 local on_plane = require("everything.on_plane")
+local one_playing = require("everything.one_playing")
 local players = require("film.player")
 local raster = require("draw.raster")
 local recognizing = require("media.recognizing")
@@ -31,7 +33,18 @@ local values = require("web.values")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Options = { open = Function({ films.From, films.Opened }, {}), play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }), small = Function({ films.From, Number, Function({ Optional(raster.Image) }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), beside = Function({ String }, { List(Beside) }), facts = Optional(Function({ String, Function({ Optional(film_facts.Facts) }, {}) }, {})), volumes = Optional(Volumes), memory = memories.Memory, takes_planes = Optional(Function({}, { Boolean })) }
+--: Options = {
+--:   open = Function({ films.From, films.Opened }, {}),
+--:   play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }),
+--:   small = Function({ films.From, Number, Function({ Optional(raster.Image) }, {}) }, {}),
+--:   path_of = Function({ String }, { Optional(String) }),
+--:   beside = Function({ String }, { List(Beside) }),
+--:   facts = Optional(Function({ String, Function({ Optional(film_facts.Facts) }, {}) }, {})),
+--:   volumes = Optional(Volumes),
+--:   memory = memories.Memory,
+--:   takes_planes = Optional(Function({}, { Boolean })),
+--:   stage = Optional(one_playing.Stage),
+--: }
 --: Volumes = { first = Function({}, { Number }), master = Function({}, { Number }), set_master = Function({ Number }, {}), set_first = Function({ Number }, {}) }
 --: Named = { title = String, language = String }
 --: extends(films.Sound, Named); extends(films.Text, Named)
@@ -122,6 +135,11 @@ return function(o)
 			local volumes = o.volumes
 			local state = last_kept or { at = 0, volume = volumes and volumes.first() or 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
 			local plays = last_kept == nil and not around.starts_still
+			local stage = o.stage
+			local handed = stage and not around.starts_still and stage.hand(around.at()) or nil
+			if handed then
+				state, plays = { at = handed.position, volume = handed.volume, is_muted = handed.is_muted, speed = handed.speed, sound = state.sound, text = state.text }, handed.is_playing
+			end
 			local film, player, trouble, gone, is_closed = nil, nil, nil, nil, false
 			--: is(film, Optional(films.Film)); is(player, Optional(players.Player)); is(trouble, Optional(String)); is(gone, Optional(String)); is(is_closed, Boolean)
 			local texts, others = {}, {} --: is(texts, List(Text)); is(others, List(films.Film))

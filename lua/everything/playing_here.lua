@@ -1,6 +1,7 @@
 -- Plays the audio files of a list where they are, without a window of their own: one at a time for each view, which goes on while the person does something else there.
 --
---   playing_here.new(around, voices, host) -> Playing
+--   playing_here.new(around, voices, host, stage) -> Playing
+--     stage: everything.one_playing's: a file that begins here ends what plays in another view, and a window that opens the file takes it over
 --     voices: what plays a file: FFmpeg and the sound server in a window (everything.sound_voices), the browser's <audio> in a page (in_page.playing_here)
 --       first_volume(): of a file that never played, from 0 to 1. after(): "stop", "next" or "repeat": what follows a file that came to its end
 --       open(thing, wanted, hear, told): told(voice, "") stands at wanted.at, or told(nil, why). hear(): something about the voice may be different
@@ -18,6 +19,7 @@ local invoking = require("actions.invoking")
 local json = require("web.json")
 local kinds = require("files.kinds")
 local list_view = require("everything.list_view")
+local one_playing = require("everything.one_playing")
 local thing = require("everything.thing")
 local toolbars = require("ui.toolbar")
 local values = require("web.values")
@@ -79,6 +81,7 @@ local M = {}
 --:   is_wanted = Boolean,
 --:   said = String,
 --:   kept_ms = Number,
+--:   holder = Optional(one_playing.Holder),
 --: }
 
 -- The position is kept this often while a file plays (ms), as everything.ways.film does.
@@ -103,8 +106,8 @@ function M.is_sound(name)
 end
 --: is_function(M.is_sound, { String }, { Boolean })
 
-function M.new(around, voices, host)
-	--: is(around, way.Around); is(voices, Voices); is(host, Host)
+function M.new(around, voices, host, stage)
+	--: is(around, way.Around); is(voices, Voices); is(host, Host); is(stage, one_playing.Stage)
 	local noted, current, is_closed = changes.new(), nil, false --: is(current, Optional(Current)); is(is_closed, Boolean)
 
 	local function keep(now)
@@ -126,7 +129,8 @@ function M.new(around, voices, host)
 		if not now then return end
 		keep(now)
 		current = nil
-		local voice = now.voice
+		local voice, holder = now.voice, now.holder
+		if holder then stage.leave(holder) end
 		if voice then voice.close() end
 		noted:wrote("now")
 		host.redraw(now.key)
@@ -176,8 +180,16 @@ function M.new(around, voices, host)
 		end
 		--: is_function(number, { String, Number, Number, Number }, { Number })
 		local now = { key = key, at = one.at, name = one.name, fields = fields, position = number("at", 0, math.huge, 0), volume = number("volume", 0, 1, voices.first_volume()), is_muted = fields.is_muted == true,
-			speed = number("speed", 0.25, 4, 1), voice = nil, dragged = nil, is_wanted = true, said = "", kept_ms = around.now_ms() } --: is(now, Current)
+			speed = number("speed", 0.25, 4, 1), voice = nil, dragged = nil, is_wanted = true, said = "", kept_ms = around.now_ms(), holder = nil } --: is(now, Current)
+		local holder = { at = one.at, state = function()
+			local voice = now.voice
+			local position, is_playing = now.position, now.is_wanted
+			if voice then position, is_playing = voice.is_over() and 0 or voice.position(), voice.is_playing() end
+			return { position = position, volume = now.volume, is_muted = now.is_muted, speed = now.speed, is_playing = is_playing }
+		end, stop = stop } --: is(holder, one_playing.Holder)
+		now.holder = holder
 		current = now
+		stage.begin(holder)
 		noted:wrote("now")
 		host.redraw(key)
 		voices.open(one, { at = now.position, volume = now.is_muted and 0 or now.volume, speed = now.speed }, hear, function(voice, why)
@@ -379,6 +391,6 @@ function M.new(around, voices, host)
 	end } --: is(own, Playing)
 	return own
 end
---: is_function(M.new, { way.Around, Voices, Host }, { Playing })
+--: is_function(M.new, { way.Around, Voices, Host, one_playing.Stage }, { Playing })
 
 return M
