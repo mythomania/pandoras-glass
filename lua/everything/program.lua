@@ -383,6 +383,8 @@ function M.new(o)
 	-- done(): it's on the disk, or failed.
 	-- What a tab's state says about its window (everything.tabs), once there are tabs.
 	local tab_state = function(_, out) return out end --: is(tab_state, Function({ Own, Json }, { Json }))
+	local take_as = function(_) return nil end --: is(take_as, Function({ selections.Given }, { Optional(String) }))
+	local take_tabs = function(_, _) end --: is(take_tabs, Function({ selections.Given, Own }, {}))
 	local end_tabs = function(_) end --: is(end_tabs, Function({ List(Own) }, {}))
 	local function keep(done)
 		--: is(done, Function({}, {}))
@@ -819,6 +821,10 @@ function M.new(o)
 	local find_for_tab = function(own) end --: is(find_for_tab, Function({ Own }, {}))
 	-- Required here, as this function is at LuaJIT's limit of 60 upvalues.
 	local tab_groups = require("everything.tabs").new({ open = function(at, name, state, into, told) open_at(at, name, state, told, nil, nil, true, into) end, find = function(own) find_for_tab(own) end,
+		own_of = function(id)
+			for _, one in ipairs(all) do if one.id == id then return one end end
+			return nil
+		end, takes = function(given) return take_as(given) end, take = function(given, onto) take_tabs(given, onto) end,
 		quietly = function(own) is_passing[own.id] = true end, changed = save, now_ms = o.now_ms, opens_in = function(one)
 			local now = o.settings.now().tabs
 			return thing.part(o.types, one, KIND) and now.open_folder_in.value or now.open_file_in.value
@@ -954,8 +960,16 @@ function M.new(o)
 	local held = helds.new({ small_at = small_of, small = o.smalls.of_bytes, most_bytes = function() return o.settings.now().max_drag_preview_megabytes.value * 1000000 end, now_ms = o.now_ms, wake = o.wake })
 	-- is_read: called once `given` isn't needed any more.
 	-- spot: where what is opened should be.
-	local function take(given, folder, from, is_read, spot)
+	local function take(given, folder, from, is_read, spot, into)
 		--: is(spot, Optional(presentations.Spot))
+		--: is(into, Optional(Own))
+		if into and given.types[handed.OWN] then
+			return given.read(handed.OWN, function(text)
+				given.done()
+				local _, ats = handed.read(text or "")
+				for _, at in ipairs(ats) do tab_groups.open_at(at, name_of(at), into) end
+			end)
+		end
 		local does = dropping_here.verb(given, folder)
 		given = held.of(given)
 		--: is(given, selections.Given)
@@ -1002,6 +1016,10 @@ function M.new(o)
 				if path then
 					local at = disk.at_of(reach, path)
 					-- Without a target folder, a file is only opened where it is.
+					if not folder_at and into then
+						tab_groups.open_at(at, name_of(path), into)
+						continue
+					end
 					if not folder_at then
 						open_at(at, name_of(path), nil, function(_, trouble)
 							if trouble ~= "" then if from then from.say(trouble) else o.log(trouble) end end
@@ -1030,12 +1048,15 @@ function M.new(o)
 			end
 		end)
 	end
-	--: is_function(take, { selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})), Optional(presentations.Spot) }, {})
+	--: is_function(take, { selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})), Optional(presentations.Spot), Optional(Own) }, {})
+	take_tabs = function(given, onto) take(given, nil, onto, nil, nil, onto) end
+
 	local function takes(given)
 		--: is(given, selections.Given)
 		return given.types[handed.OWN] and handed.OWN or taking.type_of(given.types)
 	end
 	--: is_function(takes, { selections.Given }, { Optional(String) })
+	take_as = takes
 
 	-- Search ----------------------------------------------------------------------------------------------------------
 
@@ -2113,7 +2134,7 @@ function M.new(o)
 			end
 			if on_shelf then return on_shelf end
 			return not manys.of(what) and o.copies.offered(what) or manys.offer(what, verb, tools, from_archive, function(all) return handed.offer(all, verb, disk.path_of, o.shown, o.read_file, files_of) end)
-		end, takes = takes, take = take, can_cut = o.shelf.can_cut, is_missing = function(one)
+		end, takes = takes, take = function(given, folder, from, is_read, spot) take(given, folder, from, is_read, spot, nil) end, can_cut = o.shelf.can_cut, is_missing = function(one)
 			if one.type ~= thing.LINK then return false end
 			local path = disk.path_of(o.shelf.real_at(one.at))
 			return path ~= nil and o.kind(path) == nil

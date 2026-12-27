@@ -431,6 +431,9 @@ local function open_window(o, options, over, is_added)
 		end, close = function(i)
 			local one = tabs[i]
 			if one then one.close() end
+		end, drag = function(i)
+			local one = tabs[i]
+			if one then one.drag() end
 		end, over = function(i)
 			if tab_over == i then return end
 			tab_over = i
@@ -735,6 +738,31 @@ local function open_window(o, options, over, is_added)
 			win:takes(rects)
 		end
 		--: is_function(take_pointer, {}, {})
+		-- Something is dragged over a control beside the window: a tab or a file over the strip or the others joins the window's tabs.
+		local function drag_beside(e)
+			--: is(e, windows.Dragged)
+			local drops, on, index = options.drop_beside, nil, nil --: is(on, Optional(nears.Near)); is(index, Optional(Number))
+			for _, other in ipairs(controls_now()) do
+				local near = shown_now:near(other.id)
+				if near and near.popup == e.popup then
+					on = near
+					if other.id == "tabs" then
+						for _, node in ipairs(near.input:at(e.x / near.popup.scale, e.y / near.popup.scale)) do index = index or tonumber(node.path:match("tab (%d+)")) end
+					end
+				end
+			end
+			-- No pointer comes while something is dragged: this keeps the controls there.
+			shown_now:over(on ~= nil and e.what ~= "leave" and e.what ~= "drop")
+			if e.what == "leave" then return true end
+			local as = on and drops and drops.takes(e.given) or nil
+			if e.what ~= "drop" then
+				e.given.take(as)
+				return true
+			end
+			if as and drops then drops.take(e.given, index) else e.given.done() end
+			return true
+		end
+		--: is_function(drag_beside, { windows.Dragged }, { Boolean })
 		local helps = help_popups.new({ person = person, colors = function() return options.seen().panel end, scale = function() return win.scale end, open = function(root, place, pointer) return open_near(root, place, pointer, function(all) return all.panel end) end })
 		local size = ""
 		-- What ends the offer of a field once everybody has had the key that was pressed; it does nothing if that has begun it.
@@ -820,6 +848,11 @@ local function open_window(o, options, over, is_added)
 			if keep then keep(now) end
 		end
 		return { event = function(e)
+			if e.type == "drag" and e.popup then return drag_beside(e) end
+			if e.type == "drag" then
+				local drops = options.drop_beside
+				if drops and drops.joins(e.given) then shown_now:over(e.what ~= "leave" and e.what ~= "drop") end
+			end
 			scrolled = e.type == "scroll" and e or nil
 			if e.type == "pointer_button" and not e.popup then buttons_down = math.max(0, buttons_down + (e.down and 1 or -1)) elseif e.type == "pointer_leave" then buttons_down = 0 else end
 			tell_still()

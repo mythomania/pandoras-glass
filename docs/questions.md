@@ -379,4 +379,7 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **In a window with several tabs no tab sets the size or shape:** a picture is shown inside the window as it is, and zooming it scrolls instead of resizing the window. With one tab left, the window follows that again from its next zoom or resize.
 - **A plain open of a file** is `open_file_in` (`new_window` by default), of a folder `open_folder_in` (`same_tab`). Whether files should go to a new tab by default once a window has tabs is open.
 - **A tab that isn't shown** still follows changes of its file or folder. Decoding, drawing and timers stop.
+- **A tab dragged out** becomes a window where new windows go, not at the pointer: Wayland doesn't say where a drag ended that nothing took. On Hyprland its socket could say it; not done.
+- **A window dragged by its handle onto another window** doesn't join it: there the desktop moves the window and the program hears nothing until it's over. "Move tab to new window" has no counterpart for joining yet; taken: a window with one tab has no strip to drag from, so joining two single windows goes by dragging a file or by "Open in new tab".
+- **What is seen while a tab is dragged** is a small picture of the window's content, as for a dragged file, not the tab.
 - **With the strip above the controls** (`strip_position = "above_controls"`), where the strip stands while the controls are hidden has not been looked at.
