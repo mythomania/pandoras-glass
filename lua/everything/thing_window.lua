@@ -38,6 +38,7 @@ local invoking = require("actions.invoking")
 local json = require("web.json")
 local keeping = require("ui.kept")
 local listed = require("everything.listed")
+local listing = require("finding.listing")
 local kept_json = require("ui.kept_json")
 local everything_look = require("everything.look")
 local look_changes = require("everything.look_changes")
@@ -167,6 +168,7 @@ local M = {}
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(Thing) })),
 --:   unpack = Optional(Function({ List(Thing), Optional(Own), doing.Done }, {})),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
+--:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   follow_link = Optional(Function({ String, String, Function({ String }, {}) }, {})),
 --:   move = Optional(Function({ List(Thing), String, Optional(Own), doing.Done }, {})),
 --:   delete = Optional(Function({ List(Thing), Own }, {})),
@@ -2194,7 +2196,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, arrange_all = function(kind, what)
 			local step, why = program.look.changes.arrange_all(look_key(mine.at), kind, what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
-		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()
+		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, measure = program.measure, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()
 			local window = opened
 			if not window then return 0, 0 end
 			return window.size()

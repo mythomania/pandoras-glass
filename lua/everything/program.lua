@@ -54,6 +54,7 @@ local hash = require("web.hash")
 local journals = require("everything.journal")
 local json = require("web.json")
 local listed = require("everything.listed")
+local listing = require("finding.listing")
 local lists = require("draw.list")
 local indexed_folders = require("everything.indexed_folders")
 local looking = require("everything.looking")
@@ -166,6 +167,7 @@ local M = {}
 --:   open_inside = Function({ opener.Inside, results.Told(folders.Folder) }, { results.Running }),
 --:   room = Function({ String }, { Optional(Number) }),
 --:   list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}),
+--:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   file_system_of = Function({ String }, { Optional(Number) }),
 --:   versions = Optional(Versions),
 --:   stands = Function({}, { Optional(stands.Stands) }),
@@ -1934,7 +1936,7 @@ function M.new(o)
 			if not path then return own.say(why) end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
 		end,
-		list = function(folder_at, before, told) o.list(folder_at, before, told) end, doing = with_copies, small = o.smalls.small, small_again = o.smalls.again, usage = usage, slots = by_use, windows = windows, person_of = o.person_of or function() return o.person end, now_ms = o.now_ms, log = o.log, save = save,
+		list = function(folder_at, before, told) o.list(folder_at, before, told) end, measure = o.measure, doing = with_copies, small = o.smalls.small, small_again = o.smalls.again, usage = usage, slots = by_use, windows = windows, person_of = o.person_of or function() return o.person end, now_ms = o.now_ms, log = o.log, save = save,
 		open = function(one) open_at(one.at, one.name, nil, function(_, trouble)
 			local front = all[#all]
 			if trouble ~= "" and front then front.say(trouble) end

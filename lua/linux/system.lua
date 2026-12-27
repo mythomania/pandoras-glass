@@ -192,7 +192,7 @@ local function watched_folders(about, start, now_ms, is_low)
 	--: is(about, watching.Options); is(start, starting.Start); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean))
 	local watch = watching(about)
 	local disk = folders({ start = start, wake = about.socket.wake, now_ms = now_ms, watch = watch.file, is_low = is_low })
-	return { at = disk.at, copy = disk.copy, outline = disk.outline, move_all = disk.move_all, glance = disk.glance, close = function()
+	return { at = disk.at, copy = disk.copy, outline = disk.outline, move_all = disk.move_all, glance = disk.glance, measure = disk.measure, close = function()
 		disk.close()
 		watch.close()
 	end }
