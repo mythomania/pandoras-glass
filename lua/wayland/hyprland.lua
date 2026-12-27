@@ -566,10 +566,23 @@ function M.new(o)
 	end
 	--: is_function(reshape, { String, Boolean, Layout, windows.Within, Function({}, {}) }, {})
 
+	-- Focusing by a dispatcher moves the pointer to the window's center (unless cursor:no_warps is set), so it's moved back to where the person has it. Hyprland leaves the keyboard focus
+	-- alone after that until the next real motion.
+	local function focus(address, x, y)
+		--: is(address, String); is(x, Number); is(y, Number)
+		say("giving a window the keyboard", { ("[[BATCH]]/dispatch hl.dsp.focus({ window = \"address:%s\" });/dispatch hl.dsp.cursor.move({ x = %d, y = %d })"):format(address, rounded(x), rounded(y)),
+			("[[BATCH]]/dispatch focuswindow address:%s;/dispatch movecursor %d %d"):format(address, rounded(x), rounded(y)) }, nothing)
+	end
+	--: is_function(focus, { String, Number, Number }, {})
+
 	local function go_to(tag)
 		--: is(tag, String)
 		find(tag, function(found)
-			if found then say("going to a window", { ("/dispatch hl.dsp.focus({ window = \"address:%s\" })"):format(found.address), "/dispatch focuswindow address:" .. found.address }, nothing) end
+			if not found then return end
+			point(function(x, y)
+				if x then focus(found.address, x, y)
+				else say("going to a window", { ("/dispatch hl.dsp.focus({ window = \"address:%s\" })"):format(found.address), "/dispatch focuswindow address:" .. found.address }, nothing) end
+			end)
 		end)
 	end
 	--: is_function(go_to, { String }, {})
@@ -638,13 +651,9 @@ function M.new(o)
 				if not ok then return done(false) end
 				put_away = nil
 				done(true)
-				-- The one that was used last has the keyboard again, unless Hyprland would switch workspaces for that. Focusing moves the pointer to the window's center, so it's moved back.
+				-- The one that was used last has the keyboard again, unless Hyprland would switch workspaces for that.
 				if not last or not last.is_seen then return end
-				point(function(x, y)
-					if not x then return end
-					say("giving a window the keyboard", { ("[[BATCH]]/dispatch hl.dsp.focus({ window = \"address:%s\" });/dispatch hl.dsp.cursor.move({ x = %d, y = %d })"):format(last.address, rounded(x), rounded(y)),
-						("[[BATCH]]/dispatch focuswindow address:%s;/dispatch movecursor %d %d"):format(last.address, rounded(x), rounded(y)) }, nothing)
-				end)
+				point(function(x, y) if x then focus(last.address, x, y) end end)
 			end)
 		end
 		if away then return done(true) end
