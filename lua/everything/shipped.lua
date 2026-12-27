@@ -30,6 +30,7 @@ M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
 	open_in_new_tab = { label = "Open in new tab", words = "second another same duplicate view" },
+	open_as = { label = "Open as…", words = "view show way other archive folder contents text image", asks = "View", only_chosen = true },
 	new_tab = { label = "New tab…", words = "open add another", is_here = true },
 	next_tab = { label = "Next tab", words = "switch right", is_here = true },
 	previous_tab = { label = "Previous tab", words = "switch left", is_here = true },
@@ -46,6 +47,8 @@ M.people = {
 	close_window = { label = "Close window", about = "Closes all its tabs", words = "all tabs", is_here = true },
 	go_back = { label = "Back", sign = "back", words = "previous folder history go", is_here = true },
 	go_forward = { label = "Forward", sign = "forward", words = "next folder history go", is_here = true },
+	previous_item = { label = "Previous item", sign = "step_back", words = "step neighbor file before back", is_here = true },
+	next_item = { label = "Next item", sign = "step_forward", words = "step neighbor file after forward", is_here = true },
 	go_to_parent = { label = "Go to parent folder", sign = "up", words = "up out enclosing containing directory", is_here = true },
 	rename = { label = "Rename", begins_with = "name", asks = "New name", of_interface = true },
 	move_to = { label = "Move to folder…", of_interface = true },
@@ -524,6 +527,11 @@ M.bindings = {
 	{ id = "go_out", scope = "thing", keys = { "alt+up" }, pointer = { "wheel:down" } },
 	{ id = "go_back", scope = "thing", keys = { "alt+left" }, pointer = { "button:back" } },
 	{ id = "go_forward", scope = "thing", keys = { "alt+right" }, pointer = { "button:forward" } },
+	-- Through the place that the thing was opened from (everything.stepping). Left and Right only where what is shown has no use for them, as an image has none, and never in a text, where they are the caret's once it's edited.
+	{ id = "previous_item", scope = "thing", keys = { "alt+page_up" }, in_text = true },
+	{ id = "next_item", scope = "thing", keys = { "alt+page_down" }, in_text = true },
+	{ id = "previous item by arrow", scope = "thing", keys = { "left" }, if_unused = true },
+	{ id = "next item by arrow", scope = "thing", keys = { "right" }, if_unused = true },
 	{ id = "go_to_parent", scope = "thing", keys = { "alt+up", "backspace" } },
 	{ id = "side_preview", scope = "thing", keys = { "alt+p" }, in_text = true },
 	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
@@ -563,6 +571,7 @@ M.bindings = {
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
 	{ id = "open_again", scope = "thing", keys = { "shift+enter" }, pointer = { "mouse:shift+double", "pen:shift+double" } },
 	{ id = "open_in_new_tab", scope = "thing", keys = { "ctrl+enter" }, pointer = { "item:middle", "mouse:ctrl+double", "pen:ctrl+double" } },
+	{ id = "open_as", scope = "thing", keys = { "ctrl+shift+enter" } },
 	-- Ctrl+T is "next view" here, so a new tab has the key that opens something new elsewhere.
 	{ id = "new_tab", scope = "thing", keys = { "ctrl+n" }, in_text = true },
 	{ id = "next_tab", scope = "thing", keys = { "ctrl+tab", "ctrl+page_down" }, in_text = true },
@@ -693,6 +702,9 @@ M.bindings = {
 	{ id = "palette next", scope = "palette", keys = { "down" }, in_text = true },
 	{ id = "palette before", scope = "palette", keys = { "up" }, in_text = true },
 	{ id = "palette run", scope = "palette", keys = { "enter" }, in_text = true },
+	-- On an item that opens something: as the keys that open a file in a folder.
+	{ id = "palette run in tab", scope = "palette", keys = { "ctrl+enter" }, in_text = true },
+	{ id = "palette run in window", scope = "palette", keys = { "shift+enter" }, in_text = true },
 	{ id = "palette close", scope = "palette", keys = { "escape", "ctrl+w", "ctrl+k" }, in_text = true },
 	{ id = "palette set key", scope = "palette", keys = { "ctrl+shift+k" }, in_text = true },
 	{ id = "put beside", scope = "palette", keys = { "ctrl+v" }, in_text = true },
@@ -702,7 +714,7 @@ M.bindings = {
 -- Where actions are in the marking menu until use or the person says otherwise: 1 is up, then clockwise. By what shows the thing; "" for all others.
 M.slots = {
 	[""] = { "copy_path", "rename", "redo", "close", "put", "remove", "undo", "find" },
-	thing = { "copy_path", "rename", "close", "open", "show_metadata", "remove", "undo", "find" },
+	thing = { "copy_path", "rename", "open_as", "open", "show_metadata", "remove", "undo", "find" },
 	folder = { "copy_path", "rename", "add_folder", "close", "put", "remove", "undo", "find" },
 	text = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 	document = { "copy_path", "rename", "as_formatted", "close", "edit", "remove", "undo", "find" },
@@ -730,7 +742,7 @@ M.slots = {
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
 -- "changes" and "tools" come first on their sides: the others there come and go, and would move another button under the pointer. "ask" (what another app asks, docs/asking.md) is
 -- before them: it's there from the beginning, and its buttons are to be in reach where the window is narrow.
-M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
+M.beside = { { id = "player", side = "bottom" }, { id = "items", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
 --: is(M.beside, List({ id = String, side = String }))
 
 -- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
@@ -801,6 +813,7 @@ M.groups = {
 		open
 		open_again
 		open_in_new_tab
+		open_as
 		compare
 		rename
 		move_to
@@ -931,6 +944,8 @@ M.groups = {
 		go_out
 		go_back
 		go_forward
+		previous_item
+		next_item
 		go_to_parent
 		side_preview
 		maximize

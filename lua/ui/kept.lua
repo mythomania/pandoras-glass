@@ -6,6 +6,9 @@
 --     save it. Doesn't include passwords. kept:out(true): without the fields, whose texts can be long
 --   kept:choice(name), kept:place(name), kept:plane(name), kept:field(name, options): always the same object for a name; created on first use
 --   kept:hear(heard): heard(name, how, edit, field): called for each edit in a field, as in text.edit, for recording it. Not called for passwords
+--   kept:stroke(how): one gesture changes several things, which are one change to the person who makes it (ui.input, "Painting a value"). how: "begins"; then "ends", or "gives up": it's to be as
+--     before. The fields take what is done to their texts from "begins" on as one edit, which is one undo step, and undo it at "gives up"; what that doesn't put back, the caller does afterwards.
+--     Only texts are told: nothing else that can be painted has undo steps yet
 --   kept:state() -> the current state (ui.state), which isn't saved
 --   kept:asking() -> for lists, selects and menus (ui.asking); shared by all names
 --   kept:timers() -> the timers (ui.timer); shared by all names
@@ -153,6 +156,12 @@ function Kept:hear(heard)
 	self.store.heard = heard
 end
 
+function Kept:stroke(how)
+	--: is(how, String)
+	for _, field in pairs(self.store.fields) do field.on:together(how == "begins", how == "gives up") end
+end
+--: is_function(Kept.stroke, { Kept, String }, {})
+
 function Kept:state()
 	local all = self.store.states
 	local state = all[self.inside] or states.new()
@@ -167,7 +176,7 @@ function Kept:timers() return self.store.timers end
 function Kept:guest(is_quiet)
 	--: is(is_quiet, Boolean)
 	local own = self
-	return { at = nil, is_quiet = is_quiet, place = function(name) return own:place(name) end, let_go = function(name) own:let_go(name) end, state = own:state(), timers = own:timers(), asking = own:asking() }
+	return { stroke = function(how) own:stroke(how) end, at = nil, is_quiet = is_quiet, place = function(name) return own:place(name) end, let_go = function(name) own:let_go(name) end, state = own:state(), timers = own:timers(), asking = own:asking() }
 end
 --: is_function(Kept.guest, { Kept, Boolean }, { elements.Guest })
 

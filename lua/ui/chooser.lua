@@ -245,6 +245,7 @@ local function row_of(own, group, one, o)
 	end }) --: is(is, controls.Is)
 	is.cursor = "pointer"
 	if group.is ~= "do" then is.role, is.checked = group.is == "one" and "radio" or "checkbox", tostring(one.is_on) end
+	if group.is == "any" then is.set = function() own.pick(one.id) end end
 	local ink, halo = colors.ink, colors.halo
 	if one.is_destructive then ink, halo = colors.danger, colors.danger_halo end
 	local before = one.is_on and (group.is == "one" and "dot" or "tick") or "none"
