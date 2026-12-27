@@ -166,6 +166,7 @@ function M.route(options, all)
 	end
 	--: is_function(passing_of, { Optional(Nested) }, { presentations.Passing })
 	return {
+		drop_beside = options.drop_beside,
 		spot = options.spot,
 		person = options.person,
 		title = options.title,

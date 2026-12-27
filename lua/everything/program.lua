@@ -381,11 +381,16 @@ function M.new(o)
 	-- Those that are shown in a part of another window (open_inside); whether their state is in done_in.
 	local insides = {} --: is(insides, Map(Own, Boolean))
 	-- done(): it's on the disk, or failed.
+	-- What a tab's state says about its window (everything.tabs), once there are tabs.
+	local tab_state = function(_, out) return out end --: is(tab_state, Function({ Own, Json }, { Json }))
+	local take_as = function(_) return nil end --: is(take_as, Function({ selections.Given }, { Optional(String) }))
+	local take_tabs = function(_, _) end --: is(take_tabs, Function({ selections.Given, Own }, {}))
+	local end_tabs = function(_) end --: is(end_tabs, Function({ List(Own) }, {}))
 	local function keep(done)
 		--: is(done, Function({}, {}))
 		local open, lines, use, placed_in = {}, {}, {}, {}
 		--: is(open, List(Json)); is(lines, List(Json)); is(use, Map(String, Json)); is(placed_in, Map(String, Json))
-		for i, one in ipairs(all) do open[i] = one.out() end
+		for i, one in ipairs(all) do open[i] = tab_state(one, one.out()) end
 		for one in pairs(insides) do
 			local key, is_elsewhere = key_of(one.thing.at), false
 			for _, other in ipairs(all) do is_elsewhere = is_elsewhere or one.is_shared() and other.is_shared() and key_of(other.thing.at) == key end
@@ -813,8 +818,25 @@ function M.new(o)
 	end
 	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean), Optional(presentations.Presentation) }, {})
 
-	local travel = travels.new({ reach = reach, types = o.types, open = function(at, name, state, into, told)
-		open_at(at, name, state, told, nil, nil, true, into)
+	local find_for_tab = function(own) end --: is(find_for_tab, Function({ Own }, {}))
+	-- Required here, as this function is at LuaJIT's limit of 60 upvalues.
+	local tab_groups = require("everything.tabs").new({ open = function(at, name, state, into, told) open_at(at, name, state, told, nil, nil, true, into) end, find = function(own) find_for_tab(own) end,
+		own_of = function(id)
+			for _, one in ipairs(all) do if one.id == id then return one end end
+			return nil
+		end, takes = function(given) return take_as(given) end, take = function(given, onto) take_tabs(given, onto) end,
+		quietly = function(own) is_passing[own.id] = true end, changed = save, now_ms = o.now_ms, opens_in = function(one)
+			local now = o.settings.now().tabs
+			return thing.part(o.types, one, KIND) and now.open_folder_in.value or now.open_file_in.value
+		end })
+	tab_state, end_tabs = tab_groups.state, tab_groups.ending
+	local travel = travels.new({ reach = reach, types = o.types, open = function(at, name, state, into, told, from)
+		-- It takes the place among the tabs that the one before it has.
+		local slot = tab_groups.hold(from)
+		open_at(at, name, state, function(new, why)
+			if new then tab_groups.take(slot, new) end
+			told(new, why)
+		end, nil, nil, true, into)
 	end, before = function(at) return done_in.before(key_of(at)) end, took = function(at) done_in.took(key_of(at)) end, quietly = function(own, is_quiet) is_passing[own.id] = is_quiet or nil end })
 
 	-- Opens a closed window again, as it was.
@@ -855,13 +877,18 @@ function M.new(o)
 			one.come_forward()
 			return one.go_to()
 		end end end
-		open_at(entry.at, entry.name, in_free_place(entry.state), function(own, trouble)
-			if own then
-				if not entry.as then done_in.took(key_of(own.thing.at)) end
-			else
-				notice(trouble ~= "" and trouble or "Can't reopen “" .. entry.name .. "”.", nil)
-			end
-		end, entry.as, nil, true)
+		-- A tab comes back into its window, if that is still there.
+		tab_groups.restoring(entry.state, function(into)
+			open_at(entry.at, entry.name, into and entry.state or in_free_place(entry.state), function(own, trouble)
+				tab_groups.restored(entry.state, own, into ~= nil)
+				if own then
+					if not entry.as then done_in.took(key_of(own.thing.at)) end
+					if into then tab_groups.tabbing.show(own) end
+				else
+					notice(trouble ~= "" and trouble or "Can't reopen “" .. entry.name .. "”.", nil)
+				end
+			end, entry.as, nil, true, into)
+		end)
 	end
 	--: is_function(reopen, { recently_closed.Entry }, {})
 	local function reopen_last()
@@ -933,8 +960,16 @@ function M.new(o)
 	local held = helds.new({ small_at = small_of, small = o.smalls.of_bytes, most_bytes = function() return o.settings.now().max_drag_preview_megabytes.value * 1000000 end, now_ms = o.now_ms, wake = o.wake })
 	-- is_read: called once `given` isn't needed any more.
 	-- spot: where what is opened should be.
-	local function take(given, folder, from, is_read, spot)
+	local function take(given, folder, from, is_read, spot, into)
 		--: is(spot, Optional(presentations.Spot))
+		--: is(into, Optional(Own))
+		if into and given.types[handed.OWN] then
+			return given.read(handed.OWN, function(text)
+				given.done()
+				local _, ats = handed.read(text or "")
+				for _, at in ipairs(ats) do tab_groups.open_at(at, name_of(at), into) end
+			end)
+		end
 		local does = dropping_here.verb(given, folder)
 		given = held.of(given)
 		--: is(given, selections.Given)
@@ -981,6 +1016,10 @@ function M.new(o)
 				if path then
 					local at = disk.at_of(reach, path)
 					-- Without a target folder, a file is only opened where it is.
+					if not folder_at and into then
+						tab_groups.open_at(at, name_of(path), into)
+						continue
+					end
 					if not folder_at then
 						open_at(at, name_of(path), nil, function(_, trouble)
 							if trouble ~= "" then if from then from.say(trouble) else o.log(trouble) end end
@@ -1009,12 +1048,15 @@ function M.new(o)
 			end
 		end)
 	end
-	--: is_function(take, { selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})), Optional(presentations.Spot) }, {})
+	--: is_function(take, { selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})), Optional(presentations.Spot), Optional(Own) }, {})
+	take_tabs = function(given, onto) take(given, nil, onto, nil, nil, onto) end
+
 	local function takes(given)
 		--: is(given, selections.Given)
 		return given.types[handed.OWN] and handed.OWN or taking.type_of(given.types)
 	end
 	--: is_function(takes, { selections.Given }, { Optional(String) })
+	take_as = takes
 
 	-- Search ----------------------------------------------------------------------------------------------------------
 
@@ -1126,6 +1168,7 @@ function M.new(o)
 		done_in.settle()
 		o.settings.flush()
 		keep(function() hold_ending(false) end)
+		end_tabs(all)
 		is_ending = true
 		local now = finder
 		if now then now.close() end
@@ -1524,6 +1567,7 @@ function M.new(o)
 				end)
 				return
 			end
+			if wants == "tab" and from then return tab_groups.open_at(at, name, from) end
 			open_at(at, name, nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end)
 		end
 		--: is_function(open_found, { String, String }, {})
@@ -1969,7 +2013,8 @@ function M.new(o)
 		is_deleted[own.id] = true
 		done_in.forget(function(one) return one == key end)
 	end
-	program = { travel = travel, asking = asked_now.row, closing = function(own, is_lost, go_on)
+	find_for_tab = function(own) open_finder(own, "tab", "", function() end, nil) end
+	program = { travel = travel, tabs = tab_groups.tabbing, asking = asked_now.row, closing = function(own, is_lost, go_on)
 		-- A window that goes with the program or the desktop wasn't closed by the person: whoever asked hears that the program ended.
 		if is_lost or is_ending then return go_on() end
 		is_passing[own.id] = asked_now.row(own.thing.at) ~= nil or is_passing[own.id]
@@ -2089,7 +2134,7 @@ function M.new(o)
 			end
 			if on_shelf then return on_shelf end
 			return not manys.of(what) and o.copies.offered(what) or manys.offer(what, verb, tools, from_archive, function(all) return handed.offer(all, verb, disk.path_of, o.shown, o.read_file, files_of) end)
-		end, takes = takes, take = take, can_cut = o.shelf.can_cut, is_missing = function(one)
+		end, takes = takes, take = function(given, folder, from, is_read, spot) take(given, folder, from, is_read, spot, nil) end, can_cut = o.shelf.can_cut, is_missing = function(one)
 			if one.type ~= thing.LINK then return false end
 			local path = disk.path_of(o.shelf.real_at(one.at))
 			return path ~= nil and o.kind(path) == nil
@@ -2149,6 +2194,8 @@ function M.new(o)
 			local path = disk.path_of(at)
 			return path and o.applied(path) or nil
 		end, texts = function(at) return done_in.texts(key_of(at)) end, adopt = function(at, name, text) done_in.adopt(key_of(at), name, text) end, gone = function(own, is_lost, out, is_unsaved, is_wanted)
+			out = tab_groups.state(own, out)
+			tab_groups.left(own)
 			keep_closed(own, out, is_unsaved, is_wanted)
 			-- If the connection to the compositor was lost, all windows are gone, but the user hasn't closed them.
 			if is_lost and not is_ending then
@@ -2229,6 +2276,17 @@ function M.new(o)
 		else notice(text, o.copies.show) end
 		introduced()
 	end
+	-- A window of the last run, as a tab of the window that has the others of its window, if that is there by now.
+	local function open_kept(state, at, name, as, done)
+		--: is(state, Json); is(at, String); is(name, String); is(as, Optional(String)); is(done, Function({ Optional(Own) }, {}))
+		tab_groups.restoring(state, function(into)
+			open_at(at, name, state, function(own)
+				tab_groups.restored(state, own, into ~= nil)
+				done(own)
+			end, as, nil, nil, into)
+		end)
+	end
+	--: is_function(open_kept, { Json, String, String, Optional(String), Function({ Optional(Own) }, {}) }, {})
 	return { start = function()
 		for i, one in ipairs(left) do waiting[i] = one end
 		introduction = not knows_copies and o.copies.introduction(bindings.shown(bound, "clipboard_history")) or nil
@@ -2265,12 +2323,12 @@ function M.new(o)
 			if there then
 				local place = o.places[there]
 				name = place and place.name or name_of(disk.path_of(there) or there)
-				open_at(there, name, one, function(own)
+				open_kept(one, there, name, as, function(own)
 					waiting[i] = nil
 					if not own then not_shown[#not_shown + 1] = one end
 					look_for_one()
 					next_one()
-				end, as)
+				end)
 				if not is_on then o.wake(next_one, o.now_ms() + PATIENCE_MS) end
 			else
 				waiting[i] = nil

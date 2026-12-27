@@ -369,3 +369,17 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **Settings of a folder, such as its side preview,** stay the folder's: going from one with a preview to one without hides it, and the window keeps its width. Taken: that.
 - **Backspace** goes to the parent folder, as on Windows. Moving to the trash is Delete only, as before.
 - **A folder that is open in another window already** is shown in both when it's gone to; that other window doesn't come forward.
+
+## Tabs (December 27, 2026)
+
+- **"New tab…" is Ctrl+N,** as Ctrl+T is "Next view". It opens the search window, and what is chosen there becomes a tab of the window it was asked from. Taken: that; an empty tab has nothing to show.
+- **Ctrl+Page Down and Ctrl+Page Up** are "Next tab" and "Previous tab" as well as the next and previous table of a database or spreadsheet. Which of the two wins in a window that has both hasn't been tried; Ctrl+Tab is the tabs' alone.
+- **Ctrl+W closes the tab,** and the window with its last one; "Close window" closes all tabs and has no key.
+- **The strip is always there** while a window has more than one tab, also without the pointer over it; the other controls still come with the pointer. Taken: that, as otherwise nothing says that there are tabs.
+- **In a window with several tabs no tab sets the size or shape:** a picture is shown inside the window as it is, and zooming it scrolls instead of resizing the window. With one tab left, the window follows that again from its next zoom or resize.
+- **A plain open of a file** is `open_file_in` (`new_window` by default), of a folder `open_folder_in` (`same_tab`). Whether files should go to a new tab by default once a window has tabs is open.
+- **A tab that isn't shown** still follows changes of its file or folder. Decoding, drawing and timers stop.
+- **A tab dragged out** becomes a window where new windows go, not at the pointer: Wayland doesn't say where a drag ended that nothing took. On Hyprland its socket could say it; not done.
+- **A window dragged by its handle onto another window** doesn't join it: there the desktop moves the window and the program hears nothing until it's over. "Move tab to new window" has no counterpart for joining yet; taken: a window with one tab has no strip to drag from, so joining two single windows goes by dragging a file or by "Open in new tab".
+- **What is seen while a tab is dragged** is a small picture of the window's content, as for a dragged file, not the tab.
+- **With the strip above the controls** (`strip_position = "above_controls"`), where the strip stands while the controls are hidden has not been looked at.

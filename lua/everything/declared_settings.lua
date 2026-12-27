@@ -529,6 +529,18 @@ function Sound.read(at)
 	}, Sound)
 end
 
+local OPENS_IN = { "same_tab", "new_tab", "new_window" } --: is(OPENS_IN, List(String))
+local Tabs = {}
+Tabs.__index = Tabs
+function Tabs.read(at)
+	--: is(at, At)
+	return setmetatable({
+		open_folder_in = setting(at, "open_folder_in", choice(OPENS_IN), "same_tab", "Where a folder opens from another window. same_tab: in its place, with Back leading there again."),
+		open_file_in = setting(at, "open_file_in", choice(OPENS_IN), "new_window", "Where a file opens from a folder. same_tab: in the folder's place, with Back leading there again."),
+		strip_position = setting(at, "strip_position", choice({ "below_controls", "above_controls" }), "below_controls", "Where the tab strip is: between the window and the controls above it, or above those."),
+	}, Tabs)
+end
+
 local Desktop = {}
 Desktop.__index = Desktop
 function Desktop.read(at)
@@ -574,6 +586,7 @@ function Settings.read(at)
 		sound = Sound.read(section(at, "sound", "Volume of videos and sounds.")),
 		magnifier = Magnifier.read(section(at, "magnifier", "The magnifier.")),
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),
+		tabs = Tabs.read(section(at, "tabs", "Tabs: several files and folders in one window.")),
 		key_bindings = entries(at, "key_bindings", TEXTS, commands, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Default: the built-in keys."),
 		pointer_bindings = entries(at, "pointer_bindings", TEXTS, commands, "The same for pointer inputs, such as [\"right:down\"]."),
 	}, Settings)

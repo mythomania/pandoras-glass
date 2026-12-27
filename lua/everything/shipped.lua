@@ -27,6 +27,21 @@ local M = {}
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
+	open_in_new_tab = { label = "Open in new tab", words = "second another same duplicate view" },
+	new_tab = { label = "New tab…", words = "open add another", is_here = true },
+	next_tab = { label = "Next tab", words = "switch right", is_here = true },
+	previous_tab = { label = "Previous tab", words = "switch left", is_here = true },
+	go_to_tab_1 = { label = "Go to tab 1", words = "switch first", is_here = true },
+	go_to_tab_2 = { label = "Go to tab 2", words = "switch second", is_here = true },
+	go_to_tab_3 = { label = "Go to tab 3", words = "switch third", is_here = true },
+	go_to_tab_4 = { label = "Go to tab 4", words = "switch", is_here = true },
+	go_to_tab_5 = { label = "Go to tab 5", words = "switch", is_here = true },
+	go_to_tab_6 = { label = "Go to tab 6", words = "switch", is_here = true },
+	go_to_tab_7 = { label = "Go to tab 7", words = "switch", is_here = true },
+	go_to_tab_8 = { label = "Go to tab 8", words = "switch", is_here = true },
+	go_to_tab_9 = { label = "Go to tab 9", words = "switch", is_here = true },
+	move_tab_to_new_window = { label = "Move tab to new window", words = "detach tear off separate split out", is_here = true },
+	close_window = { label = "Close window", about = "Closes all its tabs", words = "all tabs", is_here = true },
 	go_back = { label = "Back", words = "previous folder history go", is_here = true },
 	go_forward = { label = "Forward", words = "next folder history go", is_here = true },
 	go_to_parent = { label = "Go to parent folder", words = "up out enclosing containing directory", is_here = true },
@@ -531,7 +546,21 @@ M.bindings = {
 	{ id = "go_to_symbol", scope = "thing", keys = { "ctrl+shift+o" }, in_text = true },
 	{ id = "switch_window", scope = "thing", keys = { "ctrl+shift+a" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
-	{ id = "open_again", scope = "thing", keys = { "ctrl+enter", "shift+enter" }, pointer = { "item:middle" } },
+	{ id = "open_again", scope = "thing", keys = { "shift+enter" } },
+	{ id = "open_in_new_tab", scope = "thing", keys = { "ctrl+enter" }, pointer = { "item:middle" } },
+	-- Ctrl+T is "next view" here, so a new tab has the key that opens something new elsewhere.
+	{ id = "new_tab", scope = "thing", keys = { "ctrl+n" }, in_text = true },
+	{ id = "next_tab", scope = "thing", keys = { "ctrl+tab", "ctrl+page_down" }, in_text = true },
+	{ id = "previous_tab", scope = "thing", keys = { "ctrl+shift+tab", "ctrl+page_up" }, in_text = true },
+	{ id = "go_to_tab_1", scope = "thing", keys = { "alt+1" }, in_text = true },
+	{ id = "go_to_tab_2", scope = "thing", keys = { "alt+2" }, in_text = true },
+	{ id = "go_to_tab_3", scope = "thing", keys = { "alt+3" }, in_text = true },
+	{ id = "go_to_tab_4", scope = "thing", keys = { "alt+4" }, in_text = true },
+	{ id = "go_to_tab_5", scope = "thing", keys = { "alt+5" }, in_text = true },
+	{ id = "go_to_tab_6", scope = "thing", keys = { "alt+6" }, in_text = true },
+	{ id = "go_to_tab_7", scope = "thing", keys = { "alt+7" }, in_text = true },
+	{ id = "go_to_tab_8", scope = "thing", keys = { "alt+8" }, in_text = true },
+	{ id = "go_to_tab_9", scope = "thing", keys = { "alt+9" }, in_text = true },
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
 	-- While the name of what was just added is offered to be changed (docs/program.md), typing changes it. Any other key does what it always does.
@@ -760,6 +789,7 @@ M.groups = {
 	{ label = "File", ids = [[
 		open
 		open_again
+		open_in_new_tab
 		compare
 		rename
 		move_to
@@ -1003,7 +1033,21 @@ M.groups = {
 		open_with
 		not_open_with
 		licenses
+		new_tab
+		next_tab
+		previous_tab
+		go_to_tab_1
+		go_to_tab_2
+		go_to_tab_3
+		go_to_tab_4
+		go_to_tab_5
+		go_to_tab_6
+		go_to_tab_7
+		go_to_tab_8
+		go_to_tab_9
+		move_tab_to_new_window
 		close
+		close_window
 		restart
 		quit
 	]] },

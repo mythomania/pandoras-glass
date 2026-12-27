@@ -264,6 +264,23 @@ The user went through docs/questions.md. Their words, by entry:
 - The app's own tabs and a compositor's (Hyprland's groups): "both should be supported no?"
 - Selecting with a frame: "blender has different behavior for drag down right vs drag up left, right?"
 - The tab strip: "tab strip would be 'just' ui above right? either above or below the above-window controls"
+- Connecting sound: "audio drag connection ui when". On a patchbay: "idk. on paper yes in practice people hate node based ui bc like
+  hard to read i guess? not sure how to easily let users connect x to y". A list with a target per stream: "too hard to read"; a
+  matrix and a "Send to…" action: "ditto". The task: "like what if people just want to plug x game into discord etc". "i think the
+  slow part of patchbay is reading it". To the app's icon and window title in place of a stream name, and a level meter on each
+  thing: "YES or like little pulses on the line like the funny drops of blood things. or wide stripes or something for a first
+  attempt". To showing fewer things: "also probably yes although probably more likely to be 'what does the user care abuot'". To
+  asking from the thing itself (select it, see only its path): "possibly".
+- Windows and weak machines: "also re: our multi window jank - how badly do u think itd work on windows or less powerful machines"
+- A patchbay: "patchbay is where u put ur spagetti for it to be spagetti all in one place i guess 💀 just looked up the irl one"
+- Many windows on Windows: "but isnt multi window well established (e.g. windowkill)". Drawing on the CPU by default: "for now*".
+- Priorities: on the 23–33% of a core with any window open: "imo going wide more important but yes we'd have to look at that
+  eventually". On about 100 MB per process: "oof. but yeah backlog too maybe. the goal here is to be a thing people would actually
+  use first"
+- While a folder was measured for the squares: "while squares was loading the x and 'squares' text wasnt clickable, not sure if
+  still the case"
+- Hiding everything: "ooh can keybind to hide/unhide all"; all the app's windows: "yeah the windows at once"; as a global key: "yeah"
+- On Squares against ncdu: "is ncdu still faster than squares"
 
 ## Status, December 27, 2026
 

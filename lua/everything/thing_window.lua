@@ -96,10 +96,15 @@ local M = {}
 -- against: the address of the file that its text is compared with
 -- visits: where somebody was before in this window; nil: no folder was left there.
 -- again_here(): a presentation that shows the next thing in this window instead; nil: not here
+-- tab_here(): a presentation that shows the next thing as another tab of this window; nil: not here. show_tab(): its window shows it. is_shown_tab(): whether it does
 -- select(name): what has this name in it is selected
 --: Own = {
 --:   visits = Optional(visits.Visits),
 --:   again_here = Function({}, { Optional(presentations.Presentation) }),
+--:   tab_here = Function({}, { Optional(presentations.Presentation) }),
+--:   show_tab = Function({}, {}),
+--:   drag_tab = Function({ selections.Offered }, {}),
+--:   is_shown_tab = Function({}, { Boolean }),
 --:   select = Function({ String }, {}),
 --:   against = Optional(String),
 --:   write_out = Function({ Function({ Optional(String), Boolean }, {}) }, {}),
@@ -166,10 +171,25 @@ local M = {}
 -- open_inside(thing, presentation, told): shows it in there, in a part of another window (everything.nested); told as by open. nil: not supported here
 -- asking(at): what another program asks about the thing there; nil: nothing, or nobody can ask here
 -- closing(own, is_lost, go_on): its window is gone, and go_on() is to be called once its view isn't needed for an answer any more
--- into(thing, own): shows it in that window instead -> whether it does; false: it opens in one of its own. back(own), forward(own), up(own) -> what goes there, or nil if there is nothing
---: Travel = { into = Function({ Thing, Own }, { Boolean }), back = Function({ Own }, { Optional(Function({}, {})) }), forward = Function({ Own }, { Optional(Function({}, {})) }), up = Function({ Own }, { Optional(Function({}, {})) }) }
+-- into(thing, own, is_any): shows it in that window instead -> whether it does; false: it opens in one of its own. is_any: also what isn't a folder. back(own), forward(own), up(own) -> what goes there, or nil if there is nothing
+-- The tabs of a window (everything.tabs). list(own) -> those of its window, for a strip; nil: it has no other. show(own): its window shows it. closes(own): it's about to be closed
+--   actions(own) -> what can be done with the tabs there. open(thing, own): opens it as a new tab of that window. opens_in(thing) -> where it opens from another window: "same_tab", "new_tab" or "new_window"
+--: TabAction = { id = String, run = Function({}, {}) }
+--: Tabbing = {
+--:   list = Function({ Own }, { Optional(List(presentations.Tab)) }),
+--:   show = Function({ Own }, {}),
+--:   closes = Function({ Own }, {}),
+--:   actions = Function({ Own }, { List(TabAction) }),
+--:   open = Function({ Thing, Own }, {}),
+--:   opens_in = Function({ Thing }, { String }),
+--:   takes = Function({ selections.Given }, { Optional(String) }),
+--:   joins = Function({ selections.Given }, { Boolean }),
+--:   take = Function({ selections.Given, Own, Optional(Number) }, {}),
+--: }
+--: Travel = { into = Function({ Thing, Own, Optional(Boolean) }, { Boolean }), back = Function({ Own }, { Optional(Function({}, {})) }), forward = Function({ Own }, { Optional(Function({}, {})) }), up = Function({ Own }, { Optional(Function({}, {})) }) }
 --: Program = {
 --:   travel = Optional(Travel),
+--:   tabs = Optional(Tabbing),
 --:   is_read_only = Optional(Boolean),
 --:   asking = Optional(Function({ String }, { Optional(Asking) })),
 --:   closing = Optional(Function({ Own, Boolean, Function({}, {}) }, {})),
@@ -1033,11 +1053,19 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		end
 		--: is_function(each, { Function({ Thing }, {}) }, {})
 		local travel, here = program.travel, own
+		local tabbing = not inside and program.tabs or nil
 		if not is_self then add("open", now(function()
 			local only = #what == 1 and what[1]
-			if only and travel and here and not inside and travel.into(only, here) then return end
+			local where = only and tabbing and tabbing.opens_in(only) or nil
+			if only and here and tabbing and where == "new_tab" then return tabbing.open(only, here) end
+			if only and travel and here and not inside and where ~= "new_window" and travel.into(only, here, where == "same_tab") then return end
 			each(program.open)
 		end)) end
+		if tabbing and here then
+			local tabs = tabbing
+			if here.tab_here() then add("open_in_new_tab", now(function() each(function(one) tabs.open(one, here) end) end)) end
+			for _, one in ipairs(tabs.actions(here)) do add(one.id, now(one.run)) end
+		end
 		if travel and here and not inside then
 			local back, forward, up = travel.back(here), travel.forward(here), travel.up(here)
 			if back then add("go_back", now(back)) end
@@ -1243,10 +1271,7 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		add("quit", now(program.quit))
 		local fills = opened and opened.maximize
 		if fills then add("maximize", now(fills)) end
-		add("close", now(function()
-			local now_open = opened
-			if now_open then now_open.close() end
-		end))
+		add("close", now(function() if own then own.close() end end))
 		local zoom = is_self and view and view.zoom or nil
 		if zoom then
 			add("larger", now(function() zoom(1.25) end))
@@ -1833,6 +1858,9 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 			out[#out + 1] = { id = one.id, label = one.label, lines = {}, is_kept = false, toolbar = one, run = function(id) run(id, { mine }, { via = "control", at = nil }, nil) end }
 		end
 		out[#out + 1] = { id = "handle", label = mine.name, lines = {}, is_kept = false }
+		local tabbing = not inside and program.tabs
+		local tabs = tabbing and own and tabbing.list(own)
+		if tabs then out[#out + 1] = { id = "tabs", label = "Tabs", lines = {}, is_kept = true, tabs = tabs } end
 		add_buttons(out)
 		local hides, left = seen_now().hides, {} --: is(left, List(presentations.Control))
 		for _, one in ipairs(out) do if not hides(one.id) or one.id == "said" or one.id == "typed" or one.id == "ask" or one.id == "more" and program.buttons.keeps_more then left[#left + 1] = one end end
@@ -1957,7 +1985,8 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 			local window = opened
 			if window then window.go_to() end
 		end, come_forward = function()
-			local window = opened
+			local window, tabbing = opened, program.tabs
+			if tabbing and own then tabbing.show(own) end
 			if window then window.come_forward() end
 		end, view = new.out, out = function()
 			-- What is typed is written down by itself (everything.written).
@@ -1978,7 +2007,11 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 				fields_out.w, fields_out.h = w, h
 			end
 			return { is = "object", fields = fields_out }
-		end, close = function() if opened then opened.close() end end, placing = function() noted:wrote("typed") end, ask_changed = function() noted:wrote("ask") end, begin_typing = function() run("edit", { mine }, { via = "key", at = nil }, nil) end, write_out = function(told)
+		end, close = function()
+			local tabbing = program.tabs
+			if tabbing and own then tabbing.closes(own) end
+			if opened then opened.close() end
+		end, placing = function() noted:wrote("typed") end, ask_changed = function() noted:wrote("ask") end, begin_typing = function() run("edit", { mine }, { via = "key", at = nil }, nil) end, write_out = function(told)
 			-- A draft has no file that `save` could write: what the view would give to another program is its content.
 			local given = program.is_draft(mine.at) and new.given and new.given() or nil
 			if given then
@@ -2006,6 +2039,18 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 			local replace = window and window.replace
 			if not replace then return nil end
 			return { nest_in = place.windows.nest_in, preview_beside = place.windows.preview_beside, REMEMBERED = place.windows.REMEMBERED, open_palette = place.windows.open_palette, open = replace }
+		end, tab_here = function()
+			local add = opened and opened.add
+			if not add or inside then return nil end
+			return { nest_in = place.windows.nest_in, preview_beside = place.windows.preview_beside, REMEMBERED = place.windows.REMEMBERED, open_palette = place.windows.open_palette, open = add }
+		end, show_tab = function()
+			local come = opened and opened.come
+			if come then come() end
+		end, drag_tab = function(offered)
+			if opened then opened.drag(offered, "tabs") end
+		end, is_shown_tab = function()
+			local is_front = opened and opened.is_front
+			return not is_front or is_front()
 		end, select = function(name) if new.things then new.things.came({ name }, nil) end end, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
 		own = now_own
 		local over_paths, over_x, over_y = {}, 0, 0 --: is(over_paths, List(String)); is(over_x, Number); is(over_y, Number)
@@ -2108,6 +2153,16 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 				program.take(given, target(), now_own, nil, at)
 				if new.things then new.things.over(nil) end
 			end },
+			drop_beside = not inside and program.tabs and { takes = function(given)
+				local tabs = program.tabs
+				return tabs and tabs.takes(given)
+			end, joins = function(given)
+				local tabs = program.tabs
+				return tabs ~= nil and tabs.joins(given)
+			end, take = function(given, index)
+				local tabs = program.tabs
+				if tabs then tabs.take(given, now_own, index) else given.done() end
+			end } or nil,
 			closed = function(is_lost)
 				local function go_on()
 					local closing = new.closing
