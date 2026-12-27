@@ -391,15 +391,35 @@ local function open_settings()
 	if path then program.asked({ path }) else program.say(why) end
 end
 look = require("everything.look").new({ first = shipped.look, settings = settings, usual_font = usual_font, told = tell })
--- Which fonts of the settings can't be used is told once they have stayed the same for a moment, as a name may still be typed.
-local FONTS_SETTLED_MS = 1500
-local fonts_told, fonts_checked = {}, 0
-local function check_fonts()
-	if sys.now_ms() < fonts_checked + FONTS_SETTLED_MS - 5 then return end
-	local layers, wrong, new = look.own(), {}, {}
+local function own_partials()
+	local layers = look.own()
 	local partials = { layers.all, layers.light, layers.dark }
 	for _, all in ipairs({ layers.types, layers.things }) do for _, one in pairs(all) do partials[#partials + 1] = one end end
-	for _, one in ipairs(partials) do
+	return partials
+end
+-- The background pictures of the settings, by path: "reading", "shown" or "told", which is that somebody knows why it can't be read.
+local backgrounds_known = {} --: is(backgrounds_known, Map(String, String))
+local function check_background(file)
+	--: is(file, String)
+	if backgrounds_known[file] == "reading" then return end
+	local before = backgrounds_known[file]
+	backgrounds_known[file] = "reading"
+	sys.read_picture({ path = file:sub(1, 2) == "~/" and home .. file:sub(2) or file }, { fit = { width = 16, height = 16 } }, function(image, why)
+		backgrounds_known[file] = image and "shown" or "told"
+		if image or before == "told" then return end
+		local text = "Can't read the background picture “" .. file .. "”."
+		log(text .. (why and " " .. why or ""))
+		if program then program.say(text) end
+	end)
+end
+--: is_function(check_background, { String }, {})
+-- Which fonts and background pictures of the settings can't be used is told once they have stayed the same for a moment, as a name may still be typed.
+local NAMES_SETTLED_MS = 1500
+local fonts_told, names_changed_at = {}, 0
+local function check_fonts()
+	if sys.now_ms() < names_changed_at + NAMES_SETTLED_MS - 5 then return end
+	local wrong, new = {}, {}
+	for _, one in ipairs(own_partials()) do
 		for _, choice in pairs({ font = one.font, fixed = one.code_font }) do
 			local _, faults = sys.fonts.chosen(choice, choice == one.code_font and "fixed" or nil, shipped_face)
 			for _, why in ipairs(faults) do
@@ -416,12 +436,23 @@ local function check_fonts()
 		if program then program.say(text) end
 	end
 end
-local function fonts_changed()
-	fonts_checked = sys.now_ms()
-	sys.wake(check_fonts, fonts_checked + FONTS_SETTLED_MS)
+local function check_backgrounds()
+	if sys.now_ms() < names_changed_at + NAMES_SETTLED_MS - 5 then return end
+	local named = {} --: is(named, Set(String))
+	for _, one in ipairs(own_partials()) do
+		local file = one.background.path
+		if file and file ~= "" then named[file] = true end
+	end
+	for file, known in pairs(backgrounds_known) do if not named[file] and known ~= "reading" then backgrounds_known[file] = nil end end
+	for file in pairs(named) do if backgrounds_known[file] ~= "shown" then check_background(file) end end
 end
-look.follow(fonts_changed)
-fonts_changed()
+local function names_changed()
+	names_changed_at = sys.now_ms()
+	sys.wake(check_fonts, names_changed_at + NAMES_SETTLED_MS)
+	sys.wake(check_backgrounds, names_changed_at + NAMES_SETTLED_MS)
+end
+look.follow(names_changed)
+names_changed()
 if sys.graphics then
 	local function card_changed()
 		sys.graphics.choose(look.own().graphics_card or "none", function(why)
@@ -616,7 +647,7 @@ local ways = {
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 	end }),
-	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home }), draw = function(wanted)
+	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = check_background }), draw = function(wanted)
 		return require("drawings.tools").new({ plane = wanted.plane, origin = wanted.origin, shapes = wanted.shapes, edit = wanted.edit, size = wanted.size, say = wanted.say, ask = wanted.ask, pick_color = wanted.pick_color, saved = wanted.saved, style = letters, palette = shipped.palette })
 	end }),
 	require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
