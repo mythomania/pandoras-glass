@@ -212,6 +212,7 @@ The user went through docs/questions.md. Their words, by entry:
 - On what an entry of that allowing is: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0". On a PDF reader: "damn mupdf so good but sadge"; PDFium: "i think acceptable cost for now perhaps".
 - On those conditions: "eventually the same language as everything else i think". So no part of the app gets a condition language of its own.
 - Asked which language: "conditions, filters etc i dont imagine would be distinct things but idk".
+- And: "and automation etc. anything we'd need arbitrary precision or logic i feel like would need to become code sooner or later".
 
 ## Status, December 27, 2026
 
