@@ -167,6 +167,9 @@ function M.new(o)
 		local box, is_rtl = node.getBoundingClientRect(), document.dir == "rtl"
 		local room = { w = box.width - node.offsetWidth + node.clientWidth, h = box.height - node.offsetHeight + node.clientHeight } --: is(room, planes.Room)
 		local _, top, start = plane:put(el.w, el.h, room, is_rtl, where.x or 0, where.offset)
+		-- With a part of it fitted, the rest has bars, whose room the units of the style (cqw, cqh) don't leave out.
+		local scale = plane.shown
+		if plane.inner and plane.fits and scale then node.style.setProperty("--wide", tostring(el.w * scale) .. "px") end
 		local left, down = max(0, -start) * (is_rtl and -1 or 1), max(0, -top)
 		if abs(node.scrollLeft - left) >= 1 or abs(node.scrollTop - down) >= 1 then node.scrollTo({ left = left, top = down, behavior = "instant" }) end
 		stand(at)
