@@ -11,6 +11,7 @@
 --   near:box() -> where it is, in device pixels from the window's top left corner; nil: the compositor hasn't said yet
 --   near:lead(by): this much after its end belongs to it when it's fitted to the screen, but is empty and lets the pointer through (logical pixels): for what follows it
 --   near:put(place): moves it. near:show(): draws if something changed. near:is_drawn(). near:next_ms(). near:close()
+--   near:hold(is_held): while held it keeps the width it has, whatever its content would take: wider content is cut off at its end, and narrower content leaves the rest empty
 --   near.gone: whether the compositor has closed it
 local behinds = require("backdrop.behind")
 local effects = require("backdrop.effects")
@@ -55,19 +56,29 @@ function M.open(o)
 	--: is(o, Options)
 	local win = o.win
 	local wants = { w = 1, h = 1 }
-	-- Gives the content its preferred size regardless of the available space, and saves that size for the popup.
+	-- w: the width it's held at (logical pixels).
+	local held = { w = nil } --: is(held, { w = Optional(Number) })
+	-- Gives the content its preferred size regardless of the available space.
 	local arrange = { widths = function(children)
 		local child = children.at(1)
 		return child:widths()
 	end, place = function(children, room)
 		local child = children.at(1)
 		local _, wide = child:widths()
+		local _, h = child:measure(wide, nil)
+		child:put(0, 0)
+		return room.w, room.h or h
+	end } --: is(arrange, elements.Arrange)
+	-- Saves the content's preferred size for the popup. What a held one has beyond its width would lie in the room after it, which belongs to what follows.
+	local cut = { widths = function(children) return children.at(1):widths() end, place = function(children, room)
+		local child = children.at(1)
+		local _, wide = child:widths()
 		local w, h = child:measure(wide, nil)
 		child:put(0, 0)
 		wants.w, wants.h = max(w, wide), h
-		return room.w, room.h or h
-	end } --: is(arrange, elements.Arrange)
-	local inner = elements.part("near", o.root)
+		return held.w or room.w, room.h or h
+	end } --: is(cut, elements.Arrange)
+	local inner = { kind = "group", arrange = cut, clip = { border = 0, round = 0 }, children = { elements.part("near", o.root) } } --: is(inner, elements.Element)
 	local ui = tree.new({ opens = false, person = o.person, kept = o.kept, w = ROOM, h = ROOM, scale = win.scale,
 		root = function() return { kind = "group", arrange = arrange, children = { inner } } end })
 	ui:update()
@@ -79,7 +90,7 @@ function M.open(o)
 	end
 	local input = inputs.new(ui, o.now_ms, { set = o.copy_text, get = function(which, fn) win:get_clipboard(which, fn) end })
 	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
-	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, after = 0, gone = false, is_inside = false }, Near)
+	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, after = 0, gone = false, is_inside = false, held = held }, Near)
 end
 --: is_function(M.open, { Options }, { Optional(Near), Optional(String) })
 
@@ -160,7 +171,12 @@ end
 function Near:put(place)
 	--: is(place, Place)
 	self.place = place
-	self.popup:move(whole_place(place, self.wants.w * self.win.scale, self.wants.h * self.win.scale, self.after * self.win.scale))
+	self.popup:move(whole_place(place, self.w * self.win.scale, self.h * self.win.scale, self.after * self.win.scale))
+end
+
+function Near:hold(is_held)
+	--: is(is_held, Boolean)
+	self.held.w = is_held and self.w or nil
 end
 
 function Near:lead(by)
@@ -174,8 +190,9 @@ function Near:show()
 	local popup, ui = self.popup, self.ui
 	if self.gone or not popup:ready() then return end
 	ui:update()
-	if self.wants.w ~= self.w or self.wants.h ~= self.h then
-		self.w, self.h = self.wants.w, self.wants.h
+	local w = self.held.w or self.wants.w
+	if w ~= self.w or self.wants.h ~= self.h then
+		self.w, self.h = w, self.wants.h
 		self:put(self.place)
 	end
 	local parts = {} --: is(parts, List(popups.Part))

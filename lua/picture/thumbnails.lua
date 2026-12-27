@@ -1,5 +1,5 @@
--- picture.looks by freedesktop.org's Thumbnail Managing Standard, 0.9.0 (specifications.freedesktop.org/thumbnail/latest), which GNOME's and KDE's file managers follow. So
--- each has what the others made. Where file managers have something else, it takes a folder of our own.
+-- picture.looks by freedesktop.org's Thumbnail Managing Standard, 0.9.0 (specifications.freedesktop.org/thumbnail/latest), which GNOME's and KDE's file managers follow: the
+-- format and the names are theirs. The app gives it a folder of its own as `root`, so nothing is shared with them; with $XDG_CACHE_HOME/thumbnails each would have what the others made.
 --
 --   thumbnails.new({ files, memory, tools, unix_time, place_of, staying, root, own, name, most_bytes, log }) -> a Looks
 --     root: $XDG_CACHE_HOME/thumbnails; with any other folder it's only ours. own: a folder that only this program has, for the list of what it made. name: what this program is called there.
