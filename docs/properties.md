@@ -321,6 +321,8 @@ Tried in a private box (Hyprland, a made-up home, with keys, seen in screenshots
   second for two changes; on this one it didn't grow (helper processes ended meanwhile, so the sums are rough).
 - A bookmark imported from a made-up Firefox profile, Enter on it: the window says "Can't open the link: " and the reason (the box has no portal).
 - The filter's popup in a folder that is in no repository: no "Repository status".
+- With things kept by their address merged in: a saved `bookmark:` search that is shown gets its three rows at an import and loses them at Undo; the rename and the
+  saved `tag:blue` trials above, pressed again, show the same.
 
 Against the modules, not with keys (`logic.lua`, `logic2.lua` of the trial): 37 comparisons, among them `length:>90s` against 90, 90.4 and 90.6 seconds; an import, taking
 it back and doing it again each tell the keys; a move carries a folder's and its files' properties and not those of `Subway` beside `Sub`; a key under another address
