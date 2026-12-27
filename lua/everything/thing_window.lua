@@ -1966,6 +1966,11 @@ function M.open(program, first, saved, told, as, spot, inside)
 				if new.things then looked() end
 			end,
 			move_refused = function() say("This desktop can't move a window by its handle. Hold Super and drag the window.") end, used = program.save,
+			hover = function(paths)
+				local own_things = new.things
+				local ask = own_things and own_things.hover
+				return ask and ask(paths) or nil
+			end,
 			picks = function(paths)
 				local asked = program.asked
 				if not asked then return false end

@@ -21,7 +21,7 @@
 --     ask: provides a parameter of an action directly on the thing, such as an area of a picture
 --     again(data): restores a change from Change.kept, after a restart
 --     tools: editing tools, the first one is the default; nil: it's read-only, or always editable, like a text
---     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names, told): the user has just added these, so they get selected once they exist; told() then, unless the user has selected something else since. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to)
+--     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names, told): the user has just added these, so they get selected once they exist; told() then, unless the user has selected something else since. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to). hover(paths): what is shown beside the pointer while it rests there; nil: nothing
 --     history: only for views with their own undo, such as texts
 --     behind(): the background for transparent parts, as in everything.look; nil: the thing isn't transparent
 --     mode(): how it fills its window (ui.filling), if that can be changed now; nil: it can't
@@ -111,6 +111,8 @@ M.STOPPED = "It was stopped."
 --: SmallOf = { at = String, name = String, reach = reaching.Reach, types = described.Types, part = thing.Thing }
 -- What is dragged over a view, before it's there.
 --: Held = { name = String, small = Small }
+-- The item under the pointer, whose preview is known already and says more than the view shows of it.
+--: Hovered = { key = String, small = Small }
 -- One file for other programs. write tells its content.
 --: Given = { name = String, type = String, write = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- What a View gets from its window:
@@ -262,7 +264,7 @@ M.STOPPED = "It was stopped."
 --: Many = { folder_at = String, status = Function({ Number }, { String }), is_folder = Function({ Number }, { Boolean }), count = Number, at = Function({ Number }, { String }), name = Function({ Number }, { String }), thing = Function({ Number }, { Optional(thing.Thing) }) }
 --: Manys = { of = Function({ List(thing.Thing) }, { Optional(Many) }), whole = Function({ List(thing.Thing), Function({ List(thing.Thing) }, {}) }, { Function({}, {}) }) }
 -- has(thing): it's one of the chosen ones.
---: Things = { has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String), Optional(Function({}, {})) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}) }
+--: Things = { has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String), Optional(Function({}, {})) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}), hover = Optional(Function({ List(String) }, { Optional(Hovered) })) }
 -- A preview beside the thing, of what is chosen in it. wide(): in logical pixels; nil: it's hidden. set_wide(wide): the user has changed it.
 --: SidePreview = { wide = Function({}, { Optional(Number) }), set_wide = Function({ Number }, {}) }
 --: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, { Boolean }), text = String }

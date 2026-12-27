@@ -127,7 +127,7 @@ local function arranged(look)
 			if chosen and #chosen > 0 then filter[group] = table.concat(chosen, " ") end
 		end
 		out[id] = { sort = { by = list.sort_by.value, direction = list.direction.value, names = list.name_order.value, folders = position and position.value or "mixed" }, filter = filter,
-			layout = { as = list.view.value, tiles = table.concat(list.tile_details.value, " "), list = table.concat(list.columns.value, " "), preview = tostring(list.side_preview.value), preview_wide = tostring(list.side_preview_width_pixels.value) } }
+			layout = { as = list.view.value, tiles = table.concat(list.tile_details.value, " "), list = table.concat(list.columns.value, " "), hover = tostring(list.hover_previews.value), preview = tostring(list.side_preview.value), preview_wide = tostring(list.side_preview_width_pixels.value) } }
 	end
 	return out
 end
