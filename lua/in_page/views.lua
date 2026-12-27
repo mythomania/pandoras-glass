@@ -110,7 +110,7 @@ function M.new(o, told)
 		ways[#ways + 1] = picture({ draw = o.can_change and function(wanted_by)
 			--: is(wanted_by, picture.Drawn)
 			return drawing_tools.new({ plane = wanted_by.plane, origin = wanted_by.origin, shapes = wanted_by.shapes, edit = wanted_by.edit, style = parts.letters, size = wanted_by.size, say = wanted_by.say, palette = palette, ask = wanted_by.ask, pick_color = wanted_by.pick_color, saved = wanted_by.saved })
-		end or nil, opener = parts.opening_pictures({ tiles = found.value, file_of = file_of, edits = o.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
+		end or nil, opener = parts.opening_pictures({ side = side, tiles = found.value, file_of = file_of, edits = o.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
 			reach.find(at, function(there)
 				if there.is == "done" then told(folder_kind.read(there.value.value), "") else told(nil, results.why(there)) end
 			end)

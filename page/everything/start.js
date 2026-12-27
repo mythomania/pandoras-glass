@@ -17,7 +17,7 @@ const picture_of = (/** @type {string} */ svg, /** @type {number} */ w, /** @typ
 const bridge = {
 	FILES, given_of, key_of, picture_of, put_backdrop, sheets,
 	show: (/** @type {any} */ { view, pictures, ...o }) => show({ ...o,
-		pictures: (name) => pictures(name) ?? view?.large?.(name)?.picture ?? view?.pictures?.(name),
+		pictures: (name) => pictures(name) ?? view?.pictures?.(name) ?? view?.large?.(name)?.picture,
 		stepped: view && ((/** @type {string} */ name) => view.large?.(name)?.stepped),
 		drawn: view && ((/** @type {string} */ name) => view.documents?.(name)) }),
 	difference: (/** @type {import("../ui/field.js").Field} */ field) => field.difference(),

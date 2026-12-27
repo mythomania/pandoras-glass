@@ -4,6 +4,7 @@
 --   page.html(page, options) -> the document, with the elements from ui.markup. It's readable without scripts.
 --   page.css(page, pictures) -> the style sheet of its look (ui.styles). page.BASE: the part that is the same for all pages, which has to be
 --     loaded first.
+local filling_css = require("ui.filling_css")
 local markup = require("ui.markup")
 local styles = require("ui.styles")
 local things = require("ui.things")
@@ -18,7 +19,7 @@ M.BASE, M.css = styles.BASE, styles.css
 -- rows: how many rows of a table to write; the page states the total. rtl: right-to-left. styles: the
 -- addresses of the style sheets, in order. others: those of additional looks that a script can switch to. scripts: addresses of modules.
 -- first: JSON for the scripts, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
---: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), first = Optional(String), scripts = Optional(List(String)), pictures = Optional(styles.Pictures), documents = Optional(Function({ String }, { String })) }
+--: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), first = Optional(String), scripts = Optional(List(String)), pictures = Optional(filling_css.Pictures), documents = Optional(Function({ String }, { String })) }
 
 local function escape(text) return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
 --: is_function(escape, { String }, { String })

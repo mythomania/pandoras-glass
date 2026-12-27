@@ -6,12 +6,16 @@
 --   look_settings.of(section, name) -> the Setting, or nil. section: "" for those that aren't in one
 --   look_settings.now(section, name) -> what that was called in look.json is called now, or nil
 local arranging = require("everything.arranging")
+local filling = require("ui.filling")
 
 local M = {}
 
 -- section, name: in settings.toml. was: the same in look.json. into, key: the field of a Partial, and the name in it; "" for a field that is the value itself.
--- kind: "color": #1d2127. "number", "whole": from least to most. "switch": true or false; "bit": the same, 1 or 0 in the Partial. "choice": one of choices. "text". "words": a list, whose items are separated by spaces in the Partial.
+-- kind: "color": #1d2127. "number", "whole": from least to most. "switch": true or false; "bit": the same, 1 or 0 in the Partial. "choice": one of choices. "text". "words": a list, whose items are separated by spaces in the Partial. "edges": a list of four whole numbers: top, right, bottom, left.
 --: Setting = { section = String, name = String, was_section = String, was = String, into = String, key = String, kind = String, least = Number, most = Number, choices = List(String), about = String }
+
+-- The largest width of an edge of a nine-patch (pixels).
+M.MOST_EDGE = 65535
 
 M.SECTIONS = {
 	{ name = "font", was = "font", about = "Font of text." },
@@ -24,6 +28,8 @@ M.SECTIONS = {
 	{ name = "typing_help", was = "help", about = "Help while editing text." },
 	{ name = "text_editor", was = "editor", about = "Text and code." },
 	{ name = "window_controls", was = "controls", about = "What is shown beside windows. What is hidden can still be done with the marking menu, by key and in the search window." },
+	{ name = "picture", was = "picture", about = "Pictures in their own windows." },
+	{ name = "background_picture", was = "background", about = "The picture behind transparent pictures, if transparent_picture_background is \"picture\"." },
 	{ name = "crop_tool", was = "crop", about = "Cropping pictures." },
 	{ name = "model", was = "model", about = "3D models." },
 	{ name = "colors", was = "colors", about = "Colors such as #1d2127." },
@@ -65,7 +71,7 @@ number("", "sizes", "corner_radius_scale", "round", 0, 4, "Roundness of corners,
 number("", "sizes", "text_outline_scale", "outline", 0, 4, "Width of the outline around text, relative to normal. 0: none.")
 add("", "blur", "backdrop_blur", "", "switch", "Blur what is behind windows and menus. For more control, use backdrop_effects.")
 add("", "through", "click_through_empty_space", "", "switch", "Clicks on empty space go to what is behind the window.")
-choice("", "behind", "transparent_picture_background", "", { "nothing", "color", "checkerboard" }, "What is behind transparent pictures.")
+choice("", "behind", "transparent_picture_background", "", { "nothing", "color", "checkerboard", "picture" }, "What is behind transparent pictures. picture: another one, which background_picture names.")
 
 number("opacity", "opacity", "window", "window", 0, 1, "Opacity of windows.")
 number("opacity", "opacity", "search_window", "finder", 0, 1, "Opacity of the search window.")
@@ -118,6 +124,16 @@ add("window_controls", "controls", "folder_filter", "filter", "switch", "The fil
 add("window_controls", "controls", "table_filter", "filter_rows", "switch", "The filter of tables.")
 add("window_controls", "controls", "sort_order", "sort", "switch", "The order of folders and tables.")
 add("window_controls", "controls", "folder_layout", "layout", "switch", "Tiles or list.")
+
+local MODES = "fit: all of it is visible. cover: no empty space, so the edges can be cut off. stretch: to the shape of the window. center: at its original size. tile: repeated. mirrored_tile: repeated, every second one mirrored. "
+	.. "nine_patch: the corners keep their size, the rest is stretched. tiled_nine_patch: the rest is repeated."
+local EDGES = "Width of the edges of a nine-patch, in pixels of the picture: top, right, bottom, left. Not set: as the marks in a .9.png file say, otherwise a third of its shorter side."
+choice("picture", "picture", "scaling_mode", "mode", filling.MODES, MODES .. " Not set: fit.")
+add("picture", "edges", "nine_patch_edges_pixels", "picture", "edges", EDGES)
+add("background_picture", "background", "path", "path", "text", "Path of the picture, absolute or beginning with ~/.")
+choice("background_picture", "background", "scaling_mode", "mode", filling.MODES, MODES .. " Not set: cover.")
+number("background_picture", "sizes", "scale", "background_picture", 1 / 64, 32, "Size of the picture, relative to its original size, in the modes center, tile, mirrored_tile, nine_patch and tiled_nine_patch.")
+add("background_picture", "edges", "nine_patch_edges_pixels", "background", "edges", EDGES)
 
 number("crop_tool", "crop", "shade_opacity", "outside", 0, 1, "How much what is cropped off is covered with the color crop_shade. 0: not at all.")
 number("crop_tool", "crop", "outline_scale", "outline", 0, 4, "Width of the line around what is kept, relative to normal. 0: none.")

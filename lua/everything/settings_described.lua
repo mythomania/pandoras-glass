@@ -41,6 +41,7 @@ local function type_of(one)
 	if kind == "color" then return { is = "text", format = "color", pattern = descriptions.SIX_DIGITS } end
 	if kind == "switch" or kind == "bit" then return BOOLEAN end
 	if kind == "number" or kind == "whole" then return { is = "number", is_whole = kind == "whole", least = one.least, most = one.most } end
+	if kind == "edges" then return { is = "list", of = { is = "number", is_whole = true, least = 0, most = look_settings.MOST_EDGE }, least = 4, most = 4 } end
 	local text = #one.choices > 0 and { is = "text", choices = one.choices } or TEXT --: is(text, Type)
 	if kind == "words" then return { is = "list", of = text } end
 	return text
