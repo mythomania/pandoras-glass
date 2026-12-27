@@ -1,7 +1,7 @@
 -- Shows a 3D model as frames rendered from a camera (model.camera). Dragging turns it, and the view can be moved and zoomed.
 --
 --   ways.new({ now_ms, opener }) -> a Way
---   Opener: everything.opening_models for windows, page/everything/opening_models.js for web pages
+--   Opener: everything.opening_models for windows, in_page.opening_models for web pages
 --     open(around, told): told(opened); told(nil, why) if the model can't be read, told(nil) if there's no way to it
 --     small(side, told, of): as Way's
 --   Opened: cameras: those of the file that one can stand at, with the matrix and the field of view. lacks: what isn't shown of it
