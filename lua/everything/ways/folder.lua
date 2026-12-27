@@ -210,12 +210,13 @@ return function(o)
 			return (over or "") ~= "" and AWAY or HELD
 		end
 		--: is_function(states_of, { String }, { List(String) })
-		local function row(key)
-			--: is(key, String)
+		local function row(key, is_unseen)
+			--: is(key, String); is(is_unseen, Boolean)
 			noted:read("entry " .. key)
 			local one, seen, at = thing_at(key), nil, all_now.index[key]
 			--: is(seen, Optional(things.Cell))
-			local small = small_of(key)
+			local small = nil --: is(small, Optional(way.Small))
+			if not is_unseen then small = small_of(key) end
 			if small and small.picture then
 				local whose = small.way
 				local rounded = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(scale) or nil --: is(rounded, Optional(looks.Rule))
@@ -236,12 +237,13 @@ return function(o)
 			if #parts > 0 or texts[1] then cells[3] = { look = rule("note"), text = table.concat(texts, " · ") } end
 			return cells
 		end
-		--: is_function(row, { String }, { List(things.Cell) })
-		local function list_row(key)
-			--: is(key, String)
+		--: is_function(row, { String, Boolean }, { List(things.Cell) })
+		local function list_row(key, is_unseen)
+			--: is(key, String); is(is_unseen, Boolean)
 			noted:read("entry " .. key)
 			local one, at, icon = thing_at(key), all_now.index[key], { kind = "group", key = "box", look = rule("icon_other"), children = {} } --: is(icon, things.Thing)
-			local small = small_of(key)
+			local small = nil --: is(small, Optional(way.Small))
+			if not is_unseen then small = small_of(key) end
 			if small and small.picture then icon = { kind = "group", key = "middle", look = rule("icon_middle"), children = { { kind = "picture", key = "picture", look = rule("icon_seen"), picture = key, label = "" } } }
 			elseif one and thing.part(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", look = rule("icon_place"), children = {} } end
 			local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)
@@ -251,7 +253,7 @@ return function(o)
 			if parts[1] and is_missing(key) then cells[3] = { look = rule("part_1"), text = "Missing" } end
 			return cells
 		end
-		--: is_function(list_row, { String }, { List(things.Cell) })
+		--: is_function(list_row, { String, Boolean }, { List(things.Cell) })
 
 		-- Items that the user has just added, until they appear in the listing, and the selection at that time, which may change before then.
 		local brought, chosen_then, waits = nil, "", 0 --: is(brought, Optional(List(String))); is(waits, Number)
@@ -664,7 +666,7 @@ return function(o)
 			local columns = { { name = "Preview" }, { name = "Name" } } --: is(columns, List(things.Column))
 			if wides then for _, one in ipairs(parts) do columns[#columns + 1] = { name = one.label } end elseif #parts > 0 then columns[3] = { name = "Properties" } end
 			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.thing.name, columns = columns, shows = wides and "list" or "tiles",
-				source = source, row = wides and list_row or row, row_states = states_of, list = made } --: is(main, things.Thing)
+				source = source, row = wides and list_row or row, row_states = states_of, list = made, can_drag = true } --: is(main, things.Thing)
 			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or total > 0 and "No items match the filter" or around.empty_text or "Empty folder", live = "status" } end
 			return { title = around.thing.name, look = sheet(), top = wides and #order > 0 and { head() } or {}, main = main }
 		end, find_in_files = find_text, size = function() return WIDE, HIGH end, close = function(done)

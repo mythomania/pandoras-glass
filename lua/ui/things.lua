@@ -43,9 +43,9 @@ local M = {}
 --: Cell = { look = looks.Rule, states = Optional(List(String)), text = Optional(String), thing = Optional(Thing) }
 --: Column = { name = String }
 -- Any number of rows, by key. As the page's `main` it uses the available height of a window; elsewhere it's as high as its rows, up to the rule's most_h, or 20.
--- row(key): the cells. shows: identifies the current content if that can change; each has its own scroll position.
+-- row(key, is_unseen): the cells. is_unseen: nobody can see it yet, so what costs something to get can be left out; it's asked for again later. can_drag: in a page, all of a row can be dragged, not only a link or picture in it. shows: identifies the current content if that can change; each has its own scroll position.
 -- list: selection and keyboard handling; without it nothing can be selected. keys: shortcuts beyond those of every list. menu(): actions for the selection.
---: Table = { kind = "table", key = String, look = Optional(looks.Rule), states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = controls.Source, shows = Optional(String), row = Function({ String }, { List(Cell) }), row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })) }
+--: Table = { kind = "table", key = String, look = Optional(looks.Rule), states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = controls.Source, shows = Optional(String), row = Function({ String, Boolean }, { List(Cell) }), can_drag = Optional(Boolean), row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })) }
 -- A zoomable surface that scrolls both ways. w, h: its size in whole units, one of which is a logical pixel at 100 %. picture: stretched to fill it. plane: the zoom state, from ui.kept.
 -- Its look can't have padding.
 -- fills: pictures behind it that fill what is seen of it, however it's scrolled; another list whenever anything of them has changed, also what a name stands for.

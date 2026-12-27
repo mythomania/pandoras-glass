@@ -5,6 +5,9 @@
 --     most_of(request) -> how many bytes its body may have. If that is more than usual, there is a second result: how many of them are still to come
 --     request: { method, path (without what is after "?"), query (that), headers (names in small letters), body, rest }
 --   http.answer(status, headers, body, without_body) -> text; headers: a list of { name, value }
+--   http.head(status, headers, size) -> the text before a body that comes in parts. size: how many bytes that has; nil: nobody knows yet, so each part is written with http.chunk, and http.LAST_CHUNK ends it
+--   http.range(request, size, tag) -> the first byte that is wanted, and the one after the last, counted from 0; nil: all of it; nil and true: nothing of it is there (416).
+--     tag: that of what is there now, without which only a part of something else may be asked for (If-Range)
 --   http.takes(request, encoding) -> whether the answer may be packed that way
 --   http.cookies(request, name) -> all values of that name, as a stranger can add some
 local M = {}
@@ -16,8 +19,8 @@ M.MOST = MOST
 --: Header = { String, String }
 --: Request = { method = String, path = String, query = String, headers = Map(String, String), body = String, rest = String }
 
-local WORDS = { [101] = "Switching Protocols", [200] = "OK", [202] = "Accepted", [204] = "No Content", [304] = "Not Modified", [400] = "Bad Request", [403] = "Forbidden", [404] = "Not Found",
-	[405] = "Method Not Allowed", [409] = "Conflict", [421] = "Misdirected Request", [422] = "Unprocessable Content", [502] = "Bad Gateway", [503] = "Service Unavailable" }
+local WORDS = { [101] = "Switching Protocols", [200] = "OK", [202] = "Accepted", [204] = "No Content", [206] = "Partial Content", [304] = "Not Modified", [400] = "Bad Request", [403] = "Forbidden", [404] = "Not Found",
+	[405] = "Method Not Allowed", [409] = "Conflict", [416] = "Range Not Satisfiable", [421] = "Misdirected Request", [422] = "Unprocessable Content", [502] = "Bad Gateway", [503] = "Service Unavailable" }
 --: is(WORDS, Map(Number, String))
 
 function M.read(text, most_of)
@@ -59,22 +62,65 @@ function M.read(text, most_of)
 end
 --: is_function(M.read, { String, Optional(Function({ Request }, { Number })) }, { Optional(Request), Optional(Number) })
 
-function M.answer(status, headers, body, without_body)
+local function head(status, headers, last)
 	--: is(status, Number)
 	--: is(headers, List(Header))
-	--: is(body, String)
-	--: is(without_body, Optional(Boolean))
+	--: is(last, String)
 	local out = { ("HTTP/1.1 %d %s\r\n"):format(status, WORDS[status] or "") }
 	--: is(out, List(String))
 	for _, header in ipairs(headers) do
 		if header[2]:find("[%z\1-\31\127]") then error("not a header's value", 0) end
 		out[#out + 1] = header[1] .. ": " .. header[2] .. "\r\n"
 	end
-	-- "No Content" doesn't say how long it is, and a 304 only of what the browser has already (RFC 9110, section 8.6).
-	if status == 204 or status == 304 then out[#out + 1] = "Connection: close\r\n"
-	elseif status ~= 101 then out[#out + 1] = ("Content-Length: %d\r\nConnection: close\r\n"):format(#body) end
-	return table.concat(out) .. "\r\n" .. (without_body and "" or body)
+	out[#out + 1] = last .. "\r\n"
+	return table.concat(out)
 end
+--: is_function(head, { Number, List(Header), String }, { String })
+
+function M.answer(status, headers, body, without_body)
+	--: is(status, Number)
+	--: is(headers, List(Header))
+	--: is(body, String)
+	--: is(without_body, Optional(Boolean))
+	local last = ("Content-Length: %d\r\nConnection: close\r\n"):format(#body)
+	-- "No Content" doesn't say how long it is, and a 304 only of what the browser has already (RFC 9110, section 8.6).
+	if status == 204 or status == 304 then last = "Connection: close\r\n" elseif status == 101 then last = "" end
+	return head(status, headers, last) .. (without_body and "" or body)
+end
+
+function M.head(status, headers, size)
+	--: is(status, Number); is(headers, List(Header)); is(size, Optional(Number))
+	return head(status, headers, (size and ("Content-Length: %.0f"):format(size) or "Transfer-Encoding: chunked") .. "\r\nConnection: close\r\n")
+end
+--: is_function(M.head, { Number, List(Header), Optional(Number) }, { String })
+
+M.LAST_CHUNK = "0\r\n\r\n"
+-- One without anything in it would end the body.
+function M.chunk(bytes)
+	--: is(bytes, String)
+	return bytes == "" and "" or ("%x\r\n"):format(#bytes) .. bytes .. "\r\n"
+end
+--: is_function(M.chunk, { String }, { String })
+
+function M.range(request, size, tag)
+	--: is(request, Request); is(size, Number); is(tag, Optional(String))
+	local said, only_if = request.headers.range, request.headers["if-range"]
+	if not said or only_if and only_if ~= tag then return nil end
+	-- Several at once may be answered with all of it (RFC 9110, section 14.2).
+	local from, to = said:match("^bytes=(%d*)%-(%d*)$")
+	if not from or not to or #from > 15 or #to > 15 then return nil end
+	local first, last = tonumber(from), tonumber(to)
+	if not first then
+		if not last then return nil end
+		-- So many at the end.
+		if last == 0 or size == 0 then return nil, true end
+		return math.max(0, size - last), size
+	end
+	if last and last < first then return nil end
+	if first >= size then return nil, true end
+	return first, last and math.min(size, last + 1) or size
+end
+--: is_function(M.range, { Request, Number, Optional(String) }, { Optional(Number), Optional(OneOf(Number, Boolean)) })
 
 function M.takes(request, encoding)
 	--: is(request, Request)
