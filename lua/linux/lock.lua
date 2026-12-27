@@ -7,10 +7,11 @@
 --     isn't locked. c: the C library (c.libc); architecture: "x86_64" or
 --     "aarch64"
 --   limits: { memory, file }: how many bytes of addresses the process can have,
---     and how long a file can become that it writes to
+--     and how long a file can become that it writes to; compiles: whether it can
+--     make memory that can be executed
 --
--- Afterwards LuaJIT can't compile, and no callback can be made: both need memory
--- that can be executed.
+-- Afterwards, unless it `compiles`, LuaJIT can't compile, and no callback can be
+-- made: both need memory that can be executed.
 local bit = require("bit")
 local libc = require("c.libc")
 local processes = require("locked.process")
@@ -103,10 +104,10 @@ local function lock(c, architecture, limits)
 		-- FFmpeg reads from a copy of the film's descriptor (fd_dup in libavformat/file.c).
 		add(IF_EQUAL, c.F_DUPFD_CLOEXEC, "allow")
 		add(IF_EQUAL, c.F_SETFD, "allow", "refuse")
-		-- Memory that can be executed is never made: `prot` is the third argument of both.
+		-- Memory that can be executed is only made for LuaJIT's compiler: `prot` is the third argument of both.
 		place("memory")
 		add(LOAD, argument_at(2))
-		add(IF_ANY_BIT, c.PROT_EXEC, "refuse", "allow")
+		add(IF_ANY_BIT, c.PROT_EXEC, limits.compiles and "allow" or "refuse", "allow")
 		place("allow")
 		add(ANSWER, c.SECCOMP_RET_ALLOW)
 		place("refuse")

@@ -6,7 +6,7 @@
 --     open(around, told): told(view), or told(nil) if it can't show this thing, such as a file that isn't a picture. Then the next Way is tried
 --     small(begins, read, side, told, of): a preview for lists, at most `side` device pixels large. told(small), or told(nil). begins: the first BEGINS bytes. of: the file, for Ways that read it in another way. nil: there are no previews
 --     asked: for a Way that shows something about a thing instead of the thing itself, such as its metadata. It only opens when the user asks for it, with the action that has its id, in a separate window
---       fits(name, shown_by): whether this is offered for a thing with this name that the Way `shown_by` shows, or nil. title(name): the window's title
+--       fits(name, shown_by, at): whether this is offered for a thing with this name and address that the Way `shown_by` shows, or nil. title(name): the window's title
 --   View:
 --     page(): the content
 --     find_in_files(text): only of a folder: starts to search in its files, for this if it isn't nil
@@ -111,6 +111,7 @@ M.STOPPED = "It was stopped."
 --   frame: the window, for planes that resize it when zooming; nil: the view doesn't control the size
 --   starts_still: it's shown in a part of another window, where nothing plays before the user has it play
 --   has_side_preview: a View with `side_preview` has it shown there
+--   window_size() -> w, h: how large the window is now (logical pixels), 0 before it's open
 --   make_room(w, h) -> give_back(): enlarges the window to at least this size (logical pixels), as far as the screen allows, also if the user has resized it. give_back() restores its size,
 --     unless it was resized in the meantime
 --   begins: the first BEGINS bytes of the file, to check whether the Way supports it. read: the whole content, read once for all Ways that are asked. read_again: the current content
@@ -120,6 +121,7 @@ M.STOPPED = "It was stopped."
 --   label(id), key(id): an action's label, and its shortcut as shown to the user, or nil. at(): the current address of the thing
 --   is_draft: the thing has no place yet: it's kept with the program's state until somebody saves it somewhere (docs/capture.md)
 --   is_derived: the content was made from the thing by a Way that passes it to this one. So it can't be edited, and the thing's address and name say nothing about it
+--   format: of derived content, the id of its format (everything.document_formats) where its name doesn't say it
 --   follow(folder_at, name, hear): like everything.following, until the window closes
 --   add(name, content, said): creates a file next to this one. content: as in everything.doing. said: a message for the user about it, or nil. put_in_trash(content, told): as if the file had been deleted with this content; told(nil), or told(why)
 --   small: a preview, nil until it's ready; whoever asks while drawing is notified. small_again: discards these previews
@@ -173,6 +175,7 @@ M.STOPPED = "It was stopped."
 --:   drag_of = Function({ String, Optional(List(String)) }, { Optional(String) }),
 --:   refuse = Function({ String }, {}),
 --:   is_derived = Optional(Boolean),
+--:   format = Optional(String),
 --:   timers = timers.Timers,
 --:   files = Optional(Files),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
@@ -188,6 +191,7 @@ M.STOPPED = "It was stopped."
 --:   frame = Optional(planes.Frame),
 --:   has_side_preview = Optional(Boolean),
 --:   starts_still = Optional(Boolean),
+--:   window_size = Optional(Function({}, { Number, Number })),
 --:   make_room = Optional(Function({ Number, Number }, { Function({}, {}) })),
 --:   applied = Optional(Applied),
 --:   thing = thing.Thing,
@@ -294,7 +298,7 @@ M.STOPPED = "It was stopped."
 --:   side_preview = Optional(SidePreview),
 --: }
 -- control: the id of the control beside the window that does the same (everything.shipped, `beside`); nil: none.
---: AskedFor = { control = Optional(String), action = String, fits = Function({ String, Optional(String) }, { Boolean }), title = Function({ String }, { String }) }
+--: AskedFor = { control = Optional(String), action = String, fits = Function({ String, Optional(String), String }, { Boolean }), title = Function({ String }, { String }) }
 --: Way = { asked = Optional(AskedFor), id = String, shows = String, open = Function({ Around, Function({ Optional(View) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(Small) }, {}), SmallOf }, {})) }
 
 -- How many bytes are read to detect the type of a file.

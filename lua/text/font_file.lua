@@ -100,21 +100,59 @@ end
 local function u16(v) return string.char(math.floor(v / 256) % 256, v % 256) end
 local function u32(v) return u16(math.floor(v / 65536)) .. u16(v % 65536) end
 
--- A font file of some tables.
-function M.join(tables)
-	--: is(tables, Map(String, String))
+-- The tables of a font, whose directory starts at `start` in the file. at_of: where the content of each table is that is in the file already; contents and at: what follows the directories, and where the next one comes.
+local function directory_of(tables, at_of, contents, at)
+	--: is(tables, Map(String, String)); is(at_of, Map(String, Number)); is(contents, List(String)); is(at, Number)
 	local tags = {}
 	for tag in pairs(tables) do tags[#tags + 1] = tag end
 	table.sort(tags)
-	local directory, contents, at = {}, {}, 12 + 16 * #tags
+	local directory = {} --: is(directory, List(String))
 	for i, tag in ipairs(tags) do
 		local bytes = tables[tag] or ""
+		local own = at_of[bytes]
+		if not own then
+			own = at
+			at_of[bytes] = at
+			contents[#contents + 1] = bytes .. ("\0"):rep(-#bytes % 4)
+			at = at + #bytes + -#bytes % 4
+		end
 		-- HarfBuzz doesn't look at the checksum.
-		directory[i] = tag .. u32(0) .. u32(at) .. u32(#bytes)
-		contents[i] = bytes .. ("\0"):rep(-#bytes % 4)
-		at = at + #bytes + -#bytes % 4
+		directory[i] = tag .. u32(0) .. u32(own) .. u32(#bytes)
 	end
-	return "\0\1\0\0" .. u16(#tags) .. ("\0"):rep(6) .. table.concat(directory) .. table.concat(contents)
+	return "\0\1\0\0" .. u16(#tags) .. ("\0"):rep(6) .. table.concat(directory), at
 end
+--: is_function(directory_of, { Map(String, String), Map(String, Number), List(String), Number }, { String, Number })
+
+local function size_of(tables)
+	--: is(tables, Map(String, String))
+	local size = 12
+	for _ in pairs(tables) do size = size + 16 end
+	return size
+end
+--: is_function(size_of, { Map(String, String) }, { Number })
+
+-- A font file of some tables.
+function M.join(tables)
+	--: is(tables, Map(String, String))
+	local contents = {} --: is(contents, List(String))
+	local directory = directory_of(tables, {}, contents, size_of(tables))
+	return directory .. table.concat(contents)
+end
+--: is_function(M.join, { Map(String, String) }, { String })
+
+-- A collection of fonts, each its tables. Equal tables are there once.
+function M.collect(fonts)
+	--: is(fonts, List(Map(String, String)))
+	local start, at_of, contents, starts, directories = 12 + 4 * #fonts, {}, {}, {}, {} --: is(at_of, Map(String, Number)); is(contents, List(String)); is(starts, List(String)); is(directories, List(String))
+	local at = start
+	for _, tables in ipairs(fonts) do at = at + size_of(tables) end
+	for i, tables in ipairs(fonts) do
+		starts[i] = u32(start)
+		directories[i], at = directory_of(tables, at_of, contents, at)
+		start = start + size_of(tables)
+	end
+	return "ttcf" .. u32(65536) .. u32(#fonts) .. table.concat(starts) .. table.concat(directories) .. table.concat(contents)
+end
+--: is_function(M.collect, { List(Map(String, String)) }, { String })
 
 return M
