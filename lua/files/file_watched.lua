@@ -14,12 +14,13 @@ local property_watched = require("finding.property_watched")
 --: File_replace = { does = "file.File.replace", on = file.File, given = watching.Content, result = Optional(results.Result(file.File)) }
 --: File_replace_in_pieces = { does = "file.File.replace_in_pieces", on = file.File, given = file.Coming, result = Optional(results.Result(file.Writing)) }
 --: File_set_is_program = { does = "file.File.set_is_program", on = file.File, given = Boolean, result = Optional(results.Result(file.File)) }
+--: File_set_changed_at = { does = "file.File.set_changed_at", on = file.File, given = Number, result = Optional(results.Result(file.File)) }
 --: File_delete_everywhere = { does = "file.File.delete_everywhere", on = file.File, result = Optional(results.Result(results.Nothing)) }
 --: File_list_properties = { does = "file.File.list_properties", on = file.File, result = Optional(results.Result(List(property_watched.Property))) }
 --: File_set_property = { does = "file.File.set_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
 --: File_add_another_property = { does = "file.File.add_another_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
 --: File_remove_property = { does = "file.File.remove_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
---: Call = OneOf(Writing_write, Writing_finish, Writing_give_up, File_read, File_read_part, File_replace, File_replace_in_pieces, File_set_is_program, File_delete_everywhere, File_list_properties, File_set_property, File_add_another_property, File_remove_property, property_watched.Call)
+--: Call = OneOf(Writing_write, Writing_finish, Writing_give_up, File_read, File_read_part, File_replace, File_replace_in_pieces, File_set_is_program, File_set_changed_at, File_delete_everywhere, File_list_properties, File_set_property, File_add_another_property, File_remove_property, property_watched.Call)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
@@ -132,6 +133,7 @@ function kinds.File(watcher)
 		local own_replace = value.replace
 		local own_replace_in_pieces = value.replace_in_pieces
 		local own_set_is_program = value.set_is_program
+		local own_set_changed_at = value.set_changed_at
 		local own_delete_everywhere = value.delete_everywhere
 		local own_list_properties = value.list_properties
 		local own_set_property = value.set_property
@@ -177,6 +179,13 @@ function kinds.File(watcher)
 			local given_noted = watching.boolean.note(given)
 			return watching.called(function(own_told) return own_set_is_program(watching.boolean.unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
 				local call = { does = "file.File.set_is_program", on = on(), given = given_noted, result = result } --: is(call, File_set_is_program)
+				return call
+			end)(told)
+		end or nil,
+			set_changed_at = own_set_changed_at and function(given, told)
+			local given_noted = watching.number.note(given)
+			return watching.called(function(own_told) return own_set_changed_at(watching.number.unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
+				local call = { does = "file.File.set_changed_at", on = on(), given = given_noted, result = result } --: is(call, File_set_changed_at)
 				return call
 			end)(told)
 		end or nil,
@@ -268,6 +277,9 @@ function M.visit(call, visitor)
 	elseif call.does == "file.File.set_is_program" then
 		walks.File(call.on, visitor)
 		watching.walk_result(walks.File)(call.result, visitor)
+	elseif call.does == "file.File.set_changed_at" then
+		walks.File(call.on, visitor)
+		watching.walk_result(walks.File)(call.result, visitor)
 	elseif call.does == "file.File.delete_everywhere" then
 		walks.File(call.on, visitor)
 	elseif call.does == "file.File.list_properties" then
@@ -301,6 +313,8 @@ function M.to_text(call)
 		return texts.File(call.on) .. ": replace_in_pieces(" .. texts.Coming(call.given) .. ")" .. watching.result_text(texts.Writing)(call.result)
 	elseif call.does == "file.File.set_is_program" then
 		return texts.File(call.on) .. ": set_is_program(" .. watching.boolean_text(call.given) .. ")" .. watching.result_text(texts.File)(call.result)
+	elseif call.does == "file.File.set_changed_at" then
+		return texts.File(call.on) .. ": set_changed_at(" .. watching.number_text(call.given) .. ")" .. watching.result_text(texts.File)(call.result)
 	elseif call.does == "file.File.delete_everywhere" then
 		return texts.File(call.on) .. ": delete_everywhere()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "file.File.list_properties" then

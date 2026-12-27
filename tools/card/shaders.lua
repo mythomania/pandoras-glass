@@ -9,6 +9,7 @@
 local ROOT = arg[0]:match("^(.*)/tools/card/[^/]*$") or "."
 package.path = ROOT .. "/lua/?.lua"
 local interface = require("gpu.interface")
+local shading = require("model.shading")
 local solid = require("gpu.solid")
 local spirv = require("gpu.spirv")
 local compiler, validator, directory, compare = assert(arg[1]), assert(arg[2]), assert(arg[3]), arg[4] == "compare"
@@ -36,7 +37,7 @@ for name, stage in pairs({ ["quad.vert"] = "vertex", ["item.frag"] = "fragment",
 	local variant = VARIANTS[name] or { name }
 	local like = name:find("^solid") and solid or nil
 	local source, result = directory .. "/" .. name, directory .. "/" .. name .. ".spv"
-	write(source, "#version 450\n#extension GL_EXT_samplerless_texture_functions : require\n" .. (variant[2] and "#define " .. variant[2] .. "\n" or "") .. (like or interface).glsl() .. "#line 1\n" .. read(ROOT .. "/data/shaders/" .. variant[1]))
+	write(source, "#version 450\n#extension GL_EXT_samplerless_texture_functions : require\n" .. (variant[2] and "#define " .. variant[2] .. "\n" or "") .. (like or interface).glsl() .. (name == "solid.frag" and "#line 1 1\n" .. shading.glsl or "") .. "#line 1 0\n" .. read(ROOT .. "/data/shaders/" .. variant[1]))
 	run(compiler, "-V", "--target-env", "vulkan1.1", "-g0", "-S", name:match("%.(%a+)$"), "-o", result, source)
 	run(validator, "--target-env", "vulkan1.1", result)
 	local code, target = read(result), ROOT .. "/data/shaders/" .. name .. ".spv"

@@ -75,6 +75,8 @@ return find({ single }, "One")
 - `Name = ...` declares a type for the whole file. It can be recursive.
 - `extends(A, B)` makes `A` a subtype of `B`, and is an error if `A` lacks something `B` has. It applies in its own file and in files that require it.
 - `is(x, T)` and `is_function(f, parameters, results)` are checked, not trusted. For a function, write them directly below its `end` or at the start of its body.
+- `is_whole(x, T)` is `is(x, T)` for a local with a table literal that has to name every field of `T`, also the optional ones: `year = nil` says that it's left out on purpose. When `T` gets a new
+  optional field, the literal is an error until somebody has decided. `lua/in_page/program.lua` uses it for what a page doesn't have.
 
 | Type | Meaning |
 |---|---|

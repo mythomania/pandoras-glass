@@ -1,11 +1,11 @@
 // Shows Markdown files for lua/everything/ways/document.lua in a page: the computer reads them (lua/everything/rendered_texts.lua), and the browser lays them out, scrolls, searches and copies.
 // lua/everything/drawn_document.lua is the one for windows.
 //
-//   drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) -> draw(around, offer) -> a Drawn. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/everything/page_program.lua
+//   drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) -> draw(around, offer) -> a Drawn. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/in_page/parts.lua
 import { ColoredTexts, places_in, SHEET } from "../colored.js";
 import { pictures } from "../web/pictures.js";
 import * as looks from "../ui/looks.js";
-/** @import { DocumentOptions } from "./page_program.js" */
+/** @import { DocumentOptions } from "../in_page/parts.js" */
 /** @import { Drawn } from "./ways/document.js" */
 /** @import { Around } from "./way.js" */
 /** @import { Surface } from "../drawn.js" */

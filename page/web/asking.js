@@ -58,17 +58,16 @@ function heard_of(answer) {
 	return { is: "failed", why: "The computer answered with something that this page doesn't know." };
 }
 
-/**
- * @param {string} address
- * @param {RequestInit} how
- */
-const get = async (address, how) => heard_in(await fetch(address, how));
+/** What becomes of an answer that is bytes, and no JSON. @typedef {(buffer: ArrayBuffer) => string} Content */
+/** @type {Content} */
+const as_text = (buffer) => text_of(new Uint8Array(buffer));
 
 /**
  * @param {Response} answer
+ * @param {Content} content
  * @returns {Promise<Heard | Later>}
  */
-async function heard_in(answer) {
+async function heard_in(answer, content) {
 	const type = answer.headers.get("Content-Type");
 	if (answer.status === 202) {
 		/** @type {unknown} */
@@ -76,7 +75,7 @@ async function heard_in(answer) {
 		if (typeof said === "object" && said !== null && "call" in said && typeof said.call === "string") return new Later(said.call);
 	}
 	if (type === "application/json") return heard_of(await answer.json());
-	if (type === "application/octet-stream") return { is: "done", value: text_of(await answer.bytes()) };
+	if (type === "application/octet-stream") return { is: "done", value: content(await answer.arrayBuffer()) };
 	if (answer.status === 403) return { is: "failed", why: "This device isn't connected any more. Open a new link from the computer." };
 	return { is: "not now", why: NO_CONNECTION, again_in_ms: undefined };
 }
@@ -89,15 +88,16 @@ const new_key = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (by
  * @param {string} key
  * @param {(progress: Progress) => void} progress
  * @param {number} sent when (Date.now)
+ * @param {Content} content
  * @returns {Promise<Heard>}
  */
-async function ending_of(key, progress, sent) {
+async function ending_of(key, progress, sent, content) {
 	let until = performance.now() + LONGEST_MS;
 	for (let wait = AGAIN_MS; performance.now() < until; wait = Math.min(2 * wait, 10 * AGAIN_MS)) {
 		try {
 			const answer = await fetch(`calls/${key}`, { headers: LATER });
 			if (answer.status !== 404) {
-				const heard = await heard_in(answer);
+				const heard = await heard_in(answer, content);
 				if (!(heard instanceof Later)) return heard;
 				await wait_for(key, progress);
 				until = performance.now() + LONGEST_MS;
@@ -120,9 +120,10 @@ async function ending_of(key, progress, sent) {
  * @param {string | undefined} given
  * @param {string} key
  * @param {(progress: Progress) => void} progress
+ * @param {Content} content
  * @returns {Promise<Heard>}
  */
-async function change(address, given, key, progress) {
+async function change(address, given, key, progress, content) {
 	/** @type {unknown} */
 	const value = given === undefined ? undefined : JSON.parse(given);
 	// A text that is all of it goes as its bytes, like one that comes.
@@ -132,11 +133,11 @@ async function change(address, given, key, progress) {
 	const sent = Date.now();
 	try {
 		const heard = await heard_in(await fetch(address, { method: "POST", body,
-			headers: { ...LATER, "Idempotency-Key": key, "Content-Type": typeof value === "string" ? "application/octet-stream" : "application/json" } }));
+			headers: { ...LATER, "Idempotency-Key": key, "Content-Type": typeof value === "string" ? "application/octet-stream" : "application/json" } }), content);
 		if (!(heard instanceof Later)) return heard;
 		await wait_for(key, progress);
 	} catch {}
-	return ending_of(key, progress, sent);
+	return ending_of(key, progress, sent, content);
 }
 
 /** What this function gives, for whoever fetches it without this page. @param {string} at @param {string} name */
@@ -145,9 +146,10 @@ export const address_there = (at, name) => `to/${encodeURIComponent(at)}${name &
 /**
  * @param {Asked} asked
  * @param {(heard: Heard) => void} hear
+ * @param {Content} [content]
  * @returns {Running}
  */
-export function ask_there({ at, name, does, given, version }, hear) {
+export function ask_there({ at, name, does, given, version }, hear, content = as_text) {
 	const thing = address_there(at, name);
 	/** @type {((progress: Progress) => void)[]} */
 	const hearing = [];
@@ -159,7 +161,7 @@ export function ask_there({ at, name, does, given, version }, hear) {
 	const stop = (key) => void fetch(`calls/${key}/stop`, { method: "POST" }).catch(() => {});
 	if (does !== "reads") {
 		const key = new_key();
-		change(thing, given, key, tell_progress).then(hear).catch(reportError);
+		change(thing, given, key, tell_progress, content).then(hear).catch(reportError);
 		// Hanging up doesn't mean it, as a phone does that when it loses its network.
 		return { stop: () => stop(key), follow_progress };
 	}
@@ -167,17 +169,17 @@ export function ask_there({ at, name, does, given, version }, hear) {
 	const query = [version && `as=${version}`, given === undefined ? "" : `with=${encodeURIComponent(given)}`].filter(Boolean).join("&");
 	const address = thing + (query && `?${query}`);
 	const run = async () => {
-		if (address.length > MOST) return hear(await change(thing, given, new_key(), tell_progress));
+		if (address.length > MOST) return hear(await change(thing, given, new_key(), tell_progress, content));
 		/** @type {Heard} */
 		let heard = { is: "not now", why: NO_CONNECTION, again_in_ms: undefined };
 		if (is_old) {
-			const old = await get(address, { cache: "only-if-cached", mode: "same-origin", signal }).catch(() => null);
+			const old = await fetch(address, { cache: "only-if-cached", mode: "same-origin", signal }).then((answer) => heard_in(answer, content)).catch(() => null);
 			return hear(old && !(old instanceof Later) ? old : heard);
 		}
 		// Reading can be asked for again. Whether the browser has to ask at all if it has it is in the answer's Cache-Control.
 		for (let i = 0; i < 2; i++) {
 			try {
-				const got = await get(address, { signal, headers: LATER });
+				const got = await heard_in(await fetch(address, { signal, headers: LATER }), content);
 				if (!(got instanceof Later)) {
 					heard = got;
 					break;
@@ -203,6 +205,30 @@ export function ask_there({ at, name, does, given, version }, hear) {
 /** @returns {Side} */
 export function side() {
 	return { add: only_there, find: () => undefined, step: () => "", ask: ask_there, follow };
+}
+
+/**
+ * For contents that are large and no texts, such as geometry: a Side whose answers of bytes stay as they came. Where the interface says that a function gives a content, a name comes instead, and
+ * take(name) gives its ArrayBuffer, only while it's being told. What is JSON comes as always.
+ * @returns {{ side: Side, take: (name: string) => ArrayBuffer | undefined }}
+ */
+export function buffers() {
+	/** @type {Map<string, ArrayBuffer>} */
+	const all = new Map();
+	let count = 0;
+	/** @type {Content} */
+	function keep(buffer) {
+		const name = `content ${++count}`;
+		all.set(name, buffer);
+		return name;
+	}
+	return { side: { ...side(), ask: (asked, hear) => ask_there(asked, (heard) => {
+		try {
+			hear(heard);
+		} finally {
+			if (heard.is === "done" && typeof heard.value === "string") all.delete(heard.value);
+		}
+	}, keep) }, take: (name) => all.get(name) };
 }
 
 /**
