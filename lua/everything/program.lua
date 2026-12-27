@@ -1907,7 +1907,7 @@ function M.new(o)
 				for _, one in ipairs(found) do
 					local is_folder = one.thing.type == "folders.folder.Subfolder"
 					if is_folder or not wants_folder then
-						more[#more + 1] = { item = item_of({ at = one.thing.at, name = one.thing.name, is_folder = is_folder, note = one.line or table.concat(one.places, " / ") }, false), fit = one.rank >= 4 and one.rank or nil }
+						more[#more + 1] = { item = item_of({ at = one.thing.at, name = one.thing.name, is_folder = is_folder, note = table.concat(one.places, " / ") .. (one.line and " · " .. one.line or "") }, false), fit = one.rank >= 4 and one.rank or nil }
 					end
 				end
 				give(more)
