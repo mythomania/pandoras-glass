@@ -537,7 +537,7 @@ local function subtitles_beside(path)
 	return out
 end
 local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
-local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return look.own().jpeg_quality end })
+local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return look.own().jpeg_quality end, write = sys.write_pictures })
 -- Without the size of the interface: a picture has its own.
 local function letters(size) return { fonts = person.style(16).fonts, size = size } end
 local function target_of(at)

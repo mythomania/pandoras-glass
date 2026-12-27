@@ -8,6 +8,9 @@ dav1d      1.5.5    ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3a
 sqlite     3.55.0   1d9c4569215c99f8e8e1c4a8aa405a89105de45bb1ce010a6bfba9dfa74049e8  https://sqlite.org/2026/sqlite-autoconf-3550000.tar.gz
 alpine     3.25.1   b1382140c8e6c1b83d2aa7a1e2f1ea96d049110e9e75f79ea64af63ec0fa5a53  https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-minirootfs-3.25.1-x86_64.tar.gz
 mbedtls    3.6.8    bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b  https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2
+libwebp    1.6.0    e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564  https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz
+libaom     3.15.3   12c01dc731ed7b5a999e28120b45bf58a002ba3435a4ba2cfbc1e084a27c9c04  https://storage.googleapis.com/aom-releases/libaom-3.15.3.tar.gz
+libavif    1.4.2    2b645287340ba5a631d268b551dc2d72bd73ac33335962dd36dcdb6d8366921d  https://github.com/AOMediaCodec/libavif/archive/refs/tags/v1.4.2.tar.gz
 tree-sitter  0.27.3  4aa0c32f52ea3088a26e96caded6c663ff8f10069a0e11011f15f320c0e0e0d7  https://github.com/tree-sitter/tree-sitter/archive/refs/tags/v0.27.3.tar.gz
 tree-sitter-rust  0.24.2  061e90a539a55a6aa65dceb0ad6425c50ab1a6e3e6d4ba430e2795ed4550f10e  https://github.com/tree-sitter/tree-sitter-rust/archive/refs/tags/v0.24.2.tar.gz
 tree-sitter-markdown  0.5.4  481ce2c1cce7b1130bc8455c186052bd0fa461f1ff488666994c6a3da7fca2ac  https://github.com/tree-sitter-grammars/tree-sitter-markdown/archive/refs/tags/v0.5.4.tar.gz

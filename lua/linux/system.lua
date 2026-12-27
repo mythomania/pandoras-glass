@@ -41,7 +41,8 @@
 --     place_of(path, directory, staying) -> a finding.indexed Place: what `path` is on, for what is known of it and kept in `directory` (finding.indexed's PlaceOf)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
---     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
+--     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind. write_pictures: a picture.writing, for the formats
+--       that need a library of their own
 --     model_card: where 3D models are drawn, for model.card_drawer: a process with a graphics card that is only for them
 --     limit_models(most_memory, most_ms): the memory (bytes) and the time that reading a 3D model may take from now on
 --     read_model(from, done) -> { cancel }: the 3D model of a file, read in a locked process (model.reading's read). from: { path } or
@@ -501,6 +502,7 @@ return function(opts)
 		problem_with_films = media.problem_with_films,
 		open_picture = media.open_picture,
 		read_picture = media.read_picture,
+		write_pictures = media.write_pictures,
 		read_model = of_models.read,
 		limit_models = of_models.limit,
 		model_card = of_models.drawing,
