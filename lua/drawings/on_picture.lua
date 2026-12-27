@@ -53,14 +53,15 @@ function M.new(o)
 	local function draw(list, w, h)
 		--: is(list, display.DisplayList); is(w, Number); is(h, Number)
 		local x, y = o.origin()
-		local scale, shown = w / units, all.shown()
+		local scale = w / units
+		local shown, moved = all.shown()
 		if not shown then return end
 		local area = { x = x, y = y, w = units, h = h / scale } --: is(area, painting.Box)
 		-- All at once: there is little of it.
-		local is_whole = painter.draw(list, shown, x, y, scale, area, LOOK)
+		local is_whole = painter.draw(list, shown, x, y, scale, area, LOOK, moved)
 		if not is_whole then
 			while not is_whole do is_whole = painter.go_on() end
-			painter.draw(list, shown, x, y, scale, area, LOOK)
+			painter.draw(list, shown, x, y, scale, area, LOOK, moved)
 		end
 		all.draw(list, scale, ACCENT, WHITE)
 	end

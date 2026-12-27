@@ -1,8 +1,8 @@
 -- Draws a board (boards.board) in a window. page/boards/drawn.js is the one for pages. What is drawn is up to boards.painting.
 --
 --   drawn.new(font, now_ms) -> Drawn. font(size) -> the letters of that size, as text.layout wants them
---     draw(list, board, x, y, scale, area, look) -> whether all of it is there; false: it took longer than MOST_MS, and the rest is left out. The part of the board in this area. x, y: the point of the board that lies at 0, 0. scale: logical pixels per unit. area: in units of the board
---       What an item looks like is kept as long as the item is, also if it's only moved or turned
+--     draw(list, board, x, y, scale, area, look, moved) -> whether all of it is there; false: it took longer than MOST_MS, and the rest is left out. The part of the board in this area. x, y: the point of the board that lies at 0, 0. scale: logical pixels per unit. area: in units of the board
+--       What an item looks like is kept as long as the item is, also if it's only moved or turned. moved: as painting.visible has it, or nil
 --     measure(text, size) -> the width and height of such a text on a board
 --     go_on() -> makes what was left out, for so long again; whether that is all. Then it can be drawn
 local boards = require("boards.board")
@@ -41,7 +41,7 @@ local MOST_MS = 6
 --:   image = Optional(paints.Image),
 --:   why = String,
 --: }
---: Drawn = { draw = Function({ display.DisplayList, boards.Board, Number, Number, Number, Box, Look }, { Boolean }), measure = Function({ String, Number }, { Number, Number }), go_on = Function({}, { Boolean }) }
+--: Drawn = { draw = Function({ display.DisplayList, boards.Board, Number, Number, Number, Box, Look, Optional(painting.Moved) }, { Boolean }), measure = Function({ String, Number }, { Number, Number }), go_on = Function({}, { Boolean }) }
 
 local function shape_of(kind, box, round, border)
 	--: is(kind, String); is(box, Box); is(round, Number); is(border, Optional(Number))
@@ -132,23 +132,35 @@ function M.new(font, now_ms)
 			at = at + 1
 		end
 		return at > #left
-	end, draw = function(list, board, x, y, scale, area, look)
+	end, draw = function(list, board, x, y, scale, area, look, moved)
 		local all, until_ms, is_whole = display.new(), now_ms() + MOST_MS, true
+		-- run: those that are moved and follow each other, which get one map together instead of one each.
+		local ids, run = moved and moved.ids, nil --: is(run, Optional(display.DisplayList))
+		local function end_run()
+			if run and moved then all:group(run, { map = { 1, 0, 0, 1, moved.dx, moved.dy } }) end
+			run = nil
+		end
+		--: is_function(end_run, {}, {})
 		left, at, how, how_scale = {}, 1, look, scale
 		if look.back then all:shape({ x = area.x, y = area.y, w = area.w, h = area.h }, look.back) end
-		for _, item in ipairs(painting.visible(board, area, scale)) do
+		for _, item in ipairs(painting.visible(board, area, scale, moved)) do
 			local before, _, make = made(item, look, scale)
 			if make and now_ms() > until_ms then left[#left + 1], is_whole = item, false elseif make then before = make() end
 			if not before then continue end
 			local place, opacity = item.place, item.look.opacity
 			-- Lines have their points where they are.
-			local dx, dy = place.x - before.x, place.y - before.y
-			if place.turned_radians == 0 and not opacity and dx == 0 and dy == 0 then all:group(before.list, {}) else
+			local dx, dy, into = place.x - before.x, place.y - before.y, all
+			if ids and ids[item.id] then
+				local own = run or display.new()
+				run, into = own, own
+			else end_run() end
+			if place.turned_radians == 0 and not opacity and dx == 0 and dy == 0 then into:group(before.list, {}) else
 				local map = display.turned(place.x + place.width / 2, place.y + place.height / 2, place.turned_radians, 1, 1)
 				local a, b, c, d, e, f = map[1] or 1, map[2] or 0, map[3] or 0, map[4] or 1, map[5] or 0, map[6] or 0
-				all:group(before.list, { map = { a, b, c, d, a * dx + c * dy + e, b * dx + d * dy + f }, solid = opacity })
+				into:group(before.list, { map = { a, b, c, d, a * dx + c * dy + e, b * dx + d * dy + f }, solid = opacity })
 			end
 		end
+		end_run()
 		list:group(all, { map = { scale, 0, 0, scale, -x * scale, -y * scale } })
 		return is_whole
 	end }

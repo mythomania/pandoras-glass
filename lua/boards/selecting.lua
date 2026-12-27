@@ -10,12 +10,15 @@
 --   selecting.holder(board, x, y, near) -> the id of what the end of a line holds on to if it's put there, or nil. That is also a shape without a fill around it, the smallest
 --     new_id: boards.ids
 --   Selecting: hand: for plane:use. key(name) -> whether it used it; name: "left", "shift+left", …, "escape" or "enter"
---     shown(): the board as it's seen, with what is being moved where it's going to be. chosen() -> the ids, those that still exist
+--     shown() -> the board as it's seen, and a painting.Moved or nil. What a drag only shifts is still at its old place in that board, and is in the Moved: so a movement of very many items makes no new item.
+--       What a drag changes otherwise is as it's going to be: what is resized or turned, and lines of which one end stays
+--     chosen() -> the ids, those that still exist. Not to be changed: it's the same list until the selection or the board changes
 --     choose(ids), choose_all(), remove(), duplicate()
 --     draw(list, scale, accent, paper): the frame around what is selected, its handles, and the area
 local boards = require("boards.board")
 local changing = require("boards.changing")
 local display = require("draw.list")
+local painting = require("boards.painting")
 local planes = require("ui.plane")
 
 local M = {}
@@ -26,8 +29,19 @@ local M = {}
 --: local Point = boards.Point
 --: local Edit = boards.Edit
 --: Options = { plane = planes.Plane, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), changed = Function({}, {}), drag_of = Function({ String }, { Optional(String) }), open = Function({ Item }, {}), open_empty = Function({ Number, Number }, {}), new_id = Function({}, { String }) }
---: Selecting = { hand = planes.Hand, key = Function({ String }, { Boolean }), shown = Function({}, { Optional(Board) }), chosen = Function({}, { List(String) }), choose = Function({ List(String) }, {}), choose_all = Function({}, {}), remove = Function({}, {}), duplicate = Function({}, {}),
---:     draw = Function({ display.DisplayList, Number, Number, Number }, {}) }
+--: Selecting = {
+--:   hand = planes.Hand,
+--:   key = Function({ String }, { Boolean }),
+--:   shown = Function({}, { Optional(Board), Optional(painting.Moved) }),
+--:   chosen = Function({}, { List(String) }),
+--:   choose = Function({ List(String) }, {}),
+--:   choose_all = Function({}, {}),
+--:   remove = Function({}, {}),
+--:   duplicate = Function({}, {}),
+--:   draw = Function({ display.DisplayList, Number, Number, Number }, {}),
+--: }
+-- For a drag that moves, of one board. rigid: the ids of what it only shifts. soft: of what it changes otherwise. went: of what goes along with what is selected. small: a board of the soft ones and what their lines hold on to, or nil if there are none
+--: Plan = { board = Board, rigid = Set(String), soft = Set(String), went = Set(String), small = Optional(Board) }
 -- across, down: which side it moves: -1 the left or upper one, 1 the other, 0 none. x, y: on the board. number: of the point of a line, 0 for a side
 --: Handle = { is = OneOf("side", "turn", "point"), across = Number, down = Number, x = Number, y = Number, number = Number }
 -- What the pointer does since it was pressed. from, now: on the board. taken: with Shift, what a click here takes out of the selection. opens: the second press of a double click was on this
@@ -41,6 +55,8 @@ local LEAST_SIDE = 36
 local TURNS = math.pi / 12
 -- On the board: how far a copy is from the original.
 local BY = 20
+-- On the board: what differs by less was moved by the same.
+local SAME = 0.000001
 
 local abs, atan2, cos, floor, max, min, pi, sin, sqrt = math.abs, math.atan2, math.cos, math.floor, math.max, math.min, math.pi, math.sin, math.sqrt
 
@@ -166,28 +182,36 @@ function M.new(o)
 	local selected, drag, hovered = {}, nil, nil --: is(selected, Set(String)); is(drag, Optional(Drag)); is(hovered, Optional(String))
 	-- What the last double click opened. Another press right after it takes the focus from that, and what is under the pointer may have moved, so it opens the same again.
 	local open_again = nil --: is(open_again, Optional(Function({}, {})))
-	-- shown: with the edits of the drag. from_board: what that was made of.
-	local shown, from_board = nil, nil --: is(shown, Optional(Board)); is(from_board, Optional(Board))
+	-- shown, shown_moved: what shown() gave last. from_board: what that was made of. is_stale: the drag went on since. plan: of the drag, from its first movement on.
+	local shown, shown_moved, from_board, is_stale, plan = nil, nil, nil, true, nil
+	--: is(shown, Optional(Board)); is(shown_moved, Optional(painting.Moved)); is(from_board, Optional(Board)); is(is_stale, Boolean); is(plan, Optional(Plan))
+	-- selection: counts the changes of `selected`. of_items: what is selected on of_board, as of change of_selection: asked for at each drawing, and going through 20,000 items takes longer than drawing them.
+	-- ids_known, box_known: the ids of of_items and the box around them, once they were asked for.
+	local selection, of_board, of_selection, of_items = 0, nil, -1, {} --: is(of_board, Optional(Board)); is(of_items, List(Item))
+	local ids_known, box_known = nil, nil --: is(ids_known, Optional(List(String))); is(box_known, Optional(Place))
 
 	local function chosen_in(board)
 		--: is(board, Board)
+		if of_board == board and of_selection == selection then return of_items end
 		local out = {} --: is(out, List(Item))
 		-- Usually none or few of very many.
-		if next(selected) == nil then return out end
-		for _, one in ipairs(board.items) do if selected[one.id] then out[#out + 1] = one end end
+		if next(selected) ~= nil then for _, one in ipairs(board.items) do if selected[one.id] then out[#out + 1] = one end end end
+		of_board, of_selection, of_items, ids_known, box_known = board, selection, out, nil, nil
 		return out
 	end
 	--: is_function(chosen_in, { Board }, { List(Item) })
 	local function ids_of(items)
 		--: is(items, List(Item))
+		if items == of_items and ids_known then return ids_known end
 		local out = {} --: is(out, List(String))
 		for i, one in ipairs(items) do out[i] = one.id end
+		if items == of_items then ids_known = out end
 		return out
 	end
 	--: is_function(ids_of, { List(Item) }, { List(String) })
 	local function choose(ids)
 		--: is(ids, List(String))
-		selected = {}
+		selected, selection = {}, selection + 1
 		for _, id in ipairs(ids) do selected[id] = true end
 		o.changed()
 	end
@@ -198,7 +222,11 @@ function M.new(o)
 		--: is(items, List(Item)); is(unit, Number)
 		local only = items[1]
 		if not only then return nil end
-		local place = not items[2] and only.place or box_of(items)
+		local place = only.place
+		if items[2] then
+			place = items == of_items and box_known or box_of(items)
+			if items == of_items then box_known = place end
+		end
 		local beside = BESIDE * unit
 		return { x = place.x - beside, y = place.y - beside, width = place.width + 2 * beside, height = place.height + 2 * beside, turned_radians = place.turned_radians }
 	end
@@ -298,6 +326,68 @@ function M.new(o)
 	end
 	--: is_function(resized, { Place, Handle, Number, Number, Boolean }, { Place })
 
+	-- How far a drag moves what is selected: with Shift along one axis.
+	local function shift_of(now)
+		--: is(now, Drag)
+		local dx, dy = now.now.x - now.from.x, now.now.y - now.from.y
+		if now.shift then if abs(dx) > abs(dy) then dy = 0 else dx = 0 end end
+		return dx, dy
+	end
+	--: is_function(shift_of, { Drag }, { Number, Number })
+
+	local function planned(board, now)
+		--: is(board, Board); is(now, Drag)
+		local dx, dy = shift_of(now)
+		local places, numbers = places_moved(board, chosen_in(board), dx, dy), boards.numbers(board)
+		local edits, times, rigid, soft, went, items, has = changing.moved(board, places), {}, {}, {}, {}, {}, {}
+		--: is(times, Map(String, Number)); is(rigid, Set(String)); is(soft, Set(String)); is(went, Set(String)); is(items, List(Item)); is(has, Set(String))
+		local function take(id)
+			--: is(id, Optional(String))
+			local item = id and board.items[numbers[id] or 0]
+			if item and not has[item.id] then has[item.id], items[#items + 1] = true, item end
+		end
+		--: is_function(take, { Optional(String) }, {})
+		for _, one in ipairs(edits) do
+			if one.is == "add" then continue end
+			times[one.id] = (times[one.id] or 0) + 1
+		end
+		for _, one in ipairs(edits) do
+			if one.is == "add" then continue end
+			local id = one.id
+			local item, to = board.items[numbers[id] or 0], nil --: is(to, Optional(Place))
+			if not item then continue end
+			if one.is == "place" then to = one.place else end
+			local was, what = item.place, item.what
+			if to and times[id] == 1 and abs(to.x - was.x - dx) < SAME and abs(to.y - was.y - dy) < SAME and to.width == was.width and to.height == was.height and to.turned_radians == was.turned_radians then rigid[id] = true
+			elseif not soft[id] then
+				soft[id] = true
+				take(id)
+				local line = what.is == "line" and what or nil
+				if line then
+					take(line.from.thing)
+					take(line.to.thing)
+				end
+			end
+		end
+		for id in pairs(places) do went[id] = true end
+		local small = items[1] and { items = items, holds = board.holds, background = board.background } or nil --: is(small, Optional(Board))
+		return { board = board, rigid = rigid, soft = soft, went = went, small = small }
+	end
+	--: is_function(planned, { Board, Drag }, { Plan })
+	-- What the drag does to those that it doesn't only shift.
+	local function soft_edits(known, dx, dy)
+		--: is(known, Plan); is(dx, Number); is(dy, Number)
+		local small, out, places = known.small, {}, {} --: is(out, List(Edit)); is(places, Map(String, Place))
+		if not small then return out end
+		for _, one in ipairs(small.items) do if known.went[one.id] then places[one.id] = moved_by(one.place, dx, dy) end end
+		for _, one in ipairs(changing.moved(small, places)) do
+			if one.is == "add" then continue end
+			if known.soft[one.id] then out[#out + 1] = one end
+		end
+		return out
+	end
+	--: is_function(soft_edits, { Plan, Number, Number }, { List(Edit) })
+
 	-- What this drag does to the board, and how that is called.
 	local function edits_of(board, now)
 		--: is(board, Board); is(now, Drag)
@@ -306,7 +396,7 @@ function M.new(o)
 		if not only or not now.is_moved then return none, "" end
 		local name = items[2] and ("%d items"):format(#items) or "item"
 		if now.is == "move" then
-			if now.shift then if abs(dx) > abs(dy) then dy = 0 else dx = 0 end end
+			dx, dy = shift_of(now)
 			local places = places_moved(board, items, dx, dy)
 			local out = changing.moved(board, places)
 			for _, one in ipairs(reframed(board, items, places)) do out[#out + 1] = one end
@@ -363,21 +453,37 @@ function M.new(o)
 	--: is_function(edits_of, { Board, Drag }, { List(Edit), String })
 
 	local function update()
-		local board, now = o.board(), drag
-		from_board, shown = board, board
-		if board and now and (now.is == "move" or now.is == "handle") then
-			local edits = edits_of(board, now)
-			if edits[1] then shown = boards.change(board, edits).board end
-		end
+		is_stale = true
+		if not drag then plan = nil end
 		o.changed()
 	end
 	--: is_function(update, {}, {})
+	local function show()
+		local board, now = o.board(), drag
+		-- Also when the board was changed meanwhile, such as by undoing.
+		if board == from_board and not is_stale then return shown, shown_moved end
+		from_board, shown, shown_moved, is_stale = board, board, nil, false
+		if not board or not now or not now.is_moved then return board, nil end
+		local edits = {} --: is(edits, List(Edit))
+		if now.is == "move" then
+			local known = plan
+			if not known or known.board ~= board then
+				known = planned(board, now)
+				plan = known
+			end
+			local dx, dy = shift_of(now)
+			edits, shown_moved = soft_edits(known, dx, dy), { ids = known.rigid, dx = dx, dy = dy }
+		elseif now.is == "handle" then edits = edits_of(board, now) end
+		if edits[1] then shown = boards.change(board, edits).board end
+		return shown, shown_moved
+	end
+	--: is_function(show, {}, { Optional(Board), Optional(painting.Moved) })
 
 	-- Selects what is completely in the area, besides what was selected before.
 	local function sweep(board, now)
 		--: is(board, Board); is(now, Drag)
 		local left, top, right, bottom = min(now.from.x, now.now.x), min(now.from.y, now.now.y), max(now.from.x, now.now.x), max(now.from.y, now.now.y)
-		selected = {}
+		selected, selection = {}, selection + 1
 		for _, id in ipairs(now.before) do selected[id] = true end
 		local known = {} --: is(known, Set(String))
 		for _, one in ipairs(board.items) do
@@ -461,7 +567,10 @@ function M.new(o)
 			end
 			if at.shift then
 				local is_there = selected[item.id] == true
-				if not is_there then for _, id in ipairs(together(board, item)) do selected[id] = true end end
+				if not is_there then
+					selection = selection + 1
+					for _, id in ipairs(together(board, item)) do selected[id] = true end
+				end
 				return start("move", nil, is_there and item.id or nil)
 			end
 			if not selected[item.id] then choose(together(board, item)) end
@@ -470,7 +579,7 @@ function M.new(o)
 		-- Inside of what is selected, also where it's empty.
 		if not at.shift and at.count == 1 and is_in_frame(frame_of(items, at.unit), p.x, p.y) then return start("move", nil, nil) end
 		local before = at.shift and ids_of(items) or {} --: is(before, List(String))
-		if not at.shift then selected = {} end
+		if not at.shift then selected, selection = {}, selection + 1 end
 		-- A finger has no wheel and no other button to move the board with.
 		start(does == "pan view" and not at.shift and "pan" or at.device == "touch" and "pan" or "area", nil, nil)
 		local now = drag
@@ -568,16 +677,7 @@ function M.new(o)
 			return true
 		end
 		return false
-	end, shown = function()
-		local board = o.board()
-		-- Changed meanwhile, such as by undoing.
-		if board ~= from_board then
-			from_board, shown = board, board
-			local now = drag
-			if board and now and (now.is == "move" or now.is == "handle") then shown = boards.change(board, (edits_of(board, now))).board end
-		end
-		return shown
-	end, chosen = function()
+	end, shown = show, chosen = function()
 		local board = o.board()
 		return board and ids_of(chosen_in(board)) or {}
 	end, choose = choose, choose_all = function()
@@ -599,7 +699,10 @@ function M.new(o)
 		o.edit(edits, items[2] and ("duplicate %d items"):format(#items) or "duplicate item")
 		choose(ids)
 	end, draw = function(list, scale, accent, paper)
-		local board, now = shown, drag
+		local board, moved = show()
+		local now = drag
+		-- What is only shifted is selected where the board has it.
+		if moved then board = o.board() end
 		if not board then return end
 		local left, top = o.origin()
 		local function outline(points)
@@ -625,6 +728,7 @@ function M.new(o)
 		--: is_function(frame, { Place }, {})
 		local items, unit = chosen_in(board), 1 / scale
 		local only, whole = items[1], frame_of(items, unit)
+		if whole and moved then whole = moved_by(whole, moved.dx, moved.dy) end
 		local is_line = only ~= nil and items[2] == nil and only.what.is == "line"
 		if whole and not is_line then frame(whole) end
 		if not now or now.is == "area" or now.is == "pan" then

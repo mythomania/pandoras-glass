@@ -9,6 +9,7 @@
 --     small: as Way's, with the format; nil: there are no previews
 --
 -- What isn't saved yet is kept as edits. They are applied to whatever is in the file, also if another program has changed it, and only what is in the file by then is written over.
+-- A step of more than WRITTEN_AT_ONCE edits is written down a moment later, in slices: until then, what is kept (out()) is without it, unless the window closes.
 --
 -- The plane has no edge that anybody would reach: around what is on the board is as much space as that takes itself, and at least SPACE. What the plane fits into the window is only what is on it.
 local boards = require("boards.board")
@@ -48,6 +49,8 @@ local M = {}
 local DRAGS = { "select area", "pan view" } --: is(DRAGS, List(String))
 -- What is larger can't be undone after a restart, as it's written down at each step.
 local MOST_KEPT = 2000
+-- A step with more edits is written down in slices of SLICE_MS.
+local WRITTEN_AT_ONCE, SLICE_MS = 500, 4
 -- A JSON Canvas has neither shapes nor strokes. nil: all tools.
 local TOOLS = { canvas = { "draw_select", "draw_arrow", "draw_text", "draw_erase" } } --: is(TOOLS, Map(String, List(String)))
 -- Of Excalidraw: its black, its usual width of a line, and letters of 20 for that.
@@ -69,10 +72,22 @@ end
 --: is_function(format_of, { String }, { Optional(String) })
 
 local kind = board_carried.Edit(carried.DATA)
+-- Each edit as JSON, once: a step stays the same, and making 20,000 of them takes 180 ms.
+local written = weak.create() --: is(written, weak.Weak(Edit, json.Json))
+local function json_of_one(edit)
+	--: is(edit, Edit)
+	local known = written.get(edit)
+	if known == nil then
+		known = json.read(kind.write(edit, "")) or error("an edit can be read", 0)
+		written.set(edit, known)
+	end
+	return known
+end
+--: is_function(json_of_one, { Edit }, { json.Json })
 local function json_of(edits)
 	--: is(edits, List(Edit))
 	local out = {} --: is(out, List(json.Json))
-	for _, one in ipairs(edits) do out[#out + 1] = json.read(kind.write(one, "")) end
+	for i, one in ipairs(edits) do out[i] = json_of_one(one) end
 	return { is = "list", items = out }
 end
 --: is_function(json_of, { List(Edit) }, { json.Json })
@@ -119,6 +134,8 @@ function M.new(o)
 		local board, frame = nil, nil --: is(board, Optional(boards.Board)); is(frame, Optional(Frame))
 		-- pending: what isn't in the file yet, one list for each step. base: what is in the file. kept: them as JSON, nil if they have changed since.
 		local pending, base, is_saving, kept = {}, nil, false, nil --: is(pending, List(List(Edit))); is(base, Optional(boards.Board)); is(is_saving, Boolean); is(kept, Optional(json.Json))
+		-- late: the edits that are being written down in slices, from late_at on; nil: none. kept_before: what out() gives meanwhile. is_closing: nothing may be late any more.
+		local late, late_at, kept_before, is_closing = nil, 1, nil, false --: is(late, Optional(List(Edit))); is(kept_before, Optional(json.Json)); is(is_closing, Boolean)
 		local from_before = attempt(function() return edits_of(before.edits) end)
 		if before.edits and from_before then pending[#pending + 1] = from_before end
 		local function unsaved()
@@ -186,6 +203,19 @@ function M.new(o)
 		end
 		--: is_function(put_base, { boards.Board }, {})
 		-- Makes these edits, and gives those that undo them; nil: none of them fits.
+		local function write_late()
+			local all, until_ms = late, around.now_ms() + SLICE_MS
+			if not all or is_closed then return end
+			while late_at <= #all and around.now_ms() < until_ms do
+				local one = all[late_at]
+				if one then json_of_one(one) end
+				late_at = late_at + 1
+			end
+			if late_at <= #all then return around.timers:after(0, write_late) end
+			late, kept_before = nil, nil
+			around.keep()
+		end
+		--: is_function(write_late, {}, {})
 		local function apply(edits)
 			--: is(edits, List(Edit))
 			local now = board
@@ -195,7 +225,14 @@ function M.new(o)
 			-- Undoing the last step leaves nothing to save of it.
 			if last and undoes.get(last) == edits and not is_saving then
 				pending[#pending] = nil
-			else pending[#pending + 1] = edits end
+			else
+				if #edits > WRITTEN_AT_ONCE and not late then
+					kept_before = #pending > 0 and (kept or json_of(unsaved())) or nil
+					late, late_at = edits, 1
+					around.timers:after(0, write_late)
+				end
+				pending[#pending + 1] = edits
+			end
 			undoes.set(edits, out.back)
 			kept = nil
 			put(out.board)
@@ -282,10 +319,11 @@ function M.new(o)
 		end
 		--: is_function(go_on, {}, {})
 		local over = { version = 0, parted = true, draw = function(list, w, _, _, status)
-			local now, shown_at, seen = all.shown(), frame, status.seen
+			local now, moved = all.shown()
+			local shown_at, seen = frame, status.seen
 			if not now or not shown_at or not seen then return end
 			local scale = w / shown_at.w
-			local is_whole = painter.draw(list, now, shown_at.x, shown_at.y, scale, { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.w / scale, h = seen.h / scale }, look_now())
+			local is_whole = painter.draw(list, now, shown_at.x, shown_at.y, scale, { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.w / scale, h = seen.h / scale }, look_now(), moved)
 			local document = around.seen("board", around.thing).document
 			all.draw(list, scale, document.accent, is_dark(document) and 0xff121212 or 0xffffffff)
 			if is_whole or is_going_on then return end
@@ -389,6 +427,7 @@ function M.new(o)
 			end, closing = function()
 				local own = text
 				local closing = own and own.closing
+				is_closing = true
 				if closing then closing() end
 			end, close = function(done)
 				local own = text
@@ -402,8 +441,9 @@ function M.new(o)
 				local out = own and own.out() or around.saved
 				if type(out) == "table" and out.is == "object" then for name, one in pairs(out.fields) do fields[name] = one end else end
 				fields.as = is_text and "text" or "board"
-				if #pending > 0 then kept = kept or json_of(unsaved()) else kept = nil end
-				fields.edits = kept
+				local is_late = late ~= nil and not is_closing and #pending > 0
+				if #pending == 0 then kept = nil elseif not is_late then kept = kept or json_of(unsaved()) end
+				fields.edits = is_late and kept_before or kept
 				fields.drawing = all.out()
 				return { is = "object", fields = fields }
 			end, tools = not is_text and tools or nil, choosers = function()

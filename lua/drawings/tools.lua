@@ -9,7 +9,7 @@
 --     ask(label, text, area, got): asks for a text. area: where it's going to be, in units of the plane, or nil
 --     say(text): tells the user something. open(item): a double click on something without text. pick_color; saved: a previous out(), or nil
 --   Tools: tools: Tools as in everything.way. hands: boards.selecting's
---     shown(): the board as it's seen, with what is just being drawn, moved or erased. draw(list, scale, accent, paper): what is over it, such as handles
+--     shown() -> the board as it's seen, with what is just being drawn or erased, and what a drag moves of it, as boards.selecting has both. draw(list, scale, accent, paper): what is over it, such as handles
 --     resize(by): the lines are so many of the offered sizes wider, or with less than 0 thinner
 --     choosers(): for the colors and the width (ui.chooser). They're those of what is selected, and of what is drawn next
 --     out(): these settings, to be kept. in_use(): the id of the tool, or nil
@@ -21,6 +21,7 @@ local display = require("draw.list")
 local drawings = require("drawings.drawing")
 local json = require("web.json")
 local looks = require("ui.looks")
+local painting = require("boards.painting")
 local planes = require("ui.plane")
 local selecting = require("boards.selecting")
 local values = require("web.values")
@@ -37,7 +38,16 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --: Named = { label = String, color = Number }
 --: Options = { plane = planes.Plane, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), changed = Function({}, {}), drag_of = Function({ String }, { Optional(String) }), new_id = Function({}, { String }),
 --:   only = Optional(List(String)), is_always = Boolean, measure = drawings.Measure, color = Number, size = Number, letters = Number, is_free = Boolean, palette = List(Named), ask = drawings.Ask, say = Function({ String }, {}), open = Function({ Item }, {}), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), saved = Optional(Json) }
---: Tools = { tools = List(drawings.Tool), hands = selecting.Selecting, shown = Function({}, { Optional(Board) }), draw = Function({ display.DisplayList, Number, Number, Number }, {}), resize = Function({ Number }, {}), choosers = Function({}, { List(choosers.Chooser) }), out = Function({}, { Json }), in_use = Function({}, { Optional(String) }) }
+--: Tools = {
+--:   tools = List(drawings.Tool),
+--:   hands = selecting.Selecting,
+--:   shown = Function({}, { Optional(Board), Optional(painting.Moved) }),
+--:   draw = Function({ display.DisplayList, Number, Number, Number }, {}),
+--:   resize = Function({ Number }, {}),
+--:   choosers = Function({}, { List(choosers.Chooser) }),
+--:   out = Function({}, { Json }),
+--:   in_use = Function({}, { Optional(String) }),
+--: }
 -- What is being drawn: its points on the board. start: what it begins at. from, to: what the line holds on to: not where both ends are at the same.
 --: Draft = { is = String, points = List(Point), start = Optional(String), from = Optional(String), to = Optional(String) }
 
@@ -424,13 +434,14 @@ function M.new(o)
 
 	return { tools = tools, hands = hands, shown = function()
 		noted:read("")
-		local board, now, gone = hands.shown(), draft, erased
-		if not board or not now and not gone then return board end
+		local board, moved = hands.shown()
+		local now, gone = draft, erased
+		if not board or not now and not gone then return board, moved end
 		local all = {} --: is(all, List(Item))
 		for _, one in ipairs(board.items) do if not gone or not gone[one.id] then all[#all + 1] = one end end
 		local new = now and now.is ~= "text" and made("", now, board) or nil
 		if new then all[#all + 1] = new end
-		return { items = all, holds = board.holds, background = board.background }
+		return { items = all, holds = board.holds, background = board.background }, moved
 	end, draw = function(list, scale, accent, paper) if using == "draw_select" or not using and o.is_always then hands.draw(list, scale, accent, paper) end end, resize = function(by)
 		local at = 1
 		for i, one in ipairs(SIZES) do if one <= size then at = i end end
