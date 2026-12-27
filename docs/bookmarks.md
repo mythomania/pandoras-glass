@@ -127,7 +127,8 @@ Chrome, Vivaldi and Edge, and Firefox's below `XDG_CONFIG_HOME`.
 - **Sync**, in any direction. The source has what an end needs for reading (all of them, and an identity); writing one and noticing changes aren't there, and
   questions.md says what each browser offers for them.
 - **From a running browser through its remote protocol.** questions.md says what it would take.
-- **Listed as a place.** There is no place for them: they are found by the search, which shows at most 20 at a time. A search kept as a place is another part of
+- **Listed as a place.** (Since then a saved search lists them, and a bookmark can be chosen there, put on the shelf and pasted onto a board: lists.md, "Things kept
+  by their address".) There is no place for them: they are found by the search, which shows at most 20 at a time. A search kept as a place is another part of
   this topic, built by another agent; `bookmark:` kept as one would be the list.
 - **Choosing a bookmark as a thing.** A web address has no window and no row in a folder, so "Set property…" and "Remove property…" can't be called on one from the
   interface yet. What "changed or removed here" does at the next import was tried against the importer, not with keys.

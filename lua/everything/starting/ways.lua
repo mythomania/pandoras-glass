@@ -2,6 +2,7 @@
 --
 --   ways({ sys, character_names, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped, wave_color, log, properties }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
 --     open(at, title): shows what is at an address. at_of_path(path) -> the address of a file or folder of the disk
+--     things: everything.things_at's. where_is(at) -> what a list says of where a thing is that is in no folder
 --     wave_color(): the color of an audio file's waveform on a tile, as the look has it now (0xAARRGGBB); everything.start makes those tiles again when it changes
 --     saving: a files.saving. letters(size): how text in a picture is written
 --     repositories: of everything.starting.repositories, or nil. text_help: of everything.starting.checkers, or nil. run_way: of everything.starting.running, or nil. schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as everything.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil. shipped: everything.shipped
@@ -238,8 +239,8 @@ return function(o)
 		require("everything.ways.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "trash", shows = "files.trashed.Listing", kind = require("everything.list_kinds").trash, labels = shipped.list_labels.trash or {}, origin = require("files.trashed").ORIGIN,
 			-- As paths are written elsewhere: the home folder as "~".
 			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
-		-- What a saved search finds: files and folders where they are, by the same Way.
-		require("everything.ways.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "saved_search", shows = "everything.search_rows.Listing", kind = require("everything.list_kinds").saved_search, labels = shipped.list_labels.saved_search or {},
+		-- What a saved search finds, by the same Way: files and folders where they are, anything else as what is at its address.
+		require("everything.ways.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "saved_search", shows = "everything.search_rows.Listing", kind = require("everything.list_kinds").saved_search, labels = shipped.list_labels.saved_search or {}, elsewhere = { things = o.things, where = o.where_is },
 			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
 		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "history", shows = "everything.history_rows.Listing", row = "everything.history_rows.Row", kind = require("everything.list_kinds").history, labels = shipped.list_labels.history or {} }),
 		require("everything.ways.row")({ id = "history_step", shows = "everything.history_rows.Row", kind = require("everything.list_kinds").history, gone = "no longer in the history", data = data_way, leaves_out = { "title", "order" }, parent = nil }),
@@ -263,7 +264,7 @@ return function(o)
 		readers = opening_boards.readers({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, random = sys.random }),
 		font = letters, kind = function(path) return sys.files.kind(path) end, read_file = function(path) return sys.files.read_file(path) end,
 		read_picture = function(bytes, side, done) sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, done) end,
-		picture_of = o.picture_of,
+		picture_of = o.picture_of, things = o.things,
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end

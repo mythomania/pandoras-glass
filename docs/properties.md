@@ -248,8 +248,9 @@ and back after a restart; its rows are the things themselves; removing it goes t
 - **The place.** Its address is `saved_search_` and the words as hexadecimal digits; its window is called by the words. It is a place as the trash is (`is_place`), so it opens where
   a folder would. A row is the file or folder at its path: it opens, is dragged, has its menu and its properties as in its folder.
 - **What it finds** is what the search window's "Files" finds for the words at that moment (`everything.looking`, contents only from an index), so in the folders that were
-  opened recently, and with that search's limits (300 by content, 200 names of each rank); and the things whose properties the store keeps (`set_properties.find_kept`), if
-  they are files or folders of a disk.
+  opened recently, and with that search's limits (300 by content, 200 names of each rank); and the things whose properties the store keeps (`set_properties.find_kept`),
+  whatever they are: a file or folder is a row by its path, anything else (a bookmark's web address, a row of a list) by its address, shown as what is there now
+  (lists.md, "Things kept by their address"; until then only files and folders of a disk were rows).
 - **Live.** While a window shows it, a change is searched for by itself. Whoever changes kept properties is heard with the things that it changed (the store's keeper tells,
   `settable_in_store.follow`, so an action, Undo, Redo, an import and a move are all heard without having to say so), and a folder tells the name of what changed in it (a
   searched folder itself, and a folder that has something found, the first 64; an extended attribute set by another program is such a change). The search is then only about

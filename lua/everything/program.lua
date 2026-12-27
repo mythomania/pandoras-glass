@@ -165,6 +165,7 @@ local M = {}
 -- notifier(): where the person is told that another program asks them something (notifications.notifier), or nil; nil: nowhere here
 -- drafts(): the path of the folder for things that have no place yet, which is created if necessary, or nil and why. drafts_path: the same path, whether or not it exists
 -- origin_of: everything.origins'. open_link(address, told): in the browser. told(why) if it can't. download: everything.downloads'
+-- is_gone(at): everything.things_at's: nothing was at this address when it was looked for last; nil: nobody looks
 -- stands(): window.stands' Stands, or nil
 -- versions: check(told): told() once the program's files are newer than what runs. restart(): it's to start again once it has ended. nil: neither is possible
 --: Versions = { check = Function({ Function({}, {}) }, {}), restart = Function({}, {}) }
@@ -193,6 +194,7 @@ local M = {}
 --:   hiding = hidings.Hiding,
 --:   origin_of = Optional(Function({ String }, { Optional(thing_windows.Origin) })),
 --:   open_link = Optional(Function({ String, Function({ String }, {}) }, {})),
+--:   is_gone = Optional(Function({ String }, { Boolean })),
 --:   download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Running })),
 --:   target_of = Function({ String }, { String }),
 --:   color_dialog = Optional(color_choosers.Dialog), palette = Optional(List(color_choosers.Named)), pick_color = Optional(color_choosers.Pick),
@@ -847,6 +849,13 @@ function M.new(o)
 		--: is(before, Optional(Json))
 		--: is(told, Function({ Optional(Own), String }, {}))
 		at = o.shelf.real_at(at)
+		-- A web address is the browser's to show, wherever it's opened from.
+		if links.is_web(at) then
+			local open_link = o.open_link
+			if not open_link then return told(nil, "Can't open “" .. name .. "”: no browser can be asked here.") end
+			open_link(at:sub(1, 2) == "//" and "https:" .. at or at, function(why) notice(why, nil) end)
+			return told(nil, "")
+		end
 		-- So saving never replaces a link by a file.
 		local asked_path = disk.path_of(at)
 		at = o.target_of(at)
@@ -2284,6 +2293,8 @@ function M.new(o)
 				if o.open_link then o.open_link(address:sub(1, 2) == "//" and "https:" .. address or address, say) end
 				return
 			end
+			local own = links.own(address)
+			if own then return open_at(own, own:match("([^/]*)$") or own, nil, function(_, trouble) if trouble ~= "" then say(trouble) end end) end
 			local here = disk.path_of(from)
 			local path = here and links.path(here, address)
 			if not path then return say("Can't open link: " .. address) end
@@ -2408,8 +2419,10 @@ function M.new(o)
 			return not manys.of(what) and o.copies.offered(what) or manys.offer(what, verb, tools, from_archive, function(all) return handed.offer(all, verb, disk.path_of, o.shown, o.read_file, files_of) end)
 		end, takes = takes, take = function(given, folder, from, is_read, spot) take(given, folder, from, is_read, spot, nil) end, can_cut = o.shelf.can_cut, is_missing = function(one)
 			if one.type ~= thing.LINK then return false end
-			local path = disk.path_of(o.shelf.real_at(one.at))
-			return path ~= nil and o.kind(path) == nil
+			local at = o.shelf.real_at(one.at)
+			local path, is_gone = disk.path_of(at), o.is_gone
+			if path then return o.kind(path) == nil end
+			return is_gone ~= nil and is_gone(at)
 		end, empty_text_of = function(at)
 			local place = o.places[at]
 			return place and place.empty

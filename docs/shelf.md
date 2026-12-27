@@ -7,7 +7,7 @@ A place to put things during a drag, and to drag them out of later. Built on Dec
 - **Files:** `everything/shelf.lua` has what can be done with the shelf: putting things there, taking them from it, and following files that are moved. `everything/shelf_folder.lua` lists it as a folder. Neither knows about windows, so something else could show the shelf too.
 - **Keys:** "Shelf" (Ctrl+Alt+S) in every window and in the search window. "Open the shelf with a key from anywhere" in the search window asks the desktop for the same key (`"shelf"` in `desktop.global_shortcuts`), or says what to write into its configuration.
 - **It opens on the current workspace.** If it's open already, it's closed and opened again there.
-- **Actions:** "Put on shelf" for files, folders and copies in the history, "Remove from shelf" (Delete) and "Clear shelf", all with Undo. Pasting into the shelf works as well.
+- **Actions:** "Put on shelf" for every thing: a file or folder as what is at its path, a copy in the history as itself, and anything else (a row of a list, a web address) as a link to its address (lists.md, "Things kept by their address"), "Remove from shelf" (Delete) and "Clear shelf", all with Undo. Pasting into the shelf works as well.
 - **Without dragging:** "Cut" on the shelf and "Paste" in a folder moves, "Copy" and "Paste" copies. The design had "Move here" and "Copy here" instead; these are the usual commands for the same.
 - **At most 150 items.** For more, put their folder there.
 
