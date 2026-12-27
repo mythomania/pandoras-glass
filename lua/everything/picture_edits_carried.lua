@@ -8,7 +8,7 @@ local file_carried = require("files.file_carried")
 local folder_carried = require("folders.folder_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "10147f44"
+local VERSION = "d310ab02"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local PictureEdits_of = weak.create() --: is(PictureEdits_of, weak.Weak(carried.Entry, picture_edits.PictureEdits))
@@ -96,13 +96,13 @@ function M.Look(side)
 	local function write(value, way)
 		--: is(value, picture_edits.Look)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("is_png", carried.boolean.write(value.is_png, way .. "/is_png")), carried.field("jpeg", carried.optional(M.Jpeg(side)).write(value.jpeg, way .. "/jpeg")) }) .. "}"
+		return "{" .. carried.join({ carried.field("is_png", carried.boolean.write(value.is_png, way .. "/is_png")), carried.field("is_jpeg", carried.boolean.write(value.is_jpeg, way .. "/is_jpeg")), carried.field("jpeg", carried.optional(M.Jpeg(side)).write(value.jpeg, way .. "/jpeg")) }) .. "}"
 	end
 	--: is_function(write, { picture_edits.Look, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { is_png = carried.boolean.read(f.is_png), jpeg = carried.optional(M.Jpeg(side)).read(f.jpeg) }
+		return { is_png = carried.boolean.read(f.is_png), is_jpeg = carried.boolean.read(f.is_jpeg), jpeg = carried.optional(M.Jpeg(side)).read(f.jpeg) }
 	end
 	--: is_function(read, { Optional(json.Json) }, { picture_edits.Look })
 	local function key() return nil end

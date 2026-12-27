@@ -122,7 +122,7 @@ return function(o)
 					end)
 				end
 				if part or over then
-					return o.cropping.crop({ picture = picture, bytes = bytes, jpeg = o.cropping.look(bytes), part = part or { x = 0, y = 0, width = w, height = h }, is_bare = true, over = over }, function(new, trouble)
+					return o.cropping.crop({ picture = picture, bytes = bytes, jpeg = o.cropping.look(bytes), part = part or { x = 0, y = 0, width = w, height = h }, is_png = false, is_bare = true, over = over }, function(new, trouble)
 						picture:close()
 						if new then verify(new.bytes, new.is_png, w, h) else told(nil, false, FAILED .. (trouble or "") .. ".") end
 					end)

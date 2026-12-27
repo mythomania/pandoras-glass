@@ -45,6 +45,7 @@ local own = {
 	["everything.picture_edits.Look"] = { is = "record",
 		fields = {
 			{ name = "is_png", kind = { is = "yes or no" } },
+			{ name = "is_jpeg", kind = { is = "yes or no" } },
 			{ name = "jpeg", kind = { is = "optional", of = { is = "type", name = "everything.picture_edits.Jpeg" } } },
 		},
 		functions = {},

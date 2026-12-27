@@ -80,13 +80,7 @@ export default function opening_pictures({ tiles, file_of, edits, folder_at }) {
 			/** @type {Opened} */
 			const opened = {
 				width, height, count, has_alpha, content: "", is_png: false, grid: undefined, close,
-				can_save(area) {
-					if (opened.is_png) return true;
-					const jpeg = look?.jpeg;
-					if (!jpeg) return false;
-					const { x, y } = turned.as_stored(jpeg.way, jpeg.width, jpeg.height, area);
-					return x % jpeg.step_x === 0 && y % jpeg.step_y === 0;
-				},
+				can_save: () => opened.is_png || (look?.is_jpeg ?? false),
 				show(area, _, known) {
 					if (edits && !look) edits.then((own) => own.look(file_of(part), (result) => {
 						if (result.is !== "done" || look) return;
@@ -114,9 +108,7 @@ export default function opening_pictures({ tiles, file_of, edits, folder_at }) {
 					edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: false, is_png, shapes }, (made) => {
 						if (made.is !== "done") return give(undefined);
 						const { id, is_png: became_png, said } = made.value;
-						// Another program gets the pixels themselves.
-						if (is_png) return void own.read(id, (read) => give(read.is === "done" ? { content: read.value, is_png: became_png, lost: said } : undefined));
-						give({ content: adds(own, id), is_png: became_png, lost: said, replace: replaces(own, id, around) });
+						give({ content: adds(own, id), read: (told) => own.read(id, (read) => told(read.is === "done" ? read.value : undefined)), is_png: became_png, lost: said, replace: replaces(own, id, around) });
 					}));
 				},
 				without: edits && ((area, shapes, give) => edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: true, is_png: false, shapes }, (made) => {

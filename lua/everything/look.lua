@@ -125,7 +125,7 @@ local function layers_json(layers)
 	--: is(layers, Layers)
 	local fields, as = {}, layers.as --: is(fields, Map(String, Json))
 	if as then fields.as = as end
-	fields.graphics_card, fields.color_notation, fields.preview_drops_mb = layers.graphics_card, layers.color_notation, layers.preview_drops_mb
+	fields.graphics_card, fields.color_notation, fields.preview_drops_mb, fields.jpeg_quality = layers.graphics_card, layers.color_notation, layers.preview_drops_mb, layers.jpeg_quality
 	local limits = {} --: is(limits, Map(String, Json))
 	for key, number in pairs(layers.model_limits or {}) do limits[key] = number end
 	if next(limits) then fields.model_limits = object(limits) end
@@ -435,7 +435,7 @@ function M.new(o)
 	local function holds(names)
 		--: is(names, List(String))
 		local first, name = names[1] or "", names[2] or ""
-		if first == "as" then return "system" elseif first == "graphics_card" then return "none" elseif first == "color_notation" then return notations.by_id(nil).id elseif first == "preview_drops_mb" then return "16" elseif first == "schemas" then return name == "on" and "true" or name == "formats" and names[3] and "true" or nil elseif first == "views" then return (name == "csv" or name == "tsv") and "table" or "by size" end
+		if first == "as" then return "system" elseif first == "graphics_card" then return "none" elseif first == "color_notation" then return notations.by_id(nil).id elseif first == "preview_drops_mb" then return "16" elseif first == "jpeg_quality" then return "as the file" elseif first == "schemas" then return name == "on" and "true" or name == "formats" and names[3] and "true" or nil elseif first == "views" then return (name == "csv" or name == "tsv") and "table" or "by size" end
 		local all, at_ = none(), (first == "all" or first == "light" or first == "dark") and 2 or 3
 		for _, layers in ipairs({ o.first, look.own() }) do
 			lay(all, layers.all)
