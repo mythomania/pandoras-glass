@@ -10,9 +10,9 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 ## Files
 - **Keys while dragging, on empty space of the desktop or on something that isn't a folder.** Taken: they do nothing there, and the drop opens the thing. Open: whether Ctrl should put a copy into the folder for pasted things.
 - **A link to something in the same folder** gets a number, like a copy ("a 2.txt"). Taken: that; other file managers write "Link to a.txt".
+- **Opening many files at once.** Taken: at most 50 windows by "Open" or by dropping; more are refused with a message, instead of asking first. The number is `MOST_WINDOWS` in lua/everything/thing_window.lua, not a setting.
 
 ## Texts and code
-- **Pictures from the network in a Markdown file** aren't loaded, so their description is shown. Taken: no action loads them yet. Open: whether there should be "Load pictures" for a file or a site.
 - **HTML in a Markdown file** is shown as far as it can be read (tables, pictures, `<details>`, `<kbd>`), not as source text. Taken: sizes, alignment, sound, video and comments are left out without a message.
 - **A link in a Markdown file that begins with `/`** starts at the root of the file system, in a web page at the shared folder. Taken: yes, though on GitHub it starts at the repository.
 - **Markdown files over 1 MB** open as text, with a button to format them. Taken: yes.
@@ -120,3 +120,35 @@ Taken by the app's agent, not settled by the user.
 - **A file dragged in from another program is moved when it's dragged out into a folder of ours.** Taken: yes, if that program allowed moving.
 - **Things stay on the shelf after they were copied somewhere.** Taken: yes; only moving takes them off.
 - **Ctrl copies and Shift moves.** Taken: yes, in every drag.
+
+## Loading from the web and PDF
+- **Pictures from the web in a document:** the user wants to allow them, by conditions: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "a global whitelist + per file, folder etc although folder maybe cant be 100% reliable", and the conditions "eventually the same language as everything else". Taken: nothing is loaded until allowed (web_access.md). Lists of trackers aren't read yet.
+- **PDFium,** which reads PDF files: the user said "acceptable cost for now perhaps". Taken by the coordinating agent: it isn't in the repository, but downloaded after asking when a PDF is first opened, with its checksum in the repository.
+- **Who builds PDFium.** Taken by the coordinating agent: the builds of github.com/bblanchon/pdfium-binaries for now, a third party. Open: whether to build it ourselves.
+
+## Archives
+Taken by the agent that built docs/archives.md, not settled by the user.
+
+- **Changing an archive in the app** (dropping files on it, renaming and deleting inside). Taken: not possible, and the app says so; the readers could do it for ZIP, tar and asar, but it has no undo yet.
+- **A drag out of an archive without a key.** Taken: it copies, and the archive keeps the entry.
+- **Which files open as a folder.** Taken: every file that one of the formats recognizes and that no earlier view shows, so a docx, epub or jar opens as a folder of its parts. "Extract Here" is only offered by name (zip, tar, 7z, …) or in a window that shows an archive.
+- **The name of the action.** Taken: "Extract Here", found in the search as unpack, unzip and untar too.
+- **7z, RAR, xz, zstd and bzip2 need libarchive of the system.** Taken: found by the loader or `LD_LIBRARY_PATH`; it isn't shipped with the app, so on NixOS these formats don't open by default. Open, three ways:
+  - *A setting for its path:* one field in `settings.toml` (say `archives.libarchive_path`) read through `everything/settings.lua` and handed to `linux/archives.lua`, which already takes a path. Its dependencies (libz, liblzma, libzstd, libbz2) are found from the library itself on NixOS. Small, but the person has to know a store path that changes with updates.
+  - *An installed `7z` as an implementation:* a Format beside `files/formats/solid.lua` that lists with `7z l -slt -ba` and reads an entry with `7z x -so`, run through `linux/commands.lua` in its sandbox, found on `PATH`. Reading one entry starts a process each time, and for a solid archive unpacks what is before it, so unpacking everything should be one `7z x -so` of all entries read in the listing's order. It also covers formats that libarchive doesn't read (and `unrar` the newest RAR). About 200 lines; on NixOS `7z` isn't installed by default either.
+  - *Shipping libarchive* in `native/`, built as the other libraries are: works everywhere without a setting, and costs about 1 MB per platform and its dependencies.
+- **A failed or stopped unpack** removes what it wrote. Open: keep it when it was stopped by the person.
+- **A ZIP with only DOS times** gets the time of unpacking, because its time zone is unknown. Other unpackers take the reader's zone.
+- **The limit against archives that unpack to too much.** Taken: the free space of the disk; no limit of its own and no question before a large one.
+- **Files for other programs** are unpacked into the app's cache folder when a program asks for them, and removed after a week. Open: whether that is soon enough, and Flatpak programs can't read them.
+
+
+## Boards
+Taken by the app's agent for the design in [boards](boards.md), not settled by the user.
+
+- **Clicking a file on a board** selects it; a double-click or Enter goes into it, so that the wheel scrolls its text. Otherwise the wheel moves the board.
+- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel, the middle button or Space+drag.
+- **Excalidraw's hand-drawn look.** Taken: clean lines at first; the file keeps its look for Excalidraw.
+- **How many files on a board are live at once.** Taken: 12, of these 2 films and 2 models; the others show their preview.
+- **Web addresses on a board** are cards. Taken: nothing is loaded before a click.
+- **tldraw.** Taken: reading only, and later.

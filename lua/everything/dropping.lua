@@ -4,7 +4,8 @@
 --     keys: the held modifiers in the order "ctrl+shift+alt" -> "copy", "move" or "link"
 --     can_link: whether links can be created
 --     holds(address): whether what is dropped into the folder there is put on the shelf (everything.shelf); nil: there is none
---   drops.carry(things, verb): these are offered from here now. verb: what dropping them into a folder does without keys. can_move: whether the keys can make it a move
+--   drops.carry(things, verb): these are offered from here now. verb: what dropping them into a folder does without keys: "move"; or "copy", if they can only be copied, as from an archive.
+--     can_move: whether the keys can make it a move
 --   drops.verb(given, folder) -> "copy", "move", "link" or "put" (on the shelf); nil if it isn't dropped into a folder, and what is dropped is only opened
 --   drops.text(given, folder) -> for example "Move to “Pictures”", or "" if nothing would happen
 --
@@ -49,7 +50,7 @@ function M.new(o)
 		if holds and holds(folder.at) then return "put" end
 		local is_own, wanted = given.types[handed.OWN] == true, asked(given)
 		if wanted == "link" and not (o.can_link and (is_own or given.types[FILES])) then wanted = nil end
-		if is_own then return not (wanted == "move" and not can_move_own) and wanted or usual end
+		if is_own then return not can_move_own and "copy" or wanted or usual end
 		-- Only files are moved, and only if the other program allows it: a text would be lost if saving it failed.
 		local can_move = given.can_move
 		if wanted == "move" and not (given.types[FILES] and can_move and can_move()) then wanted = nil end

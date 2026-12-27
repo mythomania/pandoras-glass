@@ -2,7 +2,7 @@
 --
 --   shelf.new(options) -> OnShelf; options:
 --     history: the clipboard history. folder: everything.shelf_folder's. reach
---     place_of(path): whether it's on an encrypted or a removable disk. kind(path), size(path): of a file on the disk. read_file(path). is_temporary(path): a program can remove it at any time. is_in_trash(path)
+--     place_of(path): whether it's on an encrypted or a removable disk. kind(path), size(path): of a file on the disk. read_file(path). lasts(path): "stays"; "unsure": another program can remove it at any time; "removed": this program unpacked it for others, and removes it later. is_in_trash(path)
 --     copies(things): the copies in the history that these things are, or nothing if one isn't. offered_of(copy): what it gives on the clipboard. file_with(name, content) -> the address of a file with it, or nil
 --     offer(things, verb): as everything.handed. say(text)
 --     later(fn): when nobody waits for an answer of another program any more
@@ -40,7 +40,7 @@ local M = {}
 
 --: local Copy = clipboard_shelves.Copy
 --: local Thing = thing.Thing
---: Options = { history = histories.History, folder = shelf_folders.ShelfFolder, reach = reaching.Reach, place_of = Function({ String }, { indexed.Place }), kind = Function({ String }, { Optional(String) }), size = Function({ String }, { Number }), read_file = Function({ String }, { Optional(String), Optional(String) }), is_temporary = Function({ String }, { Boolean }), is_in_trash = Function({ String }, { Boolean }),
+--: Options = { history = histories.History, folder = shelf_folders.ShelfFolder, reach = reaching.Reach, place_of = Function({ String }, { indexed.Place }), kind = Function({ String }, { Optional(String) }), size = Function({ String }, { Number }), read_file = Function({ String }, { Optional(String), Optional(String) }), lasts = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }),
 --:   copies = Function({ List(Thing) }, { List(Copy) }), offered_of = Function({ Copy }, { selections.Offered }), file_with = Function({ String, String }, { Optional(String) }), offer = Function({ List(Thing), String }, { selections.Offered }), say = Function({ String }, {}), later = Function({ Function({}, {}) }, {}) }
 --: Whole = Function({ List(Thing), Function({ List(Thing) }, {}) }, { Function({}, {}) })
 --: OnShelf = { holds = Function({ String }, { Boolean }), real = Function({ Thing }, { Thing }), real_at = Function({ String }, { String }), can_cut = Function({ Thing }, { Boolean }), offered = Function({ List(Thing), String }, { Optional(selections.Offered), String }), take = Function({ selections.Given, doing.Done }, {}), add = Function({ List(Thing), doing.Done }, {}),
@@ -140,10 +140,12 @@ function M.new(o)
 	local function put_path(path, origin, only_copies, at, told)
 		--: is(path, String); is(origin, String); is(only_copies, Boolean); is(at, Optional(Number)); is(told, Kept)
 		local name = path:match("([^/]+)/*$") or path
-		if o.is_temporary(path) and o.kind(path) == "file" and o.size(path) <= MOST_KEPT then
+		local lasts = o.lasts(path)
+		if lasts ~= "stays" and o.kind(path) == "file" and o.size(path) <= MOST_KEPT then
 			local bytes, type_ = o.read_file(path), formats.of_name(name)
 			if bytes and bytes ~= "" then return history.put(source_of({ type_ }, whole_of({ [type_] = bytes }), origin, o.place_of(path)), { name = name, title = name, only_copies = true, at = at }, told) end
 		end
+		if lasts == "removed" then return told(nil, "“" .. name .. "” is a folder or a large file in an archive. Extract it first.") end
 		history.put(source_of({ handed.OWN }, whole_of({ [handed.OWN] = reference(path) }), origin, o.place_of(path)), { name = name, title = name, only_copies = only_copies, at = at }, told)
 	end
 	--: is_function(put_path, { String, String, Boolean, Optional(Number), Kept }, {})
@@ -231,12 +233,26 @@ function M.new(o)
 		end
 		if given.types[handed.OWN] then
 			return given.read(handed.OWN, function(text)
-				given.done()
 				local _, addresses = handed.read(text or "")
 				-- What isn't a file is a copy in the history.
 				local all = {} --: is(all, List(Thing))
-				for i, one in ipairs(addresses) do all[i] = { at = thing.place(one), seen = one, type = "", name = "", value = {}, can = {} } end
-				add(all, told)
+				local has_loose = false
+				for i, one in ipairs(addresses) do
+					local at = thing.place(one)
+					all[i] = { at = at, seen = one, type = "", name = "", value = {}, can = {} }
+					has_loose = has_loose or not disk.path_of(at) and not at:find("^" .. HISTORY .. "/")
+				end
+				if not has_loose or not given.types["text/uri-list"] then
+					given.done()
+					return add(all, told)
+				end
+				-- What is in an archive has no path until it's unpacked for this.
+				given.read("text/uri-list", function(list)
+					given.done()
+					local paths = taking.addresses(list or "")
+					if #paths == 0 then return told(nil, "This can't be put on the shelf.") end
+					put_all(#paths, function(i, hear) put_path(paths[i] or "", rules.THIS, true, nil, hear) end, (paths[1] or ""):match("([^/]+)/*$"), told)
+				end)
 			end)
 		end
 		local can_move = given.can_move

@@ -195,9 +195,15 @@ return function(o)
 			return new
 		end
 		--: is_function(cells_of, { String, way.Small }, { Optional(shown.Shown) })
+		local function is_missing(key)
+			--: is(key, String)
+			local ask, one = around.is_missing, thing_at(key)
+			return ask ~= nil and one ~= nil and ask(one)
+		end
+		--: is_function(is_missing, { String }, { Boolean })
 		local function states_of(key)
 			--: is(key, String)
-			if over == key then return OVER elseif is_cut(key) then return CUT elseif key ~= held_key or all_now.index[key] then return NO_STATES end
+			if over == key then return OVER elseif is_cut(key) or is_missing(key) then return CUT elseif key ~= held_key or all_now.index[key] then return NO_STATES end
 			return (over or "") ~= "" and AWAY or HELD
 		end
 		--: is_function(states_of, { String }, { List(String) })
@@ -223,7 +229,8 @@ return function(o)
 				local text = at and arranging.text(part, all_now, at, around.written, small and small.count) or ""
 				if text ~= "" then texts[#texts + 1] = text end
 			end
-			if #parts > 0 then cells[3] = { look = rule("note"), text = table.concat(texts, " · ") } end
+			if is_missing(key) then texts = { "Missing" } end
+			if #parts > 0 or texts[1] then cells[3] = { look = rule("note"), text = table.concat(texts, " · ") } end
 			return cells
 		end
 		--: is_function(row, { String }, { List(things.Cell) })
@@ -238,6 +245,7 @@ return function(o)
 			if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = key, to = link_to(one) } } end
 			local cells = { { look = rule("icon"), thing = icon }, title } --: is(cells, List(things.Cell))
 			for i, part in ipairs(parts) do cells[#cells + 1] = { look = rule("part_" .. i), text = at and arranging.text(part, all_now, at, around.written, small and small.count) or "" } end
+			if parts[1] and is_missing(key) then cells[3] = { look = rule("part_1"), text = "Missing" } end
 			return cells
 		end
 		--: is_function(list_row, { String }, { List(things.Cell) })

@@ -1,6 +1,7 @@
 -- Values in a file with data by where they are, from the outside in: `{ "all", "opacity" }`. All that isn't meant stays byte by byte.
 --
 --   setting.put(language, text, names, piece) -> the text with this there, and with all that it has to be in; or nil and why not. piece: a record in any language with one entry, as data.language's `pieces` takes it; its value counts
+--   setting.append(language, text, names, pieces) -> the text with these at the end of the list that is there; or nil and why not. pieces: as for put
 --   setting.drop(language, text, names) -> the text without it, and without what is empty then; or nil and why not
 --   setting.differences(language, before, after) -> what was done to the values, each at the innermost place that says it; nil if one of them can't be read. A list counts as one value
 --   setting.join(language, base, mine, theirs) -> theirs with what mine did to base, and what theirs did otherwise at the same places, where it has mine now; or nil if that can't be done
@@ -85,6 +86,29 @@ function M.put(spoken, text, names, piece)
 	return nil, parts.FAILED
 end
 --: is_function(M.put, { Language, String, List(String), String }, { Optional(String), Optional(String) })
+
+function M.append(spoken, text, names, pieces)
+	--: is(spoken, Language); is(text, String); is(names, List(String)); is(pieces, List(String))
+	local doc = language.read_text(spoken, text)
+	local inside = top_of(doc)
+	for i, name in ipairs(names) do
+		local there = inside and named(inside, name)
+		if not there or there.kind ~= (i < #names and "record" or "list") then return nil, parts.FAILED end
+		inside = doc.inside(there.value_from, there.key)
+	end
+	if not inside then return nil, parts.FAILED end
+	local new = {} --: is(new, List(language.New))
+	for i, piece in ipairs(pieces) do
+		local read, no = spoken.pieces(piece, true)
+		local one = read and read[1]
+		if not one then return nil, no end
+		new[i] = { name = nil, source = one.source }
+	end
+	local edit, why = doc.add(inside.at, inside.key, inside.count, new)
+	if not edit then return nil, why end
+	return applied(text, edit.parts), nil
+end
+--: is_function(M.append, { Language, String, List(String), List(String) }, { Optional(String), Optional(String) })
 
 function M.drop(spoken, text, names)
 	--: is(spoken, Language); is(text, String); is(names, List(String))

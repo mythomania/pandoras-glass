@@ -3,7 +3,10 @@
 --   solids.new(picture, told) -> solid; picture: one, or anything that is read like one. One that moves is there wherever one of its frames is. told(): once it's known
 --   solid:rects(x, y, scale, leeway, w, h) -> where that is in a room of w by h that shows the picture from x, y on, each of its pixels as large as scale: whole numbers, `leeway` more around each, so
 --     that a thin line can be had; nil: it isn't known yet, it can't be read, or there's nothing anywhere, which is no reason for it not to be had at all
+--   solid:rects_of(memory, across, down, w, h, boxes) -> the same for a picture that fills this room in another way. across(x), down(y): which place of the picture is seen there. boxes: Rects in pixels of the picture that are opaque, too
 --   solid:stop(): nobody wants to know any more
+local memories = require("bind.memory")
+local filled = require("draw.filled")
 local larges = require("picture.large")
 local pictures = require("picture.picture")
 local popups = require("window.popup")
@@ -16,6 +19,8 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 local SIDE, CELL = 512, 4
 -- What is less opaque than this (of 255) counts as nothing.
 local FAINT = 64
+-- How many rectangles a window's input region gets at most.
+local MOST_PLACES = 1000
 
 --: local Rect = popups.Rect
 
@@ -96,6 +101,33 @@ function Solid:rects(x, y, scale, leeway, w, h)
 	return out
 end
 --: is_function(Solid.rects, { Solid, Number, Number, Number, Number, Number, Number }, { Optional(List(Rect)) })
+
+function Solid:rects_of(memory, across, down, w, h, boxes)
+	--: is(memory, memories.Memory); is(across, Function({ Number }, { Number })); is(down, Function({ Number }, { Number })); is(w, Number); is(h, Number); is(boxes, List(Rect))
+	if not self.is_known then return nil end
+	local columns, rows = self.across, self.down
+	local function cell_of(place, size, count)
+		--: is(place, Number); is(size, Number); is(count, Number)
+		return max(0, min(count - 1, floor(place / size * count)))
+	end
+	--: is_function(cell_of, { Number, Number, Number }, { Number })
+	local seen = memory.Bytes(columns * rows)
+	for i = 0, columns * rows - 1 do if self.cells[i] then seen:set(i, 1) end end
+	for _, one in ipairs(boxes) do
+		for row = cell_of(one.y, self.height, rows), cell_of(one.y + one.h, self.height, rows) do
+			for column = cell_of(one.x, self.width, columns), cell_of(one.x + one.w, self.width, columns) do seen:set(row * columns + column, 1) end
+		end
+	end
+	local px, at = memory.UInt32s(w * h), memory.Int32s(w)
+	for x = 0, w - 1 do at:set(x, cell_of(across(x + 0.5), self.width, columns)) end
+	for y = 0, h - 1 do
+		local row = cell_of(down(y + 0.5), self.height, rows) * columns
+		for x = 0, w - 1 do if seen:get(row + at:get(x)) ~= 0 then px:set(y * w + x, 0xff000000) end end
+	end
+	local drawn = { px = px, w = w, h = h, stride = w, new = memory } --: is(drawn, filled.Drawn)
+	return filled(drawn, 1, MOST_PLACES)
+end
+--: is_function(Solid.rects_of, { Solid, memories.Memory, Function({ Number }, { Number }), Function({ Number }, { Number }), Number, Number, List(Rect) }, { Optional(List(Rect)) })
 
 function Solid:stop()
 	self.is_over = true

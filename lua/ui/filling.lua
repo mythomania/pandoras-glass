@@ -8,6 +8,8 @@
 --   filling.place(mode, w, h, box_w, box_h, scale) -> x, y, wide, high: where a picture of w by h is in the box, or the first one of its tiles. scale: of its own size, for the modes that have that
 --   filling.css(mode, wide) -> position, size, repeat: the same in CSS, where wide is how wide the picture is at that scale, as CSS has it. Not for nine parts, which are a border-image
 --   filling.insets(given, w, h) -> how wide the edges of nine parts are (top, right, bottom, left), in whole pixels of the picture, with a middle between them. given: nil: a third of its shorter side
+--   filling.along(mode, size, room, scale, first, last, repeats) -> f(at) -> which place of the picture is seen there: in one direction, for stretch, tiles and nine parts. size: of the picture, not mirrored. room: of the box
+--     first, last: the insets in this direction. repeats: how much larger than in the picture a repeated middle is, before it's made to fit a whole number of times
 --
 -- Whoever hands over a picture for mirrored_tile makes it of two by two (picture.filled), as CSS can't mirror one.
 local M = {}
@@ -70,5 +72,26 @@ function M.insets(given, w, h)
 	return { top, right, bottom, left }
 end
 --: is_function(M.insets, { Optional(List(Number)), Number, Number }, { List(Number) })
+
+function M.along(mode, size, room, scale, first, last, repeats)
+	--: is(mode, String); is(size, Number); is(room, Number); is(scale, Number); is(first, Number); is(last, Number); is(repeats, Number)
+	if M.is_tiled(mode) then
+		return function(at)
+			local place = at / scale
+			local number = floor(place / size)
+			place = place - number * size
+			return mode == "mirrored_tile" and number % 2 == 1 and size - place or place
+		end
+	elseif not M.is_nine(mode) then return function(at) return at * size / room end end
+	-- As draw.paint has it: edges that don't fit are made smaller together.
+	local fit = (first + last) * scale > room and room / ((first + last) * scale) or 1
+	local from, to, middle = first * scale * fit, room - last * scale * fit, size - first - last
+	local times = mode == "tiled_nine_patch" and max(1, floor((to - from) / (middle * repeats) + 0.5)) or 1
+	return function(at)
+		if at < from then return at / (scale * fit) elseif at >= to then return size - (room - at) / (scale * fit) end
+		return first + (at - from) / (to - from) * times % 1 * middle
+	end
+end
+--: is_function(M.along, { String, Number, Number, Number, Number, Number, Number }, { Function({ Number }, { Number }) })
 
 return M

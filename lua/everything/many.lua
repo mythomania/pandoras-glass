@@ -5,7 +5,8 @@
 --     Many: count. at(i): the address without a version. thing(i): made now, about 0.2 ms; as it was when it was selected; or nil
 --   many.count(list) -> of the things it stands for
 --   many.whole(list, tools, told) -> stop: told(all things), made in slices, so that others get their turn. Also for other lists, then at once
---   many.offer(list, verb, tools, offer) -> Offered of all of them; the content is made once somebody reads it. offer(list): that of a list that is all there is
+--   many.offer(list, verb, tools, needs_versions, offer) -> Offered of all of them; the content is made once somebody reads it. offer(list): that of a list that is all there is
+--     needs_versions: offer() also needs each one's version (thing.seen) for other programs, not only its address
 --   many.given(types) -> the list and the verb with which it was offered here, without reading it, or nil: it's from elsewhere, or not the last one
 local listed = require("everything.listed")
 local reaching = require("everything.reach")
@@ -102,7 +103,8 @@ function M.given(types)
 end
 --: is_function(M.given, { Map(String, Boolean) }, { Optional(List(Thing)), String })
 
-function M.offer(list, verb, tools, offer)
+function M.offer(list, verb, tools, needs_versions, offer)
+	--: is(needs_versions, Boolean)
 	--: is(verb, String)
 	--: is(list, List(Thing)); is(tools, Tools); is(offer, Function({ List(Thing) }, { selections.Offered }))
 	local base, many = offer(list), known[list]
@@ -123,7 +125,7 @@ function M.offer(list, verb, tools, offer)
 	types[#types + 1] = id
 	last[place] = { id = id, list = list, verb = verb }
 	return { can_move = base.can_move, types = types, keeps = base.keeps, write = function(mime, give)
-		if mime ~= own then
+		if mime ~= own and not needs_versions then
 			local now = plain
 			if not now then
 				local all = {} --: is(all, List(Thing))
@@ -148,6 +150,6 @@ function M.offer(list, verb, tools, offer)
 		end)
 	end }
 end
---: is_function(M.offer, { List(Thing), String, Tools, Function({ List(Thing) }, { selections.Offered }) }, { selections.Offered })
+--: is_function(M.offer, { List(Thing), String, Tools, Boolean, Function({ List(Thing) }, { selections.Offered }) }, { selections.Offered })
 
 return M

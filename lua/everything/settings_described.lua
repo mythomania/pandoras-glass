@@ -103,6 +103,13 @@ function M.type(ids, cards, commands)
 	of_types[#of_types + 1] = field("interface", partial, "Search, menus and dialogs. Toolbars only take the fonts.")
 	local views = {} --: is(views, List(types.Field))
 	for i, one in ipairs(languages.formats) do views[i] = field(one.id, { is = "text", choices = { "tree", "text" } }, one.label .. " files. Not set: as a tree, or as text if the file is so large that the tree is slow.") end
+	local web_rule = record({
+		field("scheme", { is = "text", choices = { "https", "http" } }, "https: only encrypted."),
+		field("host", TEXT, "One host, such as img.example.org."),
+		field("domain", TEXT, "A domain with all hosts below it, such as example.org."),
+		field("path", TEXT, "The beginning of the path, up to a “/” or all of it, such as /badges."),
+		field("kind", { is = "text", choices = { "picture", "schema" } }, "What is loaded."),
+	})
 	views[#views + 1] = field("markdown", { is = "text", choices = { "formatted", "text" } }, "Markdown files. Not set: formatted, or as text if the file is very large.")
 	for _, id in ipairs({ "csv", "tsv" }) do views[#views + 1] = field(id, { is = "text", choices = { "table", "text" } }, id:upper() .. " files. Not set: as a table.") end
 	local formats = {} --: is(formats, List(types.Field))
@@ -145,8 +152,11 @@ function M.type(ids, cards, commands)
 			field("enabled", BOOLEAN, "Use schemas, which say what can be in a data file."),
 			field("enabled_by_format", record(formats), "By format."),
 			field("by_file_name", { is = "record", fields = {}, others = TEXT }, "Name or pattern such as *.app.json, and the address or path of its schema, or none."),
-			field("allowed_hosts", { is = "record", fields = {}, others = BOOLEAN }, "Hosts from which schemas are always downloaded without asking."),
 		}), "JSON Schemas of data files (JSON, YAML, TOML and similar)."),
+		field("web_access", record({
+			field("allow", { is = "list", of = web_rule }, "What is loaded from the web without asking, such as pictures in a document. An entry with nothing in it, {}: everything."),
+			field("block", { is = "list", of = web_rule }, "What is never loaded, even if “allow” has it."),
+		}), "Loading from the web. A server that is asked learns when a file is opened and the network address of this computer."),
 		field("clipboard_history", record({
 			field("enabled", BOOLEAN, "Remember what is copied."),
 			field("record_other_programs", BOOLEAN, "Also what is copied in other programs."),

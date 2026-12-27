@@ -77,6 +77,6 @@ return function(reach, files_at, removed_at)
 			if folder == nil then return told(why) end
 			reach.call(one.seen, "move_to", object({ folder = folder, name = name }), function(moved) told(moved.is ~= "done" and results.why(moved) or nil) end)
 		end)
-	end, keep_in_trash = function(_, _, told) told("The content can't be moved to the trash from here.") end, copy = copy, carry = function() return nil end } --: is(files, doing.Files)
+	end, keep_in_trash = function(_, _, told) told("The content can't be moved to the trash from here.") end, inside_at = function() return nil end, copy = copy, carry = function() return nil end } --: is(files, doing.Files)
 	return files
 end

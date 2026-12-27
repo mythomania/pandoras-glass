@@ -13,7 +13,7 @@ A place to put things during a drag, and to drag them out of later. Built on Dec
 
 **Not built:**
 
-- A file that is gone keeps its place, but nothing marks it except that its size and preview are missing. Opening it says that it doesn't exist.
+- A folder in an archive, or a file above 64 MiB in one, can't be put there; the message says to extract it first. Smaller files are kept as a copy of their content.
 - A temporary file above 64 MiB stays a reference, without a note about that.
 - Undoing a move after a restart brings the file back, but not onto the shelf.
 - If another program moves a file that was dragged to it with Shift, the file counts as gone.
@@ -73,7 +73,7 @@ The key is a system-wide shortcut where the desktop offers them to programs (KDE
 - **Files in temporary folders,** such as from archive managers and the document portal: a copy of the content, because the file will soon be gone. Up to the history's limit per format (64 MiB); above that, only a reference.
 - **Files on encrypted or removable disks:** remembered only until the program ends, as in the history.
 
-**If a file changes,** the shelf shows and gives the file as it is now. **If our program moves or renames it,** the entry follows. **If it's gone,** the entry stays. It works again when the file or its disk is back. A file that another program renamed counts as gone; nothing is guessed.
+**If a file changes,** the shelf shows and gives the file as it is now. **If our program moves or renames it,** the entry follows. **If it's gone,** the entry stays, faded and marked "Missing", as is any link in a folder whose target is gone. Opening it says that it no longer exists. It works again when the file or its disk is back. A file that another program renamed counts as gone; nothing is guessed.
 
 **It survives a restart,** like the history.
 

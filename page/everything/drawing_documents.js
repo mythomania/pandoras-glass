@@ -1,8 +1,8 @@
 // Shows Markdown files for lua/everything/ways/document.lua in a page: the computer reads them (lua/everything/rendered_texts.lua), and the browser lays them out, scrolls, searches and copies.
 // lua/everything/drawn_document.lua is the one for windows.
 //
-//   drawing_documents({ documents, color, language_of, tiles, picture_at }) -> draw(around) -> a Drawn. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/in_page/parts.lua
-import { ColoredTexts, SHEET } from "../colored.js";
+//   drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) -> draw(around, offer) -> a Drawn. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/in_page/parts.lua
+import { ColoredTexts, places_in, SHEET } from "../colored.js";
 import { pictures } from "../web/pictures.js";
 import * as looks from "../ui/looks.js";
 /** @import { DocumentOptions } from "../in_page/parts.js" */
@@ -10,6 +10,7 @@ import * as looks from "../ui/looks.js";
 /** @import { Around } from "./way.js" */
 /** @import { Surface } from "../drawn.js" */
 /** @import { Running } from "../results.js" */
+/** @import { File } from "./rendered_texts.js" */
 
 /** What the rules of from_document don't say, as they are for a whole page. */
 const OWN = new CSSStyleSheet();
@@ -29,10 +30,10 @@ const AHEAD = "600px";
 const css = (color) => `${looks.hex(0xff000000 + color % 2 ** 24)}${Math.floor(color / 2 ** 24).toString(16).padStart(2, "0")}`;
 
 /** @param {DocumentOptions} o */
-export default function drawing_documents({ documents, color, language_of, tiles, picture_at }) {
+export default function drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) {
 	const all = pictures(tiles);
-	/** @param {Around} around @returns {Drawn} */
-	return (around) => {
+	/** @param {Around} around @param {(address: string) => void} offer @returns {Drawn} */
+	return (around, offer) => {
 		const host = document.createElement("div"), inside = document.createElement("div"), looked = new CSSStyleSheet();
 		/** What is stopped when another text is shown. @type {(() => void)[]} */
 		let stops = [];
@@ -40,7 +41,9 @@ export default function drawing_documents({ documents, color, language_of, tiles
 		let running;
 		/** @type {HTMLElement | undefined} */
 		let node;
-		let asks = false, is_closed = false, css_now = "", down = 0;
+		let asks = false, is_closed = false, css_now = "", down = 0, text_now = "", is_once = false;
+		/** The one that is shown, for its own rules about pictures. @type {File | undefined} */
+		let own_file;
 		const colored = new ColoredTexts();
 		/** @type {Parameters<ColoredTexts["update"]>[0]} */
 		let codes = [];
@@ -65,7 +68,17 @@ export default function drawing_documents({ documents, color, language_of, tiles
 				stop();
 				revoke();
 			});
-			picture_at(around.at(), image.dataset.src ?? "", (file) => {
+			const address = image.dataset.src ?? "";
+			/** @param {(file: File | undefined) => void} told */
+			const find = (told) => {
+				if (!/^(https?:)?\/\//i.test(address)) return picture_at(around.at(), address, told);
+				documents((there) => {
+					if (is_over) return;
+					const loading = there.load_picture({ file: own_file, address, is_once }, (result) => told(result.is === "done" ? result.value : undefined));
+					stop = () => loading.stop();
+				});
+			};
+			find((file) => {
 				if (!file || is_over) return;
 				stop = all.fitting(file, (inside.clientWidth || 720) * devicePixelRatio, (found) => {
 					if (!found) return;
@@ -107,6 +120,21 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			for (const one of inside.querySelectorAll("img[data-src], pre > code")) seen.observe(one);
 			if (node) node.scrollTop = down;
 		}
+		/** @param {() => void} ready */
+		function read(ready) {
+			running?.stop();
+			documents((there) => {
+				if (is_closed) return;
+				running = there.read({ text: text_now, file: own_file, is_once }, (result) => {
+					if (is_closed || result.is === "stopped") return;
+					if (result.is === "done") {
+						if (result.value.css !== css_now) looked.replaceSync(css_now = result.value.css);
+						put(result.value.html);
+					} else around.say(result.why);
+					ready();
+				});
+			});
+		}
 		inside.addEventListener("click", (e) => {
 			const link = e.target instanceof Element ? e.target.closest("a[data-to]") : undefined, to = link instanceof HTMLElement ? link.dataset.to ?? "" : undefined;
 			if (to === undefined) return;
@@ -119,7 +147,8 @@ export default function drawing_documents({ documents, color, language_of, tiles
 				}
 			} else if (link?.getAttribute("href") === "#") {
 				e.preventDefault();
-				around.follow_link?.(to);
+				if (to.startsWith("?load=")) offer(to.slice("?load=".length));
+				else around.follow_link?.(to);
 			}
 			// Everything else is the browser's.
 			e.stopPropagation();
@@ -142,17 +171,11 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			/** @type {any} In a page, a document is a Surface. */
 			shown: surface,
 			show(text, ready) {
-				running?.stop();
-				documents((there) => {
-					if (is_closed) return;
-					running = there.read({ text }, (result) => {
-						if (is_closed || result.is === "stopped") return;
-						if (result.is === "done") {
-							if (result.value.css !== css_now) looked.replaceSync(css_now = result.value.css);
-							put(result.value.html);
-						} else around.say(result.why);
-						ready();
-					});
+				text_now = text;
+				file_at(around.at(), (file) => {
+					if (is_closed || text !== text_now) return;
+					own_file = file;
+					read(ready);
 				});
 			},
 			wear(document, scale) {
@@ -163,7 +186,21 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			high: () => undefined,
 			headings: () => [...inside.querySelectorAll("h1, h2, h3, h4, h5, h6")].flatMap((one) => one.id ? [{ level: Number(one.localName[1]), name: one.textContent, id: one.id }] : []),
 			go: (id) => void go(id),
-			place() {},
+			place(told) {
+				const body = inside.firstElementChild, top = node?.getBoundingClientRect().top ?? 0, all_blocks = [...body?.children ?? []];
+				const number = all_blocks.findIndex((one) => one.getBoundingClientRect().bottom > top) + 1, text = text_now;
+				if (number === 0) return;
+				documents((there) => void there.find_block({ text, number }, (result) => {
+					if (result.is !== "done" || result.value === undefined) return;
+					const at = places_in(text)(result.value);
+					told({ from_byte: at, to_byte: at, text: "" });
+				}));
+			},
+			load(once) {
+				is_once ||= once;
+				down = node?.scrollTop ?? down;
+				read(() => {});
+			},
 			close() {
 				is_closed = true;
 				running?.stop();
