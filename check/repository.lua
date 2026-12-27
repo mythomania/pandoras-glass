@@ -12,7 +12,6 @@ return {
 	-- Which files find their modules in which directories.
 	module_roots = {
 		{ "lua/", "lua/" },
-		{ "tests/", "lua/", "tests/" },
 		{ "check/", "check/" },
 		{ "page/", "lua/" },
 		{ "tools/dbus/", "lua/" },
@@ -33,14 +32,6 @@ return {
 		["lua/windows.lua"] = true,
 		["lua/everything/start.lua"] = true,
 		["lua/sandbox.lua"] = true,
-		["tests/bind/run.lua"] = true,
-		["tests/conformance.lua"] = true,
-		["tests/late_language_server.lua"] = true,
-		["tests/looks/card.lua"] = true,
-		["tests/looks/compare.lua"] = true,
-		["tests/page/run_computer.lua"] = true,
-		["tests/run.lua"] = true,
-		["tests/store/run.lua"] = true,
 		["tools/claims/keep.lua"] = true,
 		["tools/claims/write.lua"] = true,
 		["tools/dbus/write.lua"] = true,
@@ -72,17 +63,10 @@ return {
 		["tools/windows/package.lua"] = true,
 		["tools/windows/shut_inside.lua"] = true,
 		["tools/kernel/facts.lua"] = true,
-		["tests/locked/calls.lua"] = true,
-		["tests/late_language_server.lua"] = true,
-		["tests/made_up_models.lua"] = true,
 	},
 
 	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
-	-- Of the tests, those that say their types.
-	typed = { "lua/", "tests/asking_test.lua", "tests/page_test.lua",
-		"tests/page/arranged.lua", "tests/page/basics.lua", "tests/page/marked.lua", "tests/page/numbers.lua", "tests/page/steps.lua",
-		"tests/page/plane.lua", "tests/page/things.lua", "tests/plane_test.lua", "tests/screen_reader_test.lua", "tests/things_test.lua", "tests/ui_test.lua",
-		"tests/ui_window_test.lua", "tests/web_test.lua" },
+	typed = { "lua/" },
 	untyped = {
 		["lua/bind/raw.lua"] = "calls C, whose values have no types",
 		["lua/bind/raw_linux.lua"] = "calls C, whose values have no types",
