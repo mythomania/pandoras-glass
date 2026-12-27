@@ -334,6 +334,8 @@ M.people = {
 	-- Worded by the Way that has it (everything.ways.row).
 	open_parent = { label = "Open the row above it", is_here = true },
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
+	set_property = { label = "Set property…", words = "tag label mark flag star favorite bookmark comment note metadata attribute add" },
+	remove_property = { label = "Remove property…", words = "tag label mark flag star favorite bookmark comment note metadata attribute untag delete" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
 	paste_as = { label = "Paste as…", words = "plain text without formatting special", is_here = true },
@@ -895,6 +897,8 @@ M.groups = {
 		reload
 		put_on_shelf
 		remove_from_shelf
+		set_property
+		remove_property
 		remove
 		put_back
 		delete_permanently
@@ -1148,6 +1152,7 @@ M.look = values.fields(json.read_any([[
 --: Source = { label = String, scope = List(String) }
 M.sources = {
 	actions = { label = "Actions", scope = { "action", "actions" } },
+	properties = { label = "Properties", scope = { "property", "properties" } },
 	recent = { label = "Recently opened", scope = { "recent" } },
 	files = { label = "Files", scope = { "file", "files" } },
 	program = { label = "App", scope = { "program", "setting", "settings" } },

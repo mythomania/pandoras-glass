@@ -63,7 +63,7 @@ return function(o)
 		local name = sys.clipboards.name_of(id)
 		say(is_so and "Clipboard items from " .. name .. " are no longer remembered" or "Clipboard items from " .. name .. " are remembered again")
 	end
-	return { history = history, follow = follow, watch = function(all)
+	return { history = history, keeper = keeper, follow = follow, watch = function(all)
 		copies = all
 		watch_desktop(true)
 	end, close = function()
