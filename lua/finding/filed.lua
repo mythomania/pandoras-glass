@@ -5,6 +5,7 @@
 --     is_only_read: for searching while another process writes. The file has to exist, in this version
 --     file:begin_pass() -> the last token of the source, and whether there has been a complete pass. From here on, it records what still exists
 --     file:stamps(keys) -> the stamp of each, "" if it isn't indexed
+--     file:look_up(keys, names) -> a Known of each: its stamp, and its properties with these names as they were put; stamp "": it isn't indexed
 --     file:put(list): Things. properties: nil: it exists, but isn't of the type that this index is for. unread: the names of its texts that haven't been read yet
 --     file:keep(keys), file:keep_below(starts): marks them as still existing; keep_below: everything with these key prefixes
 --     file:take_out(keys, is_tree): is_tree: also removes their descendants, whose keys continue with "/"
@@ -25,6 +26,10 @@ local M = {}
 --: Thing = { key = String, stamp = String, properties = Optional(List(property.Property)), unread = List(String) }
 --: Unread = { name = String, count = Number, count_failed = Number }
 --: Found = { key = String, stamp = String }
+--: Known = {
+--:   stamp = String,
+--:   properties = List(property.Property),
+--: }
 --: Search = { go_on = Function({ Number, Number }, { List(Found), Boolean }) }
 --: Options = { library = c_rows.Library, memory = memories.Memory, path = String, now_ms = Function({}, { Number }), is_only_read = Boolean }
 
@@ -202,6 +207,24 @@ function File:stamps(keys)
 	return all
 end
 --: is_function(File.stamps, { File, List(String) }, { List(String) })
+
+function File:look_up(keys, names)
+	--: is(keys, List(String)); is(names, List(String))
+	local all, own, wanted = {}, self:query("thing"), {}
+	--: is(all, List(Known)); is(wanted, Set(String))
+	for _, name in ipairs(names) do wanted[name] = true end
+	for i, key in ipairs(keys) do
+		local one = { stamp = "", properties = {} } --: is(one, Known)
+		if own:one({ rows.bytes(key) }) then
+			local n = own:number(1) or 0
+			one.stamp = own:text(2) or ""
+			one.properties = self.values:written(n, wanted)
+		end
+		all[i] = one
+	end
+	return all
+end
+--: is_function(File.look_up, { File, List(String), List(String) }, { List(Known) })
 
 function File:put(list)
 	--: is(list, List(Thing))

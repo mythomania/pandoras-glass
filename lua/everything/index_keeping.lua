@@ -10,7 +10,7 @@ local metadata = require("picture.metadata.reading")
 local png_chunk = require("draw.png_chunk")
 local text_files = require("everything.text_files")
 local executables = require("executables.reading").new({})
-local weights = require("weights.reading")
+local file_properties = require("everything.file_properties")
 
 return function(sys)
 	--: is(sys, companions.Inside)
@@ -24,5 +24,5 @@ return function(sys)
 		if not text_files.is_text(bytes) then return nil, "binary" end
 		local text = text_files.read(bytes)
 		return text, text and "" or "encoded"
-	end, read_properties = executables.find_by(weights.find_by(metadata.new({ memory = sys.memory, open = nil, chunk = png_chunk(sys.memory) }).properties)) }) })
+	end, read_properties = file_properties.chain({ pictures = metadata.new({ memory = sys.memory, open = nil, chunk = png_chunk(sys.memory) }).properties, executables = executables, memory = sys.memory }) }) })
 end

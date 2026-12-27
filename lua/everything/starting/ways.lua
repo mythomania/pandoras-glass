@@ -37,17 +37,39 @@ return function(o)
 	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory),
 		flattened = require("picture.flattened_reading").new({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }) })
 	local weights, executables = require("weights.reading"), require("executables.reading").new({ is_there = function(path) return sys.files.status(path) ~= nil end })
-	local properties = require("everything.recognized").found_by(executables.find_by(weights.find_by(require("film.facts").found_by(metadata.properties))))
-	-- What the columns of folders say of what is inside files: of folders on the disk, a few files at a time.
-	local read_values = require("files.read_values")
-	local values = read_values.named(read_values.new({ reader = properties, at_once = 4, most_kept = 100000 }), function(at, name, give)
+	local properties = require("everything.file_properties").chain({ pictures = metadata.properties, executables = executables, memory = sys.memory })
+	-- What the columns of folders say of what is inside files, of folders on the disk: from the folder's index where it has read the file, else read a few files at a time and saved
+	-- beside the indexes, which only this user can read, as it has names of files.
+	local read_names = require("everything.arranging").read_names(require("everything.arranging").FOLDER)
+	local values_at = sys.own_path("cache")
+	if values_at and not sys.files.make_private(values_at .. "/columns") then values_at = nil end
+	local disk_work, changes = require("files.disk_work"), require("finding.changes")
+	-- The stamp that an index has of the file with this mark of a listing, if it's as it is now; "": the mark isn't a file's status on a disk, or the file is too new for a stamp.
+	local function stamp_of(mark, unix_seconds)
+		local ok, status = pcall(disk_work.from_text, mark)
+		if not ok or status.kind ~= "file" then return "" end
+		return changes.stamp_of(status.mtime + status.mtime_ns / 1e9, status.size, disk_work.version_of(status), unix_seconds)
+	end
+	local values = require("files.read_values").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reader = properties, names = read_names, at_once = 4, most_kept = 100000, most_saved = 20000, file_of = function(at, name, give)
 		local path = on_disk.path_of(at)
 		if not path then return give(nil) end
 		disk.at(path).find_one(name, function(found)
 			local entry = found.is == "done" and found.value or nil
 			give(entry and entry.is == "file" and entry.file or nil)
 		end)
-	end)
+	end, indexed = function(at, wanted, told)
+		local path = on_disk.path_of(at)
+		local place = path and o.index_of(path)
+		if not place then return told(nil) end
+		local paths, stamps, now = {}, {}, sys.unix_time()
+		for i, one in ipairs(wanted) do paths[i], stamps[i] = one.name, stamp_of(one.mark, now) end
+		place.index.look_up(place.below, paths, read_names, function(known)
+			if known.is ~= "done" then return told(nil) end
+			local found = {}
+			for i, one in ipairs(known.value) do if stamps[i] ~= "" and one.stamp == stamps[i] then found[i] = one.properties end end
+			told(found)
+		end)
+	end, saved = values_at and { read = function() return o.saving.read(values_at .. "/columns/values") end, write = function(bytes) o.saving.replace(values_at .. "/columns/values", bytes, function() end) end } or nil })
 	-- What a film's container says (film.facts), of a file of the disk.
 	local function film_facts(at, told)
 		local path = on_disk.path_of(at)

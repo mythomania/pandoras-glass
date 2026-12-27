@@ -97,6 +97,12 @@ M.people = {
 	show_length = { label = "Show or hide length", words = "column duration time video audio", is_here = true },
 	show_dimensions = { label = "Show or hide dimensions", words = "column width height resolution pixels image video", is_here = true },
 	show_frame_rate = { label = "Show or hide frame rate", words = "column fps video", is_here = true },
+	show_font_family = { label = "Show or hide font family", words = "column typeface name", is_here = true },
+	show_font_style = { label = "Show or hide font style", words = "column weight bold italic", is_here = true },
+	show_architecture = { label = "Show or hide architecture", words = "column weights gguf safetensors llama", is_here = true },
+	show_parameters = { label = "Show or hide parameters", words = "column weights gguf safetensors count size", is_here = true },
+	show_quantization = { label = "Show or hide quantization", words = "column weights gguf safetensors precision bits", is_here = true },
+	show_context_length = { label = "Show or hide context length", words = "column weights gguf tokens window", is_here = true },
 	show_contained = { label = "Show or hide size with contents", about = "Sizes are the files' own, not the space they take on the disk. A file with two names counts twice. Links aren't followed, and other file systems aren't counted.", words = "column folder size disk usage space", is_here = true },
 	filter = { label = "Filter", words = "show only search in folder hide type", is_here = true },
 	filter_rows = { label = "Filter", words = "show only rows hide where", is_here = true },
@@ -107,6 +113,12 @@ M.people = {
 	sort_by_length = { label = "Sort by length", words = "duration longest shortest order", is_here = true },
 	sort_by_dimensions = { label = "Sort by dimensions", words = "resolution pixels largest smallest order", is_here = true },
 	sort_by_frame_rate = { label = "Sort by frame rate", words = "fps order", is_here = true },
+	sort_by_font_family = { label = "Sort by font family", words = "typeface name order", is_here = true },
+	sort_by_font_style = { label = "Sort by font style", words = "weight bold italic order", is_here = true },
+	sort_by_architecture = { label = "Sort by architecture", words = "weights gguf safetensors llama order", is_here = true },
+	sort_by_parameters = { label = "Sort by parameters", words = "weights gguf safetensors count largest smallest order", is_here = true },
+	sort_by_quantization = { label = "Sort by quantization", words = "weights gguf safetensors precision bits order", is_here = true },
+	sort_by_context_length = { label = "Sort by context length", words = "weights gguf tokens window order", is_here = true },
 	read_all = { label = "Read all", words = "sort length dimensions files inside whole folder", is_here = true },
 	stop_reading = { label = "Stop reading", words = "sort length dimensions files cancel", is_here = true },
 	sort_by_contained = { label = "Sort by size with contents", about = "Sizes are the files' own, not the space they take on the disk. A file with two names counts twice. Links aren't followed, and other file systems aren't counted.", words = "folder size disk usage space largest smallest order", is_here = true },
@@ -864,6 +876,12 @@ M.groups = {
 		show_length
 		show_dimensions
 		show_frame_rate
+		show_font_family
+		show_font_style
+		show_architecture
+		show_parameters
+		show_quantization
+		show_context_length
 		show_contained
 		filter
 		filter_rows
@@ -877,6 +895,12 @@ M.groups = {
 		sort_by_length
 		sort_by_dimensions
 		sort_by_frame_rate
+		sort_by_font_family
+		sort_by_font_style
+		sort_by_architecture
+		sort_by_parameters
+		sort_by_quantization
+		sort_by_context_length
 		read_all
 		stop_reading
 		sort_by_contained
