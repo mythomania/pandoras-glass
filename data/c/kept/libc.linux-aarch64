@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 linux-aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/LIBC/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file a2407ccede8e47850e8ee6af52d0f8cc2effa2e0
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input 643352a6ca0f0935 data/c/claims/libc/looked-up.claims
+input 3de32ca52334aca2 data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -253,6 +253,7 @@ needs opendir	declare release_closedir;declare opendir;kind DIR;release closedir
 needs pipe2	declare release_close;declare pipe2;kind Descriptor;release close;
 needs poll	declare type_pollfd;declare poll;layout pollfd;kind Descriptor;
 needs pollfd	declare type_pollfd;layout pollfd;kind Descriptor;
+needs posix_getdents	declare posix_getdents;kind Descriptor;
 needs posix_openpt	declare release_close;declare posix_openpt;kind Descriptor;release close;
 needs posix_spawn	declare posix_spawn;kind posix_spawn_file_actions_t;kind posix_spawnattr_t;
 needs posix_spawn_file_actions_addchdir_np	declare posix_spawn_file_actions_addchdir_np;kind posix_spawn_file_actions_t;
@@ -377,69 +378,70 @@ call open.O_CREAT	29498 927
 call opendir	30426 549
 call pipe2	30976 856
 call poll	31833 893
-call posix_openpt	32727 675
-call posix_spawn	33403 1065
-call posix_spawn_file_actions_addchdir_np	34469 617
-call posix_spawn_file_actions_addclose	35087 607
-call posix_spawn_file_actions_adddup2	35695 1065
-call posix_spawn_file_actions_addopen	36761 928
-call posix_spawn_file_actions_destroy	37690 613
-call posix_spawn_file_actions_init	38304 590
-call posix_spawnattr_destroy	38895 567
-call posix_spawnattr_init	39463 555
-call posix_spawnattr_setflags	40019 668
-call prctl.PR_SET_NAME	40688 501
-call prctl.PR_SET_NO_NEW_PRIVS	41190 901
-call prctl.PR_SET_PDEATHSIG	42092 515
-call prctl.PR_SET_SECCOMP	42608 992
-call pread	43601 885
-call ptsname_r	44487 732
-call pwrite	45220 837
-call read	46058 789
-call readdir	46848 555
-call readlink	47404 687
-call realpath	48092 662
-call recvmsg	48755 1071
-call removexattr	49827 515
-call rename	50343 485
-call renameat2	50829 895
-call rmdir	51725 441
-call sendmsg	52167 1083
-call setpriority	53251 663
-call setrlimit	53915 690
-call setsid	54606 409
-call setsockopt.NETLINK_ADD_MEMBERSHIP	55016 1005
-call setsockopt.SO_REUSEADDR	56022 943
-call setsockopt.TCP_NODELAY	56966 937
-call setusershell	57904 227
-call setxattr	58132 855
-call sigaddset	58988 658
-call sigemptyset	59647 531
-call sigismember	60179 658
-call sigpending	60838 528
-call sigprocmask	61367 1024
-call sigtimedwait	62392 1104
-call socket	63497 945
-call socketpair	64443 1083
-call stat	65527 548
-call statvfs	66076 570
-call statx	66647 998
-call strerror	67646 357
-call symlink	68004 489
-call sync	68494 211
-call syncfs	68706 497
-call syscall.SYS_ioctl	69204 921
-call syscall.SYS_landlock_create_ruleset	70126 1091
-call syscall.SYS_landlock_restrict_self	71218 785
-call syscall.SYS_pidfd_open	72004 759
-call tcgetattr	72764 701
-call tcsetwinsize	73466 689
-call tzset	74156 213
-call unlink	74370 444
-call unlockpt	74815 503
-call vhangup	75319 401
-call waitpid	75721 771
-call write	76493 740
+call posix_getdents	32727 950
+call posix_openpt	33678 675
+call posix_spawn	34354 1065
+call posix_spawn_file_actions_addchdir_np	35420 617
+call posix_spawn_file_actions_addclose	36038 607
+call posix_spawn_file_actions_adddup2	36646 1065
+call posix_spawn_file_actions_addopen	37712 928
+call posix_spawn_file_actions_destroy	38641 613
+call posix_spawn_file_actions_init	39255 590
+call posix_spawnattr_destroy	39846 567
+call posix_spawnattr_init	40414 555
+call posix_spawnattr_setflags	40970 668
+call prctl.PR_SET_NAME	41639 501
+call prctl.PR_SET_NO_NEW_PRIVS	42141 901
+call prctl.PR_SET_PDEATHSIG	43043 515
+call prctl.PR_SET_SECCOMP	43559 992
+call pread	44552 885
+call ptsname_r	45438 732
+call pwrite	46171 837
+call read	47009 789
+call readdir	47799 555
+call readlink	48355 687
+call realpath	49043 662
+call recvmsg	49706 1071
+call removexattr	50778 515
+call rename	51294 485
+call renameat2	51780 895
+call rmdir	52676 441
+call sendmsg	53118 1083
+call setpriority	54202 663
+call setrlimit	54866 690
+call setsid	55557 409
+call setsockopt.NETLINK_ADD_MEMBERSHIP	55967 1005
+call setsockopt.SO_REUSEADDR	56973 943
+call setsockopt.TCP_NODELAY	57917 937
+call setusershell	58855 227
+call setxattr	59083 855
+call sigaddset	59939 658
+call sigemptyset	60598 531
+call sigismember	61130 658
+call sigpending	61789 528
+call sigprocmask	62318 1024
+call sigtimedwait	63343 1104
+call socket	64448 945
+call socketpair	65394 1083
+call stat	66478 548
+call statvfs	67027 570
+call statx	67598 1041
+call strerror	68640 357
+call symlink	68998 489
+call sync	69488 211
+call syncfs	69700 497
+call syscall.SYS_ioctl	70198 921
+call syscall.SYS_landlock_create_ruleset	71120 1091
+call syscall.SYS_landlock_restrict_self	72212 785
+call syscall.SYS_pidfd_open	72998 759
+call tcgetattr	73758 701
+call tcsetwinsize	74460 689
+call tzset	75150 213
+call unlink	75364 444
+call unlockpt	75809 503
+call vhangup	76313 401
+call waitpid	76715 771
+call write	77487 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -493,6 +495,7 @@ declare open_O_CREAT	int32_t @open_O_CREAT(const char *, int32_t, uint32_t) __as
 declare opendir	void * @opendir(const char *) __asm__("opendir");
 declare pipe2	int32_t @pipe2(void *, int32_t) __asm__("pipe2");
 declare poll	int32_t @poll(void *, uint64_t, int32_t) __asm__("poll");
+declare posix_getdents	int64_t @posix_getdents(int32_t, void *, uint64_t, int32_t) __asm__("posix_getdents");
 declare posix_openpt	int32_t @posix_openpt(int32_t) __asm__("posix_openpt");
 declare posix_spawn	int32_t @posix_spawn(void *, const char *, void *, void *, void *, void *) __asm__("posix_spawn");
 declare posix_spawn_file_actions_addchdir_np	int32_t @posix_spawn_file_actions_addchdir_np(void *, const char *) __asm__("posix_spawn_file_actions_addchdir_np");
@@ -583,28 +586,28 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	77234 466
-layout dirent	77701 864
-layout iovec	78566 1037
-layout landlock_ruleset_attr	79604 3979
-layout msghdr	83584 2792
-layout pollfd	86377 1642
-layout rlimit	88020 739
-layout siginfo_t	88760 2295
-layout sigset_t	91056 195
-layout sock_filter	91252 1692
-layout sock_fprog	92945 995
-layout stat	93941 3062
-layout statvfs	97004 1480
-layout statx	98485 4266
-layout termios	102752 817
-layout timespec	103570 759
-layout winsize	104330 1230
+layout cmsghdr	78228 466
+layout dirent	78695 864
+layout iovec	79560 1037
+layout landlock_ruleset_attr	80598 3979
+layout msghdr	84578 2792
+layout pollfd	87371 1642
+layout rlimit	89014 739
+layout siginfo_t	89754 2295
+layout sigset_t	92050 195
+layout sock_filter	92246 1692
+layout sock_fprog	93939 995
+layout stat	94935 3062
+layout statvfs	97998 1480
+layout statx	99479 4266
+layout termios	103746 817
+layout timespec	104564 759
+layout winsize	105324 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 105561
+values 106555
 
 -- accept4
 local core, library = ...
@@ -1760,6 +1763,33 @@ return function(fds, timeout)
 	return o1
 end
 
+-- posix_getdents
+local core, library = ...
+local C = library.find("posix_getdents")
+local flags_values = { [0] = true }
+
+return function(fd, buf, flags)
+	core.handle("posix_getdents, fd", library.kinds.Descriptor, fd)
+	core.memory("posix_getdents, buf", library.layouts.Bytes, buf, 0)
+	core.writable(buf)
+	core.choice("posix_getdents, flags", flags, flags_values)
+	core.apart("posix_getdents, fd and buf", fd.cell, buf.store, false, true)
+	local len_size = buf.length
+	core.whole("posix_getdents, len", len_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back or buf.store.leads_back then call = core.calling(library, C, core.list(fd, buf)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, buf.p, len_size, flags)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
 -- posix_openpt
 local core, library = ...
 local C = library.find("posix_openpt")
@@ -2824,6 +2854,7 @@ end
 -- statx
 local core, library = ...
 local C = library.find("statx")
+local flags_masks = { 256 }
 local flags_values = { [4096] = true }
 local mask_masks = { 2048 }
 local mask_values = { [2047] = true }
@@ -2833,7 +2864,7 @@ return function(fd, path, flags, mask, stx)
 	if path ~= nil then
 		core.text("statx, path", path)
 	end
-	core.choice("statx, flags", flags, flags_values)
+	core.flags("statx, flags", flags, flags_masks, 0, flags_values)
 	core.flags("statx, mask", mask, mask_masks, 0, mask_values)
 	core.memory("statx, stx", library.layouts.statx, stx, 1)
 	core.writable(stx)

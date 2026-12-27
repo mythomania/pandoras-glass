@@ -2301,6 +2301,48 @@
 --      On error, (pid_t) -1 is returned, and errno is set to indicate the error.
 --: end
 
+-- Many names of a directory at once, where readdir gives one per call: records of the kernel's linux_dirent64, which is musl's
+-- struct dirent, each d_reclen bytes long. The next call goes on after the last one that fit.
+--: function c.posix_getdents(fd, buf, len, flags)
+--:   is_handle(fd, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2/getdents.2:58-62")
+--      referred to by the open file descriptor
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/getdents.2:58-64")
+--      reads several linux_dirent structures from the directory
+--:   keeps_nothing(fd)
+--:     seen_in_code("musl 1.2.6", "src/dirent/posix_getdents.c:10")
+--      return syscall(SYS_getdents, fd, buf, len);
+--:     seen_in_code("linux 7.3.5", "fs/readdir.c:392-404")
+--      error = iterate_dir(fd_file(f), &buf.ctx);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_size_of(len, buf)
+--:     documented("man-pages 6d4c5b67b948", "man2/getdents.2:65-67")
+--      The argument count specifies the size of that buffer.
+--:     seen_in_code("musl 1.2.6", "src/dirent/posix_getdents.c:9-10")
+--      if (len>INT_MAX) len = INT_MAX;
+--:   only_writes(buf)
+--:     seen_in_code("linux 7.3.5", "fs/readdir.c:370-376")
+--      unsafe_put_user(reclen, &dirent->d_reclen, efault);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_plain(buf)
+--:     documented("man-pages 6d4c5b67b948", "man2/getdents.2:179-185")
+--      struct linux_dirent64 {
+--:   keeps_nothing(buf)
+--:     seen_in_code("linux 7.3.5", "fs/readdir.c:393-417")
+--      struct getdents_callback64 buf = {
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_one_of(flags, 0)
+--:     seen_in_code("musl 1.2.6", "src/dirent/posix_getdents.c:8")
+--      if (flags) return __syscall_ret(-EOPNOTSUPP);
+--:   is_failure(-1)
+--:     documented("man-pages 6d4c5b67b948", "man2/getdents.2:189-193")
+--      On error, -1 is returned, and
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man2/getdents.2:191-193")
+--      On error, -1 is returned, and errno is set to indicate the error.
+--: end
+
 --: function c.statx(fd, path, flags, mask, stx)
 --:   never_writes_to(fd)
 --:     documented("man-pages 6d4c5b67b948", "man2/statx.2:176-179")
@@ -2321,6 +2363,10 @@
 --:   is_one_of(flags, AT_EMPTY_PATH)
 --:     documented("man-pages 6d4c5b67b948", "man2/statx.2:173-179")
 --      is an empty string (or NULL since Linux 6.11), operate on the file referred to by dirfd
+-- With a path that isn't empty, AT_EMPTY_PATH changes nothing: what has that name below fd is meant.
+--:   is_flags(flags, AT_SYMLINK_NOFOLLOW)
+--:     documented("man-pages 6d4c5b67b948", "man2/statx.2:216-221")
+--      instead return information about the link itself, like
 --:   is_one_of(mask, STATX_BASIC_STATS)
 --:     documented("man-pages 6d4c5b67b948", "man2/statx.2:247-251")
 --      The mask argument to statx() is used to tell the kernel which fields the caller is interested in.
