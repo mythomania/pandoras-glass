@@ -5,6 +5,7 @@
 --     board(): the one that there is now, or nil. edit(edits, text): makes a change, which has to be in board() afterwards. text: what it does, such as "move 2 items"
 --     changed(): what is shown is something else now
 --     drag_of(input): "select area" or "pan view", or nil: what a drag that begins on empty space does, as everything.way has it
+--     can_change(): whether the board can be changed now. If not, things are only selected, and refused() is called for what would change it
 --     open(item): a double click on it, or Enter. open_empty(x, y): a double click where nothing is
 --   selecting.top(board, x, y, near) -> the item that a click there means, or nil. near: how far beside it still counts
 --   selecting.holder(board, x, y, near) -> the id of what the end of a line holds on to if it's put there, or nil. That is also a shape without a fill around it, the smallest
@@ -31,7 +32,7 @@ local M = {}
 --: local Place = boards.Place
 --: local Point = boards.Point
 --: local Edit = boards.Edit
---: Options = { plane = planes.Plane, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), changed = Function({}, {}), drag_of = Function({ String }, { Optional(String) }), open = Function({ Item }, {}), open_empty = Function({ Number, Number }, {}), new_id = Function({}, { String }) }
+--: Options = { can_change = Function({}, { Boolean }), refused = Function({}, {}), plane = planes.Plane, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), changed = Function({}, {}), drag_of = Function({ String }, { Optional(String) }), open = Function({ Item }, {}), open_empty = Function({ Number, Number }, {}), new_id = Function({}, { String }) }
 --: Selecting = {
 --:   hand = planes.Hand,
 --:   key = Function({ String }, { Boolean }),
@@ -241,7 +242,7 @@ function M.new(o)
 	local function handles_of(board, items, unit)
 		--: is(board, Board); is(items, List(Item)); is(unit, Number)
 		local out, only, frame = {}, items[1], frame_of(items, unit) --: is(out, List(Handle))
-		if not only or not frame then return out end
+		if not only or not frame or not o.can_change() then return out end
 		local is_one = items[2] == nil
 		if is_one and only.what.is == "line" then
 			for i, one in ipairs(changing.points(only)) do out[#out + 1] = { is = "point", across = 0, down = 0, x = one.x, y = one.y, number = i } end
@@ -470,7 +471,7 @@ function M.new(o)
 		-- Also when the board was changed meanwhile, such as by undoing.
 		if board == from_board and not is_stale then return shown, shown_moved end
 		from_board, shown, shown_moved, is_stale = board, board, nil, false
-		if not board or not now or not now.is_moved then return board, nil end
+		if not board or not now or not now.is_moved or not o.can_change() then return board, nil end
 		local edits = {} --: is(edits, List(Edit))
 		if now.is == "move" then
 			local known = plan
@@ -619,7 +620,7 @@ function M.new(o)
 			return update()
 		end
 		if board and now and (now.is == "move" or now.is == "handle") then
-			if now.is_moved then
+			if now.is_moved and not o.can_change() then o.refused() elseif now.is_moved then
 				local edits, text = edits_of(board, now)
 				if edits[1] then o.edit(edits, text) end
 			elseif taken then
@@ -653,7 +654,7 @@ function M.new(o)
 			local eighth = floor((atan2(handle.down, handle.across) + radians) / (pi / 4) + 0.5) % 8
 			return eighth == 0 and "right_resize" or eighth == 1 and "bottom_right_resize" or eighth == 2 and "bottom_resize" or eighth == 3 and "bottom_left_resize" or eighth == 4 and "left_resize" or eighth == 5 and "top_left_resize" or eighth == 6 and "top_resize" or "top_right_resize"
 		end
-		return (top_at(board, p.x, p.y, NEAR * at.unit) or is_in_frame(frame_of(items, at.unit), p.x, p.y)) and "move" or nil
+		return o.can_change() and (top_at(board, p.x, p.y, NEAR * at.unit) or is_in_frame(frame_of(items, at.unit), p.x, p.y)) and "move" or nil
 	end } --: is(hand, planes.Hand)
 
 	local function move_by(dx, dy)
@@ -661,6 +662,10 @@ function M.new(o)
 		local board = o.board()
 		local items = board and chosen_in(board) or {}
 		if not board or not items[1] then return false end
+		if not o.can_change() then
+			o.refused()
+			return true
+		end
 		local places = places_moved(board, items, dx, dy)
 		local edits = changing.moved(board, places)
 		for _, one in ipairs(reframed(board, items, places)) do edits[#edits + 1] = one end
