@@ -257,6 +257,13 @@ The user went through docs/questions.md. Their words, by entry:
 - The player: "thoughts on visualization? waveform, fft or whatever etc idk"; offered a waveform as the timeline and a spectrogram first, live displays last: "i dont mind, i do mean live kind BUT useful kind important too". On the choices left open in running a file and playing in a folder: "up to u".
 - On four open choices ("Save as…" replacing "Save a copy", the video library for crop and trim, whether the page opens archives, deleting five old page files): "idrc tbh i think". So they're the coordinator's, not the user's: "Save as…" on Ctrl+Shift+S, after which the window shows the new file, and "Save a copy" goes; the video library gets muxers and an AV1 encoder; the page opens archives as folders; the old page files go once it's checked that nothing else uses them.
 
+- Folders and windows: "hmm not every folder should open in new window right?"
+- Tabs: "also thoughts on tabs for stuff in general". A tab is "1 tab = 1 mental context/multiple 'windows' in one 'window'". The two
+  ideas apart: "'window arrangements' -> treating multiple windows as one unit", "'tabs' -> multiple windows in one location".
+- Where a file opened from a folder in a tab goes: "i think it depends what users typically want".
+- The app's own tabs and a compositor's (Hyprland's groups): "both should be supported no?"
+- Selecting with a frame: "blender has different behavior for drag down right vs drag up left, right?"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
