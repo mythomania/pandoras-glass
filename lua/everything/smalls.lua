@@ -123,9 +123,19 @@ return function(o)
 				local part = thing.part(o.types, one, own.shows)
 				if not small or not part then return ask() end
 				local of = { at = one.at, name = one.name, reach = reach, types = o.types, part = part } --: is(of, way.SmallOf)
+				local is_told = false
 				local function got(found)
 					--: is(found, Optional(way.Small))
+					-- A Way can tell a better preview of the same thing later (way.small).
+					if is_told then
+						if found then
+							found.way = own.id
+							told(found)
+						end
+						return
+					end
 					if not found then return ask() end
+					is_told = true
 					found.way = own.id
 					told(found)
 					done()
@@ -202,8 +212,16 @@ return function(o)
 		end
 		local function ask()
 			waiting[#waiting + 1] = function(done)
-				local found = nil --: is(found, Optional(way.Small))
-				find(one, function(small) found = small end, function()
+				local found, is_done = nil, false --: is(found, Optional(way.Small))
+				find(one, function(small)
+					found = small
+					-- A better one that comes later takes its place.
+					if is_done then
+						new.small = small
+						noted:wrote(key)
+					end
+				end, function()
+					is_done = true
 					new.small = found
 					noted:wrote(key)
 					done()

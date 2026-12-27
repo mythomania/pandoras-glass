@@ -6,14 +6,15 @@
 --
 --   peaks.new(sys, track, start_us, expected, write, words) -> Peaks; track: film.track's; start_us: where the file begins, in its own time;
 --     expected: how many samples the track has, as the file says, or 0; write(bytes): puts them where the app reads them
---   Peaks.go_on(is_late) -> count, per, is_complete, or nil if is_late() was true before a step's worth was decoded: then go_on goes on.
+--   Peaks.go_on(is_late) -> count, per, how far it is, how many stretches were decoded; or nil if is_late() was true before a step's worth was decoded: then
+--     go_on goes on. How far: 0: the pairs are the track's beginning; 2: they are the whole track, coarsely; 1: all is done.
 --     Written: `count` pairs of int8, the least and the largest sample of each stretch of `per` samples, from -127 to 127. There are
 --     at most MOST pairs for any length: when there would be more, each two become one. After them a bit for each pair (the first is the lowest of the
 --     first byte): a sample of one of the channels, before they were mixed, was at full scale (FULL or more). In a long file not every sample is looked at,
 --     so one clipped sample can be missing; where many are clipped, some are met. After the bits the same pairs as int16 (the low byte first), from -32767
 --     to 32767, for whoever shows a quiet file larger.
---     Before is_complete, a track that is decoded from its start has the pairs of its beginning, and one that is jumped through has all its pairs, where a
---     stretch that wasn't decoded yet has the values of the last one before it that was
+--     Until all is done, a track that is decoded from its start has the pairs of its beginning, and one that is jumped through has all its pairs, where a
+--     stretch that wasn't decoded yet has the values of the last one before it that was. Its first answer comes when the first round is through
 --   Peaks.rate: samples a second
 local ffmpeg = require("c.ffmpeg")
 local memories = require("bind.memory")
@@ -45,7 +46,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 --: Peaks = {
 --:   rate = Number,
---:   go_on = Function({ Function({}, { Boolean }) }, { Optional(Number), Optional(Number), Optional(Boolean) }),
+--:   go_on = Function({ Function({}, { Boolean }) }, { Optional(Number), Optional(Number), Optional(Number), Optional(Number) }),
 --: }
 
 function M.new(sys, track, start_us, expected, write, words)
@@ -86,6 +87,8 @@ function M.new(sys, track, start_us, expected, write, words)
 	-- keeps ever fewer of the places it has passed, so that a jump back lands hours early (seen: a 7 hour MP3 without a header; libavformat/seek.c,
 	-- seek_frame_generic and ff_reduce_index).
 	local sought, is_forward = 0, false
+	-- How many stretches of a track that is jumped through were decoded.
+	local decoded = 0
 	-- Of the frame that is looked at: whether its samples are in `room`, mixed, and else how many channels `beside` has of it, and whether of all its samples.
 	local is_mixed, beside_channels, is_whole = false, 0, false
 
@@ -270,12 +273,13 @@ function M.new(sys, track, start_us, expected, write, words)
 		local i = target
 		if not i then return end
 		if not least[i] then least[i], most[i] = 0, 0 end
+		if not done[i] then decoded = decoded + 1 end
 		done[i], target = true, nil
 	end
 
 	-- A file that finds no time is decoded from its start after all.
 	local function give_up_jumping()
-		jumps, target = false, nil
+		jumps, target, decoded = false, nil, 0
 		least, most, full = {}, {}, {}
 		at, looked_at = 0, 0
 		track:restart()
@@ -352,16 +356,17 @@ function M.new(sys, track, start_us, expected, write, words)
 			bytes:set(2 * count + i, bits)
 		end
 		write(bytes)
-		return count, per, is_complete()
+		return count, per, is_complete() and 1 or jumps and 2 or 0, jumps and decoded or count
 	end
-	--: is_function(answer, {}, { Number, Number, Boolean })
+	--: is_function(answer, {}, { Number, Number, Number, Number })
 
 	local own = { rate = rate, go_on = function(is_late)
 		local now = sys.now_ms()
 		local ends = until_ms or now + STEP
 		until_ms = ends
-		while not is_complete() and sys.now_ms() < ends do
-			if is_late() then return nil, nil, nil end
+		-- The first round through a track that is jumped through isn't answered before its end: until then, most pairs would be those of the beginning.
+		while not is_complete() and (sys.now_ms() < ends or jumps and round == 1 and not is_forward) do
+			if is_late() then return nil, nil, nil, nil end
 			if jumps then
 				-- Each round is answered when it ends: the first one after 64 jumps.
 				if jump_on() then break end
