@@ -613,7 +613,7 @@ function M.new(o)
 				if own and is_text then
 					if reload then reload(done) else done(nil) end
 				else read(nil, done) end
-			end } --: is(view, way.View)
+			end, shows_as = function() return is_text and "as_text" or "as_board" end } --: is(view, way.View)
 			shown_view = view
 			return view
 		end

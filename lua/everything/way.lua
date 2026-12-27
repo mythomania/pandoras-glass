@@ -22,7 +22,7 @@
 --     ask: provides a parameter of an action directly on the thing, such as an area of a picture
 --     again(data): restores a change from Change.kept, after a restart
 --     tools: editing tools, the first one is the default; nil: it's read-only, or always editable, like a text
---     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names, told): the user has just added these, so they get selected once they exist; told() then, unless the user has selected something else since. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to). hover(paths): what is shown beside the pointer while it rests there; nil: nothing
+--     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names, told): the user has just added these, so they get selected once they exist; told() then, unless the user has selected something else since. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to). hover(paths): what is shown beside the pointer while it rests there; nil: nothing. steps(): the everything.stepping through them as they are shown now, which goes along with what is opened from there; nil: none
 --     is_place: it shows what is in the thing as a folder is shown, so the thing is gone through like one: what is opened from it goes on in the same window (everything.travel)
 --     history: only for views with their own undo, such as texts
 --     behind(): the background for transparent parts, as in everything.look; nil: the thing isn't transparent
@@ -39,6 +39,7 @@
 --     choosers(): settings that have a control of their own beside it, such as how it's sorted (ui.chooser). Each is an action, too, with its id
 --     places(): the places inside it that the command palette can jump to
 --     looked(): the thing may have been changed by others, so check again
+--     shows_as(): of a view with other views (the actions with the slot group "view" in everything.shipped): the id of the one that leads to what is shown now, which isn't offered meanwhile; nil: none does
 --     hold(id, is_down, input) -> whether it has a use for it: the key of a held binding (ui.bindings) went down or came up, such as one that moves while it's held. Each that it took comes up again
 --       input: the key is held for this pointer input, such as "content:space+drag", which the binding with this id has: while it's down, the view asks drag_of for that name instead of the one
 --       without the key. When it comes up: whether a drag used it, as what the key does otherwise is only left out then
@@ -79,6 +80,7 @@ local invoking = require("actions.invoking")
 local json = require("web.json")
 local listed = require("everything.listed")
 local listing = require("finding.listing")
+local stepping = require("everything.stepping")
 local keeping = require("ui.kept")
 local paints = require("draw.paint")
 local planes = require("ui.plane")
@@ -133,7 +135,7 @@ M.STOPPED = "It was stopped."
 --   version(): which version of the file was read or written last; nil: nobody knows. is_still(version, hear): whether the file is that one. Then it needn't be read again. knows(version): the file is this one by now, as another window of the program has read or written it
 --   replace: writes new content, but only if the file still has the content that was last read or written
 --   note(): saves the current out() immediately, even if the program ends right after
---   label(id), key(id): an action's label, and its shortcut as shown to the user, or nil. at(): the current address of the thing
+--   label(id), key(id): an action's label, and its shortcut as shown to the user, or nil. sign(id): the sign that it's known by (ui.signs), or nil. at(): the current address of the thing
 --   is_draft: the thing has no place yet: it's kept with the program's state until somebody saves it somewhere (docs/capture.md)
 --   is_derived: the content was made from the thing by a Way that passes it to this one. So it can't be edited, and the thing's address and name say nothing about it
 --   format: of derived content, the id of its format (everything.document_formats) where its name doesn't say it
@@ -160,6 +162,7 @@ M.STOPPED = "It was stopped."
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
 --   against: another file, whose text is the base that this one's is compared with for as long as the view is open. follow(told) -> stop(): told(bytes) once it's read and again when it changes; told(nil, why) if it can't be read
 -- change_model(f): f(its settings for models) -> the Change of one. nil: nothing can be written here.
+-- steps_in(folder_at, sort, filter): the everything.stepping through a folder that is shown so (everything.folder_steps); nil: there is none here
 -- arrange(kind, arranged): what the settings say of this list, whose kind has that id (everything.list_kinds); what is nil in it stays. arrange_all(kind, what): what they say of that ("sort", "filter" or "layout") for this list holds for all lists of its kind from now on. nil: nothing can be written here. clock(): nil: nobody knows it
 -- A file that the program itself uses, such as its settings. While a window shows it, the text in the window applies, even if it isn't saved yet.
 --   description: the allowed content
@@ -220,6 +223,7 @@ M.STOPPED = "It was stopped."
 --:   is_cut = Optional(Function({ String }, { Boolean })),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(thing.Thing) })),
 --:   arrange = Optional(Function({ String, arranging.Arranged }, {})),
+--:   steps_in = Optional(Function({ String, Map(String, String), Map(String, String) }, { stepping.Stepping })),
 --:   arrange_all = Optional(Function({ String, OneOf("sort", "filter", "layout") }, {})),
 --:   change_model = Optional(Function({ Function({ declared_settings.Model }, { declared.Change }) }, {})),
 --:   clock = Optional(Function({}, { arranging.Clock })),
@@ -252,6 +256,7 @@ M.STOPPED = "It was stopped."
 --:   note = Function({}, {}),
 --:   label = Function({ String }, { String }),
 --:   key = Function({ String }, { Optional(String) }),
+--:   sign = Function({ String }, { Optional(String) }),
 --:   at = Function({}, { String }),
 --:   follow = Function({ String, Optional(String), Function({}, {}) }, {}),
 --:   add = Function({ String, Content, Optional(String) }, {}),
@@ -283,7 +288,7 @@ M.STOPPED = "It was stopped."
 --: Many = { folder_at = String, status = Function({ Number }, { String }), is_folder = Function({ Number }, { Boolean }), count = Number, at = Function({ Number }, { String }), name = Function({ Number }, { String }), thing = Function({ Number }, { Optional(thing.Thing) }) }
 --: Manys = { of = Function({ List(thing.Thing) }, { Optional(Many) }), whole = Function({ List(thing.Thing), Function({ List(thing.Thing) }, {}) }, { Function({}, {}) }) }
 -- has(thing): it's one of the chosen ones.
---: Things = { has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String), Optional(Function({}, {})) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}), hover = Optional(Function({ List(String) }, { Optional(Hovered) })) }
+--: Things = { steps = Optional(Function({}, { Optional(stepping.Stepping) })), has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String), Optional(Function({}, {})) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}), hover = Optional(Function({ List(String) }, { Optional(Hovered) })) }
 -- A preview beside the thing, of what is chosen in it. wide(): in logical pixels; nil: it's hidden. set_wide(wide): the user has changed it.
 --: SidePreview = { wide = Function({}, { Optional(Number) }), set_wide = Function({ Number }, {}) }
 --: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, { Boolean }), text = String }
@@ -334,6 +339,7 @@ M.STOPPED = "It was stopped."
 --:   is_shaped = Optional(Function({}, { Boolean })),
 --:   takes = Optional(Function({ Number, Number }, { Optional(Takes) })),
 --:   looked = Function({}, {}),
+--:   shows_as = Optional(Function({}, { Optional(String) })),
 --:   reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})),
 --:   is_paper = Optional(Boolean),
 --:   side_preview = Optional(SidePreview),

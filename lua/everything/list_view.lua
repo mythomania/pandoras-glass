@@ -24,6 +24,7 @@
 --     changed(keys): in the `has` that came last, these are different, new or gone
 --     is_closed()
 --     order: what is shown, in the order it's shown in: count(), key_at(i), index_of(key)
+--     how() -> the sort and the filter that it's shown with now, as everything.arranging has them: copies
 --     redraw(key): its row is drawn again, where it is; for what a Way shows of a thing that isn't in the supply
 --   What a change costs is in everything.arranged; rows are made for what is seen.
 local arranged = require("everything.arranged")
@@ -119,6 +120,7 @@ local M = {}
 --:   changed = Function({ List(String) }, {}),
 --:   is_closed = Function({}, { Boolean }),
 --:   order = Order,
+--:   how = Function({}, { Map(String, String), Map(String, String) }),
 --:   redraw = Function({ String }, {}),
 --: }
 
@@ -795,10 +797,11 @@ function M.new(o, around, feed)
 		for i, one in ipairs(arranging.offered(kind, has.supply)) do choices[i] = { id = "show_" .. one.id, label = one.label, is_on = is_on[one.id] == true } end
 		local beside = {} --: is(beside, List(choosers.Choice))
 		if around.has_side_preview then beside[1] = { id = "side_preview", label = around.label("side_preview"), is_on = layout ~= nil and layout.preview == "true" } end
-		local views = { { id = "layout_tiles", label = "Tiles", is_on = not wides and not is_squares() }, { id = "layout_list", label = "List", is_on = wides ~= nil } } --: is(views, List(choosers.Choice))
+		local views = { { id = "layout_list", label = "List", is_on = wides ~= nil }, { id = "layout_tiles", label = "Tiles", is_on = not wides and not is_squares() } } --: is(views, List(choosers.Choice))
 		if measured and kind.squares_by then views[3] = { id = "layout_squares", label = "Squares", is_on = is_squares() } end
+		for _, one in ipairs(views) do one.sign, one.hint = around.sign(one.id), around.key(one.id) end
 		if is_squares() then choices = {} end
-		return { { label = "View", is = "one", choices = views },
+		return { { label = "View", is = "one", is_segmented = true, choices = views },
 			{ label = wides and "Columns" or "Below the name", is = "any", choices = choices }, { label = "", is = "any", choices = beside }, { label = "", is = "do", choices = arrange_all and { { id = "layout_for_all", label = around.label("layout_for_all"), is_on = false } } or {} } }
 	end, pick = layout_do } --: is(laying, choosers.Chooser)
 	local SAYS = { sort_ascending = { "direction", "ascending" }, sort_descending = { "direction", "descending" }, names_natural = { "names", "natural" }, names_plain = { "names", "plain" },
@@ -1181,7 +1184,7 @@ function M.new(o, around, feed)
 		took(nil)
 		begin()
 	end, changed = took, is_closed = function() return is_closed end, order = { count = order.count, key_at = order.key_at, index_of = function(key) return (order.index_of(key)) end },
-		redraw = function(key) noted:wrote("entry " .. key) end } --: is(own, Shown)
+		how = function() return copy_of(sort), copy_of(filter) end, redraw = function(key) noted:wrote("entry " .. key) end } --: is(own, Shown)
 	return own
 end
 --: is_function(M.new, { Options, way.Around, Feed }, { Shown })

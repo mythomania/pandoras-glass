@@ -161,7 +161,7 @@ function M.new(o)
 		for i, draw in ipairs(from.draws) do draws[i] = { part = draw.part, matrix = draw.matrix, is_mirrored = draw.is_mirrored } end
 		for i, camera in ipairs(opened.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose, half = camera.half } end
 		local out = { least = from.least, most = from.most, scale = from.scale, center = from.center, vertex_bytes = from.vertex_bytes, index_bytes = from.index_bytes,
-			parts = parts, draws = draws, images = from.images, lacks = lacks_of(from.lacks), cameras = all }
+			parts = parts, draws = draws, images = from.images, lacks = lacks_of(from.lacks), cameras = all, front = opened.scene.front }
 		--: is(out, views.Described)
 		return out
 	end

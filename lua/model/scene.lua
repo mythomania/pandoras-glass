@@ -107,9 +107,10 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 
 -- roots: the nodes to show, with all below them: those of the place that the file names as the default. None of them has a parent.
 -- The nodes are a forest: each has at most one parent, and following parents ends.
+-- front: the angle around Y from +Z to where the model's front looks: 0 as glTF has it, pi for one that faces -Z.
 --: Scene = { nodes = List(Node), roots = List(Number), places = List(Place), meshes = List(Mesh), materials = List(Material),
 --:     images = List(Image), cameras = List(Camera), skins = List(Skin), animations = List(Animation), buffers = List(Buffer),
---:     lacks = List(Lack) }
+--:     lacks = List(Lack), front = Number }
 
 --: More = { is = "more" }
 --: Sound = { is = "sound", least = List(Number), most = List(Number), boxes = List(Number), sizes = List(Number) }

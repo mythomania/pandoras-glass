@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "f484905b"
+local VERSION = "c264c097"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local ModelViews_of = weak.create() --: is(ModelViews_of, weak.Weak(carried.Entry, model_views.ModelViews))
@@ -155,13 +155,13 @@ function M.Described(side)
 	local function write(value, way)
 		--: is(value, model_views.Described)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("least", carried.list(carried.number, side).write(value.least, way .. "/least")), carried.field("most", carried.list(carried.number, side).write(value.most, way .. "/most")), carried.field("scale", carried.number.write(value.scale, way .. "/scale")), carried.field("center", carried.list(carried.number, side).write(value.center, way .. "/center")), carried.field("vertex_bytes", carried.number.write(value.vertex_bytes, way .. "/vertex_bytes")), carried.field("index_bytes", carried.number.write(value.index_bytes, way .. "/index_bytes")), carried.field("parts", carried.list(M.Part(side), side).write(value.parts, way .. "/parts")), carried.field("draws", carried.list(M.Draw(side), side).write(value.draws, way .. "/draws")), carried.field("images", carried.list(carried.number, side).write(value.images, way .. "/images")), carried.field("lacks", carried.list(M.Lack(side), side).write(value.lacks, way .. "/lacks")), carried.field("cameras", carried.list(M.Camera(side), side).write(value.cameras, way .. "/cameras")) }) .. "}"
+		return "{" .. carried.join({ carried.field("least", carried.list(carried.number, side).write(value.least, way .. "/least")), carried.field("most", carried.list(carried.number, side).write(value.most, way .. "/most")), carried.field("scale", carried.number.write(value.scale, way .. "/scale")), carried.field("center", carried.list(carried.number, side).write(value.center, way .. "/center")), carried.field("vertex_bytes", carried.number.write(value.vertex_bytes, way .. "/vertex_bytes")), carried.field("index_bytes", carried.number.write(value.index_bytes, way .. "/index_bytes")), carried.field("parts", carried.list(M.Part(side), side).write(value.parts, way .. "/parts")), carried.field("draws", carried.list(M.Draw(side), side).write(value.draws, way .. "/draws")), carried.field("images", carried.list(carried.number, side).write(value.images, way .. "/images")), carried.field("lacks", carried.list(M.Lack(side), side).write(value.lacks, way .. "/lacks")), carried.field("cameras", carried.list(M.Camera(side), side).write(value.cameras, way .. "/cameras")), carried.field("front", carried.number.write(value.front, way .. "/front")) }) .. "}"
 	end
 	--: is_function(write, { model_views.Described, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { least = carried.list(carried.number, side).read(f.least), most = carried.list(carried.number, side).read(f.most), scale = carried.number.read(f.scale), center = carried.list(carried.number, side).read(f.center), vertex_bytes = carried.number.read(f.vertex_bytes), index_bytes = carried.number.read(f.index_bytes), parts = carried.list(M.Part(side), side).read(f.parts), draws = carried.list(M.Draw(side), side).read(f.draws), images = carried.list(carried.number, side).read(f.images), lacks = carried.list(M.Lack(side), side).read(f.lacks), cameras = carried.list(M.Camera(side), side).read(f.cameras) }
+		return { least = carried.list(carried.number, side).read(f.least), most = carried.list(carried.number, side).read(f.most), scale = carried.number.read(f.scale), center = carried.list(carried.number, side).read(f.center), vertex_bytes = carried.number.read(f.vertex_bytes), index_bytes = carried.number.read(f.index_bytes), parts = carried.list(M.Part(side), side).read(f.parts), draws = carried.list(M.Draw(side), side).read(f.draws), images = carried.list(carried.number, side).read(f.images), lacks = carried.list(M.Lack(side), side).read(f.lacks), cameras = carried.list(M.Camera(side), side).read(f.cameras), front = carried.number.read(f.front) }
 	end
 	--: is_function(read, { Optional(json.Json) }, { model_views.Described })
 	local function key() return nil end

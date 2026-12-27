@@ -318,7 +318,7 @@ function M.new(o)
 				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				noted:wrote("as")
 				if zoom then zoom(by) end
-			end, is_paper = true, looked = text.looked, reload = text.reload } --: is(made, way.View)
+			end, is_paper = true, looked = text.looked, reload = text.reload, shows_as = function() return is_text and "as_text" or "as_formatted" end } --: is(made, way.View)
 			if is_text then return told(made) end
 			draw(look(), function(why)
 				if why and field then around.say(why) end

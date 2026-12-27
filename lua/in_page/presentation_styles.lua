@@ -13,7 +13,7 @@ article > main > textarea:focus, article > section > textarea:focus { outline: n
 .bar > [id$="bar/menu"] { display: contents; }
 .bar_above { text-decoration: underline color-mix(in srgb, currentcolor 40%, transparent); text-underline-offset: .2em; }
 @media (pointer: coarse) {
-	.bar_above, .bar_press, .bar_button { min-height: 44px; min-width: 44px; align-content: center; }
+	.bar_above, .bar_press, .bar_button, .bar_segment { min-height: 44px; min-width: 44px; align-content: center; justify-content: center; }
 }
 .docked[hidden] { display: none !important; }
 .docked {
@@ -68,7 +68,7 @@ article > main > textarea:focus, article > section > textarea:focus { outline: n
 	> article { max-height: min(440px, 100dvh - 16px); overflow: auto; }
 	&::backdrop { background: none; }
 }
-.desk :is(menu[popover], .bar_button) {
+.desk :is(menu[popover], .bar_button, .bar_segments) {
 	backdrop-filter: var(--marking, none);
 	background-image: var(--marking-noise, none);
 	background-size: var(--noise-size);

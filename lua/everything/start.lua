@@ -204,7 +204,7 @@ local begins = { open = function(side) return require("everything.opener_carried
 local shelf_folder = require("everything.shelf_folder").new({ history = history, folder_at = disk.at, path_of = on_disk.path_of, tools = tools_ })
 begins[require("everything.shelf").PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(shelf_folder.folder, require("everything.shelf").PLACE) end
 -- What an address can lead to: with more here, other kinds of things are there.
-local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types"), require("everything.sound_views_types") })
+local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types"), require("everything.sound_views_types"), require("everything.sound_rows_types") })
 
 -- Where things go that aren't put into a folder, and what is removed ------------------------------------
 
@@ -424,9 +424,9 @@ end, is_in_trash = trash.is_in, copies = copies.known, offered_of = copies.offer
 end
 tools[#tools + 1] = { id = "shelf", run = function() program.show_shelf(nil) end }
 tools[#tools + 1] = { id = "hide_all_windows", run = function() program.toggle_windows() end }
-local listings = require("everything.starting.lists")({ sys = sys, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end, reach = reach, shipped = shipped, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of })
+local sound_connections = require("everything.starting.sound_connections").places({ sys = sys, saving = saving, state = state, log = log, open = function(at, title) program.open(at, title) end })
+local listings = require("everything.starting.lists")({ sys = sys, sounds = sound_connections.listed, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end, reach = reach, shipped = shipped, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of })
 for at, write in pairs(listings.begins) do begins[at] = write end
-local sound_connections = require("everything.starting.sound_connections")({ sys = sys, open = function(at, title) program.open(at, title) end })
 for at, write in pairs(sound_connections.begins) do begins[at] = write end
 -- Among the lists' actions, which also work without a window.
 for _, one in ipairs(sound_connections.tools) do listings.tools[#listings.tools + 1] = one end
@@ -472,7 +472,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		-- A model's preview depends on settings, and the waveform of an audio file without a cover has the look's color (wave_color of starting.ways).
 		local name = one.name:lower()
 		if require("files.kinds").of(name) == "audio" then return ("%08x"):format(look.seen(nil, nil).colors.pale) end
-		if not models.way or not (name:find("%.glb$") or name:find("%.gltf$")) then return "" end
+		if not models.way or not (name:find("%.glb$") or name:find("%.gltf$") or name:find("%.vrm$")) then return "" end
 		local how = require("everything.ways.model").opens(look.seen("model", on_disk.path_of(one.at) or one.at).model)
 		local all = {}
 		for i, number in ipairs(how.light) do all[i] = ("%g"):format(number) end
@@ -518,7 +518,6 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		bindings = keys,
 		drops = shipped.drops,
 		slots = shipped.slots,
-		signs = shipped.signs,
 		most_buttons = shipped.most_buttons,
 		changes = shipped.changes,
 		offers = shipped.offers,

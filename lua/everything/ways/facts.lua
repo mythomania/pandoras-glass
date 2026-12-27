@@ -7,6 +7,7 @@
 --       that another Way shows, such as a program that is also an archive
 --     reading: is_named(name), matches(begins), show(file, name, told): told(done({ json, open })), done(nil) for another format, or failed with the reason as a fragment
 --       icon(file, told): told(done(the bytes of an image file)) or done(nil), for the preview in lists; nil: these have no previews
+--     also_fits(name, at): whether "Show metadata" is offered for a file that another Way shows though it isn't named as one of these; nil: never
 --     picture_of(bytes, side, told): decodes an image file to at most `side` pixels: told(image or nil)
 local file_at = require("everything.file_at")
 local files = require("files.file")
@@ -27,6 +28,7 @@ local way = require("everything.way")
 --:   id = String,
 --:   data = way.Way,
 --:   reading = Reading,
+--:   also_fits = Optional(Function({ String, String }, { Boolean })),
 --:   picture_of = Optional(Function({ String, Number, Function({ Optional(raster.Image) }, {}) }, {})),
 --: }
 --: Ways = { shown = way.Way, asked = way.Way }
@@ -73,7 +75,7 @@ return function(o)
 				--: is_function(part_of, { thing.Thing }, { thing.Thing })
 				local derived = { is_draft = false, is_derived = true, timers = around.timers, tried_background = around.tried_background, click = around.click, drag_of = around.drag_of, refuse = around.refuse, clock = around.clock, opens = around.opens, link_to = around.link_to, frame = around.frame, applied = nil, thing = part_of(around.thing), part = part_of(around.part), saved = saved, reach = around.reach, types = around.types, person = around.person, kept = around.kept, now_ms = around.now_ms,
 					log = around.log, say = around.say, begins = function(hear) hear(results.done(text:sub(1, way.BEGINS))) end, read = function(hear) hear(results.done(text)) end, read_again = read,
-					replace = function(_, hear) hear(results.failed("Metadata can't be edited.")) end, note = around.note, label = around.label, key = around.key, at = around.at, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash, seen = around.seen, small = around.small, small_again = around.small_again,
+					replace = function(_, hear) hear(results.failed("Metadata can't be edited.")) end, note = around.note, label = around.label, key = around.key, sign = around.sign, at = around.at, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash, seen = around.seen, small = around.small, small_again = around.small_again,
 					did = around.did, keep = around.keep, copy = around.copy, copied = around.copied, edited = around.edited, run = around.run } --: is(derived, way.Around)
 				o.data.open(derived, told)
 			end)
@@ -97,8 +99,9 @@ return function(o)
 		end
 	end
 	local shown = { id = o.id, shows = "files.file.File", open = open, small = small } --: is(shown, way.Way)
-	local asked = { id = o.id .. "_metadata", shows = "files.file.File", open = open, asked = { action = "show_metadata", control = "info", fits = function(name, shown_by)
-		return shown_by ~= o.id and reading.is_named(name)
+	local asked = { id = o.id .. "_metadata", shows = "files.file.File", open = open, asked = { action = "show_metadata", control = "info", fits = function(name, shown_by, at)
+		local also = o.also_fits
+		return shown_by ~= o.id and (reading.is_named(name) or shown_by ~= nil and also ~= nil and also(name, at))
 	end, title = function(name) return "Metadata of " .. name end } } --: is(asked, way.Way)
 	local both = { shown = shown, asked = asked } --: is(both, Ways)
 	return both
