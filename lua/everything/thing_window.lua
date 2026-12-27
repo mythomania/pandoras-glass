@@ -174,6 +174,8 @@ local M = {}
 --:   open_link = Optional(Function({ String, Function({ String }, {}) }, {})),
 --:   download_from = Optional(Function({ String, String, Own, Boolean }, {})),
 --:   pick_color = Optional(Function({ Function({ Number }, {}) }, {})),
+--:   kept_view = Optional(Function({ String }, { Optional(Json) })),
+--:   keep_view = Optional(Function({ String, Json }, {})),
 --:   confirm = Function({ confirms.Asked }, {}),
 --:   download = Optional(Function({ List(Thing), Own }, {})),
 --:   find_around = Optional(Function({ String, Optional(String), Own }, {})),
@@ -2099,7 +2101,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, look_for_folders = function(what)
 			local step, why = program.look.changes.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
-		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, change_files = program.change_files, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
+		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, version = function() return exact_at end, knows = function(version) exact_at, reads = version, true end, is_still = function(version, hear)
 				local own_thing = mine
 				find_now(function(at, found, one)

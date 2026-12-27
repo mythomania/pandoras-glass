@@ -495,6 +495,8 @@ return function(browser, parts)
 		origin_of = nil, open_link = nil, download_from = nil, find_around = nil, pick_color = nil, switch = nil,
 		-- Folders are listed with what the computer sends about each thing (listed.list). Reading only their names has to be on the computer that has them.
 		list = nil,
+		-- What a page remembers of its windows is its own (in_page.writing).
+		kept_view = nil, keep_view = nil,
 		-- Copying out of an archive is only built for the computer that has the files (docs/archives.md).
 		unpack = nil,
 		-- A place for something new is asked in folder windows of the desktop (actions.places).
