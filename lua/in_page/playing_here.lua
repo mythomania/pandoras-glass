@@ -1,6 +1,6 @@
 -- Plays an audio file of a folder in a page for everything.playing_here, with the browser's own <audio>. On the desktop it's everything.sound_voices.
 --
---   playing_here.new(browser, types, sound) -> playing_here.Voices. sound: the computer's settings as they were when the page was loaded: first_volume() and master(), from 0 to 1
+--   playing_here.new(browser, types, sound, from) -> playing_here.Voices. from: waveforms(told): told(the computer's sound.waveforms); file_of(part): the File that a Thing is. sound: the computer's settings as they were when the page was loaded: first_volume() and master(), from 0 to 1
 --     (sound.default_volume_percent, sound.master_volume_percent), after() (sound.after_playing), display() (what moves with the sound, everything.moving_levels' Display).
 --     Each file that plays has an <audio> of its own, which isn't in the document: the row and the bar are its controls.
 --
@@ -10,7 +10,10 @@
 local browsers = require("web.browser")
 local contents = require("in_page.contents")
 local described = require("web.described")
+local files = require("files.file")
 local moving_levels = require("everything.moving_levels")
+local toolbars = require("ui.toolbar")
+local waveforms = require("sound.waveforms")
 local timers = require("ui.timer")
 local playing_here = require("everything.playing_here")
 local thing = require("everything.thing")
@@ -22,6 +25,10 @@ local M = {}
 --:   after = Function({}, { String }),
 --:   master = Function({}, { Number }),
 --:   display = Function({}, { moving_levels.Display }),
+--: }
+--: Files = {
+--:   waveforms = Function({ Function({ waveforms.Waveforms }, {}) }, {}),
+--:   file_of = Function({ thing.Thing }, { files.File }),
 --: }
 
 -- MediaError's.
@@ -71,8 +78,8 @@ function M.shape(kind, values)
 end
 --: is_function(M.shape, { String, List(Number) }, { String })
 
-function M.new(browser, types, sound)
-	--: is(browser, browsers.Window); is(types, described.Types); is(sound, Sound)
+function M.new(browser, types, sound, from)
+	--: is(browser, browsers.Window); is(types, described.Types); is(sound, Sound); is(from, Files)
 	local chosen = nil --: is(chosen, Optional(String))
 	local function display()
 		local set = sound.display()
@@ -145,6 +152,15 @@ function M.new(browser, types, sound)
 		if wanted.at > 0 then audio.currentTime = wanted.at end
 		audio.volume, audio.playbackRate = wanted.volume * sound.master(), wanted.speed
 		local look = look_of(audio)
+		-- measured: the computer's waveform of the file, once it has all of it. wave: what the timeline draws of it, for a file of wave_length seconds.
+		local measured, wave, wave_length, is_closed = nil, nil, 0, false --: is(measured, Optional(waveforms.Waveform)); is(wave, Optional(toolbars.Wave)); is(wave_length, Number)
+		from.waveforms(function(there)
+			there.read(from.file_of(part), function(found)
+				if found.is ~= "done" or is_closed then return end
+				measured = found.value
+				hear()
+			end)
+		end)
 		audio.listen.loadedmetadata(hear)
 		audio.listen.durationchange(hear)
 		audio.listen.play(hear)
@@ -174,6 +190,7 @@ function M.new(browser, types, sound)
 			audio.play()["then"](function() end, hear)
 		end, pause = function() audio.pause() end, go = function(at) audio.currentTime = at end, set_volume = function(volume) audio.volume = volume * sound.master() end, close = function()
 			rest()
+			is_closed = true
 			audio.pause()
 			-- Ends the connection.
 			node.removeAttribute("src")
@@ -182,11 +199,16 @@ function M.new(browser, types, sound)
 			-- Not a number until the metadata is there, and without end for a stream.
 			local seconds = audio.duration
 			return seconds == seconds and seconds < math.huge and seconds or 0
-		end, problem = function() return trouble end, look = look, peaks = function() return nil end } --: is(voice, playing_here.Voice)
+		end, problem = function() return trouble end, look = look, peaks = function()
+			local seconds, known = audio.duration, measured
+			if not known or not (seconds > 0 and seconds < math.huge) then return nil end
+			if not wave or wave_length ~= seconds then wave, wave_length = { pairs = "", count = 0, share = known.seconds / seconds, columns = known.levels }, seconds end
+			return wave
+		end } --: is(voice, playing_here.Voice)
 		told(voice, "")
 	end } --: is(own, playing_here.Voices)
 	return own
 end
---: is_function(M.new, { browsers.Window, described.Types, Sound }, { playing_here.Voices })
+--: is_function(M.new, { browsers.Window, described.Types, Sound, Files }, { playing_here.Voices })
 
 return M

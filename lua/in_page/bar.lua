@@ -242,7 +242,7 @@ function M.new(picture_of)
 			elseif part.is == "slider" then
 				local slider = part --: is(slider, toolbars.Slider)
 				local value, text, set = slider.value, slider.text, slider.set
-				out[#out + 1] = { kind = "range", key = slider.id, look = rule(slider.wide and "bar_short_range" or "bar_range"), label = slider.label, value = value(), text = text(), set = set }
+				out[#out + 1] = { kind = "range", key = slider.id, look = rule(slider.wide and "bar_short_range" or "bar_range"), label = slider.label, value = value(), text = text(), set = set, wave = slider.peaks and slider.peaks() or nil }
 			elseif part.is == "levels" then
 				-- Its shape comes from in_page.playing_here while something sounds, not from here.
 				local id = part.id

@@ -159,6 +159,12 @@ M.BASE = [[
 
 	[type="range"] { accent-color: currentcolor; cursor: pointer; }
 	/* What moves with the sound: in_page.playing_here sets its shape. On ::before, so that all of the button takes clicks. */
+	/* A slider with a waveform (ui.markup): the track is the waveform, in the text's color up to the value. The thumb stays where the colors meet, unseen. */
+	[type="range"][data-wave] { appearance: none; background: none; block-size: 1.75em; margin: 0; }
+	[type="range"][data-wave]::-webkit-slider-runnable-track { block-size: 100%; background: linear-gradient(to right, currentcolor var(--at), color-mix(in srgb, currentcolor 35%, transparent) var(--at)); clip-path: var(--wave); }
+	[type="range"][data-wave]::-moz-range-track { block-size: 100%; background: linear-gradient(to right, currentcolor var(--at), color-mix(in srgb, currentcolor 35%, transparent) var(--at)); clip-path: var(--wave); }
+	[type="range"][data-wave]::-webkit-slider-thumb { appearance: none; inline-size: 1px; block-size: 1px; opacity: 0; }
+	[type="range"][data-wave]::-moz-range-thumb { inline-size: 1px; block-size: 1px; border: 0; opacity: 0; }
 	.bar_levels { position: relative; align-self: stretch; cursor: pointer; }
 	.bar_levels::before { content: ""; position: absolute; inset: 15% 0; background: currentcolor; clip-path: var(--levels, inset(50%)); }
 

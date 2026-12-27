@@ -11,7 +11,8 @@
 --       tip(value): what is at that place; nil: nothing is shown while pointing at it
 --       peaks(): a Wave, or nil: the waveform of what the slider goes through, drawn in the groove's place where the slider is at least 100 pixels long
 --   Wave: pairs: `count` times two bytes, the least and the largest sample of each stretch as int8 (film.film's Peaks). share: how much of the slider's range they cover:
---     below 1 while only the beginning is known. The same table as long as nothing is different
+--     below 1 while only the beginning is known. The same table as long as nothing is different. columns: in a page, which can't read bytes, instead of pairs: the
+--     least and then the largest sample of each of some stretches of equal length, from -127 to 127; a window doesn't look at them
 --     text: widest: one that is as wide as it can get, so that nothing moves when it changes
 --     levels: something that moves with the sound, `wide` logical pixels wide. kind: "spectrum": values() are bars from 0 to 1, from left to right, followed by as many marks of
 --       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `id`
@@ -35,6 +36,7 @@ local floor, max, min = math.floor, math.max, math.min
 --:   pairs = String,
 --:   count = Number,
 --:   share = Number,
+--:   columns = Optional(List(Number)),
 --: }
 --: Button = { is = "button", id = String, sign = String, label = String, least = Optional(Number) }
 --: Slider = { is = "slider", id = String, label = String, wide = Optional(Number), value = Function({}, { Number }), text = Function({}, { String }), set = Function({ Number, Boolean }, {}), tip = Optional(Function({ Number }, { Tip })), left = Optional(Function({}, {})), least = Optional(Number), peaks = Optional(Function({}, { Optional(Wave) })) }
