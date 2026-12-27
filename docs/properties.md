@@ -68,7 +68,7 @@ without an index.
   `of` kinds only. Set properties are in none of them, and "Show metadata" doesn't list them. What it takes: parts made from the names that the listed things have.
 - **A binding that sets one particular property.** `key_bindings` and `pointer_bindings` in the settings are by action, without arguments. The action takes them; the
   settings can't give them yet.
-- **Browser bookmarks by import, and the other programs' bookmark files.** Nothing reads a browser. See questions.md.
+- **Browser bookmarks by import** are built since: [bookmarks.md](bookmarks.md). The other programs' bookmark files (GTK's, KDE's) aren't read.
 - **In the index.** An indexed folder knows a file again by its size and time, and an attribute changes neither, so a property set on an indexed file is found once the
   file is indexed again for another reason. Not tried.
 - **Writing metadata into the file itself** (what metadata.md reads): a writer per format (EXIF, XMP, IPTC, PNG text), each as careful as the readers, and a rule for which

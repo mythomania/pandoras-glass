@@ -415,7 +415,14 @@ copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):
 		return MONTHS[day.month] .. " " .. day.day .. (day.year ~= today.year and ", " .. day.year or "") .. ", " .. text
 	end, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time })
 -- Properties that people set (docs/properties.md). Without the store there is nowhere for those that a thing can't keep itself, so nothing is offered.
-local set_properties = clipboard.keeper and require("everything.set_properties").new({ kept = require("finding.settable_in_store")({ store = clipboard.keeper.person, tools = tools_ }), path_of = on_disk.path_of, folder = disk.at }) or nil
+local set_properties
+if clipboard.keeper then
+	local kept = require("finding.settable_in_store")({ store = clipboard.keeper.person, tools = tools_ })
+	-- With the actions that import bookmarks into the same store (docs/bookmarks.md).
+	set_properties = require("everything.starting.bookmarks")({ files = sys.files, random = sys.random, open_database = sys.open_database, cache = sys.own_path("cache"), home = home, config = os.getenv("XDG_CONFIG_HOME"), tools = tools_,
+		kept = kept, store = clipboard.keeper.person, path_of = on_disk.path_of,
+		properties = require("everything.set_properties").new({ kept = kept, path_of = on_disk.path_of, folder = disk.at }) })
+end
 local shelf
 do
 -- Where files are put for a short time: other programs, or a restart, can remove them.
@@ -515,7 +522,10 @@ program = require("everything.program").new({ history = listings.history, versio
 			for _, one in ipairs(sources.notes({ folders = notebooks.folders, look = look, has_texts = function(path) return has_index(path) end, path_of = on_disk.path_of, read = read, open = open })) do out[#out + 1] = one end
 		end
 		for _, one in ipairs(listings.sources) do out[#out + 1] = one end
-		if set_properties and shipped.sources.properties then out[#out + 1] = set_properties.source("properties", shipped.sources.properties.label, shipped.sources.properties.scope, function(at, title) program.open(at, title) end) end
+		if set_properties and shipped.sources.properties then out[#out + 1] = set_properties.source("properties", shipped.sources.properties.label, shipped.sources.properties.scope, function(at, title)
+			-- A web address has no window here: it opens where links do.
+			if require("everything.links").is_web(at) and sys.open_address then sys.open_address(at, function(why) if why then log("Can't open " .. at .. ": " .. why) end end) else program.open(at, title) end
+		end) end
 		if remote_search then out[#out + 1] = remote_search.source end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications

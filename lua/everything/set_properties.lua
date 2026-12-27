@@ -269,8 +269,15 @@ function M.new(o)
 						local at = held.key
 						local _, last = thing.place_of(at)
 						local name = percent.decoded(last or at:match("([^/]*)$") or at)
+						-- What has a title is called that: the end of a web address says little.
+						local title = property.texts(held.properties, property.names.title)[1]
+						if title then name = title end
 						local known, said = { property.title(name) }, {} --: is(known, List(property.Property)); is(said, List(String))
-						for _, one in ipairs(held.properties) do known[#known + 1], said[#said + 1] = one, M.said(one) end
+						for _, one in ipairs(held.properties) do
+							known[#known + 1] = one
+							if not (title and one.name == property.names.title) then said[#said + 1] = M.said(one) end
+						end
+						if title then said[#said + 1] = at end
 						if #out < MOST_FOUND and property.fits(known, conditions) == true then
 							local item = { key = "set " .. at, label = name, note = table.concat(said, " · "), run = function() open(at, name) end } --: is(item, palettes.Item)
 							out[#out + 1] = { item = item, fit = 5, opens = at }
