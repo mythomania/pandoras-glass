@@ -369,7 +369,8 @@ return function(o)
 				local own = film
 				if moving and display and own and not own.pictures and display().kind ~= "none" then
 					local colors, top = around.seen("film", around.thing).opaque, one and h * (1 - OVER_COVER) or 0
-					if one then list:fill(0, top, w, h - top, colors.fill) end
+					-- Also without a cover: alone in its window it would be the ink on whatever is behind the window, which can't be seen on something as dark.
+					list:fill(0, top, w, h - top, colors.fill)
 					toolbars.draw_levels(list, 8, top + 8, w - 16, h - top - 16, display().kind, colors.ink, colors.line, moving.values(), 0)
 				end
 				if #lines > 0 then lines_drawn.draw(list, lines, { x = max(0, seen.x), y = max(0, seen.y), w = min(w, seen.w), h = min(h, seen.h), style = function(letters) return around.person.style(letters) end }) end
