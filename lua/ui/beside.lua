@@ -155,6 +155,7 @@ function Beside:run()
 	local wanted, waited = wants(self), self.o.now_ms() - self.since
 	if wanted ~= self.are_shown and waited >= (wanted and COME_MS or GO_MS) then self.are_shown = wanted end
 	local still, last = {}, {} --: is(still, Set(String)); is(last, Map(String, nears.Near))
+	local is_new = {} --: is(is_new, Set(String))
 	local now = self.o.now_ms()
 	if now >= self.fresh_until then
 		self.controls, self.fresh_until, self.is_due = self.o.controls(), now + FRESH_MS, false
@@ -170,6 +171,14 @@ function Beside:run()
 			-- With a box of its own, it has nothing to do with those of the window.
 			local at = control.at
 			local row = at and ("%s %d %d"):format(control.side, at.x, at.y) or control.side
+			-- A control's popup reaches over those that follow it in its row (near's lead), and Hyprland gives the pointer to the popup that was opened last wherever its box is,
+			-- whatever its input region says. So one that follows a new one is opened anew, after it: otherwise a control that was there first, as one that is kept while the
+			-- window loads, lies under its neighbors and takes no clicks.
+			if there and is_new[row] and not at then
+				there.near:close()
+				self.all[control.key], there = nil, nil
+				if self.on == control.key then self.on = nil end
+			end
 			local before, box = last[row], nil --: is(box, Optional(popups.Rect))
 			if before then
 				box = before:box()
@@ -191,6 +200,7 @@ function Beside:run()
 			elseif not there then
 				local near = self.o.open(control, place, pointer_of(self, control.key))
 				if near then
+					is_new[row] = true
 					local new = { above_y = above and above.y, no_room = false, near = near, side = control.side, dx = place.dx or 0, dy = place.dy or 0 } --: is(new, One)
 					there = new
 					self.all[control.key] = there
