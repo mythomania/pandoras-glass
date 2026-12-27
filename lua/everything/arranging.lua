@@ -12,6 +12,7 @@
 --       It's offered where there are such files. with: another property that is said with it, as "1920 × 1080"; it's then sorted by the product of both
 --     measured: it's the thing with all that it contains, so it's only known once that was measured, which begins when somebody shows the part or sorts by it (everything.measuring)
 --     summed: of several things it's said as their sum (arranging.summed); else as what all of them have, or from the least to the most
+--     offered: the supply says whether it has it at all (its `offers`), as only a folder in a repository has a status there; nil: every list of the kind has it
 --     whole: of a summed part: the id of the measured part that is the same with all that a thing contains. A sum takes that where it's known, and is "at least" where a thing
 --       that contains others has none
 --   Group: choices of the filter, of which one or several can be on. id: what the filter calls it. name: the property that they are about
@@ -29,6 +30,7 @@
 --     is_read(key): what is inside it is known
 --     want, there, reading, is_read: nil: nothing has to be read
 --     is_least(key, part): what value(key, part) says is a lower bound, as of a folder with parts that can't be read; nil: never
+--     offers(part): whether it has the part with this id, for a part that is `offered`; nil: none of them
 --   Read: what was read of the things of one list: known(key), want(key, is_first), stop(): as files.read_values has them, by the list's keys
 --   arranging.supply(listed, read) -> the Supply of what is in a folder (everything.listed), with its names as keys. read: a Read; nil: nothing is read
 --   arranging.offered(kind, supply) -> the parts that it has something for
@@ -76,6 +78,7 @@ local M = {}
 --:   bar = Optional(Boolean),
 --:   summed = Optional(Boolean),
 --:   whole = Optional(String),
+--:   offered = Optional(Boolean),
 --: }
 --: Choice = {
 --:   id = String,
@@ -132,6 +135,7 @@ local M = {}
 --:   reading = Optional(Reading),
 --:   is_read = Optional(Function({ String }, { Boolean })),
 --:   is_least = Optional(Function({ String, String }, { Boolean })),
+--:   offers = Optional(Function({ String }, { Boolean })),
 --: }
 --: extends(Supply, arranged.Contents)
 --: Line = {
@@ -200,6 +204,15 @@ M.RESOLUTIONS = {
 }
 --: is(M.RESOLUTIONS, List(Choice))
 
+-- As repositories.folder_state has them.
+M.STATUSES = {
+	{ id = "conflicted", label = "Conflicted" },
+	{ id = "changed", label = "Changed" },
+	{ id = "new", label = "New" },
+	{ id = "ignored", label = "Ignored" },
+}
+--: is(M.STATUSES, List(Choice))
+
 local file_kinds = {} --: is(file_kinds, List(Choice))
 for i, one in ipairs(kinds.all) do file_kinds[i] = { id = one.id, label = one.label, days = nil, to_days = nil, from = nil, to = nil, one = one.counted, many = one.counted_many } end
 
@@ -219,6 +232,8 @@ M.parts = {
 	{ id = "quantization", name = "quantization", label = "Quantization", wide = 7.5, begins_down = false, of = WEIGHTS },
 	{ id = "context_length", name = "context_length_tokens", label = "Context length", wide = 8, begins_down = true, of = WEIGHTS },
 	{ id = "contained", name = "contained_bytes", label = "Size with contents", wide = 9, begins_down = true, measured = true, summed = true },
+	-- Of everything.repository_signs.
+	{ id = "repository", name = "repository_status", label = "Repository status", wide = 8, begins_down = false, offered = true },
 }
 --: is(M.parts, List(Part))
 
@@ -228,6 +243,7 @@ M.FOLDER = { id = "folder", label = "Folders", parts = M.parts, sort = M.SORT, l
 	{ id = "size", label = "Size", name = "size_bytes", is = "number", choices = M.SIZES },
 	{ id = "length", label = "Length", name = "length_seconds", is = "number", choices = M.LENGTHS, of = "video audio" },
 	{ id = "resolution", label = "Resolution", name = "megapixels", is = "number", choices = M.RESOLUTIONS, of = "image video" },
+	{ id = "repository", label = "Repository status", name = "repository_status", is = "text", choices = M.STATUSES },
 } }
 --: is(M.FOLDER, Kind)
 
@@ -424,8 +440,12 @@ end
 
 function M.offered(kind, supply)
 	--: is(kind, Kind); is(supply, Supply)
-	local out, there = {}, supply.there --: is(out, List(Part))
-	for _, part in ipairs(kind.parts) do if not part.of or there and there(part.of) then out[#out + 1] = part end end
+	local out, there, offers = {}, supply.there, supply.offers --: is(out, List(Part))
+	for _, part in ipairs(kind.parts) do
+		if part.offered then
+			if offers and offers(part.id) then out[#out + 1] = part end
+		elseif not part.of or there and there(part.of) then out[#out + 1] = part end
+	end
 	return out
 end
 --: is_function(M.offered, { Kind, Supply }, { List(Part) })

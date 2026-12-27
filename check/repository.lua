@@ -111,6 +111,7 @@ return {
 
 		["lua/everything/starting/models.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 		["lua/everything/starting/notebooks.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/repositories.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 		["lua/everything/starting/running.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 		["lua/everything/starting/remote.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 		["lua/everything/starting/schemas.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
