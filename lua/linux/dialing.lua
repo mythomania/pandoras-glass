@@ -33,7 +33,7 @@ return function(opts)
 
 	local function reason_of(reason)
 		--: is(reason, Optional(Number))
-		return reason and c.strerror(reason) or "no reason given"
+		return reason and c.strerror(reason) or "unknown error"
 	end
 
 	-- Bytes of a struct sockaddr_in or sockaddr_in6. The family is in the order of x86_64 and aarch64.
@@ -127,7 +127,7 @@ return function(opts)
 			if #found > 0 then return finish() end
 			at = at + 1
 			local server = servers[at]
-			if not server then return finish(last_why or "no name server answers") end
+			if not server then return finish(last_why or "no DNS server responds") end
 			waiting = 2
 			ask(server, false)
 			ask(server, true)
@@ -169,7 +169,7 @@ return function(opts)
 			if stream then stream:watch(nil) end
 			done(stream, trouble)
 		end
-		function give_up() finish(nil, "nothing answered within " .. GIVE_UP_MS / 1000 .. " s") end
+		function give_up() finish(nil, "no response within " .. GIVE_UP_MS / 1000 .. " s") end
 		local function failed(trouble)
 			--: is(trouble, String)
 			why = trouble

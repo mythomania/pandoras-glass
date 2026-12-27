@@ -243,7 +243,7 @@ local function setup(conn, system, opts, where)
 		-- input method.
 		wants_touch = opts.touch or false, touch = nil, fingers = nil, on = nil, keyboard_on = nil, field = nil,
 		pointer = nil, pointer_x = 0, pointer_y = 0, scrolling = no_scrolling(), input_serial = 0, button_serial = nil, key_time = 0,
-		keyboard = nil, kb = nil, mods = nil, focused = nil, held = nil, repeat_rate = 0, repeat_delay = 0, im = nil }, Window)
+		keyboard = nil, kb = nil, mods = nil, focused = nil, held = nil, down = {}, repeat_rate = 0, repeat_delay = 0, im = nil }, Window)
 
 	local sessions = opts.session and conn:global("xdg_session_manager_v1")
 	if sessions then
@@ -299,11 +299,11 @@ local function problem_on(conn, reads_tags, where)
 	local layer_shell = conn:global(layers.INTERFACE)
 	local why = nil --: is(why, Optional(String))
 	if not layer_shell and conn:global(tagged.INTERFACE) then
-		why = places.problem(where) or where.is == "pinned" and not (reads_tags and reads_tags()) and "GNOME can only pin something to the screen with the extension \"Pinning for Everything\", which isn't running" or nil
+		why = places.problem(where) or where.is == "pinned" and not (reads_tags and reads_tags()) and "on GNOME, this needs the extension \"Pinning for Everything\", which isn't running" or nil
 	else why = layers.problem(layer_shell, where) end
 	if why or where.is == "ordinary" or not where.screen then return why end
 	local output = conn:global("wl_output")
-	if output and output.version < 4 then return "this desktop doesn't say what its screens are called" end
+	if output and output.version < 4 then return "this desktop doesn't name its screens" end
 	return nil
 end
 --: is_function(problem_on, { Connection, Optional(Function({}, { Boolean })), Where }, { Optional(String) })
@@ -444,6 +444,7 @@ end
 
 -- For compositors that don't remember positions but can report them. None of them reports every move, so it's requested after events that a move causes: the pointer or the keyboard focus enters or leaves, or the size changes.
 function Window:may_have_moved()
+	self.popups:may_be_misplaced()
 	if self.placer and self.opts.session and not self.remembered and not self.to_place then self.place_at = self.system.now_ms() + PLACE_MS end
 end
 
@@ -1175,6 +1176,8 @@ function Window:pointer_event(seat, opcode, m)
 	elseif opcode == 1 then
 		local on = self:pointed()
 		self.on = nil
+		-- It may also be the window that has moved away.
+		self.popups:may_be_misplaced()
 		if on then push(self.queue, { type = "pointer_leave", popup = on.popup }) end
 	elseif opcode == 2 then
 		self:pointer_moved(m, 4, read_u32(m, 0))
@@ -1248,6 +1251,10 @@ local function set_modifiers(kb, mods)
 	kb:set_state(mods.depressed, mods.latched, mods.locked, mods.group)
 end
 
+-- The keys that only change others, by keysym (left and right), as a "modifier" event names them.
+local MODIFIERS = { [0xffe1] = "shift", [0xffe2] = "shift", [0xffe3] = "ctrl", [0xffe4] = "ctrl", [0xffe9] = "alt", [0xffea] = "alt", [0xffeb] = "super", [0xffec] = "super" }
+--: is(MODIFIERS, Map(Number, String))
+
 function Window:keyboard_event(opcode, m, fd)
 	--: is(fd, Optional(libc.Descriptor))
 	if opcode == 0 then -- keymap
@@ -1288,6 +1295,10 @@ function Window:keyboard_event(opcode, m, fd)
 		--: is(mods, Modifiers)
 		self.mods = mods
 		if self.kb then set_modifiers(self.kb, mods) end
+		-- Compositors move windows by keys and drags that begin with one of these, and tell nobody.
+		local _, _, alt, super = self:modifiers()
+		self.popups.is_carried = alt or super or false
+		self.popups:may_be_misplaced()
 		local seat = self.seat
 		if seat then seat.selections:keys_changed() end
 	elseif opcode == 5 then -- repeat_info: keys per second, ms
@@ -1298,8 +1309,10 @@ end
 
 function Window:keyboard_focus(focused)
 	self.held = nil
+	if not focused then self.down = {} end
 	if self.focused == focused then return end
 	self.focused = focused
+	if not focused then self.popups.is_carried = false end
 	self:may_have_moved()
 	if self.im then self.im:focus(focused) end
 	push(self.queue, { type = "focus", focused = focused })
@@ -1328,12 +1341,26 @@ function Window:route_key(code, time, pressed, is_repeat)
 	if not kb then return end
 	local mods = self.mods
 	local function deliver()
-		if not pressed then return end
+		if not pressed then
+			local name = self.down[code]
+			self.down[code] = nil
+			if name then push(self.queue, { type = "key_up", key = name, time = time }) end
+			return
+		end
 		local now = self.mods
 		if mods ~= now and mods then set_modifiers(kb, mods) end
 		local e = kb:press(code)
 		if mods ~= now and now then set_modifiers(kb, now) end
-		if e then self:push_key(e, time, is_repeat) end
+		if e then
+			if e.key and not is_repeat then self.down[code] = e.key end
+			self:push_key(e, time, is_repeat)
+		elseif not is_repeat then
+			local name = MODIFIERS[kb:keysym(code)]
+			if name then
+				self.down[code] = name
+				push(self.queue, { type = "modifier", key = name, time = time })
+			end
+		end
 	end
 	local im = self.im
 	if im then
@@ -1497,11 +1524,14 @@ function Window:deadline()
 	if place_at then at = math.min(at or place_at, place_at) end
 	local shaped_at = self.shaped_at
 	if shaped_at then at = math.min(at or shaped_at, shaped_at) end
+	local popups_at = self.popups:next_ms()
+	if popups_at then at = math.min(at or popups_at, popups_at) end
 	return at and im and math.min(at, im) or at or im
 end
 
 function Window:run_timers()
 	local now = self.system.now_ms()
+	self.popups:run(now)
 	self:run_repeat(now)
 	if self.im then self.im:tick(now) end
 	local place_at = self.place_at

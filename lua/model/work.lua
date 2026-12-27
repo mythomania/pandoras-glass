@@ -1,7 +1,7 @@
 -- What a locked process does with the model that it gets: locked.process starts it, and model.reading asks. Nothing here
 -- can be relied on by the side that asks, since a broken file may have taken this over.
 --
--- There is one question, and it is answered in one piece: model.gltf reads a description as a whole. Whoever asks gives it
+-- There is one question, and it is answered in one piece: model.gltf reads the JSON as a whole. Whoever asks gives it
 -- a time (locked.process' most_ms) and doesn't wait for it.
 --
 --   "read" size, most_made, most_described -> is_scene, numbers, bytes
@@ -18,7 +18,7 @@ local memories = require("bind.memory")
 
 -- How many numbers, and how many bytes, are written at once.
 local NUMBERS, BYTES = 2 ^ 16, 2 ^ 20
-local TOO_LARGE = "Can't read this model: its description is too large."
+local TOO_LARGE = "Can't read this model: its JSON is too large."
 
 return function(sys)
 	--: is(sys, System)

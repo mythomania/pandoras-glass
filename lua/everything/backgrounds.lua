@@ -21,7 +21,7 @@ function M.file(side, name, told)
 		folder.list(function(listed)
 			if listed.is ~= "done" then return told(nil, results.why(listed)) end
 			local entry = listed.value.items[1]
-			if entry and entry.is == "file" then told(entry.file, "") else told(nil, "The background picture isn't there.") end
+			if entry and entry.is == "file" then told(entry.file, "") else told(nil, "Background image not found.") end
 		end)
 	end)
 end

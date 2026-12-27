@@ -1,4 +1,5 @@
--- processes(options) -> the running.running_program.RunningPrograms of this computer's kernel. options:
+-- processes(options) -> the running.running_program.RunningPrograms of this computer's kernel, and one(pid, began) -> the RunningProgram of the process with this number that began then
+-- (starttime of /proc/PID/stat); nil: it has ended. options:
 --   tools; machine: linux.machine; read_file(path) -> text or nil, for /proc alone; watch: linux.watching's process; signal(pid, which) -> whether it was sent, and why not
 --   user_id, below: only those of this user, and only what this process has started, nil for any. Whoever has the RunningPrograms gets no others
 --
@@ -243,7 +244,12 @@ return function(options)
 	end
 	--: is_function(program_of, { Known, machines.Process }, { running.RunningProgram })
 
-	return { list = function(told)
+	return { one = function(pid, began)
+		--: is(pid, Number); is(began, Number)
+		local known = { pid = pid, began = began } --: is(known, Known)
+		local own = look(known)
+		return own and program_of(known, own) or nil
+	end, list = function(told)
 		--: is(told, results.Told(List(running.RunningProgram)))
 		local numbers, at, is_over = machine.processes(), 1, false
 		local seen, children = {}, {}

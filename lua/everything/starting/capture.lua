@@ -7,7 +7,7 @@ return function(sys)
 			if not taken then return told(nil, why) end
 			local image, is_resampled = require("screens.joined")(sys.memory, taken.parts)
 			if not image then return told(nil, "there is no screen") end
-			told(require("draw.png_file")(sys.memory)(image), nil, is_resampled and "The screens have different scales. Those that aren't the densest were enlarged to fit." or nil)
+			told(require("draw.png_file")(sys.memory)(image), nil, is_resampled and "The screens have different scales: those with a lower scale were upscaled." or nil)
 		end)
 	end or nil
 end

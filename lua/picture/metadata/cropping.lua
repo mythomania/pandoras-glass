@@ -94,7 +94,7 @@ function M.kept(read, w, h, way)
 		if is_one_of(name, STALE) or name == "" then return end
 		if is_one_of(name, PICTURES) then return leave(name:find("Maker") and "maker note" or "thumbnail") end
 		local new = without_pictures(name, text)
-		if new ~= text then leave("pictures in texts") end
+		if new ~= text then leave("images in texts") end
 		if new ~= "" then add("text", name, new) end
 	end
 	--: is_function(add_text, { String, String }, {})
@@ -133,8 +133,8 @@ function M.kept(read, w, h, way)
 	end
 	if is_turned then out[#out + 1] = M.turned(way or 1) end
 	local said = {} --: is(said, List(String))
-	if #left > 0 then said[1] = words.lines("Left out, as it may show what was cropped off: ", left) end
-	if #damaged > 0 then said[#said + 1] = words.lines("Left out, as it's damaged: ", damaged) end
+	if #left > 0 then said[1] = words.lines("Removed (could show the cropped area): ", left) end
+	if #damaged > 0 then said[#said + 1] = words.lines("Removed (damaged): ", damaged) end
 	return out, #said > 0 and table.concat(said, "\n") or nil
 end
 --: is_function(M.kept, { readings.Read, Number, Number, Optional(Number) }, { List(Part), Optional(String) })

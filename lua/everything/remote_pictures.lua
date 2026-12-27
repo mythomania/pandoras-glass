@@ -89,7 +89,7 @@ function M.new(o)
 			return reach
 		end, follows = function(address)
 			local is_fine = may(addresses.write(address))
-			if not is_fine then no = "It has moved to " .. address.host .. ", from which nothing may be loaded." end
+			if not is_fine then no = "It redirects to " .. address.host .. ", which isn't allowed." end
 			return is_fine
 		end })
 		return visitor.fetch(goal, LARGEST, function(result)
@@ -100,7 +100,7 @@ function M.new(o)
 
 	local function fetch(goal, may, told)
 		--: is(goal, addresses.Address); is(may, May); is(told, Heard)
-		local tries, at, last = {}, 0, "It may not be loaded." --: is(tries, List(addresses.Address)); is(at, Number); is(last, String)
+		local tries, at, last = {}, 0, "Loading it isn't allowed." --: is(tries, List(addresses.Address)); is(at, Number); is(last, String)
 		if goal.scheme == "http" and (goal.port or 80) == 80 then
 			local safe = addresses.read((addresses.write(goal):gsub("^http://([^/:?#]*):?%d*", "https://%1")))
 			if safe then tries[1] = safe end
@@ -129,7 +129,7 @@ function M.new(o)
 			end)
 		end
 		too_long = function()
-			finish(nil, "It takes too long.")
+			finish(nil, "Timed out.")
 			if running then running.stop() end
 		end
 		o.tools.wake(too_long, o.tools.now_ms() + LONGEST_MS)
@@ -188,7 +188,7 @@ function M.new(o)
 		--: is(hear, Heard)
 		o.tools.wake(function()
 			if is_over then return end
-			if not goal or goal.host == "" then return hear(nil, "It isn't an address on the web.") end
+			if not goal or goal.host == "" then return hear(nil, "It isn't a web URL.") end
 			goal.fragment, goal.login = nil, nil
 			local address = addresses.write(goal)
 			local path = path_of(address)

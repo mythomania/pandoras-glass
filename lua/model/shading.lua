@@ -1,12 +1,12 @@
 -- How the surface of a model gets its color, as shader text that both ways to the pixels put into their fragment
--- shader: the card's (data/shaders/solid.frag, by tools/card/shaders.lua) and a browser's. It is written in what
+-- shader: the GPU's (data/shaders/solid.frag, by tools/card/shaders.lua) and a browser's. It is written in what
 -- GLSL 4.50 and GLSL ES 3.00 share.
 --
 --   shading.glsl: from_srgb(c), to_srgb(c): IEC 61966-2-1
 --     surface(...) -> the color of a fragment as it's stored: encoded as sRGB and multiplied with its alpha
 --       base: the material's color in linear light, not multiplied with alpha. normal: (0, 0, 0) for a part without
 --       normals, which is then lit flat, as glTF asks for. place, eye, light: in the scene; light is toward the light
--- LIGHT: the usual light, as a model.camera's Projection has one: toward it, how strong it is, and the light from everywhere above and below.
+-- LIGHT: the usual light, as a model.camera's Projection has one: toward it, its intensity, and the ambient light from above and below.
 return { LIGHT = { -0.371, 0.743, 0.557, 0.8, 0.35, 0.15 }, glsl = [[
 vec3 from_srgb(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 vec3 to_srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }

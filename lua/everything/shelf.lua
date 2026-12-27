@@ -206,7 +206,7 @@ function M.new(o)
 		if bytes then
 			local name = naming.of_bytes(came.name, came.from, came.type)
 			local type_ = came.type or formats.of_name(name or "")
-			local own = name or "Picture" .. naming.ending(type_)
+			local own = name or "Image" .. naming.ending(type_)
 			return history.put(source_of({ type_ }, whole_of({ [type_] = bytes }), origin, nil), { name = own, title = came.title or own, only_copies = true, at = nil }, told)
 		end
 		if link then
@@ -230,7 +230,7 @@ function M.new(o)
 		if many then
 			given.done()
 			local count = manys.count(many)
-			return put_all(count, function(_, hear) hear(nil, "it's too much") end, nil, told)
+			return put_all(count, function(_, hear) hear(nil, "too many items") end, nil, told)
 		end
 		if given.types[handed.OWN] then
 			return given.read(handed.OWN, function(text)

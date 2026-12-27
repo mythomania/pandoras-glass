@@ -26,7 +26,7 @@ local words = require("picture.metadata.words")
 local FIRST = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST, List(String))
 -- These say nothing to most people, and what is in them mostly has a name of its own already.
 local OTHER = { ["other EXIF data"] = true, ["date changed"] = true, XMP = true, IPTC = true, ["other data"] = true } --: is(OTHER, Set(String))
-local NONE, FAILED = "This picture has no metadata.", "Can't remove the metadata: "
+local NONE, FAILED = "This image has no metadata.", "Can't remove the metadata: "
 
 local function said_of(read)
 	--: is(read, readings.Read)
@@ -65,7 +65,7 @@ return function(o)
 	-- The pixels again, without what is hidden in them.
 	local function clean(bytes, read, hidden, part, told)
 		--: is(bytes, String); is(read, readings.Read); is(hidden, stealth.Hidden); is(part, Optional(pictures.Part)); is(told, Told)
-		if read.found.is_animated then return told(nil, false, FAILED .. "it's also in the pixels, and this picture is animated.") end
+		if read.found.is_animated then return told(nil, false, FAILED .. "it's also in the pixels of an animated image.") end
 		o.open({ bytes = bytes }, function(picture, why)
 			if not picture then return told(nil, false, FAILED .. (why or "")) end
 			local wanted = { part = part, is_stored = true } --: is(wanted, pictures.Wanted)
@@ -101,18 +101,18 @@ return function(o)
 			local function verify(new, is_png, w, h)
 				--: is(new, String); is(is_png, Boolean); is(w, Number); is(h, Number)
 				o.reading.read(new, function(again)
-					if #again.contents > 0 or again.hidden or #again.found.problems > 0 then return told(nil, false, FAILED .. "some of it would be left (" .. (again.contents[1] or "it can't be read") .. ").") end
+					if #again.contents > 0 or again.hidden or #again.found.problems > 0 then return told(nil, false, FAILED .. "some would remain (" .. (again.contents[1] or "it can't be read") .. ").") end
 					o.open({ bytes = new }, function(picture, why)
 						local is_same = picture ~= nil and picture.width == w and picture.height == h
 						if picture then picture:close() end
-						if not is_same then return told(nil, false, FAILED .. (why or "the picture would be a different one") .. ".") end
+						if not is_same then return told(nil, false, FAILED .. (why or "the pixels would change") .. ".") end
 						told(new, is_png, said_of(read))
 					end)
 				end)
 			end
 			--: is_function(verify, { String, Boolean, Number, Number }, {})
 			o.open({ bytes = bytes }, function(picture, why)
-				if not picture then return told(nil, false, FAILED .. (why or "the picture can't be read") .. ".") end
+				if not picture then return told(nil, false, FAILED .. (why or "the image can't be read") .. ".") end
 				local w, h = part and part.width or picture.width, part and part.height or picture.height
 				if hidden then
 					picture:close()

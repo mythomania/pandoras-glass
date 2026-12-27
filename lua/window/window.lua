@@ -105,6 +105,9 @@
 --     key: tab, enter, space, escape, backspace, delete, insert, left, right, up, down, page_up, page_down, home, end, menu, f1..f24 for keys that type no character (keypad keys have the names of their main keyboard equivalents). For others, the lowercase character without
 --       modifiers in the active layout, or if that isn't ASCII, in the first layout where it is, so that shortcuts work in non-Latin layouts; nil if there is none
 --     text: the typed UTF-8 text, after dead keys and compose sequences, or nil. While Ctrl is held, the text that the key types without it
+--   { type = "modifier", key, time }: shift, ctrl, alt or super went down, which no "key" says
+--   { type = "key_up", key, time }: the key of an earlier "key" or "modifier" came up, by the name it had then. None follows when the window loses the focus: { type = "focus" } ends them all.
+--     A system that can't tell sends neither of the two
 --   { type = "ime", preedit, commit, delete }: an update from an input method. Apply it in this order: remove the current preedit text; delete = { before, after }: delete this many bytes before and after the selection; replace the selection with commit (text);
 --     show preedit = { text, cursor_begin, cursor_end (byte offsets in text, nil: no caret), segments ({ start, finish, style ("underline", or "highlight" for the part being converted) }) }, or none if it's nil
 local memory = require("bind.memory")
@@ -150,7 +153,9 @@ local text_input = require("window.text_input")
 --: PointerButton = { type = "pointer_button", button = Number, down = Boolean, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, popup = Optional(Popup) }
 --: Scroll = { type = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number), popup = Optional(Popup) }
 --: Key = { type = "key", key = Optional(String), text = Optional(String), time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, ["repeat"] = Optional(Boolean) }
---: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, MoveAnswered, PointerButton, Scroll, Down, Up, Move, Cancel, Key, text_input.Event)
+--: Modifier = { type = "modifier", key = String, time = Number }
+--: KeyUp = { type = "key_up", key = String, time = Number }
+--: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, MoveAnswered, PointerButton, Scroll, Down, Up, Move, Cancel, Key, Modifier, KeyUp, text_input.Event)
 
 
 --: PopupShown = { grab = Boolean, list = lists.DisplayList, x = Number, y = Number, box = Rect }

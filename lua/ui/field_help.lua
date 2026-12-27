@@ -229,7 +229,7 @@ local function show_about(self, at, by_pointer, with_explanation)
 			--: is(all, List(String))
 			for _, one in ipairs(all) do if one:find("%S") then explained[#explained + 1] = { kind = nil, text = one } end end
 			shown_now()
-			if not by_pointer and #popup.texts == 0 then self.o.say("Nothing is known about this") end
+			if not by_pointer and #popup.texts == 0 then self.o.say("No information") end
 		end)
 	end
 	self.stop = function()
@@ -269,7 +269,7 @@ function Help:fix()
 		--: is(found, List(helped.Found)); is(items, List(Item))
 		local first = found[1]
 		if not first then return self.o.say("No error here") end
-		if #items == 0 then return self.o.say("No fix is known for this") end
+		if #items == 0 then return self.o.say("No fixes available") end
 		show(self, { kind = "fixes", at = first.from_byte, to = first.to_byte, texts = said_of(found), items = items, active = 1, has_keys = true, caret = on.caret, is_called = true, by_pointer = false })
 	end)
 end

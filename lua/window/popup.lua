@@ -6,7 +6,8 @@ local region = require("draw.region")
 -- round: of its corners
 --: Part = { x = Number, y = Number, w = Number, h = Number, round = Number }
 --: Margin = { top = Number, right = Number, bottom = Number, left = Number }
---: Place = { rect = Rect, w = Number, h = Number, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)), grab = Optional(Boolean), translucent = Optional(Boolean), margin = Optional(Margin) }
+-- room_after: how much of w, at the right, only counts for fitting it to the screen: the pointer goes to what is below (device pixels)
+--: Place = { rect = Rect, w = Number, h = Number, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)), grab = Optional(Boolean), translucent = Optional(Boolean), margin = Optional(Margin), room_after = Optional(Number) }
 -- x0, y0, x1, y1, in device pixels
 --: local Drawn = region.Rect
 --: Popup = { w = Number, h = Number, scale = Number, margin = Margin, closed = Boolean, ready = Method({}, { Boolean }), show = Method({ lists.DisplayList, List(Drawn) }, {}), position = Method({}, { Number, Number }), open_popup = Method({ Place }, { Optional(Popup), Optional(String) }), move = Method({ Place }, { Boolean }), blur = Method({ List(Part) }, { Boolean }), close = Method({}, {}) }

@@ -69,7 +69,7 @@ end
 local function kilobytes(size)
 	--: is(size, Number)
 	if size < 1000 then return size .. (size == 1 and " byte" or " bytes") end
-	return size < 1e6 and ("%.1f KB"):format(size / 1e3) or ("%.1f MB"):format(size / 1e6)
+	return size < 1e6 and ("%.1f kB"):format(size / 1e3) or ("%.1f MB"):format(size / 1e6)
 end
 --: is_function(kilobytes, { Number }, { String })
 

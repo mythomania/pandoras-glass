@@ -81,7 +81,7 @@ function M.reader(tools)
 					end)
 					document.read_picture = function(picture, heard)
 						local at = its.marks[picture]
-						if not at then return results.later(tools, heard, results.failed("this picture isn't one of this document")) end
+						if not at then return results.later(tools, heard, results.failed("the image isn't in this EPUB")) end
 						return archive.read(path_from(paths[at.part] or "", picture.address), heard)
 					end
 				end }), none))
@@ -98,17 +98,17 @@ function M.reader(tools)
 			end
 			--: is_function(read_next, { Number }, {})
 			steps.now(archive.read("META-INF/container.xml", function(container)
-				if container.is ~= "done" then return told(results.failed("this isn't an EPUB")) end
+				if container.is ~= "done" then return told(results.failed("it isn't an EPUB")) end
 				local top = top_of(container.value)
 				local roots = top and child(top, "rootfiles")
 				local root = roots and child(roots, "rootfile")
 				local package_path = root and tags.attribute(root, "full-path")
-				if not package_path then return told(results.failed("this isn't an EPUB")) end
+				if not package_path then return told(results.failed("it isn't an EPUB")) end
 				steps.now(archive.read(package_path, function(package)
 					if package.is ~= "done" then return told(package) end
 					local all = top_of(package.value)
 					local manifest, spine, about = all and child(all, "manifest"), all and child(all, "spine"), all and child(all, "metadata")
-					if not manifest or not spine then return told(results.failed("this isn't an EPUB")) end
+					if not manifest or not spine then return told(results.failed("it isn't an EPUB")) end
 					for _, one in ipairs(about and children(about, nil) or {}) do
 						local said = tags.plain(package.value, one, false):match("^%s*(.-)%s*$") or ""
 						if one.name == "title" and not title and said ~= "" then title = said end
@@ -123,7 +123,7 @@ function M.reader(tools)
 						local href = hrefs[tags.attribute(one, "idref") or ""]
 						if href then paths[#paths + 1] = path_from(package_path, href) end
 					end
-					if #paths == 0 then return told(results.failed("no chapter of it is a text")) end
+					if #paths == 0 then return told(results.failed("it has no text chapters")) end
 					read_next(1)
 				end))
 			end))

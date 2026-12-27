@@ -60,9 +60,9 @@ return function(tools, service, app_id)
 		local stop = nil --: is(stop, Optional(Function({}, {})))
 		stop = request_made.hear.Response(object.at(path), function(got)
 			if stop then stop() end
-			if not got then done(nil, "the desktop's portal said something that can't be read")
+			if not got then done(nil, "unreadable response from the desktop's portal")
 			elseif got.response == 0 then done(got.results, "")
-			else done(nil, got.response == 1 and "the person didn't want it" or "the desktop refused it") end
+			else done(nil, got.response == 1 and "canceled" or "the desktop refused it") end
 		end)
 		return stop
 	end
@@ -154,7 +154,7 @@ return function(tools, service, app_id)
 					stops[#stops + 1] = answered(answer.handle, function(got, refused)
 						local found = got and values.get(got, "session_handle")
 						local path = found and values.as_text(found)
-						if not path then return steady.interrupted(refused ~= "" and refused or "the desktop's portal didn't say which session it is") end
+						if not path then return steady.interrupted(refused ~= "" and refused or "the desktop's portal returned no session") end
 						session = path
 						stops[#stops + 1] = session_made.hear.Closed(object.at(path), function()
 							session = nil
@@ -177,7 +177,7 @@ return function(tools, service, app_id)
 			end_round()
 			if was_there then steady.interrupted("the desktop's portal is gone") elseif problem then steady.interrupted(why(problem)) else
 				-- Asked for anything, it's started, if it's there to be started.
-				stops[#stops + 1] = shortcuts_made.read.version(object, OPTIONS, function(_, missing) if missing then steady.interrupted("this desktop has no portal for that: " .. why(missing)) end end)
+				stops[#stops + 1] = shortcuts_made.read.version(object, OPTIONS, function(_, missing) if missing then steady.interrupted("this desktop has no global shortcuts portal: " .. why(missing)) end end)
 			end
 			was_there = false
 		end)

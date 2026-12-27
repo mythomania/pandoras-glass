@@ -180,7 +180,7 @@ function M.new(o)
 				for _, one in ipairs(out.unfit) do gone_now[one] = true end
 				for _, one in ipairs(unsaved()) do if not gone_now[one] then left[#left + 1] = one end end
 				pending, kept = #left > 0 and { left } or {}, nil
-				around.say(("The file was changed. %d of the unsaved changes don't fit anymore, because their items are gone or there already."):format(#out.unfit))
+				around.say(("The file changed on disk. Unsaved changes that no longer apply: %d."):format(#out.unfit))
 			end
 			put(out.board)
 		end
@@ -208,7 +208,7 @@ function M.new(o)
 			local function run(edits, done)
 				--: is(edits, List(Edit)); is(done, Function({ Optional(String) }, {}))
 				local other = apply(edits)
-				if not other then done("The items aren't on the board anymore.") end
+				if not other then done("The items are no longer on the board.") end
 				return other
 			end
 			--: is_function(run, { List(Edit), Function({ Optional(String) }, {}) }, { Optional(List(Edit)) })
@@ -318,7 +318,7 @@ function M.new(o)
 					if from then base = boards.change(from, all).board end
 					around.note()
 					noted:wrote("as")
-					around.say(#unfit == 0 and "Saved." or ("Saved without %d changes, because their items aren't in the file anymore."):format(#unfit))
+					around.say(#unfit == 0 and "Saved." or ("Saved. Changes dropped because their items are no longer in the file: %d."):format(#unfit))
 					local own = text
 					if own then own.looked() end
 					read(nil, way.nothing)

@@ -1,0 +1,96 @@
+-- A start with `do`: hands its action to the program that runs, or to one that it starts and that doesn't end with it, waits for the result and ends with it (docs/asking.md).
+-- Only the C library is loaded for it, as for a start that passes on what to open.
+--
+--   calling({ c, memory, source, log, exit, environment, execute, read_input })(action, given, state, more): doesn't return. given: what came after the action's name: a JSON object, a path, or "". more: the other arguments; after a JSON object, the first that isn't an option is the path
+--     state: the folder that `state=` named, or nil: where the system has such things
+--     source: where the program's files are, for starting it. exit(status), environment(name), execute(line): os.exit, os.getenv and os.execute. read_input(): all of the standard input. write(text): to the standard output
+local asks = require("everything.asked")
+local json = require("web.json")
+
+-- How long an instance may take until it listens, and how long one that is ending may take to be gone; between two looks at it (ms).
+local STARTS_WITHIN_MS, ENDS_WITHIN_MS, AGAIN_MS = 20000, 1000, 50
+
+-- Whether what a link in /proc/self/fd leads to is something that a person types into.
+local function is_terminal(target) return target:find("^/dev/pts/") ~= nil or target:find("^/dev/tty") ~= nil or target == "/dev/console" end
+
+return function(o)
+	local c, memory, log = o.c, o.memory, o.log
+	local files = require("linux.files")(c, memory)
+	local on_disk, join = files.on_disk(), require("path").join
+	local function refuse(why)
+		log(why)
+		o.exit(asks.EXIT.wrong)
+	end
+	return function(action, given, state, more)
+		local directory = state and on_disk.written(state)
+		if state and not directory then refuse("Not a valid folder path for state=: " .. state .. ".") end
+		if not directory then
+			local state_home = o.environment("XDG_STATE_HOME") or ""
+			if state_home == "" then state_home = join(o.environment("HOME") or "/", ".local/state") end
+			directory = join(state_home, "everything")
+		end
+		local token = o.environment("XDG_ACTIVATION_TOKEN")
+		if token == "" then token = nil end
+		-- An argument that isn't a JSON object is a path, so that the command can stand for an editor. Paths are seen from here, not from where the program was started.
+		local fields = {}
+		if given:find("^%s*{") then
+			local read = json.read_any(given)
+			if type(read) ~= "table" or read.is ~= "object" then refuse("The arguments of “" .. action .. "” must be a JSON object, or a path.") end
+			fields = read.fields
+		elseif given ~= "" then fields.thing = given end
+		-- A path after the needs, as a program adds one to its editor's command: EDITOR='everything do ask {"closing":"accepts"}' in sh's quoting.
+		if asks.TAKES_INPUT[action] and fields.thing == nil then
+			for _, one in ipairs(more or {}) do if not one:find("^%l+=") then fields.thing = one break end end
+		end
+		if type(fields.thing) == "string" then fields.thing = on_disk.written(fields.thing) or fields.thing end
+		local ticket = (files.random(8):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
+		local ok, trouble = on_disk.make_private(directory)
+		if ok then ok, trouble = on_disk.make_private(directory .. "/asked") end
+		local input_path = asks.input_path(directory .. "/asked", ticket)
+		local has_input = false
+		if ok and asks.TAKES_INPUT[action] and fields.thing == nil and fields.new == nil then
+			local from = on_disk.read_link("/proc/self/fd/0")
+			if from and not is_terminal(from) and from ~= "/dev/null" then
+				local input = o.read_input()
+				if input and input ~= "" then
+					has_input = true
+					ok, trouble = on_disk.replace_file(input_path, input, true)
+				end
+			end
+		end
+		local carried
+		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(c).unix_time, random = files.random }).put_action(action, next(fields) and json.write_any({ is = "object", fields = fields }) or "", token, ticket) end
+		local socket = require("linux.sockets")(c, memory, log)
+		local await, answer, is_started, left = require("linux.answering").awaiting(c, memory, socket), nil, false, STARTS_WITHIN_MS
+		local function quoted(text) return "'" .. text:gsub("'", "'\\''") .. "'" end
+		while ok and carried do
+			local runs = require("linux.calling")(c, memory, "everything " .. directory)
+			if not runs and not is_started then
+				is_started = true
+				if o.execute(("setsid -f %s %s </dev/null >/dev/null 2>&1"):format(quoted(o.source .. "/bin/everything"), state and quoted("state=" .. directory) or "")) ~= 0 then
+					trouble = "the app can't be started"
+					break
+				end
+			end
+			-- One that runs listens already, unless it is ending: then it has taken nothing, and the next one is to.
+			local within = runs and not is_started and math.min(left, ENDS_WITHIN_MS) or left
+			answer, trouble = await(directory .. "/asked/answer.socket", ticket, within)
+			if not answer and trouble == "nobody is there" then left = left - within end
+			if not on_disk.kind(carried) or left <= 0 then break end
+			answer = nil
+			socket.wait(AGAIN_MS)
+			left = left - AGAIN_MS
+		end
+		local status, text = (answer or ""):match("^(%d+)\n(.*)$")
+		if not status then
+			-- If nobody took it, the next start isn't to do what this one gave up on.
+			if carried then on_disk.remove(carried) end
+			if has_input then on_disk.remove(input_path) end
+			log("No answer: " .. tostring(trouble or "malformed reply"))
+			o.exit(asks.EXIT.unreachable)
+		end
+		-- What went wrong is for people; a result is for whoever called.
+		if tonumber(status) == asks.EXIT.wrong then log(text) else o.write(text) end
+		o.exit(tonumber(status))
+	end
+end

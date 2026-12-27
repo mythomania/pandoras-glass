@@ -1,4 +1,4 @@
--- A scene moved and scaled so that numbers of 32 bits are enough for it on a graphics card, the computer's or a browser's.
+-- A scene moved and scaled so that numbers of 32 bits are enough for it on a GPU, the computer's or a browser's.
 --
 --   fold.fold(least, most) -> a Fold for the scene with this box around it
 --   fold.folded(fold, to_screen, eye) -> to_screen and the eye for the folded scene

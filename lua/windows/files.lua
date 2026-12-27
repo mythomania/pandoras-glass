@@ -138,9 +138,9 @@ return function(c, memory)
 	--: is_function(File.write, { File, View }, { Optional(Boolean), Optional(String) })
 	function File:sync()
 		local own = self.own
-		if not own then return nil, no_file("store", self) end
+		if not own then return nil, no_file("sync", self) end
 		local ok, code = c.win_sync(own)
-		if not ok then return nil, message("cannot store", self.path, code) end
+		if not ok then return nil, message("cannot sync", self.path, code) end
 		return true
 	end
 	--: is_function(File.sync, { File }, { Optional(Boolean), Optional(String) })
@@ -419,7 +419,7 @@ return function(c, memory)
 	function M.attributes(p)
 		--: is(p, String)
 		local list, code = c.win_open_note(named(p), "", c.WIN_READ)
-		if not list then return nil, message("cannot read what is known about", p, code) end
+		if not list then return nil, message("cannot read the attributes of", p, code) end
 		local names, why = rest_of(opened(list, p, nil))
 		if not names then return nil, why end
 		local found = {}
@@ -437,7 +437,7 @@ return function(c, memory)
 		--: is(p, String); is(name, String); is(content, String)
 		if name == "" or name:find("%z") then return nil, ("%q isn't a valid name"):format(name) end
 		local own, code = c.win_open_note(named(p), name, c.WIN_CREATE)
-		if not own then return nil, message("cannot write " .. name .. " about", p, code) end
+		if not own then return nil, message("cannot set attribute " .. name .. " on", p, code) end
 		local file = opened(own, p, nil)
 		local ok, why = file:write(memory.view(content))
 		file:close()
@@ -450,13 +450,13 @@ return function(c, memory)
 		local ok, code = c.win_do(c.WIN_REMOVE_NOTE, name, named(p))
 		-- ERROR_FILE_NOT_FOUND
 		if not ok and code == -2 and look(p, false) then return true, nil end
-		return done("cannot remove " .. name .. " from", p, ok, code)
+		return done("cannot remove attribute " .. name .. " from", p, ok, code)
 	end
 	--: is_function(M.remove_attribute, { String, String }, { Optional(Boolean), Optional(String) })
 
 	function M.set_rights(p, rights)
 		--: is(p, String); is(rights, Number)
-		return done("cannot change who may use", p, c.win_do(math.floor(rights / 128) % 2 == 1 and c.WIN_THAW or c.WIN_FREEZE, "", named(p)))
+		return done("cannot change the read-only attribute of", p, c.win_do(math.floor(rights / 128) % 2 == 1 and c.WIN_THAW or c.WIN_FREEZE, "", named(p)))
 	end
 	--: is_function(M.set_rights, { String, Number }, { Optional(Boolean), Optional(String) })
 	function M.can_write(p)

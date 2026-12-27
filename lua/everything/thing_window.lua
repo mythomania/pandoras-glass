@@ -75,13 +75,24 @@ local M = {}
 -- now: what is asked. changed(): it's another. show(at): opens the folder to begin in, for the thing there. add(name, content, folder_at, from, opens, told): as Program.add, and told(whether it's there)
 -- opens: it gets a window
 -- drop(at): the draft there has a place now: its window closes, and nothing of it is kept
+-- What another program asks about the thing, or shows it for (everything.asks). says: who does, as a line. question: in that program's words
+-- can_answer: the person can accept or give up now; otherwise nobody waits. accept(own), give_up(own): their answer, from this window, which closes with it
+-- is_new: the thing was made for the ask, so that accepting sends it
+--: Asking = { says = String, question = Optional(String), is_new = Boolean, can_answer = Boolean, accept = Function({ Own }, {}), give_up = Function({ Own }, {}) }
 --: Places = { now = Optional(Placing), changed = Function({}, {}), show = Function({ String }, {}), add = Function({ String, doing.Content, String, Optional(Own), Boolean, Function({ Boolean }, {}) }, {}), drop = Function({ String }, {}) }
 -- way(): the id of the Way that shows it.
 -- is_shared(): its changes are also in the other windows of the same file (way.View)
 -- text(), is_unsaved(), save(): as everything.texts_at has them for what is open
 -- reshape(within, cannot), size(): as of ui.window's Opened. is_over(): it had to be placed over another window of ours.
 -- through: the path of the link that it was opened by, if this isn't the thing's own path.
+-- begin_typing(): turns on Edit, if the view isn't typed or drawn into as it is, as a formatted text
+-- write_out(told): writes what isn't saved into the thing itself, without asking where. told(why) if it can't; told(nil, true) once it's all there;
+--   told(nil, false) if the view saves by itself now, and is_unsaved() says when it has
+-- ask_changed(): what Program.asking says of its thing is different
 --: Own = {
+--:   write_out = Function({ Function({ Optional(String), Boolean }, {}) }, {}),
+--:   begin_typing = Function({}, {}),
+--:   ask_changed = Function({}, {}),
 --:   is_shared = Function({}, { Boolean }),
 --:   placing = Function({}, {}),
 --:   through = Optional(String),
@@ -140,7 +151,11 @@ local M = {}
 --:   came_forward = Function({ Own }, {}),
 --: }
 -- open_inside(thing, presentation, told): shows it in there, in a part of another window (everything.nested); told as by open. nil: not supported here
+-- asking(at): what another program asks about the thing there; nil: nothing, or nobody can ask here
+-- closing(own, is_lost, go_on): its window is gone, and go_on() is to be called once its view isn't needed for an answer any more
 --: Program = {
+--:   asking = Optional(Function({ String }, { Optional(Asking) })),
+--:   closing = Optional(Function({ Own, Boolean, Function({}, {}) }, {})),
 --:   open_inside = Optional(Function({ Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})),
 --:   open_licenses = Optional(Function({ Own }, {})),
 --:   open_again = Optional(Function({ Thing, Optional(Own) }, {})),
@@ -748,7 +763,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local before = seen_now().background
 			ask_line(people.behind_picture and people.behind_picture.asks or "", before and before.file or "", function(text)
 				local file = text:match("^%s*(.-)%s*$") or ""
-				if not texts.starts(file, "/") and not texts.starts(file, "~/") then return say("Enter a path that begins with / or ~/") end
+				if not texts.starts(file, "/") and not texts.starts(file, "~/") then return say("Enter a path that starts with / or ~/") end
 				local step, why = changes.change(key, function(layer) return { layer.transparent_picture_background.to("picture"), layer.background_picture.path.to(file) } end)
 				did(step and look_change("“" .. plain_label("behind_picture") .. "”", step) or nil, why)
 			end)
@@ -779,7 +794,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 					local given = attempt(function() return json.read_any("[" .. (text:match("^%s*(.-)%s*$") or ""):gsub("[%s,]+", ",") .. "]") end) --: is(given, Optional(Json))
 					local items = type(given) == "table" and given.is == "list" and given.items or nil
 					for _, size in ipairs(items or {}) do if type(size) == "number" and size >= 0 and size <= declared_settings.MOST_EDGE and size % 1 == 0 then all[#all + 1] = size end end
-					if not items or #all ~= #items or #all ~= 0 and #all ~= 1 and #all ~= 4 then return say("Enter one whole number, or four: top, right, bottom, left") end
+					if not items or #all ~= #items or #all ~= 0 and #all ~= 1 and #all ~= 4 then return say("Enter 1 or 4 whole numbers: top, right, bottom, left") end
 					local one = all[1]
 					if #all == 1 and one then all = { one, one, one, one } end
 					local step, why = changes.change(key, function(layer) return { layer.picture.nine_patch_edges_pixels.to(#all == 4 and all or nil) } end)
@@ -880,7 +895,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		-- Each opens a window.
 		local function each(open)
 			--: is(open, Function({ Thing }, {}))
-			if count_of(what) > MOST_WINDOWS then return say(("That would open %d windows. Select at most %d items."):format(count_of(what), MOST_WINDOWS)) end
+			if count_of(what) > MOST_WINDOWS then return say(("Can't open %d windows at once. Select at most %d items."):format(count_of(what), MOST_WINDOWS)) end
 			for _, one in ipairs(what) do open(one) end
 		end
 		--: is_function(each, { Function({ Thing }, {}) }, {})
@@ -1022,6 +1037,11 @@ function M.open(program, first, saved, told, as, spot, inside)
 			noted:wrote("done")
 			if own then program.kept_at_once(own) end
 		end)) end
+		local ask, asked_in = is_self and not inside and program.asking and program.asking(mine.at) or nil, own
+		if ask and ask.can_answer and asked_in then
+			add(ask.is_new and "send_ask" or "accept_ask", now(function() ask.accept(asked_in) end))
+			add(ask.is_new and "not_send_ask" or "give_up_ask", now(function() ask.give_up(asked_in) end))
+		end
 		if is_self and view and view.tools then
 			if editing then add("apply", now(function() edit(false, nil) end)) else add("edit", now(function() edit(true, nil) end)) end
 			for _, tool in ipairs(view and view.tools or {}) do if people[tool.id] and tool ~= editing then add(tool.id, now(function() edit(true, tool) end)) end end
@@ -1140,7 +1160,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				is_done, preparing = true, nil
 				say("")
 				-- What was offered went by a few of them.
-				if not run(id, all, trigger, more) then say("Not all of the selected items allow that.") end
+				if not run(id, all, trigger, more) then say("Not available for all selected items.") end
 			end)
 			if not is_done then
 				preparing = stop
@@ -1291,6 +1311,14 @@ function M.open(program, first, saved, told, as, spot, inside)
 			out[id] = { run = function(event)
 				local what = meant(event, id)
 				return #what > 0 and run(id, what, { via = event.on and "control" or "key", at = nil }, nil)
+			end }
+		end
+		-- What a key does while it's held is the view's, as what a drag does (Around.drag_of).
+		for id in pairs(program.bindings.held) do
+			out[id] = { run = function(event)
+				local hold, is_down = view and view.hold, event.is_down
+				if not hold or is_down == nil or typed or editing then return false end
+				return hold(id, is_down)
 			end }
 		end
 		out.menu = { run = function(event)
@@ -1484,7 +1512,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 	--: is_function(add_buttons, { List(presentations.Control) }, {})
 
 	local function controls()
-		for _, what in ipairs({ "name", "said", "typed", "copied", "dropping" }) do noted:read(what) end
+		for _, what in ipairs({ "name", "said", "typed", "copied", "dropping", "ask" }) do noted:read(what) end
 		local out, says_place, now = {}, program.says_of(mine.at), typed --: is(out, List(presentations.Control))
 		local placing, folder = program.places and program.places.now, thing.part(types, mine, KIND)
 		local into = folder and folder.seen
@@ -1533,6 +1561,17 @@ function M.open(program, first, saved, told, as, spot, inside)
 			out[#out + 1] = { id = "name", label = title_of(mine.name), lines = lines, more = path and end_of(path), about = about_now(), is_kept = is_kept }
 		end
 		local named, path = out[#out], program.path_of(mine.at)
+		-- What another program asks about it stays in sight for as long as it's open, and says so when nobody waits any more.
+		local ask = not as and not inside and program.asking and program.asking(mine.at) or nil
+		if ask then
+			local question = ask.question
+			out[#out + 1] = { id = "ask", label = ask.says, lines = question and { question } or {}, is_kept = true, buttons = function()
+				local all = {} --: is(all, List(rows.Button))
+				local yes, no = ask.is_new and "send_ask" or "accept_ask", ask.is_new and "not_send_ask" or "give_up_ask"
+				if ask.can_answer then all[1], all[2] = { id = yes, label = label_of(yes), hint = key_of(yes) }, { id = no, label = label_of(no), hint = key_of(no) } end
+				return all
+			end, run = function(id) run(id, { mine }, { via = "control", at = nil }, nil) end }
+		end
 		if path then
 			local copies = people.copy_path and people.copy_path.label or ""
 			out[#out + 1] = { id = "copy_path", label = is_copied and "Copied" or copies, lines = {}, is_done = is_copied, is_kept = is_copied or named ~= nil and named.id == "name" and named.is_kept }
@@ -1554,7 +1593,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		out[#out + 1] = { id = "handle", label = mine.name, lines = {}, is_kept = false }
 		add_buttons(out)
 		local hides, left = seen_now().hides, {} --: is(left, List(presentations.Control))
-		for _, one in ipairs(out) do if not hides(one.id) or one.id == "said" or one.id == "typed" or one.id == "more" and program.buttons.keeps_more then left[#left + 1] = one end end
+		for _, one in ipairs(out) do if not hides(one.id) or one.id == "said" or one.id == "typed" or one.id == "ask" or one.id == "more" and program.buttons.keeps_more then left[#left + 1] = one end end
 		return left
 	end
 	--: is_function(controls, {}, { List(presentations.Control) })
@@ -1690,7 +1729,27 @@ function M.open(program, first, saved, told, as, spot, inside)
 				fields_out.w, fields_out.h = w, h
 			end
 			return { is = "object", fields = fields_out }
-		end, close = function() if opened then opened.close() end end, placing = function() noted:wrote("typed") end, say = say, say_until = function(text)
+		end, close = function() if opened then opened.close() end end, placing = function() noted:wrote("typed") end, ask_changed = function() noted:wrote("ask") end, begin_typing = function() run("edit", { mine }, { via = "key", at = nil }, nil) end, write_out = function(told)
+			-- A draft has no file that `save` could write: what the view would give to another program is its content.
+			local given = program.is_draft(mine.at) and new.given and new.given() or nil
+			if given then
+				return given.write(function(bytes)
+					if not bytes then return told("the window returned no content", false) end
+					reach.find(mine.at, function(found)
+						if found.is ~= "done" then return told(results.why(found), false) end
+						local one = thing.read(types, found.value.type, found.value.value)
+						local now = one and thing.part(types, one, by.shows)
+						local at = now and now.value.at
+						if type(at) ~= "string" then return told("its path no longer points to a file", false) end
+						reach.call(at, "replace", bytes, function(got) told(got.is ~= "done" and results.why(got) or nil, true) end)
+					end)
+				end)
+			end
+			local save = actions_for({ mine }).save
+			if not save or #save.needs > 0 then return told("save or discard the changes first", false) end
+			run("save", { mine }, { via = "key", at = nil }, nil)
+			told(nil, false)
+		end, say = say, say_until = function(text)
 			say(text)
 			return function() if said == text then say("") end end
 		end, did = did, actions = items, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
@@ -1749,13 +1808,13 @@ function M.open(program, first, saved, told, as, spot, inside)
 				-- The folders in it aren't watched.
 				if new.things then looked() end
 			end,
-			move_refused = function() say("This desktop doesn't move windows by their controls. Hold Super and drag the window instead.") end, used = program.save,
+			move_refused = function() say("This desktop can't move a window by its handle. Hold Super and drag the window.") end, used = program.save,
 			picks = function(paths)
 				local asked = program.asked
 				if not asked then return false end
 				local one = what_at(paths)[1]
 				local folder = one and thing.part(types, one, KIND)
-				if folder then asked.got(folder.seen) else say("That isn't a folder. To cancel, press " .. (bindings.shown(program.bindings, "cancel") or "Esc") .. ".") end
+				if folder then asked.got(folder.seen) else say("Not a folder. To cancel, press " .. (bindings.shown(program.bindings, "cancel") or "Esc") .. ".") end
 				return true
 			end,
 			passing = { under = function(paths, x, y)
@@ -1791,17 +1850,22 @@ function M.open(program, first, saved, told, as, spot, inside)
 				if new.things then new.things.over(nil) end
 			end },
 			closed = function(is_lost)
-				local closing = new.closing
-				if preparing then preparing() end
-				if closing then closing() end
-				local out, stop = now_own.out(), stop_following
-				if stop then stop() end
-				for _, each in ipairs(stops) do each() end
-				local is_unsaved = new.unsaved ~= nil and new.unsaved()
-				if place.gone(now_own, is_lost, out, is_unsaved, is_unsaved or #done > 0 or #undone > 0) and opened then opened.forget() end
-				local last = lent
-				if last and not last.is_made then return last.make(function() new.close(function() place.left(now_own) end) end) end
-				new.close(function() place.left(now_own) end)
+				local function go_on()
+					local closing = new.closing
+					if preparing then preparing() end
+					if closing then closing() end
+					local out, stop = now_own.out(), stop_following
+					if stop then stop() end
+					for _, each in ipairs(stops) do each() end
+					local is_unsaved = new.unsaved ~= nil and new.unsaved()
+					if place.gone(now_own, is_lost, out, is_unsaved, is_unsaved or #done > 0 or #undone > 0) and opened then opened.forget() end
+					local last = lent
+					if last and not last.is_made then return last.make(function() new.close(function() place.left(now_own) end) end) end
+					new.close(function() place.left(now_own) end)
+				end
+				-- Another program asks about a thing in a window of its own, not about one that is shown inside another.
+				local asked = not inside and program.closing
+				if asked then asked(now_own, is_lost, go_on) else go_on() end
 			end } --: is(options, presentations.Options)
 		local side, preview_beside, open_inside, own_things = new.side_preview, place.windows.preview_beside, program.open_inside, new.things
 		if side and preview_beside and open_inside and own_things then
@@ -1827,7 +1891,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 	local function ask_way(i)
 		--: is(i, Number)
 		local by = program.ways[i]
-		if not by then return told(nil, "Can't show “" .. mine.name .. "”: unsupported file type.") end
+		if not by then return told(nil, "Can't open “" .. mine.name .. "”: unsupported file type.") end
 		local part = thing.part(types, mine, by.shows)
 		if not part or (by.asked and by.id or nil) ~= as then
 			ask_way(i + 1)
@@ -1861,11 +1925,11 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local own_thing = mine
 			find_now(function(at, found, one)
 				if found.is ~= "done" then return hear(found) end
-				if not at then return hear(results.failed("The file was replaced by something else.")) end
+				if not at then return hear(results.failed("The path no longer points to a file.")) end
 				reach.call(at, "read", nil, function(got)
 					if got.is ~= "done" then return hear(got) end
 					local value = got.value.value
-					if type(value) ~= "string" then return hear(results.failed("It has no readable content.")) end
+					if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
 					exact_at = at
 					if one then own_thing.seen, own_thing.value = found.value.at, one.value end
 					hear(results.done(value))
@@ -1880,14 +1944,14 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local own_thing = mine
 			find_now(function(at, found, one)
 				if found.is ~= "done" then return hear(found) end
-				if not at then return hear(results.failed("The file was replaced by something else.")) end
+				if not at then return hear(results.failed("The path no longer points to a file.")) end
 				local now = one and thing.part(types, one, by.shows)
 				local size, from = now and now.value.size_bytes, 0
 				local function go_on()
 					reach.call(at, "read_part", { is = "object", fields = { from_byte = from, count_bytes = text_files.PART } }, function(got)
 						if got.is ~= "done" then return hear(got) end
 						local value = got.value.value
-						if type(value) ~= "string" then return hear(results.failed("It has no readable content.")) end
+						if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
 						from = from + text_files.PART
 						local is_last = type(size) ~= "number" or from >= size
 						local goes_on = take(value, is_last)
@@ -1919,7 +1983,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				if begun.is ~= "done" then return hear(begun) end
 				local value = begun.value.value
 				local writing = type(value) == "table" and value.is == "object" and value.fields.at or nil
-				if type(writing) ~= "string" then return hear(results.failed("It can't be written in parts.")) end
+				if type(writing) ~= "string" then return hear(results.failed("Large files can't be saved here.")) end
 				local function give_up(result)
 					--: is(result, results.Result(Boolean))
 					reach.call(writing, "give_up", nil, function() hear(result) end)
@@ -2074,7 +2138,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				reach.call(part.at, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)
 					if got.is ~= "done" then return hear(got) end
 					local value = got.value.value
-					if type(value) ~= "string" then return hear(results.failed("It has no readable content.")) end
+					if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
 					hear(results.done(value))
 				end)
 			end, read = read_once }, function(new)

@@ -379,7 +379,7 @@ end
 local function open(tools, look, options, told)
 	--: is(tools, results.Tools); is(look, Look); is(options, Options); is(told, results.Told(tables.Table))
 	local given = options.separator
-	if given and (#given ~= 1 or given:find('[\r\n"]')) then return results.later(tools, told, results.failed("this can't be between values")) end
+	if given and (#given ~= 1 or given:find('[\r\n"]')) then return results.later(tools, told, results.failed("invalid separator")) end
 	local steps = results.steps()
 	steps.now(look(function(found)
 		if found.is ~= "done" then return told(found) end
@@ -526,7 +526,7 @@ function M.edits(tools, content, options, changes, told)
 		local slice = at + PIECE
 		while at <= #content and at < slice do
 			local following = next_row(content, separator, at, true)
-			if not following then return told(results.failed("a quotation mark is never closed")) end
+			if not following then return told(results.failed("unclosed quotation mark")) end
 			if not content:find("^[\r\n]", at) then
 				number = number + 1
 				local own = work[number]
@@ -635,7 +635,7 @@ function M.tables(tools, folder, options)
 	end, open = open_table, change = function(all, told)
 		--: is(all, List(tables.Changes)); is(told, results.Told(List(tables.Called)))
 		local first = all[1]
-		if not first or #all > 1 then return results.later(tools, told, results.failed("each table is a file of its own, so only one can be changed at a time")) end
+		if not first or #all > 1 then return results.later(tools, told, results.failed("only one table can be changed at a time: each is a separate file")) end
 		return change(tools, look_for(first.table_name), { name = first.table_name, separator = options.separator, has_names = options.has_names }, first, function(changed)
 			if changed.is ~= "done" then return told(changed) end
 			told(results.done({ changed.value }))

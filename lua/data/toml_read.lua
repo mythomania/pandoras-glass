@@ -4,7 +4,7 @@
 --   toml_read.is_number(source), toml_read.is_date(source)
 -- Node.style of texts: '"', "'", '"""', "'''". Of lists and records: "flow" in brackets; "root"; "header" for one with a line `[a]`; "implied" for one that only the lines of others speak of, as a in `[a.b]`; "dotted" for a in
 -- `a.b = 1`; "tables" for the list that lines `[[a]]` make, and "table" for each of these.
--- Node.spots: all places of its name. Node.spans: the lines that say something of it, with the comments right above and behind them; for one that has a line in brackets, all up to the next such line.
+-- Node.spots: all places of its key. Node.spans: the lines that say something of it, with the comments right above and behind them; for one that has a line in brackets, all up to the next such line.
 -- What begins in a line in brackets has its value from behind its name on, so that each of them has another place.
 local language = require("data.language")
 local tree = require("data.tree")
@@ -20,7 +20,7 @@ local M = {}
 --: Key = { name = String, from = Number, to = Number }
 
 local byte, find, max, sub = string.byte, string.find, math.max, string.sub
-M.TWICE = "Duplicate name. TOML doesn't allow this."
+M.TWICE = "Duplicate key."
 
 function M.is_number(source)
 	--: is(source, String)
@@ -130,11 +130,11 @@ local function key_at(text, p)
 		local c = sub(text, at, at)
 		if c == '"' or c == "'" then
 			local node, after = quoted(text, at)
-			if node.kind ~= "text" or #node.style > 1 then return nil, at, node.entry.why or "A name can only have one line." end
+			if node.kind ~= "text" or #node.style > 1 then return nil, at, node.entry.why or "A key can't span lines." end
 			out[#out + 1], at = { name = node.value, from = at - 1, to = after - 1 }, after
 		else
 			local name, after = text:match("^([%w_%-]+)()", at)
-			if not name or not after then return nil, at, #out > 0 and "Missing name after a dot." or "Missing name." end
+			if not name or not after then return nil, at, #out > 0 and "Missing key after the dot." or "Missing key." end
 			out[#out + 1], at = { name = name, from = at - 1, to = after - 1 }, after
 		end
 		local dot = text:match("^[ \t]*%.[ \t]*()", at)
@@ -235,7 +235,7 @@ local function value_at(r, p)
 	local kind = (source == "true" or source == "false") and "yes or no" or M.is_date(source) and "date" or M.is_number(source) and "number" or nil
 	if not kind then
 		if last < p then last = p end
-		return broken(text, p, last, (source == "null" or source == "nil") and "TOML has no null. Leave the entry out." or "“" .. sub(text, p, last) .. "” isn't a valid value. Text needs quotes."), last + 1
+		return broken(text, p, last, (source == "null" or source == "nil") and "TOML has no null. Omit the key." or "“" .. sub(text, p, last) .. "” isn't a valid value. Strings need quotes."), last + 1
 	end
 	local node = tree.new(kind, p - 1, last)
 	node.value = source
@@ -251,7 +251,7 @@ assign = function(r, over, p, until_)
 	local keys, after, why = key_at(text, p)
 	if not keys then
 		local last = rest()
-		local node = broken(text, p, last, why or "Missing name.")
+		local node = broken(text, p, last, why or "Missing key.")
 		node.over = over
 		over.items[#over.items + 1] = node
 		return node, last + 1
@@ -279,7 +279,7 @@ assign = function(r, over, p, until_)
 			put(r, over, key, known)
 		else
 			tree.add_spot(known, { from = key.from, to = key.to })
-			if known.kind ~= "record" or known.style == "flow" then node.entry.why = node.entry.why or "“" .. key.name .. "” already has a value, so nothing can be added to it." end
+			if known.kind ~= "record" or known.style == "flow" then node.entry.why = node.entry.why or "“" .. key.name .. "” already has a value and can't be extended." end
 		end
 		over = known
 	end
@@ -341,7 +341,7 @@ function M.read(text, pause)
 			over.comments[#over.comments + 1], r.comments[#r.comments + 1] = comment, comment
 			return last, nil, last
 		end
-		return last, "Only one value can be here.", last
+		return last, "Only one value is allowed here.", last
 	end
 	--: is_function(finish_line, { Number, Node }, { Number, Optional(String), Number })
 
@@ -403,7 +403,7 @@ function M.read(text, pause)
 			local known = names and names[key.name]
 			local is_last = i == #keys
 			if is_last and is_many then
-				if known and known.style ~= "tables" then known, wrong = nil, "“" .. key.name .. "” isn't a list of tables above." end
+				if known and known.style ~= "tables" then known, wrong = nil, "“" .. key.name .. "” isn't an array of tables above." end
 				local list = known or tree.new("list", key.to, key.to)
 				if known then tree.add_spot(list, { from = key.from, to = key.to }) else
 					list.style = "tables"
@@ -423,7 +423,7 @@ function M.read(text, pause)
 				tree.add_spot(known, { from = key.from, to = key.to })
 				on[#on + 1] = known
 				local last = known.items[#known.items]
-				if is_last then wrong = "“" .. key.name .. "” is a list of tables above: this needs [[ ]]." end
+				if is_last then wrong = "“" .. key.name .. "” is an array of tables above: use [[ ]]." end
 				if last then
 					on[#on + 1], over = last, last
 				end
@@ -432,12 +432,12 @@ function M.read(text, pause)
 			if known and known.kind == "record" and known.style ~= "flow" then
 				tree.add_spot(known, { from = key.from, to = key.to })
 				if is_last then
-					if known.style ~= "implied" then wrong = "This table is there twice. TOML doesn't allow this." end
+					if known.style ~= "implied" then wrong = "Duplicate table." end
 					known.style = known.style == "implied" and "header" or known.style
 					hand_out(over)
 				end
 			else
-				if known then wrong = "“" .. key.name .. "” already has a value, so nothing can be added to it." end
+				if known then wrong = "“" .. key.name .. "” already has a value and can't be extended." end
 				known = between(key, is_last and "header" or "implied")
 				if is_last then hand_out(over) end
 				put(r, over, key, known)
@@ -449,7 +449,7 @@ function M.read(text, pause)
 		if wrong then over.entry.why = over.entry.why or wrong end
 		now, now_on, section_from = over, on, first
 		local last, more, said = finish_line(closed, over.over or top)
-		if more then over.entry.why = over.entry.why or "Nothing can be here behind ]." end
+		if more then over.entry.why = over.entry.why or "Nothing is allowed after ]." end
 		said_to, at = said, last + 1
 	end
 	for _, one in ipairs(waiting) do

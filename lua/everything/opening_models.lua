@@ -1,4 +1,4 @@
--- Opens models for everything.ways.model in a window. page/everything/opening_models.js is the one for a web page, which gets the frames from the computer.
+-- Opens models for everything.ways.model in a window. in_page.opening_models is the one for a web page, which gets the frames from the computer.
 --
 --   opening_models({ path_of, opening }) -> an Opener. path_of(at): everything.disk's. opening: model.opening's
 local bars = require("ui.bar")
@@ -36,7 +36,7 @@ end
 local function lacks_of(all)
 	--: is(all, List(scenes.Lack))
 	local out = {} --: is(out, List(model_way.Lack))
-	for i, one in ipairs(all) do out[i] = { text = one.text, is_minor = one.is_minor } end
+	for i, one in ipairs(all) do out[i] = { text = one.text, is_minor = one.is_minor, is_mark = one.kind == "texture size" } end
 	return out
 end
 --: is_function(lacks_of, { List(scenes.Lack) }, { List(model_way.Lack) })

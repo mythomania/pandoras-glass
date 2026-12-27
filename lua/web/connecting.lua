@@ -80,8 +80,8 @@ end
 -- Names that browsers give themselves, by what is in the User-Agent. The first that fits: most also name others.
 local BROWSERS = { { "Edg", "Edge" }, { "OPR/", "Opera" }, { "SamsungBrowser/", "Samsung Internet" }, { "Firefox/", "Firefox" },
 	{ "FxiOS/", "Firefox" }, { "CriOS/", "Chrome" }, { "Chrome/", "Chrome" }, { "Safari/", "Safari" } }
-local SYSTEMS = { { "iPhone", "an iPhone" }, { "iPad", "an iPad" }, { "Android", "Android" }, { "CrOS", "ChromeOS" }, { "Windows", "Windows" },
-	{ "Macintosh", "a Mac" }, { "Linux", "Linux" } }
+local SYSTEMS = { { "iPhone", "iPhone" }, { "iPad", "iPad" }, { "Android", "Android" }, { "CrOS", "ChromeOS" }, { "Windows", "Windows" },
+	{ "Macintosh", "Mac" }, { "Linux", "Linux" } }
 --: is(BROWSERS, List(List(String)))
 --: is(SYSTEMS, List(List(String)))
 local function found(list, says)
@@ -99,7 +99,7 @@ local function name_of(says)
 	--: is(says, String)
 	local browser, system = found(BROWSERS, says), found(SYSTEMS, says)
 	-- iPads call themselves Macs.
-	if browser == "Safari" and system == "a Mac" then system = "a Mac or iPad" end
+	if browser == "Safari" and system == "Mac" then system = "Mac or iPad" end
 	return (browser or "Unknown browser") .. (system and " on " .. system or "")
 end
 M.name_of = name_of
@@ -134,8 +134,8 @@ function Connecting:things(look)
 	local connected, link = o.handing.devices:list(), current(self)
 	noted:read("copied")
 	local scan = {
-		{ kind = "text", key = "how", text = self.code and "Scan this code with the other device, or open the link there. The link connects one device and expires after five minutes."
-			or "Open this link in a browser on this computer. The link connects one browser and expires after five minutes. It doesn't work on phones or other computers, because they can't reach this address." },
+		{ kind = "text", key = "how", text = self.code and "Scan the code or open the link on the other device. The link works once and expires after 5 minutes."
+			or "Open this link in a browser on this computer. It works once and expires after 5 minutes. Other devices can't reach this address." },
 		{ kind = "text", key = "address", look = look.address, text = link },
 		{ kind = "group", key = "actions", look = look.actions, children = { { kind = "button", key = "copy", text = self.copied == link and "Copied" or "Copy link", press = function()
 			o.copy(link)

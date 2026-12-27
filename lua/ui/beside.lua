@@ -3,6 +3,7 @@
 --
 --   beside.new({ controls, place, open, told, is_open }) -> beside. is_open(): whether something that was opened from a control is open, such as a menu; as long as it is, all controls stay that are there. controls(): the current ones, in order: those on the same side stand next to each other
 --     place(control, before, above, no_room) -> its ui.near Place. before: the box of the one before it on that side, or in the same box `at`, as near:box() has it. above: for a corner at the bottom, that of the one on the side "bottom", which is between it and the window. no_room: below that one there was none, so the compositor has put it on that one
+--     gap: between two in a row (logical pixels)
 --     open(control, place, pointer) -> a ui.near for it, or nil
 --     told(what, key, x, y): pointer events on a control: "enter", "over" when it moves and "leave"; for `raw` controls also "press", then "drag" when it has moved far enough and "move" from then on, and at the end "drop", or "click" if it hasn't been dragged
 --   Control: key. side: "top", "right", "bottom", "left", or a corner such as "top_right". at: the box in the window that `side` refers to, instead of the whole window (logical pixels). make: creates its content. is_kept: it's shown wherever the pointer is
@@ -27,12 +28,16 @@ local COME_MS, GO_MS, SLOP = 180, 500, 4
 --: Told = Function({ String, String, Number, Number }, {})
 --: PlaceOf = Function({ Control, Optional(popups.Rect), Optional(popups.Rect), Boolean }, { nears.Place })
 --: Open = Function({ Control, nears.Place, nears.Pointer }, { Optional(nears.Near) })
---: Options = { controls = Function({}, { List(Control) }), place = PlaceOf, open = Open, told = Told, now_ms = Function({}, { Number }), is_open = Function({}, { Boolean }) }
---: One = { no_room = Boolean, near = nears.Near, side = String, dx = Number, dy = Number }
+--: Options = { gap = Number, controls = Function({}, { List(Control) }), place = PlaceOf, open = Open, told = Told, now_ms = Function({}, { Number }), is_open = Function({}, { Boolean }) }
+-- no_room: the one that it stands below leaves no room for it; above_y: where that was then.
+--: One = { above_y = Optional(Number), no_room = Boolean, near = nears.Near, side = String, dx = Number, dy = Number }
 --: Pressed = { key = String, x = Number, y = Number, is_dragged = Boolean }
 
 -- The controls are asked for once in this time at most: the main loop can turn thousands of times a second, and asking takes up to a millisecond.
 local FRESH_MS = 16
+
+-- The rows that begin at the left.
+local FROM_LEFT = { top_left = true, bottom_left = true } --: is(FROM_LEFT, Set(String))
 
 local Beside = {}
 Beside.__index = Beside
@@ -177,6 +182,7 @@ function Beside:run()
 				if not above then continue end
 			end
 			local own = there and above and there.near:box()
+			if there and above and there.above_y ~= above.y then there.above_y, there.no_room = above.y, false end
 			if there and above and own and own.y < above.y + above.h and own.y + own.h > above.y and own.x < above.x + above.w and own.x + own.w > above.x then there.no_room = true end
 			local place = self.o.place(control, box, above, there ~= nil and there.no_room)
 			if there and (there.dx ~= (place.dx or 0) or there.dy ~= (place.dy or 0)) then
@@ -185,7 +191,7 @@ function Beside:run()
 			elseif not there then
 				local near = self.o.open(control, place, pointer_of(self, control.key))
 				if near then
-					local new = { no_room = false, near = near, side = control.side, dx = place.dx or 0, dy = place.dy or 0 } --: is(new, One)
+					local new = { above_y = above and above.y, no_room = false, near = near, side = control.side, dx = place.dx or 0, dy = place.dy or 0 } --: is(new, One)
 					there = new
 					self.all[control.key] = there
 				end
@@ -198,6 +204,17 @@ function Beside:run()
 			one.near:close()
 			self.all[key] = nil
 			if self.on == key then self.on = nil end
+		end
+	end
+	-- The edge of the screen has to move a whole row, instead of one control onto the other.
+	local taken = {} --: is(taken, Map(String, Number))
+	for i = #self.controls, 1, -1 do
+		local control = self.controls[i]
+		local one = control and self.all[control.key]
+		if control and one and FROM_LEFT[control.side] and not control.at then
+			local by = taken[control.side] or 0
+			one.near:lead(by)
+			taken[control.side] = by + one.near.w + self.o.gap
 		end
 	end
 end

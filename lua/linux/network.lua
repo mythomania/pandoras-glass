@@ -36,14 +36,14 @@ return function(opts)
 	--: is(trusted, Optional(tls.Trust))
 	local function trust()
 		local library = opts.tls
-		if not library then return nil, "this program was started without TLS" end
+		if not library then return nil, "this app was started without TLS" end
 		if trusted then return trusted, nil end
 		for _, path in ipairs(CERTIFICATES) do
 			local pem = opts.read_file(path)
 			if pem then trusted = tls.trust(library, opts.memory, pem) end
 			if trusted then return trusted, nil end
 		end
-		return nil, "this system has no certificates to trust"
+		return nil, "this system has no trusted root certificates"
 	end
 	--: is_function(trust, {}, { Optional(tls.Trust), Optional(String) })
 	return { to = to, trust = trust, tools = tools, program = speaking({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms }),

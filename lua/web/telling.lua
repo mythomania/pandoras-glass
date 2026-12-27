@@ -1,5 +1,5 @@
 -- What the computer says to pages by itself, over one WebSocket for each: what is followed, how far something is, and that a late answer is there. The answer itself comes
--- over HTTP. It knows of no sockets; web.server has those. page/web/told.js is the other side.
+-- over HTTP. It knows of no sockets; web.server has those. in_page.told is the other side.
 --
 --   telling.new({ calls(device), now_ms(), log(message), soon() }) -> Telling; calls(device): its web.calls'. soon(): turn has to be called in the next turn of the program
 --   telling:connect(device, wire) -> { alive(), gone() }, or nil: the device reaches nothing. wire: { next() -> the next whole message or nil, send(text), unsent() -> how
@@ -170,7 +170,7 @@ function Telling:turn()
 				return true
 			end)
 			if not ok then
-				self.log("a page sent an unknown message: " .. (why or "no reason given"))
+				self.log("a page sent an unknown message: " .. (why or "unknown error"))
 				finish(one, WRONG)
 			end
 		end

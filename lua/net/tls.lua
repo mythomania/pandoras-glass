@@ -1,10 +1,10 @@
--- TLS over anything that carries bytes: what is said can't be read or changed on the way, and the other side has proved to be who it says.
+-- TLS over anything that carries bytes: the data can't be read or changed in transit, and the peer is authenticated.
 --
 --   tls.trust(library, memory, pem) -> a Trust, or nil if there is no certificate in it. library: c.tls. pem: whom to believe who somebody is
 --   tls.over(tools, trust, reach, host) -> a Reach (net.streams) to the same place, inside TLS. host: whom the other side has to
 --     prove to be. tools: { wake } as linux.sockets has it
 --   tls.upgrade(tools, trust, stream, host, done) -> cancel(): the same for a stream that is open already, as STARTTLS needs it
--- If the other side goes without saying that this was all, the reason isn't "closed": somebody on the way could have cut it.
+-- If the peer closes without a close_notify alert, the reason isn't "closed": the connection could have been truncated on the way.
 local c_tls = require("c.tls")
 local memories = require("bind.memory")
 local streams = require("net.streams")
@@ -17,7 +17,7 @@ local M = {}
 -- What waits below before no more is taken (bytes).
 local MOST_WAITING = 262144
 local ROOM = 16384
-local CUT = "the connection ended without a word"
+local CUT = "the connection was closed"
 
 local Inside = {}
 Inside.__index = Inside
@@ -127,7 +127,7 @@ function M.upgrade(tools, trust, stream, host, done)
 	local session = library.tls_open(trust.certificates, host)
 	if not session then
 		stream:close()
-		tools.wake(function() done(nil, "'" .. host .. "' is no name") end, tools.now_ms())
+		tools.wake(function() done(nil, "'" .. host .. "' isn't a host name") end, tools.now_ms())
 		return function() end
 	end
 	local self = setmetatable({ tools = tools, library = library, memory = trust.memory, session = session, room = trust.memory.Bytes(ROOM), link = nil, on_ready = nil,
@@ -144,7 +144,7 @@ function M.upgrade(tools, trust, stream, host, done)
 		local over = self.over
 		if not result or over then
 			is_done = true
-			local reason = not result and host .. " doesn't prove to be itself, or can't talk with us: " .. why(self) or over == "closed" and CUT or over
+			local reason = not result and host .. ": TLS handshake failed: " .. why(self) or over == "closed" and CUT or over
 			self:close()
 			done(nil, reason)
 		end

@@ -104,8 +104,8 @@ function M.new(o)
 				o.wake(function() go_on(i + 1) end, o.now_ms())
 			end
 			--: is_function(came, { Optional(String), String }, {})
-			o.wake(function() came(nil, "the program didn't provide it in time") end, o.now_ms() + PATIENCE_MS)
-			source.read(type_, function(bytes) came(bytes, "the program didn't provide it") end)
+			o.wake(function() came(nil, "the app didn't provide it in time") end, o.now_ms() + PATIENCE_MS)
+			source.read(type_, function(bytes) came(bytes, "the app didn't provide it") end)
 		end
 		--: is_function(go_on, { Number }, {})
 		go_on(1)
@@ -139,7 +139,7 @@ function M.new(o)
 		local short = text and text:sub(1, shelves.MOST_TEXT)
 		if short and #short < #(text or "") then short = short:gsub("[\192-\255][\128-\191]*$", "") end
 		hash_of(best.bytes, function(key)
-			told({ key = best.type .. " " .. key, name = name or formats.file_name(label and label:gsub(" %(.*$", "") or "Copy", formats.ending(best.type)), title = title or label or best.type, text = short, formats = kept, copied = now,
+			told({ key = best.type .. " " .. key, name = name or formats.file_name(label and label:gsub(" %(.*$", "") or "Clipboard item", formats.ending(best.type)), title = title or label or best.type, text = short, formats = kept, copied = now,
 				is_on_shelf = how ~= nil, only_copies = how ~= nil and how.only_copies, expires = days and now + days * DAY or nil, program = source.program, is_guess = source.is_guess, origin = source.origin, left_out = #left_out > 0 and table.concat(left_out, "\n") or nil })
 		end)
 	end

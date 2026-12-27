@@ -69,9 +69,9 @@ function M.new(o)
 				if not keep or is_ours or file.size_bytes == 0 then return replace(content, function(result) written(result, told) end) end
 				local steps = results.steps()
 				steps.now(file.read(function(before)
-					if before.is ~= "done" then return told(results.failed("The previous version can't be kept, so nothing was saved: " .. results.why(before))) end
+					if before.is ~= "done" then return told(results.failed("Not saved. Can't keep the previous version: " .. results.why(before))) end
 					keep(path, before.value, function(why)
-						if why then return told(results.failed("The previous version can't be kept, so nothing was saved: " .. why)) end
+						if why then return told(results.failed("Not saved. Can't keep the previous version: " .. why)) end
 						if steps.is_stopped() then return told({ is = "stopped" }) end
 						steps.now(replace(content, function(result) written(result, told) end))
 					end)
@@ -204,7 +204,7 @@ function M.new(o)
 	local folder = folder_of(o.folder, o.path)
 	local function path_of(file) return paths[file] end
 	--: is_function(path_of, { files.File }, { Optional(String) })
-	local CHANGED = results.failed("The file has been changed since then.")
+	local CHANGED = results.failed("The file has changed since.")
 	local function put_over(what, told)
 		--: is(what, editing_pictures.ToPut); is(told, results.Told(Optional(String)))
 		local own, path, content = own_files[what.file], paths[what.file], what.content
@@ -261,7 +261,7 @@ function M.new(o)
 				--: is(to, folders.NewPlace); is(hear, results.Told(Back))
 				local target = places[to.folder]
 				if not target then return results.later(o.tools, hear, results.failed(NOT_HERE)) end
-				if folders.problem_of_name(to.name) then return results.later(o.tools, hear, results.failed("“" .. to.name .. "” can't be a name.")) end
+				if folders.problem_of_name(to.name) then return results.later(o.tools, hear, results.failed("“" .. to.name .. "” isn't a valid name.")) end
 				change.trash.put_back(one.path, below(target.path, to.name), one.told_by, function(why)
 					if why then return hear(results.failed(why)) end
 					history.thrown[id] = nil
@@ -307,7 +307,7 @@ function M.new(o)
 		--: is(what, remote_files.ToCopy); is(told, results.Told(remote_files.Copied))
 		local from, to = places[what.folder], places[what.to]
 		if not from or not to then return results.later(o.tools, told, results.failed(NOT_HERE)) end
-		if folders.problem_of_name(what.to_name) then return results.later(o.tools, told, results.failed("“" .. what.to_name .. "” can't be a name.")) end
+		if folders.problem_of_name(what.to_name) then return results.later(o.tools, told, results.failed("“" .. what.to_name .. "” isn't a valid name.")) end
 		local steps = results.steps_with_progress()
 		steps.now(folders.find_seen(from.folder, what.name, what.told_by ~= "" and what.told_by or nil, function(found)
 			if found.is ~= "done" then return told(found) end

@@ -1,15 +1,15 @@
--- Makes a file of a part of a picture (docs/metadata.md, "Pixels"): of a JPEG another JPEG, of which only the blocks are encoded again that have to be, and otherwise a PNG with the pixels as they are in the file, with their
+-- Makes a file from a crop of an image (docs/metadata.md, "Pixels"): of a JPEG another JPEG, of which only the blocks that need it are re-encoded, and otherwise a PNG with the pixels as they are in the file, with their
 -- bit depth and color profile.
 --
---   crop_file.new({ memory, reading, now_ms, wake, quality, write }) -> Cropping. write: a picture.writing, for the other formats; nil: there are none. reading: picture.metadata.reading's. quality() -> 1 to 100 for a JPEG of which all blocks are encoded again, or nil: as the file has it
+--   crop_file.new({ memory, reading, now_ms, wake, quality, write }) -> Cropping. write: a picture.writing, for the other formats; nil: there are none. reading: picture.metadata.reading's. quality() -> 1 to 100 for a JPEG that is re-encoded as a whole, or nil: as the file has it
 --   look(bytes) -> a Jpeg, or nil if this isn't one, or not one whose blocks can be copied
 --   is_jpeg(bytes)
 --   grid(picture, jpeg) -> x, y: where an area can begin and end so that blocks are copied and nothing outside of it is: each a Step (picture.turned). The edges of the picture are always possible
 --   crop(wanted, told): told(new), or told(nil, why). It never blocks for long
---     Wanted: picture: that of `bytes`, which stays open until then. part: as it's seen. jpeg: what look() said. is_png: it has to be a PNG. is_jpeg: it has to be a JPEG, whatever the file is: transparent areas become white. format: "webp", "avif" or "gif": it has to be that, with all its images if it's an animation. quality: for a JPEG or one of these that isn't as the file or as the usual one; nil: blocks are copied where they can be. is_bare: without any metadata, and without any pixel that can't be seen. over: drawn over it, or nil
+--     Wanted: picture: that of `bytes`, which stays open until then. part: as it's seen. jpeg: what look() said. is_png: it has to be a PNG. is_jpeg: it has to be a JPEG, whatever the file is: transparent areas become white. format: "webp", "avif" or "gif": it has to be that, with all its frames if it's an animation. quality: for a JPEG or one of these that isn't as the file or as the usual one; nil: blocks are copied where they can be. is_bare: without any metadata, and without any pixel that can't be seen. over: drawn over it, or nil
 --     Over: over(area) -> the pixels to put over this area of the picture, one for each of its own: premultiplied 0xAARRGGBB in sRGB
 --       Quality: step: "closest", "smaller" or "smallest", or "exact" for WebP. most_bytes: the largest that the file may be; told(nil, why) if none of it is that small. number: the format's own
---         quality as its usual programs have it: 1 to 100 for JPEG, 0 to 100 for WebP and AVIF
+--         quality as the format's usual encoders have it: 1 to 100 for JPEG, 0 to 100 for WebP and AVIF
 --   formats() -> the other formats that can be written now
 --     new: bytes, is_png, format: "png", "jpeg" or what was asked for. lost: what the new file doesn't have, for the user, or nil
 local colors = require("picture.colors")
@@ -131,7 +131,7 @@ function M.new(o)
 			local its = { x = part.x, y = part.y + y, width = part.width, height = high } --: is(its, pictures.Part)
 			local wanted = { part = its, size = { width = part.width, height = high }, is_stored = true, is_deep = is_deep } --: is(wanted, pictures.Wanted)
 			picture:read(wanted, function(image, why)
-				if not image then return told(why or "the picture can't be read") end
+				if not image then return told(why or "the image can't be read") end
 				run(function(pause) each(image, pause) end, function(trouble)
 					if trouble then told(trouble) else band(y + high) end
 				end)
@@ -157,9 +157,9 @@ function M.new(o)
 	local function colors_of(wanted)
 		--: is(wanted, Wanted)
 		local picture, out, lost = wanted.picture, {}, {} --: is(out, List(png_file.Chunk)); is(lost, List(String))
-		if picture.count > 1 then lost[1] = "Only the first image of the animation is kept." end
+		if picture.count > 1 then lost[1] = "Only the first frame of the animation is kept." end
 		if is_cmyk(wanted) then lost[#lost + 1] = "CMYK colors are converted to RGB." end
-		if picture.bits > 16 then lost[#lost + 1] = "Colors are rounded to 16 bits." end
+		if picture.bits > 16 then lost[#lost + 1] = "Color depth is reduced to 16 bits per channel." end
 		if wanted.bytes:sub(1, 8) == in_png.BEGINS then return in_png.kept(wanted.bytes), lost, picture.is_gray end
 		local profile, numbers = picture.profile, picture.numbers
 		local space = profile and icc.space(profile) or ""
@@ -178,7 +178,7 @@ function M.new(o)
 	local function doubt_of(picture)
 		--: is(picture, pictures.Picture)
 		if not picture.numbers or picture.numbers == "1 13" or picture.profile then return nil end
-		return "The colors of the drawing can look different, because the picture's color space isn't sRGB."
+		return "Drawn colors can look different: the image's color space isn't sRGB."
 	end
 	--: is_function(doubt_of, { pictures.Picture }, { Optional(String) })
 
@@ -194,7 +194,7 @@ function M.new(o)
 			if is_gray then
 				local left = {} --: is(left, List(png_file.Chunk))
 				for _, one in ipairs(chunks) do if one.kind == "pHYs" then left[#left + 1] = one end end
-				if #left < #chunks then lost[#lost + 1] = "The color profile for gray is removed." end
+				if #left < #chunks then lost[#lost + 1] = "The grayscale color profile is removed." end
 				chunks, is_gray, map = left, false, nil
 			end
 			lost[#lost + 1] = doubt_of(picture)
@@ -285,9 +285,9 @@ function M.new(o)
 		local has_alpha, is_clear = picture.has_alpha and not header, false
 		if over then lost[1] = doubt_of(picture) end
 		if not header then
-			if picture.count > 1 then lost[#lost + 1] = "Only the first image of the animation is kept." end
-			if picture.bits > 8 then lost[#lost + 1] = "Colors are rounded to 8 bits." end
-			if picture.numbers and picture.numbers ~= "1 13" then lost[#lost + 1] = "Colors can look different, because the picture's color space isn't sRGB and it has no profile that could be stored." end
+			if picture.count > 1 then lost[#lost + 1] = "Only the first frame of the animation is kept." end
+			if picture.bits > 8 then lost[#lost + 1] = "Color depth is reduced to 8 bits per channel." end
+			if picture.numbers and picture.numbers ~= "1 13" then lost[#lost + 1] = "Colors can look different: the color space isn't sRGB and has no profile to embed." end
 		end
 		if read then
 			local kept, said = cropping.kept(read, area.width, area.height, way)
@@ -328,7 +328,7 @@ function M.new(o)
 					if #list == 0 then return band(top + high) end
 					local request = { part = its, size = { width = its.width, height = its.height }, is_stored = true, is_deep = is_deep } --: is(request, pictures.Wanted)
 					picture:read(request, function(image, why)
-						if not image then return done(why or "the picture can't be read") end
+						if not image then return done(why or "the image can't be read") end
 						local deep, px = image.deep, image.px
 						local from = deep and 65535 or 255
 						local scale = form.most / from
@@ -370,13 +370,13 @@ function M.new(o)
 		--: is_function(encode, { jpeg_agains.Form, Function({ Number, Number, Boolean }, { Boolean }), Function({}, { memories.Int16s }), Function({}, { Number }), Function({ Number, Number }, {}), Function({ Optional(String) }, {}) }, {})
 
 		local function finish(bytes)
-			if is_clear then lost[#lost + 1] = "Transparent areas are white, because JPEG has no transparency." end
+			if is_clear then lost[#lost + 1] = "Transparent areas become white." end
 			told({ bytes = bytes, is_png = false, lost = #lost > 0 and table.concat(lost, "\n") or nil })
 		end
 		--: is_function(finish, { String }, {})
 		local function all_again()
 			local keeps_profile = profile ~= nil and (count == 1 and not has_new_colors or count == 3 and space ~= "GRAY")
-			if count == 4 then lost[#lost + 1] = "CMYK colors are converted to RGB." elseif has_new_colors and profile then lost[#lost + 1] = "The color profile for gray is removed." end
+			if count == 4 then lost[#lost + 1] = "CMYK colors are converted to RGB." elseif has_new_colors and profile then lost[#lost + 1] = "The grayscale color profile is removed." end
 			local form = agains.like(header, { is_gray = picture.is_gray, has_new_colors = has_new_colors, quality = number or o.quality() })
 			local components, step_x, step_y, values, sink, replay = form.components, form.step_x, form.step_y, o.memory.Int16s(form.size), written.recorder()
 			local add = written.blocks(sink, form.bits)
@@ -398,7 +398,7 @@ function M.new(o)
 				elseif profile and keeps_profile then
 					-- ICC.1:2010, B.4: in pieces that fit a segment, each with its number and how many there are.
 					local many = ceil(#profile / ICC_PIECE)
-					if many > 255 then lost[#lost + 1] = "The color profile is removed, because it's too large for a JPEG." else
+					if many > 255 then lost[#lost + 1] = "The color profile is removed: it's too large for JPEG." else
 						for i = 1, many do
 							local data = "ICC_PROFILE\0" .. string.char(i, many) .. profile:sub((i - 1) * ICC_PIECE + 1, i * ICC_PIECE)
 							marks = marks .. "\255\226" .. string.char(floor((#data + 2) / 256), (#data + 2) % 256) .. data
@@ -432,7 +432,7 @@ function M.new(o)
 				end, function(trouble)
 					-- FFmpeg shows what it can of a damaged file.
 					if trouble then return all_again() end
-					if hidden > 0 and not wanted.is_bare then lost[#lost + 1] = ("Up to %d pixels beyond the new edges stay hidden in the file, because JPEG stores whole blocks."):format(hidden) end
+					if hidden > 0 and not wanted.is_bare then lost[#lost + 1] = ("Up to %d px outside the crop remain in the file."):format(hidden) end
 					finish(bytes)
 				end)
 			end
@@ -460,20 +460,20 @@ function M.new(o)
 		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(told, Told); is(number, Optional(Number))
 		local picture, part, over, write, format = wanted.picture, wanted.part, wanted.over, o.write, wanted.format or ""
 		local other = OTHERS[format]
-		if not write or not other then return told(nil, "no such file can be written here") end
+		if not write or not other then return told(nil, "this format can't be written here") end
 		local lost, profile, exif, xmp = {}, picture.profile, nil, nil --: is(lost, List(String)); is(exif, Optional(String)); is(xmp, Optional(String))
 		local count = other.is_moving and picture.count or 1
-		if picture.count > count then lost[#lost + 1] = "Only the first image of the animation is kept." end
+		if picture.count > count then lost[#lost + 1] = "Only the first frame of the animation is kept." end
 		if is_cmyk(wanted) then lost[#lost + 1] = "CMYK colors are converted to RGB." end
-		if picture.bits > 8 then lost[#lost + 1] = "Colors are rounded to 8 bits." end
-		if format == "gif" then lost[#lost + 1] = "An image of a GIF has at most 256 colors, and its pixels are either transparent or not." end
-		if picture.numbers and picture.numbers ~= "1 13" then lost[#lost + 1] = "Colors can look different, because the picture's color space isn't sRGB and it has no profile that could be stored." end
+		if picture.bits > 8 then lost[#lost + 1] = "Color depth is reduced to 8 bits per channel." end
+		if format == "gif" then lost[#lost + 1] = "GIF frames have at most 256 colors and no partial transparency." end
+		if picture.numbers and picture.numbers ~= "1 13" then lost[#lost + 1] = "Colors can look different: the color space isn't sRGB and has no profile to embed." end
 		if profile and not other.keeps then
-			lost[#lost + 1] = "Colors can look different, because " .. other.name .. " can't store the color profile."
+			lost[#lost + 1] = "Colors can look different: " .. other.name .. " can't store the color profile."
 			profile = nil
 		elseif profile and icc.space(profile) == "GRAY" then
 			-- The pixels are written with three colors.
-			lost[#lost + 1] = "The color profile for gray is removed."
+			lost[#lost + 1] = "The grayscale color profile is removed."
 			profile = nil
 		end
 		if over then lost[#lost + 1] = doubt_of(picture) end
@@ -484,7 +484,7 @@ function M.new(o)
 				if one.kind == "exif" and other.keeps then exif = one.bytes elseif one.kind == "xmp" and other.keeps then xmp = one.bytes else left = true end
 			end
 			if said then lost[#lost + 1] = said end
-			if left then lost[#lost + 1] = other.keeps and "Comments and IPTC data are removed, because " .. other.name .. " can't store them." or "Metadata is removed, because " .. other.name .. " can't store it." end
+			if left then lost[#lost + 1] = other.keeps and "Comments and IPTC data are removed: " .. other.name .. " can't store them." or "Metadata is removed: " .. other.name .. " can't store it." end
 		end
 		local job, why = write.begin({ format = format, width = part.width, height = part.height, quality = number or other.usual, effort = EFFORT, loops = 0, icc = profile, exif = exif, xmp = xmp })
 		if not job then return told(nil, why) end
@@ -493,7 +493,7 @@ function M.new(o)
 		local function fail(trouble)
 			--: is(trouble, Optional(String))
 			job.drop()
-			told(nil, trouble or "the picture can't be read")
+			told(nil, trouble or "the image can't be read")
 		end
 		--: is_function(fail, { Optional(String) }, {})
 		local function image(number_)
@@ -554,7 +554,7 @@ function M.new(o)
 		local function try()
 			if low > high then
 				if best then return told(best) end
-				return told(nil, ("no %s of it is that small: the smallest has %d bytes"):format(name, smallest or 0))
+				return told(nil, ("no %s is that small: the smallest is %d bytes"):format(name, smallest or 0))
 			end
 			local middle = floor((low + high) / 2)
 			encode(middle, function(new, why)
