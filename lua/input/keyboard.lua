@@ -46,6 +46,8 @@ local NAMES = {
 	[0xff55] = "page_up", [0xff9a] = "page_up", [0xff56] = "page_down", [0xff9b] = "page_down",
 	[0xff50] = "home", [0xff95] = "home", [0xff57] = "end", [0xff9c] = "end",
 	[0xff67] = "menu",
+	-- XF86AudioPlay, XF86AudioPause, XF86AudioPrev and XF86AudioNext. A window gets them only while it has the keyboard and the desktop has no use of its own for them.
+	[0x1008ff14] = "media_play", [0x1008ff31] = "media_play", [0x1008ff16] = "media_previous", [0x1008ff17] = "media_next",
 }
 for i = 1, 24 do NAMES[0xffbd + i] = "f" .. i end -- F1..F24
 for i = 1, 4 do NAMES[0xff90 + i] = "f" .. i end -- KP_F1..KP_F4

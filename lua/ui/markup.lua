@@ -53,7 +53,7 @@ end
 
 local KEYS = { ctrl = "Control", alt = "Alt", shift = "Shift", super = "Meta", delete = "Delete", enter = "Enter", escape = "Escape",
 	space = "Space", up = "ArrowUp", down = "ArrowDown", left = "ArrowLeft", right = "ArrowRight", page_up = "PageUp",
-	page_down = "PageDown", home = "Home", ["end"] = "End", backspace = "Backspace", tab = "Tab" }
+	page_down = "PageDown", home = "Home", ["end"] = "End", backspace = "Backspace", tab = "Tab", media_play = "MediaPlayPause", media_previous = "MediaTrackPrevious", media_next = "MediaTrackNext" }
 --: is(KEYS, Map(String, String))
 for small, large in ("aA bB cC dD eE fF gG hH iI jJ kK lL mM nN oO pP qQ rR sS tT uU vV wW xX yY zZ"):gmatch("(%l)(%u)") do KEYS[small] = large end
 for i = 1, 12 do KEYS[("f%d"):format(i)] = ("F%d"):format(i) end
