@@ -37,6 +37,9 @@
 --: extends(Element, EventTarget)
 --: HTMLDialogElement = { showModal = Function({}, {}), close = Function({}, {}) }
 --: Dialogs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLDialogElement) }) }
+-- href: the whole address, also of a relative one.
+--: HTMLAnchorElement = { href = String }
+--: Anchors = { of = Function({ Optional(EventTarget) }, { Optional(HTMLAnchorElement) }) }
 --: Selection = { isCollapsed = Boolean }
 --: ResizeObserver = { observe = Function({ Element }, {}), disconnect = Function({}, {}) }
 --: ResizeObservers = { new = Function({ Function({}, {}) }, { ResizeObserver }) }
@@ -148,7 +151,7 @@
 --: StorageEvent = { key = Optional(String) }
 --: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(Listening) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Listen(Event), resize = Listen(Event), copy = Listen(ClipboardEvent) }
 --: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
---:   AbortController = AbortControllers, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, ResizeObserver = ResizeObservers,
+--:   AbortController = AbortControllers, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLAnchorElement = Anchors, ResizeObserver = ResizeObservers,
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,
 --:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),

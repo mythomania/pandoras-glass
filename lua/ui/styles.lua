@@ -881,7 +881,7 @@ local function uses_of(page)
 			local source = el.source
 			for i = 1, math.min(ROWS, source.count()) do
 				local id = source.key_at(i)
-				for _, cell in ipairs(id and el.row(id) or {}) do
+				for _, cell in ipairs(id and el.row(id, false) or {}) do
 					use(cell.look, "cell")
 					local inside = cell.thing
 					if inside then walk(inside) end

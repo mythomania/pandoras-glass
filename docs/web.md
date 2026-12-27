@@ -39,7 +39,15 @@ A look refers to pictures by name, never by address, so a look from someone else
 
 ## Large tables in pages
 
-The browser scrolls the page. Rows are grouped in `tbody` elements of 100. Groups near the visible area contain real rows. The others contain only the names with `hidden="until-found"`, so the browser's search finds them. For 100,000 songs this took 228 MB in Chromium instead of 1.7 GB for all rows.
+The browser scrolls the page. Up to 30,000 rows, all of them are real elements, so that the browser's search, printing and screen readers have the whole table. They are grouped in `tbody` elements of 100: the groups near the visible area are made at once, the others while the browser has nothing else to do, and `content-visibility: auto` keeps it from laying out what isn't near. Rows that nobody can see yet are made without previews (`is_unseen` in `ui.things`' Table), so nothing is fetched for them.
+
+| 30,000 files in Chromium | memory of the tab | one step of fast scrolling |
+|---|---|---|
+| rows near the visible area only | 252 MB | 16 ms |
+| all rows, in groups of 100 | 380 to 460 MB | 20 ms (at most 63 ms) |
+| all rows in one group, `content-visibility` for each row | 1.7 GB | 115 ms |
+
+Making them all takes 0.5 s of work, spread over about 2 s. In larger tables, the groups that aren't near contain only the names with `hidden="until-found"`, which the browser's search finds. For 100,000 songs this took 228 MB instead of 1.7 GB for all rows.
 
 - When the data comes over the network, only names near the visible area are known, so the browser's search doesn't find the rest.
 - Safari supports `until-found` only partly.

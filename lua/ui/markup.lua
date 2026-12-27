@@ -30,9 +30,9 @@ local M = {}
 --: Piece = OneOf(Element, Words)
 
 -- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.framed). is_drawn(name): the script draws the document (page/drawn.js), so it's a canvas; is_written(name): or fills it with elements, so it's a <div>. rows(table) -> the first and the last row to include; the markup
--- states the total.
+-- states the total. is_unseen: as for the rows of ui.things' Table.
 -- prefix: what all ids begin with. A page that has one is in an article, as one of several in a document.
---: Options = { prefix = Optional(String), pictures = Optional(filling_css.Pictures), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), is_drawn = Optional(Function({ String }, { Boolean })), is_written = Optional(Function({ String }, { Boolean })), rows = Function({ things.Table }, { Number, Number }) }
+--: Options = { prefix = Optional(String), pictures = Optional(filling_css.Pictures), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), is_drawn = Optional(Function({ String }, { Boolean })), is_written = Optional(Function({ String }, { Boolean })), rows = Function({ things.Table }, { Number, Number }), is_unseen = Optional(Boolean) }
 
 -- Encodes a key as a part of an id: unique for each key, and without spaces, which ids can't contain. Most keys don't change.
 -- "\0" is kept, because HTML can't contain it.
@@ -279,13 +279,13 @@ local function row_of(on, el, id, index)
 	local own = before .. id_of(el.key) .. "/" .. id_of(id)
 	-- Tab gets to the active row, not to each link in all of them.
 	on.is_in_list = list ~= nil
-	for i, cell in ipairs(el.row(id)) do
+	for i, cell in ipairs(el.row(id, on.options.is_unseen or false)) do
 		local inside = cell.thing
 		on.before = own .. "/" .. id_of(cell.look.name or "") .. "/"
 		cells[i] = element("td", attributes():add("class", class(cell.look, cell.states)).list, inside and on.thing(on, inside) or { words(cell.text or "") })
 	end
 	on.before, on.is_in_list = before, false
-	local all = attributes():add("id", own):add("class", class(el.row_look, states and states(id))):add("aria-rowindex", ("%d"):format(index + 1))
+	local all = attributes():add("id", own):add("class", class(el.row_look, states and states(id))):add("aria-rowindex", ("%d"):format(index + 1)):add("draggable", el.can_drag and "true" or nil)
 	if list then
 		local level = list.o.level
 		if level then

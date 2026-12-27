@@ -1,7 +1,8 @@
-// The lines of a table, in groups (`tbody`). Those near what is seen have their lines. The others are as high as theirs
-// would be, and hold only their names, which the browser's own search finds. So 100,000 songs are 1,000 groups and some hundred
-// lines, and the page scrolls with the browser's bar. A line that isn't here yet (ui/control.js, Source) is asked for by the group
-// that it's in, which shows its lines once it has all of them.
+// The lines of a table, in groups (`tbody`). Those near what is seen get their lines at once, the others while the browser has nothing
+// else to do, so that all of the table is there to find, print and read aloud. `content-visibility` has the browser lay out only the groups
+// that are near. Beyond MOST_LINES the others hold only their names, which the browser's own search finds. So 100,000 songs are 1,000
+// groups and some hundred lines. A line that isn't here yet (ui/control.js, Source) is asked for by the group that it's in, which shows
+// its lines once it has all of them.
 import * as changes from "./things/changes.js";
 import { match, match_all } from "./match.js";
 /** @import { Element as Wanted } from "./ui/markup.js" */
@@ -10,19 +11,21 @@ import { match, match_all } from "./match.js";
 
 // About as many lines in a group.
 const SIZE = 100;
-// How long names are put into groups before the browser gets its turn.
+// Larger tables don't have all of their lines in the page. 30,000 files take 0.5 s to make and 130 MB more than those near what is seen.
+const MOST_LINES = 30000;
+// How long groups that nobody sees are filled before the browser gets its turn.
 const SLICE_MS = 4;
 
 /** @type {(work: () => void) => void} */
 const when_idle = typeof requestIdleCallback === "function" ? requestIdleCallback : (work) => setTimeout(work, 50);
 
 /**
- * index: of the line in the table, from 1.
- * @typedef {{ id: string, index: number, made: Table["row"], look: Table["row_look"], reader: changes.Reader, wanted: Wanted }} Line
+ * index: of the line in the table, from 1. is_unseen: made without what costs something to get (ui/things.js, Table).
+ * @typedef {{ id: string, index: number, is_unseen: boolean, made: Table["row"], look: Table["row_look"], reader: changes.Reader, wanted: Wanted }} Line
  * top: of the line below the header, in pixels. first: index of the first line that is whole on the screen.
  * @typedef {{ id: string, index: number, top: number, first: number }} Place
- * height: undefined as long as nobody has seen it. reader: of which lines are in it.
- * @typedef {{ node: HTMLElement, lines: Line[] | undefined, is_near: boolean, names: string, height: number | undefined, reader: changes.Reader }} Group
+ * height: when it was near the last time; undefined if it never was. stands: the size that the browser has instead of laying it out, "" for none. reader: of which lines are in it.
+ * @typedef {{ node: HTMLElement, lines: Line[] | undefined, is_near: boolean, names: string, height: number | undefined, stands: string | undefined, reader: changes.Reader }} Group
  */
 
 export class Rows {
@@ -37,9 +40,9 @@ export class Rows {
 	// Pixels for each line, as measured last. Until then a guess, as groups without any height would all be in sight, and all be asked for.
 	#each = 30;
 	#width = 0;
-	// The group whose names come next; undefined if all have theirs.
+	// The next of those that aren't near to be brought up to date; undefined if all are.
 	/** @type {number | undefined} */
-	#unnamed;
+	#later;
 	/** @type {Element | undefined} */
 	#marked;
 	// Where to go, while it isn't known yet where that is, or its lines aren't here.
@@ -60,7 +63,7 @@ export class Rows {
 	 * @param {HTMLElement} table
 	 * @param {Port} port
 	 * @param {Table} el
-	 * @param {(id: string, index: number) => Wanted} make the elements of a line
+	 * @param {(id: string, index: number, is_unseen: boolean) => Wanted} make the elements of a line
 	 * @param {() => void} soon has update() called, as something in a line is different
 	 */
 	constructor(table, port, el, make, soon) {
@@ -72,9 +75,11 @@ export class Rows {
 		this.#going = changes.reader(soon);
 		// Two screens before and after.
 		this.#sight = new IntersectionObserver((entries) => {
-			for (const { target, isIntersecting } of entries) {
+			for (const { target, isIntersecting, boundingClientRect } of entries) {
 				const group = this.#group_of.get(target);
-				if (group) group.is_near = isIntersecting;
+				if (!group) continue;
+				if (group.is_near && !isIntersecting && group.lines) group.height = boundingClientRect.height;
+				group.is_near = isIntersecting;
 			}
 			this.#fill();
 			// The active one may have come with them.
@@ -104,8 +109,8 @@ export class Rows {
 	seen() {
 		const top = this.#port.below_header, { bottom } = this.#port;
 		let count = 0;
-		for (const { node, lines } of this.#groups) {
-			if (!lines || node.getBoundingClientRect().bottom <= top) continue;
+		for (const { node, lines, is_near } of this.#groups) {
+			if (!lines || !is_near || node.getBoundingClientRect().bottom <= top) continue;
 			for (const line of node.children) {
 				const box = line.getBoundingClientRect();
 				// Browsers put what is scrolled on whole pixels.
@@ -137,12 +142,11 @@ export class Rows {
 		const place = this.#held ?? this.place(active);
 		// Otherwise the browser holds on to something, too.
 		this.#port.node.style.overflowAnchor = "none";
-		this.#groups.forEach((group, at) => {
-			if (group.lines || group.is_near) this.#show(group, at);
-		});
+		this.#show_near();
 		this.#measure();
 		this.go(place);
 		this.#port.node.style.overflowAnchor = "";
+		this.#fill_later();
 	}
 
 	/**
@@ -185,15 +189,17 @@ export class Rows {
 		 * @returns {Place | undefined}
 		 */
 		const place_of = (id, first) => {
-			const node = this.node(id), line = this.#lines.get(id);
+			const line = this.#lines.get(id);
+			// The browser hasn't laid out the others.
+			const node = line && this.#groups[Math.floor((line.index - 1) / this.#size)]?.is_near ? this.node(id) : undefined;
 			const box = node?.getBoundingClientRect();
 			if (!line || !box || box.top <= top - 1 || box.bottom >= bottom + 1) return undefined;
 			return { id, index: line.index, top: box.top - top, first: first ?? line.index };
 		};
 		/** @returns {Place | undefined} */
 		const first = () => {
-			for (const { node, lines } of this.#groups) {
-				if (!lines || node.getBoundingClientRect().bottom < top) continue;
+			for (const { node, lines, is_near } of this.#groups) {
+				if (!lines || !is_near || node.getBoundingClientRect().bottom < top) continue;
 				for (const { id } of lines) {
 					const place = place_of(id);
 					if (place) return place;
@@ -227,7 +233,7 @@ export class Rows {
 		if (!index) return void (this.#held = place);
 		const group = this.#groups[Math.floor((index - 1) / this.#size)];
 		if (!group) return;
-		if (!group.lines) {
+		if (!group.is_near) {
 			group.is_near = true;
 			this.#fill();
 		}
@@ -294,7 +300,7 @@ export class Rows {
 
 	/** @param {HTMLElement} node */
 	#add(node) {
-		const group = { node, lines: undefined, is_near: false, names: "", height: undefined, reader: changes.reader(this.#soon) };
+		const group = { node, lines: undefined, is_near: false, names: "", height: undefined, stands: undefined, reader: changes.reader(this.#soon) };
 		this.#groups.push(group);
 		this.#group_of.set(node, group);
 		this.#sight.observe(node);
@@ -313,26 +319,52 @@ export class Rows {
 	}
 
 	#fill() {
+		this.#show_near();
+		this.#measure();
+		this.#fill_later();
+	}
+
+	#show_near() {
 		this.#groups.forEach((group, at) => {
 			if (group.is_near) this.#show(group, at);
 		});
-		this.#measure();
-		this.#name();
 	}
 
-	/** Groups without lines are as high as theirs would be. */
+	/** Whether all lines are in the page, also those that nobody sees. */
+	#has_all() {
+		const { source } = this.#el;
+		return !source.is_far && source.count() <= MOST_LINES;
+	}
+
+	/** Groups that aren't near are as high as when they were, or as their lines would be. */
 	#measure() {
 		let height = 0, measured = 0;
-		for (const { node, lines } of this.#groups) {
-			if (!lines?.length) continue;
+		for (const { node, lines, is_near } of this.#groups) {
+			if (!lines?.length || !is_near) continue;
 			height += node.offsetHeight;
 			measured += lines.length;
 		}
 		if (height > 0) this.#each = height / measured;
+		const has_all = this.#has_all();
 		this.#groups.forEach((group, at) => {
 			const count = Math.max(0, Math.min(this.#size, this.#el.source.count() - at * this.#size));
-			if (!group.is_near || !group.lines) this.#empty(group, count * this.#each);
+			if (group.lines && (group.is_near || has_all)) this.#stand(group, count);
+			else this.#empty(group, count * this.#each);
 		});
+	}
+
+	/**
+	 * Has the browser lay it out only while it's near.
+	 * @param {Group} group
+	 * @param {number} count of its lines
+	 */
+	#stand(group, count) {
+		const size = group.is_near ? "" : `${group.height ?? count * this.#each}px`, { style } = group.node;
+		// The browser writes it in a way of its own, so it's compared with what was set.
+		if (group.stands === size) return;
+		group.stands = size;
+		style.contentVisibility = size && "auto";
+		style.containIntrinsicBlockSize = size;
 	}
 
 	/**
@@ -366,11 +398,12 @@ export class Rows {
 		for (const [at, id] of ids.all.entries()) {
 			const index = from + at;
 			let line = this.#lines.get(id);
-			if (!line || line.reader.changed || line.index !== index || line.made !== row || line.look !== row_look) {
+			if (!line || line.reader.changed || line.is_unseen && group.is_near || line.index !== index || line.made !== row || line.look !== row_look) {
 				const reader = line?.reader ?? changes.reader(this.#soon);
-				const [wanted, why] = changes.reading(reader, () => this.#make(id, index));
+				const is_unseen = !group.is_near;
+				const [wanted, why] = changes.reading(reader, () => this.#make(id, index, is_unseen));
 				if (!wanted) throw new Error(why);
-				line = { id, index, made: row, look: row_look, reader, wanted };
+				line = { id, index, is_unseen, made: row, look: row_look, reader, wanted };
 				this.#lines.set(id, line);
 			}
 			lines.push(line);
@@ -402,7 +435,8 @@ export class Rows {
 		const { node } = group;
 		if (!group.is_near) changes.forget(group.reader);
 		if (group.lines) {
-			group.height = node.offsetHeight;
+			group.stands = undefined;
+			node.style.contentVisibility = node.style.containIntrinsicBlockSize = "";
 			this.#forget(group);
 			node.replaceChildren();
 		}
@@ -414,19 +448,25 @@ export class Rows {
 		node.style.whiteSpace = "pre";
 	}
 
-	/** Puts their names into the groups that have no lines, a few at a time. */
-	#name() {
+	/** Brings the groups that aren't near up to date, a few at a time: with their lines, or only the names of these. */
+	#fill_later() {
 		if (this.#el.source.is_far) return;
-		const is_going_on = this.#unnamed !== undefined;
-		this.#unnamed = 0;
+		const is_going_on = this.#later !== undefined;
+		this.#later = 0;
 		if (is_going_on) return;
 		const go_on = () => {
 			const end = performance.now() + SLICE_MS;
-			const { source } = this.#el;
-			let at = this.#unnamed ?? 0;
+			const { source } = this.#el, has_all = this.#has_all();
+			let at = this.#later ?? 0;
 			for (; at < this.#groups.length && performance.now() < end; at++) {
 				const group = this.#groups[at];
-				if (!group || group.lines) continue;
+				if (!group || group.is_near) continue;
+				if (has_all) {
+					this.#stand(group, Math.min(this.#size, source.count() - at * this.#size));
+					this.#show(group, at);
+					continue;
+				}
+				if (group.lines) continue;
 				const names = [];
 				for (let index = at * this.#size + 1; index <= (at + 1) * this.#size; index++) {
 					const id = source.key_at(index);
@@ -436,8 +476,8 @@ export class Rows {
 				if (group.names !== text) group.node.textContent = group.names = text;
 				group.node.setAttribute("hidden", "until-found");
 			}
-			this.#unnamed = at < this.#groups.length ? at : undefined;
-			if (this.#unnamed !== undefined) when_idle(go_on);
+			this.#later = at < this.#groups.length ? at : undefined;
+			if (this.#later !== undefined) when_idle(go_on);
 		};
 		when_idle(go_on);
 	}

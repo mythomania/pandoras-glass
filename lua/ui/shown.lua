@@ -1020,7 +1020,7 @@ function M.new(o)
 		--: is(around, Around)
 		--: is(children, List(elements.Element))
 		--: is(names, List(String))
-		for i, cell in ipairs(el.row(id)) do
+		for i, cell in ipairs(el.row(id, false)) do
 			children[i], names[i] = cell_of(dress, around, cell, list and "gridcell" or "cell"), cell.look.name or ""
 		end
 		local is = list and list:row(id) or { role = "row", name = el.source.name(id) }
