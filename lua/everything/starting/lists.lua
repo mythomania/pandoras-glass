@@ -1,8 +1,11 @@
 -- The lists that aren't folders (docs/lists.md): this and everything.starting.ways are the places that know which there are. Each has an address, a line in `begins` that hands out
 -- its listing (finding.listing), and an action that opens it. Its Way is in everything.starting.ways, what it shows in everything.list_kinds, and its types are among those of everything.start.
 --
---   lists({ sys, sounds, software, folder, interval_ms, open, reach, shipped, written }) -> { begins, tools, sources, history, named }. history: the record of the windows' steps (everything.history).
+--   lists({ sys, sounds, software, folder, interval_ms, open, reach, shipped, written, say, notify, notifies_drives }) -> { begins, tools, sources, history, named, mount_image, watch_drives }. history: the record of the windows' steps (everything.history).
 --     named(places) -> places, with what the window of each list is called added by its address (everything.program's `places`) folder(path): a folder of the disk. interval_ms(): between two times of looking, for those that measure.
+--     say(text): tells the person something. notify(text, clicked): the same in a notice of its own, which does clicked() when it's pressed. notifies_drives(): whether the settings want a notice for a connected drive
+--     mount_image(path, told): shows a disk image file as a drive and mounts it: told(the path of its folder), or told(nil, why). nil: not on this computer
+--     watch_drives(): from then on, a drive that is connected gets a notice that opens it. nil: not on this computer
 --     sounds: nil, or everything.starting.sound_connections' `listed`: what gives and takes sound as a list
 --     trash: files.trash' Trash, which is a list if it can be listed
 --     software: nil, or what everything.starting.software gives: the installed software of all sources as a list
@@ -14,9 +17,15 @@
 --   systemd: org.freedesktop.systemd1 on the system's bus and on the session's, where the user's own systemd is. Calls that change a system service allow polkit to ask
 --     for a password, which it does with the desktop's own dialog.
 --   runit: the program `sv` and the folder of services, which `sv` and the files' permissions let this user change or not.
+--
+-- Drives: the list is handed UDisks on the system's bus (linux.drives), which lets this user mount, unmount and eject what polkit allows them: usually what is plugged in, and
+--   with the desktop's password dialog what is built in. It can show a file as a disk, for reading only. Nothing here formats or partitions.
 local PROGRAMS = "programs"
 local SERVICES = "services"
 local SOUNDS = "sounds"
+local DRIVES = "drives"
+-- How long between two looks at the free space of the drives, while their list is open.
+local DRIVES_AGAIN_MS = 10000
 local HISTORY = require("everything.history").AT
 local SOFTWARE = "software"
 -- org.freedesktop.systemd1(5): the methods of the manager that polkit decides about, of those that schedules.systemd_service calls.
@@ -121,7 +130,34 @@ return function(o)
 	begins[HISTORY] = function(side) return require("everything.history_rows_carried").Listing(side).write(history.listing(), HISTORY) end
 	add_tool("history", HISTORY, require("everything.history").TITLE)
 	add_source(HISTORY, require("everything.list_kinds").history, "Step", { "thing", "state" }, function(told) return history.listing().list(told) end)
-	return { begins = begins, tools = tools, sources = sources, history = history, named = function(places)
+	-- Only linux.system has drives.
+	local mount_image, watch_drives = nil, nil
+	if o.sys.drives then
+		-- Made when it's first asked for, as it connects to the system's bus.
+		local made
+		local function drives()
+			made = made or require("disks.listed_drives")({ tools = { now_ms = o.sys.now_ms, wake = o.sys.wake }, disks = o.sys.drives(o.folder), again_ms = DRIVES_AGAIN_MS, said = o.say })
+			return made
+		end
+		begins[DRIVES] = function(side) return require("disks.drive_rows_carried").Listing(side).write(drives().listing, DRIVES) end
+		add_tool("drives", DRIVES, "Drives")
+		add_source(DRIVES, require("everything.list_kinds").drives, "Drive", { "mounted_at" }, function(told) return drives().listing.list(told) end)
+		mount_image = function(path, told)
+			local mount = drives().mount_image
+			if not mount then return told(nil, "Can't mount “" .. (path:match("[^/]*$") or path) .. "”: not supported on this computer.") end
+			mount(path, function(result)
+				if result.is == "done" then return told(result.value, "") end
+				told(nil, require("results").why(result))
+			end)
+		end
+		watch_drives = function()
+			local rows_at = o.reach.way_of(DRIVES, "list", nil) .. "/"
+			drives().watch_new(function(key, name)
+				if o.notifies_drives() then o.notify("“" .. name .. "” connected. Click to open.", function() o.open(rows_at .. key, name) end) end
+			end)
+		end
+	end
+	return { begins = begins, tools = tools, sources = sources, history = history, mount_image = mount_image, watch_drives = watch_drives, named = function(places)
 		for at, title in pairs(titles) do places[at] = { name = title, empty = nil } end
 		return places
 	end }

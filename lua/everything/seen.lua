@@ -386,6 +386,8 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 			extras = { of = "cell", least_h = 1.375 },
 			extras_group = { of = "group", lay = { kind = "places", gap = 0.375, columns = { { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { "control", "progress" } } } },
 			progress = { of = "range" },
+			-- A part whose value is a share of something, such as how full a drive is (arranging's Part.bar).
+			meter = { of = "range" },
 			title_group = { of = "group", lay = { kind = "down", gap = 0.125 } },
 			-- The layout "squares" (everything.squares). "target": where going in leads, which looks as under the pointer.
 			squares = { of = "plane", when = { { active = true, ring = looks.NONE } } },

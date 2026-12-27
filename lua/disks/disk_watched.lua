@@ -20,7 +20,8 @@ local plan_watched = require("plans.plan_watched")
 --: Disk_take_out = { does = "disk.Disk.take_out", on = disk.Disk, result = Optional(results.Result(results.Nothing)) }
 --: Disks_list = { does = "disk.Disks.list", on = disk.Disks, result = Optional(results.Result(List(disk.Disk))) }
 --: Disks_follow = { does = "disk.Disks.follow", on = disk.Disks, heard = Optional(watching.Heard(List(disk.Disk))) }
---: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to, plan_watched.Plan_carry_out, plan_watched.Plan_give_up, plan_watched.Earlier_plan_return)
+--: Disks_add_image = { does = "disk.Disks.add_image", on = disk.Disks, given = String, result = Optional(results.Result(String)) }
+--: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, Disks_add_image, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to, plan_watched.Plan_carry_out, plan_watched.Plan_give_up, plan_watched.Earlier_plan_return)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Earlier }, {})) }
 
@@ -113,7 +114,7 @@ function kinds.IsOpen(watcher)
 	--: is(watcher, Watcher)
 	local function unwrap(value)
 		--: is(value, disk.IsOpen)
-		return { is = "open", folder = kind_folder_Folder(watcher).unwrap(value.folder) }
+		return { is = "open", folder = kind_folder_Folder(watcher).unwrap(value.folder), place = value.place }
 	end
 	--: is_function(unwrap, { disk.IsOpen }, { disk.IsOpen })
 	local function wrap(value)
@@ -121,6 +122,7 @@ function kinds.IsOpen(watcher)
 		return {
 			is = "open",
 			folder = kind_folder_Folder(watcher).wrap(value.folder),
+			place = value.place,
 		}
 	end
 	--: is_function(wrap, { disk.IsOpen }, { disk.IsOpen })
@@ -129,7 +131,7 @@ end
 --: is_function(kinds.IsOpen, { Watcher }, { watching.Kind(disk.IsOpen, disk.IsOpen) })
 function texts.IsOpen(value)
 	--: is(value, disk.IsOpen)
-	return watching.fields("IsOpen", watching.field("folder", folder_watched.texts.Folder(value.folder)))
+	return watching.fields("IsOpen", watching.field("folder", folder_watched.texts.Folder(value.folder)) .. watching.field("place", watching.optional_text(watching.quoted)(value.place)))
 end
 function walks.IsOpen(value, visitor)
 	--: is(value, disk.IsOpen)
@@ -221,9 +223,13 @@ function kinds.Volume(watcher)
 		local kept = {} --: is(kept, List(disk.Volume))
 		local function on() return kept[1] or value end
 		local wrapped = {
+			id = value.id,
 			label = value.label,
 			format = value.format,
+			is_encrypted = value.is_encrypted,
+			is_locked = value.is_locked,
 			size_bytes = value.size_bytes,
+			place = value.place,
 			folder = watching.optional(kind_folder_Folder(watcher)).wrap(value.folder),
 			find_space = own_find_space and watching.called(own_find_space, kinds.Space(watcher), watcher.began, function(result)
 				local call = { does = "disk.Volume.find_space", on = on(), result = result } --: is(call, Volume_find_space)
@@ -248,7 +254,7 @@ end
 --: is_function(kinds.Volume, { Watcher }, { watching.Kind(disk.Volume, disk.Volume) })
 function texts.Volume(value)
 	--: is(value, disk.Volume)
-	return watching.fields("Volume", watching.field("label", watching.optional_text(watching.quoted)(value.label)) .. watching.field("format", watching.optional_text(watching.quoted)(value.format)) .. watching.field("size_bytes", watching.number_text(value.size_bytes)) .. watching.field("folder", watching.optional_text(folder_watched.texts.Folder)(value.folder)))
+	return watching.fields("Volume", watching.field("id", watching.quoted(value.id)) .. watching.field("label", watching.optional_text(watching.quoted)(value.label)) .. watching.field("format", watching.optional_text(watching.quoted)(value.format)) .. watching.field("is_encrypted", watching.boolean_text(value.is_encrypted)) .. watching.field("is_locked", watching.boolean_text(value.is_locked)) .. watching.field("size_bytes", watching.number_text(value.size_bytes)) .. watching.field("place", watching.optional_text(watching.quoted)(value.place)) .. watching.field("folder", watching.optional_text(folder_watched.texts.Folder)(value.folder)))
 end
 function walks.Volume(value, visitor)
 	--: is(value, disk.Volume)
@@ -288,6 +294,15 @@ function walks.Wanted(value, visitor)
 	watching.walk_optional(walks.Volume)(value.keeps, visitor)
 end
 
+function kinds.Kind(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Kind, { Watcher }, { watching.Kind(disk.Kind, disk.Kind) })
+function texts.Kind(value)
+	--: is(value, disk.Kind)
+	return watching.quoted(value)
+end
+
 function kinds.Disk(watcher)
 	--: is(watcher, Watcher)
 	local function unwrap(value)
@@ -302,7 +317,9 @@ function kinds.Disk(watcher)
 		local kept = {} --: is(kept, List(disk.Disk))
 		local function on() return kept[1] or value end
 		local wrapped = {
+			id = value.id,
 			name = value.name,
+			kind = value.kind,
 			size_bytes = value.size_bytes,
 			is_removable = value.is_removable,
 			volumes = watching.list(kinds.Volume(watcher)).wrap(value.volumes),
@@ -328,7 +345,7 @@ end
 --: is_function(kinds.Disk, { Watcher }, { watching.Kind(disk.Disk, disk.Disk) })
 function texts.Disk(value)
 	--: is(value, disk.Disk)
-	return watching.fields("Disk", watching.field("name", watching.quoted(value.name)) .. watching.field("size_bytes", watching.number_text(value.size_bytes)) .. watching.field("is_removable", watching.boolean_text(value.is_removable)) .. watching.field("volumes", watching.list_text(texts.Volume)(value.volumes)))
+	return watching.fields("Disk", watching.field("id", watching.quoted(value.id)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("kind", texts.Kind(value.kind)) .. watching.field("size_bytes", watching.number_text(value.size_bytes)) .. watching.field("is_removable", watching.boolean_text(value.is_removable)) .. watching.field("volumes", watching.list_text(texts.Volume)(value.volumes)))
 end
 function walks.Disk(value, visitor)
 	--: is(value, disk.Disk)
@@ -349,6 +366,7 @@ function kinds.Disks(watcher)
 		--: is(value, disk.Disks)
 		local own_list = value.list
 		local own_follow = value.follow
+		local own_add_image = value.add_image
 		local kept = {} --: is(kept, List(disk.Disks))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -360,6 +378,13 @@ function kinds.Disks(watcher)
 				local call = { does = "disk.Disks.follow", on = on(), heard = heard } --: is(call, Disks_follow)
 				return call
 			end) or nil,
+			add_image = own_add_image and function(given, told)
+			local given_noted = watching.text.note(given)
+			return watching.called(function(own_told) return own_add_image(watching.text.unwrap(given), own_told) end, watching.text, watcher.began, function(result)
+				local call = { does = "disk.Disks.add_image", on = on(), given = given_noted, result = result } --: is(call, Disks_add_image)
+				return call
+			end)(told)
+		end or nil,
 		} --: is(wrapped, disk.Disks)
 		kept[1] = wrapped
 		Disks_originals[wrapped] = value
@@ -528,9 +553,11 @@ function M.visit(call, visitor)
 	elseif call.does == "disk.Disks.list" then
 		walks.Disks(call.on, visitor)
 		watching.walk_result(watching.walk_list(walks.Disk))(call.result, visitor)
-	else
+	elseif call.does == "disk.Disks.follow" then
 		walks.Disks(call.on, visitor)
 		watching.walk_heard(watching.walk_list(walks.Disk))(call.heard, visitor)
+	else
+		walks.Disks(call.on, visitor)
 	end
 end
 
@@ -648,8 +675,10 @@ function M.to_text(call)
 		return texts.Disk(call.on) .. ": take_out()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "disk.Disks.list" then
 		return texts.Disks(call.on) .. ": list()" .. watching.result_text(watching.list_text(texts.Disk))(call.result)
-	else
+	elseif call.does == "disk.Disks.follow" then
 		return texts.Disks(call.on) .. ": follow()" .. watching.heard_text(watching.list_text(texts.Disk))(call.heard)
+	else
+		return texts.Disks(call.on) .. ": add_image(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.quoted)(call.result)
 	end
 end
 --: is_function(M.to_text, { Call }, { String })

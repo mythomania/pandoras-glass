@@ -818,7 +818,8 @@ function M.new(o)
 		--: is(one, Thing)
 		local out = {} --: is(out, List(invoking.Param))
 		if not takes then return out end
-		if takes.is == "text" then return { { name = "", wants = "text" } } end
+		-- A password is asked for as a text that isn't shown while it's typed.
+		if takes.is == "text" then return { { name = "", wants = takes.holds == "a password" and "password" or "text" } } end
 		if takes.is ~= "type" then return nil end
 		local record = types[takes.name]
 		if not record or record.is ~= "record" then return nil end
@@ -1057,7 +1058,7 @@ function M.new(o)
 			for _, one in ipairs(all) do is_wanted = is_wanted and one.can[name] == true end
 			local needs = is_wanted and needs_of(can.takes, first) or nil
 			-- A name or other text can't apply to several things.
-			if needs and #all > 1 then for _, need in ipairs(needs) do if need.wants == "text" then needs = nil break end end end
+			if needs and #all > 1 then for _, need in ipairs(needs) do if need.wants == "text" or need.wants == "password" then needs = nil break end end end
 			if needs then
 				local asked = needs
 				out[#out + 1] = { id = name, needs = asked, run = function(args, context)

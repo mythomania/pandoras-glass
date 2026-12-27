@@ -609,6 +609,7 @@ function Settings.read(at)
 		graphics_card = setting(at, "graphics_card", card, "none", "GPU that draws windows. none: the CPU draws them. auto: the GPU that the desktop uses. Or the PCI ID of a GPU."),
 		color_notation = setting(at, "color_notation", choice(NOTATIONS), notations.by_id(nil).id, "Notation of picked colors: " .. table.concat(SHOWN, ", ") .. "."),
 		model_limits = ModelLimits.read(section(at, "model_limits", "Limits for 3D models.")),
+		notify_connected_drives = setting(at, "notify_connected_drives", SWITCH, true, "Show a notice when a removable drive is connected."),
 		live_list_interval_seconds = setting(at, "live_list_interval_seconds", number(0.5, 60), 2, "How often a list that measures, such as the running programs, looks again while it's open, in seconds."),
 		most_files_read_to_sort = setting(at, "most_files_read_to_sort", whole(0, 10000000), 5000, "Sorting a folder by something that is inside its files, such as length, reads them. More files than this are only read when asked: “Read all”."),
 		max_thumbnails_megabytes = setting(at, "max_thumbnails_megabytes", number(0, 1048576), 500, "Thumbnails of images and videos kept on the disk. Above this, those not viewed for the longest are deleted. 0: none are kept."),

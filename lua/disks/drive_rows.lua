@@ -1,0 +1,43 @@
+-- The volumes of this computer's disks, as a list that can be followed (finding.listing): a row for each volume that a person can open (disks.disk), and one for a disk
+-- that was plugged in and has none.
+--
+--   Listing: as finding.listing's, of these rows (disks.listed_drives makes it). It looks when the disks say that something is different, and at the free space every few
+--     seconds, both only while it's followed
+--   Row: key, name, properties: as finding.listing's. The functions are each nil where they don't apply to the volume as it is now:
+--     open_place(told): done with the path of the volume's folder on this computer, after mounting it where it wasn't. nil for one that is locked, or has nothing to open
+--     unlock_place(passphrase, told): of one that is encrypted and locked: unlocks and mounts it
+--     mount_drive(told): of one that isn't mounted and isn't locked. unmount_drive(told): of one that is mounted or unlocked; done once everything is written.
+--       Fails with the apps that use it, where it's in use
+--     eject_drive(told): of a disk that can be taken out, on each of its rows: unmounts all its volumes, and is done once it can be removed. A disk image is detached, and its file stays
+--   Properties, of which a row has those that are known:
+--     drive: what the disk is called. kind: "internal", "removable", "optical" or "disk image". file_system: such as "ext4"
+--     state: "mounted", "not mounted", "locked" (encrypted, and the passphrase wasn't given), "no file system" (a disk with nothing that can be opened)
+--     mounted_at: the path of its folder. size_bytes. free_bytes and used_share (from 0 to 1) of one that is mounted. is_encrypted
+local listing = require("finding.listing")
+local property = require("finding.property")
+local results = require("results")
+
+--: local Running = results.Running
+--: local Nothing = results.Nothing
+--: Row = {
+--:   key = results.Key(String),
+--:   name = String,
+--:   properties = List(property.Property),
+--:   open_place = Optional(Function({ results.Told(String) }, { Running })),
+--:   unlock_place = Optional(Function({ results.Password(String), results.Told(Nothing) }, { Running })),
+--:   mount_drive = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))),
+--:   unmount_drive = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))),
+--:   eject_drive = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))),
+--: }
+--: extends(Row, listing.Row)
+--: Changes = {
+--:   rows = List(Row),
+--:   gone = List(String),
+--: }
+--: Listing = {
+--:   list = results.ReadOnly(Function({ results.Told(results.Part(Row)) }, { Running })),
+--:   find_one = results.ReadOnly(Function({ String, results.Told(Optional(Row)) }, { Running })),
+--:   follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Changes) }, { Running }))),
+--: }
+
+return {}

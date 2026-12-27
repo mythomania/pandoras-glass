@@ -578,6 +578,25 @@ The list (lists.md, "As built: installed software"; software.md) was ordered by 
 - **Updates:** no source says what can be updated, as that needs its tool or the network. Open: whether the app may run a source's own tool to ask (`flatpak remote-ls --updates`, `apt list --upgradable`), and whether it may fetch.
 - **The mapping of one project across sources** (software.md, "The same thing across sources"): Repology's code is GPL, its data has no stated license. Open: whether to ask Repology's maintainer for the terms of the data.
 
+## Drives (December 27, 2026)
+"Drives" (lists.md, "As built: drives") was ordered by the coordinator, not by the user, whose words near it are "task manager, disk usage, io usage?" as ideas for lists and that the same tab is for "folders and folder-like things". How it's tried was left to the coordinator ("up to u"), who decided: nobody calls the real disk service. **Pressed in the box** against a stand-in for that service on a private bus (a stick with a plain and a locked volume, a card that is plugged in, image files; "mounting" makes a folder): the list, a card appearing while it's open and its notice clicked, opening a volume in the same window and Back, Mount, Unmount, Eject, Eject while a program has a file open, the passphrase asked, wrong and right, "Mount" on an image file, the search source. **Never in the app:** real disks, a real encrypted volume, a disc, the system's password dialog. Earlier, scripts without windows ran the same code against the real UDisks with a made-up 8 MB image. Picked by the agent without asking, each one line to change:
+
+- **Dividing and formatting aren't offered.** They destroy data. Code for dividing exists (`plan_division`), was never run and is reached by nothing. Open: whether the app should have them at all, and with what in between ("Erase…" with the name typed?).
+- **Unmount and Eject ask nothing and aren't red.** They lose nothing that's saved; a program that still writes makes them fail with its name. Open: whether Eject should ask when files are open instead of failing.
+- **"Eject", not "Safely remove"** (picked; open for the user): the one word for a stick, a disc and an image. After it a removable drive says "“DRIVE” can be removed.".
+- **Images are attached read-only.** Open: whether a `.img` should be writable.
+- **Built-in volumes that aren't mounted are listed** (picked; open for the user). "Mount" on one, such as another system's partition, makes the system ask for the administrator's password in its own dialog. Not tried.
+- **Hidden rows:** recovery and system partitions, swap, other users' loop devices, built-in disks without volumes. Empty removable drives show as "no file system" with nothing to do.
+- **A connected drive gets a notice, it doesn't open by itself** (picked; open for the user): "“NAME” connected. Click to open.", for removable and optical drives only, not for images a person mounted themselves; a click opens the volume in a window of its own. The setting is `notify_connected_drives` (on).
+- **The bar** shows the used share and is a range that can't be moved, as the app has no meter: it has a slider's knob, which a meter shouldn't. "Free" is a column beside it. The user has since asked "maybe size could have logarithmic bars on their columns?"; not built here.
+- **No Undo** for any of these, as in the other lists.
+- **With no drive at all the list says "Empty folder",** the list view's text for every list without rows. Left as it is: the list view is another agent's.
+- **Encrypted volumes** were never met for real: no tool here makes one without privileges. A locked one says "locked" in the State column and is called "5.0 GB encrypted volume" until it's unlocked; opening it asks "Passphrase for “NAME”" in a field that hides what is typed, and a wrong one says "Can't unlock “NAME”: wrong passphrase.". The real service's text for a wrong passphrase is from memory.
+- **Phones** that offer their files as MTP aren't volumes of UDisks and aren't listed.
+- **Windows** has no implementation; the interface is `disks.disk`.
+- **"Drives" is offered where UDisks isn't running too;** the list then says why it can't be shown.
+- **A row's address** is the volume's UUID with the device's name, so it stays the same while the drive is plugged in, not across plugging it into another port.
+
 ## Signs on controls (December 27, 2026)
 Taken without asking; each is one line to change.
 - **Which actions have a sign** is in program.md ("Signs"). Edit, New tab, Maximize, Reset zoom, Side preview and Delete permanently stay words, as their signs would read as something else beside the others.
