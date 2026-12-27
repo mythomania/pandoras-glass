@@ -4,6 +4,7 @@
 --   tabs.new(options) -> Tabs
 --     open(at, name, state, into, told): opens the thing with this state, in that presentation if there is one; told(its window), or told(nil, why)
 --     find(own): asks the person what to open as a new tab of that window. opens_in(thing): what the settings say about where it opens from another window
+--     own_of(id): the window with that id, if it's open. takes(given), take(given, own): whether files that are dragged can be opened, and opens them as tabs of that window
 --     quietly(own): its tab closes next without the person closing it, as it goes elsewhere
 --     changed(): something is different that is to be there after a new start
 --   Tabs: tabbing: what thing_window's Program has as `tabs`. open_at(at, name, own): opens what is there as a new tab of that window
@@ -16,6 +17,7 @@
 local changes = require("things.changes")
 local json = require("web.json")
 local presentations = require("everything.presentation")
+local selections = require("window.selections")
 local thing = require("everything.thing")
 local thing_window = require("everything.thing_window")
 local values = require("web.values")
@@ -42,6 +44,9 @@ local M = {}
 --:   open = Function({ String, String, Optional(Json), Optional(presentations.Presentation), Function({ Optional(Own), String }, {}) }, {}),
 --:   find = Function({ Own }, {}),
 --:   quietly = Function({ Own }, {}),
+--:   own_of = Function({ Number }, { Optional(Own) }),
+--:   takes = Function({ selections.Given }, { Optional(String) }),
+--:   take = Function({ selections.Given, Own }, {}),
 --:   changed = Function({}, {}),
 --:   now_ms = Function({}, { Number }),
 --:   opens_in = Function({ thing.Thing }, { String }),
@@ -61,6 +66,8 @@ local M = {}
 
 -- Of a window's state, what is the window's and not the tab's: only the tab that is shown hears of it.
 local OF_WINDOW = { "session", "place" } --: is(OF_WINDOW, List(String))
+-- What a dragged tab is offered as, only within this program: the id of its window, in digits.
+local TAB = "application/x-everything-tab"
 -- "Go to tab 1" to "Go to tab 9".
 local NUMBERED = 9
 
@@ -172,6 +179,44 @@ function M.new(o)
 		o.open(at, name, { is = "object", fields = out }, nil, function(_, why) if why ~= "" then o.changed() end end)
 	end
 	--: is_function(move_out, { Own }, {})
+	-- A tab goes to the window of `onto`, at that place there; nil: after `onto`. Within its window it only changes its place.
+	local function move_to(own, onto, index)
+		--: is(own, Own); is(onto, Own); is(index, Optional(Number))
+		if own == onto and not index then return end
+		local group, at = place_of(own)
+		if group and group == group_of(onto, nil) then
+			local _, by = place_of(onto)
+			local to = math.max(1, math.min(#group.list, index or by))
+			table.remove(group.list, at)
+			table.insert(group.list, to, own)
+			return wrote()
+		end
+		if own == onto then return end
+		local into = onto.tab_here()
+		if not into then return end
+		local out = {} --: is(out, Map(String, Json))
+		for name, one in pairs(values.fields(own.out())) do out[name] = one end
+		for _, name in ipairs(OF_WINDOW) do out[name] = nil end
+		out.tabs = nil
+		closes(own)
+		o.quietly(own)
+		local where, name = own.thing.at, own.thing.name
+		own.close()
+		o.open(where, name, { is = "object", fields = out }, into, function(new, why)
+			if new then join(new, onto, index) elseif why ~= "" then onto.say(why) end
+		end)
+	end
+	--: is_function(move_to, { Own, Own, Optional(Number) }, {})
+	local function drag(own)
+		--: is(own, Own)
+		local shown = own
+		for _, one in ipairs(all_of(own)) do if one.is_shown_tab() then shown = one end end
+		shown.drag_tab({ types = { TAB }, write = function(_, give) give(tostring(own.id)) end, ended = function(is_taken)
+			-- Dropped where nothing takes a tab: it becomes a window.
+			if not is_taken and #all_of(own) > 1 then move_out(own) end
+		end, can_move = nil --[=[ it's no file ]=], keeps = nil --[=[ never on the clipboard ]=] })
+	end
+	--: is_function(drag, { Own }, {})
 	local function open_in(at, name, own)
 		--: is(at, String); is(name, String); is(own, Own)
 		local into = own.tab_here()
@@ -202,9 +247,16 @@ function M.new(o)
 		if #all < 2 then return nil end
 		local out = {} --: is(out, List(presentations.Tab))
 		for i, one in ipairs(all) do
-			out[i] = { label = one.thing.name, is_shown = one.is_shown_tab(), is_unsaved = one.is_unsaved(), show = function() show(one) end, close = one.close }
+			out[i] = { label = one.thing.name, is_shown = one.is_shown_tab(), is_unsaved = one.is_unsaved(), show = function() show(one) end, close = one.close, drag = function() drag(one) end }
 		end
 		return out
+	end, takes = function(given) return given.types[TAB] and TAB or o.takes(given) end, joins = function(given) return given.types[TAB] == true end, take = function(given, onto, index)
+		if not given.types[TAB] then return o.take(given, onto) end
+		given.read(TAB, function(text)
+			given.done()
+			local own = text and o.own_of(tonumber(text) or -1)
+			if own then move_to(own, onto, index) end
+		end)
 	end, show = show, opens_in = o.opens_in, closes = closes, open = function(one, own) open_in(one.at, one.name, own) end, actions = function(own)
 		local out, all = {}, all_of(own) --: is(out, List(thing_window.TabAction))
 		local function add(id, run)

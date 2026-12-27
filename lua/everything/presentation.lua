@@ -66,6 +66,14 @@ local M = {}
 --:   is_unsaved = Boolean,
 --:   show = Function({}, {}),
 --:   close = Function({}, {}),
+--:   drag = Function({}, {}),
+--: }
+-- What is dropped on the tab strip or on the other controls beside the window. takes(given) -> the type it's taken as, nil: it isn't. take(given, index): it was dropped, on the tab at that place of the strip; nil: elsewhere.
+-- joins(given): it's something that can only go to the controls, a tab: they are shown while it's over the window
+--: DropBeside = {
+--:   takes = Function({ selections.Given }, { Optional(String) }),
+--:   joins = Function({ selections.Given }, { Boolean }),
+--:   take = Function({ selections.Given, Optional(Number) }, {}),
 --: }
 --: Control = { tabs = Optional(List(Tab)), offer_ends = Optional(Function({}, {})), is_cut = Optional(Boolean), buttons = Optional(Function({}, { List(rows.Button) })), toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), about = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
 -- at: where it was asked for; nil: where the pointer is
@@ -77,7 +85,7 @@ local M = {}
 --: Passing = { under = Optional(Function({ List(String), Number, Number }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given, Optional(Spot) }, {}) }
 -- spot: where a new window should be.
 --: Around = { root = Function({ Function({ String }, { elements.Element }) }, { Function({ String }, { elements.Element }) }), is_part = Function({ String }, { Boolean }) }
---: Options = { around = Optional(Around), spot = Optional(Spot), person = Optional(elements.Person), title = String, kept = keeping.Kept, view = way.View, first = Optional(Size), page = Function({}, { things.Page }), seen = Function({}, { seens.Seen }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), picks = Function({ List(String) }, { Boolean }), hover = Optional(Function({ List(String) }, { Optional(way.Hovered) })),
+--: Options = { drop_beside = Optional(DropBeside), around = Optional(Around), spot = Optional(Spot), person = Optional(elements.Person), title = String, kept = keeping.Kept, view = way.View, first = Optional(Size), page = Function({}, { things.Page }), seen = Function({}, { seens.Seen }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), picks = Function({ List(String) }, { Boolean }), hover = Optional(Function({ List(String) }, { Optional(way.Hovered) })),
 --:   remembered = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), came_forward = Function({}, {}), move_refused = Function({}, {}), used = Function({}, {}), passing = Passing, closed = Function({ Boolean }, {}) }
 --     replace(options): shows something else in the same window, which closes what was in it (options.closed); nil: not here
 --: Window = { add = Optional(Function({ Options }, { Optional(Window), Optional(String) })), come = Optional(Function({}, {})), is_front = Optional(Function({}, { Boolean })), replace = Optional(Function({ Options }, { Optional(Window), Optional(String) })), open_chooser = Function({ String }, {}), close = Function({}, {}), forget = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), set_title = Function({ String }, {}), size = Function({}, { Number, Number }), reshape = Function({ planes.Within, Function({}, {}) }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}), clipboard = Function({}, { Optional(selections.Given) }),

@@ -1,6 +1,6 @@
 -- A row of tabs, as the ARIA Authoring Practices have them: one of them is selected, a press selects another. It doesn't know what they show.
 --
---   tab_strip.row(options) -> an element. Options: label, tabs, person, colors (ui.marking's). show(index): that one was pressed. close(index): its close button, or the middle button on it
+--   tab_strip.row(options) -> an element. Options: label, tabs, person, colors (ui.marking's). show(index): that one was pressed. close(index): its close button, or the middle button on it. drag(index): it's dragged away
 --     hovered: the index of the tab under the pointer, which alone has a close button besides the selected one; over(index): it's another one now, nil: none
 --   Tab: label. is_shown: it's the selected one. is_unsaved: it has changes that aren't saved, marked with a dot before its label
 local behaviors = require("ui.behaviors")
@@ -21,6 +21,7 @@ local max = math.max
 --:   colors = markings.Colors,
 --:   show = Function({ Number }, {}),
 --:   close = Function({ Number }, {}),
+--:   drag = Function({ Number }, {}),
 --:   hovered = Optional(Number),
 --:   over = Function({ Optional(Number) }, {}),
 --: }
@@ -28,9 +29,9 @@ local max = math.max
 -- Logical pixels: the size of the letters and the space around them, the size of the close button, and the space between two tabs. LONGEST: bytes of a label that are shown.
 local LETTERS, ACROSS, DOWN, CLOSE, GAP, LONGEST = 14, 10, 5, 16, 3, 40
 
--- args: the fill, the line, the roundness, the fill under the pointer, the color of the focus.
+-- args: the fill, the line, the roundness, the line under the pointer, the color of the focus. Only the selected tab has the other fill, so the pointer changes the line.
 local function plate(list, w, h, args, status)
-	list:round_rect(0, 0, w, h, args[3] or 0, status.hovered and args[4] or args[1], 1, args[2])
+	list:round_rect(0, 0, w, h, args[3] or 0, args[1], 1, status.hovered and args[4] or args[2])
 	if status.focused and status.by_key then list:round_rect(2, 2, w - 4, h - 4, max(0, (args[3] or 0) - 2), nil, 1.5, args[5]) end
 end
 --: is(plate, elements.Draw)
@@ -85,13 +86,14 @@ function M.row(o)
 		is.role, is.selected, is.cursor = "tab", one.is_shown, "pointer"
 		is.entered = function() o.over(i) end
 		is.left = function() o.over(nil) end
+		is.drag = function(dragged) if dragged.start then o.drag(i) end end
 		is.point = function(p)
 			if p.is ~= "press" or p.button ~= "middle" then return false end
 			o.close(i)
 			return true
 		end
 		local parts = {
-			{ kind = "drawing", w = 0, h = 0, draw = plate, args = { one.is_shown and colors.active or colors.fill, one.is_shown and (colors.active_line or colors.ink) or colors.line, colors.round, colors.active, colors.ink }, ground = colors.round },
+			{ kind = "drawing", w = 0, h = 0, draw = plate, args = { one.is_shown and colors.active or colors.fill, one.is_shown and (colors.active_line or colors.ink) or colors.line, colors.round, colors.active_line or colors.ink, colors.ink }, ground = colors.round },
 			{ kind = "text", text = (one.is_unsaved and "• " or "") .. short(one.label), style = o.person.style(LETTERS), color = one.is_shown and colors.ink or colors.pale, halo = colors.halo, whole = true },
 		} --: is(parts, List(elements.Element))
 		if one.is_shown or o.hovered == i then

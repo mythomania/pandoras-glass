@@ -103,6 +103,7 @@ local M = {}
 --:   again_here = Function({}, { Optional(presentations.Presentation) }),
 --:   tab_here = Function({}, { Optional(presentations.Presentation) }),
 --:   show_tab = Function({}, {}),
+--:   drag_tab = Function({ selections.Offered }, {}),
 --:   is_shown_tab = Function({}, { Boolean }),
 --:   select = Function({ String }, {}),
 --:   against = Optional(String),
@@ -181,6 +182,9 @@ local M = {}
 --:   actions = Function({ Own }, { List(TabAction) }),
 --:   open = Function({ Thing, Own }, {}),
 --:   opens_in = Function({ Thing }, { String }),
+--:   takes = Function({ selections.Given }, { Optional(String) }),
+--:   joins = Function({ selections.Given }, { Boolean }),
+--:   take = Function({ selections.Given, Own, Optional(Number) }, {}),
 --: }
 --: Travel = { into = Function({ Thing, Own, Optional(Boolean) }, { Boolean }), back = Function({ Own }, { Optional(Function({}, {})) }), forward = Function({ Own }, { Optional(Function({}, {})) }), up = Function({ Own }, { Optional(Function({}, {})) }) }
 --: Program = {
@@ -2042,6 +2046,8 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		end, show_tab = function()
 			local come = opened and opened.come
 			if come then come() end
+		end, drag_tab = function(offered)
+			if opened then opened.drag(offered, "tabs") end
 		end, is_shown_tab = function()
 			local is_front = opened and opened.is_front
 			return not is_front or is_front()
@@ -2147,6 +2153,16 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 				program.take(given, target(), now_own, nil, at)
 				if new.things then new.things.over(nil) end
 			end },
+			drop_beside = not inside and program.tabs and { takes = function(given)
+				local tabs = program.tabs
+				return tabs and tabs.takes(given)
+			end, joins = function(given)
+				local tabs = program.tabs
+				return tabs ~= nil and tabs.joins(given)
+			end, take = function(given, index)
+				local tabs = program.tabs
+				if tabs then tabs.take(given, now_own, index) else given.done() end
+			end } or nil,
 			closed = function(is_lost)
 				local function go_on()
 					local closing = new.closing
