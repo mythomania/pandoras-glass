@@ -6,12 +6,12 @@
 
 For each grapheme cluster, the first that has glyphs for it:
 
-1. `family` of the settings. Its default value is `M PLUS 1p`, which comes with the program, and for code `monospace`.
+1. `family` of the settings. The default is the system's: `sans-serif`, and for code `monospace`.
 2. The fonts of `fallback`, in their order.
 3. The system's fonts, by: whether colors (emoji) are wanted, the families that fontconfig prefers strongly for the user's families and the language, the languages that a font declares, the families that it prefers weakly, how much of the following text the font covers, weight and width.
-4. The font of the program. If that doesn't have it either, the missing glyph of the first font.
+4. `M PLUS 1p`, which comes with the program. It's also used if the system has no fonts at all, and can be chosen as `family` or in `fallback`. If it doesn't have the character either, the missing glyph of the first font.
 
-**The system's own order** is `"family": "sans-serif"`. General names (`sans-serif`, `serif`, `monospace`, `system-ui` and others that fontconfig knows) aren't fonts: fontconfig says which font they mean, which can depend on the language. So with a general name and no `fallback`, only the rules in 3 decide, for every character. With a `fallback`, the font that fontconfig names first for it is used as `family`, and the user's list comes after it.
+**With nothing set, the system's own order applies.** General names (`sans-serif`, `serif`, `monospace`, `system-ui` and others that fontconfig knows) aren't fonts: fontconfig says which font they mean, which can depend on the language. So with a general name and no `fallback`, only the rules in 3 decide, for every character. A font that was chosen by them is kept for the following text of the same script if it has the characters, except that an emoji font isn't kept for spaces, digits and symbols without color. With a `fallback`, the font that fontconfig names first for it is used as `family`, and the user's list comes after it.
 
 What the user has named counts more than the language of the text. The program's font and those of a general name are skipped for a script where they're made for another language, such as a Japanese font for Chinese text.
 
@@ -36,14 +36,16 @@ In every part of `look.json` (`all`, `light`, `dark`, `types`, `things`), later 
 - `types.interface` applies to what belongs to no file: toolbars, menus, names beside windows, search.
 - A family that isn't installed, or a file that can't be read, is reported once and skipped.
 
-While editing, the settings window offers the default font of the program, the general names with the fonts they currently mean, and the installed families, each written in itself; for `code_font`, fixed-width ones come first. "Fixed-width only" leaves out the others. Typing goes to a name. A path is typed as the value. Everything that is drawn asks for the fonts of its window (`ui/person.lua`), so a change shows at once.
+While editing, the settings window offers the general names with the fonts they currently mean, the font of the program, and the installed families, each written in itself; for `code_font`, fixed-width ones come first. "Fixed-width only" leaves out the others. Typing goes to a name. A path is typed as the value. Everything that is drawn asks for the fonts of its window (`ui/person.lua`), so a change shows at once.
 
-**Costs:** the installed fonts are read once per start, from a cache. A changed setting only opens the fonts that it names. Whether a font has a character is kept, so for each further font in `fallback` a character costs one more lookup in a table.
+**Costs:** the installed fonts are read at each start, from a cache. Without the cache, the first window took 0.1 s longer (0.4 instead of 0.3 s, Ryzen 9 9900X). A changed setting only opens the fonts that it names. Whether a font has a character is kept, so for each further font in `fallback` a character costs one more lookup in a table.
 
 ## Which font was it?
 
 "Show font" (command palette and menu) says for the character under the pointer, in any window of the program: the character, the font and its file, and why it was chosen: own list and position, font of the program, or the system, with the rule that decided.
 
 ## In a page
+
+With nothing set, text has the browser's `system-ui` and code its `ui-monospace`, or else `monospace`: the defaults of the device that shows the page.
 
 The page gets the settings of the computer that shares. The browser gets family, fallback, size, weight, features and axes as CSS. It can't use font files by path, only knows fonts that are installed on the device showing the page, chooses the fallback after the user's list by itself, and doesn't tell which font it drew a character with.
