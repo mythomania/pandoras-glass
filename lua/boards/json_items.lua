@@ -40,8 +40,14 @@ function M.write(text, root, name, wanted, dropped, pause)
 		local place = list and one.number and list.items[one.number]
 		if place and one.number then
 			by_number[one.number] = i
-			for field, value in pairs(one.set) do changes.set(place, field, value) end
-			for field in pairs(one.gone) do changes.set(place, field, nil) end
+			if next(one.set) == nil and next(one.gone) == nil then continue end
+			-- Each by itself, so that never all of them are open.
+			local part = text:sub(place.from_byte, place.to_byte)
+			local own, own_root = json_places.changes(part), json_places.read(part)
+			if not own_root then return nil, "another text" end
+			for field, value in pairs(one.set) do own.set(own_root, field, value) end
+			for field in pairs(one.gone) do own.set(own_root, field, nil) end
+			changes.put(place, own.text())
 		else
 			local own = { is = "object", fields = one.set } --: is(own, json.Table)
 			new[#new + 1], added[#added + 1] = own, i
@@ -62,7 +68,7 @@ function M.write(text, root, name, wanted, dropped, pause)
 		local all = { is = "list", items = new } --: is(all, json.Table)
 		changes.set(root, name, all)
 	end
-	local out = changes.text()
+	local out = changes.text(pause)
 	-- Those that are wanted take the places of each other.
 	local order, last, is_ordered, places = {}, 0, true, {} --: is(order, Map(Number, Number)); is(places, List(Number))
 	for number, i in ipairs(now) do
@@ -79,6 +85,7 @@ function M.write(text, root, name, wanted, dropped, pause)
 	for i, number in ipairs(places) do moved[number] = order[i] end
 	local parts, at = {}, 1 --: is(parts, List(String))
 	for number, one in ipairs(list.items) do
+		if pause then pause() end
 		local from = list.items[moved[number] or number] or one
 		parts[#parts + 1], at = out:sub(at, one.from_byte - 1) .. out:sub(from.from_byte, from.to_byte), one.to_byte + 1
 	end

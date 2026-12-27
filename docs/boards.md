@@ -20,7 +20,7 @@ Both formats open as boards today, in windows and in the page. They can't be cha
 - **Formats only read and write** (`excalidraw.lua`, `canvas.lua`). Writing compares the new board with the text it came from and changes only the bytes of what differs.
 - **Edits as JSON** are read and written by `board_carried.lua`, which is generated from the types.
 - **`holds`** says what a format can contain. JSON Canvas has no shapes, strokes or rotation, so those tools aren't offered there.
-- **If another program changed the file** (stage 3), the unsaved edits are applied to the new content. Those that no longer fit are named.
+- **If another program changed the file,** the unsaved edits are applied to the new content. How many no longer fit, because their items are gone, is said.
 
 | Elements of Excalidraw | a change, before | a change | memory, before | memory | reading | saving |
 |---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@ Known limits: how large a text is depends on the font, so the writer estimates i
 
 ## The view
 
-The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel (Ctrl+wheel zooms), zoom keys, pinching and dragging work as in pictures. With stage 3, dragging selects instead. A double-click opens a file or an address in its own window.
+The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel (Ctrl+wheel zooms), zoom keys and pinching work as in pictures. Dragging selects or moves. A double-click opens a file or an address in its own window.
 
 - **Reading** never takes the window's turn for long: 20,000 elements take 350 ms in 86 slices, the longest 4 ms (measured outside of the app). `opening_boards.lua` does it for windows. For the page, the computer reads (`reading_boards.lua`) and sends the board as JSON,
   since the readers work with positions in bytes, which JavaScript's strings don't have.
@@ -41,14 +41,23 @@ The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel 
 - **Colors:** on a dark background, Excalidraw's colors are turned around as in its dark mode. The background color in the file lies under the whole board as a layer of its own, turned around as well. It's opaque, unless the settings say how opaque windows are (for all, for boards or for this file): then it has that opacity, over the window's own background, so that together they are a little more opaque. Without a color in the file, and in JSON Canvas, the window's own background is seen.
 - **Files on it** are previews (`everything/board_files.lua`) and follow changes on the disk. In the page, a board in a folder or on a board has its text as its preview.
 
-- **No edge:** around everything on the board is as much space as that takes itself, and at least 4,000 units. Fitting it into the window goes by what is on it. When it grows to the left or top, the position moves along, so nothing jumps. During a drag it must not shrink (stage 3).
+- **No edge:** around everything on the board is as much space as that takes itself, and at least 4,000 units. Fitting it into the window goes by what is on it. When it grows to the left or top, the position moves along, so nothing jumps. During a drag the plane stays as it is.
 
-Not built yet:
+## Changing a board
 
-- **Select:** click; Shift+click for several; dragging from empty space selects an area; Ctrl+A. Panning is Space+drag, the middle button or the wheel.
-- **Change:** drag to move, handles at the edges to resize and one above to turn. Double-click or Enter types into it, in place. Delete, copy, paste and duplicate; arrow keys move.
-- **Lines** hold on to things and follow them. Dragging an end onto a thing attaches it.
-- **Saving** only when the person saves, as with pictures.
+`boards/selecting.lua` is the tool that is always in use, in windows and pages. It gives edits to the Way, which keeps those that aren't saved, for undoing, saving and the next start.
+
+- **Select:** click; Shift+click for several; dragging from empty space selects what is completely in the area; Ctrl+A. What is grouped is selected together. A shape without a fill is only hit at its edge, and a frame at its edge or name.
+- **Pan:** the wheel or dragging with the middle button; a finger pans from empty space. What a drag from empty space does are the bindings "select area" and "pan view". In the page the middle button is the browser's. Space+drag isn't built: bindings don't know a held key that isn't a modifier.
+- **Change:** drag to move, with Shift along one axis; handles to resize, with Shift in proportion; one above to turn, with Shift in steps of 15°. Several are resized together, in proportion. Double-click or Enter asks for the text at its place. Delete, Ctrl+D; arrow keys move by 1, with Shift by 10. Delete never means the file while a board is shown.
+- **Lines** hold on to things and follow them. Dragging an end onto a thing attaches it. Each point of a line has a handle.
+- **Frames:** what is dropped into a frame of Excalidraw belongs to it from then on, and moves with it.
+- **Saving** only when the person saves, as with pictures. It reads the file, applies the edits, and writes it if it's still the one that was read. Reading and writing are divided: with 20,000 changed elements 2.5 s, mostly in slices of 4 ms, the longest 18 ms; with four changed ones 0.9 s.
+- **Excalidraw opens what is written:** its own check (`data/validate.ts`) asks for the type, a list of elements and an object as `appState`. When it opens a file it drops elements of unknown types and repairs references to missing ones (`data/restore.ts`), so what we write has no new reference to an element that isn't there. This was read in its sources, not tried in Excalidraw.
+- **Text and board** can't have unsaved changes at once: one has to be saved or discarded first.
+- **Known limits:** a step with more than 2,000 edits can't be undone after a restart, though its result is kept. Moving all 20,000 elements at once takes up to 170 ms per movement, and 0.4 s when they are dropped, since unsaved edits are written down at each step.
+
+Not built yet: copy and paste, new items with the drawing tools, Space+drag, colors and widths, the order, typing without a separate field.
 
 **Drawing.** `drawings/tools.lua` keeps its tools, options and keys, but makes board edits instead of its own Shapes. `drawings/drawing.lua` is replaced by the board model; what is stored for pictures today is still read. Pictures thereby get
 resizing, turning, lines that attach, and selecting several.

@@ -2,6 +2,8 @@
 --
 --   opening_boards.new({ tools, readers, read_picture, picture_of, font }) -> an Opener. readers: boards.reader's, by format. read_picture(bytes, side, done): done(image, why), at most so many pixels wide and high
 --     picture_of(list, w, h) -> a picture of what is in the list. font: as boards.drawn has it
+--     random(count) -> bytes
+--   opening_boards.changed(tools, reader, content, edits, told) -> a function that stops it: told(the content with these edits, those that don't fit it), or told(nil, {}, why)
 --   opening_boards.readers(tools) -> all that there are
 --   opening_boards.sliced(tools, work, told) -> a function that stops it: does work(pause), for at most SLICE_MS at a time, and then told()
 local board_way = require("everything.ways.board")
@@ -9,6 +11,7 @@ local boards = require("boards.board")
 local display = require("draw.list")
 local drawn = require("boards.drawn")
 local hash = require("web.hash")
+local ids = require("boards.ids")
 local layouts = require("text.layout")
 local painting = require("boards.painting")
 local paints = require("draw.paint")
@@ -26,7 +29,7 @@ local MOST = 2048
 local BESIDE = 0.03
 
 --: Embedded = { image = Optional(paints.Image), why = String }
---: Options = { tools = results.Tools, readers = Map(String, readers.Reader), read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
+--: Options = { random = Function({ Number }, { String }), tools = results.Tools, readers = Map(String, readers.Reader), read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
 --:     picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }), font = Function({ Number }, { layouts.Wanted }) }
 
 function M.readers(tools)
@@ -51,6 +54,23 @@ function M.sliced(tools, work, told)
 end
 --: is_function(M.sliced, { results.Tools, Function({ Function({}, {}) }, {}), Function({}, {}) }, { Function({}, {}) })
 
+function M.changed(tools, reader, content, edits, told)
+	--: is(tools, results.Tools); is(reader, readers.Reader); is(content, String); is(edits, List(boards.Edit)); is(told, Function({ Optional(String), List(boards.Edit), Optional(String) }, {}))
+	local written, unfit, why = nil, {}, nil --: is(written, Optional(String)); is(unfit, List(boards.Edit)); is(why, Optional(String))
+	return M.sliced(tools, function(pause)
+		local file, trouble = reader.read(content, pause)
+		if not file then
+			why = trouble
+			return
+		end
+		local new = boards.change(file.board, edits)
+		pause()
+		local out, problem = reader.write(content, new.board, pause)
+		written, unfit, why = out and out.content, new.unfit, problem
+	end, function() told(written, unfit, why) end)
+end
+--: is_function(M.changed, { results.Tools, readers.Reader, String, List(boards.Edit), Function({ Optional(String), List(boards.Edit), Optional(String) }, {}) }, { Function({}, {}) })
+
 -- The bytes in a data: URL, or nil. Everything else would be loaded from somewhere.
 local function bytes_in(address)
 	--: is(address, String)
@@ -69,7 +89,15 @@ function M.new(o)
 		return M.sliced(o.tools, function(pause) file, why = reader.read(content, pause) end, function() told(file and file.board, why) end)
 	end
 	--: is_function(read, { String, String, Function({ Optional(boards.Board), Optional(String) }, {}) }, { Function({}, {}) })
-	local opener = { read = function(around, format, text, told)
+	local opener = { new_id = function() return ids(o.random) end, change = function(around, format, edits, told)
+		local reader = o.readers[format]
+		if not reader then return told(nil, {}, nil) end
+		around.read_again(function(content)
+			--: is(content, results.Result(String))
+			if content.is ~= "done" then return told(nil, {}, results.why(content)) end
+			M.changed(o.tools, reader, content.value, edits, told)
+		end)
+	end, read = function(around, format, text, told)
 		if text then return read(format, text, told) end
 		local stop, is_stopped = function() end, false --: is(stop, Function({}, {}))
 		around.read_again(function(content)

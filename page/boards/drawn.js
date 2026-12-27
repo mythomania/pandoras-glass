@@ -7,7 +7,8 @@ import { family } from "../drawings/drawn.js";
 /** @typedef {painting.Box} Box */
 /** @typedef {{ color: number, wide: number }} Halo wide: as a part of the size of the letters */
 /** @typedef {{ back: number | undefined, colors: painting.Colors, halo: Halo | undefined, sources: painting.Sources }} Look */
-/** @typedef {{ node: SVGGElement, is_far: boolean, colors: painting.Colors, halo: Halo | undefined, there: painting.There | undefined, image: unknown, why: string }} Kept */
+/** item: what it was made of. */
+/** @typedef {{ item: Item, node: SVGGElement, is_far: boolean, colors: painting.Colors, halo: Halo | undefined, there: painting.There | undefined, image: unknown, why: string }} Kept */
 /** @typedef {{ lines: string[], width: number, height: number, ascent: number, high: number }} Laid */
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -122,24 +123,47 @@ const MOST_MS = 6;
 function create(_, now_ms) {
 	/** @type {WeakMap<Item, Kept>} */
 	const known = new WeakMap();
+	/** @type {WeakMap<object, Kept>} */
+	const by_what = new WeakMap();
 	const all = document.createElementNS(SVG, "g");
 	const back = document.createElementNS(SVG, "rect");
 	/** What was left out. @type {(() => void)[]} */
 	let left = [];
 	/** Its node, and what makes it anew, if it has to be. @param {Item} item @param {Look} look @param {number} scale @returns {[Kept | undefined, (() => Kept) | undefined]} */
 	function made(item, { colors, halo, sources }, scale) {
-		const [there, image, why] = painting.needs(item, sources), is_far = painting.is_far(item, scale), one = known.get(item);
+		const [there, image, why] = painting.needs(item, sources), is_far = painting.is_far(item, scale);
+		let one = known.get(item);
+		if (!one) {
+			// The same one at another place.
+			const other = by_what.get(item.what), was = other?.item.place;
+			if (other && was && other.item.id === item.id && other.item.look === item.look && Math.abs(was.width - item.place.width) < 0.001 && Math.abs(was.height - item.place.height) < 0.001) known.set(item, one = other);
+		}
 		if (one && one.is_far === is_far && one.colors === colors && one.halo === halo && one.there === there && one.image === image && one.why === why) return [one, undefined];
 		return [one, () => {
-			const { place, look: { opacity } } = item, node = document.createElementNS(SVG, "g"), kept = { node, is_far, colors, halo, there, image, why };
-			if (place.turned_radians !== 0) node.setAttribute("transform", `rotate(${at(place.turned_radians * 180 / Math.PI)} ${at(place.x + place.width / 2)} ${at(place.y + place.height / 2)})`);
+			const { look: { opacity } } = item, node = document.createElementNS(SVG, "g"), kept = { item, node, is_far, colors, halo, there, image, why };
 			if (opacity !== undefined) node.setAttribute("opacity", at(opacity));
 			painting.item(pen_on(node, halo), item, colors, sources, is_far);
 			known.set(item, kept);
+			by_what.set(item.what, kept);
 			return kept;
 		}];
 	}
+	/** @param {Kept} kept @param {Item} item */
+	function placed({ item: { place: was }, node }, { place }) {
+		const x = place.x - was.x, y = place.y - was.y, turned = place.turned_radians * 180 / Math.PI;
+		/** @type {string[]} */
+		const all = [];
+		if (turned !== 0) all.push(`rotate(${at(turned)} ${at(place.x + place.width / 2)} ${at(place.y + place.height / 2)})`);
+		if (x !== 0 || y !== 0) all.push(`translate(${at(x)} ${at(y)})`);
+		if ((node.getAttribute("transform") ?? "") !== all.join(" ")) node.setAttribute("transform", all.join(" "));
+		return node;
+	}
 	return {
+		/** @param {string} text @param {number} size */
+		measure(text, size) {
+			const { width, height } = lay_out({ text, size, align: "left", is_wrapped: false, is_middle: false, is_cut: false, is_bare: true }, 0);
+			return [width, height];
+		},
 		go_on() {
 			const until = now_ms() + MOST_MS;
 			let done = 0;
@@ -160,8 +184,8 @@ function create(_, now_ms) {
 			left = [];
 			const nodes = painting.visible(board, area, scale).flatMap((item) => {
 				const [one, make] = made(item, look, scale);
-				if (make && now_ms() > until) left.push(make); else if (make) return [make().node];
-				return one ? [one.node] : [];
+				if (make && now_ms() > until) left.push(make); else if (make) return [placed(make(), item)];
+				return one ? [placed(one, item)] : [];
 			});
 			const { back: under } = look;
 			if (under !== undefined) {

@@ -22,7 +22,7 @@ local M = {}
 --: local Point = boards.Point
 --: local Fields = schema.Fields
 -- What is kept of an element of the file besides its item, as all of it would be too much for a large one. text: the one with the text in it.
---: Element = { id = String, number = Number, kind = String, item = Optional(Item), text = Optional(Words) }
+--: Element = { id = String, version = Number, number = Number, kind = String, item = Optional(Item), text = Optional(Words) }
 -- A text that is in another element. text_size, align: of its Look
 --: Words = { id = String, number = Number, container = String, text = String, place = Place, text_size = Optional(Number), align = Optional(boards.Align), own = Optional(Item) }
 --: Read = { root = JsonPlace, file = boards.File, elements = Map(String, Element) }
@@ -167,7 +167,7 @@ local function read_all(content, pause)
 		local id = fields and text_in(fields, "id") or ""
 		if not fields or fields.isDeleted == true or id == "" or there[id] then return end
 		local kind = text_in(fields, "type") or ""
-		local own = { id = id, number = number, kind = kind, item = item_of(id, kind, fields), text = nil } --: is(own, Element)
+		local own = { id = id, version = number_in(fields, "version"), number = number, kind = kind, item = item_of(id, kind, fields), text = nil } --: is(own, Element)
 		there[id], order[#order + 1] = own, own
 		local container = kind == "text" and text_in(fields, "containerId")
 		if container then
@@ -339,7 +339,8 @@ function M.reader(tools)
 			fields.versionNonce, fields.updated = random_number(), now_ms()
 		end
 		--: is_function(changed, { Fields }, {})
-		local by_id = {} --: is(by_id, Map(String, json_items.Wanted))
+		local by_id, versions = {}, {} --: is(by_id, Map(String, json_items.Wanted)); is(versions, Map(Number, Number))
+		for _, one in pairs(there) do versions[one.number] = one.version end
 		for _, item in ipairs(board.items) do
 			if pause then pause() end
 			local id, what, look = item.id, item.what, item.look
@@ -427,7 +428,7 @@ function M.reader(tools)
 		for _, one in ipairs(wanted) do
 			local number = one.number
 			if number and (next(one.set) or next(one.gone)) then
-				one.set.version = number_in(fields_in(number), "version") + 1
+				one.set.version = (versions[number] or 0) + 1
 				changed(one.set)
 			end
 		end

@@ -166,7 +166,10 @@ Taken by the agent that built docs/archives.md, not settled by the user.
 Taken by the app's agent for the design in [boards](boards.md), not settled by the user.
 
 - **Clicking a file on a board** selects it; a double-click or Enter goes into it, so that the wheel scrolls its text. Otherwise the wheel moves the board.
-- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel, the middle button or Space+drag.
+- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel or the middle button; Space+drag isn't built yet.
+- **A finger** that drags from empty space pans, as a finger has no wheel. Taken: an area is only selected with a mouse or pen.
+- **Ctrl+plus, Ctrl+minus and Ctrl+0 in the page** zoom the whole page, as the browser does, both over pictures and boards; Ctrl+wheel and two fingers zoom the picture or board. Taken: this, as people with poor sight rely on those keys.
+- **Duplicating what the app can't show** (an item of a kind it doesn't know). Taken: it's left out; the item itself stays in the file as it is.
 - **Excalidraw's hand-drawn look.** Taken: clean lines at first; the file keeps its look for Excalidraw.
 - **How many files on a board are live at once.** Taken: 12, of these 2 films and 2 models; the others show their preview.
 - **The background color that Excalidraw keeps in a drawing** is shown, opaque, in the dark mode turned around as Excalidraw does it. Taken: if the settings say how opaque windows are, it has that opacity.

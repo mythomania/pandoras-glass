@@ -18,7 +18,7 @@ local watching = require("watching")
 --: NewWhat = { is = "what", id = String, what = What }
 --: NewBelongs = { is = "belongs", id = String, belongs = Belongs }
 --: Edit = OneOf(Add, board.Remove, board.NewPlace, NewWhat, board.NewLook, NewBelongs, board.NewOrder)
---: Board = { items = List(Item), holds = List(String) }
+--: Board = { items = List(Item), holds = List(String), background = Optional(String) }
 --: Changed = { board = Board, back = List(Edit), unfit = List(Edit) }
 --: File = { format = String, content = watching.Content, board = Board }
 --: Watcher = { keeps_content = Optional(Function({ ContentPlace }, { Boolean })) }
@@ -411,7 +411,7 @@ function kinds.Board(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, board.Board)
-		local own = { items = watching.list(kinds.Item(watcher)).note(value.items), holds = value.holds } --: is(own, Board)
+		local own = { items = watching.list(kinds.Item(watcher)).note(value.items), holds = value.holds, background = value.background } --: is(own, Board)
 		return own
 	end
 	--: is_function(note, { board.Board }, { Board })
@@ -420,7 +420,7 @@ end
 --: is_function(kinds.Board, { Watcher }, { watching.Kind(board.Board, Board) })
 function texts.Board(value)
 	--: is(value, Board)
-	return watching.fields("Board", watching.field("items", watching.list_text(texts.Item)(value.items)) .. watching.field("holds", watching.list_text(watching.quoted)(value.holds)))
+	return watching.fields("Board", watching.field("items", watching.list_text(texts.Item)(value.items)) .. watching.field("holds", watching.list_text(watching.quoted)(value.holds)) .. watching.field("background", watching.optional_text(watching.quoted)(value.background)))
 end
 
 function kinds.Changed(watcher)

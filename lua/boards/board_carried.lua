@@ -5,7 +5,7 @@ local json = require("web.json")
 local values = require("web.values")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "90dffbdf"
+local VERSION = "25609064"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 

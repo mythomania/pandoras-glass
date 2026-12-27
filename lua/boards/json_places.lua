@@ -7,8 +7,8 @@
 --     each[name](number, value): each item of that list. Its value isn't kept: 20,000 items with all their places would be 500 MB. That of the outermost object and of these lists isn't kept either
 --   json_places.open(text, place) -> the same Place, with all in it
 --   json_places.changes(text) -> Changes, all of them about places in that text, open or not:
---     set(object, name, value): also if there is no such field yet; nil: it goes. add(list, value): at its end. remove(list, number)
---     text() -> the new text
+--     set(object, name, value): also if there is no such field yet; nil: it goes. add(list, value): at its end. remove(list, number). put(place, text): this text instead of all that is there
+--     text(pause) -> the new text
 local json = require("web.json")
 
 local M = {}
@@ -16,7 +16,7 @@ local M = {}
 --: local Json = json.Json
 --: Place = { from_byte = Number, to_byte = Number, value = Json, is_open = Boolean, fields = Map(String, Place), items = List(Place), names = List(String), name_places = List(Place) }
 --: Splice = { from_byte = Number, to_byte = Number, text = String, order = Number }
---: Changes = { set = Function({ Place, String, Optional(Json) }, {}), add = Function({ Place, Json }, {}), remove = Function({ Place, Number }, {}), text = Function({}, { String }) }
+--: Changes = { set = Function({ Place, String, Optional(Json) }, {}), add = Function({ Place, Json }, {}), remove = Function({ Place, Number }, {}), put = Function({ Place, String }, {}), text = Function({ Optional(Function({}, {})) }, { String }) }
 
 local DEEPEST = 64
 local NOTHING = { is = "null" } --: is(NOTHING, Json)
@@ -169,7 +169,7 @@ function M.changes(text)
 	--: is(text, String)
 	if not text:find("%S") then text = "{}" end
 	--: Pending = { place = Place, values = Map(String, Json), gone = Set(String), new = List(String), removed = Map(Number, Boolean), added = List(Json) }
-	local all, by_place = {}, {}
+	local all, by_place, puts = {}, {}, {} --: is(puts, List({ place = Place, text = String }))
 	--: is(all, List(Pending)); is(by_place, Map(Number, Pending))
 	local function of(place)
 		--: is(place, Place)
@@ -192,7 +192,7 @@ function M.changes(text)
 	end, add = function(list, value)
 		local own = of(list)
 		own.added[#own.added + 1] = value
-	end, remove = function(list, number) of(list).removed[number] = true end, text = function()
+	end, remove = function(list, number) of(list).removed[number] = true end, put = function(place, new) puts[#puts + 1] = { place = place, text = new } end, text = function(pause)
 		local splices = {}
 		--: is(splices, List(Splice))
 		local function put(from_byte, to_byte, new) splices[#splices + 1] = { from_byte = from_byte, to_byte = to_byte, text = new, order = #splices } end
@@ -214,7 +214,9 @@ function M.changes(text)
 			for i, value in ipairs(new) do put((last or place.from_byte) + 1, last or place.from_byte, ((has_before or i > 1) and "," .. gap or "") .. value) end
 		end
 		--: is_function(write, { Place, List(Number), List(Number), Function({ Number }, { Boolean }), List(String) }, {})
+		for _, one in ipairs(puts) do put(one.place.from_byte, one.place.to_byte, one.text) end
 		for _, own in ipairs(all) do
+			if pause then pause() end
 			local place, starts, ends, new = own.place, {}, {}, {}
 			--: is(starts, List(Number)); is(ends, List(Number)); is(new, List(String))
 			if #place.items > 0 or #own.added > 0 then
@@ -241,6 +243,7 @@ function M.changes(text)
 		local out, at = {}, 1
 		--: is(out, List(String))
 		for _, one in ipairs(splices) do
+			if pause then pause() end
 			out[#out + 1] = text:sub(at, one.from_byte - 1) .. one.text
 			at = math.max(at, one.to_byte + 1)
 		end
