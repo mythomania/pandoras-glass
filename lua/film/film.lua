@@ -59,7 +59,8 @@
 --     line comes soon after `to`: then it's seen beyond that
 --   Peaks: pairs: `count` times two bytes, the least and the largest sample (int8, -127 to 127, all channels mixed) of each stretch of `per` samples from the start on;
 --     rate: samples a second. count is at most 4096. clipped: a bit for each stretch, the first the lowest of the first byte: one of the samples that were looked
---     at in it was at full scale in a channel (film.peaks' FULL; everything.sound_peaks' is_clipped reads it)
+--     at in it was at full scale in a channel (film.peaks' FULL; everything.sound_peaks' is_clipped reads it). fine: the same pairs as int16 (the low byte
+--     first, -32767 to 32767), four bytes a stretch. Before is_complete it has the beginning of a short track, and all of a long one coarsely (film.peaks)
 --   Picture: { px, w, h }, as draw.list's image takes them, and { at, length }:
 --     when it is seen and for how long, or nil; has_alpha: whether it can have transparent pixels.
 --     With `planes`, it's draw.planes' Planes, already with the turn that the film needs, and px are their words
@@ -469,6 +470,7 @@ end
 --: Peaks = {
 --:   pairs = String,
 --:   clipped = String,
+--:   fine = String,
 --:   count = Number,
 --:   per = Number,
 --:   rate = Number,
@@ -493,14 +495,14 @@ function Film:peaks(n, told)
 			local count, per, rate = numbers[2] or 0, numbers[3] or 0, numbers[5] or 0
 			local is_right = count >= 0 and count <= MOST_PEAKS and count % 1 == 0 and per >= 1 and rate >= 1
 			local bits = math.ceil(count / 8)
-			local room = self.opts.memory.Bytes(is_right and 2 * count + bits or 0)
+			local room = self.opts.memory.Bytes(is_right and 6 * count + bits or 0)
 			if not is_right or count > 0 and not process:read(0, room) then
 				stop(worker)
 				return told(nil, "the audio can't be read")
 			end
 			local is_complete = numbers[4] == 1
 			if is_complete then stop(worker) end
-			told({ pairs = room:text(0, 2 * count), clipped = room:text(2 * count, bits), count = count, per = per, rate = rate, is_complete = is_complete })
+			told({ pairs = room:text(0, 2 * count), clipped = room:text(2 * count, bits), fine = room:text(2 * count + bits, 4 * count), count = count, per = per, rate = rate, is_complete = is_complete })
 			if not is_complete and not request.is_cancelled then some() end
 		end)
 	end

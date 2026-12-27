@@ -904,7 +904,7 @@ return function(o)
 				local peaks, is_settled = peaks_of(path, hear)
 				if is_told or not is_settled then return end
 				is_told = true
-				told(peaks and { picture = sound_peaks.picture(o.memory, peaks, side, floor(side / 2), o.wave_color and o.wave_color() or WAVE), is_shaped = true } or nil)
+				told(peaks and { picture = sound_peaks.picture(o.memory, peaks, side, side, o.wave_color and o.wave_color() or WAVE), is_shaped = true } or nil)
 			end
 			look(function() look(nil) end)
 		end

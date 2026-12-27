@@ -6,7 +6,8 @@
 --       encrypted or removable disk, as with thumbnails
 --     most_bytes(): the limit for the cache folder's files together. Above it the least recently used are removed; 0: none are kept
 --   Service.wave(path, length, hear) -> the same as ui.toolbar's Wave, for a slider that goes through `length` seconds
---   sound_peaks.picture(memory, peaks, w, h, color) -> their picture, for a tile. color: 0xAARRGGBB, not multiplied by its alpha
+--   sound_peaks.picture(memory, peaks, w, h, color) -> their picture, for a tile, as high as the file's own loudness allows (see there). color: 0xAARRGGBB,
+--     not multiplied by its alpha
 --   sound_peaks.is_clipped(peaks, i) -> whether a sample that was looked at in the i-th stretch (0 is the first) was at full scale
 --   Service.of(path, hear) -> Peaks, or nil while nothing is known. It may cover only the beginning of the file until is_complete. The same table is given until more is
 --     known. Also: whether nothing more will come, which without Peaks means that the file can't be read. hear (optional): called each time more of this
@@ -55,10 +56,13 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   seen_at = Number,
 --: }
 
--- How many files' peaks stay in memory (8 kB each).
+-- How many files' peaks stay in memory (25 kB each).
 local KEPT = 256
--- 2: with a bit for each pair after them (film.film's Peaks.clipped). A file with another head is measured again.
-local HEAD = "everything peaks 2"
+-- 3: after the pairs a bit for each (film.film's Peaks.clipped), and then the pairs as int16 (Peaks.fine). A file with another head is measured again.
+local HEAD = "everything peaks 3"
+-- A tile's waveform is as high as the tile where the file is as loud as in the loudest of its stretches but this share of them: one click doesn't make the
+-- rest flat. And it is enlarged at most so many times (60 dB), so that the noise of a silent recording isn't shown as sound.
+local SHARE_ABOVE, MOST_GAIN = 0.01, 1000
 -- The share of the limit that is left after files were removed, so that not each new file removes another.
 local LEFT = 0.9
 -- In seconds.
@@ -79,10 +83,12 @@ function M.is_clipped(peaks, i)
 end
 --: is_function(M.is_clipped, { films.Peaks, Number }, { Boolean })
 
--- Their picture, `w` times `h` pixels, in that color (0xAARRGGBB, not multiplied by its alpha) on nothing, for a tile.
+-- Their picture, `w` times `h` pixels, in that color (0xAARRGGBB, not multiplied by its alpha) on nothing, for a tile. The levels aren't the true ones, as a
+-- timeline's are: they are enlarged by one factor for the whole file, so that the shape fills the height (SHARE_ABOVE, MOST_GAIN). What is louder than that
+-- ends at the edge.
 function M.picture(memory, peaks, w, h, color)
 	--: is(memory, memories.Memory); is(peaks, films.Peaks); is(w, Number); is(h, Number); is(color, Number)
-	local px, pairs, count = memory.UInt32s(w * h), peaks.pairs, peaks.count
+	local px, fine, count = memory.UInt32s(w * h), peaks.fine, peaks.count
 	-- A raster.Image has its pixels multiplied by their alpha.
 	local alpha = floor(color / 0x1000000) % 256
 	local function part(shift)
@@ -91,15 +97,30 @@ function M.picture(memory, peaks, w, h, color)
 	end
 	--: is_function(part, { Number }, { Number })
 	color = alpha * 0x1000000 + part(0x10000) + part(0x100) + part(1)
+	-- The least and the largest sample of the stretch `at` (0 is the first), from -32767 to 32767.
+	local function pair(at)
+		--: is(at, Number)
+		local low, high = (fine:byte(4 * at + 1) or 0) + 256 * (fine:byte(4 * at + 2) or 0), (fine:byte(4 * at + 3) or 0) + 256 * (fine:byte(4 * at + 4) or 0)
+		return low >= 32768 and low - 65536 or low, high >= 32768 and high - 65536 or high
+	end
+	--: is_function(pair, { Number }, { Number, Number })
+	local loudness = {} --: is(loudness, List(Number))
+	for at = 0, count - 1 do
+		local low, high = pair(at)
+		loudness[at + 1] = max(-low, high)
+	end
+	table.sort(loudness)
+	-- What fills the height: the loudness that all stretches but SHARE_ABOVE of them stay below.
+	local whole = max(loudness[max(1, ceil(count * (1 - SHARE_ABOVE)))] or 0, 32767 / MOST_GAIN)
 	local middle = (h - 1) / 2
 	for x = 0, w - 1 do
-		local low, high = 127, -127
+		local low, high = 32767, -32767
 		for at = floor(x * count / w), max(floor(x * count / w), floor((x + 1) * count / w) - 1) do
-			local least, most = pairs:byte(2 * at + 1) or 0, pairs:byte(2 * at + 2) or 0
-			low, high = min(low, least >= 128 and least - 256 or least), max(high, most >= 128 and most - 256 or most)
+			local least, most = pair(at)
+			low, high = min(low, least), max(high, most)
 		end
 		if count == 0 then low, high = 0, 0 end
-		for y = max(0, floor(middle - high * middle / 127)), min(h - 1, ceil(middle - low * middle / 127)) do px:set(y * w + x, color) end
+		for y = max(0, floor(middle - high * middle / whole)), min(h - 1, ceil(middle - low * middle / whole)) do px:set(y * w + x, color) end
 	end
 	local image = { px = px, w = w, h = h } --: is(image, raster.Image)
 	return image
@@ -205,8 +226,9 @@ function M.new(o)
 		local head, of, its, per, rate, pairs_count, from = bytes:match("^([^\n]*)\n([^\n]*)\n([^\n]*)\n(%d+) (%d+) (%d+)\n()")
 		local each, a_second, pairs = tonumber(per), tonumber(rate), tonumber(pairs_count)
 		if head ~= HEAD or of ~= path or its ~= stamp or not each or not a_second or not pairs or not from then return nil end
-		if each < 1 or a_second < 1 or pairs > 4096 or #bytes - from + 1 ~= 2 * pairs + ceil(pairs / 8) then return nil end
-		local found = { pairs = bytes:sub(from, from + 2 * pairs - 1), clipped = bytes:sub(from + 2 * pairs), count = pairs, per = each, rate = a_second, is_complete = true } --: is(found, films.Peaks)
+		local bits = ceil(pairs / 8)
+		if each < 1 or a_second < 1 or pairs > 4096 or #bytes - from + 1 ~= 6 * pairs + bits then return nil end
+		local found = { pairs = bytes:sub(from, from + 2 * pairs - 1), clipped = bytes:sub(from + 2 * pairs, from + 2 * pairs + bits - 1), fine = bytes:sub(from + 2 * pairs + bits), count = pairs, per = each, rate = a_second, is_complete = true } --: is(found, films.Peaks)
 		local before, now = all()[name], o.unix_time()
 		if not before or now - before.seen_at >= A_DAY then note(name, { bytes = #bytes, seen_at = now }) end
 		return found
@@ -222,7 +244,7 @@ function M.new(o)
 		local name = name_of(path)
 		-- Read before the file is there: without a list, the folder's files are what is known, and this one is noted below.
 		all()
-		local to, bytes = folder .. "/" .. name, ("%s\n%s\n%s\n%d %d %d\n"):format(HEAD, path, stamp, peaks.per, peaks.rate, peaks.count) .. peaks.pairs .. peaks.clipped
+		local to, bytes = folder .. "/" .. name, ("%s\n%s\n%s\n%d %d %d\n"):format(HEAD, path, stamp, peaks.per, peaks.rate, peaks.count) .. peaks.pairs .. peaks.clipped .. peaks.fine
 		local ok, why = files.make_private(folder)
 		local file = nil --: is(file, Optional(on_disk.File))
 		if ok then
