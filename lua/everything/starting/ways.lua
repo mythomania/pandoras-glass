@@ -1,6 +1,6 @@
 -- The Ways in which things are shown, in the order in which they're asked. This and everything.start are the places that know which there are.
 --
---   ways({ sys, character_names, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped, wave_color, log }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
+--   ways({ sys, character_names, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped, wave_color, log, properties }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
 --     open(at, title): shows what is at an address. at_of_path(path) -> the address of a file or folder of the disk
 --     wave_color(): the color of an audio file's waveform on a tile, as the look has it now (0xAARRGGBB); everything.start makes those tiles again when it changes
 --     saving: a files.saving. letters(size): how text in a picture is written
@@ -190,7 +190,7 @@ return function(o)
 	local folder_way = require("everything.ways.folder")({ blank = blank, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
-	end }, sound_voices, stage, o.repositories)
+	end }, sound_voices, stage, o.repositories, o.properties and require("everything.set_parts").more({ names = o.properties.names, kind_of = o.properties.kind_of, of = o.properties.of, follow = o.properties.follow }))
 	local archive_way = require("everything.ways.archive")({ folder = folder_way })
 	-- An image with layers is an archive as well, and opens as its flattened image.
 	local flattened = require("picture.flattened")
@@ -214,7 +214,7 @@ return function(o)
 		-- Only reached where models can't be drawn, or this one can't.
 		avatar_ways.shown,
 		also.new(data_way, { others = { card, chat }, back = "as_structure" }),
-		require("everything.ways.metadata")({ reading = metadata, read_font = require("font.metadata").new({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), data = data_way }),
+		require("everything.ways.metadata")({ reading = metadata, read_font = require("font.metadata").new({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), data = data_way, set = o.properties and o.properties.of }),
 		weights_ways.asked,
 		avatar_ways.asked,
 		executable_ways.asked,

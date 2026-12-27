@@ -760,7 +760,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: is(param, invoking.Param)
 		--: is(asking, invoking.Asking)
 		--: is(got, Function({ Optional(Json) }, {}))
-		local person = people[asking.action.id]
+		local person, for_given = people[asking.action.id], param.for_given
+		param = for_given and for_given(asking.given) or param
 		if not param.choices or not own then return false end
 		program.choose(own, choosing.listed(person and person.label or "", param.label or person and person.asks or "", param, function(value) got(value) end))
 		return true
@@ -1851,6 +1852,17 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local what = meant(event, id)
 				return #what > 0 and run(id, what, { via = event.on and "control" or "key", at = nil }, nil)
 			end }
+		end
+		-- An action that the settings bind with its arguments runs with them, on what the action alone would run on.
+		for _, there in pairs(program.bindings.by_press) do
+			for _, one in ipairs(there) do
+				local id, args = one.runs, one.args
+				if not id or not args or out[one.id] or not people[id] then continue end
+				out[one.id] = { run = function(event)
+					local what = meant(event, id)
+					return #what > 0 and run(id, what, { via = event.on and "control" or "key", at = nil }, args)
+				end }
+			end
 		end
 		-- What a key does while it's held is the view's, as what a drag does (Around.drag_of).
 		for id in pairs(program.bindings.held) do

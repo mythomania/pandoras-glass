@@ -1,0 +1,235 @@
+-- The properties that people set (finding.settable), as parts of a list (everything.arranging): columns, lines below the names of tiles, what the list is sorted by, and
+-- what its filter compares. A part for each name that the app knows of: those with a declared kind (finding.property_kind) and those that were set lately. What a thing
+-- has is read when somebody looks at such a part of it, or sorts or filters by it, a few things at a time.
+--
+--   set_parts.id(name) -> the id of the part for this name: "set_" and the name, without blanks. set_parts.name(id) -> the name, or nil if it isn't such a part
+--   set_parts.more({ names, kind_of, of, follow }) -> the arranging.More of all this, for a Way that lists things. names(), kind_of(name), of(thing), follow(hear): as
+--     everything.set_properties has them. A name that comes while a list is open is a part of it from then on
+--     A word of the filter that is the name of such a part, a colon and a value is compared as the search compares it (everything.typed_search): rating:>3, tag:blue, due:
+--   The parts of it:
+--   set_parts.kind(base, names) -> the arranging.Kind that has these parts besides its own
+--   set_parts.new({ of, came, at_once }) -> Read. of(key) -> the Settable of the thing with this key of the list, or nil. came(key): what it has is known now, later
+--     at_once: so many are read at the same time
+--     Read: known(key) -> its properties; nil: not read yet. want(key, is_first): reads it unless it's known or on its way. is_first: before those that wait
+--       again(keys): these may have others now; nil: all. They stay known as they were until they're read. stop(): what waits isn't read
+--   set_parts.supply(inner, read, kind, kind_of, typed) -> the arranging.Supply that also has the parts of a `kind` made here. typed: its `conditions`
+local arranging = require("everything.arranging")
+local percent = require("web.percent")
+local property = require("finding.property")
+local property_kind = require("finding.property_kind")
+local settable = require("finding.settable")
+local thing = require("everything.thing")
+
+local M = {}
+
+--: local KindOf = Function({ String }, { Optional(property_kind.Kind) })
+--: MoreOptions = {
+--:   names = Function({}, { List(String) }),
+--:   kind_of = KindOf,
+--:   of = Function({ thing.Thing }, { settable.Settable }),
+--:   follow = Function({ Function({}, {}) }, { Function({}, {}) }),
+--: }
+
+--: Options = {
+--:   of = Function({ String }, { Optional(settable.Settable) }),
+--:   came = Function({ String }, {}),
+--:   at_once = Number,
+--: }
+--: Read = {
+--:   known = Function({ String }, { Optional(List(property.Property)) }),
+--:   want = Function({ String, Boolean }, {}),
+--:   again = Function({ Optional(List(String)) }, {}),
+--:   stop = Function({}, {}),
+--: }
+
+local PREFIX = "set_"
+-- Of a column, in heights of the text.
+local WIDE = 8
+
+function M.id(name)
+	--: is(name, String)
+	-- Ids are kept with blanks between them, and are part of the ids of actions.
+	return PREFIX .. (name:gsub("[^%w_.%-\128-\255]", function(c) return ("%%%02X"):format(c:byte() or 0) end))
+end
+--: is_function(M.id, { String }, { String })
+
+function M.name(id)
+	--: is(id, String)
+	if id:sub(1, #PREFIX) ~= PREFIX then return nil end
+	return percent.decoded(id:sub(#PREFIX + 1))
+end
+--: is_function(M.name, { String }, { Optional(String) })
+
+local function part_of(name, kind_of)
+	--: is(name, String); is(kind_of, KindOf)
+	local kind = kind_of(name)
+	local part = { id = M.id(name), name = name, label = name, wide = WIDE, begins_down = kind ~= nil and (kind.is == "number" or kind.is == "date"), set = true } --: is(part, arranging.Part)
+	return part
+end
+--: is_function(part_of, { String, KindOf }, { arranging.Part })
+
+function M.kind(base, names, kind_of)
+	--: is(base, arranging.Kind); is(names, List(String)); is(kind_of, KindOf)
+	local parts = {} --: is(parts, List(arranging.Part))
+	for i, one in ipairs(base.parts) do parts[i] = one end
+	for _, name in ipairs(names) do parts[#parts + 1] = part_of(name, kind_of) end
+	local own = { id = base.id, label = base.label, parts = parts, groups = base.groups, sort = base.sort, layout = base.layout, has_folders = base.has_folders, words_in = base.words_in, squares_by = base.squares_by } --: is(own, arranging.Kind)
+	return own
+end
+--: is_function(M.kind, { arranging.Kind, List(String), KindOf }, { arranging.Kind })
+
+function M.new(o)
+	--: is(o, Options)
+	local known, waiting, is_asked, running = {}, {}, {}, 0 --: is(known, Map(String, List(property.Property))); is(waiting, List(String)); is(is_asked, Set(String))
+	local go_on
+	local function read(key)
+		--: is(key, String)
+		local on = o.of(key)
+		if not on then
+			known[key], is_asked[key] = {}, nil
+			return o.came(key)
+		end
+		running = running + 1
+		on.list(function(listed)
+			running = running - 1
+			known[key], is_asked[key] = listed.is == "done" and listed.value or {}, nil
+			o.came(key)
+			go_on()
+		end)
+	end
+	--: is_function(read, { String }, {})
+	function go_on()
+		while running < o.at_once do
+			local key = table.remove(waiting)
+			if not key then return end
+			read(key)
+		end
+	end
+	local function want(key, is_first)
+		--: is(key, String); is(is_first, Boolean)
+		if is_asked[key] then return end
+		is_asked[key] = true
+		-- The last one is read next.
+		if is_first then waiting[#waiting + 1] = key else table.insert(waiting, 1, key) end
+		go_on()
+	end
+	--: is_function(want, { String, Boolean }, {})
+	local own = { known = function(key) return known[key] end, want = function(key, is_first)
+		if not known[key] then want(key, is_first) end
+	end, again = function(keys)
+		local all = keys
+		if not all then
+			all = {}
+			for key in pairs(known) do all[#all + 1] = key end
+		end
+		for _, key in ipairs(all) do if known[key] then want(key, false) end end
+	end, stop = function()
+		for _, key in ipairs(waiting) do is_asked[key] = nil end
+		waiting = {}
+	end } --: is(own, Read)
+	return own
+end
+--: is_function(M.new, { Options }, { Read })
+
+function M.supply(inner, read, kind, kind_of, typed)
+	--: is(inner, arranging.Supply); is(read, Read); is(kind, arranging.Kind); is(kind_of, KindOf); is(typed, arranging.Typed)
+	-- The kind gets parts while the list is open, and a name another declared kind.
+	local names, count = {}, 0 --: is(names, Map(String, String))
+	local function name_of(part)
+		--: is(part, String)
+		if count ~= #kind.parts then
+			names, count = {}, #kind.parts
+			for _, one in ipairs(kind.parts) do if one.set then names[one.id] = one.name end end
+		end
+		return names[part]
+	end
+	--: is_function(name_of, { String }, { Optional(String) })
+	local function of(key, part)
+		--: is(key, String); is(part, String)
+		local name, all, out = name_of(part), read.known(key), {} --: is(out, List(property.Property))
+		if not name or not all then return nil end
+		for _, one in ipairs(all) do if one.name == name then out[#out + 1] = one end end
+		return #out > 0 and out or nil
+	end
+	--: is_function(of, { String, String }, { Optional(List(property.Property)) })
+	local inner_want = inner.want
+	local own = { keys = inner.keys, mark = function(key)
+		local mark = inner.mark(key)
+		-- Another mark for other properties, so that it's filed again.
+		local all, said = read.known(key), {} --: is(said, List(String))
+		for i, one in ipairs(all or {}) do said[i] = one.name .. "=" .. property_kind.to_text(one) end
+		return mark and all and mark .. "\0" .. table.concat(said, "\0") or mark
+	end, name = inner.name, is_folder = inner.is_folder, value = function(key, part)
+		if not name_of(part) then return inner.value(key, part) end
+		local all, said = of(key, part), {} --: is(said, List(String))
+		for i, one in ipairs(all or {}) do said[i] = property_kind.said(one) end
+		return all and table.concat(said, ", ") or nil
+	end, sorts = function(key, part)
+		local name = name_of(part)
+		if not name then return inner.sorts(key, part) end
+		-- One part is sorted by numbers or by texts, as the two can't be compared: a value that isn't of the declared kind comes last.
+		local all, declared = of(key, part), kind_of(name)
+		local by = all and property_kind.sorts(all)
+		if declared and not declared.is_list and (declared.is == "number" or declared.is == "date" or declared.is == "yes or no") then return type(by) == "number" and by or nil end
+		return by ~= nil and tostring(by) or nil
+	end, said = inner.said, properties = function(key)
+		local out = {} --: is(out, List(property.Property))
+		for _, one in ipairs(inner.properties(key)) do out[#out + 1] = one end
+		for _, one in ipairs(read.known(key) or {}) do out[#out + 1] = one end
+		return out
+	end, text = function(key, part, count)
+		if name_of(part) then return nil end
+		return inner.text(key, part, count)
+	end, want = function(key, part)
+		if name_of(part) then return read.want(key, true) end
+		if inner_want then inner_want(key, part) end
+	end, there = inner.there, reading = inner.reading, is_read = inner.is_read, is_least = inner.is_least, conditions = typed } --: is(own, arranging.Supply)
+	return own
+end
+--: is_function(M.supply, { arranging.Supply, Read, arranging.Kind, KindOf, arranging.Typed }, { arranging.Supply })
+
+function M.more(o)
+	--: is(o, MoreOptions)
+	local more = { kind = function(base) return M.kind(base, o.names(), o.kind_of) end, label = function(id)
+		local part = id:match("^sort_by_(.*)$") or id:match("^show_(.*)$")
+		local name = part and M.name(part)
+		if not name then return nil end
+		return (id:find("^show_") and "Show or hide " or "Sort by ") .. name
+	end, open = function(kind, thing_of, came)
+		local function is_name(name)
+			--: is(name, String)
+			for _, part in ipairs(kind.parts) do if part.set and part.name == name then return true end end
+			return false
+		end
+		--: is_function(is_name, { String }, { Boolean })
+		local read = M.new({ of = function(key)
+			local one = thing_of(key)
+			return one and o.of(one) or nil
+		end, came = came, at_once = 4 })
+		-- A name that is set or declared while the list is open is a part from then on.
+		local stop = o.follow(function()
+			for _, name in ipairs(o.names()) do if not is_name(name) then kind.parts[#kind.parts + 1] = part_of(name, o.kind_of) end end
+			read.again(nil)
+		end)
+		local function typed(word)
+			--: is(word, String)
+			local name, value = word:match("^([^:]+):(.*)$")
+			if not name or not value or not is_name(name) then return nil end
+			local declared = o.kind_of(name)
+			local own = declared and value ~= "" and property_kind.conditions(declared, name, value) or nil
+			if own then return own end
+			local plain = { value == "" and { is = "has", name = name } or { is = "text has", name = name, text = value } } --: is(plain, List(property.Condition))
+			return plain
+		end
+		--: is(typed, arranging.Typed)
+		local opened = { supply = function(inner) return M.supply(inner, read, kind, o.kind_of, typed) end, again = read.again, close = function()
+			stop()
+			read.stop()
+		end } --: is(opened, arranging.Opened)
+		return opened
+	end } --: is(more, arranging.More)
+	return more
+end
+--: is_function(M.more, { MoreOptions }, { arranging.More })
+
+return M

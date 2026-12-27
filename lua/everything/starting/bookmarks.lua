@@ -184,7 +184,7 @@ return function(o)
 	local import = bookmark_import.new({ importing = importing.new({ kept = o.kept, store = o.store }), browsers = browsers, path_of = o.path_of,
 		read_file = function(p) return files.read_file(p) end, shown = shown })
 	local properties = o.properties
-	local both = { of = properties.of, source = properties.source, find_kept = properties.find_kept, actions_of = function(things, told)
+	local both = { of = properties.of, source = properties.source, find_kept = properties.find_kept, kind_of = properties.kind_of, names = properties.names, follow = properties.follow, actions_of = function(things, told)
 		local out = properties.actions_of(things, told)
 		for _, one in ipairs(import.actions_of(things, told)) do out[#out + 1] = one end
 		return out
