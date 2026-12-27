@@ -13,6 +13,8 @@ copied in the app, they said "the question is seldom a or b no?", so that is adj
 
 **[T]** was tried on December 27, 2026 with Mutter 51.1, in a sandbox without the user's session. **[S]** was read in the source or the official documentation. The rest is reasoning.
 
+Things put aside by dragging: shelf.md, a design on top of this one.
+
 ## In short
 
 - Each copy is a thing in the program's store. It's searched, previewed, dragged and deleted like any other thing. There is no clipboard window.

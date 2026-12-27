@@ -33,7 +33,6 @@ return {
 		["tools/card/rules.lua"] = true,
 		["tools/card/shaders.lua"] = true,
 		["lua/windows.lua"] = true,
-		["lua/loose/start.lua"] = true,
 		["lua/everything/start.lua"] = true,
 		["lua/sandbox.lua"] = true,
 		["tests/bind/run.lua"] = true,
@@ -80,9 +79,9 @@ return {
 
 	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
 	-- Of the tests, those that say their types.
-	typed = { "lua/", "examples/", "tests/asking_test.lua", "tests/controls_test.lua", "tests/history_test.lua", "tests/late.lua", "tests/page_test.lua",
+	typed = { "lua/", "examples/", "tests/asking_test.lua", "tests/controls_test.lua", "tests/history_test.lua", "tests/page_test.lua",
 		"tests/page/arranged.lua", "tests/page/basics.lua", "tests/page/marked.lua", "tests/page/numbers.lua", "tests/page/steps.lua",
-		"tests/page/plane.lua", "tests/page/things.lua", "tests/plane_test.lua", "tests/screen_reader_test.lua", "tests/songs_test.lua", "tests/things_test.lua", "tests/ui_test.lua",
+		"tests/page/plane.lua", "tests/page/things.lua", "tests/plane_test.lua", "tests/screen_reader_test.lua", "tests/things_test.lua", "tests/ui_test.lua",
 		"tests/ui_window_test.lua", "tests/used_test.lua", "tests/web_test.lua" },
 	untyped = {
 		["examples/run.lua"] = "starts a program, with arg, io, os and dofile",
@@ -94,7 +93,6 @@ return {
 		["lua/card.lua"] = "takes the FFI and a file from LuaJIT",
 		["lua/gpu/start.lua"] = "starts a program, with the FFI, io and dofile",
 		["lua/windows.lua"] = "takes the FFI, files and the environment from LuaJIT",
-		["lua/loose/start.lua"] = "starts a program, with arg, io, os and dofile",
 		["lua/everything/start.lua"] = "starts a program, with arg, io, os and dofile",
 		["lua/sandbox.lua"] = "loads the files of the program, with load",
 		["lua/locked/start.lua"] = "starts a program, with jit and dofile",

@@ -1175,6 +1175,7 @@ function M.new(o)
 			end, as)
 		end, find = find, switch = switch, go_to_symbol = go_to_symbol,
 		pick_folder = function(from, got) open_finder(from, "folder", "", function(at) got(at) end, nil) end,
+		choose = function(from, list) open_finder(from, "all", "", function() end, list) end,
 		-- The number of windows that show folders.
 		folders = function()
 			local out = 0

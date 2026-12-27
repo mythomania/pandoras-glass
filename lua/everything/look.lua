@@ -412,8 +412,8 @@ function M.new(o)
 			return so ~= nil and tostring(so) or nil
 		elseif key == "layout" then return all.layout and all.layout[part or ""] or nil
 		elseif key == "blur" then return all.blur ~= nil and tostring(all.blur) or nil end
-		if key == "model" and part == "file_camera" then
-			local opens = all.model.file_camera
+		if key == "model" and part == "open_at_first_file_camera" then
+			local opens = all.model.open_at_first_file_camera
 			return opens and tostring(opens == 1) or nil
 		end
 		local number = nil --: is(number, Optional(Number))

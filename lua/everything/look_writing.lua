@@ -55,7 +55,7 @@ local function partial_json(one)
 	put("crop", one.crop)
 	local model = {} --: is(model, Map(String, Json))
 	for key, number in pairs(one.model) do
-		if key == "file_camera" then model[key] = number == 1 else model[key] = number end
+		if key == "open_at_first_file_camera" then model[key] = number == 1 else model[key] = number end
 	end
 	if next(model) then fields.model = object(model) end
 	for name, number in pairs(one.sizes) do fields[name] = number end

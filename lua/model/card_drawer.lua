@@ -117,8 +117,9 @@ return function(o)
 		--: is(process, Optional(writers.Writer))
 		local pictures, textures, draws, hears = {}, {}, {}, {}
 		--: is(pictures, Map(Number, on_card.Pictured)); is(textures, Map(Number, raster.Image)); is(draws, List(on_card.Draw)); is(hears, List(Function({}, {})))
+		local fold = { scale = 1, center = { 0, 0, 0 } } --: is(fold, on_card.Fold)
 		local function rewrite()
-			draws = on_card.write(scene, layout, words, has)
+			draws = on_card.write(scene, layout, words, has, fold)
 			is_sent = false
 		end
 
@@ -188,11 +189,12 @@ return function(o)
 			local constants = o.memory.UInt32s(solid.CONSTANTS)
 			local reals = constants:floats()
 			local start = #solid.constants - 1
-			for i = 1, 16 do reals:set(start + i, projection.to_screen[i] or 0) end
+			local to_screen, eye = on_card.folded(fold, projection.to_screen, projection.eye)
+			for i = 1, 16 do reals:set(start + i, to_screen[i] or 0) end
 			local light = projection.light or { LIGHT[1] or 0, LIGHT[2] or 0, LIGHT[3] or 0, LIGHT_MUCH, ABOVE, BELOW }
-			for i = 1, 3 do reals:set(start + 16 + i, projection.eye[i] or 0) end
+			for i = 1, 3 do reals:set(start + 16 + i, eye[i] or 0) end
 			for i = 1, 6 do reals:set(start + 19 + i, light[i] or 0) end
-			local walk, is_first, began = pieces.new(function(index) return draws[index] end, projection.to_screen, wide, high), true, o.now_ms()
+			local walk, is_first, began = pieces.new(function(index) return draws[index] end, to_screen, wide, high), true, o.now_ms()
 			local function cost(count, pixels) return solid.cost(own.costs, count, pixels) end
 			--: is(cost, pieces.Cost)
 			-- The draws of the next order, and how many numbers they are.
@@ -276,7 +278,7 @@ return function(o)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {}))
 			if not (w >= 1 and h >= 1 and w * h <= MOST_PIXELS) then return done(nil, "the picture is too large") end
-			local how = pieces.check(function(index) return draws[index] end, projection.to_screen)
+			local how = pieces.check(function(index) return draws[index] end, (on_card.folded(fold, projection.to_screen, projection.eye)), fold.scale)
 			if how == "large" then return done(nil, "it's too large for a graphics card to draw") end
 			if how == "small" then return done(nil, "it's too small for a graphics card to draw") end
 			if how == "far" then return done(nil, "this view is too far away to draw") end
@@ -360,8 +362,9 @@ return function(o)
 
 		local function finish()
 			if is_closed then return end
-			rewrite()
 			local least, most = on_card.bound(scene, has)
+			if least and most then fold = on_card.fold(least, most) end
+			rewrite()
 			if not least or not most or #draws == 0 then return told(nil, "it has no triangles that can be shown") end
 			ask_pictures()
 			told({ least = least, most = most, lacks = lacks, draw = draw, changed = function(hear) hears[#hears + 1] = hear end, is_whole = function() return awaited == 0 end, close = close }, nil)
