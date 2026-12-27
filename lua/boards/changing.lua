@@ -4,6 +4,7 @@
 --   changing.removed(board, ids) -> edits: also the lines that hold on to them, unless the board can have lines without. What is in a frame stays
 --   changing.with_inside(board, ids) -> ids: also what is in those that are a "group", and in the ones in these
 --   changing.copies(board, ids, new_id, dx, dy) -> edits that add copies of these, so far away, and the ids of those. Lines hold on to the copies, if what they hold on to is copied too. Not of what is "unknown", as nobody here could write it
+--   changing.frame_at(board, place, places) -> the id of the frame that the middle of this place is in, or nil. places: where some are now, by id; nil: all are where the board says
 --   changing.reshaped(item, points, from, to) -> edits: a line with these points and ends, or a stroke. points: on the board, not from its place on
 --   changing.line(id, from, to, look, text) -> an Item: a line with an arrow from one item to another
 --   changing.boxed(points) -> the Place around them, and the points from its left upper corner on. changing.points(item) -> those of a line or a stroke, on the board
@@ -246,6 +247,20 @@ function M.with_inside(board, ids)
 	return out
 end
 --: is_function(M.with_inside, { Board, List(String) }, { List(String) })
+
+function M.frame_at(board, place, places)
+	--: is(board, Board); is(place, Place); is(places, Optional(Map(String, Place)))
+	if not boards.can_have(board, "frames") then return nil end
+	local x, y, frame = place.x + place.width / 2, place.y + place.height / 2, nil --: is(frame, Optional(String))
+	for _, one in ipairs(board.items) do
+		local is_frame = one.what.is == "group"
+		if not is_frame then continue end
+		local at = places and places[one.id] or one.place
+		if x >= at.x and y >= at.y and x <= at.x + at.width and y <= at.y + at.height then frame = one.id end
+	end
+	return frame
+end
+--: is_function(M.frame_at, { Board, Place, Optional(Map(String, Place)) }, { Optional(String) })
 
 function M.copies(board, ids, new_id, dx, dy)
 	--: is(board, Board); is(ids, List(String)); is(new_id, Function({}, { String })); is(dx, Number); is(dy, Number)
