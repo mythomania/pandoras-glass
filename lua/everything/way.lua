@@ -151,6 +151,7 @@ M.STOPPED = "It was stopped."
 --   keep(): out() has changed. sized(): size() has changed
 --   follow_link(address): somebody pressed a link in the thing. A web address opens in the browser, everything else is a file, seen from the thing. nil: nothing can be opened
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
+--   against: another file, whose text is the base that this one's is compared with for as long as the view is open. follow(told) -> stop(): told(bytes) once it's read and again when it changes; told(nil, why) if it can't be read
 -- change_model(f): f(its settings for models) -> the Change of one. nil: nothing can be written here.
 -- arrange(kind, arranged): what the settings say of this list, whose kind has that id (everything.list_kinds); what is nil in it stays. arrange_all(kind, what): what they say of that ("sort", "filter" or "layout") for this list holds for all lists of its kind from now on. nil: nothing can be written here. clock(): nil: nobody knows it
 -- A file that the program itself uses, such as its settings. While a window shows it, the text in the window applies, even if it isn't saved yet.
@@ -173,7 +174,9 @@ M.STOPPED = "It was stopped."
 -- is_missing(thing): whether it's a link to something that isn't there; nil: that isn't known here
 -- empty_text: what a folder shows when nothing is in it; nil: the usual
 --: ChangeFiles = { copy = Function({ thing.Thing, String, Function({ Optional(Change), String }, {}) }, {}), remove = Function({ String, Function({ Optional(Change), String }, {}) }, {}) }
+--: Against = { name = String, follow = Function({ Function({ Optional(String), String }, {}) }, { Function({}, {}) }) }
 --: Around = {
+--:   against = Optional(Against),
 --:   knows = Optional(Function({ String }, {})),
 --:   add_to = Optional(Function({ String, Content, String, Boolean, Function({ Boolean }, {}) }, {})),
 --:   save_as = Optional(Function({ String, Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})),

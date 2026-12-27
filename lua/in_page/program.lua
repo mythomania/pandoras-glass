@@ -557,6 +557,7 @@ return function(browser, parts)
 		-- The things of a folder are all there anyway (everything.many).
 		many = nil, sample = nil,
 		-- A page's fields can't show the text of another one yet.
+		compare = nil, -- A file has one window in a page.
 		open_again = nil,
 		open_inside = nil,
 		-- What is shared can only be moved to the trash from another device.

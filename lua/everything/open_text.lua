@@ -85,13 +85,15 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	-- What the file had in the last commit, and followed_at: at which address that is followed; "": not.
 	local since, committed, commit_bytes, followed_at, unfollow, is_closed = coloring.since, nil, nil, "", nil, false
 	--: is(since, Optional(Since)); is(committed, Optional(Version)); is(commit_bytes, Optional(String)); is(unfollow, Optional(Function({}, {}))); is(is_closed, Boolean)
+	-- The text of the file that this one is compared with (Around.against), once it's read.
+	local against, other_text, stop_against = around.against, nil, nil --: is(other_text, Optional(Version)); is(stop_against, Optional(Function({}, {})))
 	-- The colors of an earlier version of the text; nil: it has none.
 	local colors_of = nil --: is(colors_of, Optional(Function({ Version }, { Optional(colorers.Colored) })))
 	local function show_difference()
 		local on = field
 		if not on then return end
 		-- Until the person has decided, theirs is what the file has.
-		local content = since_commit and committed or s.theirs or s.given
+		local content = other_text or since_commit and committed or s.theirs or s.given
 		on:compare(content, nil, colors_of and colors_of(content) or nil)
 	end
 	local function now_given(content)
@@ -382,7 +384,22 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		noted:wrote("unsaved")
 	end
 	--: is_function(compare, { Boolean, Boolean }, {})
-	if own.compares == true and is_changed() then
+	if against then
+		local is_first_time = true
+		stop_against = against.follow(function(bytes, why)
+			if is_closed then return end
+			local id = bytes and text_files.recognized(bytes, coloring.language)
+			if not bytes or not id then
+				return around.say("Can't compare with “" .. against.name .. "”: " .. (why ~= "" and why or "it isn't a text file."))
+			end
+			other_text = fields.sharing(fields.version((text_files.read((text_files.decoded(bytes, id))))), s.given)
+			is_comparing = true
+			show_difference()
+			if is_first_time then on:go_to_change() end
+			is_first_time = false
+			noted:wrote("unsaved")
+		end)
+	elseif own.compares == true and is_changed() then
 		is_comparing = true
 		show_difference()
 	end
@@ -407,7 +424,8 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		local choices = {} --: is(choices, List(String))
 		if s.theirs then
 			noted:read("unsaved")
-			choices[1], choices[2], choices[3] = "keep_mine", "take_theirs", is_comparing and "hide_changes" or "show_changes"
+			choices[1], choices[2] = "keep_mine", "take_theirs"
+			if not against then choices[#choices + 1] = is_comparing and "hide_changes" or "show_changes" end
 		end
 		if now and s.encoding.is_other() and is_changed() then choices[#choices + 1] = "save_as_utf8" end
 		if #choices > 0 then
@@ -455,6 +473,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		is_closed = true
 		s.closers[#s.closers + 1] = tell
 		on:color(nil)
+		if stop_against then stop_against() end
 		local stop, now = unfollow, since
 		unfollow = nil
 		if stop then stop() end
@@ -474,7 +493,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		out.anchor, out.caret = on:selection()
 		local top = on:top()
 		if top then out.top, out.top_over = top.at, top.over end
-		if is_comparing and not since_commit then out.compares = true end
+		if is_comparing and not since_commit and not against then out.compares = true end
 		local folding = on.folding
 		if folding and #folding.folded > 0 then
 			local folds = {} --: is(folds, List(json.Json))
@@ -519,7 +538,8 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 				around.note()
 			end)
 		end
-		if is_comparing then add("hide_changes", function() compare(false, false) end)
+		if against then -- It's what the window is for.
+		elseif is_comparing then add("hide_changes", function() compare(false, false) end)
 		else
 			if is_unsaved then add("show_changes", function() compare(true, false) end) end
 			local marks = on.marks
