@@ -31,6 +31,7 @@ local changes = require("things.changes")
 local confirms = require("everything.confirm")
 local copying = require("everything.copies")
 local shelves = require("everything.shelf")
+local starts = require("everything.asked")
 local described = require("web.described")
 local declared = require("data.declared")
 local deleting = require("everything.deleting")
@@ -198,7 +199,7 @@ local M = {}
 --: }
 --: extends(thing_windows.Own, deleting.From)
 --: Program = {
---:   act = Function({ String, String, Optional(String), Function({}, {}) }, {}),
+--:   act = Function({ String, String, Optional(String), Function({ Number, String }, {}), Function({}, {}) }, {}),
 --:   capture_screen = Function({}, {}),
 --:   dropped = Function({ selections.Given, Optional(presentations.Spot) }, {}),
 --:   stays = Function({}, { Boolean }),
@@ -935,7 +936,8 @@ function M.new(o)
 	-- The actions that the person wants a key from anywhere for, besides search (desktop.global_shortcuts).
 	local shortcuts = {} --: is(shortcuts, List(String))
 	-- Does an action that needs no window. token: lets its window come to the front. Set below, where they are.
-	local act = function(id, args, token, done) done() end --: is(act, Function({ String, String, Optional(String), Function({}, {}) }, {}))
+	-- finish(status, text): its result, as `everything do` ends with it and prints it (everything.asked's EXIT). done(): other windows may open now.
+	local act = function(id, args, token, finish, done) done() end --: is(act, Function({ String, String, Optional(String), Function({ Number, String }, {}), Function({}, {}) }, {}))
 	local FIND = { name = "find", what = "Search files and actions", preferred = { key = "space", shift = false, ctrl = false, alt = false, super = true } } --: is(FIND, global_keys.Wish)
 	local function follow_key(is_new)
 		--: is(is_new, Optional(String))
@@ -966,7 +968,7 @@ function M.new(o)
 		end, heard = function(heard)
 			local name = heard.wish.name
 			if heard.is == "pressed" then
-				if name ~= FIND.name then act(name, "", nil, nothing) elseif find_anywhere then find_anywhere() end
+				if name ~= FIND.name then act(name, "", nil, function(_, why) if why ~= "" then notice(why, nil) end end, nothing) elseif find_anywhere then find_anywhere() end
 			-- Only the key that somebody turned on just now is told.
 			elseif name ~= is_new then return
 			elseif heard.how then
@@ -1105,32 +1107,28 @@ function M.new(o)
 	--: is_function(general_actions, {}, { List(General) })
 	-- So many actions that were asked for from outside haven't told yet that windows may open.
 	local acting = 0
-	act = function(id, args, token, done)
-		local function tell(text)
-			--: is(text, String)
-			local own = all[#all]
-			if own then own.say(text) else notice(text, nil) end
-		end
-		--: is_function(tell, { String }, {})
+	act = function(id, args, token, finish, done)
 		for _, one in ipairs(general_actions()) do
 			if one.id == id then
 				if args:gsub("%s", "") ~= "" and args:gsub("%s", "") ~= "{}" then
-					tell("“" .. id .. "” takes no arguments.")
+					finish(starts.EXIT.wrong, "“" .. id .. "” takes no arguments.")
 					return done()
 				end
 				local first, by = one.first, one.by
 				if not first then
 					if by then by(token) else one.run() end
+					finish(starts.EXIT.accepted, "")
 					return done()
 				end
 				acting = acting + 1
 				return first(function()
 					acting = acting - 1
+					finish(starts.EXIT.accepted, "")
 					done()
 				end)
 			end
 		end
-		tell("There is no action “" .. id .. "” that works without a window.")
+		finish(starts.EXIT.wrong, "There is no action “" .. id .. "” that works without a window.")
 		done()
 	end
 	local function open_finder(from, wants, words, picked, list)
@@ -1760,7 +1758,7 @@ function M.new(o)
 		local words = finding
 		finding = nil
 		if words then open_finder(nil, "all", words, function() end, nil) else look_for_one() end
-	end, act = function(id, args, token, done) act(id, args, token, done) end, capture_screen = function() capture_screen(nothing) end, quit = quit, is_ending = function() return is_ending end, say = function(text)
+	end, act = function(id, args, token, finish, done) act(id, args, token, finish, done) end, capture_screen = function() capture_screen(nothing) end, quit = quit, is_ending = function() return is_ending end, say = function(text)
 		local own = all[#all]
 		if own then own.say(text) else notice(text, nil) end
 	end, asked = function(paths, token)

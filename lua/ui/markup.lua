@@ -267,7 +267,7 @@ local function plane_of(on, el, all, from, id)
 	local area = el.plane:area()
 	local is_stepped = on.options.is_stepped
 	if name and is_stepped and is_stepped(name) then inside[1] = element("picture", {}, {}) elseif name then inside[1] = picture_of(on, name, attributes(), "", nil) end
-	-- The script draws in it what lies over the picture (page/planes.js).
+	-- The script draws in it what lies over the picture (in_page.planes).
 	if el.over then inside[#inside + 1] = element("svg", { { "aria-hidden", "true" } }, {}) end
 	for _, mark in ipairs(el.marks or {}) do inside[#inside + 1] = mark_of(el, mark, id .. "/") end
 	if area then inside[#inside + 1] = element("b", attributes():add("style", place_on(el, area)).list, {}) end

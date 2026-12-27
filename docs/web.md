@@ -124,8 +124,8 @@ bin/everything change=~/Pictures           # the same, and the browser can chang
 - `lua/in_page/program.lua` is the page's program, started by `page/everything/start.js`: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
 - `lua/in_page/presentation.lua` shows the windows, with `desk.lua` (their places), `bar.lua` (the bar at the top of each) and `palette.lua`. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.
 - Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`: `everything/reach`, `everything/opening_pictures`, `everything/text_files`, `everything/handed`, `unicode/encodings`, `unicode/encoding_guess`, `ui/field`, `window/transfer`. The views themselves are the same.
-- `page/drawn.js` has the `<canvas>` of a document that the program draws itself, such as a model, and tells it what the pointer, the wheel and two fingers do.
-- `page/sheets.js` turns looks into style sheets in the page, so the settings and the size of things apply there, too.
+- `lua/in_page/drawn.lua` has the `<canvas>` of a document that the program draws itself, such as a model, and tells it what the pointer, the wheel and two fingers do.
+- `lua/in_page/sheets.lua` turns looks into style sheets in the page, so the settings and the size of things apply there, too.
 
 ### Where the two implementations meet
 
@@ -139,7 +139,7 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 
 - **`lua/window/stack.lua`** (no DOM and no drawing): which windows there are, their position and size, stacking order and which is active. It's a module of its own because a compositor needs the same logic.
 - **Layout depends on the space.** If two windows don't fit beside each other, the active one fills the page, which the browser scrolls as usual. The others are hidden but stay loaded (at most 8), so the browser's back button returns to them at once. Otherwise they overlap freely.
-- **`page/show.js` shows a page in any element.** `prefix` begins the IDs of each window, `page/port.js` says what is scrolled (the document or the window), and `styles.css(page, pictures, within)` limits a style sheet to one window with CSS nesting.
+- **`lua/in_page/showing.lua` shows a page in any element.** `prefix` begins the IDs of each window, `lua/in_page/port.lua` says what is scrolled (the document or the window), and `styles.css(page, pictures, within)` limits a style sheet to one window with CSS nesting.
   Width conditions of looks still refer to the browser's window, not to the window in the page (`@container`); no view of the app uses them yet.
   An `iframe` per window would have needed none of this, but menus would be cut off at the window's edge, and every window would load the program again.
 - **Transparency:** what is behind a window shows through it, as opaque as the settings say. Effects on it (`backdrop-filter`) only apply if `backdrop_effects` is set: without these it's up to the desktop, which a page doesn't know. A window with opacity 0 has no border and no shadow either. Clicking through the transparent parts of a picture isn't there yet.
@@ -250,7 +250,7 @@ Nothing can be shown outside the page, and files can only be dragged from it to 
 
 1. **Views:** `folder`, `picture` and `text` in the page, without window controls, one filling the page. Input types as above. Done.
 2. **`thing_window.lua`:** separate what it does from how it's drawn. The desktop looks and behaves as before. Done.
-3. **Windows in a page:** `stack.lua`, several windows in `show.js`, and the controls around a window. Done.
+3. **Windows in a page:** `stack.lua`, several windows in `showing.lua`, and the controls around a window. Done.
 4. **Sharing and reaching:** the dialog in the app, what each device gets, listening addresses, Unix sockets and prefixes. Done.
 5. **Changing:** editing, files, pasting, dragging, uploading, syntax highlighting. Done, except for what is listed at the beginning.
 

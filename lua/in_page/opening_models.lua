@@ -37,7 +37,6 @@ local AT_ONCE = 2
 local USUAL = { geometry_bytes = 64 * 1024 * 1024, texture_bytes = 64 * 1024 * 1024 } --: is(USUAL, model_views.Limits)
 -- The side of the picture that stands for a model that isn't loaded.
 local STILL = 1024
-local HEAVY = "This model is large for this device, so this is a picture of it. “Load anyway” in the menu loads it."
 -- For so long a model isn't seen when its context is given back (ms).
 local HIDDEN_MS = 5000
 -- The nearest that is drawn, as a part of the farthest.
@@ -288,7 +287,6 @@ return function(o)
 					-- Too much for this device to load by itself: a picture from the computer stands for it until the user wants it loaded.
 					local is_heavy, still = d.vertex_bytes + d.index_bytes > limits.geometry_bytes, nil
 					--: is(still, Optional(Still))
-					if is_heavy then lacks[#lacks + 1] = { text = HEAVY, is_minor = false } end
 					-- How many bytes of each run are on the card from its start, which were asked for, and which pieces came.
 					local have, asked, came = { [1] = 0, [2] = 0 }, { [1] = 0, [2] = 0 }, { [1] = {}, [2] = {} }
 					--: is(have, Map(Number, Number)); is(asked, Map(Number, Number)); is(came, Map(Number, Set(Number)))
@@ -422,7 +420,7 @@ return function(o)
 							if mine ~= round or is_closed or not now then return end
 							local buffer = there.is == "done" and o.buffers.take(there.value) or nil
 							if not buffer then
-								trouble = "Can't show this model: " .. (there.is == "done" and "its bytes didn't arrive" or results.why(there))
+								trouble = there.is == "stopped" and "it was stopped" or "its bytes didn't arrive"
 								return tell()
 							end
 							local gl = now.gl
@@ -480,7 +478,7 @@ return function(o)
 						local now, why = begin(gl, d.vertex_bytes, d.index_bytes)
 						card = now
 						if not now then
-							trouble = "Can't show this model: " .. why .. "."
+							trouble = why
 							return
 						end
 						still = nil
@@ -494,7 +492,7 @@ return function(o)
 						is_started = true
 						local gl = on.getContext("webgl2", { alpha = true, antialias = false, depth = false, premultipliedAlpha = true })
 						if not gl then
-							trouble = "Can't show this model: this browser has no WebGL 2."
+							trouble = "this browser has no WebGL 2"
 							return
 						end
 						-- A browser has few contexts for all its pages. One that isn't seen for a while is given back, and what it had is asked for again
@@ -520,7 +518,8 @@ return function(o)
 								loser.loseContext()
 							end, HIDDEN_MS)
 						end)
-						watching.observe(on)
+						local seen = browser.Element.of(on)
+						if seen then watching.observe(seen) end
 						unwatch = function()
 							browser.clearTimeout(waits)
 							watching.disconnect()
@@ -598,7 +597,7 @@ return function(o)
 						if on.width ~= w then on.width = w end
 						if on.height ~= h then on.height = h end
 						local frame = frame_of(now, w, h, projection.smooth or 2)
-						if not frame then return done(false, "Can't show this model: the browser's graphics gave nothing to draw into.") end
+						if not frame then return done(false, "the browser's graphics gave nothing to draw into") end
 						if clip then clip.clipControlEXT(clip.LOWER_LEFT_EXT, clip.ZERO_TO_ONE_EXT) end
 						gl.viewport(0, 0, w, h)
 						gl.clearColor(0, 0, 0, 0)
@@ -673,10 +672,6 @@ return function(o)
 							out.load = function()
 								if not is_heavy then return end
 								is_heavy, out.load = false, nil
-								for i = #lacks, 1, -1 do
-									local lack = lacks[i]
-									if lack and lack.text == HEAVY then table.remove(lacks, i) end
-								end
 								if card and not is_lost then
 									for _ = 1, AT_ONCE do ask_more(round) end
 								end

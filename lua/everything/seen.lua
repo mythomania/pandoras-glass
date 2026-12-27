@@ -385,7 +385,9 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 		if behind == "color" then page.fill = color("paper", paper)
 		elseif behind == "checkerboard" then page.behind = { { kind = "picture", picture = M.CHECKERS, mode = "tile", wide = SQUARE * 2 } } end
 		local outline = look.crop_tool.outline_scale.value
-		local known = pictures[behind] or looks.sheet({ page = page, plane = { when = { { active = true, ring = looks.NONE } } }, mark = { fill = color("cut", thin(colors.crop_shade.value, look.crop_tool.shade_opacity.value)) },
+		local known = pictures[behind] or looks.sheet({ page = page, trouble = { size = 0.875 }, both = { lay = { kind = "across", gap = 0.375 } },
+			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } },
+			plane = { when = { { active = true, ring = looks.NONE } } }, mark = { fill = color("cut", thin(colors.crop_shade.value, look.crop_tool.shade_opacity.value)) },
 			draft = { name = "kept", shadows = outline > 0 and { { x = 0, y = 0, blur = 0, spread = 0.125 * outline, color = color("kept-around", paper) }, { x = 0, y = 0, blur = 0, spread = 0.0625 * outline, color = color("kept-line", ink) } } or nil } })
 		pictures[behind] = known
 		return known
