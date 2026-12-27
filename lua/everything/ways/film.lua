@@ -855,6 +855,6 @@ return function(o)
 			o.small({ path = nil, bytes = content.value }, side, got)
 		end)
 	end
-	local own = { id = "film", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
+	local own = { id = "film", shows = "files.file.File", open = open, small = small, keeps_small = function(begins, name) return recognized.is(begins, "film") and kinds.of(name) ~= "audio" end } --: is(own, way.Way)
 	return own
 end

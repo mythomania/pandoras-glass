@@ -387,7 +387,7 @@ return function(browser, parts)
 
 	local ways = {} --: is(ways, List(way.Way))
 	local usage = usages.new({}, function() end)
-	local smalls = smalls_of({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = 0,
+	local smalls = smalls_of({ kept = nil, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = 0,
 		-- Where a link leads isn't known here, so it has no thumbnail of that.
 		target_of = function(at) return at end,
 		-- The computer draws a model's preview with its own settings; a change there isn't heard of here.
