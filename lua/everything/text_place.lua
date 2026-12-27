@@ -13,7 +13,7 @@ local function counted(count, one, many)
 end
 --: is_function(counted, { Number, String, String }, { String })
 
--- nil if it isn't to be shown; and whether it's to be there all the time.
+-- nil if it isn't to be shown, such as the place of a caret that nobody sees while the text is only read; and whether it's to be there all the time.
 return function(around, field)
 	--: is(around, way.Around); is(field, fields.Field)
 	local set = around.seen("text", around.thing).editor
@@ -33,6 +33,7 @@ return function(around, field)
 	--: is_function(line_of, { Number }, { Number })
 	local count = #on.selected
 	if letters == 0 then
+		if not field:can_change() then return nil, false end
 		if count > 1 then return count .. " carets", stays end
 		local line = line_of(on.caret)
 		local start = pieces.line_start(content, line)

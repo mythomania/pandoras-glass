@@ -13,6 +13,7 @@
 --     bytes(), file_bytes(): what the file would have if this were saved, and what it has. now(file, mine): these two, as bytes, are what the file has and what is here now, such as after another view changed them.
 --       Both are in UTF-8, whatever is in the file. recoded(): the encoding is another one now
 --       is_settled(): nothing is being written, and nobody else has changed the file
+--     tools: as those of a View. The text begins read-only, and the only tool lets the person change it; nil if the file can't be written
 --     out(own) -> own with what this has to have again. closing(), unsaved(), close(told), actions(), history, looked(), reload(told): as those of a View
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
@@ -43,7 +44,7 @@ local M = {}
 --: Since = { of = Function({ String, earlier.Told }, { Optional(Function({}, {})) }), later = Function({ Function({}, {}) }, {}) }
 --: Coloring = { since = Optional(Since), outliner = Optional(colorers.Colorer), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
 -- is_shared: other windows of the file show the same text, with the same changes.
---: Text = { is_shared = Boolean, field = fields.Field, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
+--: Text = { is_shared = Boolean, tools = Optional(List(way.Tool)), field = fields.Field, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
 -- show: what differs from the file is another now. mark: the text of the last commit reads otherwise. closed: nothing is written any more.
 --: View_ = { around = way.Around, field = fields.Field, show = Function({}, {}), mark = Function({}, {}), is_changed = Function({}, { Boolean }), recoded = Function({}, {}), look_again = Function({ Optional(String), Boolean, Optional(Boolean) }, {}) }
@@ -298,7 +299,8 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		end)
 	end
 	--: is_function(look_again, { Optional(String), Boolean, Optional(Boolean) }, {})
-	local on = kept:field("text", { content = s.given, multiline = true, can_change = around.part.can.replace == true, now_ms = around.now_ms, changed = function()
+	local can_write = around.part.can.replace == true
+	local on = kept:field("text", { content = s.given, multiline = true, can_change = can_write, now_ms = around.now_ms, changed = function()
 		noted:wrote("unsaved")
 		local applying, first = s.applying, file.views[1]
 		if applying and first and first.field == field then applying.changed() end
@@ -309,6 +311,13 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		end
 	end }, not is_first and file.views[1] and file.views[1].field or nil)
 	field = on
+	on:let_change(false)
+	local tool = { id = "text", says = "", stays = true, yields_escape = true, begin = function()
+		on:let_change(true)
+		on:ask()
+	end, finish = function() on:let_change(false) end, give_up = function() return false end } --: is(tool, way.Tool)
+	local press = around.press
+	if can_write and press then on.opens = function() return press("text:double") end end
 	on.on.stuck = function(is_forth) around.say((is_forth and "Can't redo typing: the stored text" or "Can't undo typing: the stored removed text") .. " can't be read.") end
 	-- What was read from the journal is another string.
 	if is_first then on:share(s.given) end
@@ -406,7 +415,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		return out
 	end
 	--: is_function(top, { looks.Sheet }, { List(things.Thing) })
-	told({ is_shared = file.at ~= "", field = on, saved = own, top = top, page = function(sheet, more)
+	told({ tools = can_write and { tool } or nil, is_shared = file.at ~= "", field = on, saved = own, top = top, page = function(sheet, more)
 		--: is(sheet, looks.Sheet); is(more, List(things.Thing))
 		local above, set = top(sheet), around.seen("text", around.thing).editor
 		for _, one in ipairs(more) do above[#above + 1] = one end

@@ -74,6 +74,8 @@ export class Field {
 		this.code = undefined;
 		/** What says what is wrong in the text and how it goes on. @type {import("../helped.js").Helping | undefined} */
 		this.helping = undefined;
+		/** Begins editing where it can't be changed, and returns whether it has: for a double click. @type {(() => boolean) | undefined} */
+		this.opens = undefined;
 		/** It wants the focus; until it has it. */
 		this.asks = false;
 		this.on = {

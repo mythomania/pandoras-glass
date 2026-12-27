@@ -655,7 +655,7 @@ local function open_window(o, options)
 			if not typed_in and given.input:uses(key) then return false end
 			-- Typing hides the controls, so that they don't cover the text.
 			if key.text and not key.ctrl and not bar_now() then shown_now:rest() end
-			local is_in_text = given.input:field() ~= nil
+			local is_in_text = given.input:types(key)
 			for _, press in ipairs(bindings.presses(key)) do if options.press(press, is_in_text, event) then return true end end
 			return false
 		end
@@ -682,7 +682,7 @@ local function open_window(o, options)
 			local event = { x = x, y = y, is_held = false, on = on } --: is(event, bindings.Event)
 			while math.abs(turned) >= 1 do
 				turned = turned - (turned < 0 and -1 or 1)
-				is_taken_here = options.press(name, given.input:field() ~= nil, event)
+				is_taken_here = options.press(name, given.input:types(nil), event)
 			end
 			return is_taken_here or ctrl or alt or super
 		end
@@ -712,7 +712,7 @@ local function open_window(o, options)
 			elseif e.type == "modifier" then
 				-- Only a held binding can have it, and only where a key would get to the bindings.
 				if marks:is_open() or panel or shown_now:near("typed") then return true end
-				options.press(e.key, given.input:field() ~= nil, { x = nil, y = nil, is_held = false, on = nil, holding = holding, key = e.key, again = false })
+				options.press(e.key, given.input:types(nil), { x = nil, y = nil, is_held = false, on = nil, holding = holding, key = e.key, again = false })
 				return true
 			elseif e.type == "scroll" and not e.popup and not marks:is_open() then return wheel_event(e, nil)
 			elseif e.type == "focus" then
@@ -774,7 +774,7 @@ local function open_window(o, options)
 			if e.type ~= "key" then return end
 			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time } --: is(key, controls.Key)
 			for _, press in ipairs(bindings.presses(key)) do
-				if options.press(press, given.input:field() ~= nil, { x = nil, y = nil, is_held = false, on = nil, text = e.text, is_unused = true }) then return end
+				if options.press(press, given.input:types(key), { x = nil, y = nil, is_held = false, on = nil, text = e.text, is_unused = true }) then return end
 			end
 		end, show = function()
 			local ends = offer_ends

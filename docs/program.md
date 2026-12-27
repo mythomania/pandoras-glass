@@ -19,9 +19,19 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 
 **A Way** (`everything/way.lua`) shows one kind of thing. `start.lua` has the list, and the first one that supports a thing is used. A Way provides its own actions (`actions`), editing tools (`tools`) and the things it contains (`things`). It doesn't define shortcuts, gestures, menus or anything around the thing. Things without a Way are shown by name.
 
+**One thing, several ways to see it:** a tree, a table, a board, an image or a formatted document that is also text. Every way offers all others in the same window, by the actions `as_…`, whose labels name what comes: "Show as text", "Show as tree", "Show as table", "Show formatted". They share Ctrl+T, and `slot_group = "view"` in `everything/shipped.lua`, so they take turns in one slot of the marking menu; the button beside the window has the same place in each way. `ways/also_text.lua` adds the text to any Way. The window stays, and what isn't saved too, except where only one way can have changes (images, boards).
+
+**Everything opens for reading,** and editing is begun: with "Edit" (Ctrl+E), or a double click in a text (the pointer input `text:double`). "Done editing" (Ctrl+E, Escape) ends it and discards nothing. Editing is a tool of the View (`tools`), for a text as for a table or an image.
+
+- **A text that is read** (`ui.field`'s `can_change` is false) has no caret and no marked brackets. Selecting, copying, searching, folding and explanations work; arrows and Page Up and Down scroll, Home and End go to the ends. Letters are free for key bindings. A letter, Enter, Backspace or Delete that nothing is bound to says how to edit; Delete never deletes the file from there.
+- **Opens in edit mode,** as it exists to be typed into: a new text file, a draft, and what another app asks to have written.
+- **Escape** closes a search bar or the completion list first (`yields_escape`).
+- **It's kept with the window** (`editing`), so after "Quit" and a new start it's as it was. `edit_on_open = true` in the appearance settings, for everything or by type, opens files ready to edit.
+- **In the web page,** the text field of the browser is `readonly` until then.
+
 **Documents open formatted** (`everything/ways/document.lua`): Markdown, HTML, Org, EPUB, Word (docx) and OpenDocument (odt), by their names (`everything/formatted.lua`) and read by `lua/documents`. In a window, `lua/pages` draws it (`everything/drawn_document.lua`); in a web page the computer sends HTML made from the same tree (`everything/rendering_texts.lua`) and the browser lays it out (`page/everything/drawing_documents.js`).
 
-- **"Edit"** (Ctrl+E) shows the text at the place that was read, "Show formatted" goes back. Both show the same open text, so undo, saving and what isn't saved are those of the text. `markdown` under `default_view` in the settings is `formatted` (default) or `text`, and what was chosen for a file stays with its window. Files over 1 MB open as text and offer to format them.
+- **"Edit"** (Ctrl+E) shows the text at the place that was read, ready to type, and "Done editing" goes back to the formatted document. "Show as text" and "Show formatted" (Ctrl+T) only switch. Both show the same open text, so undo, saving and what isn't saved are those of the text. `markdown` under `default_view` in the settings is `formatted` (default) or `text`, and what was chosen for a file stays with its window. Files over 1 MB open as text and offer to format them.
 - **Only what is text has "Edit"**, so EPUB, Word and OpenDocument files don't. HTML looks like the other documents and not as its own style sheets have it; forms and what scripts add aren't there. Org hides what isn't text: TODO, priorities, tags, dates and drawers, which "Edit" shows. A document in another format of `lua/documents` (such as rtf) needs an installed program, and opens as before.
 - **OpenDocument** (`documents/odt.lua`): text with its looks, headings, lists, tables, notes, comments, tracked changes, links to headings and bookmarks, formulas and pictures. Text in frames comes after the paragraph that has the frame. Headers, footers and drawings aren't shown, and files with a password say so.
 - **EPUB:** all chapters are one page. Links to another chapter, or a place in it, go there. In a web page the computer reads the file, and only what is shown is sent.
@@ -82,11 +92,11 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Action | Shortcut | |
 |---|---|---|
 | Search files and actions… | Ctrl+K, Ctrl+Space | searches all folders that were opened by name, and indexed folders also by content. For the others, "Search file contents for …" at the end of the list reads all files |
-| Edit, Done editing | Ctrl+E | |
+| Edit, Done editing | Ctrl+E; Escape ends it | a double click in a text begins it there |
 | Save, Save a copy | Ctrl+S, Ctrl+Shift+S | |
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |
 | Show changes since last commit | | the same for the last commit of the Git repository. Lines that differ are also marked beside the text (documents.md) |
-| Show as text, tree, table or graph | Ctrl+T | for structured data and tables; the graph for ComfyUI workflows. For SVG: Show as text, Show as image |
+| Show as text, tree, table, graph, board or image, Show formatted | Ctrl+T | for data files, CSV, boards, SVG and documents; the graph for ComfyUI workflows |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Next picture mode, or a mode by name | S | how a picture fills its window, see below |
 | Rename, Move to trash | F2, Delete | |

@@ -27,6 +27,7 @@
 --     field:know(version): this one is in memory anyway, so what undoing brings back shares it
 --   field.begins: a Top as from field:top(), of which line is to be the first visible one when it's shown for the first time. field:top() -> that of now, or nil if it isn't known
 --   field:show_place(place): selects it and requests the focus. If the text there is another one by now, the nearest place with it, or else only the caret goes there
+--   field.opens: set by what shows it, if editing can be begun where it can't be changed: begins it, and returns whether it has. A double click calls it, and the caret is where that was then
 --   field.finds: set by what shows it, if it can be searched there: called with "find", "replace" or "line" to open the search bar for it
 --   field:outlines_by(read): sets how what its text defines is found (Outline). field.outline: that, or nil
 --   field:spots(marks, most) -> for each mark, its line (from 1) and its Place, without whitespace at the end and with at most this many bytes
@@ -95,6 +96,7 @@ function M.new(o, saved, beside)
 	local marks, stop_marking = nil, nil --: is(marks, Optional(comparisons.Comparison)); is(stop_marking, Optional(Function({}, {})))
 	local folding = nil
 	--: is(folding, Optional(foldings.Folding))
+	local opens = nil --: is(opens, Optional(Function({}, { Boolean })))
 	local worn, finds, begins = nil, nil, nil --: is(begins, Optional(long.Top)); is(worn, Optional(Worn)); is(finds, Optional(Function({ String }, {})))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
@@ -103,7 +105,7 @@ function M.new(o, saved, beside)
 	local outline = nil
 	--: is(outline, Optional(Outline))
 	local new = setmetatable({ on = on, together = together, outline = outline, help = help, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
-		asks = false, sought = false, worn = worn, finds = finds, begins = begins }, Field)
+		asks = false, sought = false, worn = worn, finds = finds, opens = opens, begins = begins }, Field)
 	if other and #together == 0 then together[1] = other end
 	if other then together[#together + 1] = new end
 	return new
@@ -242,9 +244,21 @@ end
 
 function Field:let_change(so)
 	--: is(so, Boolean)
-	if self.on.can_change == so then return end
-	self.on:let_change(so)
-	self:touched()
+	local on, help, worn = self.on, self.help, self.worn
+	if on.can_change == so then return end
+	if not so then
+		if help then help:close_popup() end
+		if worn then worn.editor:drop_preedit() end
+	end
+	on:let_change(so)
+	-- While it was read, no caret was seen, and scrolling didn't move it.
+	local parts = worn and worn.editor.parts
+	if so and parts and #parts.seen.pars > 0 then
+		local at = parts:top().at
+		if on.caret < at or not parts:is_seen(on.caret) then on:select(at, at) end
+	end
+	-- Not `touched`, which would scroll to the caret.
+	self:recolored()
 end
 
 function Field:compare(base, how, colored)

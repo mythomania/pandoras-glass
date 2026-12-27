@@ -86,7 +86,7 @@ local M = {}
 -- text(), is_unsaved(), save(): as everything.texts_at has them for what is open
 -- reshape(within, cannot), size(): as of ui.window's Opened. is_over(): it had to be placed over another window of ours.
 -- through: the path of the link that it was opened by, if this isn't the thing's own path.
--- begin_typing(): turns on Edit, if the view isn't typed or drawn into as it is, as a formatted text
+-- begin_typing(): turns on Edit, if there is something to edit
 -- write_out(told): writes what isn't saved into the thing itself, without asking where. told(why) if it can't; told(nil, true) once it's all there;
 --   told(nil, false) if the view saves by itself now, and is_unsaved() says when it has
 -- ask_changed(): what Program.asking says of its thing is different
@@ -913,10 +913,13 @@ function M.open(program, first, saved, told, as, spot, inside)
 		if before then before.finish() end
 		local first_tool = is_begun and (which or tools and tools[1]) or nil
 		if first_tool then
+			-- Such as how to begin that.
+			if not before then say("") end
 			editing = first_tool
 			first_tool.begin()
 		end
 		noted:wrote("editing")
+		program.save()
 	end
 	local function own_actions(what)
 		--: is(what, List(Thing))
@@ -1401,7 +1404,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			noted:wrote("typed")
 			return true
 		end }
-		out.cancel = { run = function()
+		out.cancel = { run = function(event)
 			if work.cancel() then return true end
 			if preparing then
 				preparing()
@@ -1417,6 +1420,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local mine_now = own
 			if mine_now and program.stop_copying(mine_now) then return true end
 			if editing then
+				if editing.yields_escape and not event.is_unused then return false end
 				if not editing.give_up() then edit(false, nil) end
 				return true
 			end
@@ -1451,6 +1455,14 @@ function M.open(program, first, saved, told, as, spot, inside)
 			program.take(given, nil, to, nil)
 			return true
 		end }
+		out["say how to edit"] = { run = function()
+			local tools, get = view and view.tools, view and view.text
+			local field = get and get()
+			if not field or field:can_change() then return false end
+			local key = key_of("edit")
+			say(not tools and "This file is read-only" or key and "View only. Press " .. key .. " to edit." or "View only. Choose “" .. label_of("edit") .. "” to edit.")
+			return true
+		end }
 		out.apply = { run = function()
 			if not editing then return false end
 			edit(false, nil)
@@ -1472,7 +1484,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 	local function says_now()
 		noted:read("editing")
 		noted:read("refused")
-		if editing then return editing.says end
+		if editing and editing.says ~= "" then return editing.says end
 		noted:read("saving")
 		local now = view
 		if not now then return refused end
@@ -1611,7 +1623,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			if says_place then lines[#lines + 1] = says_place end
 			if program.cut.has(mine.at) then lines[#lines + 1] = "Cut" end
 			if says then lines[#lines + 1] = says end
-			local is_kept, tells = #lines > 0, view and not editing and view.notes
+			local is_kept, tells = #lines > 0, view and (not editing or editing.says == "") and view.notes
 			if tells then
 				local notes, stays = tells()
 				if notes then lines[#lines + 1], is_kept = notes, is_kept or stays end
@@ -1778,6 +1790,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local fields_out = { at = mine.at, kept = kept_json.write(spots) } --: is(fields_out, Map(String, Json))
 			if out ~= nil then fields_out.view = out end
 			if as then fields_out.as = as end
+			if editing then fields_out.editing = editing.id end
 			if own and own.through then fields_out.through = own.through end
 			fields_out.done, fields_out.undone = told_of(done), told_of(undone)
 			for name, one in pairs(remembered) do fields_out[name] = one end
@@ -1939,7 +1952,9 @@ function M.open(program, first, saved, told, as, spot, inside)
 		opened = window
 		if not as then kept:hear(function(name, how, edit, field) program.edited(now_own, name, how, edit, field) end) end
 		follow()
-		if new.begins_editing and saved == nil then edit(true, nil) end
+		local tools = new.tools or {}
+		if saved ~= nil then for _, tool in ipairs(tools) do if tool.id == own_fields.editing then edit(true, tool) end end
+		elseif new.begins_editing or tools[1] and seen_now().edit_on_open then edit(true, nil) end
 		told(now_own, "")
 	end
 	--: is_function(show, { way.View, way.Way }, {})
@@ -2144,7 +2159,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end
 		--: is_function(click, { pressing.Press }, {})
 		local follow_link = program.follow_link
-		by.open({ is_draft = program.is_draft(mine.at), follow_link = follow_link and function(address) follow_link(mine.at, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, refuse = function(why)
+		by.open({ is_draft = program.is_draft(mine.at), follow_link = follow_link and function(address) follow_link(mine.at, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, press = function(input) return press(input, false, { x = nil, y = nil, is_held = false, on = nil }) end, refuse = function(why)
 			refused = why
 			noted:wrote("refused")
 		end, drag_of = function(input, among)

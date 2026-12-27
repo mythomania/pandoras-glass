@@ -5,6 +5,7 @@
 --   "about" wide, high, is_small -> size, 0, 0, size of what it wants, the finest step. Written: what is in it, as picture.work writes it, and what it wants. The finest step: 0 is the size that the
 --     file names, and each one below is twice as large
 --   "piece" number, x, y, w, h, to_w, to_h, how: as picture.work has it
+--   "enlarge" wide, high: from now on x, y, w and h of a piece count pixels of the whole at this size, not at the one that "about" said
 --   "rows" from, count -> bytes. Written: blue, green, red, alpha
 local child = require("locked.child")
 local markup = require("svg.markup")
@@ -43,6 +44,8 @@ return function(sys)
 
 	return function()
 		local scene, painter, piece, is_incomplete = nil, nil, nil, false --: is(scene, Optional(scenes.Scene)); is(painter, Optional(painting.Painter)); is(piece, Optional(List(Number)))
+		-- How large a pixel that a piece counts is, in the units of the scene.
+		local unit_x, unit_y = 1, 1
 		local function open()
 			local all = read_all()
 			local svg, shaped, pictures = prepared.read(all)
@@ -86,6 +89,11 @@ return function(sys)
 				room:put(0, said .. wants)
 				if not place.write(0, room) then error("there isn't enough room", 0) end
 				return { #said, 0, 0, #wants, FINEST }, ""
+			elseif question == "enlarge" then
+				local wide, high, now = numbers[1] or 0, numbers[2] or 0, scene
+				if not now or not (wide >= 1 and high >= 1) then error("it can't have this size", 0) end
+				unit_x, unit_y = now.width / wide, now.height / high
+				return {}, ""
 			elseif question == "piece" then
 				local list = {} --: is(list, List(Number))
 				for i, one in ipairs(numbers) do list[i] = one end
@@ -96,6 +104,7 @@ return function(sys)
 			if not now or not own then error("nothing was asked for", 0) end
 			local x, y, w, h, to_w, to_h, how = own[2] or 0, own[3] or 0, own[4] or 0, own[5] or 0, own[6] or 0, own[7] or 0, own[8] or 0
 			if not (w >= 1 and h >= 1 and to_w >= 1 and to_h >= 1 and count >= 1 and from >= 0 and from + count <= to_h) then error("there are no such rows", 0) end
+			x, y, w, h = x * unit_x, y * unit_y, w * unit_x, h * unit_y
 			local is_deep = how >= 4
 			local size = is_deep and 8 or 4
 			local band = max(1, floor(PIXELS / to_w))

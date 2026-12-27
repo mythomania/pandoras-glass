@@ -18,6 +18,7 @@ const bridge = {
 	difference: (/** @type {import("../ui/field.js").Field} */ field) => field.difference(),
 	read_only: (/** @type {any} */ { key, look, letters, field }) => ({ kind: "text", key, look, letters, text: field.text(), coloring: field.coloring }),
 	is_text: (/** @type {EventTarget | undefined} */ node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement,
+	is_read_only: (/** @type {EventTarget | undefined} */ node) => (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) && node.readOnly,
 	show_line(/** @type {HTMLTextAreaElement} */ node, /** @type {number} */ line) {
 		const lines = node.value.split("\n"), from = lines.slice(0, line - 1).reduce((sum, one) => sum + one.length + 1, 0);
 		node.focus();

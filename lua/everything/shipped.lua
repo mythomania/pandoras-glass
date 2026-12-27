@@ -11,11 +11,12 @@ local M = {}
 -- The actions a person runs by hand, by the action's id: for a function of an interface that is its name; the others belong to the app and the Ways. An action that isn't here is only for code, and nobody sees it.
 --   label: the action's label. begins_with: the field of the thing that the typed text starts as. asks: the prompt for the text to type. only_chosen: by a key it applies only to what is
 --   selected in something, never to all of it. is_here: by a key or the wheel it applies to the window, whatever is selected in it. of_interface: it's a function of the interfaces, as they have it
+--   slot_group: only one of those with the same word is there most of the time, such as the ways to show a thing: they take turns in one slot of the marking menu
 --   is_apart: it never gets a slot in the marking menu or a button of its own, and comes after everything else in the search
 --   about: what it does, for a label that doesn't tell it from another one: shown while the pointer is over its button, and beside it in the search
 --   words: more search words that find it in the search window, such as earlier labels. They aren't shown
 --   is_destructive: what it takes away can't be had back afterwards, by undoing or from the trash, or is work that isn't saved. It's shown in the color `danger` wherever it's offered
---: Person = { about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), words = Optional(String) }
+--: Person = { about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
@@ -140,18 +141,18 @@ M.people = {
 	convert = { label = "Convert…", about = "New file in another format or size. This window keeps the original.", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”", is_here = true },
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
-	as_text = { label = "Show as text", is_here = true },
+	as_text = { label = "Show as text", slot_group = "view", is_here = true },
 	select_all_items = { label = "Select all", words = "everything items", is_here = true },
 	duplicate_items = { label = "Duplicate", words = "copy clone items", is_here = true },
 	delete_items = { label = "Delete", words = "remove erase items", is_here = true },
 	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
-	as_board = { label = "Show as board", words = "canvas excalidraw drawing", is_here = true },
-	as_picture = { label = "Show as image", words = "picture drawing", is_here = true },
-	as_formatted = { label = "Show formatted", is_here = true },
+	as_board = { label = "Show as board", slot_group = "view", words = "canvas excalidraw drawing", is_here = true },
+	as_picture = { label = "Show as image", slot_group = "view", words = "picture drawing", is_here = true },
+	as_formatted = { label = "Show formatted", slot_group = "view", is_here = true },
 	web_ask_again = { label = "Stop loading images from the web", words = "permission forget block remote images pictures", is_here = true },
-	as_structure = { label = "Show as tree", is_here = true },
-	as_table = { label = "Show as table", is_here = true },
-	as_graph = { label = "Show as graph", is_here = true },
+	as_structure = { label = "Show as tree", slot_group = "view", is_here = true },
+	as_table = { label = "Show as table", slot_group = "view", is_here = true },
+	as_graph = { label = "Show as graph", slot_group = "view", is_here = true },
 	-- One list in a file that is seen as a tree, where Ctrl+T is for the text.
 	list_as_table = { label = "Show as table", is_here = true },
 	change_value = { label = "Edit value", is_here = true },
@@ -399,15 +400,19 @@ M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the m
 --: is(M.hands, Map(String, String))
 
 -- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name": those controls beside a thing, with ":click"
--- or ":drag"; "thing:drag": what is under the pointer is pulled away. "mouse", "pen", "touch", "reader": with that, on something in the thing, with ":click" or ":double". A Way's page and its lists have the keys of their own kind (ARIA) besides.
+-- or ":drag"; "thing:drag": what is under the pointer is pulled away. "text:double": a double click in a text that is only read. "mouse", "pen", "touch", "reader": with that, on something in the thing, with ":click" or ":double". A Way's page and its lists have the keys of their own kind (ARIA) besides.
 M.bindings = {
 	{ id = "quit", scope = "thing", keys = { "ctrl+q" }, in_text = true },
 	{ id = "quit", scope = "palette", keys = { "ctrl+q" }, in_text = true },
 	{ id = "cancel", scope = "thing", keys = { "escape" }, in_text = true },
+	{ id = "cancel", scope = "thing", keys = { "escape" }, in_text = true, if_unused = true },
 	-- The key that begins it is the first, as it also ends it where Enter has a use of its own.
-	{ id = "apply", scope = "thing", keys = { "ctrl+e", "enter" } },
-	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, in_text = true },
-	{ id = "as_formatted", scope = "thing", keys = { "ctrl+e", "ctrl+t" }, in_text = true },
+	{ id = "apply", scope = "thing", keys = { "ctrl+e" }, in_text = true },
+	{ id = "apply", scope = "thing", keys = { "enter" } },
+	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, pointer = { "text:double" }, in_text = true },
+	-- In a text that is only read, where nothing else is bound to the key.
+	{ id = "say how to edit", scope = "thing", keys = { "character", "backspace", "delete", "enter" }, in_text = true, if_unused = true },
+	{ id = "as_formatted", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	-- Before as_text: in a tree with a graph, it's the next view.
 	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
@@ -573,8 +578,9 @@ M.slots = {
 	[""] = { "copy_path", "rename", "redo", "close", "put", "remove", "undo", "find" },
 	thing = { "copy_path", "rename", "close", "open", "show_metadata", "remove", "undo", "find" },
 	folder = { "copy_path", "rename", "add_folder", "close", "put", "remove", "undo", "find" },
+	text = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 	document = { "copy_path", "rename", "as_formatted", "close", "edit", "remove", "undo", "find" },
-	board = { "copy_path", "rename", "as_board", "close", "as_text", "remove", "undo", "find" },
+	board = { "copy_path", "rename", "as_text", "close", "edit", "remove", "undo", "find" },
 	card = { "copy_path", "rename", "as_formatted", "close", "as_text", "remove", "undo", "find" },
 	link = { "copy_link", "rename", "download_link", "close", "open_link", "remove", "undo", "find" },
 	run = { "copy_path", "rename", "run_again", "close", "stop_program", "remove", "undo", "find" },
@@ -600,8 +606,9 @@ M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_ri
 M.most_buttons = 5
 M.changes = { "save", "save_copy", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
--- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely.
-M.offers = { "restart", "download_original" }
+-- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
+-- so what goes back is where the one was that led there.
+M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_text", "as_graph" }
 --: is(M.offers, List(String))
 -- What is shown instead of the label on the button of a tool, as in ui.buttons.
 M.signs = {
