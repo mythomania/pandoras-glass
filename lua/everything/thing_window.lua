@@ -1402,7 +1402,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		if about then out[1] = about end
 		for _, part in ipairs(arranging.parts) do
 			-- The size is that of the file, not of what is to be saved.
-			local text = part.id == "size" and not (now and now.unsaved and now.unsaved()) and arranging.text(part, listed.of({ mine }), 1, program.written, nil) or ""
+			local text = part.id == "size" and not (now and now.unsaved and now.unsaved()) and arranging.text(part, arranging.supply(listed.of({ mine })), mine.name, program.written, nil) or ""
 			if text ~= "" then out[#out + 1] = text end
 		end
 		return out[1] and table.concat(out, " · ") or nil
