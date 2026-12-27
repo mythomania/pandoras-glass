@@ -518,7 +518,6 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		bindings = keys,
 		drops = shipped.drops,
 		slots = shipped.slots,
-		signs = shipped.signs,
 		most_buttons = shipped.most_buttons,
 		changes = shipped.changes,
 		offers = shipped.offers,

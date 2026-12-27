@@ -444,3 +444,13 @@ From public sources, nothing run against a real client. The official client's pa
 - **The official Discord client** records a shared stream's audio with one recording stream for each thing that plays through the PulseAudio protocol (`application.name` "discord_capture", `media.name` "game capture"), only while a share with audio runs; its voice input is "WEBRTC VoiceEngine" / "recStream". So it already takes every PulseAudio-protocol program, and misses programs that talk to PipeWire directly. Taken: the two names belong to one program by its process, the captures show as one inlet, and a game dragged onto it is connected to one of them. Not known: whether Discord would make its captures anew and drop the connection, and whether its noise suppression touches the stream.
 - **Vesktop (venmic)** makes two devices after sources were picked in its own dialog, "vencord-sink" and a made-up microphone "vencord-screen-share", and records from the latter; it never removes connections that it didn't make. Taken: these show as devices, and a game dragged onto "vencord-screen-share" should be in the stream; "vencord-sink" is muted until Vesktop unmutes it.
 - **A remembered connection into such an inlet** is made again when the inlet appears, to one capture per process.
+
+## Signs on controls (December 27, 2026)
+Taken without asking; each is one line to change.
+- **Which actions have a sign** is in program.md ("Signs"). Edit, New tab, Maximize, Reset zoom, Side preview and Delete permanently stay words, as their signs would read as something else beside the others.
+- **Close is an X in the row beside a window,** next to the trash of "Move to trash". Both are what everybody knows, but side by side the X could be read as "delete". Taken: both signs; the name is under the pointer.
+- **"Squares"** has a sign (one large and two small rectangles) so that the three layouts are one control; alone it could be read as a side panel. Taken: the sign, with its name under the pointer.
+- **Copy and "Copy path"** look alike: the control below a window that copies its path draws two sheets, as the sign of Copy does.
+- **The setting is `button_content`** (`icon`, `label`, `icon_and_label`) in `appearance`. The player's bar always shows signs, as its labels change with what plays.
+- **The search window (Ctrl+K) shows no signs yet:** its first cell takes pictures, not drawn shapes. The marking menu has them.
+- **In the page** the signs are pictures made from the same shapes in the colors of the settings, as its other signs already were, not shapes in the text's own color.
