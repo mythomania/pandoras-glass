@@ -473,6 +473,10 @@ The user went through docs/questions.md. Their words, by entry:
 - "when will it be not?" (software), meant as "what will it be when it's no longer software". Offered "a medium", the user's
   own word, with its question mark: "atmosphere?"
 
+- On the strain that nobody makes or changes an atmosphere, while anyone should make and change what's in it: "what's in it is
+  not *it*". Whether "it" is then the groundwork and everything built on top is contents: "possibly yeah. but there's still a
+  criterion (arguably many, but one i'm thinking of) for 'good enough'": "it doesn't look like there's anything missing?"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
