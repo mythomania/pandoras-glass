@@ -3,6 +3,7 @@
 --
 --   SoundOutput:
 --     play(sound, options) -> Playing: begins at once. options, optional: volume, from 0 to 1. from: the sample where it begins
+--     set_master(volume): from 0 to 1, which multiplies everything that it plays, also what plays already
 --     keep_ready(is_wanted): whether what it takes to play is there all the time, so that a sound doesn't have to wait for it. A device that only one program can have is then this program's all the time
 --     find_wait_ms(): how long a sound of up to a second that began now would take until it's heard, by what the server or the device said the last time. nil if nobody knows, as while nothing is
 --       open, or if something adds to it and nobody says how much. A sound that answers a key or a click needs at most AT_ONCE_MS; what does with less is up to whoever chooses
@@ -20,7 +21,7 @@ local memories = require("bind.memory")
 --: Sound = { rate = Number, channels = Number, count = Optional(Number), read = Function({ Number, Number }, { Optional(memories.Floats) }) }
 --: Wanted = { volume = Optional(Number), from = Optional(Number) }
 --: Playing = { heard = Method({}, { Number }), set_volume = Method({ Number }, {}), stop = Method({}, {}), is_over = Boolean, problem = Optional(String) }
---: SoundOutput = { problem = Optional(String), play = Method({ Sound, Optional(Wanted) }, { Playing }), keep_ready = Method({ Boolean }, {}), find_wait_ms = Method({}, { Optional(Number) }), close = Method({}, {}) }
+--: SoundOutput = { problem = Optional(String), play = Method({ Sound, Optional(Wanted) }, { Playing }), set_master = Method({ Number }, {}), keep_ready = Method({ Boolean }, {}), find_wait_ms = Method({}, { Optional(Number) }), close = Method({}, {}) }
 
 
 local M = {}

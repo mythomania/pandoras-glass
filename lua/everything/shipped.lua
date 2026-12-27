@@ -79,12 +79,20 @@ M.people = {
 	show_size = { label = "Show or hide size", words = "column file size bytes", is_here = true },
 	show_date = { label = "Show or hide date modified", words = "column time changed", is_here = true },
 	show_type = { label = "Show or hide type", words = "column kind", is_here = true },
+	show_length = { label = "Show or hide length", words = "column duration time video audio", is_here = true },
+	show_dimensions = { label = "Show or hide dimensions", words = "column width height resolution pixels image video", is_here = true },
+	show_frame_rate = { label = "Show or hide frame rate", words = "column fps video", is_here = true },
 	filter = { label = "Filter", words = "show only search in folder hide type", is_here = true },
 	filter_rows = { label = "Filter", words = "show only rows hide where", is_here = true },
 	sort_by_name = { label = "Sort by name", words = "alphabetical order", is_here = true },
 	sort_by_date = { label = "Sort by date modified", words = "newest oldest recent time order", is_here = true },
 	sort_by_size = { label = "Sort by size", words = "largest smallest order", is_here = true },
 	sort_by_type = { label = "Sort by type", words = "kind extension order", is_here = true },
+	sort_by_length = { label = "Sort by length", words = "duration longest shortest order", is_here = true },
+	sort_by_dimensions = { label = "Sort by dimensions", words = "resolution pixels largest smallest order", is_here = true },
+	sort_by_frame_rate = { label = "Sort by frame rate", words = "fps order", is_here = true },
+	read_all = { label = "Read all", words = "sort length dimensions files inside whole folder", is_here = true },
+	stop_reading = { label = "Stop reading", words = "sort length dimensions files cancel", is_here = true },
 	sort_ascending = { label = "Ascending order", words = "sort reverse", is_here = true },
 	sort_descending = { label = "Descending order", words = "sort reverse", is_here = true },
 	names_natural = { label = "Sort names naturally (2, 10)", words = "sort natural numbers by value", is_here = true },
@@ -160,6 +168,7 @@ M.people = {
 	copy_value = { label = "Copy value", is_here = true },
 	save_without_metadata = { label = "Save a copy without metadata", is_here = true },
 	show_metadata = { label = "Show metadata" },
+	show_as_card = { label = "Show as card" },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -259,13 +268,23 @@ M.people = {
 	mute = { label = "Mute", words = "sound volume silent unmute", is_here = true },
 	louder = { label = "Increase volume", words = "sound louder up", is_here = true },
 	quieter = { label = "Decrease volume", words = "sound quieter down", is_here = true },
+	master_louder = { label = "Increase master volume", words = "sound louder everything app", is_here = true },
+	master_quieter = { label = "Decrease master volume", words = "sound quieter everything app", is_here = true },
+	use_as_default_volume = { label = "Use as default volume", words = "sound start new videos", is_here = true },
 	speed = { label = "Speed", words = "playback rate faster slower", is_here = true },
 	faster = { label = "Increase speed", words = "playback rate faster", is_here = true },
 	slower = { label = "Decrease speed", words = "playback rate slower slow motion", is_here = true },
 	usual_speed = { label = "Normal speed", words = "playback rate reset 1", is_here = true },
+	go_to_location = { label = "Go to location…", words = "path address folder type paste open directory", is_here = true },
 	go_to_page = { label = "Go to page…", words = "pdf number jump", is_here = true },
 	reset_view = { label = "Reset view", words = "model camera home frame all fit", is_here = true },
 	camera = { label = "Camera", words = "model view viewpoint", is_here = true },
+	font_face = { label = "Font", words = "face collection ttc", is_here = true },
+	font_style = { label = "Style", words = "font weight instance variable bold", is_here = true },
+	font_features = { label = "OpenType features", words = "font ligatures figures small capitals stylistic", is_here = true },
+	install_font = { label = "Install…", words = "font add system", is_here = true },
+	uninstall_font = { label = "Uninstall…", words = "font remove delete system", is_here = true },
+	font_usual = { label = "Reset axes and features", words = "font default variable opentype", is_here = true },
 	turn_left = { label = "Turn left", words = "model rotate orbit", is_here = true },
 	model_light_stronger = { label = "Stronger directional light", words = "model brighter lighting sun", is_here = true },
 	model_light_weaker = { label = "Weaker directional light", words = "model darker dimmer lighting sun", is_here = true },
@@ -327,6 +346,7 @@ local WORDS = {
 	copy_value = "copy text without quotes",
 	save_without_metadata = "remove strip clean exif location camera prompt privacy",
 	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
+	show_as_card = "character card description scenario greeting first message sillytavern tavern chub",
 	copy_entry_path = "copy where the entry is key",
 	choose_schema = "json schema description validate",
 	show_unset = "possible optional properties defaults schema",
@@ -417,6 +437,7 @@ M.bindings = {
 	{ id = "unpack", scope = "thing" },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" }, pointer = { "info:click" } },
+	{ id = "show_as_card", scope = "thing" },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- As browsers search tabs. Ctrl+Tab leaves what uses Tab itself (ui.control).
 	{ id = "show_wrap", scope = "thing", keys = { "alt+z" }, in_text = true },
@@ -475,6 +496,9 @@ M.bindings = {
 	{ id = "mute", scope = "thing", keys = { "m" } },
 	{ id = "louder", scope = "thing", keys = { "up" }, pointer = { "volume:wheel:up" } },
 	{ id = "quieter", scope = "thing", keys = { "down" }, pointer = { "volume:wheel:down" } },
+	{ id = "master_louder", scope = "thing", keys = { "ctrl+up" } },
+	{ id = "master_quieter", scope = "thing", keys = { "ctrl+down" } },
+	{ id = "use_as_default_volume", scope = "thing" },
 	{ id = "faster", scope = "thing", keys = { "]", ">" } },
 	{ id = "slower", scope = "thing", keys = { "[", "<" } },
 	{ id = "usual_speed", scope = "thing", keys = { "backspace" } },
@@ -501,6 +525,7 @@ M.bindings = {
 	{ id = "model_load_anyway", scope = "thing" },
 	{ id = "reset_view", scope = "thing", keys = { "home" } },
 	{ id = "go_to_page", scope = "thing", keys = { "ctrl+l" } },
+	{ id = "go_to_location", scope = "thing", keys = { "ctrl+l" } },
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
 	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
@@ -539,6 +564,7 @@ M.slots = {
 	folder = { "copy_path", "rename", "add_folder", "close", "put", "remove", "undo", "find" },
 	document = { "copy_path", "rename", "as_formatted", "close", "edit", "remove", "undo", "find" },
 	board = { "copy_path", "rename", "as_board", "close", "as_text", "remove", "undo", "find" },
+	card = { "copy_path", "rename", "as_formatted", "close", "as_text", "remove", "undo", "find" },
 	link = { "copy_link", "rename", "download_link", "close", "open_link", "remove", "undo", "find" },
 	data = { "copy_path", "change_name", "add_entry", "as_text", "edit", "remove_entry", "undo", "find" },
 	metadata = { "copy_path", "copy_value", "reload", "close", "find_entry", "copy_entry_path", "as_text", "find" },
@@ -546,6 +572,7 @@ M.slots = {
 	film = { "copy_path", "rename", "mute", "close", "play_pause", "remove", "undo", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "show_metadata", "find" },
 	pdf = { "copy_path", "rename", "redo", "close", "go_to_page", "remove", "undo", "find" },
+	font = { "copy_path", "rename", "redo", "close", "font_usual", "remove", "undo", "find" },
 	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
@@ -554,7 +581,7 @@ M.slots = {
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
 -- "changes" and "tools" come first on their sides: the others there come and go, and would move another button under the pointer. "ask" (what another app asks, docs/asking.md) is
 -- before them: it's there from the beginning, and its buttons are to be in reach where the window is narrow.
-M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" } }
+M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" } }
 --: is(M.beside, List({ id = String, side = String }))
 
 -- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
@@ -638,6 +665,7 @@ M.groups = {
 		copy_path
 		show_path
 		show_metadata
+		show_as_card
 		unpack
 		share
 		save
@@ -672,6 +700,9 @@ M.groups = {
 		mute
 		louder
 		quieter
+		master_louder
+		master_quieter
+		use_as_default_volume
 		speed
 		usual_speed
 		faster
@@ -683,6 +714,7 @@ M.groups = {
 	]] },
 	{ label = "View", ids = [[
 		go_to_page
+		go_to_location
 		as_formatted
 		as_text
 		as_board
@@ -713,6 +745,12 @@ M.groups = {
 		model_load_anyway
 		reset_view
 		camera
+		font_face
+		font_style
+		font_features
+		font_usual
+		install_font
+		uninstall_font
 		turn_left
 		turn_right
 		turn_up
@@ -738,6 +776,9 @@ M.groups = {
 		show_size
 		show_date
 		show_type
+		show_length
+		show_dimensions
+		show_frame_rate
 		filter
 		filter_rows
 		filter_none
@@ -747,6 +788,11 @@ M.groups = {
 		sort_by_date
 		sort_by_size
 		sort_by_type
+		sort_by_length
+		sort_by_dimensions
+		sort_by_frame_rate
+		read_all
+		stop_reading
 		sort_ascending
 		sort_descending
 		names_natural

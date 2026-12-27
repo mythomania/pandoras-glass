@@ -215,6 +215,28 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **Which systemd units.** Taken: services and timers; sockets, mounts and targets not yet.
 - **Processes and services in the page shared with other devices.** Taken: not handed to them.
 
+## Character cards
+- **"Show as card" opens a window of its own** beside the picture, as "Show metadata" does, since a window can't change what shows its file. Taken: that. Open: whether a window should be able to switch between the picture and the card.
+- **`default_view.character_card = "card"`** opens a file with a card as the card. Taken: from that window the picture's own window can't be reached; the setting has to be changed back for that.
+- **"Show as card" is offered for every PNG and JSON file,** as the card in a PNG is after the pixels and isn't seen without reading the file. Taken: a file without a card says so.
+- **What the card shows:** name, creator, character version, tags, the long texts, alternate and group-only greetings, example messages. Taken: no picture, lorebook or extensions, which the info panel has.
+- **`{{user}}` is shown as "You",** `{{char}}` as the nickname or name. Taken: other placeholders, such as `{{time}}`, stay as written.
+- **A card field with the escapes `\r\n` as text** (a card that was escaped twice) shows them as text. Taken: left, as that is what the file says.
+- **Cards in the web page.** Taken: not there. A page can't read the bytes of a PNG, so the computer has to read the card for it.
+
+## Checking scripts, and running them
+
+- **A missing interpreter is a warning, not an error.** `#!/bin/bash` is right on most computers and wrong on this one. Taken: warning; a file that isn't executable is a hint.
+- **Checkers run when a file opens,** not only in edit mode, also in the side preview. Taken: yes, as they are shut in.
+- **Checkers are shut in by default** (`text_checking.confine_checkers`), which needs bubblewrap; without it they don't run, and nothing says so but the setting's description. A shut-in checker doesn't see `~/.config/shellcheckrc`, a checker installed below the home folder, or files that a script sources from outside the folder it was handed. Taken: that. Or should a checker read the whole home folder (still without network and writing)?
+- **Which folder a shut-in checker reads:** the nearest one from the file's upwards with its settings file, else the file's. With `~/.shellcheckrc` and a script anywhere below the home folder, that is the whole home folder, read-only. Taken: that.
+- **Sourced files:** ShellCheck follows them only if its settings say so (`external-sources=true`). Taken: its own default.
+- **After saving** nothing runs again, as the text was already checked as typed. A file that a script sources and that changed is only seen after the next edit.
+- **The first line of a script is always checked;** only `problem_markers` turns its marks off. A switch of its own?
+- **ShellCheck itself wasn't run:** it isn't installed here. Built against shellcheck(1) (`--format=json1`), tried with a stand-in that prints one finding in that format.
+- **The web page** gets neither yet. The path exists (`everything/device_helpers.lua` gives a Helper by file name, `page/helped.js` marks what it finds). Needed: these Helpers added there, and a decision, as a device's text would be checked by programs of this computer: the first line tells the device which programs this computer has, and a checker would have to run with no folder at all.
+- **Run** (a script started from the app) is designed, not built: see the report of December 27.
+
 ## Texts that are long because the interface lacks something
 From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts was cut to the fact; what would let it be shorter, or say more where the person asks for it, isn't built. Most valuable first.
 

@@ -86,7 +86,7 @@ function BackdropEffects.read(at)
 end
 
 local orders, parts = {}, {} --: is(orders, List(String)); is(parts, List(String))
-for i, id in ipairs(arranging.orders(arranging.FOLDER)) do orders[i] = id end
+for i, id in ipairs(arranging.orders(arranging.FOLDER, nil)) do orders[i] = id end
 for i, one in ipairs(arranging.parts) do parts[i] = one.id end
 local ORDERS, PARTS = choice(orders), list(choice(parts)) --: is(PARTS, declared.Kind(List(String)))
 
@@ -140,6 +140,29 @@ function TypingHelp.read(at)
 		completion_suggestions = setting(at, "completion_suggestions", SWITCH, true, "Show suggestions while typing."),
 		hover_explanations = setting(at, "hover_explanations", SWITCH, true, "Show documentation on hover."),
 	}, TypingHelp)
+end
+
+-- The checkers that there are (lua/writing/checkers), by the names of the languages (writing.languages) whose texts they read. Each language is one line.
+local CHECKERS = list(choice({ "shellcheck" })) --: is(CHECKERS, declared.Kind(List(String)))
+--: Checkers = Map(String, declared.Setting(List(String)))
+local function read_checkers(at)
+	--: is(at, At)
+	local out = {} --: is(out, Checkers)
+	out.bash = setting(at, "bash", CHECKERS, { "shellcheck" }, "Shell scripts. shellcheck: ShellCheck, for sh, bash, dash and ksh.")
+	return out
+end
+--: is_function(read_checkers, { At }, { Checkers })
+
+local TextChecking = {}
+TextChecking.__index = TextChecking
+function TextChecking.read(at)
+	--: is(at, At)
+	return setmetatable({
+		confine_checkers = setting(at, "confine_checkers", SWITCH, true, "Run checkers in bubblewrap: read-only access to the file's folder, no network. Off: they run with your full access. Without bubblewrap, checkers only run when this is off."),
+		max_check_seconds = setting(at, "max_check_seconds", number(1, 600), 10, "Time limit for one check."),
+		max_output_mebibytes = setting(at, "max_output_mebibytes", number(1, 1024), 16, "Output limit for one check."),
+		checkers = read_checkers(section(at, "checkers", "Checkers by language, in the order they run. A checker that isn't installed is skipped.")),
+	}, TextChecking)
 end
 
 local TextEditor = {}
@@ -351,6 +374,7 @@ local function read_views(at)
 		out[one.id] = optional(at, one.id, choice({ "formatted", "text" }), one.label .. " files. Default: formatted, or text for very large files.", { unset = "by size" })
 	end
 	out.board = optional(at, "board", choice({ "board", "text" }), "Excalidraw and JSON Canvas files. Default: board.", { unset = "board" })
+	out.character_card = optional(at, "character_card", choice({ "card", "file" }), "Character cards, in a PNG or as JSON. card: formatted. Default: as the picture or the JSON.", { unset = "file" })
 	for _, one in ipairs({ { id = "csv", label = "CSV" }, { id = "tsv", label = "TSV" } }) do out[one.id] = optional(at, one.id, choice({ "table", "text" }), one.label .. " files. Default: table.", { unset = "table" }) end
 	return out
 end
@@ -452,6 +476,16 @@ function Notebook.read(at)
 	}, Notebook)
 end
 
+local Sound = {}
+Sound.__index = Sound
+function Sound.read(at)
+	--: is(at, At)
+	return setmetatable({
+		master_volume_percent = setting(at, "master_volume_percent", whole(0, 100), 100, "Scales everything the app plays. The system's volume isn't changed."),
+		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
+	}, Sound)
+end
+
 local Desktop = {}
 Desktop.__index = Desktop
 function Desktop.read(at)
@@ -481,16 +515,19 @@ function Settings.read(at)
 		color_notation = setting(at, "color_notation", choice(NOTATIONS), notations.by_id(nil).id, "Notation of picked colors: " .. table.concat(SHOWN, ", ") .. "."),
 		model_limits = ModelLimits.read(section(at, "model_limits", "Limits for 3D models.")),
 		live_list_interval_seconds = setting(at, "live_list_interval_seconds", number(0.5, 60), 2, "How often a list that measures, such as the running programs, looks again while it's open, in seconds."),
+		most_files_read_to_sort = setting(at, "most_files_read_to_sort", whole(0, 10000000), 5000, "Sorting a folder by something that is inside its files, such as length, reads them. More files than this are only read when asked: “Read all”."),
 		max_drag_preview_megabytes = setting(at, "max_drag_preview_megabytes", number(0, 512), 16, "Largest image that is previewed in a folder while it's dragged from another app. 0: never."),
 		edited_jpeg_quality = optional(at, "edited_jpeg_quality", whole(1, 100), "Quality of an edited JPEG that has to be re-encoded, such as after cropping its left or top edge. 100: best, largest.", { unset = "as the file" }),
 		appearance = Appearance.read(section(at, "appearance", "Colors, fonts, transparency and views. by_type overrides default, and by_path overrides by_type.")),
 		default_view = read_views(section(at, "default_view", "How files open, by format.")),
 		json_schemas = JsonSchemas.read(section(at, "json_schemas", "JSON Schemas of data files (JSON, YAML, TOML and similar).")),
 		web_access = WebAccess.read(section(at, "web_access", "Loading from the web. A server that is asked learns when a file is opened and this computer's IP address.")),
+		text_checking = TextChecking.read(section(at, "text_checking", "Installed programs that check a text while it's open, such as ShellCheck.")),
 		clipboard_history = ClipboardHistory.read(section(at, "clipboard_history", "Clipboard history.")),
 		sharing = Sharing.read(section(at, "sharing", "Sharing with other devices.")),
 		search_index = SearchIndex.read(section(at, "search_index", "Search in file contents.")),
 		notebooks = named(at, "notebooks", Notebook.read, {}, "Folders with notes, with the path as the name."),
+		sound = Sound.read(section(at, "sound", "Volume of videos and sounds.")),
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),
 		key_bindings = entries(at, "key_bindings", TEXTS, commands, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Default: the built-in keys."),
 		pointer_bindings = entries(at, "pointer_bindings", TEXTS, commands, "The same for pointer inputs, such as [\"right:down\"]."),
