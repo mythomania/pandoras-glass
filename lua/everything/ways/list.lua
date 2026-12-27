@@ -109,7 +109,7 @@ return function(o, of)
 		end } --: is(has, list_view.Has)
 
 		local read_all = function() end
-		local shown = list_view.new(o, around, { kind = of.kind, at_of = function(key) return list_at .. key end, sample = nil, reload = function(done)
+		local shown = list_view.new(o, around, { kind = of.kind, at_of = function(key) return list_at .. key end, key_of = function(one) return one.at:sub(#list_at + 1) end, sample = nil, reload = function(done)
 			hearers[#hearers + 1] = done
 			read_all()
 		end, ask = function() end, stays_at_beginning = true, arranged = function() return said end, arrange = function(new)

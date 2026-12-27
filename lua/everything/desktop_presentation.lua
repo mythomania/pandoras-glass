@@ -689,8 +689,19 @@ local function open_window(o, options)
 		--: is_function(wheel_event, { windows.Scroll, Optional(String) }, { Boolean })
 		local scrolled = nil --: is(scrolled, Optional(windows.Scroll))
 		turn_wheel = function(part) if scrolled then wheel_event(scrolled, part) end end
+		-- What the view was last told (way.View's keep_still). A drag takes the button's release with it, so leaving ends it too.
+		local buttons_down, is_still = 0, false
+		local function tell_still()
+			local now = buttons_down > 0 or marks:is_open()
+			if now == is_still then return end
+			is_still = now
+			local keep = options.view.keep_still
+			if keep then keep(now) end
+		end
 		return { event = function(e)
 			scrolled = e.type == "scroll" and e or nil
+			if e.type == "pointer_button" and not e.popup then buttons_down = math.max(0, buttons_down + (e.down and 1 or -1)) elseif e.type == "pointer_leave" then buttons_down = 0 else end
+			tell_still()
 			if e.type == "pointer_button" then
 				local asked, near = e.down and control("typed") or nil, shown_now:near("typed")
 				local ends = asked and asked.offer_ends
@@ -777,6 +788,7 @@ local function open_window(o, options)
 				if options.press(press, given.input:types(key), { x = nil, y = nil, is_held = false, on = nil, text = e.text, is_unused = true }) then return end
 			end
 		end, show = function()
+			tell_still()
 			local ends = offer_ends
 			if ends then
 				offer_ends = nil

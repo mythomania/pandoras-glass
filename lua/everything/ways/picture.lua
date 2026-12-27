@@ -49,8 +49,8 @@ local way = require("everything.way")
 --: Again = { opened = Optional(Opened), gone = Optional(String), why = Optional(String) }
 --: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
 --: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, format = Optional(String), lost = Optional(String), replace = Optional(Replace) }
--- problem: what of the file isn't shown as it is meant, a sentence, or nil
---: Opened = { problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.Filled }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(boards.Item), Number, Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
+-- problem: what of the file isn't shown as it is meant, a sentence, or nil. shows_preview: it's only a small preview of the image, so `problem` stays in sight
+--: Opened = { shows_preview = Optional(Boolean), problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.Filled }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(boards.Item), Number, Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { fill_behind = on_plane.FillBehind, first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})) }
 --: extends(drawings.Tool, way.Tool)
 --: extends(pictures.Part, steps.Part)
@@ -385,7 +385,7 @@ return function(o)
 				end, drag_of = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, size = drawings.size_for(whole.width, whole.height), say = around.say, ask = function(label, text, area, got)
 					local scale = plane:shows()
 					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
-				end, color_dialog = around.color_dialog, pick_color = around.pick_color, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
+				end, color_dialog = around.color_dialog, pick_color = around.pick_color, copy = around.copy, copied = around.copied, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
 				local function is_drawing() return drawing ~= nil and drawing.is_drawing() end
 				--: is_function(is_drawing, {}, { Boolean })
@@ -474,7 +474,7 @@ return function(o)
 						return gone or why and "Can't show the image: " .. why .. "." or nil
 					end, notes = function()
 						noted:read("")
-						return picture.problem, false
+						return picture.problem, picture.shows_preview == true
 					end, unsaved = function()
 						noted:read("")
 						return is_changed() or around.is_draft
@@ -571,6 +571,21 @@ return function(o)
 								end }
 								list[#list + 1] = { id = "select_all_items", needs = {}, run = function(_, context)
 									now.select_all()
+									context.finish()
+								end }
+								-- With nothing selected, their keys mean the picture.
+								if now.is_selected() then
+									list[#list + 1] = { id = "copy_items", needs = {}, run = function(_, context)
+										now.clipboard.copy()
+										context.finish()
+									end }
+									list[#list + 1] = { id = "cut_items", needs = {}, run = function(_, context)
+										now.clipboard.cut()
+										context.finish()
+									end }
+								end
+								list[#list + 1] = { id = "paste_items", needs = {}, run = function(_, context)
+									now.clipboard.paste()
 									context.finish()
 								end }
 							end

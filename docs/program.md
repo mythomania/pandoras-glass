@@ -47,6 +47,8 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **Code** has the editor's colors if its language is given and known, up to 256 KB each.
 - **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
 
+**Krita and OpenRaster files** show as images (docs/media.md, "Files with a flattened image inside"). "Show as archive" opens what's inside one as a folder, in a window of its own (the Way `contents` in `everything/starting/ways.lua`, which is the archive Way asked for by an action).
+
 **Character cards** (`everything/ways/card.lua`, `lua/character_cards`): "Show as card" (Ctrl+T) shows the card in a PNG (text chunk `ccv3` or `chara`) or a JSON file as a document, in the same window: the name, then each long text folded under a line such as "Description · 3,000 words". "Show as image" or "Show as tree" goes back. The action is only there for a file with a card. With `character_card = "card"` under `default_view`, such files open as the card. Not in the web page.
 
 - **The card becomes Markdown** (`character_cards/as_document.lua`), which the Way for documents shows, in the format `chat_markdown` (`lua/documents/chat_markdown.lua`): a line break is one, quoted speech has a color, `<details>` folds, and `{{char}}` and `{{user}}` show the values that the front matter names, underlined with dots. Copying gives the placeholder, and "Show as text" shows the Markdown as written.
@@ -243,6 +245,8 @@ PanelWindow { // one per screen, such as an existing background window
 ## Windows and starting
 
 There is one process. "Quit" ends it, and the next start restores the windows, with the last used one in front. Starting it again opens the search window (`only_one`), so a system shortcut can be assigned to that.
+
+**A closed window can be reopened** with "Reopen closed window" (Ctrl+Shift+T), again and again for the ones closed before it, or from "Recently closed" in the search (`closed ` lists all). It returns with what a start restores: place, workspace, size, view, selection and undo steps. The last 25 are kept for 60 days, also across restarts (`everything/recently_closed.lua`). Not in the list: windows that "Quit" ends, as the next start restores them; windows whose file was permanently deleted; and answered questions of other apps. Opening the file again in another way takes its window off the list. Browsers keep Ctrl+Shift+T for their own tabs, so a page has the action without a key.
 
 **`bin/everything PATH...`** opens files and folders in the running instance, or starts with them (`everything/asked.lua`). Each start writes its request into `asked/` in the state folder before checking for a running instance, and then only notifies it. So nothing is lost if several are started at once, and other users of the computer can't make it open files, only the search window.
 The desktop's token for bringing a window to the front (`XDG_ACTIVATION_TOKEN`) is passed along.

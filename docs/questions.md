@@ -187,6 +187,18 @@ Taken by the agent that built docs/archives.md, not settled by the user.
 - **Files for other programs** are unpacked into the app's cache folder when a program asks for them, and removed after a week. Open: whether that is soon enough, and Flatpak programs can't read them.
 
 
+## Krita and OpenRaster files
+Taken by the agent that built it (docs/media.md, "Files with a flattened image inside"), not settled by the user.
+
+- **Which image for what.** Taken: `mergedimage.png` wherever the image is looked at; `preview.png` only for thumbnails and tiles that ask for at most 4/3 of its size (it's 256 px at most).
+- **A file without the full image** (`.krz`). Taken: its preview opens as the image, 256 px, with "Preview only: the file has no full-size image." kept beside the name. Open: whether it should rather open as an archive.
+- **A layer is one line:** "Paint layer · visible · 100% · normal". Taken: that. Open: whether kind, visibility, opacity and blend mode should be separate entries, which is four times the lines.
+- **"Show as archive" opens a window of its own,** as "Show metadata" does, and is offered by the file's ending. Taken: that. It has no key.
+- **Blend modes are shown as the file names them** (`normal`, `svg:multiply`), not translated.
+- **A full image over 256 MB** isn't shown, and the preview isn't shown instead. Taken: that, as the preview would pass for the image.
+- **A file whose full image can't be decoded** opens as an archive with the reason. Taken: that, not the preview.
+- **`.kra` files that older versions of this program couldn't show** had that remembered among the thumbnails. Taken: all remembered failures are tried once more (`READS` in `picture.thumbnails`).
+
 ## Boards
 Taken by the app's agent for the design in [boards](boards.md), not settled by the user.
 
@@ -196,6 +208,14 @@ Taken by the app's agent for the design in [boards](boards.md), not settled by t
 - **Ctrl+plus, Ctrl+minus and Ctrl+0 in the page** zoom the whole page, as the browser does, both over pictures and boards; Ctrl+wheel and two fingers zoom the picture or board. Taken: this, as people with poor sight rely on those keys.
 - **A tool stays in use after something was drawn,** on boards as on pictures; Excalidraw goes back to selecting. Taken: it stays, so that several can be drawn; Escape ends it.
 - **Duplicating what the app can't show** (an item of a kind it doesn't know). Taken: it's left out; the item itself stays in the file as it is.
+- **What is on the clipboard after copying items.** Taken: the items as the app's own type (`application/x-everything-board`), and their texts as plain text for other programs. Not Excalidraw's own clipboard format, so Excalidraw can't paste what was copied here, and elements copied in Excalidraw arrive here as a text of JSON. Open: whether to offer and read that format as well.
+- **Where pasted items go.** Taken: the middle of the visible part, and each further paste there 20 units to the right and down. Excalidraw pastes at the pointer.
+- **Ctrl+C and Ctrl+X with nothing selected** on a board mean the file, as in any window. Ctrl+V always means the board (and the drawing, while the select tool is in use on an image): pasting the clipboard as a new file is still in the menu as "Paste", beside "Paste items".
+- **The labels "Copy items", "Cut items", "Paste items",** as the menu also has "Copy", "Cut" and "Paste" for the file. Open: better names.
+- **A pasted image on a JSON Canvas** is left out, with a notice: the format has no embedded images, and writing an image file beside the board at the moment of pasting (as Obsidian does) would write a file before the person saves. Open: whether to do that anyway.
+- **Pasting between kinds of boards** leaves out what the target can't hold and says how many ("Pasted 5 of 16 items. The others aren't supported here."). A shape with text becomes a text; shapes without text, pen lines and images don't go onto a JSON Canvas; files of a JSON Canvas don't go into Excalidraw; arrows only where both ends came along. Colors aren't carried between Excalidraw and JSON Canvas, as a card's color is its whole background.
+- **A pasted file** becomes, in Excalidraw, an embedded image if it is one (up to 16 MB), otherwise a rectangle with its name and a link to its path; on a JSON Canvas a file node, if the file is in the vault. In the page, only images of the device can be pasted, as other files aren't on the computer.
+- **Over an image, pasting takes items and text only.** Taken: an image pasted while the select tool is in use is refused with a notice, instead of opening as a new file.
 - **Excalidraw's hand-drawn look.** Taken: clean lines at first; the file keeps its look for Excalidraw.
 - **How many files on a board are live at once.** Taken: 12, of these 2 films and 2 models; the others show their preview.
 - **The background color that Excalidraw keeps in a drawing** is shown, opaque, in the dark mode turned around as Excalidraw does it. Taken: if the settings say how opaque windows are, it has that opacity.

@@ -12,6 +12,8 @@ local own = {
 			{ name = "is_small", kind = { is = "yes or no" } },
 			{ name = "media_type", kind = { is = "text", holds = "nothing private" } },
 			{ name = "finest", kind = { is = "number" } },
+			{ name = "problem", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "shows_preview", kind = { is = "yes or no" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },

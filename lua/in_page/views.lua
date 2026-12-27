@@ -9,11 +9,13 @@ local colorers = require("writing.colorer")
 local described = require("web.described")
 local board_views_carried = require("everything.board_views_carried")
 local board_way = require("everything.ways.board")
+local derived_views = require("in_page.derived_views")
 local document_way = require("everything.ways.document")
 local pdf = require("in_page.pdf")
 local color_choosers = require("ui.color_chooser")
 local fields = require("ui.field")
 local folder = require("everything.ways.folder")
+local open_text = require("everything.open_text")
 local opening_boards = require("in_page.opening_boards")
 local opening_fonts = require("in_page.opening_fonts")
 local contents = require("in_page.contents")
@@ -30,7 +32,7 @@ local model_way = require("everything.ways.model")
 local links = require("everything.links")
 local outlines = require("writing.outlines")
 local paints = require("draw.paint")
-local also_text = require("everything.ways.also_text")
+local also = require("everything.ways.also")
 local picture = require("everything.ways.picture")
 local pictures = require("in_page.pictures")
 local picture_edits_carried = require("everything.picture_edits_carried")
@@ -142,19 +144,32 @@ function M.new(o, told)
 			end
 			return known
 		end })
+		local documents = coming("documents", rendered_texts_carried.RenderedTexts(side), side, log)
+		local derived = derived_views.new({ documents = documents, file_of = file_of, after = function(ms, run) o.browser.setTimeout(run, ms) end })
+		-- The Way for documents, once it's there.
+		local open_derived = {} --: is(open_derived, Map(String, Function({ way.Around, Function({ Optional(way.View) }, {}) }, {})))
+		local function derived_other(format, as, action, endings, cant)
+			--: is(format, String); is(as, String); is(action, String); is(endings, Set(String)); is(cant, String)
+			return derived.other({ format = format, as = as, action = action, endings = endings, cant = cant, open = function(around, hear)
+				local open = open_derived[format]
+				if open then open(around, hear) else hear(nil) end
+			end, first = function() return o.view_of(format) == as end })
+		end
+		--: is_function(derived_other, { String, String, String, Set(String), String }, { also.Other })
+		local card = derived_other("character_card", "card", "as_card", { png = true, apng = true, json = true }, "Can't show the file as a card: no character card.")
+		local chat = derived_other("sillytavern_chat", "chat", "as_chat", { jsonl = true }, "Can't show the file as a chat: it can't be read.")
 		local text_way = text({ language = o.browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
-		ways[#ways + 1] = also_text(picture_way, { text = text_way, back = "as_picture" })
+		ways[#ways + 1] = derived.ahead(also.new(picture_way, { others = { also.text(text_way), card }, back = "as_picture" }), { png = true, apng = true })
 		ways[#ways + 1] = playing.new(o.browser, parts.put_there)
 		local model_buffers = o.buffers()
 		if o.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = opening_models({ browser = o.browser, buffers = model_buffers, file_of = file_of, canvas_shown = parts.canvas_shown, picture_at = parts.picture_at, models = coming("models", model_views_carried.ModelViews(model_buffers.side), model_buffers.side, log) }) }) end
-		ways[#ways + 1] = board_way.new({ text = text_way, view_of = o.view_of, opener = opening_boards({ palette = palette, boards = coming("boards", board_views_carried.BoardViews(side), side, log), side = side, image_of = parts.image_of, let_go = parts.let_go, file_of = function(one)
+		ways[#ways + 1] = board_way.new({ text = text_way, view_of = o.view_of, opener = opening_boards({ palette = palette, boards = coming("boards", board_views_carried.BoardViews(side), side, log), side = side, image_of = parts.image_of, let_go = parts.let_go, browser = o.browser, file_of = function(one)
 			local part = thing.part(o.types, one, "files.file.File")
 			return part and file_of(part) or nil
 		end }), above = function(at)
 			local folder = thing.place_of(at)
 			return folder
 		end })
-		local documents = coming("documents", rendered_texts_carried.RenderedTexts(side), side, log)
 		local function file_at(at, told)
 			--: is(at, String); is(told, Function({ Optional(files.File) }, {}))
 			reach.find(at, function(there)
@@ -178,15 +193,29 @@ function M.new(o, told)
 				end)
 			end)
 		end } --: is(web, document_way.Web)
-		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, web = o.can_change and web or nil, drawing = parts.drawing_documents({ documents = documents, file_at = file_at, file_of = file_of, color = color, pictures = all_pictures, language_of = function(name)
+		local drawing = parts.drawing_documents({ documents = documents, file_at = file_at, file_of = file_of, color = color, pictures = all_pictures, language_of = function(name)
 			local one = languages.called(known_languages, name)
 			return one and one.name or nil
 		end, picture_at = function(from, address, told)
 			local at = not links.is_web(address) and o.linked(from, address) or nil
 			if at then file_at(at, told) else told(nil) end
-		end }) })
+		end })
+		local function documents_as(format)
+			--: is(format, Optional(String))
+			return document_way.new({ text = text_way, view_of = o.view_of, web = o.can_change and web or nil, drawing = drawing, format = format })
+		end
+		--: is_function(documents_as, { Optional(String) }, { way.Way })
+		ways[#ways + 1] = documents_as(nil)
+		for _, format in ipairs({ "character_card", "sillytavern_chat" }) do open_derived[format] = documents_as(format).open end
 		ways[#ways + 1] = pdf.new(o.browser, parts.framed_pdf, o.types)
-		ways[#ways + 1] = text_way
+		-- A chat that is too large to be shown as text.
+		local large_chat = { id = "document", shows = "files.file.File", open = function(around, hear)
+			local size = around.part.value.size_bytes
+			if type(size) ~= "number" or size <= open_text.MOST_BYTES then return hear(nil) end
+			chat.offers(around, "", function(is) if is then chat.open(around, hear) else hear(nil) end end)
+		end, small = nil } --: is(large_chat, way.Way)
+		ways[#ways + 1] = derived.ahead(large_chat, { jsonl = true })
+		ways[#ways + 1] = derived.ahead(also.new(text_way, { others = { card, chat }, back = "as_text" }), { json = true, jsonl = true })
 		ways[#ways + 1] = unknown()
 		told(ways, "")
 	end)

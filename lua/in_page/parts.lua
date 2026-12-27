@@ -1,4 +1,5 @@
 -- The types of what the program of a page (in_page.program) gets from page/, where it's written in JavaScript. No code.
+local color_dialog = require("in_page.color_dialog")
 local asking = require("in_page.asking")
 local bindings = require("ui.bindings")
 local browsers = require("web.browser")
@@ -34,7 +35,7 @@ local ways = require("everything.way")
 --: Above = { name = String, to = String }
 --: Named = { id = String, above = Function({}, { List(Above) }), takes_files = Boolean }
 --: Shared = { activated = Function({ Optional(String) }, {}), log = Function({ String }, {}), bindings = bindings.Bound }
---: Shown = { own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}) }
+--: Shown = { colors = color_dialog.Dialogs, own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}) }
 -- One of the two ranges can be empty. Lines are counted from 0, and `to` isn't included.
 --: Region = { from_before = Number, to_before = Number, from_after = Number, to_after = Number }
 --: Difference = { before = List(String), after = List(String), regions = List(Region) }

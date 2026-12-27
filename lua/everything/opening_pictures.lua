@@ -121,7 +121,7 @@ return function(o)
 			grid = { x = x, y = y }
 		end
 		local problem = picture.problem
-		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, finest = picture.finest, content = bytes, is_png = is_png, grid = grid, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, can_save = function() return is_png or is_jpeg end, formats = o.cropping.formats, show = show, fill = function(part, shapes, mode, is_named_nine, timers)
+		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, finest = picture.finest, content = bytes, is_png = is_png, grid = grid, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, shows_preview = picture.shows_preview, can_save = function() return is_png or is_jpeg end, formats = o.cropping.formats, show = show, fill = function(part, shapes, mode, is_named_nine, timers)
 			return filled.new(picture, { memory = o.memory, part = part, over = over_of(shapes, 1), mode = mode, is_named_nine = is_named_nine, timers = timers })
 		end, again = again, crop = function(part, as, shapes, by, give)
 			local function run(of, its, after)

@@ -9,7 +9,7 @@ local opening_boards = require("everything.opening_boards")
 local readers = require("boards.reader")
 local results = require("results")
 
---: Options = { tools = results.Tools, readers = Map(String, readers.Reader), side = carried.Side }
+--: Options = { tools = opening_boards.Tools, readers = Map(String, readers.Reader), side = carried.Side }
 
 -- Each is read whole into memory.
 local MOST, AGAIN_MS = 4, 1000

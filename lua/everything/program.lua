@@ -70,6 +70,7 @@ local raster = require("draw.raster")
 local reaching = require("everything.reach")
 local global_keys = require("keys.keys")
 local notices = require("everything.notice")
+local recently_closed = require("everything.recently_closed")
 local pasting = require("everything.pasting")
 local percent = require("web.percent")
 local origins = require("everything.origins")
@@ -131,7 +132,9 @@ local M = {}
 -- by: the same as run, with what lets its window come to the front (window.window's ask_to_show)
 -- asked: for one that only another program can start, as it takes arguments and whoever asked gets its result (docs/asking.md): what was given, by the names of its needs,
 --   that token, who asked, and what `first` gets. It calls the asker's finish itself
+-- of: the name of what it concerns.
 --: General = {
+--:   of = Optional(String),
 --:   id = String,
 --:   run = Function({}, {}),
 --:   first = Optional(Function({ Function({}, {}) }, {})),
@@ -364,6 +367,9 @@ function M.new(o)
 		o.log("Unsaved changes can't be backed up: " .. why)
 		for _, one in ipairs(all) do one.say("Can't back up unsaved changes: " .. why .. ". Save the file to keep them.") end
 	end })
+	local closed = recently_closed.new({ saved = type(saved) == "table" and saved.is == "object" and saved.fields.closed or nil, unix_time = o.unix_time })
+	-- Windows, by id, that end without the person having closed them for good or bad: what they showed is answered, or they open anew.
+	local is_passing = {} --: is(is_passing, Set(Number))
 	-- Those that are shown in a part of another window (open_inside); whether their state is in done_in.
 	local insides = {} --: is(insides, Map(Own, Boolean))
 	-- done(): it's on the disk, or failed.
@@ -412,7 +418,7 @@ function M.new(o)
 			if own then typed[#typed + 1] = object({ text = text, uses = uses_out(own) }) end
 		end
 		if not is_ending then finding = finder and finder.words() end
-		o.journal:keep(object({ settings = o.settings.out(), finding = finding, knows_copies = knows_copies, written = done_in.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), chosen = object({ typed = { is = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in) }), done)
+		o.journal:keep(object({ settings = o.settings.out(), finding = finding, knows_copies = knows_copies, written = done_in.out(), closed = closed.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), chosen = object({ typed = { is = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in) }), done)
 	end
 	-- At logout, windows are told to end, and what changed in the last second would be lost.
 	local hold_ending = o.hold_ending or function() end
@@ -527,6 +533,12 @@ function M.new(o)
 		for _, one in ipairs(recent) do one.path = after(one.path, from, to) or one.path end
 		o.shelf.moved(from, to, after)
 		done_in.moved(function(key) return after(key, from, to) end)
+		closed.moved(function(at)
+			local path = disk.path_of(at)
+			local now = path and after(path, from, to)
+			if now then return now == to and to_at or disk.at_of(reach, now), name_of(now) end
+			return nil, nil
+		end)
 		local trouble = o.look.changes.moved(function(path) return after(path, from, to) end)
 		if trouble then o.log("The settings of " .. from .. " can't be changed: " .. trouble) end
 		save()
@@ -604,8 +616,9 @@ function M.new(o)
 	-- How many windows were opened so far, including those that are closed.
 	local opened_count = 0
 	-- The desktop knows a new window only after a moment. If it decides the sizes itself, as for tiled windows, nothing is changed.
-	local function put_next_to(by, new)
-		--: is(by, Own); is(new, Own)
+	-- takes_place: the new one gets the place and size of the other, which closes, as when a window goes to another folder.
+	local function put_next_to(by, new, takes_place)
+		--: is(by, Own); is(new, Own); is(takes_place, Optional(Boolean))
 		local tries = 0
 		local go = function() end --: is(go, Function({}, {}))
 		local function again()
@@ -618,6 +631,11 @@ function M.new(o)
 					local wide, high = by.size()
 					local w, h = new.size()
 					-- Without the positions, both rooms begin at 0. A new window is usually placed in the middle, over the other one.
+					if takes_place then
+						by.close()
+						if from.x == 0 and from.y == 0 and room.x == 0 and room.y == 0 then return nil end
+						return { x = room.x - from.x, y = room.y - from.y, w = wide, h = high }
+					end
 					if from.x == 0 and from.y == 0 and room.x == 0 and room.y == 0 then
 						new.is_over()
 						return nil
@@ -631,7 +649,7 @@ function M.new(o)
 		end
 		go()
 	end
-	--: is_function(put_next_to, { Own, Own }, {})
+	--: is_function(put_next_to, { Own, Own, Optional(Boolean) }, {})
 	local function through_of(saved)
 		--: is(saved, Json)
 		local path = attempt(function() return values.text(values.fields(saved).through) end)
@@ -758,6 +776,7 @@ function M.new(o)
 			if own then
 				if through then own.through = through elseif was then own.through = through_of(was) end
 				if is_put_away then done_in.took(key_of(at)) end
+				if not before and not as then closed.returned(at) end
 				all[#all + 1] = own
 				opened_count = opened_count + 1
 				for i, one in ipairs(not_shown) do if one == was then table.remove(not_shown, i) break end end
@@ -775,6 +794,35 @@ function M.new(o)
 	end
 	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean) }, {})
 
+	-- Opens a closed window again, as it was.
+	local function reopen(entry)
+		--: is(entry, recently_closed.Entry)
+		closed.take(entry)
+		local path = disk.path_of(entry.at)
+		if path and o.kind(path) == nil then
+			save()
+			return notice("Can't reopen “" .. entry.name .. "”: the file no longer exists.", nil)
+		end
+		if entry.at == shelves.PLACE then for _, one in ipairs(all) do if one.thing.at == entry.at then
+			one.come_forward()
+			return one.go_to()
+		end end end
+		open_at(entry.at, entry.name, entry.state, function(own, trouble)
+			if own then
+				if not entry.as then done_in.took(key_of(own.thing.at)) end
+			else
+				notice(trouble ~= "" and trouble or "Can't reopen “" .. entry.name .. "”.", nil)
+			end
+		end, entry.as, nil, true)
+	end
+	--: is_function(reopen, { recently_closed.Entry }, {})
+	local function reopen_last()
+		local last = closed.all()[1]
+		if not last then return nil end
+		return { name = last.name, run = function() reopen(last) end }
+	end
+	--: is_function(reopen_last, {}, { Optional(recently_closed.Last) })
+
 	-- The shelf opens anew each time, so that it's on the workspace that the person is on, where they may be dragging something just now.
 	local reopening, shelf_token, shows_shelf = nil, nil, false --: is(reopening, Optional(Number)); is(shelf_token, Optional(String)); is(shows_shelf, Boolean)
 	local function show_shelf(token)
@@ -783,6 +831,7 @@ function M.new(o)
 		for _, one in ipairs(all) do
 			if one.thing.at == shelves.PLACE then
 				reopening = one.id
+				is_passing[one.id] = true
 				return one.close()
 			end
 		end
@@ -952,6 +1001,9 @@ function M.new(o)
 		--: is(typed, String)
 		--: is(told, Function({ List(finders.Known) }, {}))
 		--: is(base, Optional(String))
+		-- A copied path often ends with a line break, which a field of one line has as a space: it's left out if nothing begins with the name that ends so.
+		local bare, tell = typed:match("^(.-)%s+$"), told
+		if bare then told = function(all) if #all > 0 then tell(all) else complete(bare, tell, base) end end end
 		-- As it's pasted from elsewhere: in quotation marks, or as a file:// address.
 		local quote = typed:match("^[\"']")
 		if quote then typed = typed:sub(2):gsub(quote .. "$", "") end
@@ -1249,6 +1301,8 @@ function M.new(o)
 			notice(text, nil)
 		end
 		--: is_function(say, { String }, {})
+		local last = reopen_last()
+		if last then out[#out + 1] = { id = "reopen_closed", run = last.run, of = last.name } end
 		-- Asked for with a start, it opens after the windows of the last run, in front of them.
 		out[#out + 1] = { id = "shelf", run = function() show_shelf(nil) end, by = function(token) if is_starting then shows_shelf, shelf_token = true, token else show_shelf(token) end end }
 		add("clipboard_history", o.copies.show)
@@ -1408,7 +1462,15 @@ function M.new(o)
 		local wants_folder = wants == "folder"
 		-- The names in the folders are listed while the person still types.
 		warm_look()
-		local function open_found(at, name) open_at(at, name, nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end) end
+		local function open_found(at, name)
+			local count = opened_count
+			open_at(at, name, nil, function(new, trouble)
+				if trouble ~= "" and from then from.say(trouble) end
+				-- "Go to location": a folder that was gone to takes the window's place. One that had a window already comes forward, and a file opens beside the folder.
+				local path = new and disk.path_of(new.thing.at)
+				if selects and from and new and new ~= from and opened_count > count and path and o.kind(path) == "dir" then put_next_to(from, new, true) end
+			end)
+		end
 		--: is_function(open_found, { String, String }, {})
 		local function item_of(one, is_first)
 			--: is(one, finders.Known); is(is_first, Boolean)
@@ -1436,7 +1498,7 @@ function M.new(o)
 					local general = {} --: is(general, List(palettes.Item))
 					for _, one in ipairs(general_actions()) do
 						local person = o.shipped.people[one.id]
-						if person then general[#general + 1] = { key = "do " .. one.id, is_destructive = person.is_destructive, is_last = person.is_last, label = person.label, words = person.words, note = "", hint = bindings.shown(bound, one.id), run = one.run } end
+						if person then general[#general + 1] = { key = "do " .. one.id, is_destructive = person.is_destructive, is_last = person.is_last, label = person.label .. (one.of and " “" .. one.of .. "”" or ""), words = person.words, note = person.about or "", hint = bindings.shown(bound, one.id), run = one.run } end
 					end
 					all = general
 				end
@@ -1471,6 +1533,18 @@ function M.new(o)
 			end)
 		end
 		if not wants_folder then
+			searched[#searched + 1] = always("closed", function(typed, add, ended)
+				local out = {} --: is(out, List(sources.Entry))
+				for i, one in ipairs(closed.all()) do if finders.matches(one.name, typed) then
+					local path = disk.path_of(one.at)
+					local place = path and short(path:match("^(.+)/[^/]+/*$") or "/") .. " · " or ""
+					local is_there = not path or o.kind(path) ~= nil
+					out[#out + 1] = { item = { key = "closed " .. i, label = one.name, note = place .. (is_there and "Closed " or "No longer exists · Closed ") .. recently_closed.since(one, o.unix_time()), small = function() return is_there and small_in_finder(one.at) or nil end, run = function() reopen(one) end }, fit = nil }
+				end end
+				add(out)
+				ended()
+				return nil
+			end)
 			searched[#searched + 1] = always("waiting", function(typed, add, ended)
 				local out = {} --: is(out, List(sources.Entry))
 				if typed:find("%S") then for _, one in ipairs(waiting_rows(typed)) do out[#out + 1] = { item = one, fit = nil } end end
@@ -1587,7 +1661,7 @@ function M.new(o)
 		end)
 		if not wants_folder then for _, one in ipairs(o.sources or {}) do searched[#searched + 1] = one end end
 		local message = not list and not wants_folder and introduction or nil
-		local new, why = finders.open({ message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, picked = picked, sources = searched, chosen = chosen, wake = o.wake, selects = selects, complete = function(typed, told) complete(typed, told, base) end, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
+		local new, why = finders.open({ message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, reopen = reopen_last, picked = picked, sources = searched, chosen = chosen, wake = o.wake, selects = selects, complete = function(typed, told) complete(typed, told, base) end, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then
@@ -1721,6 +1795,10 @@ function M.new(o)
 			end
 		end
 		done_in.forget(is_gone)
+		closed.forget(function(at)
+			local path = disk.path_of(at)
+			return path ~= nil and is_gone(path)
+		end)
 		for i = #recent, 1, -1 do if is_gone((recent[i] or { path = "" }).path) then table.remove(recent, i) end end
 		if indexes then for _, path in ipairs(paths) do indexes.folders.deleted(path) end end
 		save()
@@ -1795,6 +1873,7 @@ function M.new(o)
 	program = { asking = asked_now.row, closing = function(own, is_lost, go_on)
 		-- A window that goes with the program or the desktop wasn't closed by the person: whoever asked hears that the program ended.
 		if is_lost or is_ending then return go_on() end
+		is_passing[own.id] = asked_now.row(own.thing.at) ~= nil or is_passing[own.id]
 		-- The program doesn't end with its last window while an answer is being written.
 		opening = opening + 1
 		asked_now.closed(own, function()
@@ -1859,7 +1938,7 @@ function M.new(o)
 		open = function(one) open_at(one.at, one.name, nil, function(_, trouble)
 			local front = all[#all]
 			if trouble ~= "" and front then front.say(trouble) end
-		end) end, open_again = function(one, by)
+		end) end, reopen_closed = reopen_last, open_again = function(one, by)
 			open_at(one.at, one.name, nil, function(new, trouble)
 				if trouble ~= "" and by then by.say(trouble) end
 				if new and by and by.thing.at == new.thing.at then put_next_to(by, new) end
@@ -1957,6 +2036,8 @@ function M.new(o)
 				keep(nothing)
 				is_ending = true
 			end
+			if not is_ending and not is_deleted[own.id] and not is_passing[own.id] then closed.add({ at = own.thing.at, name = own.thing.name, as = own.as, state = out }) end
+			is_passing[own.id] = nil
 			for i, one in ipairs(all) do if one == own then table.remove(all, i) break end end
 			leaving[own.id], opening = out, opening + 1
 			if not is_ending then put_away[own.id] = true end
