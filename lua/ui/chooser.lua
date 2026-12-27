@@ -169,6 +169,7 @@ local function row_of(own, group, one, o)
 	end }) --: is(is, controls.Is)
 	is.cursor = "pointer"
 	if group.is ~= "do" then is.role, is.checked = group.is == "one" and "radio" or "checkbox", tostring(one.is_on) end
+	if group.is == "any" then is.set = function() own.pick(one.id) end end
 	local children = { sign(one.is_on and (group.is == "one" and "dot" or "tick") or "none", colors, colors.ink),
 		{ kind = "text", text = one.label, style = o.person.style(LETTERS), color = one.is_destructive and colors.danger or colors.ink, halo = one.is_destructive and colors.danger_halo or colors.halo } } --: is(children, List(elements.Element))
 	local note, color = one.note, one.color
