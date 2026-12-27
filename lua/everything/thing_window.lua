@@ -1202,6 +1202,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 		local last_closed = program.reopen_closed and program.reopen_closed()
 		if last_closed then add("reopen_closed", now(last_closed.run)) end
 		add("quit", now(program.quit))
+		local fills = opened and opened.maximize
+		if fills then add("maximize", now(fills)) end
 		add("close", now(function()
 			local now_open = opened
 			if now_open then now_open.close() end

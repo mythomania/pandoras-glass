@@ -572,8 +572,9 @@ function Window:begin_resize(edge, shape)
 end
 
 function Window:maximize(whether)
-	--: is(whether, Boolean)
+	--: is(whether, Optional(Boolean))
 	local pane = self.pane
+	if whether == nil then whether = not self.maximized end
 	if not pane or self.where.is ~= "ordinary" then return end
 	self.sys.c.win_window_fill(pane.window, whether and 1 or 0)
 	self:measure(false)

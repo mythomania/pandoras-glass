@@ -250,6 +250,8 @@ PanelWindow { // one per screen, such as an existing background window
 
 ## Windows and starting
 
+**Maximizing.** "Maximize or restore" (Alt+F10) fills the screen with a window. The size and position it had before are what is kept for the next start. Hyprland tells every window that it is maximized, so whether it really is comes from its answer about the window's position there. In the page and in a side preview the action isn't offered.
+
 There is one process. "Quit" ends it, and the next start restores the windows, with the last used one in front. Starting it again opens the search window (`only_one`), so a system shortcut can be assigned to that.
 
 **Each process names itself** on Linux (`prctl`, `PR_SET_NAME`; `everything/starting/process_names.lua` has the names): the main one is `everything`, a helper `everything-` and up to four letters for what it does, such as `everything-disk` or `everything-pdf`, as the kernel keeps 15 bytes. Otherwise `ps` and the list of running programs would show all of them as `ld-musl-x86_64.`, the loader that `bin/luajit` starts LuaJIT through. In that list, a name that a process gave itself wins over what its arguments say (`running/process_rows.lua`).
