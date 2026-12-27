@@ -18,6 +18,8 @@
 --     came(has, trouble): this is all there is now. trouble: why it couldn't be read, with a `has` of nothing
 --     changed(keys): in the `has` that came last, these are different, new or gone
 --     is_closed()
+--     order: what is shown, in the order it's shown in: count(), key_at(i), index_of(key)
+--     redraw(key): its row is drawn again, where it is; for what a Way shows of a thing that isn't in the supply
 --   What a change costs is in everything.arranged; rows are made for what is seen.
 local arranged = require("everything.arranged")
 local arranging = require("everything.arranging")
@@ -82,11 +84,18 @@ local M = {}
 --:   supply = arranging.Supply,
 --:   thing = Function({ String }, { Optional(Thing) }),
 --: }
+--: Order = {
+--:   count = Function({}, { Number }),
+--:   key_at = Function({ Number }, { Optional(String) }),
+--:   index_of = Function({ String }, { Optional(Number) }),
+--: }
 --: Shown = {
 --:   view = way.View,
 --:   came = Function({ Has, Optional(String) }, {}),
 --:   changed = Function({ List(String) }, {}),
 --:   is_closed = Function({}, { Boolean }),
+--:   order = Order,
+--:   redraw = Function({ String }, {}),
 --: }
 
 -- Logical pixels.
@@ -862,7 +871,8 @@ function M.new(o, around, feed)
 		has, trouble = new, why
 		took(nil)
 		begin()
-	end, changed = took, is_closed = function() return is_closed end } --: is(own, Shown)
+	end, changed = took, is_closed = function() return is_closed end, order = { count = order.count, key_at = order.key_at, index_of = function(key) return (order.index_of(key)) end },
+		redraw = function(key) noted:wrote("entry " .. key) end } --: is(own, Shown)
 	return own
 end
 --: is_function(M.new, { Options, way.Around, Feed }, { Shown })

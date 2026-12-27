@@ -224,6 +224,7 @@ local M = {}
 --:   open_as = Function({ Thing, String, Optional(Own) }, {}),
 --:   find = Function({ Optional(Own) }, {}),
 --:   go_to_symbol = Optional(Function({ Own }, { Optional(Function({}, {})) })),
+--:   go_to_location = Optional(Function({ Own }, { Optional(Function({}, {})) })),
 --:   switch = Optional(Function({ Own, Boolean }, { Optional(Function({}, {})) })),
 --:   pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}),
 --:   choose = Function({ Own, finders.Listed }, {}),
@@ -1080,6 +1081,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 		add("find", now(function() program.find(own) end))
 		local to_symbol = is_self and own and program.go_to_symbol and program.go_to_symbol(own)
 		if to_symbol then add("go_to_symbol", now(to_symbol)) end
+		local to_location = own and program.go_to_location and program.go_to_location(own)
+		if to_location then add("go_to_location", now(to_location)) end
 		local switch, from = program.switch, own
 		if switch and from then
 			local to_any, to_same = switch(from, false), switch(from, true)
