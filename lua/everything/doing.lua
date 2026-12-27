@@ -322,7 +322,8 @@ function M.new(o)
 	local function moves(text, steps)
 		--: is(text, String)
 		--: is(steps, List(Step))
-		return { text = text, brought = function(is_forth)
+		local is_stopped = false
+		return { text = text, stop = function() is_stopped = true end, brought = function(is_forth)
 			local out = {} --: is(out, List(way.Brought))
 			for _, one in ipairs(steps) do
 				if is_forth and not one.is_back then out[#out + 1] = { folder_at = one.to_folder_at, name = one.to_name }
@@ -339,9 +340,11 @@ function M.new(o)
 			end
 			return object({ is = "moves", text = text, steps = list(items) })
 		end, back = function(told)
+			is_stopped = false
 			in_turn(#steps, function(i, done)
 				local one = steps[#steps + 1 - i]
 				if not one or one.is_back then return done(nil) end
+				if is_stopped then return done(way.STOPPED) end
 				find_again(one.to_folder_at, one.to_name, one.told_by, false, function(seen, trouble)
 					if not seen then return done(trouble) end
 					relocate(seen, one.to_folder_at, one.to_name, one.folder_at, one.name, nil, function(why, told_by)
@@ -351,9 +354,11 @@ function M.new(o)
 				end)
 			end, function(why) told(why) end)
 		end, forth = function(told)
+			is_stopped = false
 			in_turn(#steps, function(i, done)
 				local one = steps[i]
 				if not one or not one.is_back then return done(nil) end
+				if is_stopped then return done(way.STOPPED) end
 				find_again(one.folder_at, one.name, one.told_by, false, function(seen, trouble)
 					if not seen then return done(trouble) end
 					if files.is_in_trash(thing.in_folder(reach, one.to_folder_at, one.to_name)) then
@@ -421,8 +426,9 @@ function M.new(o)
 	-- back_count: so many, from the first on, are back where they were.
 	local function moves_of_many(text, from_at, to_at, names, new_names, folders, back_count)
 		--: is(text, String); is(from_at, String); is(to_at, String); is(names, List(String)); is(new_names, Map(String, String)); is(folders, Map(String, String)); is(back_count, Number)
-		local function not_stopped() return false end
-		return { text = text, brought = function(is_forth)
+		local is_stopped = false
+		local function stopped() return is_stopped end
+		return { text = text, stop = function() is_stopped = true end, brought = function(is_forth)
 			local there = {} --: is(there, List(String))
 			for i, name in ipairs(names) do if is_forth == (i > back_count) then there[#there + 1] = is_forth and new_names[name] or name end end
 			return all_in(is_forth and to_at or from_at, there)
@@ -433,16 +439,18 @@ function M.new(o)
 			for name, mark in pairs(folders) do marks[name] = mark end
 			return object({ is = "moves of many", text = text, from = from_at, to = to_at, names = list(items), new_names = object(renamed_ones), folders = object(marks), back_count = back_count })
 		end, back = function(told)
-			local function ended(why) told(why) end
+			local function ended(why) told(why or back_count < #names and way.STOPPED or nil) end
 			--: is(ended, Told)
+			is_stopped = false
 			local first = back_count
 			in_batches(to_at, from_at, function(i)
 				local name = names[first + i]
 				return name and { name = new_names[name] or name, mark = folders[name] or "", to_name = name } or nil
-			end, function() back_count = back_count + 1 end, not_stopped, ended)
+			end, function() back_count = back_count + 1 end, stopped, ended)
 		end, forth = function(told)
-			local function ended(why) told(why) end
+			local function ended(why) told(why or back_count > 0 and way.STOPPED or nil) end
 			--: is(ended, Told)
+			is_stopped = false
 			local first = back_count
 			in_batches(from_at, to_at, function(i)
 				local name = i <= first and names[first + 1 - i] or nil
@@ -451,7 +459,7 @@ function M.new(o)
 				local name = names[first + 1 - i]
 				if name then new_names[name] = now.name ~= name and now.name or nil end
 				back_count = back_count - 1
-			end, not_stopped, ended)
+			end, stopped, ended)
 		end }
 	end
 	--: is_function(moves_of_many, { String, String, String, List(String), Map(String, String), Map(String, String), Number }, { Change })
@@ -701,19 +709,19 @@ function M.new(o)
 		local steps = results.steps_with_progress()
 		local folder_at, inside_at = thing.place_of(one.at), files.inside_at(thing.place(one.at))
 		if not folder_at or not inside_at then
-			told(nil, "“" .. one.name .. "” can't be unpacked here.")
+			told(nil, "“" .. one.name .. "” can't be extracted here.")
 			return steps.running
 		end
 		thing.list(reach, types, inside_at, function(all, why)
 			if not all then return told(nil, why) end
-			if steps.is_stopped() then return told(nil, "Unpacking was stopped.") end
+			if steps.is_stopped() then return told(nil, "Extracting was stopped.") end
 			local what = all --: is(what, List(Thing))
 			if #all ~= 1 then
 				-- "photos.tar.gz" is a "photos.tar" that was packed once more.
 				local stem = one.name:match("^(.+)%.[^.]+$") or one.name
 				what = { { at = inside_at, seen = inside_at, type = "folders.folder.Folder", name = stem:match("^(.+)%.tar$") or stem, value = {}, can = {} } }
 			end
-			local running = copy_as(what, folder_at, called("unpack", { one }), function(change, trouble) told(change, trouble == "Copying was stopped." and "Unpacking was stopped." or trouble) end)
+			local running = copy_as(what, folder_at, called("extract", { one }), function(change, trouble) told(change, trouble == "Copying was stopped." and "Extracting was stopped." or trouble) end)
 			local follow = running.follow_progress
 			if follow then follow(steps.tell_progress) end
 			steps.now(running)

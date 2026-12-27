@@ -10,6 +10,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 ## Files
 - **Keys while dragging, on empty space of the desktop or on something that isn't a folder.** Taken: they do nothing there, and the drop opens the thing. Open: whether Ctrl should put a copy into the folder for pasted things.
 - **A link to something in the same folder** gets a number, like a copy ("a 2.txt"). Taken: that; other file managers write "Link to a.txt".
+- **Opening many files at once.** Taken: at most 50 windows by "Open" or by dropping; more are refused with a message, instead of asking first. The number is `MOST_WINDOWS` in lua/everything/thing_window.lua, not a setting.
 
 ## Texts and code
 - **Pictures from the network in a Markdown file** aren't loaded, so their description is shown. Taken: no action loads them yet. Open: whether there should be "Load pictures" for a file or a site.
@@ -126,4 +127,3 @@ Taken by the agent that built docs/archives.md, not settled by the user.
 - **A ZIP with only DOS times** gets the time of unpacking, because its time zone is unknown. Other unpackers take the reader's zone.
 - **The limit against archives that unpack to too much.** Taken: the free space of the disk; no limit of its own and no question before a large one.
 - **Files for other programs** are unpacked into the app's cache folder when a program asks for them, and removed after a week. Open: whether that is soon enough, and Flatpak programs can't read them.
-
