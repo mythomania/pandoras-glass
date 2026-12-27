@@ -591,6 +591,7 @@ return function(browser, parts)
 		compare = nil, -- A file has one window in a page.
 		open_again = nil,
 		views_of = nil,
+		view_setting = nil,
 		open_inside = open_inside,
 		-- What is shared can only be moved to the trash from another device.
 		delete = nil,
@@ -633,7 +634,7 @@ return function(browser, parts)
 			local one, out = not_saved.find(at), {} --: is(out, Map(String, fields.Saved))
 			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.version(content), anchor = 0, caret = 0, affinity = "down", done = {}, undone = {} } end
 			return out
-		end, adopt = function() end, open_look = function() end, open_licenses = nil, open_as = function(one, as) if open_at then open_at(one.at, as, nil, 0) end end, buttons = { most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
+		end, adopt = function() end, open_look = function() end, open_licenses = nil, history = nil --[[ a page's windows are not in the record of steps ]], open_history = nil, open_as = function(one, as) if open_at then open_at(one.at, as, nil, 0) end end, buttons = { most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
 		doing = work, small = smalls.small, small_again = smalls.again, usage = usage, slots = slots.new({ is_apart = function(id)
 			local one = people[id]
 			return one ~= nil and one.is_apart == true
@@ -743,7 +744,7 @@ return function(browser, parts)
 	views.new({ browser = browser, parts = parts, side = side, buffers = asker.buffers, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, sound = { first_volume = function() return settings.sound.default_volume_percent.value / 100 end, after = function() return settings.sound.after_playing.value end,
 		master = function() return settings.sound.master_volume_percent.value / 100 end, display = function()
 			local now = settings.sound
-			return { kind = now.visualization.value, bars = now.spectrum_bars.value, scale = now.spectrum_scale.value, fall_ms = now.spectrum_fall_ms.value, hold_ms = now.spectrum_hold_ms.value }
+			return { kind = now.visualization.value, shape = now.spectrum_shape.value, bars = now.spectrum_bars.value, scale = now.spectrum_scale.value, fall_ms = now.spectrum_fall_ms.value, hold_ms = now.spectrum_hold_ms.value }
 		end }, view_of = function(format)
 		local one = settings.default_view[format]
 		return one and one.value or nil

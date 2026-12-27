@@ -99,6 +99,7 @@ local M = {}
 --:   share = Number,
 --:   seek = Function({ Number, Boolean }, {}),
 --:   wave = Optional(toolbars.Wave),
+--:   live = Optional(Function({}, { Number })),
 --: }
 --: Said = {
 --:   sort = Map(String, String),
@@ -421,7 +422,7 @@ function M.new(o, around, feed)
 		--: is(key, String)
 		local progress = feed.progress and feed.progress(key)
 		if not progress then return nil end
-		local bar = { kind = "range", key = "progress", look = rule("progress"), label = "Progress", value = progress.share, text = math.floor(progress.share * 100 + 0.5) .. "%", set = progress.seek, wave = progress.wave } --: is(bar, things.Thing)
+		local bar = { kind = "range", key = "progress", look = rule("progress"), label = "Progress", value = progress.share, text = math.floor(progress.share * 100 + 0.5) .. "%", set = progress.seek, wave = progress.wave, live = progress.live } --: is(bar, things.Thing)
 		return bar
 	end
 	--: is_function(progress_of, { String }, { Optional(things.Thing) })

@@ -48,6 +48,8 @@ local M = {}
 
 -- In bytes. Up to here it's shown within about half a second, which grows with the length.
 local LARGE = 2 ^ 20
+-- What the formats with an entry in the setting `default_view` are called in "Always open … files as…".
+local LABELS = { markdown = "Markdown", html = "HTML", org = "Org" } --: is(LABELS, Map(String, String))
 -- Logical pixels.
 local WIDE, LEAST_HIGH, MOST_HIGH = 720, 160, 800
 -- They show something in the text.
@@ -318,7 +320,14 @@ function M.new(o)
 				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				noted:wrote("as")
 				if zoom then zoom(by) end
-			end, is_paper = true, looked = text.looked, reload = text.reload, shows_as = function() return is_text and "as_text" or "as_formatted" end } --: is(made, way.View)
+			end, is_paper = true, looked = text.looked, reload = text.reload, shows_as = function() return is_text and "as_text" or "as_formatted" end, default_of = function(id)
+				local value, setting_of = id == "as_formatted" and "formatted" or id == "as_text" and "text" or nil, around.view_setting
+				local setting = setting_of and setting_of(format)
+				if not value or not setting or not field then return nil end
+				local usual = setting.value or field:size() > LARGE and "text" or "formatted"
+				local out = { label = LABELS[format] or format, is_now = usual == value, set = function() setting.set(value) end } --: is(out, way.Default)
+				return out
+			end } --: is(made, way.View)
 			if is_text then return told(made) end
 			draw(look(), function(why)
 				if why and field then around.say(why) end

@@ -28,6 +28,7 @@ local shown = require("ui.shown")
 local sound_spectrograms = require("everything.sound_spectrograms")
 local spectrogram = require("sound.spectrogram")
 local timers = require("ui.timer")
+local kinds = require("files.kinds")
 local way = require("everything.way")
 
 --: Playing = {
@@ -45,12 +46,15 @@ local way = require("everything.way")
 --:   look = Function({}, { String, String }),
 --:   path_of = Function({ String }, { Optional(String) }),
 --:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean }),
+--:   view_of = Function({}, { Optional(String) }),
 --: }
 --: Spectrograms = {
 --:   other = also.Other,
 --:   plays = Function({ way.Around, Playing }, {}),
 --:   restyle = Function({}, {}),
 --: }
+
+local AUDIO = { id = "audio", value = "spectrogram", label = "audio" } --: is(AUDIO, also.Kind)
 
 local ceil, max, min = math.ceil, math.max, math.min
 
@@ -275,10 +279,16 @@ return function(o)
 	end
 	--: is_function(open, { way.Around, Function({ Optional(way.View) }, {}) }, {})
 
+	-- A video with sound has the view as well, and opens as the video whatever the setting for audio files says.
+	local function kind_of(around)
+		--: is(around, way.Around)
+		return kinds.of(around.thing.name) == "audio" and AUDIO or nil
+	end
+	--: is_function(kind_of, { way.Around }, { Optional(also.Kind) })
 	local other = { as = "spectrogram", action = "as_spectrogram", open = open, offers = function(around, _, hear)
 		local playing = playing_of[around]
 		hear(playing ~= nil and playing.track() ~= nil)
-	end, shares = false, blocked = "", cant = "Can't show the file as a spectrogram: the audio can't be read.", first = nil } --: is(other, also.Other)
+	end, shares = false, blocked = "", cant = "Can't show the file as a spectrogram: the audio can't be read.", first = function(around) return kind_of(around) ~= nil and o.view_of() == "spectrogram" end, kind = kind_of } --: is(other, also.Other)
 	local own = { other = other, plays = function(around, playing) playing_of[around] = playing end, restyle = function() styles:wrote("") end } --: is(own, Spectrograms)
 	return own
 end
