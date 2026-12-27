@@ -19,6 +19,7 @@
 --   Read: what was read of the things of one list: known(key), want(key, is_first), stop(): as files.read_values has them, by the list's keys
 --   arranging.supply(listed, read) -> the Supply of what is in a folder (everything.listed), with its names as keys. read: a Read; nil: nothing is read
 --   arranging.offered(kind, supply) -> the parts that it has something for
+--   arranging.read_names(kind) -> the names of the properties that have to be read from inside files for its parts
 --   arranging.orders(kind, supply) -> the ids it can be sorted by: "name", and each offered part; without a supply, each part
 --   Layout: a map: as: "tiles" or "list"; tiles, list: the ids of the parts that each shows, separated by spaces. preview: whether what is chosen is shown beside them, "true" or "false"; preview_wide: how wide that is (logical pixels). What isn't said is as in the kind's layout
 --   arranging.shown(kind, layout) -> the parts that it shows, in the order of the kind's
@@ -279,6 +280,24 @@ function M.supply(all, read)
 	return own
 end
 --: is_function(M.supply, { Listed, Optional(Read) }, { Supply })
+
+function M.read_names(kind)
+	--: is(kind, Kind)
+	local out, taken = {}, {} --: is(out, List(String)); is(taken, Set(String))
+	local function add(name)
+		--: is(name, Optional(String))
+		if name and not taken[name] then out[#out + 1], taken[name] = name, true end
+	end
+	--: is_function(add, { Optional(String) }, {})
+	for _, part in ipairs(kind.parts) do
+		if part.of then
+			add(part.name)
+			add(part.with)
+		end
+	end
+	return out
+end
+--: is_function(M.read_names, { Kind }, { List(String) })
 
 function M.offered(kind, supply)
 	--: is(kind, Kind); is(supply, Supply)

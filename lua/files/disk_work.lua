@@ -106,6 +106,12 @@ local function glance_at(all)
 	return kind or "other", tonumber(size or "") or 0, (tonumber(mtime or "") or 0) + (tonumber(ns or "") or 0) / 1e9, all:find("^%w+%z%d+%z%-?%d+%z%d+%z%d+%z%d+%z%d+%z%d+%z%-?%d+%z%d+%zh") ~= nil
 end
 --: is_function(glance_at, { String }, { String, Number, Number, Boolean })
+-- What a files.File of this item has as `version`: another text whenever the file is another one or was written to.
+local function version_of(status)
+	--: is(status, Status)
+	return ("%.0f %.0f.%09.0f"):format(status.number, status.ctime, status.ctime_ns)
+end
+--: is_function(version_of, { Status }, { String })
 local function status_of(value)
 	--: is(value, Optional(Value))
 	return to_status(value) or error("its previous status is missing", 0)
@@ -986,4 +992,4 @@ local function work(disk, memory, random, now_ms)
 end
 --: is_function(work, { on_disk.Files, memories.Memory, Function({ Number }, { String }), Function({}, { Number }) }, { Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }) })
 
-return { work = work, from_text = from_text, glance_at = glance_at, to_value = to_value, to_status = to_status, is_same = is_same, OUTERMOST = OUTERMOST }
+return { work = work, version_of = version_of, from_text = from_text, glance_at = glance_at, to_value = to_value, to_status = to_status, is_same = is_same, OUTERMOST = OUTERMOST }
