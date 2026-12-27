@@ -298,6 +298,10 @@ M.people = {
 	disconnect_audio_from_outputs = { label = "Disconnect from outputs", words = "audio sound stop hearing speakers headphones", is_here = true },
 	disconnect_audio_inputs = { label = "Disconnect inputs", words = "audio sound microphone remove", is_here = true },
 	sounds = { label = "Audio apps and devices", words = "sound playing recording list microphone speakers headphones output input", is_here = true },
+	history = { label = "History", words = "undo redo steps changes past earlier timeline actions done everything all", is_here = true },
+	show_history = { label = "Show history", words = "undo redo steps changes past earlier versions timeline", is_here = false },
+	go_to_step = { label = "Go to this step", words = "history undo redo jump back forward restore state", of_interface = true },
+	undo_from_step = { label = "Undo this step and later ones", words = "history take back revert jump", of_interface = true },
 	disconnect_all_audio = { label = "Disconnect from everything", words = "audio sound unplug remove connections all", of_interface = true },
 	show_idle_audio = { label = "Show idle audio", words = "sound connections everything all devices apps monitors", is_here = true, slot_group = "idle_audio" },
 	hide_idle_audio = { label = "Hide idle audio", words = "sound connections only active playing recording", is_here = true, slot_group = "idle_audio" },
@@ -422,6 +426,7 @@ M.list_labels = {
 	programs = { layout_for_all = "Always use this view for running programs", sort_for_all = "Always use this order for running programs", filter_always = "Always open running programs with this filter" },
 	services = { layout_for_all = "Always use this view for services", sort_for_all = "Always use this order for services", filter_always = "Always open services with this filter" },
 	sounds = { layout_for_all = "Always use this view for audio apps and devices", sort_for_all = "Always use this order for audio apps and devices", filter_always = "Always open audio apps and devices with this filter" },
+	history = { layout_for_all = "Always use this view for the history", sort_for_all = "Always use this order for the history", filter_always = "Always open the history with this filter" },
 }
 --: is(M.list_labels, Map(String, Map(String, String)))
 
@@ -739,6 +744,7 @@ M.slots = {
 	program = { "copy_path", "copy_value", "pause", "close", "open_parent", "end_now", "ask_to_end", "find" },
 	["schedules.service_rows.Row"] = { "start_service", "enable_service", "restart_service", "close", "open", "disable_service", "stop_service", "find" },
 	["everything.sound_rows.Row"] = { "copy_path", "rename", "disconnect_all_audio", "close", "open", "remove", "undo", "find" },
+	["everything.history_rows.Row"] = { "copy_path", "rename", "go_to_step", "close", "open", "undo_from_step", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 
@@ -1118,6 +1124,7 @@ M.sources = {
 	tasks = { label = "Tasks in notes", scope = { "task", "tasks", "todo" } },
 	programs = { label = "Running programs", scope = { "process", "processes" } },
 	sounds = { label = "Audio apps and devices", scope = { "audio", "sound" } },
+	history = { label = "History", scope = { "history", "undone", "steps" } },
 	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },
 } --: is(M.sources, Map(String, Source))
 

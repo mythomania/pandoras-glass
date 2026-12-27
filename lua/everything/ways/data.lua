@@ -531,7 +531,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				return found
 			end
 			--: is_function(list_here, {}, { Optional(String) })
-			local history = { text = "typing", can = text.history.can, step = text.history.step } --: is(history, way.History)
+			local history = { text = "typing", can = text.history.can, step = text.history.step, steps = text.history.steps } --: is(history, way.History)
 			local view = nil --: is(view, Optional(way.View))
 			local show
 			-- Not in the browser, which can't draw it.
@@ -658,7 +658,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				local all = is_forth and on.undone or on.done
 				local last = all[#all]
 				-- Kinds of typing are single words; other kinds are descriptions.
-				history.text = last and last.kind:find(" ", 1, true) and last.kind or last and last.kind == "pasting" and "paste" or "typing"
+				history.text = last and open_text.step_text(last.kind) or "typing"
 				return true
 			end
 			history.step = function(is_forth)

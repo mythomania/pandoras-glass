@@ -17,6 +17,7 @@
 --     anywhere: for calling up the search window while another program has the keyboard. keys(): keys.keys' Keys, or nil where the system has none. hint: what to tell a person who has to set the key
 --       themselves, with the command for it. nil: that can't be done here
 --     sources: what the search window searches besides the actions, the recently opened things and the files (everything.sources); nil: nothing
+--     history: the record of what was done and can be undone (everything.history), which the windows tell of their steps; nil: there is none
 --     journal: the state from the last run. unix_time, now_ms, wake: as in linux.system. log(message)
 --   Program_: start(): restores the windows of the last run; opens the command palette if there were none. asked(paths, token): the program was started, possibly while already running, to open these files and folders; without any, it opens the command palette. token: as for ui.window's in_name_of, or nil. is_opening(): a window is being opened, or something is still being written
 --     stays(): whether it's to go on without a window, until quit() is called. say(text): shows a message beside the front window. quit(): ends the program, and all windows are restored next time. is_ending(): whether that was called, or the desktop has ended. finish(): saves what isn't saved yet
@@ -51,6 +52,7 @@ local folders = require("folders.folder")
 local following = require("everything.following")
 local dropping = require("everything.dropping")
 local handed = require("everything.handed")
+local histories = require("everything.history")
 local manys = require("everything.many")
 local hash = require("web.hash")
 local journals = require("everything.journal")
@@ -225,6 +227,7 @@ local M = {}
 --:   folder = Function({ String }, { folders.Folder }),
 --:   find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }),
 --:   journal = journals.Journal,
+--:   history = Optional(histories.Record),
 --:   unix_time = Function({}, { Number }),
 --:   now_ms = Function({}, { Number }),
 --:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
@@ -2208,7 +2211,11 @@ function M.new(o)
 				if trouble ~= "" and by then by.say(trouble) end
 				if new and by then put_next_to(by, new) end
 			end, nil, nil, true)
-		end, reopen_closed = reopen_last, open_again = function(one, by, steps, view)
+		end, reopen_closed = reopen_last, history = o.history, open_history = o.history and function(words)
+			local history = o.history
+			-- A window of the list whose filter has these words, as a person would type them there.
+			if history then open_at(history.at, history.title, object({ view = object({ filter = object({ text = words }) }) }), function(_, trouble) if trouble ~= "" then o.log(trouble) end end) end
+		end or nil, open_again = function(one, by, steps, view)
 			open_at(one.at, one.name, nil, function(new, trouble)
 				if new and steps then new.hand(steps) end
 				if trouble ~= "" and by then by.say(trouble) end
@@ -2304,7 +2311,11 @@ function M.new(o)
 		end, restored = function(own, workspace)
 			hidden_on[own.id] = workspace
 			tell_hidden()
-		end, kept_at_once = function() keep(nothing) end, edited = function(own, name, how, edit, field) done_in.heard(key_of(own.thing.at), name, how, edit, field) end,
+		end, kept_at_once = function() keep(nothing) end, edited = function(own, name, how, edit, field)
+			done_in.heard(key_of(own.thing.at), name, how, edit, field)
+			local history = o.history
+			if history then history.edited(edit, how, own.thing.at) end
+		end,
 		applied = function(at)
 			local path = disk.path_of(at)
 			return path and o.applied(path) or nil

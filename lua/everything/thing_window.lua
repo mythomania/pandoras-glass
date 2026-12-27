@@ -35,6 +35,7 @@ local declared_settings = require("everything.declared_settings")
 local following = require("everything.following")
 local droppings = require("everything.dropping")
 local handed = require("everything.handed")
+local histories = require("everything.history")
 local invoking = require("actions.invoking")
 local json = require("web.json")
 local keeping = require("ui.kept")
@@ -71,6 +72,7 @@ local usages = require("actions.usage")
 local values = require("web.values")
 local visits = require("everything.visits")
 local way = require("everything.way")
+local window_history = require("everything.window_history")
 
 local M = {}
 
@@ -245,6 +247,8 @@ local M = {}
 --:   held = Optional(helds.Held),
 --:   restart = Optional(Function({}, { Optional(Function({}, {})) })),
 --:   reopen_closed = Optional(Function({}, { Optional(recently_closed.Last) })),
+--:   history = Optional(histories.Record),
+--:   open_history = Optional(Function({ String }, {})),
 --:   origin_of = Optional(Function({ String }, { Optional(Origin) })),
 --:   open_link = Optional(Function({ String, Function({ String }, {}) }, {})),
 --:   download_from = Optional(Function({ String, String, Own, Boolean }, {})),
@@ -472,6 +476,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 
 	local done, undone = {}, {}
 	--: is(done, List(Change)); is(undone, List(Change))
+	-- What the record of all steps (everything.history) is told of these. Made once the functions that it calls are there.
+	local past = nil --: is(past, Optional(window_history.Past))
 	-- What the drop would do, while something is held over it.
 	local dropping = ""
 	local said, said_timer = "", nil --: is(said_timer, Optional(timers.Timer))
@@ -511,8 +517,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			first = i
 		end
 		for i = first, #list do
-			local ask = list[i] and list[i].kept
-			if ask then out[#out + 1] = ask() end
+			local one = list[i]
+			local ask = one and one.kept
+			if one and ask then out[#out + 1] = past and past.kept(one, ask()) or ask() end
 		end
 		return { is = "list", items = out }
 	end
@@ -533,6 +540,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: is(change, Change)
 		done[#done + 1], undone = change, {}
 		noted:wrote("done")
+		if past then past.did(change) end
 		if own then program.kept_at_once(own) end
 	end
 	-- A change's text begins with a verb, as in "rename “sea”". What has none here is what an action is called.
@@ -577,6 +585,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				say((is_forth and "Redo" or "Undo") .. " stopped halfway: " .. last.text .. ". " .. (is_forth and "Redo" or "Undo") .. " again to finish.")
 			elseif why then
 				failed, more = last, {}
+				if past then past.troubled(last, why) end
 				say((is_forth and "Can't redo: " or "Can't undo: ") .. last.text .. ". " .. why)
 			else
 				-- It can be another list by now, if something was done meanwhile.
@@ -588,6 +597,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				say((is_forth and "Redone: " or "Undone: ") .. last.text)
 			end
 			noted:wrote("done")
+			if past then past.changed() end
 			if own then program.kept_at_once(own) end
 			local next_ = table.remove(more, 1)
 			if next_ ~= nil then step(next_) end
@@ -1076,6 +1086,21 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		noted:wrote("editing")
 		program.save()
 	end
+	past = window_history.new({ record = program.history, name = function() return mine.name end, at = function() return mine.at end, lists = function() return done, undone end,
+		history = function() return view and view.history end, failed = function() return failed end, saved = function()
+			if not view then return nil, nil end
+			return own_fields.done or { is = "list", items = {} }, own_fields.undone
+		end, step = function(is_forth)
+			local tool = editing
+			-- What is just being done with a tool isn't a step yet.
+			if tool then
+				tool.give_up()
+				if not tool.stays then edit(false, nil) end
+			end
+			local _, go = step_of(is_forth)
+			if go then go() end
+		end })
+	stops[#stops + 1] = function() if past then past.close() end end
 	local function own_actions(what)
 		--: is(what, List(Thing))
 		local out, is_self, needs_all = {}, what[1] == mine, {}
@@ -1342,6 +1367,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local _, step = step_of(true)
 			if step then step() end
 		end)) end
+		local open_history = program.open_history
+		-- Of one thing in a list, the steps that name it; else those of what the window shows.
+		if open_history then add("show_history", now(function() open_history(not is_self and #what == 1 and what[1] and what[1].name or mine.name) end)) end
 		local lost = failed
 		if lost then add("give_up_step", now(function()
 			for _, list in ipairs({ done, undone }) do
@@ -1349,6 +1377,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end
 			failed = nil
 			noted:wrote("done")
+			if past then past.changed() end
 			if own then program.kept_at_once(own) end
 		end)) end
 		local ask, asked_in = is_self and not inside and program.asking and program.asking(mine.at) or nil, own
