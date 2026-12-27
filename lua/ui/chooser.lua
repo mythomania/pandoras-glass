@@ -20,7 +20,7 @@
 --     is_segmented: of a group "one" whose choices should all stay in sight: they stand in place of the button as joined segments, each with its sign and the set one marked, followed by a
 --     segment that opens the panel. With more than MOST_SEGMENTS choices, one without a sign, too little room or `shows` other than "icon", the button is there as for any chooser
 --   Choice: sign: one of ui.signs': before its label in a group "do", and alone on a segment. hint: said with its label while the pointer is over its segment, such as its key
---   Groups with a label stand side by side, the others below them
+--   Groups with a label stand side by side, the others below them. A group without choices isn't shown, so nobody who makes groups has to leave an empty one out
 local arranges = require("ui.arrange")
 local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
@@ -331,14 +331,15 @@ function M.panel(own, o)
 	end
 	local groups = own.groups()
 	for _, group in ipairs(groups) do
-		if group.label == "" then continue end
+		-- A heading stands for what can be chosen below it: a group that has nothing now isn't there, whoever made it and why it's empty.
+		if group.label == "" or #group.choices == 0 then continue end
 		local rows = { { kind = "text", text = group.label, style = o.person.style(LETTERS - 2), color = colors.pale, halo = colors.halo } } --: is(rows, List(elements.Element))
 		for i, one in ipairs(group.choices) do rows[i + 1] = row_of(own, group, one, o) end
 		columns[#columns + 1] = { kind = "group", key = group.label, is = { role = "group", name = group.label }, arrange = ROWS, children = rows }
 	end
 	if #columns > 0 then children[#children + 1] = { kind = "group", key = "columns", arrange = COLUMNS, children = columns } end
 	for i, group in ipairs(groups) do
-		if group.label ~= "" then continue end
+		if group.label ~= "" or #group.choices == 0 then continue end
 		if #children > 0 then children[#children + 1] = { kind = "drawing", w = 0, h = 9, draw = line, args = { colors.line } } end
 		local rows = {} --: is(rows, List(elements.Element))
 		for k, one in ipairs(group.choices) do rows[k] = row_of(own, group, one, o) end

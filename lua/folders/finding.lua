@@ -35,6 +35,9 @@ local M = {}
 -- The `what` of the loss for a folder that can't be listed. content: its path.
 M.LOST_FOLDER = "the content of a folder"
 
+-- The version of what files.finding's ask_for gives of a file's own properties: since 2 with what their texts are written as. An index reads its files again when it changes.
+local OWN = " own 2"
+
 -- Files are read one at a time, so small parts give results early.
 local PIECE = 8
 -- How many files are asked for at the same time.
@@ -380,7 +383,7 @@ function M.source(options)
 		--: is(all, List(String))
 		for path, one in pairs(recent) do if one.is_again then all[#all + 1] = path end end
 		return all
-	end, is_heard = function() return tell ~= nil and not are_some_left end, again_ms = sources.AGAIN_MS, is_tree = true, version = (options.read_text and "texts 1" or "1") .. (options.read_properties and " " .. options.read_properties.version or "") }
+	end, is_heard = function() return tell ~= nil and not are_some_left end, again_ms = sources.AGAIN_MS, is_tree = true, version = (options.read_text and "texts 1" or "1") .. OWN .. (options.read_properties and " " .. options.read_properties.version or "") }
 end
 --: is_function(M.source, { ToFind }, { sources.Source(Found) })
 

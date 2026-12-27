@@ -706,7 +706,16 @@ The shape is the coordinator's, from the user's "'tags' are a subset of arbitrar
 - **A kind declared for a name that already has values** changes nothing that is kept: a value that isn't of the kind stays the text it was, is shown as that, and sorts last. Taken by the agent that built kinds. Open: offering to convert them, or refusing the declaration while such values exist.
 - **Which names get a column.** Taken by the agent: those with a declared kind, those set lately (forty), and `tag`; not every name that the things of a folder have, which would need all of them read before the menu of columns can open. Open: whether a name that only another program wrote (Dolphin's `user.baloo.rating`) should show up by itself.
 - **A date is a day without a time and without a time zone** (`times.days.Day`): `2026-12-27` is the same day everywhere. Taken by the agent. A moment with a time has no kind yet.
-- **`rating:>3` leaves 3 out** for a declared number; the lengths and sizes of the search (`length:>90s`) have always had the bound in them. Taken by the agent; one of the two should give way.
+- **`>` and `<` leave their bound out, everywhere** (`rating:>3` finds no 3, `length:>90s` no film that `length:90s` finds); `>=` and `<=` have it. One rule since the
+  faults of December 27, where a film's length had had the bound in it. The coordinator asked for one rule; which one was taken by the agent that made it: if `>` had the
+  bound there would be no way to ask for more than it. With it, a typed length stands for the half second around it also at the ends of a range, so `length:10min..`
+  begins at 9:59.5 and `length:1:30..2:00` ends at 2:00.5.
+- **Every index reads its files again once** after this version, as a file's own properties now also come as what their texts are written as (`4` as the number 4), so that
+  `rating:>3` finds files in indexed folders. Taken by the agent. The other way, giving the declared kinds to the processes that read files, would read every file again
+  at each declaration.
+- **Properties that the store keeps go along with a move or rename made in the app,** and come back with Undo. Taken (the coordinator's). Not along: with a copy, and
+  with a move that another program makes. Open: whether a copy should get them, and whether a thing that disappears from a followed folder while another with the same
+  content appears should count as moved.
 - **A command with arguments in the settings** is written `set_property name=rating value=5`, the values as words or in double quotes, as the key of the table (`key_bindings`). Taken by the agent. Open: a form for it in the settings window, where a binding is made by pressing the key (`key_setting`), which knows no arguments.
 - **May the app write into other programs' data** (a browser's bookmarks, GTK's and KDE's lists of places)? Taken: never. A browser's bookmarks are read when a person asks for an import (bookmarks.md); GTK's and KDE's lists aren't read.
 - **A file that doesn't take a property** (it can't be written to, or its file system has no extended attributes) gets it in the app's store, without a word. Taken by the agent that built it. Open: saying so, as such a property doesn't travel with the file and no other program sees it.
@@ -744,7 +753,7 @@ Built as [bookmarks.md](bookmarks.md) says. The outline is the coordinator's; th
 - **Removed here stays removed,** also when the browser changes that bookmark later. The only way to get it again is to undo the import, or to remove and add it in the browser. Open: an import that brings everything again.
 - **Changed here wins** over a change in the browser for the same property; other properties of that bookmark still follow the browser.
 - **The same address in two browsers, or twice in one, is one thing** with a `bookmark` and a `folder` for each.
-- **An imported bookmark opens in the desktop's browser,** whichever it came from, and a failure to open is only logged.
+- **An imported bookmark opens in the desktop's browser,** whichever it came from. A failure to open is said in the window.
 - **Not looked in:** Flatpak's and Snap's profile folders, and browsers other than the six.
 - **What an import remembers** is one text for each source in the store, rewritten when the source changed; the store keeps its earlier values, so many imports of a large, changing profile grow it.
 

@@ -10,6 +10,10 @@
 --     folder_at(path), index(path): as in everything.file_search. nil: roots have no path, and what a .gitignore leaves out is found as well
 --     roots(): the folders. at: the address. name: its display name. folder: the folder itself. path: on the disk, or nil
 --     find's fourth parameter, reads: "names": no file is read; "indexed" or nil: contents only from an index, but conditions such as camera: always read files; "all": all contents. add(things): more results; {}: none by name.
+--     find's fifth parameter, only: an Only. The search is then about what is at these paths, and finds of it what it would find without this, having looked at
+--       nothing else: the folders on the way are listed, and no other file is read. In a folder with an index it reads these files itself, which finds the same
+--       (folders.indexed). nil: about everything in the folders
+--       Only: these: paths of things, each by itself: a folder without what is in it. with_inside: paths of things with all that is in them
 --     ended(is_left_out): the search is complete, or has found MOST results. is_left_out: there are contents that "all" would search besides
 --     Names come before contents, as reading all files can take long. A name also fits if its path has all words and the name at least one of them, such as "text/editor" or "editor text"
 --     Found: thing; places: the names of its parent folders, outermost first; line: the matching line or property, if the name doesn't match
@@ -42,7 +46,17 @@ local M = {}
 -- place: the index that knows the root's names, if there is one. known: the names that are kept of it, if it has no index
 --: Walk = { root = Root, list = Function({ results.Told(results.Part(folder_finding.Found)) }, { results.Running }), place = Optional(file_search.Place), known = Optional(known_names.Known) }
 --: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.FolderAt), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(known_names.KnownNames), titled = Optional(Boolean), kind_of = Optional(Function({ String }, { Optional(property_kind.Kind) })) }
---: Look = Function({ String, Function({ List(Found) }, {}), Function({ Boolean }, {}), Optional(String) }, { results.Running })
+--: Only = {
+--:   these = List(String),
+--:   with_inside = List(String),
+--: }
+--: Look = Function({ String, Function({ List(Found) }, {}), Function({ Boolean }, {}), Optional(String), Optional(Only) }, { results.Running })
+-- What of a folder a search is about. is_meant: the folder itself, as an entry. all: and everything in it. below: by name, what of each of these entries
+--: Wanted = {
+--:   is_meant = Boolean,
+--:   all = Boolean,
+--:   below = Map(String, Wanted),
+--: }
 -- The part of MOST that names can take, so that some is left for contents.
 local MOST_NAMES = 200
 -- So many names are taken from an index for one search: with more that have a word, the text is too short to say which are meant.
@@ -82,6 +96,57 @@ local function visible(folder)
 end
 --: is_function(visible, { folders.Folder }, { folders.Folder })
 seen = visible
+
+-- The part of a folder that `wanted` names. It lists the folder, so what the folder leaves out stays left out. A folder on the way to something is an entry of it
+-- as well, as there is no other way to what is in it; whoever asked takes of what is found only what was asked about.
+local function only_these(tools, folder, wanted)
+	--: is(tools, results.Tools); is(folder, folders.Folder); is(wanted, Wanted)
+	local function some(told)
+		--: is(told, results.Told(results.Part(folders.Entry)))
+		local function hear(listed)
+			--: is(listed, results.Result(results.Part(folders.Entry)))
+			if listed.is ~= "done" then return told(listed) end
+			local out, more = {}, listed.value.list_more --: is(out, List(folders.Entry))
+			for _, one in ipairs(listed.value.items) do
+				local below = wanted.below[one.name]
+				if not below then continue end
+				if below.all or below.is_meant and one.is ~= "folder" then out[#out + 1] = one
+				elseif one.is == "folder" then
+					-- A folder that is meant by itself isn't listed.
+					local empty = { list = function(hear) return results.later(tools, hear, results.part({}, nil, {})) end, find_one = one.find_one } --: is(empty, folders.Folder)
+					local inside = next(below.below) and only_these(tools, one, below) or empty
+					out[#out + 1] = folders.subfolder(one.name, inside, { changed_at_unix_seconds = one.changed_at_unix_seconds, told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
+				else continue end
+			end
+			local list_more = nil --: is(list_more, Optional(Function({ results.Told(results.Part(folders.Entry)) }, { results.Running })))
+			if more then list_more = function(told_more) return more(some(told_more)) end end
+			told(results.part(out, list_more, listed.value.losses))
+		end
+		--: is(hear, results.Told(results.Part(folders.Entry)))
+		return hear
+	end
+	--: is_function(some, { results.Told(results.Part(folders.Entry)) }, { results.Told(results.Part(folders.Entry)) })
+	return { list = function(told) return folder.list(some(told)) end, find_one = folder.find_one }
+end
+--: is_function(only_these, { results.Tools, folders.Folder, Wanted }, { folders.Folder })
+
+-- What of the folder at `root` these paths name; nil: nothing.
+local function wanted_below(top, root, only, with_inside)
+	--: is(top, Optional(Wanted)); is(root, String); is(only, List(String)); is(with_inside, Boolean)
+	local base = root:sub(-1) == "/" and root or root .. "/"
+	for _, path in ipairs(only) do
+		if path:sub(1, #base) ~= base then continue end
+		local first = top or { is_meant = false, all = false, below = {} } --: is(first, Wanted)
+		local at = first
+		for name in path:sub(#base + 1):gmatch("[^/]+") do
+			local next_ = at.below[name] or { is_meant = false, all = false, below = {} } --: is(next_, Wanted)
+			at.below[name], at = next_, next_
+		end
+		if at ~= first then top, at.is_meant, at.all = first, true, at.all or with_inside end
+	end
+	return top
+end
+--: is_function(wanted_below, { Optional(Wanted), String, List(String), Boolean }, { Optional(Wanted) })
 
 local function line_with(text, word)
 	--: is(text, String)
@@ -123,8 +188,8 @@ end
 function M.new(o)
 	--: is(o, Options)
 	local reach = o.reach
-	return function(words, add, told_end, reads_what)
-		--: is(told_end, Function({ Boolean }, {})); is(reads_what, Optional(String))
+	return function(words, add, told_end, reads_what, only)
+		--: is(told_end, Function({ Boolean }, {})); is(reads_what, Optional(String)); is(only, Optional(Only))
 		local lines = weak_map() --: is(lines, Map(files.File, String))
 		local conditions, sought = typed_search(words, o.kind_of)
 		-- Only says why a file was found, so any of the properties that fit will do.
@@ -190,10 +255,15 @@ function M.new(o)
 			local folder_at, path, index, names = o.folder_at, root.path, o.index, o.names
 			-- Without a path it's a folder that somebody else shares, and what is around it isn't to be read.
 			local shown, rules = visible(root.folder), nil --: is(rules, Optional(left_out.Rules))
+			local among = only and path and wanted_below(wanted_below(nil, path, only.these, false), path, only.with_inside, true) or nil
+			if only and not among then continue end
 			if folder_at and path then shown, rules = left_out.without(o.tools, folder_at, path) end
+			if among then shown = only_these(o.tools, shown, among) end
 			local walk = folder_finding.findable(o.tools, shown, read_text, read_properties)
 			local place = index and path and index(path)
-			walks[i] = { root = root, list = folder_finding.list_below(o.tools, shown), place = place or nil, known = names and path and (not place or o.titled and names.is_titled(path)) and names.of(path, shown, rules) or nil }
+			-- An index and the kept names answer for the whole folder: a part of it is read.
+			local asked = not among and place or nil
+			walks[#walks + 1] = { root = root, list = folder_finding.list_below(o.tools, shown), place = asked, known = not among and names and path and (not place or o.titled and names.is_titled(path)) and names.of(path, shown, rules) or nil }
 			if not place then
 				all_indexed = false
 				if not reads_all then
@@ -201,7 +271,7 @@ function M.new(o)
 					continue
 				end
 			end
-			sources[#sources + 1] = { name = name, findable = place and folder_indexed.findable({ tools = o.tools, index = place.index, below = place.below, walk = walk, read_text = read_text, read_properties = read_properties }) or walk }
+			sources[#sources + 1] = { name = name, findable = place and asked and folder_indexed.findable({ tools = o.tools, index = place.index, below = place.below, walk = walk, read_text = read_text, read_properties = read_properties }) or walk }
 		end
 		local steps, count, taken = results.steps(), 0, {} --: is(taken, Set(String))
 		local folded = {} --: is(folded, List(String))

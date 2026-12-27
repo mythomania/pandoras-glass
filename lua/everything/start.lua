@@ -386,10 +386,11 @@ if clipboard.keeper then
 	-- With the actions that import bookmarks into the same store (docs/bookmarks.md).
 	set_properties = require("everything.starting.bookmarks")({ files = sys.files, random = sys.random, open_database = sys.open_database, cache = sys.own_path("cache"), home = home, config = os.getenv("XDG_CONFIG_HOME"), tools = tools_,
 		kept = kept, store = clipboard.keeper.person, path_of = on_disk.path_of,
-		properties = require("everything.set_properties").new({ kept = kept, path_of = on_disk.path_of, folder = disk.at, kinds = require("finding.kinds_in_store")({ store = clipboard.keeper.person }), find = things.find,
-			changed = function() if saved_searches then saved_searches.changed() end end, today = function() return (days.parts(zones.clock(zone, sys.unix_time()))) end }) })
+		properties = require("everything.set_properties").new({ kept = kept, path_of = on_disk.path_of, at_of = function(path) return on_disk.at_of(reach, path) end, folder = disk.at,
+			kinds = require("finding.kinds_in_store")({ store = clipboard.keeper.person }), find = things.find, today = function() return (days.parts(zones.clock(zone, sys.unix_time()))) end }) })
+	set_properties.follow(function(keys) if saved_searches then saved_searches.changed(keys) end end)
 end
-saved_searches = clipboard.keeper and require("everything.saved_searches").new({ store = clipboard.keeper.person, tools = tools_, look = function(words, add, ended, reads) return program.search(words, add, ended, reads) end,
+saved_searches = clipboard.keeper and require("everything.saved_searches").new({ store = clipboard.keeper.person, tools = tools_, look = function(words, add, ended, reads, only) return program.search(words, add, ended, reads, only) end,
 	in_store = set_properties and set_properties.find_kept or nil, path_of = on_disk.path_of, folder = disk.at, roots = function() return program.searched_folders() end,
 	begin = function(at, listing) begins[at] = function(side) return require("everything.search_rows_carried").Listing(side).write(listing, at) end end }) or nil
 local kind_of = set_properties and set_properties.kind_of or nil
