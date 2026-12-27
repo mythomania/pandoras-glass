@@ -9,6 +9,7 @@
 --       set_master(volume), set_first(volume): write the settings
 --     display(), show(kind): the settings of what moves with the sound of an audio file (everything.moving_levels' Display), and writes its kind; nil: nothing moves
 --     stage: everything.one_playing's; nil: none. A file that plays in a folder goes on in the window that opens it, where it is
+--     shared(around, playing): called when a view is open, with what another view of the file in the same window does with what plays here (everything.ways.spectrogram's Playing); nil: there is none
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
@@ -35,6 +36,7 @@ local turned = require("film.turned")
 local values = require("web.values")
 local way = require("everything.way")
 local sound_peaks = require("everything.sound_peaks")
+local spectrograms = require("everything.ways.spectrogram")
 local kinds = require("files.kinds")
 
 --: local Json = json.Json
@@ -53,6 +55,7 @@ local kinds = require("files.kinds")
 --:   show = Optional(Function({ String }, {})),
 --:   peaks_of = Optional(Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean })),
 --:   peaks = Optional(Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Wave) })),
+--:   shared = Optional(Function({ way.Around, spectrograms.Playing }, {})),
 --: }
 --: Volumes = { first = Function({}, { Number }), master = Function({}, { Number }), set_master = Function({ Number }, {}), set_first = Function({ Number }, {}) }
 --: Named = { title = String, language = String }
@@ -821,6 +824,15 @@ return function(o)
 					done()
 				end, is_paper = is_plain } --: is(view, way.View)
 				offered = view
+				local share = o.shared
+				if share then
+					local playing = { view = view, changes = noted, open = open_film, length = length, position = position, go = go_to, is_playing = function() return player ~= nil and player.is_playing end,
+						track = function()
+							local own = film
+							return own and not own.pictures and own.sounds[state.sound + 1] and state.sound + 1 or nil
+						end } --: is(playing, spectrograms.Playing)
+					share(around, playing)
+				end
 				told(view)
 			end)
 		end)
