@@ -289,6 +289,15 @@ The user went through docs/questions.md. Their words, by entry:
   the other controls worked iirc"; later "hmm seems fine now". Measuring the home folder: "im only getting 60k/s on ~"
 - The dead controls again: "oh god the x/squares not working is back. maybe its when its opened in squares mode like e.g. 'reopen
   last window'"
+- Painting a value: "should e.g. drag on a list of checkbox controls toggle them all to whatever value the first one was? too ad-hoc?"
+- The side preview with several items chosen: "'several items are selected' in side preview is weird"; "hmm what would a user
+  expect there"; to what other file managers do: "going by what users want?"; then: "i guess we *would* possibly want
+  summaries/aggregate statistics or whatever as well right?", "tangentially related, possibly quick actions for multi-select
+  (contextual actions)", "e.g. archive into any of various formats".
+- Where the side preview is: "also idk if side preview opening on the right (in the same window too) is not ad-hoc", "although tbf i
+  think things opening in separate windows vs same window should both be supported. not sure which side preview should be by
+  default, but global toggle for default (e.g. controls inside window and/or 'standard' controls, and sidebar inside window etc)",
+  "idk!!!"
 
 ## Status, December 27, 2026
 
