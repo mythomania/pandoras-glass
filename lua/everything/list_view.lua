@@ -556,31 +556,41 @@ function M.new(o, around, feed)
 		noted:wrote("all")
 	end
 	--: is_function(arrange, { Boolean }, {})
-	-- While all files are read to sort them: how many there were to read, and about how many are left. to_read 0: nothing is being read.
+	-- While all files are read to sort or filter them: how many there were to read, and about how many are left. to_read 0: nothing is being read.
 	local to_read, left_to_read = 0, 0
+	-- How many files the filter hides because they aren't read, and won't be unless somebody asks.
+	local not_read = 0
 	local function stop_reading()
-		local reading = has.supply.reading
+		local reading, wanted = has.supply.reading, arranging.read_kinds(kind, { by = "name" }, filter)
 		if reading then reading.stop() end
 		to_read, left_to_read = 0, 0
+		not_read = reading and wanted ~= "" and reading.left(wanted) or 0
 		noted:wrote("all")
 	end
-	-- Sorting by what is inside the files needs all of them read: that is said, and above o.most_read only done when asked (is_asked).
+	-- The kinds of files that the sort and the filter need read.
+	local function kinds_to_read() return arranging.read_kinds(kind, sort, filter) end
+	--: is_function(kinds_to_read, {}, { String })
+	-- Sorting or filtering by what is inside the files needs all of them read: that is said, and above o.most_read only done when asked (is_asked).
 	local function read_to_sort(is_asked)
 		--: is(is_asked, Boolean)
-		local reading, by = has.supply.reading, sort.by
-		local left = reading and by and reading.left(by) or 0
-		if not reading or not by or left == 0 then
+		local reading, wanted = has.supply.reading, kinds_to_read()
+		local left = reading and wanted ~= "" and reading.left(wanted) or 0
+		not_read = 0
+		if not reading or left == 0 then
 			to_read, left_to_read = 0, 0
 			return
 		end
-		local label = by
-		for _, one in ipairs(kind.parts) do if one.id == by then label = one.label end end
 		local files_text = left == 1 and "1 file" or json.number(left) .. " files"
-		if is_asked or left <= (o.most_read and o.most_read() or 0) then
-			reading.all(by)
+		-- to_read > 0: somebody asked for all of them, and the folder was listed again meanwhile.
+		if is_asked or to_read > 0 or left <= (o.most_read and o.most_read() or 0) then
+			reading.all(wanted)
 			to_read, left_to_read = math.max(to_read - left_to_read + left, left), left
 		else
-			around.say("Sorted by “" .. label .. "” as far as it's known. “Read all” reads the other " .. files_text)
+			local for_filter = arranging.read_kinds(kind, { by = "name" }, filter)
+			not_read = for_filter ~= "" and reading.left(for_filter) or 0
+			local label = nil --: is(label, Optional(String))
+			for _, one in ipairs(kind.parts) do if one.id == sort.by and one.of then label = one.label end end
+			around.say((label and "Sorted by “" .. label .. "”" or "Filtered") .. " as far as it's known. “Read all” reads the other " .. files_text)
 		end
 	end
 	--: is_function(read_to_sort, { Boolean }, {})
@@ -604,10 +614,15 @@ function M.new(o, around, feed)
 			-- Each row that is told as changed may be one that was read; when none seem left, they are counted.
 			left_to_read = left_to_read - #keys
 			if left_to_read <= 0 then
-				local reading, by = has.supply.reading, sort.by
-				left_to_read = reading and by and reading.left(by) or 0
+				local reading, wanted = has.supply.reading, kinds_to_read()
+				left_to_read = reading and wanted ~= "" and reading.left(wanted) or 0
 				if left_to_read == 0 then to_read = 0 end
 			end
+		end
+		if keys and not_read > 0 then
+			-- Rows that somebody looked at were read.
+			local reading, wanted = has.supply.reading, arranging.read_kinds(kind, { by = "name" }, filter)
+			not_read = reading and wanted ~= "" and reading.left(wanted) or 0
 		end
 		if filing ~= nil and is_same(sort, said_now().sort) and midnight == clock().midnight then
 			if keys then new = order.changed(keys) else keys, new = order.came(has.supply) end
@@ -654,6 +669,7 @@ function M.new(o, around, feed)
 			words:touched()
 		end
 		arrange(true)
+		read_to_sort(false)
 		around.keep()
 	end
 	--: is_function(filter_by, { Map(String, String) }, {})
@@ -831,16 +847,35 @@ function M.new(o, around, feed)
 	--: is_function(is_usual, {}, { Boolean })
 	local filtering = { id = "filter", label = around.label("filter"), field = words, says = function()
 		noted:read("all")
-		return next(filter) and order.count() .. " of " .. order.total() .. " · " .. arranging.says(kind, filter) or nil
+		if not next(filter) then return nil end
+		local says = order.count() .. " of " .. order.total() .. " · " .. arranging.says(kind, filter)
+		-- The sort control counts if the files are read for it too.
+		local by_read = false
+		for _, one in ipairs(kind.parts) do by_read = by_read or one.id == said("by") and one.of ~= nil end
+		if to_read == 0 and not_read > 0 then return says .. " · " .. (not_read == 1 and "1 file not read" or json.number(not_read) .. " files not read") end
+		if to_read == 0 or by_read then return says end
+		return says .. " · read " .. json.number(to_read - left_to_read) .. " of " .. json.number(to_read) .. " files"
 	end, is_kept = function()
 		noted:read("all")
 		return next(filter) ~= nil
-	end, clear = function() filter_by({}) end, groups = function()
+	end, clear = function()
+		-- What was only read for the filter isn't needed any more.
+		local by_read = false
+		for _, one in ipairs(kind.parts) do by_read = by_read or one.id == said("by") and one.of ~= nil end
+		if to_read > 0 and not by_read then stop_reading() end
+		filter_by({})
+	end, groups = function()
 		noted:read("all")
 		local out = {} --: is(out, List(choosers.Group))
 		for _, group in ipairs(kind.groups) do
-			local choices = {} --: is(choices, List(choosers.Choice))
-			if group.is == "text" then
+			local choices, inside, there = {}, group.of, has.supply.there --: is(choices, List(choosers.Choice))
+			if inside then
+				if not filter[group.id] and not (there and there(inside)) then continue end
+				-- Counted once every such file is read: a count of those read so far would look like the folder's.
+				local reading = has.supply.reading
+				local counts = (not reading or reading.left(inside) == 0) and arranging.counts(group, has.supply) or nil
+				for i, one in ipairs(group.choices) do choices[i] = { id = group.id .. " " .. one.id, label = one.label, note = counts and tostring(counts[one.id] or 0) or nil, is_on = filter[group.id] == one.id } end
+			elseif group.is == "text" then
 				local counts, wanted = {}, {} --: is(counts, Map(String, Number)); is(wanted, Set(String))
 				for _, key in ipairs(has.supply.keys()) do
 					local text = has.supply.said(key, group.name)

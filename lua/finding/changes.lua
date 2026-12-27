@@ -7,7 +7,7 @@
 --     unknown_below: prefixes of keys whose things couldn't be examined, so their state is unknown. losses: these, and whatever couldn't be read or parsed
 --     list_more: the next part, for large places; is_all refers to all parts together
 --   changes.none(is_all): empty Changes. changes.nothing(tools): a Known for the first time. changes.remembered(tools, token, stamps): a Known from a Map of keys to stamps
---   changes.stamp(file, unix_seconds) -> the stamp of a files.file's File
+--   changes.stamp(file, unix_seconds) -> the stamp of a files.file's File. changes.stamp_of(changed_at_unix_seconds, size_bytes, version, unix_seconds) -> the same, from the File's fields
 --   changes.compare(known, listed, fail, next_): listed: { key, stamp } of everything that exists now. next_(same, others): the unchanged keys, and the entries of `listed` that are new or changed
 --   changes.of_all(things, known, told): returns the Changes for a place that can only list everything. things: a Changed(T) for each
 --   changes.changed(new, make) -> the same Changes with make(thing) for each: a thing, or nil if it's of another type
@@ -40,10 +40,15 @@ function M.nothing(tools) return M.remembered(tools, "", {}) end
 -- If a file is changed again within this time, its timestamp can stay the same.
 local TOO_NEW_SECONDS = 2
 
+function M.stamp_of(at, size, version, unix_seconds)
+	--: is(at, Optional(Number)); is(size, Optional(Number)); is(version, Optional(String)); is(unix_seconds, Number)
+	return at and size and unix_seconds - at > TOO_NEW_SECONDS and ("%.9f %.0f %s"):format(at, size, version or "") or ""
+end
+--: is_function(M.stamp_of, { Optional(Number), Optional(Number), Optional(String), Number }, { String })
+
 function M.stamp(file, unix_seconds)
 	--: is(file, files.File); is(unix_seconds, Number)
-	local at, size = file.changed_at_unix_seconds, file.size_bytes
-	return at and size and unix_seconds - at > TOO_NEW_SECONDS and ("%.9f %.0f %s"):format(at, size, file.version or "") or ""
+	return M.stamp_of(file.changed_at_unix_seconds, file.size_bytes, file.version, unix_seconds)
 end
 --: is_function(M.stamp, { files.File, Number }, { String })
 
