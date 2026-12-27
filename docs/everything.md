@@ -370,6 +370,13 @@ The user went through docs/questions.md. Their words, by entry:
   what it does to all the software out there"; to "subsumes": "right part of speech, yes it is a goal but not how i'd phrase it
   either"; the user's word: "unifies."
 
+- Whether a file dragged from a folder onto the empty desktop should become its own window (it became a tab of the folder's
+  window): "probly"
+- How drives may be tried: "up to u"
+- Whether the app may read the NixOS configuration to know what was asked for: "sure"
+- What comes next from the breadth list: "hmm. feel free to put that on hold, there's no rush so i might as well think carefully
+  about it"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
