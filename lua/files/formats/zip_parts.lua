@@ -3,7 +3,8 @@
 --   parts.two(value), four(value), eight(value) -> the number in so many bytes, the lowest first
 --   parts.written_time(unix) -> time and date as in 4.4.6. parts.utf8_flag(path) -> IS_UTF8 if the name has to say that it's UTF-8, else 0
 --   parts.listed(entry, path, from) -> its entry in the central directory, under this name, if it begins at that byte of the archive
---   parts.ending(count, directory, from, comment) -> the directory of so many entries, which begins at that byte, with what ends the archive
+--   parts.ending(count, directory, from, comment) -> the directory of so many entries, which begins at that byte, with what ends the archive. comment: the archive's, after its length
+--     in two bytes
 local M = {}
 
 -- One in the archive, as its directory describes it (section 4.3.12). at: where it begins; next_at: where what follows begins

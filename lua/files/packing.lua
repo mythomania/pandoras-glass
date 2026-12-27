@@ -111,7 +111,7 @@ return function(o)
 			count = count + 1
 			listed[#listed + 1] = parts.listed(now, now.path, from)
 			return put(last .. parts.AFTER .. four(now.crc) .. (is_long and eight(now.packed_bytes) .. eight(now.size) or four(now.packed_bytes) .. four(now.size)))
-		end, finish = function() return parts.ending(count, table.concat(listed), at, "") end } --: is(out, Raw)
+		end, finish = function() return parts.ending(count, table.concat(listed), at, two(0)) end } --: is(out, Raw)
 		return out
 	end
 	--: is_function(zip, {}, { Raw })
