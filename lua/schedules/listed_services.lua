@@ -66,12 +66,25 @@ local function row_of(scope, seen)
 		end
 	end
 	--: is_function(choose, { Boolean }, { Optional(Function({ results.Told(results.Nothing) }, { results.Running })) })
+	-- What the init system or its tool refuses is said in its words, after what was tried on which service.
+	local function say(verb, act)
+		--: is(verb, String); is(act, Optional(Function({ results.Told(results.Nothing) }, { results.Running })))
+		if not act then return nil end
+		return function(told)
+			--: is(told, results.Told(results.Nothing))
+			return act(function(result)
+				if result.is == "failed" then return told(results.failed("Can't " .. verb .. " “" .. service.name .. "”: " .. result.why)) end
+				told(result)
+			end)
+		end
+	end
+	--: is_function(say, { String, Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }, { Optional(Function({ results.Told(results.Nothing) }, { results.Running })) })
 	-- Of one whose state nobody says, nothing is known that would rule anything out.
 	local row = { key = key_of(scope, service.name), name = service.name, properties = all,
-		start_service = (not phase or STARTS[phase]) and service.start or nil,
-		stop_service = (not phase or STOPS[phase]) and service.stop or nil,
-		restart_service = (not phase or phase == "running") and service.restart or nil,
-		enable_service = choose(true), disable_service = choose(false) }
+		start_service = say("start", (not phase or STARTS[phase]) and service.start or nil),
+		stop_service = say("stop", (not phase or STOPS[phase]) and service.stop or nil),
+		restart_service = say("restart", (not phase or phase == "running") and service.restart or nil),
+		enable_service = say("enable", choose(true)), disable_service = say("disable", choose(false)) }
 	--: is(row, rows.Row)
 	return row
 end

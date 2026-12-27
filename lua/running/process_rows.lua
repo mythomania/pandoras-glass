@@ -123,13 +123,18 @@ return function(options)
 	end
 	--: is_function(user_of, { Number }, { String })
 
+	-- Reads that process and tells its row, if something of it is another than before.
+	local look_again = function(_) end --: is(look_again, Function({ Known }, {}))
 	local function acts(own, act)
 		--: is(own, Known)
 		--: is(act, Function({ running.RunningProgram, results.Told(results.Nothing) }, { Optional(results.Running) }))
 		return function(told)
 			--: is(told, results.Told(results.Nothing))
 			local program = options.program(own.pid, own.began)
-			local running_now = program and act(program, told)
+			local running_now = program and act(program, function(result)
+				look_again(own)
+				told(result)
+			end)
 			return running_now or results.later(tools, told, results.failed(ENDED))
 		end
 	end
@@ -252,6 +257,12 @@ return function(options)
 		go_on()
 	end
 	--: is_function(tell, { rows.Changes }, {})
+	look_again = function(own)
+		if known[own.pid] ~= own or #followers == 0 then return end
+		local is_there, is_other = look(own.pid, tools.now_ms())
+		-- One that has ended is told by the next pass, which knows what it had started, too.
+		if is_there and is_other and known[own.pid] == own then tell({ rows = { row_of(own) }, gone = {} }) end
+	end
 
 	local again = function() end
 	-- One pass, others having their turn between its parts.

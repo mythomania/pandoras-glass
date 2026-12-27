@@ -134,6 +134,7 @@ function ListSettings.read(at, kind)
 		view = setting(at, "view", VIEW, layout.as or "tiles", "tiles: previews with details below the name. list: rows with columns."),
 		columns = setting(at, "columns", parts, words_of(layout.list), "Columns of the list view, after the name."),
 		tile_details = setting(at, "tile_details", parts, words_of(layout.tiles), "Details below a tile's name."),
+		hover_previews = setting(at, "hover_previews", SWITCH, true, "Show a preview on hover in list view."),
 		side_preview = setting(at, "side_preview", SWITCH, layout.preview == "true", "Show a preview of the selected item beside the list."),
 		side_preview_width_pixels = setting(at, "side_preview_width_pixels", number(80, 4000), preview_wide, "Width of the side preview, in logical pixels."),
 	}, ListSettings)
@@ -213,7 +214,7 @@ function WindowControls.read(at)
 		action_buttons = setting(at, "action_buttons", SWITCH, true, "Buttons for the most used actions."),
 		menu_button = setting(at, "menu_button", SWITCH, true, "The menu with all actions."),
 		editing_tools = setting(at, "editing_tools", SWITCH, true, "The tools in edit mode, and “Done editing”."),
-		unsaved_changes_buttons = setting(at, "unsaved_changes_buttons", SWITCH, true, "“Save”, “Save a copy” and “Discard changes” while there are unsaved changes."),
+		unsaved_changes_buttons = setting(at, "unsaved_changes_buttons", SWITCH, true, "“Save”, “Save as…” and “Discard changes” while there are unsaved changes."),
 		playback_controls = setting(at, "playback_controls", SWITCH, true, "The playback controls."),
 		playback_speed = setting(at, "playback_speed", SWITCH, true, "The playback speed."),
 		audio_track = setting(at, "audio_track", SWITCH, true, "The audio track."),
@@ -516,6 +517,11 @@ function Sound.read(at)
 		master_volume_percent = setting(at, "master_volume_percent", whole(0, 100), 100, "Scales everything the app plays. The system's volume isn't changed."),
 		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
 		after_playing = setting(at, "after_playing", choice({ "stop", "next", "repeat" }), "stop", "After an audio file played in a folder ends. next: the folder's next audio file plays. repeat: the same file plays again."),
+		visualization = setting(at, "visualization", choice({ "spectrum", "oscilloscope", "none" }), "spectrum", "What moves with the audio that plays. none: nothing is computed."),
+		spectrum_bars = setting(at, "spectrum_bars", whole(4, 128), 24, "Number of bars of the spectrum."),
+		spectrum_scale = setting(at, "spectrum_scale", choice({ "log", "mel" }), "log", "Frequency scale of the spectrum, 40 Hz–16 kHz."),
+		spectrum_fall_ms = setting(at, "spectrum_fall_ms", whole(0, 5000), 500, "Time a bar of the spectrum takes to fall from the top, in milliseconds. 0: bars don't fall slowly."),
+		spectrum_hold_ms = setting(at, "spectrum_hold_ms", whole(0, 5000), 700, "Time a peak mark of the spectrum stays before it falls, in milliseconds."),
 	}, Sound)
 end
 

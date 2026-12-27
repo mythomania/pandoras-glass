@@ -22,6 +22,7 @@ local elements = require("ui.elements")
 local encoded = require("everything.encoded")
 local fields = require("ui.field")
 local invoking = require("actions.invoking")
+local places = require("actions.places")
 local json = require("web.json")
 local languages = require("writing.languages")
 local looks = require("ui.looks")
@@ -75,6 +76,8 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	-- is_said: that it's saved is still to be read.
 	local is_said = false --: is(is_said, Boolean)
 	local field = nil --: is(field, Optional(fields.Field))
+	-- The window goes on with another file, which has all of this text.
+	local is_taken = false
 	local function typed() return field and field:version() or s.given end
 	--: is_function(typed, {}, { Version })
 	-- since_commit: with that instead of the file.
@@ -467,7 +470,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		return is_changed()
 	end, out = function(out)
 		--: is(out, Map(String, json.Json))
-		out.given = text_files.digest_of(s.given)
+		out.given = text_files.digest_of(is_taken and typed() or s.given)
 		out.anchor, out.caret = on:selection()
 		local top = on:top()
 		if top then out.top, out.top_over = top.at, top.over end
@@ -536,7 +539,14 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 				around.say(#gone == 0 and "Changes copied" or "Changes copied. Also delete there: " .. table.concat(gone, ", "))
 			end)
 		end
-		if is_unsaved then add("save_copy", function() s.encoding.add(around.thing.name, text_files.write(on:text(), s.form)) end) end
+		local save_as = around.save_as
+		if save_as and not applied and not around.is_derived then
+			out[#out + 1] = { id = "save_as", needs = { places.param(function() return around.thing.name end) }, run = function(given, context)
+				local folder, name = places.read(given.to)
+				if not folder or not name then return context.finish() end
+				save_as(name, s.encoding.bytes(text_files.write(on:text(), s.form)), folder, function(now) is_taken = now end, context.finish)
+			end }
+		end
 		return out
 	end, history = { text = "typing", can = function(is_forth)
 		return on:can_step(is_forth)

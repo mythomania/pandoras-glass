@@ -7,6 +7,8 @@
 --     facts(at, told): told(film.facts' Facts of the file there), or told(nil); nil: nothing is said about the video
 --     volumes: nil: a video begins as loud as it is. first(): the volume of one that is opened for the first time; master(): what everything is multiplied by; both from 0 to 1.
 --       set_master(volume), set_first(volume): write the settings
+--     display(), show(kind): the settings of what moves with the sound of an audio file (everything.moving_levels' Display), and writes its kind; nil: nothing moves
+--     stage: everything.one_playing's; nil: none. A file that plays in a folder goes on in the window that opens it, where it is
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
@@ -18,7 +20,10 @@ local json = require("web.json")
 local languages = require("text.language")
 local lines_drawn = require("film.lines_drawn")
 local memories = require("bind.memory")
+local moving_levels = require("everything.moving_levels")
 local on_plane = require("everything.on_plane")
+local one_playing = require("everything.one_playing")
+local player_look = require("everything.player_look")
 local players = require("film.player")
 local raster = require("draw.raster")
 local recognized = require("everything.recognized")
@@ -31,7 +36,20 @@ local values = require("web.values")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Options = { open = Function({ films.From, films.Opened }, {}), play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }), small = Function({ films.From, Number, Function({ Optional(raster.Image) }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), beside = Function({ String }, { List(Beside) }), facts = Optional(Function({ String, Function({ Optional(film_facts.Facts) }, {}) }, {})), volumes = Optional(Volumes), memory = memories.Memory, takes_planes = Optional(Function({}, { Boolean })) }
+--: Options = {
+--:   open = Function({ films.From, films.Opened }, {}),
+--:   play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }),
+--:   small = Function({ films.From, Number, Function({ Optional(raster.Image) }, {}) }, {}),
+--:   path_of = Function({ String }, { Optional(String) }),
+--:   beside = Function({ String }, { List(Beside) }),
+--:   facts = Optional(Function({ String, Function({ Optional(film_facts.Facts) }, {}) }, {})),
+--:   volumes = Optional(Volumes),
+--:   memory = memories.Memory,
+--:   takes_planes = Optional(Function({}, { Boolean })),
+--:   stage = Optional(one_playing.Stage),
+--:   display = Optional(Function({}, { moving_levels.Display })),
+--:   show = Optional(Function({ String }, {})),
+--: }
 --: Volumes = { first = Function({}, { Number }), master = Function({}, { Number }), set_master = Function({ Number }, {}), set_first = Function({ Number }, {}) }
 --: Named = { title = String, language = String }
 --: extends(films.Sound, Named); extends(films.Text, Named)
@@ -61,6 +79,8 @@ local SPEEDS = { 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3, 4 }
 local MOST = 7680 * 4320
 -- Of a file with sound alone (logical pixels).
 local PLAIN_W, PLAIN_H = 360, 72
+-- An audio file without a cover that shows what moves with its sound (logical pixels), and the share of a cover's height that it takes at the bottom.
+local LEVELS_W, LEVELS_H, OVER_COVER = 480, 160, 0.3
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -122,6 +142,11 @@ return function(o)
 			local volumes = o.volumes
 			local state = last_kept or { at = 0, volume = volumes and volumes.first() or 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
 			local plays = last_kept == nil and not around.starts_still
+			local stage = o.stage
+			local handed = stage and not around.starts_still and stage.hand(around.at()) or nil
+			if handed then
+				state, plays = { at = handed.position, volume = handed.volume, is_muted = handed.is_muted, speed = handed.speed, sound = state.sound, text = state.text }, handed.is_playing
+			end
 			local film, player, trouble, gone, is_closed = nil, nil, nil, nil, false
 			--: is(film, Optional(films.Film)); is(player, Optional(players.Player)); is(trouble, Optional(String)); is(gone, Optional(String)); is(is_closed, Boolean)
 			local texts, others = {}, {} --: is(texts, List(Text)); is(others, List(films.Film))
@@ -151,6 +176,10 @@ return function(o)
 			-- The pixels of the last pictures that were drawn. A window can draw its last list again while it makes the next one, and so can a magnifier that shows it.
 			local drawn = {} --: is(drawn, List(memories.UInt32s))
 			local seen_changes, state_text, kept_at, scale_now = changes.new(), "", 0, 1
+			-- What moves with the sound of a file without video: alone in the window (shows_levels), or over the lower part of its cover.
+			local look, shows_levels, display = nil, false, o.display --: is(look, Optional(Function({}, { Optional(moving_levels.Look) })))
+			local moving = display and moving_levels.new({ timers = all, now_ms = now_ms, display = display, look = function() return look and look() or nil end, sounds = function() return player ~= nil and player.is_playing end,
+				changed = function() seen_changes:wrote("") end }) or nil
 			-- As it's seen: the film's own size, turned.
 			local wide, high = 1, 1
 			local function position()
@@ -193,6 +222,28 @@ return function(o)
 				end
 			end
 
+			-- A file without video plays on the stage; a video goes on beside whatever plays there.
+			local holder = { at = around.at(), state = function()
+				local now = player
+				return { position = position(), volume = state.volume, is_muted = state.is_muted, speed = state.speed, is_playing = now ~= nil and now.is_playing }
+			end, stop = function()
+				local now = player
+				if not now or not now.is_playing then return end
+				now:pause()
+				hear()
+				noted:wrote("now")
+				around.keep()
+			end } --: is(holder, one_playing.Holder)
+			local function play(now)
+				--: is(now, players.Player)
+				if stage and film and not film.pictures then
+					holder.at = around.at()
+					stage.begin(holder)
+				end
+				now:play()
+			end
+			--: is_function(play, { players.Player }, {})
+
 			local size, size_timer = nil, nil --: is(size, Optional(films.Size)); is(size_timer, Optional(timers.Timer))
 			local function read_text(id)
 				--: is(id, String)
@@ -219,9 +270,10 @@ return function(o)
 				local wanted = { at = state.at, volume = state.is_muted and 0 or state.volume, speed = state.speed, sound = own.sounds[state.sound + 1] and state.sound + 1 or nil, size = own.pictures and size or nil, text = nil, takes_planes = o.takes_planes } --: is(wanted, players.Wanted)
 				local new = o.play(own, wanted)
 				player, new.changed = new, hear
+				look = player_look(new)
 				local text = state.text
 				if text and text ~= "" then read_text(text) end
-				if plays then new:play() end
+				if plays then play(new) end
 				plays = false
 				noted:wrote("now")
 			end
@@ -275,6 +327,12 @@ return function(o)
 				if one and one.px ~= drawn[#drawn] then drawn[#drawn + 1] = one.px end
 				local oldest = #drawn > DRAWN and table.remove(drawn, 1)
 				if oldest and film then film:give(oldest) end
+				local own = film
+				if moving and display and own and not own.pictures and display().kind ~= "none" then
+					local colors, top = around.seen("film", around.thing).opaque, one and h * (1 - OVER_COVER) or 0
+					if one then list:fill(0, top, w, h - top, colors.fill) end
+					toolbars.draw_levels(list, 8, top + 8, w - 16, h - top - 16, display().kind, colors.ink, colors.line, moving.values(), 0)
+				end
 				if #lines > 0 then lines_drawn.draw(list, lines, { x = max(0, seen.x), y = max(0, seen.y), w = min(w, seen.w), h = min(h, seen.h), style = function(letters) return around.person.style(letters) end }) end
 			end
 			--: is(paint, Paint)
@@ -290,6 +348,7 @@ return function(o)
 			end
 			local function close_film()
 				local now, own = player, film
+				if stage then stage.leave(holder) end
 				if now then now:close() end
 				if own then own:close() end
 				for _, each in ipairs(others) do each:close() end
@@ -510,7 +569,7 @@ return function(o)
 				end
 				--: is_function(add, { String, Function({}, {}), Optional(Function({}, { String })) }, {})
 				add("play_pause", function()
-					if now.is_playing then now:pause() else now:play() end
+					if now.is_playing then now:pause() else play(now) end
 					changed()
 				end)
 				local function seek(id, by) add(id, function() go_to(position() + by) end) end
@@ -555,6 +614,8 @@ return function(o)
 				local function speed_says() return "Speed: " .. speed_text(state.speed) end
 				--: is_function(speed_says, {}, { String })
 				add("faster", function() next_speed(true) end, speed_says)
+				local show = o.show
+				if display and show and not own.pictures then add("next_visualization", function() show(moving_levels.next_kind(display().kind)) end, function() return "Visualization: " .. display().kind end) end
 				add("slower", function() next_speed(false) end, speed_says)
 				if state.speed ~= 1 then add("usual_speed", function() set_speed(1) end, speed_says) end
 				if #own.sounds > 1 then add("next_sound_track", function() set_sound((state.sound + 1) % #own.sounds) end, function() return "Audio track: " .. sound_label(state.sound) end) end
@@ -579,6 +640,7 @@ return function(o)
 					end
 					close_film()
 					film, trouble, size, picture, image, lines, texts = new, nil, nil, nil, nil, {}, {}
+					shows_levels = false
 					if not new then trouble = why or "it can't be read"
 					else
 						for i, one in ipairs(new.texts) do
@@ -604,7 +666,10 @@ return function(o)
 								noted:wrote("")
 								done(nil)
 							end)
-						else begin() end
+						else
+							if display and new.sounds[1] and display().kind ~= "none" then wide, high, shows_levels = LEVELS_W, LEVELS_H, true end
+							begin()
+						end
 					end
 					noted:wrote("")
 					noted:wrote("settings")
@@ -612,7 +677,7 @@ return function(o)
 					done(trouble)
 				end)
 			end
-			local function has_picture() return film ~= nil and (film.pictures ~= nil or image ~= nil) end
+			local function has_picture() return film ~= nil and (film.pictures ~= nil or image ~= nil or shows_levels) end
 			--: is_function(has_picture, {}, { Boolean })
 			local function has_alpha() return picture ~= nil and picture.has_alpha end
 			--: is_function(has_alpha, {}, { Boolean })

@@ -43,7 +43,7 @@ local M = {}
 --: Packed = { view = way.View, content = Function({}, { String }), version = Function({}, { Number }) }
 --: Glance = Function({ String, String, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})
 --: Drawing = { draw = Function({ way.Around, Function({ String }, {}), Optional(String) }, { Drawn }), glance = Optional(Glance), reads = Optional(Boolean) }
---: Options = { text = way.Way, drawing = Drawing, view_of = Function({ String }, { Optional(String) }), web = Optional(Web) }
+--: Options = { text = way.Way, drawing = Drawing, view_of = Function({ String }, { Optional(String) }), web = Optional(Web), format = Optional(String) }
 
 
 -- In bytes. Up to here it's shown within about half a second, which grows with the length.
@@ -86,7 +86,7 @@ function M.new(o)
 	--: is(o, Options)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
-		local format = around.format or formatted.of(around.thing.name)
+		local format = o.format or around.format or formatted.of(around.thing.name)
 		if not format then return told(nil) end
 		local function wrap(view, bytes)
 			--: is(view, Optional(way.View)); is(bytes, Optional(Packed))

@@ -70,6 +70,7 @@ local raster = require("draw.raster")
 local reaching = require("everything.reach")
 local global_keys = require("keys.keys")
 local notices = require("everything.notice")
+local placed = require("window.placed")
 local recently_closed = require("everything.recently_closed")
 local pasting = require("everything.pasting")
 local percent = require("web.percent")
@@ -253,6 +254,8 @@ local MOST_RECENT = 30
 -- When the program starts, how long each window waits for the previous one (ms).
 local PATIENCE_MS = 300
 -- How often, and after how long, a new window is asked again for its place.
+-- How far a reopened window is moved from one that covers its place: about the height of a title bar (logical pixels).
+local TITLE_BAR = 32
 local PLACE_TRIES, PLACE_AGAIN_MS = 10, 50
 -- How long another program may take to say where something is from. What it gives itself may take longer.
 local ANSWER_MS = 1000
@@ -795,6 +798,31 @@ function M.new(o)
 	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean) }, {})
 
 	-- Opens a closed window again, as it was.
+	-- Its state, but beside a window of the same size that has its place, so that both are seen.
+	local function in_free_place(state)
+		--: is(state, Json)
+		local fields = {} --: is(fields, Map(String, Json))
+		for name, one in pairs(values.fields(state)) do fields[name] = one end
+		local place = placed.read(fields.place)
+		if not place then return state end
+		local taken = {} --: is(taken, List(placed.Place))
+		for _, one in ipairs(all) do
+			local its = placed.read(values.fields(one.out()).place)
+			if its and its.screen == place.screen and its.workspace == place.workspace and math.abs(its.w - place.w) <= 1 and math.abs(its.h - place.h) <= 1 then taken[#taken + 1] = its end
+		end
+		local is_free = false
+		while not is_free do
+			is_free = true
+			for _, its in ipairs(taken) do
+				if math.abs(its.x - place.x) <= 1 and math.abs(its.y - place.y) <= 1 then
+					place.x, place.y, is_free = place.x + TITLE_BAR, place.y + TITLE_BAR, false
+				end
+			end
+		end
+		fields.place = placed.out(place)
+		return object(fields)
+	end
+	--: is_function(in_free_place, { Json }, { Json })
 	local function reopen(entry)
 		--: is(entry, recently_closed.Entry)
 		closed.take(entry)
@@ -807,7 +835,7 @@ function M.new(o)
 			one.come_forward()
 			return one.go_to()
 		end end end
-		open_at(entry.at, entry.name, entry.state, function(own, trouble)
+		open_at(entry.at, entry.name, in_free_place(entry.state), function(own, trouble)
 			if own then
 				if not entry.as then done_in.took(key_of(own.thing.at)) end
 			else
@@ -1865,6 +1893,49 @@ function M.new(o)
 		return folder
 	end
 	--: is_function(folder_around, { String }, { Optional(String) })
+	-- Writes a new file and goes on with it in place of this window: with its place, view, texts and their undo steps. What is unsaved here is in the new file, so nothing of it stays with
+	-- the original. taken(is_taken): whether own.out() leaves that out. The steps of the window itself, such as a rename, are about the original and don't go along.
+	local function save_as(own, name, content, folder_at, taken, finished)
+		--: is(own, Own); is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
+		opening = opening + 1
+		local function failed(why)
+			--: is(why, String)
+			opening = opening - 1
+			taken(false)
+			own.say("Not saved: " .. why)
+			finished()
+		end
+		--: is_function(failed, { String }, {})
+		last_place = disk.path_of(folder_at) or last_place
+		work.add(name, content, folder_at, function(change, why, at)
+			if not change then return failed(why) end
+			local from, to, is_elsewhere = own.thing.at, disk.path_of(at) and at or thing.place(at), false
+			local _, new_name = thing.place_of(to)
+			for _, one in ipairs(all) do is_elsewhere = is_elsewhere or one ~= own and one.is_shared() and key_of(one.thing.at) == key_of(from) end
+			taken(true)
+			done_in.settle()
+			local state = {} --: is(state, Map(String, Json))
+			for field, one in pairs(values.fields(own.out())) do if field ~= "done" and field ~= "undone" and field ~= "session" then state[field] = one end end
+			state.at = to
+			if own.is_shared() then for field, text in pairs(done_in.texts(key_of(from))) do done_in.adopt(key_of(to), field, text) end end
+			open_at(to, new_name or name, object(state), function(new, trouble)
+				if not new then return failed(trouble) end
+				opening = opening - 1
+				is_deleted[own.id], is_passing[own.id] = true, true
+				own.close()
+				if not is_elsewhere then done_in.forget(function(one) return one == key_of(from) end) end
+				local draft = is_draft(from) and disk.path_of(from)
+				if draft then
+					o.drop_draft(draft)
+					gone({ draft })
+				end
+				new.say("Saved as “" .. new.thing.name .. "”")
+				finished()
+			end, nil, nil, true)
+		end)
+	end
+	--: is_function(save_as, { Own, String, way.Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})
+	local asking_folder = nil --: is(asking_folder, Optional(Own))
 	forget_window = function(own)
 		local key = key_of(own.thing.at)
 		is_deleted[own.id] = true
@@ -1994,18 +2065,26 @@ function M.new(o)
 		end, file_with = function(name, content)
 			local path = o.file_with(name, content)
 			return path and percent.file(path)
-		end, add = function(name, content, folder_at, own, said) add(name, content, folder_at, own, nil, said) end, places = { now = nil, changed = function() for _, own in ipairs(all) do own.placing() end end, show = function(at)
+		end, add = function(name, content, folder_at, own, said) add(name, content, folder_at, own, nil, said) end, save_as = save_as, places = { now = nil, changed = function()
+			for _, own in ipairs(all) do own.placing() end
+			-- The folder window that was only opened for the question.
+			local now, extra = program, asking_folder
+			if now and now.places and not now.places.now and extra then
+				asking_folder = nil
+				is_passing[extra.id] = true
+				extra.close()
+			end
+		end, show = function(at)
 			-- A draft has no folder: where the last one went, or home.
 			local folder = is_draft(at) and disk.at_of(reach, last_place or o.home) or (thing.place_of(at))
-			if folder then open_at(folder, name_of(disk.path_of(folder) or ""), nil, function(_, trouble) if trouble ~= "" then notice(trouble, nil) end end) end
+			local count = opened_count
+			if folder then open_at(folder, name_of(disk.path_of(folder) or ""), nil, function(own, trouble)
+				if trouble ~= "" then notice(trouble, nil) end
+				if own and opened_count > count then asking_folder = own end
+			end) end
 		end, add = function(name, content, folder_at, own, opens, told)
 			last_place = disk.path_of(folder_at) or last_place
 			add(name, content, folder_at, own, function(_, why) told(why == "") end, "Saved in " .. name_of(disk.path_of(folder_at) or ""), nil, nil, opens)
-		end, drop = function(at)
-			local path = disk.path_of(at)
-			if not path or not is_draft(at) then return end
-			o.drop_draft(path)
-			gone({ path })
 		end }, came_forward = function(own)
 			asked_now.seen(own.thing.at)
 			if o.versions and not has_newer then

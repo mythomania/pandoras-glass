@@ -3,6 +3,7 @@
 --
 --   near.open(options) -> near, or nil and an error. options:
 --     root: the content. kept: its ui.kept. copy_text(which, text): as in ui.window's Inside. place: the position, as for open_popup in window.window, without a size
+--       passes: the pointer goes to what is below it
 --     pointer(what, x, y, e) -> whether the event was handled: called for pointer events before the content gets them: "enter", "move", "leave", "press", "release". x, y: from the window's top left corner, in
 --       logical pixels. cursor(shape): called when the pointer's shape changes
 --   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
@@ -34,7 +35,7 @@ local STEP = 60
 local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
 
---: Place = { rect = popups.Rect, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)) }
+--: Place = { rect = popups.Rect, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)), passes = Optional(Boolean) }
 --: Pointer = Function({ String, Number, Number, windows.Event }, { Boolean })
 --: Options = { backdrop = Function({}, { List(kinds.Effect) }), copy_text = Function({ String, String }, {}), win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), kept = keeping.Kept, root = Function({ String }, { elements.Element }), place = Place, cursor = Function({ String }, {}), pointer = Optional(Pointer) }
 
@@ -46,7 +47,7 @@ Near.__index = Near
 
 local function whole_place(place, w, h, after)
 	--: is(place, Place); is(w, Number); is(h, Number); is(after, Number)
-	return { room_after = ceil(after), rect = place.rect, w = max(1, ceil(w)) + ceil(after), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.dx, dy = place.dy, adjust = place.adjust, grab = false, translucent = true }
+	return { room_after = ceil(after), rect = place.rect, w = max(1, ceil(w)) + ceil(after), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.dx, dy = place.dy, adjust = place.adjust, passes = place.passes, grab = false, translucent = true }
 end
 --: is_function(whole_place, { Place, Number, Number, Number }, { popups.Place })
 

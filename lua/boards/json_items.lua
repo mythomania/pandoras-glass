@@ -41,13 +41,9 @@ function M.write(text, root, name, wanted, dropped, pause)
 		if place and one.number then
 			by_number[one.number] = i
 			if next(one.set) == nil and next(one.gone) == nil then continue end
-			-- Each by itself, so that never all of them are open.
-			local part = text:sub(place.from_byte, place.to_byte)
-			local own, own_root = json_places.changes(part), json_places.read(part)
-			if not own_root then return nil, "another text" end
-			for field, value in pairs(one.set) do own.set(own_root, field, value) end
-			for field in pairs(one.gone) do own.set(own_root, field, nil) end
-			changes.put(place, own.text())
+			local new = json_places.object_with(text, place, one.set, one.gone)
+			if not new then return nil, "another text" end
+			changes.put(place, new)
 		else
 			local own = { is = "object", fields = one.set } --: is(own, json.Table)
 			new[#new + 1], added[#added + 1] = own, i

@@ -7,12 +7,15 @@
 --     change(around, format, edits, told): told(the content of the file with these edits, those that don't fit), or told(nil, {}, why). It isn't written yet
 --     new_id: boards.ids. palette: the colors that the tools offer
 --     small: as Way's, with the format; nil: there are no previews
+--     take: as drawings.clipboard has it
 --
 -- What isn't saved yet is kept as edits. They are applied to whatever is in the file, also if another program has changed it, and only what is in the file by then is written over.
+-- A step of more than WRITTEN_AT_ONCE edits is written down a moment later, in slices: until then, what is kept (out()) is without it, unless the window closes.
 --
 -- The plane has no edge that anybody would reach: around what is on the board is as much space as that takes itself, and at least SPACE. What the plane fits into the window is only what is on it.
 local boards = require("boards.board")
 local board_carried = require("boards.board_carried")
+local clipboards = require("drawings.clipboard")
 local board_files = require("everything.board_files")
 local carried = require("web.carried")
 local changes = require("things.changes")
@@ -41,7 +44,7 @@ local M = {}
 --: extends(drawings.Tool, way.Tool)
 --: Pictures = { picture = Function({ String }, { Optional(paints.Image), String }), close = Function({}, {}) }
 --: Opener = { read = Function({ way.Around, String, Optional(String), Function({ Optional(boards.Board), Optional(String) }, {}) }, { Function({}, {}) }), pictures = Function({ Function({}, {}) }, { Pictures }),
---:     change = Function({ way.Around, String, List(Edit), Function({ Optional(String), List(Edit), Optional(String) }, {}) }, {}), new_id = Function({}, { String }), palette = List(color_choosers.Named), small = Optional(Function({ String, String, Number, Function({ Optional(way.Small) }, {}) }, {})) }
+--:     change = Function({ way.Around, String, List(Edit), Function({ Optional(String), List(Edit), Optional(String) }, {}) }, {}), new_id = Function({}, { String }), palette = List(color_choosers.Named), small = Optional(Function({ String, String, Number, Function({ Optional(way.Small) }, {}) }, {})), take = Optional(clipboards.Take) }
 --: Options = { text = way.Way, opener = Opener, view_of = Function({ String }, { Optional(String) }), above = Function({ String }, { Optional(String) }) }
 -- The plane: x, y: the point of the board at its left upper corner. w, h: its size. inner: where on it everything is.
 --: Frame = { x = Number, y = Number, w = Number, h = Number, inner = planes.Area }
@@ -49,6 +52,8 @@ local M = {}
 local DRAGS = { "select area", "pan view" } --: is(DRAGS, List(String))
 -- What is larger can't be undone after a restart, as it's written down at each step.
 local MOST_KEPT = 2000
+-- A step with more edits is written down in slices of SLICE_MS.
+local WRITTEN_AT_ONCE, SLICE_MS = 500, 4
 -- A JSON Canvas has neither shapes nor strokes. nil: all tools.
 local TOOLS = { canvas = { "draw_select", "draw_arrow", "draw_text", "draw_erase" } } --: is(TOOLS, Map(String, List(String)))
 -- Of Excalidraw: its black, its usual width of a line, and letters of 20 for that.
@@ -70,10 +75,22 @@ end
 --: is_function(format_of, { String }, { Optional(String) })
 
 local kind = board_carried.Edit(carried.DATA)
+-- Each edit as JSON, once: a step stays the same, and making 20,000 of them takes 180 ms.
+local written = weak.create() --: is(written, weak.Weak(Edit, json.Json))
+local function json_of_one(edit)
+	--: is(edit, Edit)
+	local known = written.get(edit)
+	if known == nil then
+		known = json.read(kind.write(edit, "")) or error("an edit can be read", 0)
+		written.set(edit, known)
+	end
+	return known
+end
+--: is_function(json_of_one, { Edit }, { json.Json })
 local function json_of(edits)
 	--: is(edits, List(Edit))
 	local out = {} --: is(out, List(json.Json))
-	for _, one in ipairs(edits) do out[#out + 1] = json.read(kind.write(one, "")) end
+	for i, one in ipairs(edits) do out[i] = json_of_one(one) end
 	return { is = "list", items = out }
 end
 --: is_function(json_of, { List(Edit) }, { json.Json })
@@ -120,6 +137,8 @@ function M.new(o)
 		local board, frame = nil, nil --: is(board, Optional(boards.Board)); is(frame, Optional(Frame))
 		-- pending: what isn't in the file yet, one list for each step. base: what is in the file. kept: them as JSON, nil if they have changed since.
 		local pending, base, is_saving, kept = {}, nil, false, nil --: is(pending, List(List(Edit))); is(base, Optional(boards.Board)); is(is_saving, Boolean); is(kept, Optional(json.Json))
+		-- late: the edits that are being written down in slices, from late_at on; nil: none. kept_before: what out() gives meanwhile. is_closing: nothing may be late any more.
+		local late, late_at, kept_before, is_closing = nil, 1, nil, false --: is(late, Optional(List(Edit))); is(kept_before, Optional(json.Json)); is(is_closing, Boolean)
 		local from_before = attempt(function() return edits_of(before.edits) end)
 		if before.edits and from_before then pending[#pending + 1] = from_before end
 		local function unsaved()
@@ -187,6 +206,19 @@ function M.new(o)
 		end
 		--: is_function(put_base, { boards.Board }, {})
 		-- Makes these edits, and gives those that undo them; nil: none of them fits.
+		local function write_late()
+			local all, until_ms = late, around.now_ms() + SLICE_MS
+			if not all or is_closed then return end
+			while late_at <= #all and around.now_ms() < until_ms do
+				local one = all[late_at]
+				if one then json_of_one(one) end
+				late_at = late_at + 1
+			end
+			if late_at <= #all then return around.timers:after(0, write_late) end
+			late, kept_before = nil, nil
+			around.keep()
+		end
+		--: is_function(write_late, {}, {})
 		local function apply(edits)
 			--: is(edits, List(Edit))
 			local now = board
@@ -196,7 +228,14 @@ function M.new(o)
 			-- Undoing the last step leaves nothing to save of it.
 			if last and undoes.get(last) == edits and not is_saving then
 				pending[#pending] = nil
-			else pending[#pending + 1] = edits end
+			else
+				if #edits > WRITTEN_AT_ONCE and not late then
+					kept_before = #pending > 0 and (kept or json_of(unsaved())) or nil
+					late, late_at = edits, 1
+					around.timers:after(0, write_late)
+				end
+				pending[#pending + 1] = edits
+			end
 			undoes.set(edits, out.back)
 			kept = nil
 			put(out.board)
@@ -247,7 +286,23 @@ function M.new(o)
 			if is_path then there.open(address) elseif follow then follow(address) end
 		end
 		--: is_function(open_address, { Item }, {})
-		local all = drawing_tools.new({ plane = plane, new_id = o.opener.new_id, board = function() return board end, origin = function()
+		-- As everything that opens, a board is only viewed until it's edited.
+		local function refused()
+			local key = around.key("edit")
+			around.say("View only. " .. (key and "Press " .. key .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit."))
+		end
+		--: is_function(refused, {}, {})
+		local viewing = { refused = refused, open = function(item)
+			--: is(item, Optional(Item))
+			if item and painting.address(item) then
+				open_address(item)
+				return true
+			end
+			local press = around.press
+			if not press or not press("text:double") then refused() end
+			return false
+		end } --: is(viewing, drawing_tools.Viewing)
+		local all = drawing_tools.new({ viewing = viewing, plane = plane, new_id = o.opener.new_id, board = function() return board end, origin = function()
 			local now = frame
 			if not now then return 0, 0 end
 			return now.x, now.y
@@ -257,6 +312,10 @@ function M.new(o)
 				if ask then ask(label, words, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = max(120, area.w * scale), h = max(24, area.h * scale) } or nil, got) end
 			end })
 		local hands, tools = all.hands, {} --: is(tools, List(way.Tool))
+		-- The part of the board that was drawn last.
+		local seen_last = nil --: is(seen_last, Optional(painting.Box))
+		local clipboard = clipboards.new({ board = function() return board end, seen = function() return seen_last end, lift = hands.lift, remove = hands.remove, paste = all.paste, text_item = all.text_item,
+			measure = function(words, size) return painter.measure(words, size) end, copy = around.copy, copied = around.copied, say = around.say, take = o.opener.take, path_on = there.path_on })
 		for _, one in ipairs(all.tools) do tools[#tools + 1] = one end
 
 		-- content: of its text, if that is what counts; nil: the file.
@@ -283,10 +342,13 @@ function M.new(o)
 		end
 		--: is_function(go_on, {}, {})
 		local over = { version = 0, parted = true, draw = function(list, w, _, _, status)
-			local now, shown_at, seen = all.shown(), frame, status.seen
+			local now, moved = all.shown()
+			local shown_at, seen = frame, status.seen
 			if not now or not shown_at or not seen then return end
 			local scale = w / shown_at.w
-			local is_whole = painter.draw(list, now, shown_at.x, shown_at.y, scale, { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.w / scale, h = seen.h / scale }, look_now())
+			local part = { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.w / scale, h = seen.h / scale } --: is(part, painting.Box)
+			seen_last = part
+			local is_whole = painter.draw(list, now, shown_at.x, shown_at.y, scale, part, look_now(), moved)
 			local document = around.seen("board", around.thing).document
 			all.draw(list, scale, document.accent, is_dark(document) and 0xff121212 or 0xffffffff)
 			if is_whole or is_going_on then return end
@@ -395,6 +457,7 @@ function M.new(o)
 			end, closing = function()
 				local own = text
 				local closing = own and own.closing
+				is_closing = true
 				if closing then closing() end
 			end, close = function(done)
 				local own = text
@@ -408,11 +471,12 @@ function M.new(o)
 				local out = own and own.out() or around.saved
 				if type(out) == "table" and out.is == "object" then for name, one in pairs(out.fields) do fields[name] = one end else end
 				fields.as = is_text and "text" or "board"
-				if #pending > 0 then kept = kept or json_of(unsaved()) else kept = nil end
-				fields.edits = kept
+				local is_late = late ~= nil and not is_closing and #pending > 0
+				if #pending == 0 then kept = nil elseif not is_late then kept = kept or json_of(unsaved()) end
+				fields.edits = is_late and kept_before or kept
 				fields.drawing = all.out()
 				return { is = "object", fields = fields }
-			end, tools = tools_now(), choosers = function()
+			end, tools = tools_now(), begins_editing = around.is_draft, choosers = function()
 				noted:read("as")
 				local own = other()
 				local of = own and own.choosers
@@ -447,16 +511,27 @@ function M.new(o)
 						around.keep()
 					end)
 				end
-				-- Also with nothing selected, so that their keys don't mean the file then.
-				out[#out + 1] = action("delete_items", hands.remove)
-				out[#out + 1] = action("duplicate_items", hands.duplicate)
+				local only, is_edited = hands.chosen(), all.in_use() ~= nil
+				local function changing(id, run)
+					--: is(id, String); is(run, Function({}, {}))
+					-- While it's edited, also with nothing selected, so that their keys don't mean the file then.
+					if is_edited or only[1] then out[#out + 1] = action(id, function() if all.in_use() then run() else refused() end end) end
+				end
+				--: is_function(changing, { String, Function({}, {}) }, {})
+				changing("delete_items", function() hands.remove(nil) end)
+				changing("duplicate_items", hands.duplicate)
 				out[#out + 1] = action("select_all_items", hands.choose_all)
-				local only = hands.chosen()
+				-- With nothing selected, their keys mean the file, as in any window.
+				if only[1] then
+					out[#out + 1] = action("copy_items", function() clipboard.copy() end)
+				end
+				if only[1] then changing("cut_items", function() clipboard.cut() end) end
+				changing("paste_items", clipboard.paste)
 				local now, id = board, only[1]
 				local item = now and id and not only[2] and now.items[boards.numbers(now)[id] or 0] or nil
 				if item and item.belongs.link then out[#out + 1] = action("open_item_link", function() open_address(item) end) end
 				return out
-			end, cancel = function() return not is_text and hands.key("escape") end, again = function(data)
+			end, cancel = function() return not is_text and hands.key("escape") end, hold = function(id, is_down, input) return not (is_down and is_text) and hands.hold(id, is_down, input) end, again = function(data)
 				local f = values.fields(data)
 				return change_of(values.text(f.text), edits_of(f.forth), edits_of(f.back))
 			end, places = function()

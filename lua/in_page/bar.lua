@@ -239,7 +239,9 @@ function M.new(picture_of)
 				local slider = part --: is(slider, toolbars.Slider)
 				local value, text, set = slider.value, slider.text, slider.set
 				out[#out + 1] = { kind = "range", key = slider.id, look = rule(slider.wide and "bar_short_range" or "bar_range"), label = slider.label, value = value(), text = text(), set = set }
-			else out[#out + 1] = { kind = "text", key = part.id, look = rule("bar_line"), text = part.text } end
+			-- TODO: levels (the spectrum of what plays) aren't drawn in a page yet.
+			elseif part.is == "text" then out[#out + 1] = { kind = "text", key = part.id, look = rule("bar_line"), text = part.text }
+			else end
 		end
 		return { kind = "group", key = "toolbar " .. own.id, look = rule("bar_toolbar"), label = own.label, children = out }
 	end

@@ -47,7 +47,7 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **Code** has the editor's colors if its language is given and known, up to 256 KB each.
 - **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
 
-**Krita and OpenRaster files** show as images (docs/media.md, "Files with a flattened image inside"). "Show as archive" opens what's inside one as a folder, in a window of its own (the Way `contents` in `everything/starting/ways.lua`, which is the archive Way asked for by an action).
+**Krita and OpenRaster files** show as images (docs/media.md, "Files with a flattened image inside"). "Show as archive" shows what's inside one as a folder, in the same window (the Way `contents` in `everything/starting/ways.lua`, which is the archive Way asked for by an action).
 
 **Character cards** (`everything/ways/card.lua`, `lua/character_cards`): "Show as card" (Ctrl+T) shows the card in a PNG (text chunk `ccv3` or `chara`) or a JSON file as a document, in the same window: the name, then each long text folded under a line such as "Description · 3,000 words". "Show as image" or "Show as tree" goes back. The action is only there for a file with a card. With `character_card = "card"` under `default_view`, such files open as the card. Not in the web page.
 
@@ -107,10 +107,10 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 |---|---|---|
 | Search files and actions… | Ctrl+K, Ctrl+Space | searches all folders that were opened by name, and indexed folders also by content. For the others, "Search file contents for …" at the end of the list reads all files |
 | Edit, Done editing | Ctrl+E; Escape ends it | a double click in a text begins it there |
-| Save, Save a copy | Ctrl+S, Ctrl+Shift+S | |
+| Save, Save as… | Ctrl+S, Ctrl+Shift+S | After "Save as…", the window shows the new file |
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |
 | Show changes since last commit | | the same for the last commit of the Git repository. Lines that differ are also marked beside the text (documents.md) |
-| Show as text, tree, table, graph, board or image, Show formatted | Ctrl+T | for data files, CSV, boards, SVG and documents; the graph for ComfyUI workflows |
+| Show as text, tree, table, graph, board or image, Show formatted | Ctrl+T: the next of them | in the order of `M.offers` in `shipped.lua`, then from the beginning; for data files, CSV, boards, SVG, documents, character cards, chats and layered images |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Next picture mode, or a mode by name | S | how a picture fills its window, see below |
 | Rename, Move to trash | F2, Delete | |

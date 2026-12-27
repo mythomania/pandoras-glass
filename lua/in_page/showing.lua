@@ -5,6 +5,7 @@
 --       take_focus(node, field): the field has asked for it. typed(node, field): its text is that of the element now. when_idle(work): calls it once the browser has time
 --     options: root: the element that has the page in it; prefix: what all ids in that begin with; signal: aborted when it's gone. wear(page): puts the style sheet of its look in place, as in in_page.sheets
 --       pictures: as for ui.markup. large, share: as in in_page.planes. drawn(name): a document, as in in_page.drawn. noted(): something may have changed that is worth keeping
+--       bound(key): whether an action that this key is bound to took it; asked for keys that type, before a list uses them
 --       menu(x, y): opens another menu where what is there has none of its own; not on fields, links and selected text, whose menus are the browser's
 --     showing.settle(): something was done outside of it that may have set a timer, which begins with this
 --     showing.keep(): puts into `kept` where one is by now, which only the browser knows: the places in tables, the focus and what is selected in fields. What was kept before is there again at the start
@@ -41,7 +42,8 @@ local M = {}
 --:   texts = Function({ browsers.AbortSignal }, { Function({ List(Written) }, {}) }), select_again = Function({ Element, Field }, {}), note = Function({ Element, Field }, {}), take_focus = Function({ Element, Field }, {}), typed = Function({ Element, Field }, {}) }
 --: extends(Native, matching.Native)
 --: extends(Native, planes.Native)
---: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.Pictures), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})) }
+--: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.Pictures), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})), keep_still = Optional(Function({ Boolean }, {})),
+--:   bound = Optional(Function({ controls.Key }, { Boolean })) }
 --: Showing = { keep = Function({}, {}), settle = Function({}, {}), open_menu = Function({ String, Number, Number }, {}) }
 -- A table on the page. shows, active, asked: as it was described last. first: the first line that was seen before that.
 --: Shown = { rows = rows.Rows, el = Table, reader = changes.Reader, shows = Optional(String), asked = Number, active = Optional(String), first = Optional(Number) }
@@ -368,7 +370,16 @@ function M.new(browser, native, o)
 		if noted then noted() end
 	end
 	-- What follows from something that was done, or from time that has passed.
+	-- is_down: a button or finger is down in the page. is_still: what keep_still was last told.
+	local is_down, is_still, keep_still = false, false, o.keep_still
+	local function tell_still()
+		local is_now = is_down or all_menus.is_open()
+		if is_now == is_still or not keep_still then return end
+		is_still = is_now
+		keep_still(is_now)
+	end
 	settle = function()
+		tell_still()
 		browser.clearTimeout(timer)
 		local wait = timers:run(browser.performance.now())
 		if wait then timer = browser.setTimeout(done, wait) end
@@ -404,7 +415,7 @@ function M.new(browser, native, o)
 	--: is_function(is_control, { matching.Origin }, { Boolean })
 	root.listen.pointerdown(function(e)
 		if is_updating then return end
-		is_by_key = false
+		is_by_key, is_down = false, true
 		local node = browser.Element.of(e.target)
 		began_on = node
 		local button = node and node.closest("button")
@@ -418,6 +429,17 @@ function M.new(browser, native, o)
 		e.preventDefault()
 		e.stopPropagation()
 	end, { capture = true, signal = signal })
+	-- The click comes after this, and is about what was there until now.
+	local function released()
+		if not is_down then return end
+		browser.setTimeout(function()
+			is_down = false
+			settle()
+		end, 0)
+	end
+	document.listen.pointerup(released, seen)
+	-- Also when the browser begins to scroll or to drag.
+	document.listen.pointercancel(released, seen)
 	root.listen.mousedown(function(e)
 		if is_updating then return end
 		local at, row = origin(e.target), row_at(e.target)
@@ -638,8 +660,12 @@ function M.new(browser, native, o)
 			return false, keys.is_typing(key, field:has_lines(), field:can_change())
 		elseif thing.kind == "table" then
 			local list, by = thing.list, steps_of(node.id, thing, name)
-			local hear = list and list:grid().key
-			if not hear then return false, false end
+			local is = list and list:grid()
+			local hear = is and is.key
+			if not is or not hear then return false, false end
+			-- A key that types and that an action is bound to is the action's, as in a window: Space plays the chosen audio file instead of choosing it again. Not in a table of cells, which keeps its keys, nor in a dialog.
+			local keeps, bound = is.keeps, o.bound
+			if bound and key.text and not key.ctrl and not key.alt and not key.super and not (keeps and keeps(key)) and not node.closest("dialog") and bound(key) then return true, true end
 			if not by then return hear(key), false end
 			return hear({ by = by, by_then = function() return steps_of(node.id, thing, name) end, key = key.key, text = key.text, shift = key.shift, ctrl = key.ctrl, alt = key.alt, super = key.super, again = key.again, time = key.time }), false
 		elseif thing.kind == "plane" then

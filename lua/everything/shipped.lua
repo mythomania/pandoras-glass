@@ -144,8 +144,7 @@ M.people = {
 	show_changes = { label = "Show changes", words = "compare diff difference unsaved", is_here = true },
 	hide_changes = { label = "Hide changes", words = "compare diff difference unsaved", is_here = true },
 	copy_changes = { label = "Copy changes as JSON", is_here = true },
-	save_copy = { label = "Save a copy", about = "New file in the same folder. This window keeps the original.", is_here = true },
-	save_as = { label = "Save as…", about = "New file, with the name and folder you choose. This window keeps the original.", asks = "Save as", is_here = true },
+	save_as = { label = "Save as…", about = "New file, with the name and folder you choose. This window then shows the new file, and the original stays as it was last saved.", asks = "Save as", is_here = true },
 	convert = { label = "Convert…", about = "New file in another format or size. This window keeps the original.", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”", is_here = true },
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
@@ -153,6 +152,9 @@ M.people = {
 	select_all_items = { label = "Select all", words = "everything items", is_here = true },
 	duplicate_items = { label = "Duplicate", words = "copy clone items", is_here = true },
 	delete_items = { label = "Delete", words = "remove erase items", is_here = true },
+	copy_items = { label = "Copy items", words = "clipboard selection", is_here = true },
+	cut_items = { label = "Cut items", words = "clipboard selection move", is_here = true },
+	paste_items = { label = "Paste items", words = "clipboard insert image text file", is_here = true },
 	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
 	as_board = { label = "Show as board", slot_group = "view", words = "canvas excalidraw drawing", is_here = true },
 	as_picture = { label = "Show as image", slot_group = "view", words = "picture drawing", is_here = true },
@@ -183,9 +185,9 @@ M.people = {
 	run_script = { label = "Run…", words = "execute start script program shebang" },
 	run_again = { label = "Run again", is_here = true },
 	stop_program = { label = "Stop", is_here = true },
-	as_card = { label = "Show as card", is_here = true },
-	as_chat = { label = "Show as chat", is_here = true },
-	show_as_archive = { label = "Show as archive" },
+	as_card = { label = "Show as card", slot_group = "view", is_here = true },
+	as_chat = { label = "Show as chat", slot_group = "view", is_here = true },
+	as_archive = { label = "Show as archive", slot_group = "view", is_here = true },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -238,15 +240,15 @@ M.people = {
 	waiting = { label = "Waiting for you", words = "asks asked apps programs questions answer pending editor", is_here = true },
 	shelf = { label = "Shelf", words = "drag drop collect gather hold temporary", is_here = true },
 	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
-	pause = { label = "Pause", words = "stop suspend freeze", of_interface = true },
-	go_on = { label = "Continue", words = "resume unfreeze", of_interface = true },
+	pause = { label = "Pause", slot_group = "pausing", words = "stop suspend freeze", of_interface = true },
+	go_on = { label = "Continue", slot_group = "pausing", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", words = "quit terminate close stop", of_interface = true },
 	services = { label = "Services", words = "systemd runit units daemons background init system manager", is_here = true },
 	start_service = { label = "Start service", words = "run launch", of_interface = true },
-	stop_service = { label = "Stop service", words = "end quit", of_interface = true },
-	restart_service = { label = "Restart service", words = "stop start again reload", of_interface = true },
+	stop_service = { label = "Stop service…", question = { "Stop ", "?" }, about = "It ends now, and what uses it stops working until it's started again.", words = "end quit", is_destructive = true, of_interface = true },
+	restart_service = { label = "Restart service…", question = { "Restart ", "?" }, about = "It ends now and starts again. What uses it is interrupted.", words = "stop start again reload", is_destructive = true, of_interface = true },
 	enable_service = { label = "Enable service", words = "autostart startup boot login start with computer", of_interface = true },
-	disable_service = { label = "Disable service", words = "autostart startup boot login start with computer", of_interface = true },
+	disable_service = { label = "Disable service…", question = { "Disable ", "?" }, about = "It no longer starts with the computer or the login. It keeps running now.", words = "autostart startup boot login start with computer", is_destructive = true, of_interface = true },
 	end_now = { label = "End now…", question = { "End ", " now?" }, question_counts = { property = "started_count", one = " and the program it started", many = { " and the ", " programs it started" } }, about = "Unsaved work there is lost.", words = "kill force quit terminate stop", is_destructive = true, is_last = true, of_interface = true },
 	-- Worded by the Way that has it (everything.ways.row).
 	open_parent = { label = "Open the row above it", is_here = true },
@@ -295,6 +297,8 @@ M.people = {
 	mute = { label = "Mute", words = "sound volume silent unmute", is_here = true },
 	previous_audio = { label = "Previous audio file", words = "sound song track back", is_here = true },
 	next_audio = { label = "Next audio file", words = "sound song track skip", is_here = true },
+	close_player = { label = "Close player", words = "stop audio sound", is_here = true },
+	next_visualization = { label = "Next visualization", words = "spectrum oscilloscope waveform analyzer bars none", is_here = true },
 	louder = { label = "Increase volume", words = "sound louder up", is_here = true },
 	quieter = { label = "Decrease volume", words = "sound quieter down", is_here = true },
 	master_louder = { label = "Increase master volume", words = "sound louder everything app", is_here = true },
@@ -373,8 +377,7 @@ local WORDS = {
 	apply = "apply finish",
 	give_up_step = "leave as it is and forget the step",
 	discard = "go back to what is in the file revert",
-	save_copy = "save as a new file duplicate",
-	save_as = "save to another folder place name export",
+	save_as = "save a copy to another folder place name new file duplicate export",
 	convert = "save a copy as format export png jpeg jpg webp smaller picture image",
 	as_formatted = "preview rendered markdown document read",
 	as_structure = "structure",
@@ -394,7 +397,7 @@ local WORDS = {
 	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
 	as_card = "character card description scenario greeting first message sillytavern tavern chub",
 	as_chat = "chat log conversation messages swipes sillytavern tavern jsonl",
-	show_as_archive = "contents inside zip layers files open folder krita kra openraster ora",
+	as_archive = "contents inside zip layers files open folder krita kra openraster ora",
 	copy_entry_path = "copy where the entry is key",
 	choose_schema = "json schema description validate",
 	show_unset = "possible optional properties defaults schema",
@@ -452,14 +455,8 @@ M.bindings = {
 	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, pointer = { "text:double" }, in_text = true },
 	-- In a text that is only read, where nothing else is bound to the key.
 	{ id = "say how to edit", scope = "thing", keys = { "character", "backspace", "delete", "enter" }, in_text = true, if_unused = true },
-	{ id = "as_formatted", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	-- Before as_text: in a tree with a graph, it's the next view.
-	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_board", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_picture", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	-- Whichever of the actions with the slot_group "view" comes next.
+	{ id = "next view", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
 	{ id = "layout_tiles", scope = "thing", keys = { "ctrl+2" } },
 	{ id = "side_preview", scope = "thing", keys = { "alt+p" }, in_text = true },
@@ -476,11 +473,11 @@ M.bindings = {
 	{ id = "find_entry", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	{ id = "next_mistake", scope = "thing", keys = { "f8" }, in_text = true },
 	{ id = "save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
+	{ id = "say nothing to save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
 	{ id = "show_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "hide_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
-	{ id = "save_copy", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
+	{ id = "save_as", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
 	{ id = "convert", scope = "thing" },
-	{ id = "save_as", scope = "thing" },
 	{ id = "next_table", scope = "thing", keys = { "ctrl+page_down" }, in_text = true },
 	{ id = "previous_table", scope = "thing", keys = { "ctrl+page_up" }, in_text = true },
 	-- While the window of a thing with a shape of its own is resized: it doesn't stay in shape.
@@ -491,9 +488,6 @@ M.bindings = {
 	{ id = "unpack", scope = "thing" },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" }, pointer = { "info:click" } },
-	{ id = "as_card", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_chat", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "show_as_archive", scope = "thing" },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- As browsers search tabs. Ctrl+Tab leaves what uses Tab itself (ui.control).
 	{ id = "show_wrap", scope = "thing", keys = { "alt+z" }, in_text = true },
@@ -511,6 +505,9 @@ M.bindings = {
 	{ id = "delete_items", scope = "thing", keys = { "delete", "backspace" } },
 	{ id = "select_all_items", scope = "thing", keys = { "ctrl+a" } },
 	{ id = "duplicate_items", scope = "thing", keys = { "ctrl+d" } },
+	{ id = "cut_items", scope = "thing", keys = { "ctrl+x" } },
+	{ id = "copy_items", scope = "thing", keys = { "ctrl+c" } },
+	{ id = "paste_items", scope = "thing", keys = { "ctrl+v" } },
 	{ id = "remove", scope = "thing", keys = { "delete" } },
 	{ id = "delete_copy", scope = "thing", keys = { "delete" } },
 	{ id = "remove_from_shelf", scope = "thing", keys = { "delete" } },
@@ -539,7 +536,7 @@ M.bindings = {
 	{ id = "previous_tool", scope = "thing", keys = { "[" } },
 	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
 	-- As in mpv, VLC and browsers, as far as they agree. A click on the video plays or pauses and the wheel over it moves through it, as the user said. Not bound to anything yet: "content:double".
-	{ id = "play_pause", scope = "thing", keys = { "space", "k" }, pointer = { "content:click" } },
+	{ id = "play_pause", scope = "thing", keys = { "space", "k", "media_play" }, pointer = { "content:click" } },
 	{ id = "back", scope = "thing", keys = { "left" }, pointer = { "timeline:wheel:down", "wheel:down" } },
 	{ id = "forward", scope = "thing", keys = { "right" }, pointer = { "timeline:wheel:up", "wheel:up" } },
 	{ id = "back_short", scope = "thing", keys = { "shift+left" } },
@@ -550,8 +547,10 @@ M.bindings = {
 	{ id = "previous_picture", scope = "thing", keys = { "," } },
 	{ id = "next_picture", scope = "thing", keys = { "." } },
 	{ id = "mute", scope = "thing", keys = { "m" } },
-	{ id = "previous_audio", scope = "thing" },
-	{ id = "next_audio", scope = "thing" },
+	{ id = "previous_audio", scope = "thing", keys = { "media_previous" } },
+	{ id = "next_audio", scope = "thing", keys = { "media_next" } },
+	{ id = "close_player", scope = "thing" },
+	{ id = "next_visualization", scope = "thing" },
 	{ id = "louder", scope = "thing", keys = { "up" }, pointer = { "volume:wheel:up" } },
 	{ id = "quieter", scope = "thing", keys = { "down" }, pointer = { "volume:wheel:down" } },
 	{ id = "master_louder", scope = "thing", keys = { "ctrl+up" } },
@@ -586,7 +585,8 @@ M.bindings = {
 	{ id = "go_to_location", scope = "thing", keys = { "ctrl+l" } },
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
-	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
+	-- A key in the name of a drag is held for it (ui.bindings): Space and a drag pan a board from anywhere on it, and Space alone does what it's bound to when it's let go.
+	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag", "content:space+drag" } },
 	-- Flying through a model while these are held, as in games and model viewers (everything.ways.model). Each also applies with Shift held.
 	{ id = "fly forward", scope = "thing", keys = { "w" }, held = true },
 	{ id = "fly back", scope = "thing", keys = { "s" }, held = true },
@@ -635,8 +635,8 @@ M.slots = {
 	font = { "copy_path", "rename", "redo", "close", "font_usual", "remove", "undo", "find" },
 	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
 	-- A row of a list that isn't a folder, by the type of its rows.
-	["running.program_rows.Row"] = { "go_on", "rename", "pause", "close", "open", "end_now", "ask_to_end", "find" },
-	program = { "go_on", "copy_value", "pause", "close", "open_parent", "end_now", "ask_to_end", "find" },
+	["running.program_rows.Row"] = { "copy_path", "rename", "pause", "close", "open", "end_now", "ask_to_end", "find" },
+	program = { "copy_path", "copy_value", "pause", "close", "open_parent", "end_now", "ask_to_end", "find" },
 	["schedules.service_rows.Row"] = { "start_service", "enable_service", "restart_service", "close", "open", "disable_service", "stop_service", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
@@ -650,11 +650,11 @@ M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_ri
 
 -- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
 M.most_buttons = 5
-M.changes = { "save", "save_copy", "discard", "undo", "redo" }
+M.changes = { "save", "save_as", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
 -- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
--- so what goes back is where the one was that led there.
-M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_text", "as_graph" }
+-- so what goes back is where the one was that led there. "next view" goes through those that show it otherwise in this order.
+M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_archive" }
 --: is(M.offers, List(String))
 -- What is shown instead of the label on the button of a tool, as in ui.buttons.
 M.signs = {
@@ -701,6 +701,9 @@ M.groups = {
 		select_all_items
 		duplicate_items
 		delete_items
+		cut_items
+		copy_items
+		paste_items
 		open_item_link
 		copy
 		take
@@ -735,13 +738,12 @@ M.groups = {
 		stop_program
 		as_card
 		as_chat
-		show_as_archive
+		as_archive
 		unpack
 		share
 		save
 		save_all
 		save_as
-		save_copy
 		convert
 		save_without_metadata
 		discard

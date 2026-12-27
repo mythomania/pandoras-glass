@@ -81,7 +81,7 @@ local M = {}
 -- can_answer: the person can accept or give up now; otherwise nobody waits. accept(own), give_up(own): their answer, from this window, which closes with it
 -- is_new: the thing was made for the ask, so that accepting sends it
 --: Asking = { says = String, question = Optional(String), is_new = Boolean, can_answer = Boolean, accept = Function({ Own }, {}), give_up = Function({ Own }, {}) }
---: Places = { now = Optional(Placing), changed = Function({}, {}), show = Function({ String }, {}), add = Function({ String, doing.Content, String, Optional(Own), Boolean, Function({ Boolean }, {}) }, {}), drop = Function({ String }, {}) }
+--: Places = { now = Optional(Placing), changed = Function({}, {}), show = Function({ String }, {}), add = Function({ String, doing.Content, String, Optional(Own), Boolean, Function({ Boolean }, {}) }, {}) }
 -- way(): the id of the Way that shows it.
 -- is_shared(): its changes are also in the other windows of the same file (way.View)
 -- text(), is_unsaved(), save(): as everything.texts_at has them for what is open
@@ -162,6 +162,7 @@ local M = {}
 --:   open_licenses = Optional(Function({ Own }, {})),
 --:   open_again = Optional(Function({ Thing, Optional(Own) }, {})),
 --:   places = Optional(Places),
+--:   save_as = Optional(Function({ Own, String, way.Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})),
 --:   is_draft = Function({ String }, { Boolean }),
 --:   many = Optional(way.Manys),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(Thing) })),
@@ -608,8 +609,18 @@ function M.open(program, first, saved, told, as, spot, inside)
 		--: is(asking, invoking.Asking)
 		--: is(got, Function({ Optional(Json) }, {}))
 		local all = program.places
-		if param.wants ~= placed.WANTS or not all then return false end
+		if param.wants ~= placed.WANTS then return false end
 		local person, begins = people[asking.action.id], param.begins
+		if not all then
+			-- Without folder windows that could ask, only the name is asked, and the folder is the thing's own.
+			local folder, is_answered = thing.place_of(mine.at), false
+			if not folder then return false end
+			ask_text_at(param.label or "", begins and begins(asking.given) or mine.name, nil, function(text)
+				is_answered = true
+				got(placed.value(folder, text))
+			end, function(text) if text == nil and not is_answered then got(nil) end end)
+			return true
+		end
 		local new = { label = param.label or person and (person.asks or person.label) or "", name = begins and begins(asking.given) or mine.name, got = got } --: is(new, Placing)
 		local function over()
 			if all.now ~= new then return false end
@@ -632,6 +643,13 @@ function M.open(program, first, saved, told, as, spot, inside)
 		return true
 	end
 	--: is(ask_place, invoking.Ask)
+	-- As everything.way's Around has it.
+	local function own_save_as(name, content, folder_at, taken, finished)
+		--: is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
+		local go, by = program.save_as, own
+		if go and by then go(by, name, content, folder_at, taken, finished) else finished() end
+	end
+	--: is_function(own_save_as, { String, way.Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})
 	local invoke = invoking.new({ ask = invoking.first({ ask_view, ask_choice, ask_text, ask_place, ask_press, ask_palette }), start = work.start })
 	-- The field for the name of what is given a place, and whose it is.
 	local place_field, place_of = nil, nil --: is(place_field, Optional(fields.Field)); is(place_of, Optional(Placing))
@@ -1237,6 +1255,14 @@ function M.open(program, first, saved, told, as, spot, inside)
 	end
 	--: is_function(contexts_of, { List(Thing) }, { List(String), String })
 
+	-- The action that led to the view that is shown. nil: it's the one it opened with.
+	local shown_as = nil --: is(shown_as, Optional(String))
+	local function is_view(id)
+		--: is(id, String)
+		local person = people[id]
+		return person ~= nil and person.slot_group == "view"
+	end
+	--: is_function(is_view, { String }, { Boolean })
 	local run
 	function run(id, what, trigger, more)
 		--: is(id, String)
@@ -1268,6 +1294,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		for i, one in ipairs(what) do all[i] = one.at end
 		for name, value in pairs(more or {}) do given[name] = value end
 		given.what = { is = "list", items = all }
+		if is_view(id) and what[1] == mine then shown_as = id end
 		invoke(action, given, trigger)
 		return true
 	end
@@ -1369,9 +1396,24 @@ function M.open(program, first, saved, told, as, spot, inside)
 	end
 	--: is_function(offered_now, {}, { List(Offered) })
 
+	-- Each view offers all others, so the next one is the first after it that is offered.
+	local function next_view()
+		local actions, offers, at = actions_for({ mine }), program.buttons.offers, 0
+		-- If it's still offered, going there was refused.
+		for i, id in ipairs(offers) do if id == shown_as and not actions[id] then at = i end end
+		for i = 1, #offers do
+			local id = offers[(at + i - 1) % #offers + 1]
+			if id and is_view(id) and actions[id] then return id end
+		end
+		return nil
+	end
+	--: is_function(next_view, {}, { Optional(String) })
 	local function key_of(id)
 		--: is(id, String)
-		return bindings.shown(program.bindings, id, view ~= nil and view.text ~= nil and view.text() ~= nil)
+		local is_in_text = view ~= nil and view.text ~= nil and view.text() ~= nil
+		local own = bindings.shown(program.bindings, id, is_in_text)
+		if not own and is_view(id) and id == next_view() then return bindings.shown(program.bindings, "next view", is_in_text) end
+		return own
 	end
 	--: is_function(key_of, { String }, { Optional(String) })
 	local function open_menu(event)
@@ -1411,8 +1453,9 @@ function M.open(program, first, saved, told, as, spot, inside)
 		for id in pairs(program.bindings.held) do
 			out[id] = { run = function(event)
 				local hold, is_down = view and view.hold, event.is_down
-				if not hold or is_down == nil or typed or editing then return false end
-				return hold(id, is_down)
+				-- The key of a pointer input also counts while a tool is in the hand, which had the key before the bindings.
+				if not hold or is_down == nil or is_down and (typed or editing and not event.input) then return false end
+				return hold(id, is_down, event.input)
 			end }
 		end
 		out.menu = { run = function(event)
@@ -1494,6 +1537,16 @@ function M.open(program, first, saved, told, as, spot, inside)
 			if not field or field:can_change() then return false end
 			local key = key_of("edit")
 			say(not tools and "This file is read-only" or key and "View only. Press " .. key .. " to edit." or "View only. Choose “" .. label_of("edit") .. "” to edit.")
+			return true
+		end }
+		out["next view"] = { run = function()
+			local id = next_view()
+			return id ~= nil and run(id, { mine }, { via = "key", at = nil }, nil)
+		end }
+		out["say nothing to save"] = { run = function()
+			local unsaved = view and view.unsaved
+			if not unsaved or unsaved() or actions_for({ mine }).save then return false end
+			say("No changes to save")
 			return true
 		end }
 		out.apply = { run = function()
@@ -1913,6 +1966,11 @@ function M.open(program, first, saved, told, as, spot, inside)
 				if new.things then looked() end
 			end,
 			move_refused = function() say("This desktop can't move a window by its handle. Hold Super and drag the window.") end, used = program.save,
+			hover = function(paths)
+				local own_things = new.things
+				local ask = own_things and own_things.hover
+				return ask and ask(paths) or nil
+			end,
 			picks = function(paths)
 				local asked = program.asked
 				if not asked then return false end
@@ -2243,10 +2301,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				local one = people[id]
 				return one and one.label or id
 			end, at = function() return mine.at end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes, said) program.add(name, bytes, (thing.place_of(mine.at)), own, said) end,
-			add_to = program.places and function(name, bytes, folder_at, opens, told) if program.places then program.places.add(name, bytes, folder_at, own, opens, told) end end or nil, leave = program.places and function()
-				-- Its window closes with it.
-				if program.places then program.places.drop(mine.at) end
-			end or nil,
+			add_to = program.places and function(name, bytes, folder_at, opens, told) if program.places then program.places.add(name, bytes, folder_at, own, opens, told) end end or nil, save_as = program.save_as and own_save_as or nil,
 			put_in_trash = function(bytes, hear) program.doing.put_in_trash(mine.at, bytes, function(why) hear(why) end) end,
 			small = program.small, small_again = program.small_again, run = function(id, what) run(id, what, { via = "key", at = nil }, nil) end, begins = function(hear)
 				reach.call(part.at, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)

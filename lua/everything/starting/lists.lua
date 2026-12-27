@@ -50,18 +50,6 @@ local function service_sources(o)
 	return sources
 end
 
--- The listing, with each row that changed also written where the list has it (web.carried, at the address `at`). What is done to a row goes to that address, which would otherwise lead
--- to the row as it was listed, with the functions that it had then: a service that was started since would have no `stop_service` there. It costs writing each changed row twice.
-local function keep_current(listing, row, side, at)
-	local follow = listing.follow_changes
-	return { list = listing.list, find_one = listing.find_one, follow_changes = follow and function(follower)
-		return follow({ started = follower.started, interrupted = follower.interrupted, heard = function(changes)
-			for _, one in ipairs(changes.rows) do row.write(one, side.step(at .. "/list", one.key, 0)) end
-			follower.heard(changes)
-		end })
-	end or nil }
-end
-
 return function(o)
 	local begins, tools, sources = {}, {}, {}
 	-- list(told): the listing's. said: what one row is. shows: the parts that tell rows with the same name apart.
@@ -91,7 +79,7 @@ return function(o)
 		begins[SERVICES] = function(side)
 			listing = listing or require("schedules.listed_services")({ tools = { now_ms = o.sys.now_ms, wake = o.sys.wake }, sources = service_sources(o), none = "Can't list services: no systemd or runit found." })
 			local carried = require("schedules.service_rows_carried")
-			return carried.Listing(side).write(keep_current(listing, carried.Row(side), side, SERVICES), SERVICES)
+			return carried.Listing(side).write(listing, SERVICES)
 		end
 		tools[#tools + 1] = { id = "services", run = function() o.open(SERVICES, "Services") end }
 	end

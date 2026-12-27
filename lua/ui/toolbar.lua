@@ -10,11 +10,14 @@
 --     slider: from 0 to 1. wide: in logical pixels; nil: the remaining space. value(), text(): the current value, and as text. set(value, is_dragged): called while it's dragged, and at the end with false
 --       tip(value): what is at that place; nil: nothing is shown while pointing at it
 --     text: widest: one that is as wide as it can get, so that nothing moves when it changes
+--     levels: something that moves with the sound, `wide` logical pixels wide. kind: "spectrum": values() are bars from 0 to 1, from left to right, followed by as many marks of
+--       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `id`
 --   Tip: text, picture: optional
 --   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders
 local arranges = require("ui.arrange")
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
+local display_lists = require("draw.list")
 local elements = require("ui.elements")
 local markings = require("ui.marking")
 local paints = require("draw.paint")
@@ -28,7 +31,16 @@ local max, min = math.max, math.min
 --: Button = { is = "button", id = String, sign = String, label = String, least = Optional(Number) }
 --: Slider = { is = "slider", id = String, label = String, wide = Optional(Number), value = Function({}, { Number }), text = Function({}, { String }), set = Function({ Number, Boolean }, {}), tip = Optional(Function({ Number }, { Tip })), left = Optional(Function({}, {})), least = Optional(Number) }
 --: Text = { is = "text", id = String, text = String, widest = String, least = Optional(Number) }
---: Part = OneOf(Button, Slider, Text)
+--: Levels = {
+--:   is = "levels",
+--:   id = String,
+--:   label = String,
+--:   kind = String,
+--:   wide = Number,
+--:   values = Function({}, { List(Number) }),
+--:   least = Optional(Number),
+--: }
+--: Part = OneOf(Button, Slider, Text, Levels)
 --: Toolbar = { id = String, label = String, is_idle_hidden = Function({}, { Boolean }), parts = Function({}, { List(Part) }) }
 --: Options = { person = elements.Person, colors = markings.Colors, wide = Number, run = Function({ String }, {}), over = Function({ Optional(Function({}, { Tip })) }, {}), wheel = Function({ String }, {}) }
 
@@ -69,6 +81,33 @@ local function groove(list, w, h, args, status)
 end
 --: is(groove, elements.Draw)
 M.groove = groove
+
+-- Draws what moves with a sound at x, y: kind: "spectrum": values are bars from 0 to 1 followed by as many marks of their peaks; else: the samples of a line. The values begin after values[from].
+function M.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from)
+	--: is(list, display_lists.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(kind, String); is(color, Number); is(peak_color, Number); is(values, List(Number)); is(from, Number)
+	local count = #values - from
+	if kind == "spectrum" then
+		local bars = count / 2
+		local each = w / max(1, bars)
+		for i = 1, bars do
+			local level, peak = values[from + i] or 0, values[from + bars + i] or 0
+			local left, high = x + (i - 1) * each, max(1, level * h)
+			list:fill(left, y + h - high, max(1, each - 1), high, color)
+			if peak > level then list:fill(left, y + h - max(1, peak * h), max(1, each - 1), 1, peak_color) end
+		end
+	elseif count > 1 then
+		local line = {} --: is(line, List(Number))
+		for i = 1, count do
+			line[#line + 1] = x + (i - 1) * w / (count - 1)
+			line[#line + 1] = y + h / 2 - (values[from + i] or 0) * h / 2
+		end
+		list:stroke(line, 1.2, color)
+	end
+end
+--: is_function(M.draw_levels, { display_lists.DisplayList, Number, Number, Number, Number, String, Number, Number, List(Number), Number }, {})
+-- args: 1 for a spectrum and 0 for an oscilloscope, the color, that of the peaks, then the values.
+local function levels(list, w, h, args) M.draw_levels(list, 0, 0, w, h, args[1] == 1 and "spectrum" or "oscilloscope", args[2] or 0, args[3] or 0, args, 3) end
+--: is(levels, elements.Draw)
 
 local function fixed(w, h, most)
 	--: is(w, Number); is(h, Number); is(most, Boolean)
@@ -160,6 +199,15 @@ function M.shown(bar, o)
 		elseif part.is == "slider" then
 			children[#children + 1] = slider(part, o)
 			if not part.wide then flexible = #children end
+		elseif part.is == "levels" then
+			local id, wide = part.id, part.wide
+			local is = behaviors.button({ name = part.label, press = function() o.run(id) end }) --: is(is, controls.Is)
+			is.cursor = "pointer"
+			local args = { part.kind == "spectrum" and 1 or 0, colors.ink, colors.line } --: is(args, List(Number))
+			for _, value in ipairs(part.values()) do args[#args + 1] = value end
+			local arrange = slid[wide] or fixed(wide, HIGH - 4, false)
+			slid[wide] = arrange
+			children[#children + 1] = { kind = "group", key = id, is = is, arrange = arrange, children = { { kind = "drawing", w = wide, h = HIGH - 10, draw = levels, args = args } } }
 		else
 			children[#children + 1] = { kind = "group", key = part.id, arrange = WIDEST, children = { text(part.text), text(part.widest) } }
 		end

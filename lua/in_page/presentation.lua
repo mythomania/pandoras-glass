@@ -303,7 +303,10 @@ function M.new(browser, bridge, shared)
 			style.setProperty("--round", seen.round.window .. "px")
 			root.classList.toggle("clear", not is_paper or seen.window == 0)
 			return put_on(now)
-		end, pictures = bridge.addressed(function(name) return bar.pictures(name) or picture_in(view, name) end), large = function(name) return large_in(view, name) end, drawn = function(name) return bridge.document_in(view, name) end, share = function() return 1 end, noted = function()
+		end, pictures = bridge.addressed(function(name) return bar.pictures(name) or picture_in(view, name) end), large = function(name) return large_in(view, name) end, drawn = function(name) return bridge.document_in(view, name) end, share = function() return 1 end, bound = function(key)
+			for _, one in ipairs(bindings.presses(key)) do if press(one, false, key.text, nil, key) then return true end end
+			return false
+		end, noted = function()
 			fit()
 			if timer then return end
 			timer = browser.setTimeout(function()
@@ -314,6 +317,9 @@ function M.new(browser, bridge, shared)
 		end, menu = function(x, y)
 			local own_x, own_y = inside(x, y)
 			options.press("right:down", false, { x = own_x, y = own_y, is_held = false })
+		end, keep_still = function(is_still)
+			local keep = view.keep_still
+			if keep then keep(is_still) end
 		end })
 		entry.keep = shown.keep
 		settled = shown.settle

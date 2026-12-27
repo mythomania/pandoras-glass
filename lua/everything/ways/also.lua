@@ -13,8 +13,10 @@
 --
 -- A view stays open once it was shown, so that it's as it was when the person comes back to it.
 local changes = require("things.changes")
+local invoking = require("actions.invoking")
 local json = require("web.json")
 local text_files = require("everything.text_files")
+local texts = require("unicode.texts")
 local way = require("everything.way")
 
 --: Other = {
@@ -41,6 +43,16 @@ function M.text(text)
 	return own
 end
 --: is_function(M.text, { way.Way }, { Other })
+
+-- What the view of an Other that doesn't share saved, for it to open with; also.new keeps it under `as`.
+-- Such a view also takes around.kept:under(as): with the window's names it would be given the text field of
+-- the views that show the file itself, and with it their unsaved text.
+function M.saved_of(around, as)
+	--: is(around, way.Around); is(as, String)
+	local saved = around.saved
+	return type(saved) == "table" and saved.is == "object" and saved.fields[as] or nil
+end
+--: is_function(M.saved_of, { way.Around, String }, { Optional(json.Json) })
 
 function M.new(inner, o)
 	--: is(inner, way.Way); is(o, Options)
@@ -69,6 +81,8 @@ function M.new(inner, o)
 			local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
 			local function key() return shown and shown.as or "first" end
 			--: is_function(key, {}, { String })
+			-- A view with an own text or table exchanges its tools itself when it goes from one to the other.
+			local take_tools = function() end --: is(take_tools, Function({}, {}))
 			-- What draws the window takes `large`, `pictures` and `documents` once. Everything else is read from the view when it's needed.
 			local view = { large = function(name)
 				noted:read("")
@@ -85,7 +99,9 @@ function M.new(inner, o)
 				return own(name)
 			end, begins_editing = first.begins_editing, page = function()
 				noted:read("")
-				return now.page()
+				local made = now.page()
+				take_tools()
+				return made
 			end, size = function(w, h)
 				room_w, room_h = w, h
 				local wide, high = now.size(w, h)
@@ -113,9 +129,16 @@ function M.new(inner, o)
 				return false
 			end, out = function()
 				local fields = {} --: is(fields, Map(String, json.Json))
-				for _, one in ipairs(all()) do
+				local function add(one)
+					--: is(one, way.View)
 					local out = one.out()
 					if type(out) == "table" and out.is == "object" then for name, value in pairs(out.fields) do fields[name] = value end else end
+				end
+				--: is_function(add, { way.View }, {})
+				add(first)
+				for _, one in ipairs(offered) do
+					local own = opened[one.as]
+					if own and one.shares then add(own) elseif own then fields[one.as] = own.out() end
 				end
 				local other = shown
 				if other then fields.as = other.as end
@@ -123,8 +146,28 @@ function M.new(inner, o)
 				return { is = "object", fields = fields }
 			end, actions = function()
 				noted:read("")
-				local out, has = now.actions(), {} --: is(has, Set(String))
-				for _, one in ipairs(out) do has[one.id] = true end
+				take_tools()
+				local out, has = {}, {} --: is(out, List(invoking.Action)); is(has, Set(String))
+				-- A view that doesn't share shows something made of the file, as the card's document. Its own "as_…" actions
+				-- would show that in another way, so "Show as text" there would be the text that was made. In their place
+				-- are those of `inner`'s view, which then also go back to it: "Show as text" is the file's text.
+				local is_made = shown ~= nil and not shown.shares
+				for _, one in ipairs(now.actions()) do
+					if not (is_made and texts.starts(one.id, "as_")) then out[#out + 1], has[one.id] = one, true end
+				end
+				if is_made then
+					for _, one in ipairs(first.actions()) do
+						local run = one.run
+						if texts.starts(one.id, "as_") and not has[one.id] then
+							has[one.id] = true
+							out[#out + 1] = { id = one.id, needs = one.needs, run = function(given, context)
+								local go = show
+								if go then go(nil) end
+								return run(given, context)
+							end }
+						end
+					end
+				end
 				local function add(id, other)
 					--: is(id, String); is(other, Optional(Other))
 					-- A view's own action of that name comes first, as "Show as text" of a document.
@@ -141,11 +184,13 @@ function M.new(inner, o)
 				for _, one in ipairs(offered) do if one ~= shown then add(one.action, one) end end
 				return out
 			end, looked = function() for _, one in ipairs(all()) do one.looked() end end } --: is(view, way.View)
+			take_tools = function() view.tools = now.tools end
 			local function put(new)
 				--: is(new, way.View)
 				now = new
 				view.about, view.zoom, view.says, view.notes, view.choosers, view.shape, view.given, view.behind = new.about, new.zoom, new.says, new.notes, new.choosers, new.shape, new.given, new.behind
 				view.mode, view.is_shaped, view.takes, view.tools, view.again, view.reload, view.is_paper, view.text = new.mode, new.is_shaped, new.takes, new.tools, new.again, new.reload, new.is_paper, new.text
+				view.things, view.places, view.find_in_files, view.point = new.things, new.places, new.find_in_files, new.point
 				view.history, view.is_shared, view.cancel, view.label, view.toolbars, view.hold, view.keep_still = new.history, new.is_shared, new.cancel, new.label, new.toolbars, new.hold, new.keep_still
 			end
 			local function switch(new, other)

@@ -5,6 +5,7 @@ import { family } from "../drawings/drawn.js";
 /** @import { Over } from "../drawings/over.js" */
 
 /** @typedef {painting.Box} Box */
+/** @typedef {painting.Moved} Moved */
 /** @typedef {{ color: number, wide: number }} Halo wide: as a part of the size of the letters */
 /** @typedef {{ back: number | undefined, colors: painting.Colors, halo: Halo | undefined, sources: painting.Sources }} Look */
 /** item: what it was made of. */
@@ -148,13 +149,15 @@ function create(_, now_ms) {
 			return kept;
 		}];
 	}
-	/** @param {Kept} kept @param {Item} item */
-	function placed({ item: { place: was }, node }, { place }) {
-		const x = place.x - was.x, y = place.y - was.y, turned = place.turned_radians * 180 / Math.PI;
+	/** moved: as painting.visible has it. @param {Kept} kept @param {Item} item @param {Moved | undefined} moved */
+	function placed({ item: { place: was }, node }, { id, place }, moved) {
+		const by = moved?.ids.has(id) ? moved : undefined;
+		const turned = place.turned_radians * 180 / Math.PI;
 		/** @type {string[]} */
 		const all = [];
+		if (by) all.push(`translate(${at(by.dx)} ${at(by.dy)})`);
 		if (turned !== 0) all.push(`rotate(${at(turned)} ${at(place.x + place.width / 2)} ${at(place.y + place.height / 2)})`);
-		if (x !== 0 || y !== 0) all.push(`translate(${at(x)} ${at(y)})`);
+		if (place.x !== was.x || place.y !== was.y) all.push(`translate(${at(place.x - was.x)} ${at(place.y - was.y)})`);
 		if ((node.getAttribute("transform") ?? "") !== all.join(" ")) node.setAttribute("transform", all.join(" "));
 		return node;
 	}
@@ -177,15 +180,16 @@ function create(_, now_ms) {
 		 * @param {number} x @param {number} y @param {number} scale
 		 * @param {Box} area
 		 * @param {Look} look
+		 * @param {Moved} [moved]
 		 * @returns {boolean}
 		 */
-		draw(list, board, x, y, scale, area, look) {
+		draw(list, board, x, y, scale, area, look, moved) {
 			const until = now_ms() + MOST_MS;
 			left = [];
-			const nodes = painting.visible(board, area, scale).flatMap((item) => {
+			const nodes = painting.visible(board, area, scale, moved).flatMap((item) => {
 				const [one, make] = made(item, look, scale);
-				if (make && now_ms() > until) left.push(make); else if (make) return [placed(make(), item)];
-				return one ? [placed(one, item)] : [];
+				if (make && now_ms() > until) left.push(make); else if (make) return [placed(make(), item, moved)];
+				return one ? [placed(one, item, moved)] : [];
 			});
 			const { back: under } = look;
 			if (under !== undefined) {
