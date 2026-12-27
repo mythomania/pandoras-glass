@@ -125,6 +125,8 @@ local SMALL_AT = 25
 -- Units of the plane: the picture of a program above its places.
 local SMALL_ICON = 16
 local TARGET, DIM, BUSY, ABSENT, KEYS = "target", "dim", "busy", "absent", "keys"
+-- Units of the plane: how wide the band around the tile is that the keys are on.
+local KEYS_BAND = 3
 -- Units of the plane: how much wider than a line the halo is that says the keys are on it.
 local HALO = 7
 -- How much of a tile is seen whose thing isn't there, and of a line that is remembered and not connected.
@@ -770,6 +772,8 @@ return function(o, of)
 			if name == "escape" then
 				if choice.count == 0 then return false end
 				choice:choose({})
+				-- Nothing is chosen, so the keys are on nothing.
+				uses_keys = false
 				changed()
 				return true
 			end
@@ -851,10 +855,14 @@ return function(o, of)
 			local ink, accent = looks.color("sound-ink", document.ink), looks.color("sound-accent", document.accent)
 			local sheet = looks.sheet({
 				sound_small = { of = "mark", size = 0.75, color = looks.color("sound-pale", document.pale), before = (ICON + 2 * INSET) / 12 - 0.55, after = 0.5, when = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 } } },
-				sound_tile = { of = "mark", round = 8, size = 0.875, color = ink, before = (ICON + 2 * INSET) / 14, after = 0.5, top = 0.45, when = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { chosen = true, line = accent }, { state = KEYS, ring = ink } } },
+				sound_tile = { of = "mark", round = 8 / 14, size = 0.875, color = ink, before = (ICON + 2 * INSET) / 14, after = 0.5, top = 0.45, when = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { chosen = true, line = accent }, { state = KEYS, line = accent, ring = accent } } },
 				sound_head = { of = "mark", size = 0.8125, color = looks.color("sound-pale", document.pale) },
+				-- What the keys do while connecting, in the row of the heads.
+				sound_hint = { of = "mark", size = 0.8125, color = ink, align = "center" },
+				-- What the keys are on is shown at the tile or line, so the plane itself has no ring.
+				sound_plane = { of = "plane", when = { { active = true, ring = looks.NONE } } },
 				sound_program = { of = "mark", size = 0.8125, color = ink, before = (SMALL_ICON * 2) / 13 },
-				sound_place = { of = "mark", round = 8, size = 0.875, color = ink, before = INSET / 14, after = 0.5, top = 0.3, when = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { chosen = true, line = accent }, { state = KEYS, ring = ink } } },
+				sound_place = { of = "mark", round = 8 / 14, size = 0.875, color = ink, before = INSET / 14, after = 0.5, top = 0.3, when = { { state = ABSENT, solid = PALE }, { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { chosen = true, line = accent }, { state = KEYS, line = accent, ring = accent } } },
 			})
 			rules = { of = document, sheet = sheet }
 			return sheet, document
@@ -941,6 +949,10 @@ return function(o, of)
 				local faint = (path and not path[tile.key] and 0.35 or 1) * (sound_connections.is_absent(tile.key) and PALE or 1)
 				local x, y, wide, high = tile.x * scale, tile.y * scale, tile.w * scale, tile.h * scale
 				list_:round_rect(x, y, wide, high, 8 * scale, thin(document.raised, faint), scale, thin(document.line, faint))
+				-- Where the keys are: a band around the tile, wider than the outline of the tiles that could take a connection.
+				if uses_keys and (holding and holding.by_keys and holding.over == tile.key or not (holding and holding.by_keys) and choice:is_active(tile.key)) then
+					list_:round_rect(x - KEYS_BAND * scale, y - KEYS_BAND * scale, wide + 2 * KEYS_BAND * scale, high + 2 * KEYS_BAND * scale, (8 + KEYS_BAND) * scale, 0, KEYS_BAND * scale, document.accent)
+				end
 				-- A place of a program has no picture: the program's is above it.
 				local pictured = tile.group and 0 or ICON + INSET
 				if not tile.group then picture(tile.thing, x + INSET * scale, y + (tile.h - ICON) / 2 * scale, ICON * scale, faint) end
@@ -1007,8 +1019,14 @@ return function(o, of)
 			if holding and not holding.is_moved then holding = nil end
 			local marks = {} --: is(marks, List(planes.Mark))
 			local edge, high = sound_connections.EDGE, sound_connections.HEAD
-			marks[1] = { key = "from", look = sheet.sound_head, x = edge, y = edge, w = sound_connections.WIDE, h = high, text = "Audio from" }
-			marks[2] = { key = "to", look = sheet.sound_head, x = edge + sound_connections.WIDE + sound_connections.BETWEEN, y = edge, w = sound_connections.WIDE, h = high, text = "Audio to" }
+			local aimed = holding and holding.by_keys and holding.over
+			if holding and aimed then
+				-- In place of the heads, so that nothing moves when it comes and goes.
+				marks[1] = { key = "connecting", look = sheet.sound_hint, x = edge, y = edge, w = laid.w - 2 * edge, h = high, text = ("Connect “%s” to “%s”: Enter. Cancel: Escape."):format(name_of(holding.key), name_of(aimed)) }
+			else
+				marks[1] = { key = "from", look = sheet.sound_head, x = edge, y = edge, w = sound_connections.WIDE, h = high, text = "Audio from" }
+				marks[2] = { key = "to", look = sheet.sound_head, x = edge + sound_connections.WIDE + sound_connections.BETWEEN, y = edge, w = sound_connections.WIDE, h = high, text = "Audio to" }
+			end
 			for _, group in ipairs(laid.groups) do marks[#marks + 1] = { key = group.key, look = sheet.sound_program, x = group.x, y = group.y, w = group.w, h = sound_connections.NAMED, text = group.title } end
 			for _, tile in ipairs(laid.tiles) do
 				local states = {} --: is(states, List(String))
@@ -1024,9 +1042,7 @@ return function(o, of)
 			over.version = over.version + 1
 			local top = {} --: is(top, List(things.Thing))
 			if graph and #laid.tiles == 0 then top[1] = { kind = "text", key = "none", text = shows_everything and "No audio devices or apps" or "Nothing is playing or recording" } end
-			local target = holding and holding.by_keys and holding.over
-			if holding and target then top[#top + 1] = { kind = "text", key = "connecting", text = ("Connect “%s” to “%s”: Enter. Cancel: Escape."):format(name_of(holding.key), name_of(target)) } end
-			return { title = "Sound connections", look = document.sheet, top = top, main = { kind = "plane", key = "sounds", label = "Sound connections", w = laid.w, h = laid.h, plane = plane, over = over, marks = marks, list = list } }
+			return { title = "Sound connections", look = document.sheet, top = top, main = { kind = "plane", key = "sounds", look = sheet.sound_plane, label = "Sound connections", w = laid.w, h = laid.h, plane = plane, over = over, marks = marks, list = list } }
 		end, size = function(w, h)
 			return max(320, min(w or laid.w, laid.w)), max(160, min(h or laid.h, laid.h))
 		end, zoom = function(by)
