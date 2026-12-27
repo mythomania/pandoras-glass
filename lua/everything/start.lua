@@ -437,6 +437,7 @@ local function copy_color(inside)
 	end)
 end
 tools[#tools + 1] = { id = "pick_color", run = copy_color }
+tools[#tools + 1] = { id = "waiting", run = function() program.show_waiting() end }
 if sys.capturing then tools[#tools + 1] = { id = "capture_screen", run = function() program.capture_screen() end } end
 copies.restore(function(fn) windows:when_used(fn) end)
 clipboard.watch(copies)
@@ -491,6 +492,8 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 	-- Things that have no place yet, such as a picture of the screen: with the state, as they're unsaved changes of nothing (docs/capture.md).
 	drop_draft = function(path) sys.files.remove(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts",
 	capture_screen = require("everything.starting.capture")(sys), blank_picture = require("everything.starting.asking")({ sys = sys, directory = state .. "/asked" }).blank_picture,
+	-- The desktop's own notifications. Without a session bus each call fails, and nobody is told.
+	notifier = jit.os == "Linux" and sys.bus and function() return require("notifications.desktop")({ now_ms = sys.now_ms, wake = sys.wake }, sys.bus("session").service("org.freedesktop.Notifications"), "Everything") end or nil,
 	shipped = {
 		anywhere = shipped.anywhere,
 		sources = shipped.sources,

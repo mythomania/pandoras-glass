@@ -58,6 +58,7 @@ local M = {}
 --:   closed = Function({ Own, Function({}, {}) }, {}),
 --:   seen = Function({ String }, {}),
 --:   list = Function({}, { List(Ask) }),
+--:   says = Function({ Ask }, { String }),
 --: }
 
 M.RETURNS = { path = true, content = true } --: is(M.RETURNS, Set(String))
@@ -197,7 +198,7 @@ function M.new(o)
 		local all = {} --: is(all, List(Ask))
 		for _, one in ipairs(order) do if not one.is_gone and not (one.how.shows and one.was_seen) then all[#all + 1] = one end end
 		return all
-	end } --: is(out, Asks)
+	end, says = says } --: is(out, Asks)
 	return out
 end
 --: is_function(M.new, { Options }, { Asks })

@@ -140,6 +140,24 @@ Taken by the app's agent, not settled by the user. The design and its reasons ar
 - **Things stay on the shelf after they were copied somewhere.** Taken: yes; only moving takes them off.
 - **Ctrl copies and Shift moves.** Taken: yes, in every drag.
 
+## Another program asking the person
+
+[asking.md](asking.md) has the design and what is built.
+
+- **The buttons** are "Accept" and "Give up", the same for every ask. The user said "accept/cancel buttons possibly"; the design proposed "Send" and "Done". Taken: these two words, since "Cancel" beside a window reads as canceling the edit.
+- **Keys.** Taken: Ctrl+Enter accepts. Nothing gives up by a key: Escape closes too many other things first. Both are actions, so a key can be bound.
+- **After Accept or Give up the window closes.** Taken: yes, as an editor that a program started would. Give up with something typed into a file leaves it as unsaved changes for the next time the file opens.
+- **Closing the window** (the usual `"closing": "ends"`) answers with status 2 and the file as it is on disk; what was typed and not saved stays as unsaved changes, and isn't written. `"accepts"` writes it.
+- **One ask per thing.** A second ask about the same path is refused (status 4) while the first is open.
+- **A path that doesn't exist** is refused (status 4). An editor would create the file. Taken: refused, since the app doesn't open what isn't there; a caller can ask with `"name"` and the standard input instead.
+- **A Markdown file** opens formatted, as everywhere, so the person has to turn on Edit to type. Open: whether an ask should open it for typing.
+- **Who asks** is the program that started the waiting command, passing over shells that run a command line (`sh -c`). Wrappers like `env`, `timeout` or `sudo` are named as they are. Taken: that; a caller can't say its own name, so it can't pretend to be another.
+- **A view that can't save without asking for a place** (a picture that isn't a draft, in some states) answers Accept with "save or discard the changes first". Taken: that, instead of a dialog inside an ask.
+- **"Waiting for you" is a list in the search window,** like the clipboard history, not a folder in a window like the shelf. Taken: that; it has no key by default.
+- **A notification only when the window isn't in front** one second after the ask began, and none for `show`. The need `"notify"` for `show` isn't built.
+- **A new window can't be opened behind the others:** the compositor decides whether it gets the focus. Taken: the app doesn't ask for the focus without a token from the caller, and nothing more.
+- **`getsockopt` is bound from the manual, not from the kernel's code** (data/c/claims/libc/looked-up.claims): the kernel's source wasn't on the machine. Open: have the claims that nothing is kept checked against net/socket.c and net/core/sock.c.
+
 ## Loading from the web and PDF
 - **Pictures from the web in a document:** the user wants to allow them, by conditions: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "a global whitelist + per file, folder etc although folder maybe cant be 100% reliable", and the conditions "eventually the same language as everything else". Taken: nothing is loaded until allowed (web_access.md). Lists of trackers aren't read yet.
 - **PDFium,** which reads PDF files: the user said "acceptable cost for now perhaps". Taken by the coordinating agent: it isn't in the repository, but downloaded after asking when a PDF is first opened, with its checksum in the repository.

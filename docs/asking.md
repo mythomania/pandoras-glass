@@ -103,6 +103,19 @@ After either answer the window closes.
 - **A killed caller:** the row says "*program* asked and is gone" and has no buttons; the window and what was typed stay.
 - **`show`** has the row "*program* shows this" with the question as its line, and no buttons.
 
+As built (step 4):
+
+- **The list** is the action "Waiting for you" (`waiting`), which opens the search window with only these rows, like the clipboard history: the name of the thing, who asks, the
+  question, since when, the oldest first. Enter brings the window (or opens one, if it was closed with `"closing": "waits"`). It isn't a folder like the shelf: there is nothing in
+  it to move, copy or delete. It has no key by default.
+- **The search** has the same rows as a source of its own, "Waiting for you" (`asks` or `asked` before the words limits it to them), found by the thing's name, the program or
+  the question. Such a row replaces the row of the thing's open window.
+- **The notification** (`everything/ask_notices.lua`, through `notifications/desktop.lua` on the session bus) comes one second after an ask began, if its window hasn't been in front
+  by then; with Everything as the program, the row's line as the title, and the question and the thing's name as the text. A click on it brings the window. It's closed when the ask is
+  answered, when the caller is gone, when the window has been in front, and when the app ends. Each ask is told once. A `show` is in the list until its window has been in front, and
+  has no notification. Without a session bus or a program that shows notifications, nothing is told, and the list still has it.
+- A window that the app opens gets the focus or not as the compositor decides; the app only doesn't ask for it.
+
 ## What the person sees
 
 - **The window** is the thing's own: the path's file, or a draft. A text opens ready to type; a picture opens in Edit, as a screenshot does now [C].
@@ -121,8 +134,9 @@ After either answer the window closes.
 - **One list:** a place like the shelf and the clipboard history, "Waiting for you", with each open ask as a row: who, the question, the thing, since when. Opening a
   row brings its window. The search lists them too, as it lists open windows and drafts [C]. A `show` is in the list until its window has been in front once.
 - **How they hear of it:** through `notifications/notifier.lua` [C], whose desktop implementation shows the system's notifications and whose `ntfy` one reaches a
-  phone [C, not read further]. Text: who asks and the question. Clicking opens the window. It's taken back when the ask is answered or the caller is gone, which the
-  interface has (`take_back`) [C]. No notification when the window came to the front by itself.
+  phone [C, not read further]. Text: who asks and the question. Clicking opens the window. It's taken away when the ask is answered or the caller is gone: on the
+  desktop by stopping the running `show`, which closes the notification; `take_back` is only for one that was handed on to where nobody says what became of it, such
+  as a phone. No notification when the window came to the front by itself.
 - `lua/agent_sessions/waiting.lua` already uses notifications for agents that wait [C: it names them, not read]. Whether that becomes a caller of this is for whoever
   owns it.
 
@@ -159,6 +173,7 @@ side that docs/capture.md plans for the file chooser (its steps 6 to 8). Not des
    `"path"` or `"content"` and nothing in between; a caller that cares about length asks for the path and looks.
 5. **May a window come to the front by itself** when the caller has no token to give? The user: "up to u." Taken: no. A notification and the list.
 6. **Notifications for `show`.** *I'd take:* none unless the caller asks with a need `"notify": true`; an agent that shows ten files shouldn't ring ten times.
+   Built: none; the need `notify` isn't built.
 7. **Several things in one ask** ("look at these three files, then accept"). *I'd take:* not now; one ask, one thing.
 8. **A thing that only the person may see** and the caller may not get back, such as a question with choices but no thing. *I'd take:* later, as a need with
    choices, which the Ask can show already [C].

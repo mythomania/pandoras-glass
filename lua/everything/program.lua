@@ -28,6 +28,7 @@
 local offered = require("everything.offered")
 local arranging = require("everything.arranging")
 local asking = require("everything.asks")
+local notifiers = require("notifications.notifier")
 local arounds = require("everything.around")
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
@@ -139,6 +140,7 @@ local M = {}
 -- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window
 -- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
 -- blank_picture(): the content of a PNG file with nothing on it, to draw on; nil: none can be made here
+-- notifier(): where the person is told that another program asks them something (notifications.notifier), or nil; nil: nowhere here
 -- drafts(): the path of the folder for things that have no place yet, which is created if necessary, or nil and why. drafts_path: the same path, whether or not it exists
 -- origin_of: everything.origins'. open_link(address, told): in the browser. told(why) if it can't. download: everything.downloads'
 -- stands(): window.stands' Stands, or nil
@@ -148,6 +150,7 @@ local M = {}
 --:   licenses = Optional(String),
 --:   drop_draft = Function({ String }, {}),
 --:   blank_picture = Optional(Function({}, { String })),
+--:   notifier = Optional(Function({}, { Optional(notifiers.Notifier) })),
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String) }, {}) }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
 --:   drafts_path = String,
@@ -214,6 +217,7 @@ local M = {}
 --: Program = {
 --:   act = Function({ String, String, Optional(String), asking.Asker, Function({}, {}) }, {}),
 --:   capture_screen = Function({}, {}),
+--:   show_waiting = Function({}, {}),
 --:   dropped = Function({ selections.Given, Optional(presentations.Spot) }, {}),
 --:   stays = Function({}, { Boolean }),
 --:   start = Function({}, {}),
@@ -1052,6 +1056,44 @@ function M.new(o)
 		for _, own in ipairs(all) do own.ask_changed() end
 		tell_asks()
 	end, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake })
+	local function window_of(ask)
+		--: is(ask, asking.Ask)
+		for _, one in ipairs(all) do if disk.path_of(one.thing.at) == ask.path then return one end end
+		return nil
+	end
+	--: is_function(window_of, { asking.Ask }, { Optional(Own) })
+	-- Brings the window of something that waits for the person; with "waits" for closing, there may be none.
+	local function go_to_ask(ask)
+		--: is(ask, asking.Ask)
+		local own = window_of(ask)
+		if not own then return open_for_ask(ask.path, nil) end
+		own.come_forward()
+		-- Hyprland and sway only mark it as urgent then.
+		own.go_to()
+	end
+	--: is_function(go_to_ask, { asking.Ask }, {})
+	-- What waits for the person (docs/asking.md), the oldest first, as rows of a list: those that the words fit, by the name, by who asks or by the question.
+	local function waiting_rows(typed)
+		--: is(typed, String)
+		local out, now = {}, o.unix_time() --: is(out, List(palettes.Item))
+		for _, ask in ipairs(asked_now.list()) do
+			local says, question = asked_now.says(ask), ask.how.question
+			if finders.matches(ask.name, typed) or finders.matches(says, typed) or question and finders.matches(question, typed) then
+				local minutes = math.floor((now - ask.since) / 60)
+				local since = minutes < 1 and "just now" or minutes < 60 and minutes .. " min ago" or math.floor(minutes / 60) .. " h ago"
+				local own = window_of(ask)
+				-- The key of its thing, as the row of its window has it: in the search both are one row, this one.
+				out[#out + 1] = { replaces = true, key = own and own.thing.at or ask.path, label = ask.name, words = says .. " " .. (question or ""), note = says .. (question and ": " .. question or "") .. " · " .. since, hint = nil,
+					run = function() go_to_ask(ask) end }
+			end
+		end
+		return out
+	end
+	--: is_function(waiting_rows, { String }, { List(palettes.Item) })
+	local show_waiting = function() end --: is(show_waiting, Function({}, {}))
+	local notifier = o.notifier
+	local ask_notices = notifier and require("everything.ask_notices").new({ notifier = notifier, list = asked_now.list, says = asked_now.says, open = go_to_ask, now_ms = o.now_ms, wake = o.wake }) or nil
+	if ask_notices then tell_asks = ask_notices.follow end
 	-- hear: instead of opening it: hear(its address, its name), or hear(nil, why there is none), where "" is that the person refused.
 	local function capture_screen(done, hear)
 		--: is(done, Function({}, {})); is(hear, Optional(Function({ Optional(String), String }, {})))
@@ -1113,6 +1155,7 @@ function M.new(o)
 		-- Asked for with a start, it opens after the windows of the last run, in front of them.
 		out[#out + 1] = { id = "shelf", run = function() show_shelf(nil) end, by = function(token) if is_starting then shows_shelf, shelf_token = true, token else show_shelf(token) end end }
 		add("clipboard_history", o.copies.show)
+		add("waiting", function() show_waiting() end)
 		if o.copy_color then add("pick_color", o.copy_color) end
 		if o.capture_screen then out[#out + 1] = { id = "capture_screen", run = function() capture_screen(nothing, nil) end, first = function(done) capture_screen(done, nil) end } end
 		-- `show` and `ask` (docs/asking.md): about a path, about what the asker had on its standard input, or about something new. The last two are drafts.
@@ -1319,6 +1362,13 @@ function M.new(o)
 			end)
 		end
 		if not wants_folder then
+			searched[#searched + 1] = always("waiting", function(typed, add, ended)
+				local out = {} --: is(out, List(sources.Entry))
+				if typed:find("%S") then for _, one in ipairs(waiting_rows(typed)) do out[#out + 1] = { item = one, fit = nil } end end
+				add(out)
+				ended()
+				return nil
+			end)
 			-- What was made here and has no place yet, such as a screenshot, and isn't in a window: it stays until somebody saves or deletes it (docs/capture.md).
 			searched[#searched + 1] = always("drafts", function(typed, add, ended)
 				if not typed:find("%S") or o.kind(o.drafts_path) ~= "dir" then
@@ -1444,6 +1494,13 @@ function M.new(o)
 		return new
 	end
 	--: is_function(open_finder, { Optional(Own), String, String, Function({ Optional(String) }, {}), Optional(finders.Listed) }, { Optional(finders.Finder) })
+	show_waiting = function()
+		open_finder(nil, "all", "", function() end, { title = "Waiting for you", help = "A name, a program or a question", nothing = function(words) return words == "" and "No program is waiting for you" or "Nothing waiting with “" .. words .. "”" end,
+			ask = function(words, add)
+				add(waiting_rows(words))
+				return nil
+			end })
+	end
 	local function find(from)
 		--: is(from, Optional(Own))
 		open_finder(from, "all", "", function() end, nil)
@@ -1739,6 +1796,7 @@ function M.new(o)
 			o.drop_draft(path)
 			gone({ path })
 		end }, came_forward = function(own)
+			asked_now.seen(own.thing.at)
 			if o.versions and not has_newer then
 				o.versions.check(function()
 					if has_newer then return end
@@ -1892,7 +1950,7 @@ function M.new(o)
 		local words = finding
 		finding = nil
 		if words then open_finder(nil, "all", words, function() end, nil) else look_for_one() end
-	end, act = function(id, args, token, asker, done) act(id, args, token, asker, done) end, capture_screen = function() capture_screen(nothing, nil) end, quit = quit, is_ending = function() return is_ending end, say = function(text)
+	end, act = function(id, args, token, asker, done) act(id, args, token, asker, done) end, capture_screen = function() capture_screen(nothing, nil) end, show_waiting = function() show_waiting() end, quit = quit, is_ending = function() return is_ending end, say = function(text)
 		local own = all[#all]
 		if own then own.say(text) else notice(text, nil) end
 	end, asked = function(paths, token)
@@ -1916,6 +1974,8 @@ function M.new(o)
 		local own = all[#all]
 		return own and disk.path_of(own.thing.at) or nil
 	end, stays = function() return stays end, small = small_in_finder, confirm = confirm, finish = function()
+		-- Whoever asked hears that nobody answers any more, so nothing waits for the person.
+		if ask_notices then ask_notices.stop() end
 		done_in.settle()
 		keep(nothing)
 	end }

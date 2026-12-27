@@ -201,6 +201,7 @@ M.people = {
 	pick_color = { label = "Pick a color from the screen", words = "eyedropper color picker pipette hex rgb sample", is_here = true },
 	capture_screen = { label = "Take a screenshot", words = "screen capture picture print snip grab", is_here = true },
 	clipboard_history = { label = "Clipboard history", words = "copies copied paste earlier manager", is_here = true },
+	waiting = { label = "Waiting for you", words = "asks asked programs questions answer pending editor", is_here = true },
 	shelf = { label = "Shelf", words = "drag drop collect gather hold temporary", is_here = true },
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
@@ -769,6 +770,7 @@ M.groups = {
 	{ label = "Program", ids = [[
 		find
 		clipboard_history
+		waiting
 		shelf
 		clear_shelf
 		pick_color
@@ -811,6 +813,7 @@ M.sources = {
 	units = { label = "Unit conversion", scope = { "unit", "units", "convert" } },
 	windows = { label = "Open windows", scope = { "window", "windows", "win" } },
 	drafts = { label = "Drafts", scope = { "draft", "drafts" } },
+	waiting = { label = "Waiting for you", scope = { "asks", "asked" } },
 	notes = { label = "Notes", scope = { "note", "notes" } },
 	tasks = { label = "Tasks in notes", scope = { "task", "tasks", "todo" } },
 	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },
