@@ -339,6 +339,13 @@ M.people = {
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
 	set_property = { label = "Set property…", words = "tag label mark flag star favorite bookmark comment note metadata attribute add" },
 	remove_property = { label = "Remove property…", words = "tag label mark flag star favorite bookmark comment note metadata attribute untag delete" },
+	import_bookmarks_firefox = { label = "Import bookmarks from Firefox…", words = "browser favorites places mozilla read" },
+	import_bookmarks_chromium = { label = "Import bookmarks from Chromium…", words = "browser favorites read" },
+	import_bookmarks_chrome = { label = "Import bookmarks from Google Chrome…", words = "browser favorites read" },
+	import_bookmarks_brave = { label = "Import bookmarks from Brave…", words = "browser favorites read" },
+	import_bookmarks_vivaldi = { label = "Import bookmarks from Vivaldi…", words = "browser favorites read" },
+	import_bookmarks_edge = { label = "Import bookmarks from Microsoft Edge…", words = "browser favorites read" },
+	import_bookmarks_file = { label = "Import bookmarks from this file", words = "browser favorites exported html netscape read" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
 	paste_as = { label = "Paste as…", words = "plain text without formatting special", is_here = true },
@@ -905,6 +912,7 @@ M.groups = {
 		remove_from_shelf
 		set_property
 		remove_property
+		import_bookmarks_file
 		remove
 		put_back
 		delete_permanently
@@ -1119,6 +1127,12 @@ M.groups = {
 		switch_same
 		index_folder
 		indexed_folders
+		import_bookmarks_firefox
+		import_bookmarks_chromium
+		import_bookmarks_chrome
+		import_bookmarks_brave
+		import_bookmarks_vivaldi
+		import_bookmarks_edge
 		open_with
 		not_open_with
 		licenses

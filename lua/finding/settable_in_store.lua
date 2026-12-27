@@ -5,6 +5,9 @@
 --   InStore:
 --     of(key) -> the Settable of the thing with this key. A thing that is moved or renamed has another key, and its properties stay under the old one
 --     list_all(told): told(all): key and properties of each thing that has some here
+--     held(key) -> what the thing with this key has here now
+--     put_all(all, says, with, told): one change, after which each of these things has exactly these properties. says: what the change is called.
+--       with(): run inside it, for what else belongs to the same change; nil for nothing
 --     note_used(property): it was set just now, here or elsewhere. recent() -> the last MOST_RECENT that were, the newest first, each once
 local lines = require("marks.lines")
 local property = require("finding.property")
@@ -25,6 +28,8 @@ local stores = require("things.store")
 --: InStore = {
 --:   of = Function({ String }, { settable.Settable }),
 --:   list_all = Function({ Function({ List(Held) }, {}) }, {}),
+--:   held = Function({ String }, { List(property.Property) }),
+--:   put_all = Function({ List(Held), String, Optional(Function({}, {})), results.Told(Nothing) }, { Running }),
 --:   note_used = Function({ property.Property }, {}),
 --:   recent = Function({}, { List(property.Property) }),
 --: }
@@ -105,6 +110,22 @@ return function(o)
 			told(out)
 		end
 		look()
+	end, held = function(key) return read(store.named("properties\0" .. key).text("properties")) end, put_all = function(all, says, with, told)
+		local function ended(why)
+			--: is(why, Optional(String))
+			told(why and results.failed(why) or results.nothing)
+		end
+		--: is(ended, stores.Ended)
+		if store.change({ says }, function()
+			for _, one in ipairs(all) do
+				local thing = store.named("properties\0" .. one.key)
+				thing.set("kind", KIND)
+				thing.set("about", one.key)
+				thing.set("properties", #one.properties > 0 and lines.write(one.key, one.properties) or nil)
+			end
+			if with then with() end
+		end, ended) then return results.later(tools, told, results.nothing) end
+		return { stop = function() end }
 	end, note_used = function(this_property)
 		local all = { this_property } --: is(all, List(property.Property))
 		for _, one in ipairs(recent()) do if #all < MOST_RECENT and not settable.is_same(one, this_property) then all[#all + 1] = one end end
