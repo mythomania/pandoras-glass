@@ -1,5 +1,5 @@
--- Searches that a person saved, each as a place: a list (everything.search_rows) of what the search finds now, shown by everything.ways.trash as the files and folders that
--- they are. docs/properties.md, "A search saved as a place"
+-- Searches that a person saved, each as a place: a list (everything.search_rows) of what the search finds now, shown by everything.ways.trash as the things that they are:
+-- a file or folder where it is, anything else as what is at its address. docs/properties.md, "A search saved as a place"
 --
 --   saved_searches.new(options) -> SavedSearches. options:
 --     store: a things.store Store, where the saved words are kept, with what they were before. tools: results.Tools
@@ -26,6 +26,7 @@ local search_rows = require("everything.search_rows")
 local sources = require("everything.sources")
 local stores = require("things.store")
 local texts = require("unicode.texts")
+local thing = require("everything.thing")
 
 --: local Row = search_rows.Row
 --: local Changes = search_rows.Changes
@@ -163,7 +164,7 @@ function M.new(o)
 				for _, path in ipairs(o.roots()) do wanted[path] = true end
 				for _, row in ipairs(rows) do
 					local one = row.properties[1]
-					local folder = one and one.is == "text" and split(one.text) or nil
+					local folder = one and one.is == "text" and one.name == search_rows.PATH and split(one.text) or nil
 					if folder and not wanted[folder] and count < MOST_FOLLOWED then wanted[folder], count = true, count + 1 end
 				end
 			end
@@ -189,21 +190,22 @@ function M.new(o)
 			is_looking, is_stale = true, false
 			local began = tools.now_ms()
 			local now, found, changes = {}, {}, { rows = {}, gone = {} } --: is(now, Map(String, Row)); is(found, List(Row)); is(changes, Changes)
-			local function take(at)
-				--: is(at, String)
+			-- A found thing is a row by its path, or by its address if it has none. called: what the search calls it.
+			local function take(at, called)
+				--: is(at, String); is(called, String)
 				local path = o.path_of(at)
 				local _, name = split(path or "")
-				if not path or not name then return end
-				local key = key_of(path)
-				if now[key] then return end
+				local where = path and name and path or thing.place(at)
+				local key = key_of(where)
+				if where == "" or now[key] then return end
 				local row = known[key]
 				if not row then
-					local new = { key = key, name = name, properties = { { is = "text", name = search_rows.PATH, text = path } } } --: is(new, Row)
+					local new = { key = key, name = path and name or called, properties = { { is = "text", name = path and name and search_rows.PATH or search_rows.AT, text = where } } } --: is(new, Row)
 					row, changes.rows[#changes.rows + 1] = new, new
 				end
 				now[key], found[#found + 1] = row, row
 			end
-			--: is_function(take, { String }, {})
+			--: is_function(take, { String, String }, {})
 			local left = 2
 			local function ended()
 				left = left - 1
@@ -227,7 +229,7 @@ function M.new(o)
 			end
 			--: is_function(ended, {}, {})
 			local is_over = false
-			o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.at) end end, function()
+			o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.at, one.thing.name) end end, function()
 				if is_over then return end
 				is_over = true
 				ended()
@@ -235,7 +237,7 @@ function M.new(o)
 			local in_store = o.in_store
 			if not in_store then return ended() end
 			in_store(words, function(some)
-				for _, one in ipairs(some) do take(one.at) end
+				for _, one in ipairs(some) do take(one.at, one.name) end
 				ended()
 			end)
 		end

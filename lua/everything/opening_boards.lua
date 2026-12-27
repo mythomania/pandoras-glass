@@ -4,6 +4,8 @@
 --     picture_of(list, w, h) -> a picture of what is in the list. font: as boards.drawn has it
 --     random(count) -> bytes. palette: the colors that the tools offer
 --     kind(path) -> "file", "dir" or nil if nothing is there. read_file(path) -> its content, or nil: for what is pasted
+--     things: everything.things_at's. With it, a thing of this program that is pasted and is no file, such as a row of a list or a web address, comes as a link to its
+--       address (everything.links' to) under the name that it has; nil: such things are left out
 --   opening_boards.changed(tools, reader, content, edits, told) -> a function that stops it: told(the content with these edits, those that don't fit it), or told(nil, {}, why)
 --   opening_boards.readers(tools) -> all that there are
 --   opening_boards.sliced(tools, work, told) -> a function that stops it: does work(pause), for at most SLICE_MS at a time, and then told()
@@ -23,6 +25,11 @@ local paints = require("draw.paint")
 local readers = require("boards.reader")
 local results = require("results")
 local taking = require("loose.taking")
+local disk = require("everything.disk")
+local handed = require("everything.handed")
+local links = require("everything.links")
+local thing = require("everything.thing")
+local things_at = require("everything.things_at")
 local way = require("everything.way")
 
 local M = {}
@@ -56,6 +63,7 @@ local ANSWER_MS = 1000
 --:   font = Function({ Number }, { layouts.Wanted }),
 --:   kind = Function({ String }, { Optional(String) }),
 --:   read_file = Function({ String }, { Optional(String) }),
+--:   things = Optional(things_at.ThingsAt),
 --: }
 
 function M.readers(tools)
@@ -152,40 +160,71 @@ function M.new(o)
 			return nil, ""
 		end, close = function() is_closed, all = true, {} end }
 	end, take = function(given, embeds, told)
-		taking.take(given, { is_there = function(path) return o.kind(path) ~= nil end, later = function(fn) o.tools.wake(fn, o.tools.now_ms() + ANSWER_MS) end }, function(came, why)
-			local out = {} --: is(out, List(clipboards.Came))
-			local function go(i)
-				--: is(i, Number)
-				local one = came[i]
-				if not one then return told(out, why) end
-				local path, bytes, kind = one.path, one.bytes, one.type
-				local name = path and path:match("[^/]+$") or one.name or ""
-				local function add(text, link, picture, wide, high)
-					--: is(text, Optional(String)); is(link, Optional(String)); is(picture, Optional(String)); is(wide, Number); is(high, Number)
-					out[#out + 1] = { text = text, link = link, picture = picture, wide = wide, high = high, path = path, name = name }
-					go(i + 1)
-				end
-				--: is_function(add, { Optional(String), Optional(String), Optional(String), Number, Number }, {})
-				if path and embeds and o.kind(path) == "file" then
-					kind = clipboards.is_picture(name)
-					bytes = kind and o.read_file(path) or nil
-				end
-				if not bytes or not kind or not kind:find("^image/") then return add(one.text, one.link, nil, 0, 0) end
-				if #bytes > MOST_EMBEDDED then
-					why = why or ("Can't paste “%s”: larger than %d MB."):format(name ~= "" and name or "image", MOST_EMBEDDED / 1000000)
-					return add(nil, nil, nil, 0, 0)
-				end
-				local content, mime = bytes, kind:match("^[^;]+") or kind
-				o.read_picture(content, MOST, function(image, trouble)
-					if not image then
-						why = why or "Can't paste the image: " .. (trouble or "unknown format") .. "."
+		-- first: what came already.
+		local function take_rest(first)
+			--: is(first, List(clipboards.Came))
+			taking.take(given, { is_there = function(path) return o.kind(path) ~= nil end, later = function(fn) o.tools.wake(fn, o.tools.now_ms() + ANSWER_MS) end }, function(came, why)
+				local out = first
+				local function go(i)
+					--: is(i, Number)
+					local one = came[i]
+					if not one then return told(out, why) end
+					local path, bytes, kind = one.path, one.bytes, one.type
+					local name = path and path:match("[^/]+$") or one.name or ""
+					local function add(text, link, picture, wide, high)
+						--: is(text, Optional(String)); is(link, Optional(String)); is(picture, Optional(String)); is(wide, Number); is(high, Number)
+						out[#out + 1] = { text = text, link = link, picture = picture, wide = wide, high = high, path = path, name = name }
+						go(i + 1)
+					end
+					--: is_function(add, { Optional(String), Optional(String), Optional(String), Number, Number }, {})
+					if path and embeds and o.kind(path) == "file" then
+						kind = clipboards.is_picture(name)
+						bytes = kind and o.read_file(path) or nil
+					end
+					if not bytes or not kind or not kind:find("^image/") then return add(one.text, one.link, nil, 0, 0) end
+					if #bytes > MOST_EMBEDDED then
+						why = why or ("Can't paste “%s”: larger than %d MB."):format(name ~= "" and name or "image", MOST_EMBEDDED / 1000000)
 						return add(nil, nil, nil, 0, 0)
 					end
-					add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64(content), image.w, image.h)
+					local content, mime = bytes, kind:match("^[^;]+") or kind
+					o.read_picture(content, MOST, function(image, trouble)
+						if not image then
+							why = why or "Can't paste the image: " .. (trouble or "unknown format") .. "."
+							return add(nil, nil, nil, 0, 0)
+						end
+						add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64(content), image.w, image.h)
+					end)
+				end
+				--: is_function(go, { Number }, {})
+				go(1)
+			end)
+		end
+		--: is_function(take_rest, { List(clipboards.Came) }, {})
+		local things = o.things
+		if not things or not given.types[handed.OWN] then return take_rest({}) end
+		given.read(handed.OWN, function(text)
+			local _, addresses = handed.read(text or "")
+			local loose, has_files, out = {}, false, {} --: is(loose, List(String)); is(out, List(clipboards.Came))
+			for _, one in ipairs(addresses) do
+				local at = thing.place(one)
+				if disk.path_of(at) then has_files = true else loose[#loose + 1] = at end
+			end
+			local function name(i)
+				--: is(i, Number)
+				local at = loose[i]
+				-- With nothing but such things, the other types say nothing more.
+				if not at then
+					if has_files or #loose == 0 then return take_rest(out) end
+					return told(out, nil)
+				end
+				things.find(at, function(found)
+					local called = found.name ~= "" and found.name or at
+					out[#out + 1] = { text = called, link = links.to(at), picture = nil, wide = 0, high = 0, path = nil, name = called }
+					name(i + 1)
 				end)
 			end
-			--: is_function(go, { Number }, {})
-			go(1)
+			--: is_function(name, { Number }, {})
+			name(1)
 		end)
 	end, small = function(format, content, side, told)
 		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {}))

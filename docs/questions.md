@@ -773,7 +773,7 @@ Built on the coordinator's pick of what comes next, not on words of the user's; 
 
 The coordinator's pick, after the user's "not everything is a file. probably very little": each list of things that aren't files was pressed for what a file gets, and what was missing in the mechanism that all lists share was built (lists.md, "What a file gets, and a row", has the table and what was changed). Left unbuilt, as they are the user's to decide:
 
-- **A thing that isn't a file, kept somewhere.** The shelf, a board and a folder keep files. "Put on shelf" isn't offered for a running program, a drive, a step or installed software; dropped on the shelf it says "This can't be put on the shelf."; dropped on a board or into a folder its window opens and nothing is kept. All three would need the same thing: a reference to what is at an address. Open: what such a reference is when the thing is gone (a program that ended, a drive that was unplugged): a link that leads nowhere, as the shelf shows a deleted file? A copy of its properties as they were? And whether a row dropped into a folder should make a file at all. Taken: nothing is kept.
+- **A thing that isn't a file, kept somewhere.** (Built since for the shelf and a board, with the question still open: "Things kept by their address", below.) The shelf, a board and a folder keep files. "Put on shelf" isn't offered for a running program, a drive, a step or installed software; dropped on the shelf it says "This can't be put on the shelf."; dropped on a board or into a folder its window opens and nothing is kept. All three would need the same thing: a reference to what is at an address. Open: what such a reference is when the thing is gone (a program that ended, a drive that was unplugged): a link that leads nowhere, as the shelf shows a deleted file? A copy of its properties as they were? And whether a row dropped into a folder should make a file at all. Taken: nothing is kept.
 - **Undo of what was done to a row.** Pause, Continue, End, Mount, Unmount, Eject, starting and stopping a service and "Disconnect from everything" are no steps: Ctrl+Z does nothing after them and "History" doesn't list them. lists.md ("Actions that need care") proposes the opposite action (Continue for Pause, Unmount for Mount, Start for Stop if it ran), and nothing for End and Eject. Open: whether the opposite action is what Undo means there, given "Undo depends on ***INTENT***": a program that was paused may have been continued and paused again by something else in between, and unmounting a drive that a program writes to since fails. Taken: no Undo.
 
 Taken without asking, while building:
@@ -784,3 +784,36 @@ Taken without asking, while building:
 - **A thing that isn't a file, dropped on a folder, opens in a window there.** Before, the folder tried to move it and failed with its key. Open: whether it should say so instead ("Can't move “NAME”: not a file.").
 - **"Select an item to preview it"** in the empty side preview of every list, a folder's too (was "Select a file to preview it"). The page still says "file": it lists only shared folders.
 - **Not built:** search sources for the trash and for services (each typed text would list all of it again); a notice per new row that a filter hides, which in "Running programs" is every program that starts.
+
+## Things kept by their address (December 27, 2026)
+
+The coordinator's pick: anything with an address (a web address, a row of a list) can be on the shelf, on a board, in a saved search's place and in the search's results,
+by one mechanism (lists.md, "Things kept by their address"). Open, and the user's:
+
+- **What a kept thing is once the thing is gone** (a program that ended, a drive that was taken out, a history step after a restart). The agent that pressed the lists
+  before left this open, and it still is. Taken: the reference stays where it was put, under the name that the thing had when it was kept, dimmed and marked "Missing", as
+  the shelf already showed a file that was deleted; opening it says that nothing is there. Nothing of the thing is copied when it's kept, so its properties as they were
+  (a program's command line, a drive's size) are gone with it. Open: whether that is right, or a copy of its properties as they were should stay; whether a gone thing
+  should leave by itself after a while; and whether "the same thing" can come back: a program that is started again is another row (another process number), a drive that
+  is plugged in again is the same row, so the first stays missing and the second is found again.
+- **A saved search doesn't ask the lists.** It finds what the search window's "Files" finds, and the things that the store has properties of, whatever they are. A
+  running program is in a saved search if it has a property that fits (`tag:watch`), not because its name fits the words: asking every list at each new search would
+  list the processes, the drives and the software again whenever a searched folder changes. Open: whether a saved search should find rows by their names too, and
+  what that may cost.
+- **How an address of the app is written where a web address is expected.** A link item on a board, and a link in a Markdown file, hold a URL. Taken: `everything:`
+  and the address (`everything:programs/list/4321-88`), which this app follows and no other program does. Open: the name of the scheme, whether the desktop should
+  be told that this app opens it, so that such a link works from other programs, and whether a link in a document (`[Running programs](everything:programs)` in a
+  Markdown file) should be followed: it isn't, as the document viewer lets only `http:`, `https:`, `mailto:` and addresses without a scheme through, and a document can
+  come from anywhere.
+- **A thing dropped into a folder of the disk** still opens in a window there and makes no file (as before; "Things that aren't files" above). A link file would be the
+  same reference as on the shelf. Not built: a file is written into the person's folder then, which nobody asked for.
+
+Taken without asking:
+
+- **On the shelf, a thing that isn't a file is a link to it,** not the thing itself with its columns and actions: the shelf is a folder, and a folder's entries are files,
+  folders and links. Enter opens the thing, dragging it out hands on its address, and "Remove from shelf" takes it off. It stays on the shelf when it's dragged out, as
+  nothing is moved.
+- **"Missing" is as old as the last look.** The shelf looks when it's listed (opened, reloaded, or changed), a saved search when it searches. A program that ends
+  while the shelf is open is marked at the next of these, not at once: following every list that has something on the shelf would keep the lists measuring.
+- **A web address is never marked missing:** nothing is fetched to find out.
+- **A name on the shelf has "∕" where the thing's name has "/",** as a folder's entry can't have a slash in its name; a web address without a title is called by its URL, written so.
