@@ -23,6 +23,7 @@ local larges = require("picture.large")
 local layouts = require("text.layout")
 local on_plane = require("everything.on_plane")
 local also = require("everything.ways.also")
+local scales = require("sound.scales")
 local shown = require("ui.shown")
 local sound_spectrograms = require("everything.sound_spectrograms")
 local spectrogram = require("sound.spectrogram")
@@ -142,19 +143,19 @@ return function(o)
 			local function label(list, rows, w, h, part)
 				--: is(list, display_list.DisplayList); is(rows, String); is(w, Number); is(h, Number); is(part, controls.Box)
 				local rate, right, bottom = of.rate, part.x + part.w, part.y + part.h
-				local low = spectrogram.frequency(rows, rate, max(0, min(1, 1 - bottom / h)))
-				local high = spectrogram.frequency(rows, rate, max(0, min(1, 1 - part.y / h)))
+				local low = scales.frequency(rows, rate, max(0, min(1, 1 - bottom / h)))
+				local high = scales.frequency(rows, rate, max(0, min(1, 1 - part.y / h)))
 				local function place(hz)
 					--: is(hz, Number)
-					return (1 - spectrogram.height(rows, rate, hz)) * h
+					return (1 - scales.height(rows, rate, hz)) * h
 				end
 				--: is_function(place, { Number }, { Number })
-				local values = rows == "linear" and spectrogram.even(spectrogram.FREQUENCIES, low, high, APART_HZ * rate / 2 / h) or spectrogram.rounds(low, high, place, APART_HZ)
+				local values = rows == "linear" and scales.even(scales.FREQUENCIES, low, high, APART_HZ * rate / 2 / h) or scales.rounds(low, high, place, APART_HZ)
 				for _, hz in ipairs(values) do
 					local y = place(hz)
 					-- The highest ones leave the corner to the times.
 					if y >= part.y + BELOW + 2 * TEXT + MARK and y <= bottom - TEXT / 2 then
-						local text = laid(spectrogram.hertz(hz))
+						local text = laid(scales.hertz(hz))
 						local ink = text:ink()
 						mark(list, part.x, y - 0.5, MARK, 1)
 						list:text(text, part.x + MARK + 3, y - (ink.y0 + ink.y1) / 2, LINE, nil, HALO)
@@ -162,9 +163,9 @@ return function(o)
 				end
 				local seconds = width * of.per / rate / w
 				local last = min(right * seconds, width * of.per / rate)
-				for _, time in ipairs(spectrogram.even(spectrogram.TIMES, part.x * seconds, last, APART_TIME * seconds)) do
+				for _, time in ipairs(scales.even(scales.TIMES, part.x * seconds, last, APART_TIME * seconds)) do
 					local x = time / seconds
-					local text = laid(spectrogram.clock(time, APART_TIME * seconds <= 0.5))
+					local text = laid(scales.clock(time, APART_TIME * seconds <= 0.5))
 					local ink = text:ink()
 					if x + 3 + ink.x1 <= right then
 						mark(list, x - 0.5, part.y + BELOW, 1, MARK)
@@ -250,7 +251,7 @@ return function(o)
 					end
 					local rows = o.look()
 					-- Tenths where a pixel is less than half a second.
-					local text = spectrogram.hertz(spectrogram.frequency(rows, of.rate, 1 - y / height)) .. " · " .. spectrogram.clock(x * of.per / of.rate, of.per / of.rate / on.plane:shows() < 0.5)
+					local text = scales.hertz(scales.frequency(rows, of.rate, 1 - y / height)) .. " · " .. scales.clock(x * of.per / of.rate, of.per / of.rate / on.plane:shows() < 0.5)
 					return text, true
 				end, actions = function()
 					-- All but what changes the live display, which isn't seen here.
