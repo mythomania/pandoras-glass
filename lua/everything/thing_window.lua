@@ -1892,7 +1892,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 	local function ask_way(i)
 		--: is(i, Number)
 		local by = program.ways[i]
-		if not by then return told(nil, "Can't open “" .. mine.name .. "”: unsupported file type.") end
+		if not by then return told(nil, refused or "Can't open “" .. mine.name .. "”: unsupported file type.") end
 		local part = thing.part(types, mine, by.shows)
 		if not part or (by.asked and by.id or nil) ~= as then
 			ask_way(i + 1)

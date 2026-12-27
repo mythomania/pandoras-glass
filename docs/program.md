@@ -32,6 +32,10 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **Code** has the editor's colors if its language is given and known, up to 256 KB each.
 - **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
 
+**Character cards** (`everything/ways/card.lua`, `lua/character_cards`): "Show as card" shows the card in a PNG (text chunk `ccv3` or `chara`) or a JSON file as a document, in a window of its own: the name, then each long text folded under a line such as "Description · 3,000 words". With `character_card = "card"` under `default_view`, such files open as the card. Not in the web page.
+
+- **The card becomes Markdown** (`character_cards/as_document.lua`), which the Way for documents shows, in the format `chat_markdown` (`lua/documents/chat_markdown.lua`): a line break is one, quoted speech has a color, `<details>` folds, and `{{char}}` and `{{user}}` show the values that the front matter names, underlined with dots. Copying gives the placeholder, and "Show as text" shows the Markdown as written.
+
 **Problems in a text file** are marked by Helpers (`writing/helper.lua`, documents.md), which `everything/starting/checkers.lua` gives the text view. Not in the web page yet.
 
 - **The first line of a script** (`writing/shebang.lua`), without starting anything: a warning on `#!/bin/bash` if that path isn't there or can't be executed, and on the name after `/usr/bin/env` (also after `-S`, options and `NAME=value`) if no folder of the app's `PATH` has it; the hover names the first six folders and how many there are. `env NAME ARGUMENT` without `-S` looks for one program of that whole name, and the fix inserts `-S`. A hint on `#!` if the file itself isn't executable. It looks when the file opens and when the first line is another one; a `chmod` elsewhere is seen when the file is opened again.

@@ -102,7 +102,8 @@ return function(o)
 			if not now then error("nobody has said how the document looks", 0) end
 			local colors = code_colors.changed(now.ink)
 			local ink, pale, raised = css(now.ink), css(now.pale), css(now.raised)
-			return { text = ink, faint = pale, back = "transparent", raised = raised, line = css(now.line), accent = css(now.accent), text_px = style_of(GENERAL).size * now.letters * scale,
+			local spoken = color_of(code_colors.on(now.ink), "string")
+			return { spoken = spoken and css(spoken) or nil, text = ink, faint = pale, back = "transparent", raised = raised, line = css(now.line), accent = css(now.accent), text_px = style_of(GENERAL).size * now.letters * scale,
 				fixed_part = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, families = GENERAL, fixed_families = FIXED, word = ink, number = ink, comment = pale, name = ink, added = css(colors.added), removed = css(colors.removed), marked = raised }
 		end
 		--: is_function(look, {}, { from_document.Look })

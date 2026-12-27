@@ -120,6 +120,7 @@ M.STOPPED = "It was stopped."
 --   label(id), key(id): an action's label, and its shortcut as shown to the user, or nil. at(): the current address of the thing
 --   is_draft: the thing has no place yet: it's kept with the program's state until somebody saves it somewhere (docs/capture.md)
 --   is_derived: the content was made from the thing by a Way that passes it to this one. So it can't be edited, and the thing's address and name say nothing about it
+--   format: of derived content, the id of its format (everything.document_formats) where its name doesn't say it
 --   follow(folder_at, name, hear): like everything.following, until the window closes
 --   add(name, content, said): creates a file next to this one. content: as in everything.doing. said: a message for the user about it, or nil. put_in_trash(content, told): as if the file had been deleted with this content; told(nil), or told(why)
 --   small: a preview, nil until it's ready; whoever asks while drawing is notified. small_again: discards these previews
@@ -171,6 +172,7 @@ M.STOPPED = "It was stopped."
 --:   drag_of = Function({ String, Optional(List(String)) }, { Optional(String) }),
 --:   refuse = Function({ String }, {}),
 --:   is_derived = Optional(Boolean),
+--:   format = Optional(String),
 --:   timers = timers.Timers,
 --:   files = Optional(Files),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),

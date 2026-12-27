@@ -215,6 +215,15 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **Which systemd units.** Taken: services and timers; sockets, mounts and targets not yet.
 - **Processes and services in the page shared with other devices.** Taken: not handed to them.
 
+## Character cards
+- **"Show as card" opens a window of its own** beside the picture, as "Show metadata" does, since a window can't change what shows its file. Taken: that. Open: whether a window should be able to switch between the picture and the card.
+- **`default_view.character_card = "card"`** opens a file with a card as the card. Taken: from that window the picture's own window can't be reached; the setting has to be changed back for that.
+- **"Show as card" is offered for every PNG and JSON file,** as the card in a PNG is after the pixels and isn't seen without reading the file. Taken: a file without a card says so.
+- **What the card shows:** name, creator, character version, tags, the long texts, alternate and group-only greetings, example messages. Taken: no picture, lorebook or extensions, which the info panel has.
+- **`{{user}}` is shown as "You",** `{{char}}` as the nickname or name. Taken: other placeholders, such as `{{time}}`, stay as written.
+- **A card field with the escapes `\r\n` as text** (a card that was escaped twice) shows them as text. Taken: left, as that is what the file says.
+- **Cards in the web page.** Taken: not there. A page can't read the bytes of a PNG, so the computer has to read the card for it.
+
 ## Checking scripts, and running them
 
 - **A missing interpreter is a warning, not an error.** `#!/bin/bash` is right on most computers and wrong on this one. Taken: warning; a file that isn't executable is a hint.

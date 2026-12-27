@@ -19,8 +19,8 @@ local M = {}
 --: Options = { colored = Function({ documents.Code }, { Optional(syntax.Node) }), instead = Optional(Instead) }
 --: Instead = Function({ String }, { Optional(Offer) })
 --: Offer = { says = String, to = Optional(String) }
--- Colors as #rrggbb or #rrggbbaa. text_px: how large most text is. families: as CSS has them. fixed_part: how large code is, of the text around it, 0.9 if nil.
---: Look = { fixed_part = Optional(Number), text = String, faint = String, back = String, raised = String, line = String, accent = String, text_px = Number, families = String, fixed_families = String, word = String, number = String, comment = String, name = String, added = String, removed = String, marked = String }
+-- Colors as #rrggbb or #rrggbbaa. text_px: how large most text is. families: as CSS has them. fixed_part: how large code is, of the text around it, 0.9 if nil. spoken: of what somebody says; nil: as links.
+--: Look = { spoken = Optional(String), fixed_part = Optional(Number), text = String, faint = String, back = String, raised = String, line = String, accent = String, text_px = Number, families = String, fixed_families = String, word = String, number = String, comment = String, name = String, added = String, removed = String, marked = String }
 
 local LOOKS = { emphasized = "em", strong = "strong", struck = "s", underlined = "u", raised = "sup", lowered = "sub" }
 --: is(LOOKS, Map(String, String))
@@ -51,11 +51,16 @@ ins { text-decoration-color: ADDED; background: ADDED }
 del { background: REMOVED }
 .comment-on { background: MARKED }
 .said { color: FAINT; font-size: 0.9em }
+.spoken { color: SPOKEN }
+.substituted { display: inline-block; border-bottom: 1px dotted FAINT }
+details { margin: 0.8em 0 }
+summary { cursor: pointer; color: FAINT }
+summary > p { display: inline; margin: 0 }
 .unknown { color: FAINT; border: 1px dashed LINE; padding: 0.3em 0.7em }
 .notes { border-top: 1px solid LINE; margin-top: 2em; font-size: 0.9em }
 .task { list-style-type: none }
 .s-text { color: WORD } .s-number { color: NUMBER } .s-comment { color: COMMENT; font-style: italic } .s-name { color: NAME }
-]]):gsub("%u%u%u%u+", { PART = ("%g"):format(look.fixed_part or 0.9), TEXT = look.text, BACK = look.back, SIZE = ("%g"):format(look.text_px), FAMILIES = look.families, ACCENT = look.accent, LINE = look.line, FAINT = look.faint, FIXED = look.fixed_families, RAISED = look.raised, ADDED = look.added,
+]]):gsub("%u%u%u%u+", { PART = ("%g"):format(look.fixed_part or 0.9), TEXT = look.text, BACK = look.back, SIZE = ("%g"):format(look.text_px), FAMILIES = look.families, ACCENT = look.accent, LINE = look.line, FAINT = look.faint, SPOKEN = look.spoken or look.accent, FIXED = look.fixed_families, RAISED = look.raised, ADDED = look.added,
 		REMOVED = look.removed, MARKED = look.marked, WORD = look.word, NUMBER = look.number, COMMENT = look.comment, NAME = look.name })
 end
 
@@ -109,7 +114,9 @@ function M.page(document, options)
 	-- What a mark puts around its text, or instead of it; nil: nothing.
 	local function around(mark, text)
 		--: is(mark, Mark); is(text, String)
-		if mark.is == "look" then return new(LOOKS[mark.look] or "span"), false
+		if mark.is == "look" then return mark.look == "spoken" and new("span", { class = "spoken" }) or new(LOOKS[mark.look] or "span"), false
+		-- data-written: what copying gives instead of the text in it (pages.viewing, page/everything/drawing_documents.js).
+		elseif mark.is == "substituted" then return new("span", { class = "substituted", title = mark.written, ["data-written"] = mark.written }), false
 		elseif mark.is == "code" then return new("code"), false
 		elseif mark.is == "link" then
 			local title = mark.title
@@ -316,7 +323,8 @@ function M.page(document, options)
 			own = new("blockquote")
 			add_blocks(own, block.blocks)
 		elseif block.is == "group" then
-			own = new("div", { class = "group", title = block.what })
+			-- A browser folds <details> itself, and so does pages.boxes.
+			if block.what == "details" or block.what == "summary" then own = new(block.what) else own = new("div", { class = "group", title = block.what }) end
 			add_blocks(own, block.blocks)
 		elseif block.is == "table" then
 			own = new("table")
