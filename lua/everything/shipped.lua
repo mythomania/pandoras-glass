@@ -240,8 +240,8 @@ M.people = {
 	waiting = { label = "Waiting for you", words = "asks asked apps programs questions answer pending editor", is_here = true },
 	shelf = { label = "Shelf", words = "drag drop collect gather hold temporary", is_here = true },
 	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
-	pause = { label = "Pause", words = "stop suspend freeze", of_interface = true },
-	go_on = { label = "Continue", words = "resume unfreeze", of_interface = true },
+	pause = { label = "Pause", slot_group = "pausing", words = "stop suspend freeze", of_interface = true },
+	go_on = { label = "Continue", slot_group = "pausing", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", words = "quit terminate close stop", of_interface = true },
 	end_now = { label = "End now…", question = { "End ", " now?" }, question_counts = { property = "started_count", one = " and the program it started", many = { " and the ", " programs it started" } }, about = "Unsaved work there is lost.", words = "kill force quit terminate stop", is_destructive = true, is_last = true, of_interface = true },
 	-- Worded by the Way that has it (everything.ways.row).
@@ -628,8 +628,8 @@ M.slots = {
 	font = { "copy_path", "rename", "redo", "close", "font_usual", "remove", "undo", "find" },
 	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
 	-- A row of a list that isn't a folder, by the type of its rows.
-	["running.program_rows.Row"] = { "go_on", "rename", "pause", "close", "open", "end_now", "ask_to_end", "find" },
-	program = { "go_on", "copy_value", "pause", "close", "open_parent", "end_now", "ask_to_end", "find" },
+	["running.program_rows.Row"] = { "copy_path", "rename", "pause", "close", "open", "end_now", "ask_to_end", "find" },
+	program = { "copy_path", "copy_value", "pause", "close", "open_parent", "end_now", "ask_to_end", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 

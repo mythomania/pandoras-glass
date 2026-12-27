@@ -222,6 +222,28 @@ return function(o)
 				end
 			end
 
+			-- A file without video plays on the stage; a video goes on beside whatever plays there.
+			local holder = { at = around.at(), state = function()
+				local now = player
+				return { position = position(), volume = state.volume, is_muted = state.is_muted, speed = state.speed, is_playing = now ~= nil and now.is_playing }
+			end, stop = function()
+				local now = player
+				if not now or not now.is_playing then return end
+				now:pause()
+				hear()
+				noted:wrote("now")
+				around.keep()
+			end } --: is(holder, one_playing.Holder)
+			local function play(now)
+				--: is(now, players.Player)
+				if stage and film and not film.pictures then
+					holder.at = around.at()
+					stage.begin(holder)
+				end
+				now:play()
+			end
+			--: is_function(play, { players.Player }, {})
+
 			local size, size_timer = nil, nil --: is(size, Optional(films.Size)); is(size_timer, Optional(timers.Timer))
 			local function read_text(id)
 				--: is(id, String)
@@ -251,7 +273,7 @@ return function(o)
 				look = player_look(new)
 				local text = state.text
 				if text and text ~= "" then read_text(text) end
-				if plays then new:play() end
+				if plays then play(new) end
 				plays = false
 				noted:wrote("now")
 			end
@@ -326,6 +348,7 @@ return function(o)
 			end
 			local function close_film()
 				local now, own = player, film
+				if stage then stage.leave(holder) end
 				if now then now:close() end
 				if own then own:close() end
 				for _, each in ipairs(others) do each:close() end
@@ -546,7 +569,7 @@ return function(o)
 				end
 				--: is_function(add, { String, Function({}, {}), Optional(Function({}, { String })) }, {})
 				add("play_pause", function()
-					if now.is_playing then now:pause() else now:play() end
+					if now.is_playing then now:pause() else play(now) end
 					changed()
 				end)
 				local function seek(id, by) add(id, function() go_to(position() + by) end) end
