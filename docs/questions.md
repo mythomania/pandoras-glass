@@ -387,8 +387,8 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **Ctrl+W closes the tab,** and the window with its last one; "Close window" closes all tabs and has no key.
 - **The strip is always there** while a window has more than one tab, also without the pointer over it; the other controls still come with the pointer. Taken: that, as otherwise nothing says that there are tabs.
 - **In a window with several tabs no tab sets the size or shape:** a picture is shown inside the window as it is, and zooming it scrolls instead of resizing the window. With one tab left, the window follows that again from its next zoom or resize.
-- **A plain open of a file** goes in the same tab, as a folder's (`open_file_in` and `open_folder_in`, both `same_tab` by default; the user: "???? new tab should be ctrl+click no?", "possibly both yes. whatever's intuitive right?"). Taken: Ctrl+double click and middle click for a new tab, Shift+double click for a new window, as Ctrl+click and Shift+click choose. In the squares view the two double clicks with a modifier aren't bound yet.
-- **A file in a folder's place keeps the folder's window size:** an image is shown inside it. Taking the image's shape and returning to the folder's size and place on Back comes with "Next item".
+- **A plain open of a file** gets a window of its own (`open_file_in`, `new_window` by default); the same tab is for going into places, folders and what is gone through like one (`open_folder_in`, `same_tab`). The user: "wtf, it was about opening folders no??? who made it about everything", "its about folders and folder-like things bc what if you wanted to open something 7 levels deep". For a day the default for files was the same tab, by a wrong reading. On a new tab by mouse the user: "???? new tab should be ctrl+click no?", "possibly both yes. whatever's intuitive right?". Taken: Ctrl+double click and middle click for a new tab, Shift+double click for a new window, as Ctrl+click and Shift+click choose. In the squares view the two double clicks with a modifier aren't bound yet.
+- **With `open_file_in = "same_tab"`, a file in a folder's place keeps the folder's window size:** an image is shown inside it. Taking the image's shape and returning to the folder's size and place on Back comes with "Next item".
 - **What is dropped on a window that doesn't take it as a file to put somewhere only opens.** Taken: if a window shows it already, that window comes forward as the desktop allows and gets no keyboard focus from the app; dropped on its own window, nothing happens. Going to a window from the search still focuses it, and the pointer stays where it is.
 - **A tab that isn't shown** still follows changes of its file or folder. Decoding, drawing and timers stop.
 - **A tab dragged out** becomes a window where new windows go, not at the pointer: Wayland doesn't say where a drag ended that nothing took. On Hyprland its socket could say it; not done.
@@ -417,3 +417,16 @@ What the first version of the view took (docs/sound_connections.md); the user ha
 - **Movement:** stripes run along a line, faster and stronger with the level; each tile has a meter. Pulses or one of the two alone may read better.
 - **Lines are chosen with the pointer only;** arrow keys go through tiles and lines in one order, and nothing shows which line the keyboard is on.
 - **The page** doesn't have the view: devices aren't handed the computer's sound.
+
+## Painting a value (December 27, 2026)
+
+The user asked: "should e.g. drag on a list of checkbox controls toggle them all to whatever value the first one was? too ad-hoc?". Built on the coordinator's design (docs/ui.md, "Painting a value"); the user has said nothing on these.
+
+- **Which value.** Taken: the one the pressed checkbox gets from the press, so a drag that begins on an unchecked one checks. "whatever value the first one was" can also be read as the value it had before.
+- **Which checkboxes.** Taken: those at the same place in a sibling of a keyed element around the pressed one, so the other checkboxes of a group (also side by side, as the options of Find) or the same checkbox in the other rows of a list or table. Rows of a table with two checkboxes are painted along the row or down the column, whichever the pointer reaches first.
+- **A checkbox that shows "mixed"** isn't painted and doesn't start a stroke. Taken: this, as only undo could put it back, and not everything has undo.
+- **After Escape, redo brings a stroke in a text-backed tree (JSON, TOML, YAML) back.** Taken: left so.
+- **The list doesn't scroll** when the pointer reaches its edge during a stroke; the wheel works meanwhile. Taken: not built.
+- **Filters of a list where one choice excludes the others** (a group that isn't text) are painted like checkboxes, and the last one crossed stays on. Taken: left so.
+- **In a web page** checkboxes are the browser's, and nothing is painted.
+- **Columns and filters of a list aren't undone at all** (Ctrl+Z does nothing after choosing one, painted or clicked; that was so before). Taken: left so; a stroke there can only be taken back with Escape while it's made.
