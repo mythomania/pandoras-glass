@@ -116,7 +116,6 @@ local M = {}
 --: local Own = thing_windows.Own
 --: Shipped = {
 --:   anywhere = Map(String, global_keys.Preferred),
---:   signs = Map(String, List(List(Number))),
 --:   sources = Map(String, shipped.Source),
 --:   most_buttons = Number,
 --:   changes = List(String),
@@ -2132,7 +2131,7 @@ function M.new(o)
 		end, clock = o.clock, written = o.written, share = share and function(path, own)
 			local why = share(path, bound)
 			if why then own.say(why) end
-		end or nil, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { signs = o.shipped.signs, most = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_licenses = o.licenses and function(own)
+		end or nil, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { most = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_licenses = o.licenses and function(own)
 			local path = o.licenses or ""
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
 		end or nil, open_look = function(own)

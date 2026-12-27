@@ -138,6 +138,16 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Delete permanently | Shift+Delete | Always asks first. A held key asks once, and Cancel has the focus. Not in the marking menu or the buttons; last in the search. |
 | Magnifier | | a lens over the program's windows (`lua/lens/`). On desktops that don't report window positions, it stays within one window |
 
+### Signs
+
+An action that everybody knows by a sign names it (`sign` beside its label in `shipped.people`; the shapes are in `ui/signs.lua`, drawn by the app itself, one set for windows and the page). In a row of controls such an action shows only its sign, and the pointer over it shows its name and shortcut; in the marking menu the sign stands before the name. Everything else stays a word: a sign that needs its name to be understood isn't one. A view that words an action itself (`label(id)`) gets the word, as the sign is that of the usual name. Destructive actions keep the danger color.
+
+`button_content` in `appearance` says what a control with a sign shows: `icon`, `label` or `icon_and_label`.
+
+Where one of a few choices is picked and each has a sign, the chooser shows them side by side as joined segments with the current one marked (`is_segmented` on a group of `ui/chooser.lua`; a folder's layouts), and a last segment opens the rest of its panel. With more than five choices, one without a sign, too little room or words asked for, it's the menu button.
+
+By their signs: Close, Back, Forward, Up to parent, Search, New folder, Move to trash, Copy, Cut, Paste, Download, Upload, Undo, Redo, Reload, Save, Zoom in, Zoom out, Stop, the menu of all actions, and the player's and the image tools' buttons. With sign and word, as what is set is part of the control: Sort, Filter, Speed, Stroke width, Sound track, Subtitles. Left as words on purpose: Edit (a pencil is the pen tool), Rename, New tab (a bare plus says "add" of anything), Maximize (a square is Stop), Reset zoom and fit, Side preview, Delete permanently (the trash is "Move to trash"), Find in a list (a second magnifier beside Search), and all that has no common sign.
+
 ### Picking colors
 
 `lua/everything/eyedropper.lua` is used by "Pick a color from the screen" (which copies it), the color menus of the drawing tools and the colors in the appearance settings.

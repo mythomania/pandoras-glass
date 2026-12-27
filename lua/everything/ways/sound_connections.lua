@@ -1,7 +1,11 @@
 -- Shows what gives and takes sound and what is connected to what (everything.sound_views), and lets a person connect them: drag from a thing on one side onto a thing on the
 -- other. everything.sound_connections decides what is shown and where; this draws it and has the pointer.
 --
---   sound_connections() -> a Way for an everything.sound_views.SoundViews
+--   sound_connections(o, of) -> a Way for an everything.sound_views.SoundViews. o: Options, below
+--     of: nil, or what makes it the Way for a row of the list of these things (everything.sound_rows) instead: id: of the Way. shows: the type of the rows.
+--       at: the address of the SoundViews. thing_key(the row's address) -> the key of the row's thing, or nil if it isn't such an address.
+--       Such a window shows the same view with the row's thing chosen, so that its path is what isn't dimmed; the thing is shown though it may be idle.
+--       Opening the row of a thing that isn't there any more fails and says so
 --
 -- The pointer, as the plane's Hand (ui.plane): a press chooses a tile or a line (the selection is a ui.choice, as a list's). A drag from a tile draws a line to the pointer and
 --   connects on a tile of the other side. A drag from the end of a line moves that end: onto another tile of its side it's connected there instead, anywhere else it's
@@ -81,6 +85,12 @@ local way = require("everything.way")
 --:   icon = Function({ icon_files.Names, Function({ Optional(paints.Image) }, {}) }, {}),
 --:   windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}),
 --:   called = Function({ icon_files.Names }, { Optional(String) }),
+--: }
+--: Of = {
+--:   id = String,
+--:   shows = String,
+--:   at = String,
+--:   thing_key = Function({ String }, { Optional(String) }),
 --: }
 --: Rules = {
 --:   of = seens.Document,
@@ -224,12 +234,19 @@ local function read_graph(value)
 end
 --: is_function(read_graph, { Json }, { sound_views.Graph })
 
-return function(o)
-	--: is(o, Options)
+return function(o, of)
+	--: is(o, Options); is(of, Optional(Of))
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
 		local reach, at, kept, noted = around.reach, around.part.at, around.kept, changes.new()
+		-- The key of the thing that is chosen once it's first shown, for a row.
+		local first = nil --: is(first, Optional(String))
+		if of then
+			first = of.thing_key(around.at())
+			if not first then return told(nil) end
+			at = of.at
+		end
 		local saved = around.saved
 		local shows_everything = type(saved) == "table" and saved.is == "object" and saved.fields.shows_everything == true
 		local graph, trouble, is_closed, is_told = nil, nil, false, false --: is(graph, Optional(sound_views.Graph)); is(trouble, Optional(String))
@@ -242,6 +259,7 @@ return function(o)
 		local uses_keys = false
 		-- The keys of what was disconnected here: they stay shown while this is open, though no sound may go through them any more.
 		local keeps = {} --: is(keeps, Set(String))
+		if first then keeps[first] = true end
 		-- peaks: as they were told last, by the key of what gives. levels: as they are drawn, falling. drawn_ms: when levels were made. seen_ms: when it was last drawn.
 		local peaks, levels, drawn_ms, seen_ms = {}, {}, nil, nil --: is(peaks, Map(String, Number)); is(levels, Map(String, Number)); is(drawn_ms, Optional(Number)); is(seen_ms, Optional(Number))
 		local followed, following_levels, is_ticking, frames = "", nil, false, 0 --: is(following_levels, Optional(results.Running))
@@ -260,9 +278,7 @@ return function(o)
 			--: is(key, String)
 			local tile = laid.by_key[laid.of_thing[key] or ""]
 			if not tile then return key end
-			local group = nil --: is(group, Optional(sound_connections.Group))
-			for _, one in ipairs(laid.groups) do if one.key == tile.group then group = one end end
-			return group and group.title .. " · " .. tile.title or tile.thing.kind == "program" and tile.thing.name or tile.title
+			return not tile.group and tile.thing.kind == "program" and tile.thing.name or sound_connections.full_title(laid, tile)
 		end
 		--: is_function(name_of, { String }, { String })
 		local function chosen_lines()
@@ -351,33 +367,12 @@ return function(o)
 		end
 		--: is_function(levels_now, {}, { Map(String, Number), Boolean })
 
-		-- What a thing says of itself that leads to its desktop entry and icon, and that as one text.
-		local function icon_names(thing)
-			--: is(thing, sound_views.Thing)
-			local ids = {} --: is(ids, List(String))
-			for _, id in ipairs({ thing.application_id or "", thing.program_file or "", (thing.application_id or ""):lower(), (thing.program_file or ""):lower() }) do if id ~= "" then ids[#ids + 1] = id end end
-			local names = { icon = thing.icon_name, ids = ids } --: is(names, icon_files.Names)
-			return names, (thing.icon_name or "") .. "\n" .. table.concat(ids, "\n")
-		end
-		--: is_function(icon_names, { sound_views.Thing }, { icon_files.Names, String })
-		-- The graph with each program called as its desktop entry calls it: what a program calls its connection to the sound server needn't be its name.
-		local function named(new)
-			--: is(new, sound_views.Graph)
-			local out = { things = {}, lines = new.lines, remembered = new.remembered } --: is(out, sound_views.Graph)
-			for i, one in ipairs(new.things) do
-				local copy = { key = one.key, gives = one.gives, kind = one.kind, name = one.name, about = one.about, icon_name = one.icon_name, process_number = one.process_number, application_id = one.application_id, program_file = one.program_file, other_side = one.other_side, is_busy = one.is_busy } --: is(copy, sound_views.Thing)
-				if one.kind == "program" then copy.name = o.called((icon_names(copy))) or one.name end
-				out.things[i] = copy
-			end
-			return out
-		end
-		--: is_function(named, { sound_views.Graph }, { sound_views.Graph })
 		local function took(new)
 			--: is(new, sound_views.Graph)
 			graph, trouble = new, nil
 			local before = {} --: is(before, Map(String, Number))
 			for i, tile in ipairs(laid.tiles) do before[tile.key] = i end
-			laid = sound_connections.lay(sound_connections.shown(named(sound_connections.with_absent(new)), shows_everything, keeps), before, windows)
+			laid = sound_connections.lay(sound_connections.shown(sound_connections.called(sound_connections.with_absent(new), o.called), shows_everything, keeps), before, windows)
 			order, places = {}, {}
 			for _, tile in ipairs(laid.tiles) do order[#order + 1] = tile.key end
 			for _, line in ipairs(laid.lines) do order[#order + 1] = line.key end
@@ -388,7 +383,7 @@ return function(o)
 		-- Asks for the icons that weren't asked for yet, and for the windows' titles if they're older than TITLES_MS: titles change without the graph changing.
 		lay_again = function()
 			for _, tile in ipairs(laid.tiles) do
-				local names, sign = icon_names(tile.thing)
+				local names, sign = sound_connections.icon_names(tile.thing)
 				if tile.thing.kind == "program" and not icons_asked[sign] then
 					icons_asked[sign] = true
 					o.icon(names, function(image)
@@ -412,7 +407,26 @@ return function(o)
 		local function look()
 			reach.call(at, "look", nil, function(result)
 				if is_closed then return end
-				if result.is == "done" then took(read_graph(result.value.value)) else
+				local chosen = first
+				if chosen and not is_told then
+					local now, why = nil, "no longer there" --: is(now, Optional(sound_views.Graph))
+					if result.is == "done" then now = read_graph(result.value.value) else why = results.why(result):gsub("%.$", "") end
+					local is_there = false
+					for _, one in ipairs(now and now.things or {}) do is_there = is_there or one.key == chosen end
+					if not now or not is_there then
+						is_told = true
+						local shown = view
+						if shown then shown.close(function() end) end
+						around.refuse("Can't open “" .. around.thing.name .. "”: " .. why .. ".")
+						return told(nil)
+					end
+					took(now)
+					local tile = laid.of_thing[chosen]
+					if tile then
+						choice:only({ tile })
+						choice:activate(tile)
+					end
+				elseif result.is == "done" then took(read_graph(result.value.value)) else
 					graph, trouble = nil, results.why(result)
 					laid = sound_connections.lay({ things = {}, lines = {}, kept = {} }, {}, {})
 					order, places = {}, {}
@@ -882,7 +896,7 @@ return function(o)
 			-- The picture of a thing, or a plain square where it has none.
 			local function picture(thing, x, y, side, faint)
 				--: is(thing, sound_views.Thing); is(x, Number); is(y, Number); is(side, Number); is(faint, Number)
-				local _, sign = icon_names(thing)
+				local _, sign = sound_connections.icon_names(thing)
 				local icon = icons[sign]
 				if icon then
 					local pictured = display.new()
@@ -1044,6 +1058,6 @@ return function(o)
 		end
 		look()
 	end
-	local own = { id = "sound_connections", shows = "everything.sound_views.SoundViews", open = open } --: is(own, way.Way)
+	local own = { id = of and of.id or "sound_connections", shows = of and of.shows or "everything.sound_views.SoundViews", open = open } --: is(own, way.Way)
 	return own
 end
