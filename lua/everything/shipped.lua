@@ -28,6 +28,7 @@ M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
 	open_in_new_tab = { label = "Open in new tab", words = "second another same duplicate view" },
+	open_as = { label = "Open as…", words = "view show way other archive folder contents text image", asks = "View", only_chosen = true },
 	new_tab = { label = "New tab…", words = "open add another", is_here = true },
 	next_tab = { label = "Next tab", words = "switch right", is_here = true },
 	previous_tab = { label = "Previous tab", words = "switch left", is_here = true },
@@ -288,6 +289,7 @@ M.people = {
 	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
 	sound_connections = { label = "Sound connections", words = "audio routing patchbay pipewire mixer output input microphone speakers record plug", is_here = true },
 	disconnect_audio = { label = "Disconnect", words = "audio sound unplug remove connection line", is_here = true },
+	forget_audio_connection = { label = "Forget this connection", words = "audio sound remembered stop reconnecting automatic restore", is_here = true },
 	disconnect_audio_from_outputs = { label = "Disconnect from outputs", words = "audio sound stop hearing speakers headphones", is_here = true },
 	disconnect_audio_inputs = { label = "Disconnect inputs", words = "audio sound microphone remove", is_here = true },
 	show_idle_audio = { label = "Show idle audio", words = "sound connections everything all devices apps monitors", is_here = true, slot_group = "idle_audio" },
@@ -564,6 +566,7 @@ M.bindings = {
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
 	{ id = "open_again", scope = "thing", keys = { "shift+enter" }, pointer = { "mouse:shift+double", "pen:shift+double" } },
 	{ id = "open_in_new_tab", scope = "thing", keys = { "ctrl+enter" }, pointer = { "item:middle", "mouse:ctrl+double", "pen:ctrl+double" } },
+	{ id = "open_as", scope = "thing", keys = { "ctrl+shift+enter" } },
 	-- Ctrl+T is "next view" here, so a new tab has the key that opens something new elsewhere.
 	{ id = "new_tab", scope = "thing", keys = { "ctrl+n" }, in_text = true },
 	{ id = "next_tab", scope = "thing", keys = { "ctrl+tab", "ctrl+page_down" }, in_text = true },
@@ -694,6 +697,9 @@ M.bindings = {
 	{ id = "palette next", scope = "palette", keys = { "down" }, in_text = true },
 	{ id = "palette before", scope = "palette", keys = { "up" }, in_text = true },
 	{ id = "palette run", scope = "palette", keys = { "enter" }, in_text = true },
+	-- On an item that opens something: as the keys that open a file in a folder.
+	{ id = "palette run in tab", scope = "palette", keys = { "ctrl+enter" }, in_text = true },
+	{ id = "palette run in window", scope = "palette", keys = { "shift+enter" }, in_text = true },
 	{ id = "palette close", scope = "palette", keys = { "escape", "ctrl+w", "ctrl+k" }, in_text = true },
 	{ id = "palette set key", scope = "palette", keys = { "ctrl+shift+k" }, in_text = true },
 	{ id = "put beside", scope = "palette", keys = { "ctrl+v" }, in_text = true },
@@ -703,7 +709,7 @@ M.bindings = {
 -- Where actions are in the marking menu until use or the person says otherwise: 1 is up, then clockwise. By what shows the thing; "" for all others.
 M.slots = {
 	[""] = { "copy_path", "rename", "redo", "close", "put", "remove", "undo", "find" },
-	thing = { "copy_path", "rename", "close", "open", "show_metadata", "remove", "undo", "find" },
+	thing = { "copy_path", "rename", "open_as", "open", "show_metadata", "remove", "undo", "find" },
 	folder = { "copy_path", "rename", "add_folder", "close", "put", "remove", "undo", "find" },
 	text = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 	document = { "copy_path", "rename", "as_formatted", "close", "edit", "remove", "undo", "find" },
@@ -788,6 +794,7 @@ M.groups = {
 		duplicate_items
 		delete_items
 		disconnect_audio
+		forget_audio_connection
 		disconnect_audio_from_outputs
 		disconnect_audio_inputs
 		cut_items
@@ -812,6 +819,7 @@ M.groups = {
 		open
 		open_again
 		open_in_new_tab
+		open_as
 		compare
 		rename
 		move_to

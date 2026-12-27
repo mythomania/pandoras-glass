@@ -91,6 +91,7 @@
 --     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above, or nil. most_bytes(): so much of what this program made stays
 --     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
 --     process_rows(interval_ms) -> a running.program_rows.Listing of all processes that this user can see (linux.running_rows); interval_ms(): between two times of looking
+--     windows(told): told(the windows of all programs: title, process number and application id, as wayland.other_windows has them), or told(nil) where the desktop doesn't say them
 --     sound_graph: a sounds.sound_graph.SoundGraph of the user's PipeWire server (sounds.pipewire_graph), which is only looked for when it's first used; its levels come through the
 --       server's PulseAudio protocol (sounds.pulse_levels), at the place of `sound`
 --     disk_folders(is_low) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
@@ -522,6 +523,7 @@ return function(opts)
 		open_window = open_window,
 		problem_with_window = problem_with_window,
 		stands = desktops.stands,
+		windows = desktops.windows,
 		replace_file = file.replace_file,
 		open_store = open_store,
 		clipboards = clipboards({ app_id = opts.app_id, desktop = desktops.other(), c = opts.c, memory = memory, socket = socket, connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list = file.list, log = log, connect = start_connection, pipes = descriptor, wake = socket.wake, now_ms = process.now_ms }),

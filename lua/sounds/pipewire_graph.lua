@@ -280,8 +280,10 @@ return function(opts)
 				local properties = node.properties
 				local gives, takes, monitor = kinds_of(node, sides[id] or {})
 				local client = seen.clients[tonumber(properties["client.id"]) or -1]
-				local function add(which, kind)
-					--: is(which, String); is(kind, Optional(Kind))
+				-- The server for PulseAudio's protocol connects for each of its programs, so the process at the socket is that server and not the program.
+				local is_relayed = properties["client.api"] == "pipewire-pulse"
+				local function add(which, kind, other)
+					--: is(which, String); is(kind, Optional(Kind)); is(other, Optional(String))
 					if not kind then return end
 					local name = kind == "program" and properties["application.name"] or properties["node.description"] or properties["node.nick"] or properties["application.name"] or properties["node.name"] or ""
 					local about = properties["media.name"]
@@ -289,11 +291,12 @@ return function(opts)
 					known[key] = true
 					graph.things[#graph.things + 1] = { key = key, gives = which ~= TAKES, kind = kind, name = name, about = about ~= name and about ~= "" and about or nil,
 						icon_name = properties["application.icon-name"] or properties["application.icon_name"],
-						process_number = tonumber(properties["application.process.id"]) or kind == "program" and client and client.process_number or nil, is_busy = node.state == RUNNING }
+						process_number = tonumber(properties["application.process.id"]) or kind == "program" and not is_relayed and client and client.process_number or nil,
+						application_id = kind == "program" and (properties["pipewire.access.portal.app_id"] or properties["application.id"]) or nil, program_file = kind == "program" and properties["application.process.binary"] or nil, other_side = other, is_busy = node.state == RUNNING }
 				end
-				add(GIVES, gives)
-				add(TAKES, takes)
-				add(MONITOR, monitor)
+				add(GIVES, gives, takes and node.serial .. " " .. TAKES or nil)
+				add(TAKES, takes, gives and node.serial .. " " .. GIVES or nil)
+				add(MONITOR, monitor, nil)
 			end
 			local lines = {} --: is(lines, Map(String, sound_graph.Line))
 			for _, link in pairs(seen.links) do

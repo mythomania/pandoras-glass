@@ -38,6 +38,7 @@
 --     choosers(): settings that have a control of their own beside it, such as how it's sorted (ui.chooser). Each is an action, too, with its id
 --     places(): the places inside it that the command palette can jump to
 --     looked(): the thing may have been changed by others, so check again
+--     shows_as(): of a view with other views (the actions with the slot group "view" in everything.shipped): the id of the one that leads to what is shown now, which isn't offered meanwhile; nil: none does
 --     hold(id, is_down, input) -> whether it has a use for it: the key of a held binding (ui.bindings) went down or came up, such as one that moves while it's held. Each that it took comes up again
 --       input: the key is held for this pointer input, such as "content:space+drag", which the binding with this id has: while it's down, the view asks drag_of for that name instead of the one
 --       without the key. When it comes up: whether a drag used it, as what the key does otherwise is only left out then
@@ -335,6 +336,7 @@ M.STOPPED = "It was stopped."
 --:   is_shaped = Optional(Function({}, { Boolean })),
 --:   takes = Optional(Function({ Number, Number }, { Optional(Takes) })),
 --:   looked = Function({}, {}),
+--:   shows_as = Optional(Function({}, { Optional(String) })),
 --:   reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})),
 --:   is_paper = Optional(Boolean),
 --:   side_preview = Optional(SidePreview),

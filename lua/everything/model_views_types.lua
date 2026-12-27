@@ -90,6 +90,7 @@ local own = {
 			{ name = "images", kind = { is = "list", of = { is = "number" } } },
 			{ name = "lacks", kind = { is = "list", of = { is = "type", name = "everything.model_views.Lack" } } },
 			{ name = "cameras", kind = { is = "list", of = { is = "type", name = "everything.model_views.Camera" } } },
+			{ name = "front", kind = { is = "number" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },

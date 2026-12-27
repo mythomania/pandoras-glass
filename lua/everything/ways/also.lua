@@ -75,7 +75,7 @@ function M.new(inner, o)
 				return own ~= nil and own()
 			end
 			--: is_function(unsaved_of, { Optional(way.View) }, { Boolean })
-			local show = nil --: is(show, Optional(Function({ Optional(Other) }, {})))
+			local show = nil --: is(show, Optional(Function({ Optional(Other), Function({}, {}) }, {})))
 			-- How large the window was when each was left, and how large it had asked to be, so that it's as large again after going back.
 			local left = {} --: is(left, Map(String, { w = Number, h = Number, wide = Number, high = Number }))
 			local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
@@ -162,7 +162,7 @@ function M.new(inner, o)
 							has[one.id] = true
 							out[#out + 1] = { id = one.id, needs = one.needs, run = function(given, context)
 								local go = show
-								if go then go(nil) end
+								if go then go(nil, way.nothing) end
 								return run(given, context)
 							end }
 						end
@@ -173,17 +173,20 @@ function M.new(inner, o)
 					-- A view's own action of that name comes first, as "Show as text" of a document.
 					if has[id] then return end
 					has[id] = true
+					-- It's over once the view is shown, or once it's said why it isn't: whoever opens the thing in this view waits for that (thing_window's Wanted).
 					out[#out + 1] = { id = id, needs = {}, run = function(_, context)
 						local go = show
-						if go then go(other) end
-						context.finish()
+						if go then go(other, context.finish) else context.finish() end
 					end }
 				end
 				--: is_function(add, { String, Optional(Other) }, {})
 				if shown then add(o.back, nil) end
 				for _, one in ipairs(offered) do if one ~= shown then add(one.action, one) end end
 				return out
-			end, looked = function() for _, one in ipairs(all()) do one.looked() end end } --: is(view, way.View)
+			end, looked = function() for _, one in ipairs(all()) do one.looked() end end, shows_as = function()
+				local other, inner_shows = shown, first.shows_as
+				return other and other.action or inner_shows and inner_shows() or o.back
+			end } --: is(view, way.View)
 			take_tools = function() view.tools = now.tools end
 			local function put(new)
 				--: is(new, way.View)
@@ -209,29 +212,41 @@ function M.new(inner, o)
 				noted:wrote("")
 				around.keep()
 			end
-			local function show_other(other)
-				--: is(other, Optional(Other))
+			-- done(): it's shown, or it's said why it isn't.
+			local function show_other(other, done)
+				--: is(other, Optional(Other)); is(done, Function({}, {}))
 				local shares = other and other.shares or shown and shown.shares
-				if shares and unsaved_of(now) then return around.say(other and other.blocked or shown and shown.blocked or "") end
+				if shares and unsaved_of(now) then
+					around.say(other and other.blocked or shown and shown.blocked or "")
+					return done()
+				end
 				went_back = other == nil
 				local own = other and opened[other.as]
 				if not other or own then
 					-- What was saved since.
 					local new = own or first
 					new.looked()
-					return switch(new, other)
+					switch(new, other)
+					return done()
 				end
-				if is_opening then return end
+				if is_opening then return done() end
 				is_opening = true
 				other.open(around, function(new)
 					is_opening = false
-					if not new then return around.say(other.cant) end
-					if is_closed then return new.close(way.nothing) end
+					if not new then
+						around.say(other.cant)
+						return done()
+					end
+					if is_closed then
+						new.close(way.nothing)
+						return done()
+					end
 					opened[other.as] = new
 					switch(new, other)
+					done()
 				end)
 			end
-			--: is_function(show_other, { Optional(Other) }, {})
+			--: is_function(show_other, { Optional(Other), Function({}, {}) }, {})
 			show = show_other
 			put(first)
 			local saved = around.saved

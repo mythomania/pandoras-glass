@@ -32,7 +32,7 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 --: Options = {
 --:   reach = reaching.Reach,
 --:   types = described.Types,
---:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}), Own }, {}),
+--:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}), Own, Optional(thing_window.Wanted) }, {}),
 --:   before = Function({ String }, { Optional(Json) }),
 --:   took = Function({ String }, {}),
 --:   quietly = Function({ Own, Boolean }, {}),
@@ -77,9 +77,9 @@ function M.new(o)
 		for _, ask in ipairs(queue) do in_turn(now, ask) end
 	end
 
-	-- entry: what the place was left as, or nil. steps: what the thing was opened from. keeps_size: the window stays as large as it is. done(): after it's there, with its new window.
-	local function go(own, at, name, entry, steps, keeps_size, done)
-		--: is(own, Own); is(at, String); is(name, String); is(entry, Optional(visits.Entry)); is(steps, Optional(stepping.Stepping)); is(keeps_size, Boolean); is(done, Function({ Own, visits.Entry }, {}))
+	-- entry: what the place was left as, or nil. steps: what the thing was opened from. keeps_size: the window stays as large as it is. done(): after it's there, with its new window. view: as thing_window's Wanted has it.
+	local function go(own, at, name, entry, steps, keeps_size, done, view)
+		--: is(own, Own); is(at, String); is(name, String); is(entry, Optional(visits.Entry)); is(steps, Optional(stepping.Stepping)); is(keeps_size, Boolean); is(done, Function({ Own, visits.Entry }, {})); is(view, Optional(String))
 		local into = own.again_here()
 		if not into then return false end
 		local now, state = fields_of(own.out()), {} --: is(state, Map(String, Json))
@@ -108,10 +108,10 @@ function M.new(o)
 			new.hand(steps)
 			done(new, left)
 			arrived(own, new)
-		end, own)
+		end, own, view and { view = view } or nil)
 		return true
 	end
-	--: is_function(go, { Own, String, String, Optional(visits.Entry), Optional(stepping.Stepping), Boolean, Function({ Own, visits.Entry }, {}) }, { Boolean })
+	--: is_function(go, { Own, String, String, Optional(visits.Entry), Optional(stepping.Stepping), Boolean, Function({ Own, visits.Entry }, {}), Optional(String) }, { Boolean })
 	local function left_by(new, left) if new.visits then new.visits.left(left) end end
 	--: is_function(left_by, { Own, visits.Entry }, {})
 
@@ -169,7 +169,7 @@ function M.new(o)
 			-- Until the place has answered, what is asked of the window waits as well.
 			waiting[now.id] = {}
 			find(steps, known_of(now), function(to)
-				if to and go(now, to.at, to.name, nil, steps, false, left_by) then return end
+				if to and go(now, to.at, to.name, nil, steps, false, left_by, nil) then return end
 				if not to then now.say(none) end
 				arrived(now, now)
 			end)
@@ -180,11 +180,11 @@ function M.new(o)
 	return { known = known_of, beside = function(own, by)
 		if not own.steps or not own.again_here() then return nil end
 		return function() step(own, by > 0 and "No next item" or "No previous item", function(steps, from, told) steps.step(from, by, told) end) end
-	end, show = function(own, to) step(own, "", function(_, _, told) told(to) end) end, into = function(one, own, is_any, steps)
+	end, show = function(own, to) step(own, "", function(_, _, told) told(to) end) end, into = function(one, own, is_any, steps, view)
 		if not is_place(own) or not is_any and not thing.part(o.types, one, KIND) then return false end
 		-- Pressed again while the first press is still being followed: that was meant once.
 		if waiting[own.id] then return true end
-		return go(own, one.at, one.name, nil, steps, thing.part(o.types, one, KIND) ~= nil, left_by)
+		return go(own, one.at, one.name, nil, steps, thing.part(o.types, one, KIND) ~= nil, left_by, view)
 	end, back = function(own) return revisit(own, false) end, forward = function(own) return revisit(own, true) end, up = function(own)
 		if not is_place(own) then return nil end
 		if not (parent_of(own.thing.at)) then return nil end

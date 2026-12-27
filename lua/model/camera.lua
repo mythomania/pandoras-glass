@@ -8,7 +8,8 @@
 -- what is near (orthographic), and this is half of the height that the frame shows, in the scene's units.
 --
 --   camera.measure(least, most) -> the diagonal of the box between these corners, 2 for one without a size
---   camera.frame(least, most) -> the View at opening: all of the box between these corners, from the front right, a bit above
+--   camera.frame(least, most, field, front) -> the View at opening: all of the box between these corners, from the front right, a bit above.
+--     front: a Scene's; nil: 0
 --   camera.stand(pose, field, least, most, half) -> the View of a camera of the file. half: of an orthographic one; then
 --     `field` only says how far away the viewer stands
 --   camera.turn(view, by_yaw, by_pitch) -> a View
@@ -91,13 +92,13 @@ function M.measure(least, most)
 end
 --: is_function(M.measure, { List(Number), List(Number) }, { Number })
 
-function M.frame(least, most, field)
-	--: is(least, List(Number)); is(most, List(Number)); is(field, Optional(Number))
+function M.frame(least, most, field, front)
+	--: is(least, List(Number)); is(most, List(Number)); is(field, Optional(Number)); is(front, Optional(Number))
 	local middle, radius = sphere(least, most)
 	local angle = field and max(0.01, min(pi - 0.01, field)) or FIELD
-	return { target = { middle.x, middle.y, middle.z }, yaw = 0.5, pitch = 0.35, distance = radius / sin(angle / 2) / FILLS, field = angle, pose = nil, half = nil }
+	return { target = { middle.x, middle.y, middle.z }, yaw = 0.5 + (front or 0), pitch = 0.35, distance = radius / sin(angle / 2) / FILLS, field = angle, pose = nil, half = nil }
 end
---: is_function(M.frame, { List(Number), List(Number), Optional(Number) }, { View })
+--: is_function(M.frame, { List(Number), List(Number), Optional(Number), Optional(Number) }, { View })
 
 -- pose: the matrix of the camera's node, to the scene. Its axes are brought to length 1; a node that is scaled to
 -- nothing gives the opening view.
