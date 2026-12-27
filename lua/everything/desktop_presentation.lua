@@ -1190,5 +1190,5 @@ end
 
 return function(o)
 	--: is(o, Options)
-	return { nest_in = nested_parts, preview_beside = side_preview, REMEMBERED = { "session", "place" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options, nil, false) end }
+	return { nest_in = nested_parts, preview_beside = side_preview, REMEMBERED = { "session", "place", "preview_grew" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options, nil, false) end }
 end

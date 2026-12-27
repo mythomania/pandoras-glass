@@ -173,8 +173,11 @@ function M.new(o)
 			return steps.running
 		end
 		--: is(read_text, file_finding.ReadText)
+		-- The words that a name can have. `sought` also has the values that are typed for one property, such as the "x100" of camera:x100, which no name answers for.
+		local plain = {} --: is(plain, List(String))
+		for _, one in ipairs(conditions) do if one.is == "text has" then if not one.name then plain[#plain + 1] = one.text end else continue end end
 		-- Whether some word is about more than names.
-		local has_conditions = #conditions > #sought
+		local has_conditions = #conditions > #plain
 		local reads_all, only_names, is_left_out = reads_what == "all" or has_conditions, reads_what == "names", false --: is(is_left_out, Boolean)
 		local function ended() told_end(is_left_out) end
 		local sources, by_name, walks, all_indexed = {}, {}, {}, true
@@ -200,7 +203,7 @@ function M.new(o)
 		end
 		local steps, count, taken = results.steps(), 0, {} --: is(taken, Set(String))
 		local folded = {} --: is(folded, List(String))
-		for i, word in ipairs(sought) do folded[i] = unicode_texts.fold(word) end
+		for i, word in ipairs(plain) do folded[i] = unicode_texts.fold(word) end
 		local function found_of(root, entry, names, rank)
 			--: is(root, Root); is(entry, folders.Entry); is(names, List(String)); is(rank, Number)
 			local at, places = root.at, { root.name } --: is(at, String); is(places, List(String))
@@ -230,7 +233,7 @@ function M.new(o)
 		local function find_names(next_)
 			--: is(next_, Function({}, {}))
 			-- The limit is for each rank, so that a name that is the text isn't left out because many poorer ones came before it.
-			local at, counts, by_words = 0, { 0, 0, 0, 0 }, #folded > 0 and #folded == #conditions
+			local at, counts, by_words = 0, { 0, 0, 0, 0 }, #folded > 0 and not has_conditions
 			--: is(counts, List(Number))
 			local function next_walk()
 				at = at + 1
@@ -239,7 +242,7 @@ function M.new(o)
 				-- An index that is whole knows the names, so the work is for those that fit, not for all that the folder has. What changed since and isn't in it yet is found by its text's search.
 				local place = walk.place
 				if place and o.names and not walk.known and place.index.state().is_whole then
-					return steps.now(place.index.find_names(place.below, sought, MOST_KEYS, function(listed)
+					return steps.now(place.index.find_names(place.below, plain, MOST_KEYS, function(listed)
 						if listed.is == "stopped" then return end
 						if listed.is ~= "done" then return next_walk() end
 						local paths, ranks = {}, {} --: is(paths, List(String)); is(ranks, Map(String, Number))

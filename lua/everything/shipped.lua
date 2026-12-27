@@ -317,6 +317,7 @@ M.people = {
 	pause = { label = "Pause", slot_group = "pausing", words = "stop suspend freeze", of_interface = true },
 	go_on = { label = "Continue", slot_group = "pausing", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", shows_danger = true, words = "quit terminate close stop", of_interface = true },
+	installed_software = { label = "Installed software", words = "packages apps programs package manager nix flatpak apt dpkg pacman apk appimage versions", is_here = true },
 	services = { label = "Services", words = "systemd runit units daemons background init system manager", is_here = true },
 	start_service = { label = "Start service", words = "run launch", of_interface = true },
 	stop_service = { label = "Stop service…", question = { "Stop ", "?" }, about = "It ends now, and what uses it stops working until it's started again.", words = "end quit", shows_danger = true, of_interface = true },
@@ -433,6 +434,7 @@ end
 -- them as they are for folders.
 M.list_labels = {
 	programs = { layout_for_all = "Always use this view for running programs", sort_for_all = "Always use this order for running programs", filter_always = "Always open running programs with this filter" },
+	software = { layout_for_all = "Always use this view for installed software", sort_for_all = "Always use this order for installed software", filter_always = "Always open installed software with this filter" },
 	services = { layout_for_all = "Always use this view for services", sort_for_all = "Always use this order for services", filter_always = "Always open services with this filter" },
 	sounds = { layout_for_all = "Always use this view for audio apps and devices", sort_for_all = "Always use this order for audio apps and devices", filter_always = "Always open audio apps and devices with this filter" },
 	trash = { layout_for_all = "Always use this view for the trash", sort_for_all = "Always use this order for the trash", filter_always = "Always open the trash with this filter" },
@@ -1142,6 +1144,7 @@ M.sources = {
 	programs = { label = "Running programs", scope = { "process", "processes" } },
 	sounds = { label = "Audio apps and devices", scope = { "audio", "sound" } },
 	history = { label = "History", scope = { "history", "undone", "steps" } },
+	software = { label = "Installed software", scope = { "software", "package", "packages" } },
 	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },
 } --: is(M.sources, Map(String, Source))
 

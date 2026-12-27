@@ -710,6 +710,13 @@ local function claim(self, gesture, x, y)
 		end
 	end
 	local path, is = pressable(self, gesture.paths)
+	-- Beside what an item shows, a drag is one from between the items, where those reach across their view (controls.Frame's in_items).
+	local pressed = node_of(self, path)
+	local item = pressed and pressed.parent
+	if item and item.el.kind == "part" then item = item.parent end
+	local view_is = is_of(item)
+	local view_frame = view_is and view_is.frame
+	if pressed and item and item.el.kind == "view" and view_is and view_frame and view_frame.in_items and not touch and not tree.has_at(pressed, gesture.x) then path, is = item.path, view_is end
 	local frame, can, what = is and is.frame, is and is.can_drag, { text = nil, paths = gesture.paths }
 	--: is(what, Dragged)
 	if is and is.drag and not is.disabled and not (can and not can()) then

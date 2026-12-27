@@ -1,7 +1,7 @@
 -- The kinds of lists that aren't folders, as data (everything.arranging's Kind): what each can show, be sorted by and be filtered by. The id of a part is the name of the property
--- that it shows (running.program_rows, schedules.service_rows, everything.sound_rows, everything.history_rows), and its name ends as everything.words writes its values.
+-- that it shows (running.program_rows, schedules.service_rows, everything.sound_rows, everything.history_rows, software.software_rows), and its name ends as everything.words writes its values.
 --
---   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.sounds: what gives and takes sound. list_kinds.history: the steps that can be undone and redone. list_kinds.trash: what is in the trash (files.trashed, shown by everything.ways.trash). list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
+--   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.sounds: what gives and takes sound. list_kinds.history: the steps that can be undone and redone. list_kinds.trash: what is in the trash (files.trashed, shown by everything.ways.trash). list_kinds.software: what is installed. list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
 local arranging = require("everything.arranging")
 
 local M = {}
@@ -102,7 +102,30 @@ M.history = { id = "history", label = "History", has_folders = false, words_in =
 	} }
 --: is(M.history, arranging.Kind)
 
-M.all = { M.programs, M.services, M.sounds, M.history, M.trash } --: is(M.all, List(arranging.Kind))
-M.every = { arranging.FOLDER, M.programs, M.services, M.sounds, M.history, M.trash } --: is(M.every, List(arranging.Kind))
+-- A choice of a text group is found by its id, which is the value itself: here a source's name as everything.starting.software gives it, one word.
+-- The id of a group is letters only: the view reads a choice as the group's id, a space and the choice's.
+M.software = { id = "software", label = "Installed software", has_folders = false, words_in = nil,
+	parts = {
+		{ id = "version", name = "version", label = "Version", wide = 8, begins_down = false },
+		{ id = "source", name = "source", label = "Source", wide = 7, begins_down = false },
+		{ id = "size_bytes", name = "size_bytes", label = "Size", wide = 5.5, begins_down = true },
+		{ id = "installed", name = "installed_unix_seconds", label = "Installed", wide = 10, begins_down = true },
+		{ id = "installed_as", name = "installed_as", label = "Installed as", wide = 6.5, begins_down = false },
+		{ id = "package", name = "package", label = "Package", wide = 12, begins_down = false },
+		{ id = "note", name = "note", label = "Description", wide = 24, begins_down = false },
+		{ id = "origin", name = "origin", label = "From", wide = 14, begins_down = false },
+	},
+	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
+	layout = { as = "list", tiles = "version source", list = "version source size_bytes installed installed_as", preview = "false", preview_wide = "320" },
+	groups = {
+		{ id = "source", label = "Source", name = "source", is = "text", choices = { choice("NixOS", "NixOS system", nil, nil), choice("NixOS-user", "NixOS user packages", nil, nil), choice("Nix-profile", "Nix profile", nil, nil),
+			choice("Flatpak-system", "Flatpak (system)", nil, nil), choice("Flatpak-user", "Flatpak (user)", nil, nil), choice("dpkg", "dpkg", nil, nil), choice("pacman", "pacman", nil, nil), choice("apk", "apk", nil, nil),
+			choice("Files", "Files only", nil, nil) } },
+		{ id = "reason", label = "Installed as", name = "installed_as", is = "text", choices = { choice("requested", "Requested", nil, nil), choice("dependency", "Dependency", nil, nil) } },
+	} }
+--: is(M.software, arranging.Kind)
+
+M.all = { M.programs, M.services, M.sounds, M.history, M.trash, M.software } --: is(M.all, List(arranging.Kind))
+M.every = { arranging.FOLDER, M.programs, M.services, M.sounds, M.history, M.trash, M.software } --: is(M.every, List(arranging.Kind))
 
 return M

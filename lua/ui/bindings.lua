@@ -241,8 +241,9 @@ function M.release(holding, key)
 end
 --: is_function(M.release, { Holding, Optional(String) }, {})
 
--- As labeled on keyboards.
-local NAMES = { ctrl = "Ctrl", alt = "Alt", shift = "Shift", super = "Super", escape = "Esc", enter = "Enter", delete = "Delete", space = "Space", menu = "Menu", up = "↑", down = "↓", left = "←", right = "→" }
+-- As labeled on keyboards. A key without a name here is shown in capitals, which is right for letters and F keys only.
+local NAMES = { ctrl = "Ctrl", alt = "Alt", shift = "Shift", super = "Super", escape = "Esc", enter = "Enter", delete = "Delete", space = "Space", menu = "Menu", up = "↑", down = "↓", left = "←", right = "→",
+	page_up = "Page Up", page_down = "Page Down", home = "Home", ["end"] = "End", tab = "Tab", backspace = "Backspace" }
 --: is(NAMES, Map(String, String))
 
 function M.name_of(key)

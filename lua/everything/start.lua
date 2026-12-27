@@ -206,7 +206,7 @@ local begins = { open = function(side) return require("everything.opener_carried
 local shelf_folder = require("everything.shelf_folder").new({ history = history, folder_at = disk.at, path_of = on_disk.path_of, tools = tools_ })
 begins[require("everything.shelf").PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(shelf_folder.folder, require("everything.shelf").PLACE) end
 -- What an address can lead to: with more here, other kinds of things are there.
-local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types"), require("sounds.sound_graph_types"), require("sounds.connection_keeper_types"), require("everything.sound_rows_types"), require("everything.history_rows_types"), require("files.trashed_types") })
+local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types"), require("sounds.sound_graph_types"), require("sounds.connection_keeper_types"), require("everything.sound_rows_types"), require("everything.history_rows_types"), require("files.trashed_types"), require("software.software_rows_types") })
 
 -- Where things go that aren't put into a folder, and what is removed ------------------------------------
 
@@ -334,6 +334,7 @@ if sys.graphics then
 	card_changed()
 end
 clipboard.follow(settings)
+require("everything.starting.popups")({ sys = sys, settings = settings })
 -- It can be a link, or be in a linked folder, and it doesn't have to be there yet.
 require("everything.following_files").new({ files = sys.files, follow = follow, at_of = function(path) return on_disk.folder_at(reach, path) end })(settings_path, settings.again)
 sys.hear_shade(look.by_desktop)
@@ -369,6 +370,7 @@ end
 local models = require("everything.starting.models")({ sys = sys, look = look, settings = settings, path_of = on_disk.path_of })
 local character_names = require("everything.character_names")({ read_file = function(path) return (sys.files.read_file(path)) end, memory = sys.memory, root = root })
 local ways = require("everything.starting.ways")({ sys = sys, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
+	open = function(at, title) program.open(at, title) end, at_of_path = function(path) return on_disk.at_of(reach, path) end,
 	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped, wave_color = function() return look.seen(nil, nil).colors.pale end, log = log,
 	run_way = require("everything.starting.running")({ sys = sys, path_of = on_disk.path_of }),
 	text_help = require("everything.starting.checkers")({ sys = sys, settings = settings, languages = sys.languages, path_of = on_disk.path_of, getenv = os.getenv }),
@@ -435,7 +437,7 @@ local remote_search = remote_places.saved and shipped.sources.servers and requir
 	remote_places.remote.connect(address)
 	program.open(on_disk.place_at(reach, address), name)
 end })
-local listings = require("everything.starting.lists")({ sys = sys, sounds = sound_connections.listed, trash = trash, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end, reach = reach, shipped = shipped, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of })
+local listings = require("everything.starting.lists")({ sys = sys, sounds = sound_connections.listed, software = require("everything.starting.software")({ sys = sys, home = home, getenv = os.getenv }), trash = trash, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end, reach = reach, shipped = shipped, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of })
 for at, write in pairs(listings.begins) do begins[at] = write end
 for at, write in pairs(sound_connections.begins) do begins[at] = write end
 -- Among the lists' actions, which also work without a window.

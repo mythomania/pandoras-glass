@@ -390,6 +390,8 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 ## Folders in one window (December 27, 2026)
 
 - **Settings of a folder, such as its side preview,** stay the folder's: going from one with a preview to one without hides it, and the window keeps its width. Taken: that.
+- **What a window grew by for a side preview** is the window's, not the folder's (`preview_grew` in what the window remembers). The user hasn't said. Taken: going to a folder without a preview leaves the window as wide as it is; a preview that is then shown, there or in the folder gone back to, takes that room instead of making the window wider again; hiding a preview gives the room back, in whichever folder. After that, Back to a folder with a preview brings back the wider window of that visit, and hiding the preview there doesn't narrow it. Should the window get narrower already when a folder without a preview is gone to?
+- **A frame from within a row of the list layout** begins left or right of what the row shows, at any height of the row: beside the picture, the name and the other texts. Taken: only how far across counts, as a name is 16 pixels high in a row of 30, and only where rows reach across the window; a tile is carried from anywhere in it, as before.
 - **Backspace** goes to the parent folder, as on Windows. Moving to the trash is Delete only, as before.
 - **A folder that is open in another window already** is shown in both when it's gone to; that other window doesn't come forward.
 
@@ -556,6 +558,22 @@ Decided by the coordinator of this work, not by the user.
 - **Ready for that day:** `SoundGraph` and the keeper of remembered connections are carried as they are (`lua/sounds/sound_graph_carried.lua`, `connection_keeper_carried.lua`), and the view's Way only uses `reach`.
 - **Still to do then:** a line in the share's `begins`; the Way in `lua/in_page/views.lua`, with icons served to the page and no window titles; an action in the page's search; a trial in a browser.
 
+## Installed software (December 27, 2026)
+The list (lists.md, "As built: installed software"; software.md) was ordered by the coordinator from the user's "why cant we edit and manage every os' settings/packages", "we wouldnt specialcase nix" and "install kde plasma. how? pray". Taken without asking:
+
+- **Everything installed is a row, pulled-in software too,** and the list opens unfiltered: on this NixOS computer that is about 2,800 rows of which about 250 were asked for. Open: whether it should open with "Requested" only.
+- **"Asked for by a person" on NixOS is a guess from links** (what the system's environment links into directly), as the configuration isn't read. A package that a module brought counts as asked for. Open: whether the app may read (later: edit) the configuration to know, and where it is (`/etc/nixos`, a flake elsewhere).
+- **The row is called as its desktop entry is** ("Firefox"), and as its package where there is none or several ("coreutils"); the package name is a hidden column. The search finds a row by that one name only.
+- **The same program from two sources is two rows;** the same store path in the system and in a profile is one row with both sources.
+- **Outputs of one Nix package are one row** (`-man`, `-dev`); single files in the store are no rows.
+- **A process of a wrapped program is shown at the wrapper's row too,** when exactly one asked-for package needs the package that has the program file. A guess.
+- **Settings found by name** (`~/.config/NAME`) are shown, marked "(found by name)". Open: whether a guess belongs there at all.
+- **The source's words:** the filter's choices are "NixOS system", "NixOS user packages", "Nix profile", "Flatpak (system)", "Flatpak (user)", "dpkg", "pacman", "apk", "Files only" ("programs that are only files" in the order), and "Requested", "Dependency". The columns show one word each ("NixOS", "NixOS-user", "Nix-profile", "Flatpak-system", "Flatpak-user", "Files"; "requested", "dependency"), as a filter's choice matches a whole value of one word. Open: the words, and whether the column should show the choice's label.
+- **In the search, an application, its installed software and its running program are three results.** Open: whether they should be one result with three things to do.
+- **`EVERYTHING_SYSTEM_ROOT`** stands before the system's paths, for trials. Open: whether another system's root (a mounted disk, a container) should be a place to open instead of a variable.
+- **Updates:** no source says what can be updated, as that needs its tool or the network. Open: whether the app may run a source's own tool to ask (`flatpak remote-ls --updates`, `apt list --upgradable`), and whether it may fetch.
+- **The mapping of one project across sources** (software.md, "The same thing across sources"): Repology's code is GPL, its data has no stated license. Open: whether to ask Repology's maintainer for the terms of the data.
+
 ## Signs on controls (December 27, 2026)
 Taken without asking; each is one line to change.
 - **Which actions have a sign** is in program.md ("Signs"). Edit, New tab, Maximize, Reset zoom, Side preview and Delete permanently stay words, as their signs would read as something else beside the others.
@@ -620,3 +638,20 @@ The view of undo steps ([history.md](history.md)), after "btw no undo history vi
 - **The trash of a shared folder on another disk** (`.Trash/$uid`) is shown and emptied, but "Move to trash" still makes `.Trash-$uid` there, as before.
 - **Not handled:** notes without an item and items without a note in a trash's folders (they aren't shown and "Empty trash…" leaves them), the `directorysizes` file of the specification, a search source for what is in the trash, the page, Windows.
 - **Cost:** each row is carried as any list row (about a third of a millisecond), then its folder is listed; a trash with tens of thousands of items wasn't tried.
+## Controls beside a window on Sway (December 27, 2026)
+The user settled: popups stay where the compositor stacks them with their window, another way only where it doesn't; an adapter per compositor, and a setting that overrides it (screens.md, "Part of the window"). Taken without asking:
+
+- **The other way is a part of the window** (a subsurface), and only for a floating window that draws its own frame: sway cuts it off at the edge of any other window. A tiled window on sway keeps popups, which are drawn over a floating window that lies on it. Open: whether its controls should be inside the window there instead; that is the choice of inside or outside that the user is still thinking about.
+- **Everything beside or over a window that has no grab goes that way**, not only the controls: tips, notices, panels such as the filter's. Menus stay popups.
+- **The setting** is `controls_beside_windows` under `desktop`, with `by_desktop`, `popups` and `part_of_window`. `part_of_window` does something only where the desktop says where windows are, and was tried on sway only; on Hyprland it changes nothing, as a part outside of a window gets no pointer there.
+- **They're fitted to the workspace**, not the whole screen as sway fits popups: a part of a window is under sway's bar.
+- **A move that no event tells of** (a key binding of sway while the pointer rests in the window) is seen within a second only if a control was pushed in by an edge before; one that moves towards an edge that way stays cut off until the pointer or the focus enters or leaves.
+
+## Keys in hover texts
+
+"Previous item" and "Next item" now show their key when the pointer rests on them, and Page Up, Page Down, Home, End, Tab and Backspace are named as on the keyboard wherever a key is shown (they were "PAGE_UP", "TAB"). Not asked, and left as they were:
+
+- **Two forms beside the same window:** a button of a row says "Close · Ctrl+W", a button of a toolbar (the player, the items) says "Next item (Alt+Page Down)". Taken: the toolbars' form, as the player has it. Open: which one it should be everywhere.
+- **Left and Right** also step where the view has no use for them; the hover text names only Alt+Page Up and Alt+Page Down.
+- **The controls with a gesture text** (the path, the metadata, the handle) say "Click to copy the path" and never the key (Ctrl+Shift+C, Alt+Enter, Menu), and "All actions" has no key of its own id. Open: whether they should name the key too.
+- **The media keys** are still shown as "MEDIA_NEXT", "MEDIA_PREVIOUS", "MEDIA_PLAY" on the player's buttons. Open: what to call them.

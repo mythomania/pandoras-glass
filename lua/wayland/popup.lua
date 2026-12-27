@@ -11,6 +11,11 @@
 --   popups:blurs_by(blurred): the wayland.blur of the window; nil: the compositor can't blur
 --   popups:open(parent, place) -> popup, or nil and why; parent: a popup, or nil
 --     for the window; place: as for window.window's open_popup
+--   popups:attach(around): what is opened for the window without a grab and without a margin is part of the window from now on (a wl_subsurface) and no popup, so that the
+--     compositor stacks it with the window. around: the room of the window's screen, from the window's top left corner, in logical pixels: this module fits them to it, as
+--     no compositor does that for parts of a window. nil: popups again. What is open and of the other kind is closed, with "popup_done". docs/screens.md, "Part of the
+--     window", has the reasons. popups.subcompositor: the bound wl_subcompositor; nil: nothing is attached
+--     popups.look(): called when the room may have changed with no event; whoever sets it answers with attach()
 --   popups:find(surface) -> the popup of a wl_surface, or nil. popups:own(popup) -> the same popup with this module's type, or nil
 --   popups:close(told): closes all; told: whether to send "popup_done" for each
 --   popups:may_be_misplaced(): the window may have moved or changed: asks the compositor to place them again until nothing changes any more. popups.is_carried: the
@@ -89,6 +94,47 @@ local function logical_margin(m, scale)
 end
 --: is_function(logical_margin, { Optional(Margin), Number }, { Margin })
 
+-- Where a place is if nothing is in the way, in logical pixels, relative to what it belongs to.
+local function unhindered(place, w, h, scale)
+	--: is(place, Place); is(w, Number); is(h, Number); is(scale, Number)
+	local r, anchor, gravity = place.rect, place.anchor, place.gravity
+	local x = anchor:find("left") and r.x or anchor:find("right") and r.x + r.w or r.x + r.w / 2
+	local y = anchor:find("top") and r.y or anchor:find("bottom") and r.y + r.h or r.y + r.h / 2
+	x, y = (x + (place.dx or 0)) / scale, (y + (place.dy or 0)) / scale
+	return gravity:find("left") and x - w or gravity:find("right") and x or x - w / 2, gravity:find("top") and y - h or gravity:find("bottom") and y or y - h / 2
+end
+--: is_function(unhindered, { Place, Number, Number, Number }, { Number, Number })
+
+-- The other side of an anchor or a gravity along one axis: a and b are "left" and "right", or "top" and "bottom".
+local function flipped(side, a, b)
+	--: is(side, String); is(a, String); is(b, String)
+	if side:find(a) then return (side:gsub(a, b)) end
+	return (side:gsub(b, a))
+end
+--: is_function(flipped, { String, String, String }, { String })
+
+-- Where a place of this size is in `room`, by the rules of xdg_positioner: on the other side of its anchor if it has room only there, then slid into the room, each where the place
+-- allows it. What is larger than the room begins where the room does. Logical pixels, relative to the window; scale: the window's.
+local function fitted(place, w, h, scale, room)
+	--: is(place, Place); is(w, Number); is(h, Number); is(scale, Number); is(room, popups.Rect)
+	local can = {} --: is(can, Set(String))
+	for _, name in ipairs(place.adjust or {}) do can[name] = true end
+	local x, y = unhindered(place, w, h, scale)
+	local right, bottom = room.x + room.w, room.y + room.h
+	if can.flip_x and (x < room.x or x + w > right) then
+		local other = unhindered({ rect = place.rect, w = place.w, h = place.h, anchor = flipped(place.anchor, "left", "right"), gravity = flipped(place.gravity, "left", "right"), dx = place.dx, dy = place.dy }, w, h, scale)
+		if other >= room.x and other + w <= right then x = other end
+	end
+	if can.flip_y and (y < room.y or y + h > bottom) then
+		local _, other = unhindered({ rect = place.rect, w = place.w, h = place.h, anchor = flipped(place.anchor, "top", "bottom"), gravity = flipped(place.gravity, "top", "bottom"), dx = place.dx, dy = place.dy }, w, h, scale)
+		if other >= room.y and other + h <= bottom then y = other end
+	end
+	if can.slide_x then x = max(room.x, min(x, right - w)) end
+	if can.slide_y then y = max(room.y, min(y, bottom - h)) end
+	return floor(x + 0.5), floor(y + 0.5)
+end
+--: is_function(fitted, { Place, Number, Number, Number, popups.Rect }, { Number, Number })
+
 -- Creates an xdg_positioner for a popup of surface `on`, whose margin is `around` in logical
 -- pixels. The caller has to destroy it.
 function Popups:positioner(on, around, place)
@@ -119,6 +165,36 @@ function Popups:positioner(on, around, place)
 end
 --: is_function(Popups.positioner, { Popups, Surface, Margin, Place }, { Number, Boolean })
 
+-- Opens what a place asks for as a part of the window: a wl_subsurface that draws by itself (desync). Its position counts from the window's top left corner and takes effect when the window commits.
+function Popups:open_attached(place, subcompositor)
+	--: is(place, Place); is(subcompositor, Number)
+	local shared, tell, on = self.shared, self.tell, self.surface
+	local conn = shared.conn
+	local surface = surfaces(shared, logical(place.w, on.scale), logical(place.h, on.scale), on.scale, place.translucent or false)
+	local id = conn:new_id()
+	conn:send(subcompositor, 1, u32(id) .. u32(surface.id) .. u32(on.id)) -- get_subsurface
+	conn:send(id, 5) -- set_desync
+	local popup = setmetatable({ popups = self, parent = nil, surface = surface, xdg_surface = nil, id = id,
+		place = place, grab = false, w = surface.w, h = surface.h, scale = surface.scale, x = 0, y = 0, configured = true,
+		closed = false, pending = nil, later = nil, short = nil, around = NONE, margin = NONE, told_w = nil, told_h = nil, told_after = 0, blurred = nil,
+		asked = 0, answering = nil, answered = 0, is_attached = true, at_x = nil, at_y = nil }, Popup)
+	surface:adopt(function(what)
+		popup.w, popup.h, popup.scale = surface.w, surface.h, surface.scale
+		if what == "showing" then
+			popup:tell_margin()
+		elseif what ~= "shown" and what ~= "moved" then
+			tell(what, popup)
+		end
+	end)
+	self.list[#self.list + 1] = popup
+	popup:settle()
+	-- The window takes it with a commit, also if it's where it would be anyway.
+	on:commit()
+	surface:resized()
+	return popup
+end
+--: is_function(Popups.open_attached, { Popups, Place, Number }, { Popup })
+
 function Popups:open(parent, place)
 	--: is(parent, Optional(Popup))
 	--: is(place, Place)
@@ -126,7 +202,10 @@ function Popups:open(parent, place)
 	local conn, on = shared.conn, parent and parent.surface or self.surface
 	if conn.dead then return nil, conn.dead end
 	if parent and parent.closed then return nil, "the popup that it belongs to is closed" end
+	if parent and parent.is_attached then return nil, "a part of the window has no popups" end
 	if not on.shown_w then return nil, "what it belongs to isn't shown yet" end
+	local subcompositor = self.subcompositor
+	if self.around and subcompositor and not parent and not place.grab and not place.margin then return self:open_attached(place, subcompositor) end
 	local seat, serial = self.seat, self.serial
 	if place.grab then
 		if not (seat and serial) then return nil, "there was no press to take the grab with" end
@@ -156,9 +235,10 @@ function Popups:open(parent, place)
 	local popup = setmetatable({ popups = self, parent = parent, surface = surface, xdg_surface = xdg_surface, id = id,
 		place = place, grab = place.grab or false, w = surface.w, h = surface.h, scale = surface.scale, x = 0, y = 0, configured = false,
 		closed = false, pending = nil, later = nil, short = is_cut and place or nil, around = around, margin = NONE, told_w = nil, told_h = nil, told_after = 0, blurred = nil,
-		asked = 0, answering = nil, answered = 0 }, Popup)
+		asked = 0, answering = nil, answered = 0, is_attached = false, at_x = nil, at_y = nil }, Popup)
 	-- asked: the token of the last reposition. answering: the one whose position comes with the next configure. answered: the one that x and y answer.
-	--: is(popup.answering, Optional(Number))
+	-- is_attached: it's a part of the window (open_attached), and id is its wl_subsurface. at_x, at_y: the position that was sent for it last.
+	--: is(popup.answering, Optional(Number)); is(popup.xdg_surface, Optional(Number)); is(popup.at_x, Optional(Number)); is(popup.at_y, Optional(Number))
 	local function measure()
 		local scale = surface.scale
 		popup.w, popup.h, popup.scale = surface.w, surface.h, scale
@@ -228,31 +308,43 @@ function Popups:may_be_misplaced()
 	self.left, self.is_asked = SAME, true
 end
 
--- Where a place is if nothing is in the way, in logical pixels, relative to what it belongs to.
-local function unhindered(place, w, h, scale)
-	--: is(place, Place); is(w, Number); is(h, Number); is(scale, Number)
-	local r, anchor, gravity = place.rect, place.anchor, place.gravity
-	local x = anchor:find("left") and r.x or anchor:find("right") and r.x + r.w or r.x + r.w / 2
-	local y = anchor:find("top") and r.y or anchor:find("bottom") and r.y + r.h or r.y + r.h / 2
-	x, y = (x + (place.dx or 0)) / scale, (y + (place.dy or 0)) / scale
-	return gravity:find("left") and x - w or gravity:find("right") and x or x - w / 2, gravity:find("top") and y - h or gravity:find("bottom") and y or y - h / 2
+function Popups:attach(around)
+	--: is(around, Optional(popups.Rect))
+	local was = self.around
+	self.around = around
+	if (was == nil) ~= (around == nil) then
+		for i = #self.list, 1, -1 do
+			local p = self.list[i]
+			if p and not p.parent and not p.grab and (p.is_attached or not p.place.margin) then p:finish(true) end
+		end
+	elseif around and was and (around.x ~= was.x or around.y ~= was.y or around.w ~= was.w or around.h ~= was.h) then
+		local is_moved = false
+		for _, p in ipairs(self.list) do
+			if p.is_attached and p:settle() then is_moved = true end
+		end
+		if is_moved then self.surface:commit() end
+	end
 end
---: is_function(unhindered, { Place, Number, Number, Number }, { Number, Number })
 
 function Popups:run(now)
 	--: is(now, Number)
 	if self.is_asked then self.is_asked, self.again_at = false, min(self.again_at or math.huge, now + AGAIN_MS) end
 	local at = self.again_at
 	if not at or now < at then return end
-	local is_hindered = false
+	-- Nothing has happened to the window that it knows of: only the wait for a move away from the edge.
+	local is_recheck = self.left == 0 and not self.is_carried
+	local is_hindered, asks = false, false
 	for _, p in ipairs(self.list) do
 		if not p.parent and not p.closed and p.surface.shown_w and p:move(p.place) then
 			local around = p.around
 			local x, y = unhindered(p.place, p.surface.logical_w - around.left - around.right, p.surface.logical_h - around.top - around.bottom, self.surface.scale)
 			-- The compositor works with whole pixels.
-			is_hindered = is_hindered or math.abs(x - p.x) > 2 or math.abs(y - p.y) > 2
+			local is_off = math.abs(x - p.x) > 2 or math.abs(y - p.y) > 2
+			is_hindered, asks = is_hindered or is_off, asks or is_off and p.is_attached
 		end
 	end
+	local look = self.look
+	if asks and is_recheck and look then look() end
 	self.left = max(0, self.left - 1)
 	self.again_at = #self.list > 0 and (self.left > 0 or self.is_carried) and now + AGAIN_MS or is_hindered and now + RECHECK_MS or nil
 end
@@ -271,7 +363,9 @@ end
 function Popup:configure(m)
 	--: is(m, String)
 	local surface, p, first = self.surface, self.pending, not self.configured
-	self.popups.shared.conn:send(self.xdg_surface, 4, m:sub(1, 4)) -- ack_configure
+	local xdg_surface = self.xdg_surface
+	if not xdg_surface then return end
+	self.popups.shared.conn:send(xdg_surface, 4, m:sub(1, 4)) -- ack_configure
 	self.configured, self.pending = true, nil
 	local answering = self.answering
 	if answering then self.answered, self.answering = answering, nil end
@@ -317,7 +411,8 @@ function Popup:tell_margin()
 		.. u32(max(1, h - around.top - around.bottom))
 	local inner = u32(around.left) .. u32(around.top) .. u32(max(1, w - around.left - around.right))
 		.. u32(max(1, h - around.top - around.bottom))
-	conn:send(self.xdg_surface, 3, inner) -- set_window_geometry
+	local xdg_surface = self.xdg_surface
+	if xdg_surface then conn:send(xdg_surface, 3, inner) end -- set_window_geometry
 	local area = conn:new_id()
 	conn:send(shared.compositor, 1, u32(area)) -- create_region
 	if not passes then conn:send(area, 1, taking) end -- add
@@ -377,11 +472,32 @@ end
 
 function Popup:open_popup(place) return self.popups:open(self, place) end
 
+-- Puts a part of the window where its place is in the room of the screen, with its place's size. Returns whether the window has to commit for it.
+function Popup:settle()
+	local all, surface, place = self.popups, self.surface, self.place
+	local room, scale = all.around, all.surface.scale
+	local w, h = logical(place.w, scale), logical(place.h, scale)
+	local x, y = unhindered(place, w, h, scale)
+	if room then x, y = fitted(place, w, h, scale, room) else x, y = floor(x + 0.5), floor(y + 0.5) end
+	self.x, self.y = x, y
+	surface:resize(w, h)
+	if x == self.at_x and y == self.at_y then return false end
+	self.at_x, self.at_y = x, y
+	all.shared.conn:send(self.id, 1, u32(x) .. u32(y)) -- set_position
+	return true
+end
+--: is_function(Popup.settle, { Popup }, { Boolean })
+
 function Popup:move(place)
 	--: is(place, Place)
 	local popups, parent = self.popups, self.parent
 	self.place = place
-	if self.closed or popups.wm.version < 3 then return false end
+	if self.closed then return false end
+	if self.is_attached then
+		if self:settle() then popups.surface:commit() end
+		return true
+	end
+	if popups.wm.version < 3 then return false end
 	-- xdg_popup.reposition requires a mapped popup.
 	if not self.surface.shown_w then
 		self.later = place
@@ -416,7 +532,8 @@ function Popup:finish(told)
 	local blurred = self.blurred
 	if blurred then blurred:leave() end
 	conn:destroy(self.id, 0)
-	conn:destroy(self.xdg_surface, 0)
+	local xdg_surface = self.xdg_surface
+	if xdg_surface then conn:destroy(xdg_surface, 0) end
 	self.surface:close()
 	if told then popups.tell("popup_done", self) end
 end
@@ -434,7 +551,7 @@ return function(shared, wm, surface, xdg_surface, tell)
 	--: is(list, List(Popup))
 	-- again_at: when to place them again; is_asked: soon, which run() makes a time of; left: how many answers have to be the same yet.
 	local self = setmetatable({ shared = shared, wm = wm, surface = surface, xdg_surface = xdg_surface, tell = tell, list = list, layer = nil,
-		seat = nil, serial = nil, blurred = nil, left = 0, again_at = nil, is_asked = false, is_carried = false }, Popups)
-	--: is(self.is_carried, Boolean); is(self.again_at, Optional(Number))
+		seat = nil, serial = nil, blurred = nil, left = 0, again_at = nil, is_asked = false, is_carried = false, around = nil, subcompositor = nil, look = nil }, Popups)
+	--: is(self.is_carried, Boolean); is(self.again_at, Optional(Number)); is(self.around, Optional(popups.Rect)); is(self.subcompositor, Optional(Number)); is(self.look, Optional(Function({}, {})))
 	return self
 end
