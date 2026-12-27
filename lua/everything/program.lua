@@ -187,7 +187,6 @@ local M = {}
 --:   reach = reaching.Reach,
 --:   types = described.Types,
 --:   ways = List(way.Way),
---:   formats_of = Optional(Function({ Thing, Function({}, {}) }, { Optional(Set(String)) })),
 --:   smalls = smalls.Smalls,
 --:   shipped = Shipped,
 --:   look = looks.Looks,
@@ -1823,7 +1822,7 @@ function M.new(o)
 		end, clock = o.clock, written = o.written, share = share and function(path, own)
 			local why = share(path, bound)
 			if why then own.say(why) end
-		end or nil, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, formats_of = o.formats_of, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { signs = o.shipped.signs, most = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_licenses = o.licenses and function(own)
+		end or nil, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { signs = o.shipped.signs, most = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_licenses = o.licenses and function(own)
 			local path = o.licenses or ""
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
 		end or nil, open_look = function(own)

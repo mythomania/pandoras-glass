@@ -217,18 +217,18 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **Processes and services in the page shared with other devices.** Taken: not handed to them.
 
 ## Character cards
-- **"Show as card" opens a window of its own** beside the picture, as "Show metadata" does, since a window can't change what shows its file. Taken: that. Open: whether a window should be able to switch between the picture and the card.
-- **`default_view.character_card = "card"`** opens a file with a card as the card. Taken: from that window the picture's own window can't be reached; the setting has to be changed back for that.
-- **"Show as card" is offered for every PNG and JSON file,** as the card in a PNG is after the pixels and isn't seen without reading the file. Taken: a file without a card says so.
+- **"Show as card" and "Show as chat" are views in the file's own window,** as "Show as text" is, on Ctrl+T with the other views. Taken: that (it was a second window before).
+- **`default_view.character_card = "card"`** opens a file with a card as the card; "Show as image" goes back, and a window that went back stays so after a restart. Taken: that.
+- **"Show as card" is offered only for a file with a card:** JSON that begins as one, and a PNG whose chunks hold one, for which the bytes that the image's view has read are walked once. Taken: that.
 - **What the card shows:** name, creator, character version, tags, the long texts, alternate and group-only greetings, example messages. Taken: no picture, lorebook or extensions, which the info panel has.
 - **`{{user}}` is shown as "You",** `{{char}}` as the nickname or name. Taken: other placeholders, such as `{{time}}`, stay as written.
 - **A card field with the escapes `\r\n` as text** (a card that was escaped twice) shows them as text. Taken: left, as that is what the file says.
 - **A long text unfolded in the metadata window** is at most 320 pixels high and scrolls inside its row, as every document that isn't a window's main part. Taken: that. Open: whether it should be as high as its text, so that only the window scrolls.
 - **Which texts fold there:** those of more than 80 bytes or more than one line; shorter ones are shown as before, with `{{char}}` as written. Taken: that.
-- **A version 1 card as JSON whose description is longer than 4 KB** isn't recognized by its beginning, as only `name` and `description` are seen there and many other files have both. Taken: left; "Show as card" by the name still opens it until the windows offer it by content.
+- **A version 1 card as JSON whose description is longer than 4 KB** isn't recognized by its beginning, as only `name` and `description` are seen there and many other files have both. Taken: left; such a file has no "Show as card".
 - **The index reads every file again once,** as the properties reader has a new version (the property `contains`). Taken: that.
 - **A chat opens at its first messages,** as every document does, and "Last" goes to the end once the file was walked. Taken: that. Open: whether it should open at the latest messages, as chat programs do.
-- **A recognized chat still opens as JSON Lines,** and "Show as chat" opens a second window, as "Show as card" does; `default_view.sillytavern_chat = "chat"` opens it as the chat. Taken: that, until a window can switch between the two; then the chat could be what opens.
+- **A recognized chat still opens as JSON Lines,** with "Show as chat" beside the other views; `default_view.sillytavern_chat = "chat"` opens it as the chat. Taken: that. Open: whether the chat should be what opens.
 - **What a message shows:** name, `send_date` as the file has it, the text, other swipes folded. Taken: nothing of `extra` (model, reasoning, token counts), which the tree view has.
 - **Cards in the web page.** Taken: not there. A page can't read the bytes of a PNG, so the computer has to read the card for it.
 

@@ -38,26 +38,7 @@ return function(o)
 	local properties = require("everything.recognized").found_by(require("film.facts").found_by(metadata.properties))
 	-- What the columns of folders say of what is inside files: of folders on the disk, a few files at a time.
 	local read_values = require("files.read_values")
-	local value_store = read_values.new({ reader = properties, at_once = 4, most_kept = 100000 })
-	-- The formats that a file's read properties name (everything.recognized), for Ways that are offered by content. nil: not known yet, or it's no file of the
-	-- disk; then known() is called once they are, if they're read.
-	local function formats_of(one, known)
-		local path = on_disk.path_of(one.at)
-		local folder, name = (path or ""):match("^(.*)/([^/]+)$")
-		local size = one.value.size_bytes
-		if not folder or not name or type(size) ~= "number" then return nil end
-		local id = value_store.id(folder == "" and "/" or folder, name, size .. " " .. tostring(one.value.changed_at_unix_seconds))
-		local found = value_store.known(id)
-		if found then return require("everything.recognized").of_properties(found) end
-		value_store.want(id, function(give)
-			disk.at(folder == "" and "/" or folder).find_one(name, function(got)
-				local entry = got.is == "done" and got.value or nil
-				give(entry and entry.is == "file" and entry.file or nil)
-			end)
-		end, name, known, true)
-		return nil
-	end
-	local values = read_values.named(value_store, function(at, name, give)
+	local values = read_values.named(read_values.new({ reader = properties, at_once = 4, most_kept = 100000 }), function(at, name, give)
 		local path = on_disk.path_of(at)
 		if not path then return give(nil) end
 		disk.at(path).find_one(name, function(found)
@@ -112,12 +93,16 @@ return function(o)
 		end, picture_of = function(bytes, fit, done) sys.read_picture({ bytes = bytes }, { fit = fit }, done) end })
 	local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, view_of, data_schemas, font_families, document_drawing)
 	local text_way = require("everything.ways.text")(coloring, o.text_help, require("everything.text_place"))
+	local document_way = require("everything.ways.document").new({ text = text_way, view_of = view_of, web = loading and loading.way or nil, drawing = document_drawing })
+	-- A character card and a chat are other views of the file that they are in, the image or the data, in the same window.
+	local also = require("everything.ways.also")
+	local card, chat = require("everything.ways.card")({ document = document_way, view_of = view_of }), require("everything.ways.chat")({ document = document_way, view_of = view_of })
 	local ways = {
 		require("everything.ways.folder")({ blank = blank, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
 			local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 			return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 		end }),
-		require("everything.ways.also_text")(require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }), { text = text_way, back = "as_picture" }),
+		also.new(require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }), { others = { also.text(text_way), card }, back = "as_picture" }),
 		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
 		require("everything.ways.font").new(require("everything.opening_fonts")({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), sys.font_folder and require("everything.installing_fonts").new({ files = sys.files, home = home, folder = sys.font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
@@ -125,11 +110,11 @@ return function(o)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),
 		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
-		data_way,
+		also.new(data_way, { others = { card, chat }, back = "as_structure" }),
 		require("everything.ways.metadata")({ reading = metadata, read_font = require("font.metadata").new({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), data = data_way }),
 		o.run_way,
 		require("everything.ways.link")(),
-		require("everything.ways.document").new({ text = text_way, view_of = view_of, web = loading and loading.way or nil, drawing = document_drawing }),
+		document_way,
 		text_way,
 		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "programs", shows = "running.program_rows.Listing", row = "running.program_rows.Row", kind = require("everything.list_kinds").programs }),
 		require("everything.ways.unknown")(),
@@ -148,17 +133,5 @@ return function(o)
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
-	-- Before the Ways for pictures and data, which show the file that a character card or a chat is in.
-	for _, one in ipairs(ways) do
-		if one.id == "document" then
-			local card_ways = require("everything.ways.card")({ document = one, view_of = view_of })
-			table.insert(ways, 2, card_ways.first)
-			table.insert(ways, #ways, card_ways.asked)
-			local chat_ways = require("everything.ways.chat")({ document = one, view_of = view_of })
-			table.insert(ways, 2, chat_ways.first)
-			table.insert(ways, #ways, chat_ways.asked)
-			break
-		end
-	end
-	return { list = ways, formats_of = formats_of, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
+	return { list = ways, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
 end

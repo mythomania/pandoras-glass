@@ -1,9 +1,9 @@
 -- Shows a SillyTavern chat (chat_logs.sillytavern) as a document, a piece at a time: the messages of a piece become Markdown, which the Way for documents displays.
 -- The file is never read whole. It's walked once, PART bytes at a time, only to learn where each piece begins; a piece is then read from there.
 --
---   chat({ document, view_of }) -> { asked, first }: two Ways. document: everything.ways.document's Way. view_of("sillytavern_chat"): "chat" if such files open as one
---     asked: opens when the user asks to see a file as a chat, in a window of its own
---     first: goes before the Way for data, and takes a chat if view_of says so
+--   chat({ document, view_of }) -> an Other of everything.ways.also: the chat as another view of the file, in the same window. document: everything.ways.document's Way.
+--     view_of("sillytavern_chat"): "chat" if such files open as one
+local also = require("everything.ways.also")
 local changes = require("things.changes")
 local chats = require("chat_logs.sillytavern")
 local recognized = require("everything.recognized")
@@ -13,14 +13,12 @@ local things = require("ui.things")
 local way = require("everything.way")
 
 --: Options = { document = way.Way, view_of = Function({ String }, { Optional(String) }) }
---: Ways = { asked = way.Way, first = way.Way }
 
 -- Bytes that are read at once to find the lines; a piece ends with the line that fills it to PIECE_BYTES or PIECE_MESSAGES; a piece of more than MOST_PIECE (one
 -- message, then) isn't read.
 local PART, PIECE_BYTES, PIECE_MESSAGES, MOST_PIECE = 2 ^ 20, 256 * 1024, 100, 16 * 2 ^ 20
 -- Of the first line, which says who talks, so much is kept to be parsed.
 local MOST_HEADER = 4 * 2 ^ 20
-local ENDINGS = { jsonl = true, ndjson = true } --: is(ENDINGS, Set(String))
 
 local function grouped(count)
 	--: is(count, Number)
@@ -35,17 +33,12 @@ end
 
 return function(o)
 	--: is(o, Options)
-	local function open_for(is_asked)
-		--: is(is_asked, Boolean)
+	local function open_for()
 		return function(around, told)
 			--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
-			if not is_asked and o.view_of("sillytavern_chat") ~= "chat" then return told(nil) end
 			around.begins(function(begins)
 				if begins.is ~= "done" then return told(nil) end
-				if not recognized.is(begins.value, "sillytavern_chat") then
-					if is_asked then around.refuse("Can't show “" .. around.thing.name .. "” as a chat: not a SillyTavern chat.") end
-					return told(nil)
-				end
+				if not recognized.is(begins.value, "sillytavern_chat") then return told(nil) end
 				local noted, is_closed = changes.new(), false
 				-- starts[i]: the byte at which piece i begins; before[i]: how many messages are before it. Known up to `scanned`; is_all: that is the end of the file.
 				local starts, before, scanned, is_all = {}, {}, 0, false --: is(starts, List(Number)); is(before, List(Number))
@@ -155,10 +148,7 @@ return function(o)
 					end)
 				end
 				load(1, function(first)
-					if first.is ~= "done" then
-						if is_asked then around.refuse("Can't show “" .. around.thing.name .. "” as a chat: " .. results.why(first) .. ".") end
-						return told(nil)
-					end
+					if first.is ~= "done" then return told(nil) end
 					text = first.value
 					local function part_of(one)
 						--: is(one, thing.Thing)
@@ -235,12 +225,8 @@ return function(o)
 			end)
 		end
 	end
-	--: is_function(open_for, { Boolean }, { Function({ way.Around, Function({ Optional(way.View) }, {}) }, {}) })
-	local asked = { id = "chat", shows = "files.file.File", open = open_for(true), asked = { action = "show_as_chat", control = nil, fits = function(name, _, _, formats)
-		if formats then return formats.sillytavern_chat == true end
-		return ENDINGS[(name:match("%.([^.]+)$") or ""):lower()] == true
-	end, title = function(name) return "Chat in " .. name end } } --: is(asked, way.Way)
-	local first = { id = "chat", shows = "files.file.File", open = open_for(false) } --: is(first, way.Way)
-	local own = { asked = asked, first = first } --: is(own, Ways)
+	--: is_function(open_for, {}, { Function({ way.Around, Function({ Optional(way.View) }, {}) }, {}) })
+	local own = { as = "chat", action = "as_chat", open = open_for(), offers = function(_, begins, hear) hear(recognized.is(begins, "sillytavern_chat")) end, shares = false, blocked = "",
+		cant = "Can't show the file as a chat: it can't be read.", first = function() return o.view_of("sillytavern_chat") == "chat" end } --: is(own, also.Other)
 	return own
 end
