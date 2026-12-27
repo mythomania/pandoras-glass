@@ -343,6 +343,9 @@ The user went through docs/questions.md. Their words, by entry:
 - The disk, December 27: agents' made-up trees of millions of small files filled the btrfs metadata of the user's root file system
   until renames failed. Since then: no trial tree over 100,000 files, run folders deleted when a run ends, no run above 21 GiB of
   metadata used.
+- Same tab is for places, not for every file. I had made a plain open of any file go in the same tab; the user: "when did i say
+  ????", "wtf, it was about opening folders no??? who made it about everything", "its about folders and folder-like things bc what
+  if you wanted to open something 7 levels deep"
 
 ## Status, December 27, 2026
 
