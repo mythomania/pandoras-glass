@@ -2,7 +2,7 @@
 -- what its Way gets of this computer.
 --
 --   sound_connections.places({ sys, open }) -> { begins, tools }, as everything.starting.lists has them. open(at, title): shows what is at an address
---   sound_connections.said(sys) -> the options of the Way: the icons of programs, and the windows of all programs
+--   sound_connections.said(sys) -> the options of the Way: the icons of programs, what their desktop entries call them, and the windows of all programs
 --
 -- The graph is linux.system's sound_graph: the user's PipeWire server, with what its session manager lets this user connect. A system without one has the view too, which
 -- then says that it can't show anything.
@@ -56,7 +56,7 @@ local function said(sys)
 		local path = icons_now().find(names)
 		if not path then return told(nil) end
 		sys.read_picture({ path = path }, { fit = { width = ICON, height = ICON } }, function(image) told(image) end)
-	end, windows = sys.windows or function(told) told(nil) end }
+	end, windows = sys.windows or function(told) told(nil) end, called = function(names) return icons_now().entry_name(names.ids) end }
 end
 
 return { places = places, said = said }
