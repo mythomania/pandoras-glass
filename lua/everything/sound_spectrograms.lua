@@ -2,7 +2,8 @@
 -- docs/media.md, "The spectrogram", has the reasons.
 --
 --   sound_spectrograms.new({ memory, now_ms, wake }) -> Service: for all files of the app; now_ms, wake: linux.system's
---   Service.of(film, track, samples) -> Spectrogram: of the `track`-th sound of a film.film Film that nothing else uses, which it closes. samples: how many the sound has
+--   Service.of(film, track, samples, timers) -> Spectrogram: of the `track`-th sound of a film.film Film that nothing else uses, which it closes. samples: how many the
+--     sound has. timers: those of the UI that shows it (ui.timer), which give it its turns
 --   Spectrogram:
 --     width, height: of its picture as it's seen first: at most WIDEST by ROWS. per: how many samples a column of that has, rate: samples a second
 --     picture(scale, colors) -> a Source: sound.spectrogram's rows and colors. The same one for the same two, so that its tiles are shared. Its finest step has a column
@@ -10,7 +11,8 @@
 --     close()
 --
 -- The film's process only decodes: it runs without LuaJIT's compiler, where a spectrum takes 3 ms against 32 µs here. This side asks for the samples in pieces and
--- measures them for at most SLICE ms at a time, all files together, so the app's loop is never held up for longer.
+-- measures them for at most SLICE ms in a turn of the app's loop, all files and windows together. A turn is one run of the UIs' timers, which all get the same time:
+-- what waits for the system (linux.sockets' wake) can come several times in a turn, whenever something in it waits for the compositor.
 -- A column that covers more than HOP samples is the loudest of at most WINDOWS spectra, evenly spread over it, so a tile costs no more in a long file: where they
 -- lie apart, only their samples are asked for. Clipping is only seen in the samples that were asked for.
 local films = require("film.film")
@@ -18,6 +20,7 @@ local larges = require("picture.large")
 local memories = require("bind.memory")
 local pictures = require("picture.picture")
 local spectrogram = require("sound.spectrogram")
+local timers = require("ui.timer")
 
 local M = {}
 
@@ -33,7 +36,7 @@ local WINDOWS = 4
 local NEAR, SETTLES, MOST_DECODED = 2, 0.5, 1
 -- Samples that are asked for at once: 0.5 MB with two channels.
 local PIECE = 65536
--- For how long this side computes until the app can do something else (ms).
+-- For how long this side computes in a turn of the app's loop (ms).
 local SLICE = 4
 -- The strips that are kept, in bytes: 60 tiles' columns. Those that weren't used for the longest go first.
 local KEPT = 2 ^ 25
@@ -100,7 +103,7 @@ local SIZE, BINS = spectrogram.SIZE, spectrogram.BINS
 --:   close = Function({}, {}),
 --: }
 --: Service = {
---:   of = Function({ films.Film, Number, Number }, { Spectrogram }),
+--:   of = Function({ films.Film, Number, Number, timers.Timers }, { Spectrogram }),
 --: }
 
 local Asked = {}
@@ -120,34 +123,33 @@ Tiled.__index = Tiled
 
 function M.new(o)
 	--: is(o, Options)
-	local steps, is_woken = {}, false --: is(steps, List(Step))
-	local function turn()
-		is_woken = false
-		local until_ = o.now_ms() + SLICE
-		while o.now_ms() < until_ do
-			local step = steps[1]
-			if not step then return end
-			if step(until_) then table.remove(steps, 1) end
+	-- last: the time of the turn that had its slice. asking: each open spectrogram's way to ask its UI for a turn.
+	local steps, last, asking = {}, nil, {} --: is(steps, List(Step)); is(last, Optional(Number)); is(asking, List(Function({}, {})))
+	-- time: the one the UIs' timers run with in this turn -> whether something is left to do.
+	local function turn(time)
+		--: is(time, Number)
+		if time ~= last then
+			last = time
+			local until_ = o.now_ms() + SLICE
+			while o.now_ms() < until_ do
+				local step = steps[1]
+				if not step then break end
+				if step(until_) then table.remove(steps, 1) end
+			end
 		end
-		if steps[1] and not is_woken then
-			is_woken = true
-			o.wake(turn, 0)
-		end
+		return steps[1] ~= nil
 	end
-	-- Never within the turn that asks: that one has done its own work already.
+	--: is_function(turn, { Number }, { Boolean })
 	local function work(step)
 		--: is(step, Step)
 		steps[#steps + 1] = step
-		if not is_woken then
-			is_woken = true
-			o.wake(turn, 0)
-		end
+		for _, ask in ipairs(asking) do ask() end
 	end
 	--: is_function(work, { Step }, {})
 	local reader = spectrogram.reader()
 
-	local function of(film, track, samples)
-		--: is(film, films.Film); is(track, Number); is(samples, Number)
+	local function of(film, track, samples, clock)
+		--: is(film, films.Film); is(track, Number); is(samples, Number); is(clock, timers.Timers)
 		local sound = film.sounds[track]
 		local rate, channels = sound and sound.rate or 44100, sound and sound.channels or 1
 		local columns, deep = max(1, ceil(samples / HOP)), 0
@@ -156,6 +158,18 @@ function M.new(o)
 		local kept, taken, uses = {}, 0, 0 --: is(kept, Map(String, Kept))
 		local making, waiting, is_closed, used_ms = nil, {}, false, 0 --: is(making, Optional(Making)); is(waiting, List(Wanted))
 		local go_on = nil --: is(go_on, Optional(Function({}, {})))
+		local timer = nil --: is(timer, Optional(timers.Timer))
+		local function ask_turn()
+			if timer or is_closed then return end
+			-- With the timers' next run, which is the next turn also when this is one's end.
+			timer = clock:at(0, function()
+				timer = nil
+				if turn(clock.now) then ask_turn() end
+			end)
+		end
+		asking[#asking + 1] = ask_turn
+		-- What a closed one left is done by the others, or by the next.
+		if steps[1] then ask_turn() end
 
 		local function rest()
 			if is_closed or making or o.now_ms() - used_ms < RESTS then return end
@@ -306,6 +320,10 @@ function M.new(o)
 		--: is_function(picture, { String, String }, { larges.Source })
 		local own = { width = width, height = ROWS, per = per_column, rate = rate, picture = picture, close = function()
 			is_closed = true
+			local waiting_turn = timer
+			if waiting_turn then clock:stop(waiting_turn) end
+			timer = nil
+			for i = #asking, 1, -1 do if asking[i] == ask_turn then table.remove(asking, i) end end
 			local job = making
 			if job then settle(job, nil, nil) end
 			waiting, kept, sources = {}, {}, {}
@@ -313,7 +331,7 @@ function M.new(o)
 		end } --: is(own, Spectrogram)
 		return own
 	end
-	--: is_function(of, { films.Film, Number, Number }, { Spectrogram })
+	--: is_function(of, { films.Film, Number, Number, timers.Timers }, { Spectrogram })
 	local service = { of = of } --: is(service, Service)
 	return service
 end

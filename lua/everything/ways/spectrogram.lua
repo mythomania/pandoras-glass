@@ -80,9 +80,10 @@ return function(o)
 				if film then film:close() end
 				return told(nil)
 			end
-			local of = o.tiles.of(film, track, ceil(seconds * sound.rate))
+			local all = around.kept:timers()
+			local of = o.tiles.of(film, track, ceil(seconds * sound.rate), all)
 			local width, height = of.width, of.height
-			local seen, all = changes.new(), around.kept:timers()
+			local seen = changes.new()
 			local placed = nil --: is(placed, Optional(on_plane.OnPlane))
 			local function go_to(p)
 				--: is(p, controls.Press)
