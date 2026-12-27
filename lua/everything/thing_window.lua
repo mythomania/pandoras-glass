@@ -22,7 +22,6 @@ local arounds = require("everything.around")
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local described = require("web.described")
-local disk = require("everything.disk")
 local doing = require("everything.doing")
 local edits = require("text.edit")
 local arranging = require("everything.arranging")
@@ -180,6 +179,7 @@ local M = {}
 --:   find_around = Optional(Function({ String, Optional(String), Own }, {})),
 --:   indexing_of = Function({ String, Function({ String }, {}) }, { Optional(way.Indexing) }),
 --:   files_at = Function({ String, Function({ String }, {}) }, { Optional(way.Files) }),
+--:   change_files = Optional(way.ChangeFiles),
 --:   cut = Cutting,
 --:   stop_copying = Function({ Own }, { Boolean }),
 --:   clock = Function({}, { arranging.Clock }),
@@ -418,29 +418,6 @@ function M.open(program, first, saved, told, as, spot, inside)
 		if why ~= "" then say(why) end
 	end
 	--: is(did, doing.Done)
-
-	local function copy_to(one, folder, told)
-		--: is(one, Thing); is(folder, String); is(told, Function({ Optional(Change), String }, {}))
-		local function done(change, why) told(change, why) end
-		--: is(done, doing.Done)
-		program.doing.copy({ one }, disk.folder_at(reach, folder), done)
-	end
-	--: is_function(copy_to, { Thing, String, Function({ Optional(Change), String }, {}) }, {})
-	local function remove_at(path, told)
-		--: is(path, String); is(told, Function({ Optional(Change), String }, {}))
-		local function done(change, why) told(change, why) end
-		--: is(done, doing.Done)
-		local at = disk.at_of(reach, path)
-		reach.find(at, function(found)
-			if found.is ~= "done" then return told(nil, results.why(found)) end
-			local there = thing.read(types, found.value.type, found.value.value)
-			if not there then return told(nil, "This type of item isn't supported.") end
-			there.at, there.seen = thing.place(at), found.value.at
-			program.doing.remove({ there }, done)
-		end)
-	end
-	--: is_function(remove_at, { String, Function({ Optional(Change), String }, {}) }, {})
-	local change_files = { copy = copy_to, remove = remove_at } --: is(change_files, way.ChangeFiles)
 	-- One after the other. One that couldn't be taken back stays the next one, so that nobody takes back something older without knowing.
 	local is_stepping, more = false, {} --: is(more, List(Boolean))
 	local failed = nil --: is(failed, Optional(Change))
@@ -2122,7 +2099,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, look_for_folders = function(what)
 			local step, why = program.look.changes.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
-		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, change_files = change_files, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
+		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, change_files = program.change_files, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, version = function() return exact_at end, knows = function(version) exact_at, reads = version, true end, is_still = function(version, hear)
 				local own_thing = mine
 				find_now(function(at, found, one)
