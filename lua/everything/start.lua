@@ -159,7 +159,7 @@ if not free then
 end
 if sys.answering then
 	assert(sys.files.make_private(state .. "/asked"))
-	answers = require("everything.starting.answers")({ serve = sys.answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log, read_input = require("everything.starting.asking")({ sys = sys, directory = state .. "/asked" }).read_input, who_of = function() return nil end })
+	answers = require("everything.starting.answers")({ serve = sys.answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log, read_input = require("everything.starting.asking")({ sys = sys, directory = state .. "/asked" }).read_input, who_of = require("everything.starting.asking")({ sys = sys, directory = state .. "/asked" }).who_of })
 end
 
 local described = require("web.described")

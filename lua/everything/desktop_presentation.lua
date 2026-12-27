@@ -361,6 +361,19 @@ local function open_window(o, options)
 		return make
 	end
 	--: is_function(buttons_near, { String }, { Function({ String }, { elements.Element }) })
+	-- What another program asks about the thing: who asks, its question, and the buttons that answer, if anybody still waits.
+	local function ask_near()
+		local now, colors = control("ask"), colors_now()
+		if not now then return nothing() end
+		local lines = { { kind = "text", text = now.label, style = person.style(12), color = colors.pale, halo = colors.halo, whole = true } } --: is(lines, List(elements.Element))
+		for _, text in ipairs(now.lines) do lines[#lines + 1] = { kind = "group", arrange = WRAPPED, children = { { kind = "text", text = text, style = person.style(14), color = colors.ink, halo = colors.halo } } } end
+		local all = { { kind = "group", arrange = PADDED, is = { role = "status", name = now.label .. (now.lines[1] and ": " .. now.lines[1] or "") }, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", arrange = arranges.column(2), children = lines } } } } --: is(all, List(elements.Element))
+		local list = now.buttons
+		if list and #list() > 0 then all[2] = buttons_near("ask")("ask") end
+		return { kind = "group", arrange = arranges.row(GAP), children = all }
+	end
+	--: is_function(ask_near, { String }, { elements.Element })
+	STANDS.ask = { raw = false, make = ask_near }
 	local function tip_near()
 		noted:read("tip")
 		local ask, colors = tip_of, colors_now()

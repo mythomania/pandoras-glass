@@ -1007,6 +1007,11 @@ function M.open(program, first, saved, told, as, spot)
 			noted:wrote("done")
 			if own then program.kept_at_once(own) end
 		end)) end
+		local ask, asked_in = is_self and program.asking and program.asking(mine.at) or nil, own
+		if ask and ask.can_answer and asked_in then
+			add("accept_ask", now(function() ask.accept(asked_in) end))
+			add("give_up_ask", now(function() ask.give_up(asked_in) end))
+		end
 		if is_self and view and view.tools then
 			if editing then add("apply", now(function() edit(false, nil) end)) else add("edit", now(function() edit(true, nil) end)) end
 			for _, tool in ipairs(view and view.tools or {}) do if people[tool.id] and tool ~= editing then add(tool.id, now(function() edit(true, tool) end)) end end
@@ -1419,7 +1424,7 @@ function M.open(program, first, saved, told, as, spot)
 	--: is_function(add_buttons, { List(presentations.Control) }, {})
 
 	local function controls()
-		for _, what in ipairs({ "name", "said", "typed", "copied", "dropping" }) do noted:read(what) end
+		for _, what in ipairs({ "name", "said", "typed", "copied", "dropping", "ask" }) do noted:read(what) end
 		local out, says_place, now = {}, program.says_of(mine.at), typed --: is(out, List(presentations.Control))
 		local placing, folder = program.places and program.places.now, thing.part(types, mine, KIND)
 		local into = folder and folder.seen
@@ -1467,6 +1472,16 @@ function M.open(program, first, saved, told, as, spot)
 			out[#out + 1] = { id = "name", label = title_of(mine.name), lines = lines, more = path and end_of(path), about = about_now(), is_kept = is_kept }
 		end
 		local named, path = out[#out], program.path_of(mine.at)
+		-- What another program asks about it stays in sight for as long as it's open, and says so when nobody waits any more.
+		local ask = not as and program.asking and program.asking(mine.at) or nil
+		if ask then
+			local question = ask.question
+			out[#out + 1] = { id = "ask", label = ask.says, lines = question and { question } or {}, is_kept = true, buttons = function()
+				local all = {} --: is(all, List(rows.Button))
+				if ask.can_answer then all[1], all[2] = { id = "accept_ask", label = label_of("accept_ask"), hint = key_of("accept_ask") }, { id = "give_up_ask", label = label_of("give_up_ask"), hint = key_of("give_up_ask") } end
+				return all
+			end, run = function(id) run(id, { mine }, { via = "control", at = nil }, nil) end }
+		end
 		if path then
 			local copies = people.copy_path and people.copy_path.label or ""
 			out[#out + 1] = { id = "copy_path", label = is_copied and "Copied" or copies, lines = {}, is_done = is_copied, is_kept = is_copied or named ~= nil and named.id == "name" and named.is_kept }
@@ -1488,7 +1503,7 @@ function M.open(program, first, saved, told, as, spot)
 		out[#out + 1] = { id = "handle", label = mine.name, lines = {}, is_kept = false }
 		add_buttons(out)
 		local hides, left = seen_now().hides, {} --: is(left, List(presentations.Control))
-		for _, one in ipairs(out) do if not hides(one.id) or one.id == "said" or one.id == "typed" or one.id == "more" and program.buttons.keeps_more then left[#left + 1] = one end end
+		for _, one in ipairs(out) do if not hides(one.id) or one.id == "said" or one.id == "typed" or one.id == "ask" or one.id == "more" and program.buttons.keeps_more then left[#left + 1] = one end end
 		return left
 	end
 	--: is_function(controls, {}, { List(presentations.Control) })

@@ -260,6 +260,7 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
   Some functions are restricted because of bugs in the library: `SetAwake` can only wake a body, pre-solve events are unavailable and meshes are static. `tests/bind/box_mistakes.c` reproduces them; they haven't been reported.
 - **`qsort`** isn't available: an inconsistent comparison corrupts memory in some C libraries, and `table.sort` is faster.
 - **`setsockopt`** only allows `SO_REUSEADDR` and `TCP_NODELAY`. Each further option must be examined, since some take addresses.
+- **`getsockopt`** only allows `SO_PEERCRED`, for the same reason. That the kernel keeps neither the buffer nor its length is claimed from the manual, not from the kernel's code.
 
 ## Not built
 

@@ -1,16 +1,43 @@
 -- What asking through the program (docs/asking.md) uses of the computer.
 --
---   asking({ sys, directory }) -> { blank_picture, read_input }. directory: where starts hand over what they ask for (everything.asked)
+--   asking({ sys, directory }) -> { blank_picture, read_input, who_of }. directory: where starts hand over what they ask for (everything.asked)
+--     who_of(process): which program asks, if that process is the start that waits (everything.starting.answers' Who): the name of what started it, and where that start works
 --     blank_picture(): the content of a PNG file with a white picture to draw on
 --     read_input(ticket): what the start with this ticket had on its standard input, or nil; it's taken from where it was handed over
 local asked = require("everything.asked")
 
 -- The pixels of a new picture.
 local WIDE, HIGH = 1280, 720
+-- A shell that runs a command line, as `git` starts an editor and an agent starts anything, isn't who asks: what started it is. So many are passed over at most.
+local SHELLS, MOST_SHELLS = { sh = true, bash = true, dash = true, zsh = true, fish = true, ksh = true }, 8
 
 return function(o)
 	local sys = o.sys
-	return { blank_picture = function()
+	-- The name of a process and the number of the one that started it, as Linux says them (proc_pid_stat(5), proc_pid_comm(5)); nil if it's gone.
+	local function process_at(number)
+		local stat, name = sys.files.read_file("/proc/" .. number .. "/stat"), sys.files.read_file("/proc/" .. number .. "/comm")
+		-- The name stands in brackets and can contain any of them, so what comes after the last one counts.
+		local parent = stat and tonumber(stat:match("^.*%) %S (%d+)"))
+		if not parent or not name then return nil end
+		return (name:gsub("\n$", "")), parent
+	end
+	local function runs_a_line(number)
+		local line = sys.files.read_file("/proc/" .. number .. "/cmdline") or ""
+		for word in line:gmatch("%Z+") do if word:find("^%-%a*c%a*$") then return true end end
+		return false
+	end
+	return { who_of = function(process)
+		local directory = sys.files.read_link("/proc/" .. process .. "/cwd")
+		local _, above = process_at(process)
+		local name
+		for _ = 1, MOST_SHELLS do
+			if not above or above <= 1 then break end
+			local number = above
+			name, above = process_at(number)
+			if not name or not SHELLS[name] or not runs_a_line(number) then break end
+		end
+		return name and { name = name, directory = directory } or nil
+	end, blank_picture = function()
 		local px = sys.memory.UInt32s(WIDE * HIGH)
 		px:fill(0, WIDE * HIGH, 0xffffffff)
 		return require("draw.png_file")(sys.memory)({ px = px, w = WIDE, h = HIGH })
