@@ -8,6 +8,7 @@ local described = require("web.described")
 local doing = require("everything.doing")
 local documents = require("ui.shown")
 local document_way = require("everything.ways.document")
+local pdf = require("in_page.pdf")
 local drawn = require("drawings.drawn")
 local elements = require("ui.elements")
 local fields = require("ui.field")
@@ -63,6 +64,6 @@ local ways = require("everything.way")
 -- side: of page/web/asking.js. FILES: the type of files that come from outside.
 --: Color = Function({ text_colors.What, results.Told(text_colors.Colors) }, { results.Running })
 --: Parts = { person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), letters = drawn.Style, colorer = Function({ Color }, { colorers.Colorer }), FILES = String, picture_of = Function({ String, Number, Number }, { paints.Image }), side = Function({}, { carried.Side }), buffers = Function({}, { Buffers }), bridge = Bridge,
---:   downloading = Function({ DownloadOptions }, { Downloads }), uploading = Function({ UploadOptions }, { Uploads }), dragged = Function({ described.Types, List(Thing) }, { Optional(String) }), opening_pictures = Function({ PictureOptions }, { picture.Opener }), canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.Shown }), picture_at = Function({ String, Number, Number }, { paints.Image }), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), help_with = Function({ fields.Field, Helping }, {}) }
+--:   downloading = Function({ DownloadOptions }, { Downloads }), uploading = Function({ UploadOptions }, { Uploads }), dragged = Function({ described.Types, List(Thing) }, { Optional(String) }), opening_pictures = Function({ PictureOptions }, { picture.Opener }), canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.Shown }), picture_at = Function({ String, Number, Number }, { paints.Image }), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), framed_pdf = Optional(pdf.NewFramed), help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}

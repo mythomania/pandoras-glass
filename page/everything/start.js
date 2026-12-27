@@ -6,6 +6,7 @@ import { FILES, given_files, given_of } from "../window/transfer.js";
 import { buffers, side } from "../web/asking.js";
 import { dragged, downloading } from "./downloading.js";
 import drawing_documents from "./drawing_documents.js";
+import framed_pdf from "./framed_pdf.js";
 import opening_pictures from "./opening_pictures.js";
 import { put as put_backdrop } from "./backdrop.js";
 import { uploading } from "./uploading.js";
@@ -58,5 +59,6 @@ const parts = {
 	canvas_shown: (/** @type {() => unknown} */ is, /** @type {(w: number, h: number) => void} */ wants, /** @type {(node: HTMLCanvasElement) => void} */ put) => ({ is, put, wants }),
 	picture_at: (/** @type {string} */ address, /** @type {number} */ w, /** @type {number} */ h) => ({ address, w, h }),
 	drawing_documents,
+	framed_pdf,
 };
 start(/** @type {any} */ (window), /** @type {Parts} */ (parts));

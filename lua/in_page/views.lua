@@ -7,6 +7,7 @@ local carried = require("web.carried")
 local colorers = require("writing.colorer")
 local described = require("web.described")
 local document_way = require("everything.ways.document")
+local pdf = require("in_page.pdf")
 local drawing_tools = require("drawings.tools")
 local fields = require("ui.field")
 local folder = require("everything.ways.folder")
@@ -159,6 +160,7 @@ function M.new(o, told)
 			local at = not links.is_web(address) and o.linked(from, address) or nil
 			if at then file_at(at, told) else told(nil) end
 		end }) })
+		ways[#ways + 1] = pdf.new(parts.framed_pdf)
 		ways[#ways + 1] = text_way
 		ways[#ways + 1] = unknown()
 		told(ways, "")
