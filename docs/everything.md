@@ -477,6 +477,11 @@ The user went through docs/questions.md. Their words, by entry:
   not *it*". Whether "it" is then the groundwork and everything built on top is contents: "possibly yeah. but there's still a
   criterion (arguably many, but one i'm thinking of) for 'good enough'": "it doesn't look like there's anything missing?"
 
+- Asked what they leave the app for: "im a terrible comparison 💀 i only use claude code, firefox (st, youtube) and discord". On
+  those: "tbf the biggest issue with claude code is that it's proprietary so... i mean anthropic may have changed their stance
+  but like there's inevitably stuff that's proprietary right? it sucks so just like. L". On Discord's terms forbidding the
+  automation of a normal account: "exactly". "like. idk. i don't think it makes sense to puncture the walled gardens"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
