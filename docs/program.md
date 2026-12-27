@@ -40,6 +40,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Edit, Done editing | Ctrl+E | |
 | Save, Save a copy | Ctrl+S, Ctrl+Shift+S | |
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |
+| Show changes since last commit | | the same for the last commit of the Git repository. Lines that differ are also marked beside the text (documents.md) |
 | Show as text, tree, table or graph | Ctrl+T | for structured data and tables; the graph for ComfyUI workflows |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Rename, Move to trash | F2, Delete | |
@@ -96,6 +97,8 @@ If another program has changed the file, it isn't overwritten: the window offers
 **Moving and copying** uses the clipboard or dragging (`everything/handed.lua`). Within the program, things are passed as themselves; to other programs, as files. "Cut" and "Paste" move, "Copy" and "Paste" copy, dragging moves. Content pasted without a target folder is saved in `$XDG_DATA_HOME/everything/things` and opened in a window. Files from other programs are always copied.
 
 - Nothing is overwritten. If a name is taken, a number is added. The system call guarantees this, even if another program creates the file at the same moment.
+- **Moving to another file system** copies everything, checks that nothing was changed meanwhile, and only then removes the originals (`files/disk_work.lua`). If it fails or is stopped before that, the copy is removed. It isn't built for Windows.
+- While a folder keeps changing, it's listed again more seldom the longer that takes (`everything/paced.lua`).
 - Read-only files aren't replaced.
 - Deleted files go to the system's trash (`files/trash.lua`).
 - "Delete permanently" (`deleting.lua`) counts what goes before it can be confirmed, and also removes unsaved changes, undo steps and index entries of it. Links are deleted themselves, except in a window that was opened through one: there the original is deleted, and the question says so. Folders that contain another file system are refused.

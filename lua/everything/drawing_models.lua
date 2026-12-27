@@ -23,7 +23,7 @@ local LARGEST, MOST_PIXELS, MOST_SIDE = 8192, 2 ^ 24, 1024
 
 --: local Running = results.Running
 -- next: what waits for the picture that is being drawn. hears: those who wait for the textures.
---: Kept = { id = String, path = String, opened = model_opening.Opened, shown = Optional(model_drawing.Shown), used_ms = Number, is_drawing = Boolean, next = Optional({ run = Function({}, {}), stop = Function({}, {}) }), hears = List(Function({}, {})) }
+--: Kept = { id = String, path = String, opened = model_opening.Opened, shown = Optional(model_drawing.Shown), used_ms = Number, is_drawing = Boolean, next = Optional({ run = Function({}, {}), stop = Function({}, {}) }), hears = List(results.Told(views.Whole)) }
 --: All = { count = Number, list = List(Kept), is_waiting = Boolean }
 --: Options = { tools = results.Tools, memory = memories.Memory, opening = model_opening.Opening, written = written_of.Written, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All,
 --:     set_of = Function({ String }, { Map(String, Number) }), opens = Function({ Map(String, Number) }, { cameras.How }) }
@@ -53,6 +53,12 @@ local function lacks_of(all)
 	return out
 end
 --: is_function(lacks_of, { List(scenes.Lack) }, { List(views.Lack) })
+local function whole_of(now)
+	--: is(now, model_drawing.Shown)
+	local whole = { lacks = lacks_of(now.lacks) } --: is(whole, views.Whole)
+	return results.done(whole)
+end
+--: is_function(whole_of, { model_drawing.Shown }, { results.Result(views.Whole) })
 
 function M.new(o)
 	--: is(o, Options)
@@ -66,7 +72,7 @@ function M.new(o)
 		one.next, one.hears = nil, {}
 		one.opened.close()
 		if waits then waits.stop() end
-		for _, hear in ipairs(hears) do hear() end
+		for _, hear in ipairs(hears) do hear(GONE) end
 	end
 	--: is_function(let_go, { Kept }, {})
 	local function watch()
@@ -130,7 +136,7 @@ function M.new(o)
 				if not now.is_whole() then return end
 				local hears = one.hears
 				one.hears = {}
-				for _, hear in ipairs(hears) do hear() end
+				for _, hear in ipairs(hears) do hear(whole_of(now)) end
 			end)
 			local shown = { least = now.least, most = now.most, lacks = lacks_of(now.lacks) } --: is(shown, views.Shown)
 			told(results.done(shown))
@@ -140,8 +146,8 @@ function M.new(o)
 		local one = find(id)
 		local now = one and one.shown
 		if not one or not now then return results.later(tools, told, GONE) end
-		if now.is_whole() then return results.later(tools, told, results.nothing) end
-		one.hears[#one.hears + 1] = function() told(results.nothing) end
+		if now.is_whole() then return results.later(tools, told, whole_of(now)) end
+		one.hears[#one.hears + 1] = told
 		return { stop = function() end }
 	end, draw = function(wanted, told)
 		local one = find(wanted.id)

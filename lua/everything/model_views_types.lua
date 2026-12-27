@@ -35,6 +35,12 @@ local own = {
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
+	["everything.model_views.Whole"] = { is = "record",
+		fields = {
+			{ name = "lacks", kind = { is = "list", of = { is = "type", name = "everything.model_views.Lack" } } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
 	["everything.model_views.ToDraw"] = { is = "record",
 		fields = {
 			{ name = "id", kind = { is = "text", holds = "nothing private" } },
@@ -59,7 +65,7 @@ local own = {
 		functions = {
 			{ name = "open", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "files.file.File" }, gives = { is = "type", name = "everything.model_views.Read" }, is_optional = false },
 			{ name = "show", does = "reads", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "type", name = "everything.model_views.Shown" }, is_optional = false },
-			{ name = "await_textures", does = "reads", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "nothing" }, is_optional = false },
+			{ name = "await_textures", does = "reads", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "type", name = "everything.model_views.Whole" }, is_optional = false },
 			{ name = "draw", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.model_views.ToDraw" }, gives = { is = "text", holds = "content" }, is_optional = false },
 			{ name = "close", does = "reads", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "nothing" }, is_optional = false },
 			{ name = "small", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.model_views.ToPreview" }, gives = { is = "text", holds = "content" }, is_optional = false },

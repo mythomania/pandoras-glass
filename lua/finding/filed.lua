@@ -37,9 +37,11 @@ create table things (n integer primary key, key blob not null unique, stamp blob
 create table names (n integer primary key, name blob not null unique);
 create table unread (name, thing, failed, primary key (name, thing)) without rowid;
 create index left on unread (failed, thing);
+create index of_thing on unread (thing);
 ]]
--- Data that is only needed during a pass is kept in memory.
+-- Data that is only needed during a pass is kept in memory. of_thing: for files made before it was one of TABLES; without it, each put read all of `unread`, so indexing took the square of the things.
 local OPENING = [[
+create index if not exists of_thing on unread (thing);
 pragma synchronous = normal;
 pragma secure_delete = on;
 pragma temp_store = memory;

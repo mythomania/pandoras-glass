@@ -5,7 +5,7 @@
 | Permanent deletion in the store | built, [store.md](store.md) |
 | Copies made in this program: history, rules, expiry, Pause, "Paste as…" | built, in `lua/clipboard` and `lua/everything/copies.lua` |
 | Putting the last copy back after a start, and when the clipboard becomes empty | built; the second only with data control, as Mutter doesn't report an empty clipboard |
-| Copies made in other programs, off until switched on | built with data control (both protocols), and through X11 for GNOME; not for Windows |
+| Copies made in other programs, on from the first start | built with data control (both protocols), and through X11 for GNOME; not for Windows |
 | Windows, the web page, staying in the background, "Don't remember copies from this program" | not built |
 
 What was built differs from the design in a few places, listed under "As built". The user asked for "a proper clipboard manager perhaps. bonus points if it survives app restarts". On whether it should remember everything or only what is
@@ -31,7 +31,11 @@ copied in the app, they said "the question is seldom a or b no?", so that is adj
 - **Not recorded:** what is dragged, and passwords from our own password fields, which can't be copied at all.
 - **Tried in private sessions** on December 27, 2026: Hyprland 0.57.2, Sway 1.12 (both protocols), KWin 6.6.6 and Mutter 51.1.
 - **Which program copied something** is a guess on wlroots compositors, Hyprland and KDE: the one whose window had the focus. It's shown as "probably Firefox". With our own window in front, it isn't guessed, because then the copy comes from the background. "Don't remember copies from Firefox…" is in the list, and in the menu of a copy in the folder. It adds a rule to `clipboard.json`, and is only there if a program is known. On KDE a script in KWin is asked for each copy (`data/kwin/placing.js`), and only while copies from other programs are remembered.
-- **Copies from other programs** are switched on and off at the end of the list, which changes `other_programs` in `clipboard.json`. While it's off, the program knows that something was copied and in which formats, but reads none of it.
+- **On from the start, and one switch for everything.** The user decided that copies from other programs are remembered from the first start, as long as the program is clear that it's also a clipboard manager, behaves as people expect of one, and can be turned off. So:
+  - It says so once, at the first start: in the search window, or next to the first window. That includes how long copies are kept, and how to turn it off. `knows_copies` in the program's saved state remembers that it was said.
+  - "Turn off clipboard history" is in the search window (Ctrl+K) and in the clipboard history, and is `on` in `clipboard.json`. It applies at once, also to our own copies: nothing is read, recorded or put back anymore. Earlier copies stay and expire as usual. The message says so, and names "Clear clipboard history…", which is in the search window as well.
+  - What was copied while it was off isn't recorded when it's turned on again. At a start with the history on, what is already on the clipboard is recorded.
+- **Only copies from other programs** can be switched off as well, at the end of the list. That changes `other_programs` in `clipboard.json`. While it's off, the program knows that something was copied and in which formats, but reads none of it.
 - **Our own copies** get one more type, `application/x-everything-copy-` and a random number for each run. That's how the program recognizes them among what the desktop reports.
 - **After a start** the last copy is put back within a second. Without data control that takes the first key or press in one of our windows, since Wayland only lets a window set the clipboard in answer to one. It has all its formats again.
 - **On GNOME,** Mutter keeps text and images itself when a program ends, but only as plain text or one image format. Everything else, such as copied files, is gone until it's chosen from the history or the program starts again. The program only connects to XWayland while `other_programs` is on.
@@ -107,7 +111,7 @@ What ships is data like everything else in `shipped.lua`:
 | marked as secret | no |
 | copied in this program, from an encrypted or removable disk | until the program ends, as with the index (finding.md) |
 | copied in this program | on disk, 30 days |
-| copied in other programs | no, until it's switched on once; then on disk, 30 days |
+| copied in other programs | on disk, 30 days |
 | largest format | 64 MiB |
 | everything together | 2 GiB, the oldest are removed first |
 | selected text (pasted with a middle click) | no |
@@ -144,7 +148,7 @@ Entries that expire are always deleted permanently.
 | Windows | `CanUploadToCloudClipboard` with 0 | the same. It only forbids sending the content to other devices, so we remember it but don't sync it |
 | macOS | `org.nspasteboard.ConcealedType`, `TransientType`, `AutoGeneratedType` | a convention of clipboard managers (nspasteboard.org) |
 
-The presence of the format is enough; the value isn't read. When our own program copies a password, it sets these marks.
+The presence of the format is enough; the value isn't read. `formats.is_secret` knows the first one, `ExcludeClipboardContentFromMonitorProcessing` and `ConcealedType`; `CanIncludeInClipboardHistory` depends on its value, which the Windows part has to read. When our own program copies a password, it sets these marks.
 
 **GNOME loses the mark.** If a program ends while its password is on the clipboard, Mutter keeps the text but not the mark, so afterwards it looks like ordinary text [T]. So the program keeps a hash of the last secret, in memory only. If the same
 text comes back, it's still a secret. This requires reading the secret once to compute the hash, after which it's discarded. If our program starts after that has happened, it can't know.
@@ -169,6 +173,23 @@ It's in the program's store in `$XDG_STATE_HOME/everything/stores`, with large c
 Encrypting it with a key from the keyring would only help against the last one. Programs of the same user can request the key as well. So the design relies on an encrypted disk, and the settings say if there isn't one (`sys.place_of`).
 
 The program never sends copies anywhere. A phone or another device only sees them if it was given the history, like any other thing. Secrets are never included. The log says that something was copied, but not what.
+
+## What other clipboard managers do
+
+Looked up on December 27, 2026 in their source or documentation.
+
+| | On by default | Copies marked as secret | Images | How many | Largest | How long | Clear | Turned off |
+|---|---|---|---|---|---|---|---|---|
+| Klipper (Plasma 6.6) | yes | left out, if the value is `secret` | off by default | 20 | | until newer ones replace them, also across restarts | asks, and whether starred ones go too | without "keep contents", the saved ones are deleted |
+| CopyQ | yes | left out | yes | 200 | 100 MB | the same | | "Disable clipboard storing"; the rest stays |
+| Clipboard Indicator (GNOME) | yes | **not recognized** | yes | 15 | 5 MB for the cache | the same | asks; pinned ones stay | private mode: nothing is recorded, the rest stays |
+| cliphist | started by the user | left out | yes | 750 | 5 MB | the same | at once | not started |
+| Windows (Win+V) | no, asks at the first use | left out | yes | 25 | 4 MB | until a restart; pinned ones stay | pinned ones stay | Microsoft doesn't say what happens to earlier ones |
+
+Empty: not found out.
+
+What they have in common is what we do: leave out what is marked, keep text and images, limit it, ask before clearing. Two things differ. We limit by time and total size instead of by number, so a few weeks can be searched. And none of them stops
+because another one is running. Neither do we: on Plasma, Klipper always runs, and Wayland doesn't tell who is watching.
 
 ## Watching the system's clipboard
 
@@ -220,7 +241,7 @@ Mutter doesn't support data control, not even in 51.1 [T]. There are three other
 3. **The RemoteDesktop portal.** It only grants access to the clipboard together with a remote control session, which the user has to allow, and which GNOME displays the whole time. Not suitable.
 
 This needs an X11 client without any drawing: connecting with the authorization file, one invisible window, selections, and transfers in pieces (INCR). That's `x11/clipboard.lua`. Connecting starts XWayland if it isn't running, and
-then it stays. In a private Mutter 51.1 without a graphics card, that took about 50 MB: 20 MB for XWayland, and the rest mostly for the program that draws the frames of X11 windows [T]. A complete GNOME session starts a few more helpers with it, which weren't measured. The question before switching it on says so. The connection fails if XWayland isn't installed, and then core Wayland is used.
+then it stays. In a private Mutter 51.1 without a graphics card, that took about 50 MB: 20 MB for XWayland, and the rest mostly for the program that draws the frames of X11 windows [T]. A complete GNOME session starts a few more helpers with it, which weren't measured. The message at the first start says so there, and so does the question before switching it on again. The connection fails if XWayland isn't installed, and then core Wayland is used.
 
 ### Windows
 
@@ -295,9 +316,8 @@ bin/everything doesn't use the store yet, only its own file with what is open. S
 
 **For the user,** with the default that applies until they decide:
 
-1. **Remember what is copied in other programs?** Default: off until it's switched on with one action, which the history offers. Reason: unmarked passwords would end up on the disk. Plasma has it on, Windows has it off.
-2. **For how long?** Default: 30 days and at most 2 GiB. Tagged entries stay.
-3. **Keep running without windows, so that nothing is missed?** Default: no. It's the program's setting "Keep running when all windows are closed".
+1. **For how long?** Default: 30 days and at most 2 GiB. Tagged entries stay.
+2. **Keep running without windows, so that nothing is missed?** Default: no. It's the program's setting "Keep running when all windows are closed".
 
 **To be tried before building:**
 

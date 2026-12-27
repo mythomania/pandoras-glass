@@ -4,6 +4,7 @@
 --   finder.open(options) -> Finder, or nil and why. options:
 --     show: everything.presentation's open_palette. words: the initial text. quit(): ends the program; nil: that can't be done here
 --     list: a Listed: shows this list instead, which does its own searching. nil: files and actions
+--     message: said under the field for as long as this window is open, or nil
 --     wants: "all"; or "folder": only for choosing a folder. sources: what is searched, the first first. chosen: counts what is picked, and orders by it; nil: nothing is counted
 --     complete(path, told): the paths that begin with this one; nil: files have no paths here
 --     open(at, name): for a path that was completed. picked(at): only for "folder"; nil: canceled
@@ -25,7 +26,7 @@ local M = {}
 --: Known = { at = String, name = String, is_folder = Boolean, note = String }
 -- title: of the window. help: what can be typed. nothing(words): said if there is nothing. ask: as of ui.palette
 --: Listed = { title = String, help = String, nothing = Function({ String }, { String }), ask = palettes.Ask }
---: Options = { list = Optional(Listed), wants = String, words = String, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), sources = List(sources.Source), chosen = Optional(sources.Chosen), wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
+--: Options = { message = Optional(String), list = Optional(Listed), wants = String, words = String, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), sources = List(sources.Source), chosen = Optional(sources.Chosen), wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
 --:   seen = Function({}, { seens.Seen }), blank = paints.Image, now_ms = Function({}, { Number }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
 --: Finder = { words = Function({}, { Optional(String) }), close = Function({}, {}), copy = Function({ selections.Offered }, {}) }
 
@@ -66,7 +67,8 @@ function M.open(o)
 		local parts = {} --: is(parts, List(String))
 		if is_slow and #looking > 0 then parts[1] = "Still searching: " .. table.concat(looking, ", ") end
 		for _, one in ipairs(failed) do parts[#parts + 1] = one end
-		return #parts > 0 and table.concat(parts, " · ") or nil
+		local own, message = #parts > 0 and table.concat(parts, " · ") or nil, o.message
+		return own and message and own .. "\n" .. message or own or message
 	end
 	--: is_function(status, {}, { Optional(String) })
 	local function tell_slow()

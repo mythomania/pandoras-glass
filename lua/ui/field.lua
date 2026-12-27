@@ -8,6 +8,8 @@
 --   field:colored() -> a number that changes when only the colors have changed
 --   field:compare(base, how, colored): shows the differences from another Version of the text, also while it's edited. how: text.difference's, exact by default. colored: the colors of the base, from a writing.colorer. nil: ends the comparison
 --     field.comparison: the text.comparison, or nil
+--   field:mark_changes(base, later): marks the lines that differ from this Version, also while it's edited. It's calculated in slices; until then, what was marked stays. later(f): runs f soon. nil: none
+--     field.marks: the text.comparison for that, or nil
 --   field:write_as(code): turns on code editing: Tab indents, new lines keep the indentation, matching brackets are highlighted, and lines can be commented out. nil: turns it off. field.code: the current value
 --     field.folding: which lines are folded (text.folding); nil if it isn't code
 --   field:help_with(help): from ui.field_help, for the same text: problems, suggestions and explanations. The previous one is closed. nil: none. field.help: the current one
@@ -85,6 +87,7 @@ function M.new(o, saved)
 	--: is(code, Optional(Code))
 	local comparison = nil
 	--: is(comparison, Optional(comparisons.Comparison))
+	local marks, stop_marking = nil, nil --: is(marks, Optional(comparisons.Comparison)); is(stop_marking, Optional(Function({}, {})))
 	local folding = nil
 	--: is(folding, Optional(foldings.Folding))
 	local worn, finds, begins = nil, nil, nil --: is(begins, Optional(long.Top)); is(worn, Optional(Worn)); is(finds, Optional(Function({ String }, {})))
@@ -94,7 +97,7 @@ function M.new(o, saved)
 	--: is(help, Optional(field_help.Help))
 	local outline = nil
 	--: is(outline, Optional(Outline))
-	return setmetatable({ on = on, outline = outline, help = help, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
+	return setmetatable({ on = on, outline = outline, help = help, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false, sought = false, worn = worn, finds = finds, begins = begins }, Field)
 end
 
@@ -242,6 +245,32 @@ function Field:compare(base, how, colored)
 		end)
 	end
 	self:touched()
+end
+
+function Field:mark_changes(base, later)
+	--: is(base, Optional(Version)); is(later, Function({ Function({}, {}) }, {}))
+	local before, stop = self.marks, self.stop_marking
+	if stop then stop() end
+	self.stop_marking = nil
+	if base then
+		self.stop_marking = comparisons.slowly(self.on, base, EXACT, function() end, later, function(own)
+			local old = self.marks
+			if old then old:close() end
+			self.marks, self.stop_marking = own, nil
+			self:recolored()
+			-- Edited in a large changed part, such as of a file that was written anew.
+			local function look()
+				if self.marks == own and own.is_rough and not self.stop_marking then self:mark_changes(base, later) end
+			end
+			local unfollow = self.on:follow(function() if own.is_rough and not self.stop_marking then later(look) end end)
+			own.closed = unfollow
+			if own.is_rough then later(look) end
+		end)
+	elseif before then
+		before:close()
+		self.marks = nil
+		self:recolored()
+	end
 end
 
 function M.version(text)

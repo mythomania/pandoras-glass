@@ -1,6 +1,6 @@
 -- Changes single settings in the text of clipboard.json, so that everything else stays as the user wrote it, including its formatting.
 --
---   settings_text.with_others(text, is_on) -> the text with this value of other_programs
+--   settings_text.with(text, name, is_so) -> the text with this value of a setting that is true or false
 --   settings_text.excluding(text, program, shipped) -> the text with a first rule by which nothing from this program is remembered. shipped: the text of the default settings, whose rules apply as long as the file has none
 --   settings_text.including(text, program) -> the text without that rule, or nil: it isn't there in this form
 --   All expect valid JSON with an object. What they return has to be read again before it's saved.
@@ -17,12 +17,12 @@ local function with_member(text, member)
 end
 --: is_function(with_member, { String, String }, { String })
 
-function M.with_others(text, is_on)
-	--: is(text, String); is(is_on, Boolean)
-	local new, count = text:gsub('("other_programs"%s*:%s*)%l+', "%1" .. tostring(is_on), 1)
-	return count > 0 and new or with_member(text, '"other_programs": ' .. tostring(is_on))
+function M.with(text, name, is_so)
+	--: is(text, String); is(name, String); is(is_so, Boolean)
+	local new, count = text:gsub('("' .. name .. '"%s*:%s*)%l+', "%1" .. tostring(is_so), 1)
+	return count > 0 and new or with_member(text, '"' .. name .. '": ' .. tostring(is_so))
 end
---: is_function(M.with_others, { String, Boolean }, { String })
+--: is_function(M.with, { String, String, Boolean }, { String })
 
 function M.excluding(text, program, shipped)
 	--: is(text, String); is(program, String); is(shipped, String)

@@ -12,6 +12,8 @@ local M = {}
 M.TEXT = "text/plain;charset=utf-8"
 -- What password managers set, with the value "secret".
 M.SECRET = "x-kde-passwordManagerHint"
+-- The same on Windows and macOS (docs/clipboard.md, "Marks"), which programs from there can bring along.
+local SECRETS = { [M.SECRET] = true, ExcludeClipboardContentFromMonitorProcessing = true, ["org.nspasteboard.ConcealedType"] = true } --: is(SECRETS, Set(String))
 
 local ENDINGS = { ["image/png"] = ".png", ["image/jpeg"] = ".jpg", ["image/gif"] = ".gif", ["image/webp"] = ".webp", ["image/avif"] = ".avif", ["image/bmp"] = ".bmp", ["image/svg+xml"] = ".svg", ["image/tiff"] = ".tiff",
 	["text/html"] = ".html", ["text/rtf"] = ".rtf", ["application/rtf"] = ".rtf", ["text/uri-list"] = ".txt", ["audio/flac"] = ".flac", ["audio/ogg"] = ".ogg", ["audio/mpeg"] = ".mp3", ["audio/wav"] = ".wav", ["audio/x-wav"] = ".wav" }
@@ -44,7 +46,7 @@ end
 
 function M.is_secret(types)
 	--: is(types, List(String))
-	for _, one in ipairs(types) do if one == M.SECRET then return true end end
+	for _, one in ipairs(types) do if SECRETS[one] then return true end end
 	return false
 end
 --: is_function(M.is_secret, { List(String) }, { Boolean })

@@ -30,6 +30,7 @@
 --     draw.list's text_line takes, where there is anything. colors: by the names of marks: who has none for "function.call" gets that of "function"
 --   ed.emphasis: which marks of its colors make text "bold", "italic" or "bold italic", by the names of marks as for colors, or nil
 --   ed.found: between(from, to) gives what a search has found there, to be marked (ui.field_search), or nil. ed.wants_sight: the caret is scrolled into view the next time it is drawn, also without the focus
+--   ed.differs: a text.comparison whose differences are only marked beside the lines, or nil. ed:change_marks(first, last) -> for these lines, where they are: kind "added", "changed" or "removed", y, h (0 for "removed")
 --   ed.help: marks(from, to) gives the problems to mark (ui.field_help), or nil. ed:problem_marks(first, last) -> what to mark in these lines: kind, rects. ed:folded_problems(first, last) -> the FoldMarks whose hidden lines have problems, and their kinds
 --   ed:text_input(x, y, scale) -> the state a window's set_text_input takes,
 --     where the layout's origin is at device pixel (x, y).
@@ -266,11 +267,12 @@ function M.new(on, style)
 	--: is(marks_seen, Optional(List(colorers.Mark)))
 	local comparison, removed, compared = nil, {}, -1
 	--: is(comparison, Optional(comparisons.Comparison)); is(removed, Map(String, long.Long))
+	local differs = nil --: is(differs, Optional(comparisons.Comparison))
 	local base_chosen, folding = nil, nil --: is(base_chosen, Optional(BaseChosen)); is(folding, Optional(foldings.Folding))
 	local help = nil --: is(help, Optional(Marking))
 	local unit_of = nil --: is(unit_of, Optional(pieces.Pieces))
 	local found, words_selected = nil, nil --: is(found, Optional(Finding)); is(words_selected, Optional(List(edits.Selection)))
-	local self = setmetatable({ unit = "    ", unit_of = unit_of, help = help, found = found, words_selected = words_selected, wants_sight = false, on = on, folding = folding, comparison = comparison, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
+	local self = setmetatable({ unit = "    ", unit_of = unit_of, help = help, found = found, words_selected = words_selected, wants_sight = false, on = on, folding = folding, comparison = comparison, differs = differs, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
 	on.shown = {
 		before = function() self:drop_preedit() end,
 		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
@@ -779,6 +781,34 @@ function Editor:changes(top, bottom, first, last)
 	return out
 end
 --: is_function(Editor.changes, { Editor, Number, Number, Number, Number }, { Optional(Changes) })
+
+--: ChangeMark = { kind = String, y = Number, h = Number }
+function Editor:change_marks(first, last)
+	--: is(first, Number); is(last, Number)
+	local out, marks, lines = {}, self.differs, self.layout.lines --: is(out, List(ChangeMark))
+	-- A comparison that is shown says more.
+	if not marks or self.comparison or #marks.regions == 0 then return out end
+	local before, before_kind = nil, "" --: is(before, Optional(difference.Region))
+	for i = first, last do
+		local line, below = lines[i], lines[i + 1]
+		local from, to = line and line.start or 0, below and below.start or self.on.content.bytes + 1
+		local index = marks:first(from)
+		local one, kind = marks.regions[index], ""
+		if line and one and one.from_after < to then
+			local next_one = marks.regions[index + 1]
+			if one.to_after == one.from_after then kind = "removed" elseif one.to_before == one.from_before then kind = "added" else kind = "changed" end
+			-- Lines that are folded here have others, or something is missing beside what was added.
+			if next_one and next_one.from_after < to and next_one.to_after > next_one.from_after then kind = "changed" end
+			local above = out[#out]
+			if kind == "removed" then out[#out + 1] = { kind = kind, y = one.from_after > from and line.top + line.height or line.top, h = 0 }
+			elseif above and before == one and before_kind == kind then above.h = line.top + line.height - above.y
+			else out[#out + 1] = { kind = kind, y = line.top, h = line.height } end
+		end
+		before, before_kind = one, kind
+	end
+	return out
+end
+--: is_function(Editor.change_marks, { Editor, Number, Number }, { List(ChangeMark) })
 
 function Editor:height()
 	local parts = self.parts

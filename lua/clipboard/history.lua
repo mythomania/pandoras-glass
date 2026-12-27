@@ -163,6 +163,13 @@ function M.new(o)
 	end
 	--: is_function(tidy, {}, {})
 
+	-- Whether the settings allow copies like this one at all.
+	local function is_wanted(source)
+		--: is(source, Source)
+		local settings = o.settings()
+		return settings.is_on and (settings.other_programs or source.origin ~= rules.ANOTHER)
+	end
+	--: is_function(is_wanted, { Source }, { Boolean })
 	local function heard(source)
 		--: is(source, Source)
 		copied = copied + 1
@@ -170,7 +177,7 @@ function M.new(o)
 		latest = nil
 		lasting.note("last", nil)
 		-- Not even read, to be recognized as a secret or for anything else.
-		if source.origin == rules.ANOTHER and not o.settings().other_programs then return end
+		if not is_wanted(source) then return end
 		if is_secret then
 			-- GNOME forgets the mark when the program that copied it ends, and then it looks like any other text. So the hash is kept, but only here.
 			return source.read(formats.TEXT, function(bytes) secret = bytes and hash.sha256(bytes) or secret end)
@@ -180,6 +187,8 @@ function M.new(o)
 		if not rule or rule.remember == "no" then return end
 		local own_rule = rule
 		read_all(source, formats.chosen(source.keeps or source.types), settings.most_format_bytes, function(all, left_out)
+			-- It may have been turned off meanwhile.
+			if not is_wanted(source) then return end
 			for _, one in ipairs(all) do if one.type == formats.TEXT and secret == hash.sha256(one.bytes) then return end end
 			new_of(source, all, left_out, own_rule, function(new)
 				local shelf = own_rule.remember == "on disk" and disk or memory

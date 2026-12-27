@@ -38,6 +38,7 @@ function M.wear(one, style)
 	if not known then
 		local ed = editor.new(one.on, style)
 		ed:compare(one.comparison)
+		ed.differs = one.marks
 		ed:fold_with(one.folding)
 		ed.help, ed.coloring, ed.emphasis, ed.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil
 		one.worn, ed.wants_sight, one.sought = { style = style, editor = ed }, one.sought, false
@@ -50,6 +51,7 @@ function M.wear(one, style)
 		one:touched()
 	end
 	known.editor:compare(one.comparison)
+	known.editor.differs = one.marks
 	known.editor:fold_with(one.folding)
 	known.editor.help, known.editor.coloring, known.editor.emphasis, known.editor.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil
 	return known.editor
