@@ -210,6 +210,7 @@ The user went through docs/questions.md. Their words, by entry:
 - On "Pictures from the network aren't loaded" in a formatted Markdown file: "huh?" (they load; the rule had been the assistant's). On the app replacing qti's screenshot editor, which would mean taking the screenshot itself: "on every os !! umm also ctrl+c and ctrl+s which requires save dialogs.", "possibly we wanna provide xdp also", "also also possibly being able to have firefox use our file browser to save although idk if viable". "also what about webp, x quality".
 - Then, on pictures from the network in a document: "ah links. probably user can manage a global whitelist + per file, folder etc although folder maybe cant be 100% reliable due to me not liking tree based fs". So nothing is fetched until the person allows it, in general, per file or per group.
 - On what an entry of that allowing is: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0". On a PDF reader: "damn mupdf so good but sadge"; PDFium: "i think acceptable cost for now perhaps".
+- On those conditions: "eventually the same language as everything else i think". So no part of the app gets a condition language of its own.
 
 ## Status, December 27, 2026
 
