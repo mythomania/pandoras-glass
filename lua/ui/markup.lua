@@ -433,6 +433,8 @@ local function thing(on, el)
 	elseif el.kind == "plane" then return { plane_of(on, el, all, from, id) }
 	elseif el.kind == "document" then
 		local documents, is_drawn, is_written = on.options.documents, on.options.is_drawn, on.options.is_written
+		-- One without a label is a picture of what is named beside it.
+		if is_written and is_written(el.document) and el.label == "" then return { element("div", all:add("role", "document"):add("aria-hidden", "true").list, {}, from) } end
 		if is_written and is_written(el.document) then return { element("div", all:add("role", "document"):add("aria-label", el.label):add("tabindex", "0").list, {}, from) } end
 		if is_drawn and is_drawn(el.document) then return { element("canvas", all:add("role", "img"):add("aria-label", el.label):add("tabindex", "0").list, {}, from) } end
 		if not documents then error("nobody has said where the document " .. el.document .. " is", 0) end

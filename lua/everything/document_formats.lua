@@ -2,6 +2,7 @@
 --
 --   formats.readers(tools) -> their Readers, by id. tools: those of files.formats.zip
 --   formats.pictures(document) -> the pictures in it
+--   formats.beginning(document) -> a document of its first formats.MOST_BLOCKS blocks, for previews. Nothing of the rest is kept
 local documents = require("documents.document")
 local docx = require("documents.docx")
 local epub = require("documents.epub")
@@ -12,6 +13,8 @@ local org = require("documents.org")
 local zips = require("files.formats.zip")
 
 local M = {}
+
+M.MOST_BLOCKS = 12
 
 --: Reading = { reader = documents.Reader, format = documents.Format }
 
@@ -33,5 +36,14 @@ function M.pictures(document)
 	return out
 end
 --: is_function(M.pictures, { documents.Document }, { Map(String, documents.Picture) })
+
+function M.beginning(document)
+	--: is(document, documents.Document)
+	local blocks = {} --: is(blocks, List(documents.Block))
+	for i = 1, math.min(M.MOST_BLOCKS, #document.blocks) do blocks[i] = document.blocks[i] end
+	local own = { format = document.format, content = "", title = document.title, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, leads_to = nil } --: is(own, documents.Document)
+	return own
+end
+--: is_function(M.beginning, { documents.Document }, { documents.Document })
 
 return M

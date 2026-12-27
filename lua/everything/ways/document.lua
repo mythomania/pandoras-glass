@@ -6,7 +6,7 @@
 --     file is stored with its window
 --     draw(around, offer) -> a Drawn: everything.drawn_document in windows, page/everything/drawing_documents.js in a page. offer(address): somebody pressed what stands instead of a picture on the web
 --     reads: it reads files that aren't text itself, and gets "" as their content
---     glance(content, format, told): told(a preview of a document of which this is the beginning, or all for those that aren't text), or told(nil) if there's nothing to see; nil: previews show the text
+--     glance(content, format, told, of): of: whose content it is. told(a preview of a document of which this is the beginning, or all for those that aren't text), or told(nil) if there's nothing to see; nil: previews show the text
 --   Drawn:
 --     shown: the content of the `document` element. show(content, format, ready): this is the document now, in the format with this id. What is read and what is selected stay where they are. ready(nil) runs later, once it can be seen, or ready(why) if it can't be read, unless another one is shown first
 --     wear(document, scale): how it looks (everything.seen). ask(): it wants the keyboard
@@ -41,7 +41,7 @@ local M = {}
 --: Web = { has_file = Function({ String }, { Boolean }), is_general = Boolean, allow = Function({ String, scopes.Scope, String, scopes.Done }, {}), has_own = Function({ String }, { Boolean }), forget = Function({ String, scopes.Done }, {}) }
 -- version(): another number once another content was read.
 --: Packed = { view = way.View, content = Function({}, { String }), version = Function({}, { Number }) }
---: Glance = Function({ String, String, Function({ Optional(way.Small) }, {}) }, {})
+--: Glance = Function({ String, String, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})
 --: Drawing = { draw = Function({ way.Around, Function({ String }, {}) }, { Drawn }), glance = Optional(Glance), reads = Optional(Boolean) }
 --: Options = { text = way.Way, drawing = Drawing, view_of = Function({ String }, { Optional(String) }), web = Optional(Web) }
 
@@ -319,7 +319,7 @@ function M.new(o)
 		local function look(content, otherwise)
 			--: is(content, String); is(otherwise, Function({}, {}))
 			if not glance then return otherwise() end
-			glance(content, format, function(found) if found then told(found) else otherwise() end end)
+			glance(content, format, function(found) if found then told(found) else otherwise() end end, of)
 		end
 		--: is_function(look, { String, Function({}, {}) }, {})
 		local function look_at_all(otherwise)
@@ -327,12 +327,15 @@ function M.new(o)
 			read(function(content) if content.is == "done" then look(content.value, otherwise) else otherwise() end end)
 		end
 		--: is_function(look_at_all, { Function({}, {}) }, {})
-		if formatted.PACKED[format] then return look_at_all(function() told(nil) end) end
+		if formatted.PACKED[format] then
+			if o.drawing.reads then return look("", function() told(nil) end) end
+			return look_at_all(function() told(nil) end)
+		end
 		of_text(begins, read, side, function(found)
 			if not found or not found.text or o.view_of(format) == "text" then return told(found) end
 			look(begins, function()
 				-- Such as a page with a long head.
-				if texts.size(begins) < way.BEGINS then return told(found) end
+				if o.drawing.reads or texts.size(begins) < way.BEGINS then return told(found) end
 				look_at_all(function() told(found) end)
 			end)
 		end, of)
