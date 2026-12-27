@@ -110,7 +110,7 @@ return function(c, memory, log)
 			dragged, drag_ended = nil, nothing
 			ended(numbers[1] == 1)
 			local tell = offer and offer.offered.ended
-			if tell then tell(numbers[1] == 1) end
+			if tell then tell(numbers[1] == 1, false) end
 		end
 	end
 	--: is_function(heard, { Event }, {})

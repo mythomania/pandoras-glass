@@ -272,7 +272,7 @@ local function set_ours(self, offered)
 	--: is(self, Client); is(offered, Optional(selections.Offered))
 	local tell = self.ours and self.ours.ended
 	self.ours = offered
-	if tell then tell(false) end
+	if tell then tell(false, false) end
 end
 
 local function own(self, offered)

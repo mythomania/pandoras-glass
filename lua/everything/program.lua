@@ -407,6 +407,7 @@ function M.new(o)
 	local take_as = function(_) return nil end --: is(take_as, Function({ selections.Given }, { Optional(String) }))
 	local take_tabs = function(_, _) end --: is(take_tabs, Function({ selections.Given, Own }, {}))
 	local end_tabs = function(_) end --: is(end_tabs, Function({ List(Own) }, {}))
+	local put_out = function(_, _, _) end --: is(put_out, Function({ String, Own, Optional(presentations.Spot) }, {}))
 	local function keep(done)
 		--: is(done, Function({}, {}))
 		local open, lines, use, placed_in = {}, {}, {}, {}
@@ -918,7 +919,7 @@ function M.new(o)
 			for _, one in ipairs(all) do if one.id == id then return one end end
 			return nil
 		end, takes = function(given) return take_as(given) end, take = function(given, onto) take_tabs(given, onto) end,
-		quietly = function(own) is_passing[own.id] = true end, changed = save, now_ms = o.now_ms, opens_in = function(one, as_place)
+		quietly = function(own) is_passing[own.id] = true end, put_out = function(text, own, spot) put_out(text, own, spot) end, changed = save, now_ms = o.now_ms, opens_in = function(one, as_place)
 			local now = o.settings.now().tabs
 			return (as_place or thing.part(o.types, one, KIND)) and now.open_folder_in.value or now.open_file_in.value
 		end })
@@ -1160,6 +1161,7 @@ function M.new(o)
 	end
 	--: is_function(take, { selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})), Optional(presentations.Spot), Optional(Own) }, {})
 	take_tabs = function(given, onto) take(given, nil, onto, nil, nil, onto) end
+	put_out = function(text, own, spot) pasted.put(text, nil, own, spot, nil) end
 
 	local function takes(given)
 		--: is(given, selections.Given)

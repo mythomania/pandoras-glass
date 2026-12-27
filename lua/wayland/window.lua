@@ -274,6 +274,15 @@ local function setup(conn, system, opts, where)
 			local shift, ctrl, alt = self:modifiers()
 			return { ctrl = ctrl, shift = shift, alt = alt }
 		end)
+		-- Hyprland 0.57.2 tells no "leave" when what is dragged goes where no surface is, and a drop there comes to the surface that it left last.
+		if system.hyprland then present.selections:check_drops(function(on, told)
+			local under, popup = self:find(on)
+			local own = self.own
+			if not under or not own then return told(true) end
+			local left, top = 0, 0
+			if popup then left, top = popup:offset() end
+			own.find_pointer(function(x, y) told(not x or x >= left and y >= top and x < left + under.logical_w and y < top + under.logical_h) end)
+		end) end
 		conn:adopt(present.id, function(opcode, m)
 			if opcode == 0 then self:seat_capabilities(present, read_u32(m, 0)) end
 		end)
