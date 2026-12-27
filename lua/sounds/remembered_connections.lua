@@ -4,12 +4,16 @@
 --   identity_of(thing, graph) -> what is remembered of a thing. fits(identity, thing) -> whether a thing is one that was meant
 --   keeper(opts) -> Keeper. opts: graph: a sounds.sound_graph.SoundGraph. tools: results.Tools. read() -> what was kept. write(all): keeps it for the next start
 --     remember(from, to, graph): two things of a graph that was looked at. Nothing happens if it is remembered already
+--     add(remembered): remembers what a list() had, such as one that was forgotten. Nothing happens if it is remembered already. Connections aren't made between
+--       things that were both there when it was last looked at: those are as a person left them
 --     forget(remembered): by what it says, not by which table it is. Connections that exist stay
 --     list() -> all that is remembered, not to be changed
 --     close(): it follows nothing from then on
 --   Identity: gives, kind: as the thing's. application: of a program its application id, else its name, else the file it was started from; of a device its name.
 --     about: what the thing said that it plays or records, kept only when the program had several things of that direction at that time ("Voice" and "Stream" of one
 --       program); nil: any thing of the program
+--     program_file, icon_name, said: the thing's program_file, icon_name and about, for showing it while it isn't there. Not compared: two that differ only in these
+--       are the same
 --
 -- It follows the graph only while something is remembered. Every giver that fits is connected, so with two instances of a program both are. Of the takers that
 -- fit, one for each process gets it: a program can have several streams for the same recording (Discord has one "game capture" for each thing it shares), which it
@@ -24,6 +28,9 @@ local sound_graph = require("sounds.sound_graph")
 --:   kind = String,
 --:   application = String,
 --:   about = Optional(String),
+--:   program_file = Optional(String),
+--:   icon_name = Optional(String),
+--:   said = Optional(String),
 --: }
 --: Remembered = {
 --:   from = Identity,
@@ -37,6 +44,7 @@ local sound_graph = require("sounds.sound_graph")
 --: }
 --: Keeper = {
 --:   remember = Function({ Thing, Thing, sound_graph.Graph }, {}),
+--:   add = Function({ Remembered }, {}),
 --:   forget = Function({ Remembered }, {}),
 --:   list = Function({}, { List(Remembered) }),
 --:   close = Function({}, {}),
@@ -56,7 +64,7 @@ function M.identity_of(thing, graph)
 	for _, other in ipairs(graph.things) do
 		if other.key ~= thing.key and other.gives == thing.gives and other.kind == thing.kind and application_of(other) == application then has_others = true end
 	end
-	local identity = { gives = thing.gives, kind = thing.kind, application = application, about = has_others and thing.about or nil } --: is(identity, Identity)
+	local identity = { gives = thing.gives, kind = thing.kind, application = application, about = has_others and thing.about or nil, program_file = thing.program_file, icon_name = thing.icon_name, said = thing.about } --: is(identity, Identity)
 	return identity
 end
 --: is_function(M.identity_of, { Thing, sound_graph.Graph }, { Identity })
@@ -131,6 +139,13 @@ function M.keeper(opts)
 		all[#all + 1] = new
 		-- These two are as the person just left them.
 		handled[from.key .. ">" .. to.key] = true
+		opts.write(all)
+		follow()
+		look()
+	end, add = function(remembered)
+		--: is(remembered, Remembered)
+		for _, one in ipairs(all) do if is_same(one.from, remembered.from) and is_same(one.to, remembered.to) then return end end
+		all[#all + 1] = remembered
 		opts.write(all)
 		follow()
 		look()

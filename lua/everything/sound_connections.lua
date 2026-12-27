@@ -1,11 +1,14 @@
 -- What the view "Sound connections" shows of what gives and takes sound (everything.sound_views), and where: columns that nobody arranges, what gives on the left, what takes on
 -- the right, what does both in the middle, and one line per connection. It draws nothing (everything.ways.sound_connections does).
 --
+--   sound_connections.with_absent(graph) -> the graph with a thing for each end of a remembered connection that isn't there (is_absent(its key)), called by what
+--     was remembered of it; of a program that has other things there, with their process, so that it's shown as one of its places
 --   sound_connections.shown(graph, shows_everything, keeps) -> the things and lines that are shown: the one place that decides it
 --     Without shows_everything: a program or device through which sound goes now (is_busy, or a busy line at it), everything at a line that a person made, what is at
 --     the other end of such a thing's busy lines, so that a path is never shown half, and the things with the keys in `keeps`: what a person just disconnected here,
 --     which may get no sound any more. Never what an app put there for its own use ("made here"), such as its level meters, nor a line to it.
---     A line is shown if both its ends are
+--     A line is shown if both its ends are. Both ends of a remembered connection are shown, connected or not (Shown.kept): between the takers of one process only
+--     where it's connected, or else at the first, as sounds.remembered_connections connects one of them
 --   sound_connections.words(thing, windows) -> what a tile says first, and what it says small after that or nil. First the title of the program's window, if `windows`
 --     (wayland.other_windows') has one of its process, or exactly one of its application id; else what it says that it plays or records; else its name. Small: its
 --     name, if that isn't first. Never a path first: of a path, the file's name is said small. A monitor is called as its device, and "Monitor".
@@ -17,11 +20,11 @@
 --         below the rows of the outer columns, so that no line between those runs behind it.
 --       What one program plays or records in several places is a tile for each place, under the program as a Group: the places are told apart by what they say
 --         of themselves; one that says nothing is "Microphone" if a device gives to it, else "Recording", and "Playback" on the giving side. Things of one program
---         and side that say the same are one tile. One program is what has one process; where no process is known, one application id, else one program file, else one name. It's called by the title of its
+--         and side that say the same are one tile, but never one that is there with one that isn't. One program is what has one process; where no process is known, one application id, else one program file, else one name. It's called by the title of its
 --         window, else by its name if all its places have the same, else by its program file.
---     A line is between two tiles and stands for every connection between their things (pairs)
+--     A line is between two tiles and stands for every connection between their things (pairs); without pairs it's remembered and not connected now
 --   sound_connections.on_path(laid, chosen) -> the keys of the tiles and lines that are on the path of what is chosen; nil if nothing of it is shown
---   sound_connections.can_connect(from, to) -> whether sound can go from one tile to the other: the first gives, the second takes, and it's further right
+--   sound_connections.can_connect(from, to) -> whether sound can go from one tile to the other: the first gives, the second takes, it's further right, and both are there
 --   sound_connections.others(laid, line) -> what else its giver is heard through and what else its taker hears, for a line that plugs a program into another
 --   sound_connections.curve(from_x, from_y, to_x, to_y, count) -> the points of the line between two tiles, x and y in turn, and how long it is
 --   sound_connections.near(points, x, y) -> how far a place is from that line, and how far along it the nearest point is, from 0 to 1
@@ -33,9 +36,16 @@ local M = {}
 local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 
 --: local Thing = sound_views.Thing
+-- from, to: keys of things that a remembered connection is between.
+--: KeptLine = {
+--:   from = String,
+--:   to = String,
+--:   remembered = sound_views.Kept,
+--: }
 --: Shown = {
 --:   things = List(Thing),
 --:   lines = List(sound_views.Line),
+--:   kept = List(KeptLine),
 --: }
 -- key: of its first thing. thing: that one. members: the keys of all its things. gives_key, takes_key: the thing that a new line from it or to it is connected at.
 -- column: 1 gives, 2 both, 3 takes. group: the key of the Group that it's a place of.
@@ -58,7 +68,8 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --:   from = String,
 --:   to = String,
 --: }
--- from, to: keys of tiles. is_busy: sound goes through one of its connections. made_by: "person" if somebody made one of them.
+-- from, to: keys of tiles. is_busy: sound goes through one of its connections. made_by: "person" if somebody made one of them. remembered: what is remembered
+-- that it stands for.
 --: Line = {
 --:   key = String,
 --:   from = String,
@@ -66,6 +77,7 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --:   is_busy = Boolean,
 --:   made_by = String,
 --:   pairs = List(Pair),
+--:   remembered = List(sound_views.Kept),
 --: }
 -- A program with several places: its name above them, and the box around all of it.
 --: Group = {
@@ -153,10 +165,79 @@ function M.words(thing, windows)
 end
 --: is_function(M.words, { Thing, List(other_windows.Window) }, { String, Optional(String) })
 
+local ABSENT = "absent\n"
+
+function M.is_absent(key)
+	--: is(key, String)
+	return key:sub(1, #ABSENT) == ABSENT
+end
+--: is_function(M.is_absent, { String }, { Boolean })
+
+function M.with_absent(graph)
+	--: is(graph, sound_views.Graph)
+	local out = { things = {}, lines = graph.lines, remembered = {} } --: is(out, sound_views.Graph)
+	for i, one in ipairs(graph.things) do out.things[i] = one end
+	local made = {} --: is(made, Set(String))
+	local function stand_in(identity)
+		--: is(identity, sound_views.Identity)
+		local key = ABSENT .. (identity.gives and "gives" or "takes") .. "\n" .. identity.kind .. "\n" .. identity.application .. "\n" .. (identity.about or "")
+		if made[key] then return key end
+		made[key] = true
+		local is_program = identity.kind == "program"
+		-- The process of the program's things that are there on this side, if it's one.
+		local process, is_one = nil, true --: is(process, Optional(Number))
+		for _, other in ipairs(graph.things) do
+			local theirs = other.process_number
+			if is_program and theirs and other.gives == identity.gives and other.kind == "program" and (other.application_id == identity.application or identity.program_file ~= nil and other.program_file == identity.program_file) then
+				if process and process ~= theirs then is_one = false end
+				process = theirs
+			end
+		end
+		out.things[#out.things + 1] = { key = key, gives = identity.gives, kind = identity.kind, name = identity.application, about = identity.about or identity.said, icon_name = identity.icon_name, process_number = is_one and process or nil, application_id = is_program and identity.application or nil, program_file = identity.program_file, other_side = nil, is_busy = false }
+		return key
+	end
+	--: is_function(stand_in, { sound_views.Identity }, { String })
+	for i, one in ipairs(graph.remembered) do
+		out.remembered[i] = { from = one.from, to = one.to, from_keys = #one.from_keys > 0 and one.from_keys or { stand_in(one.from) }, to_keys = #one.to_keys > 0 and one.to_keys or { stand_in(one.to) } }
+	end
+	return out
+end
+--: is_function(M.with_absent, { sound_views.Graph }, { sound_views.Graph })
+
+-- Between which things the remembered connections are shown.
+local function kept_of(graph)
+	--: is(graph, sound_views.Graph)
+	local kept, connected, things = {}, {}, {} --: is(kept, List(KeptLine)); is(connected, Set(String)); is(things, Map(String, Thing))
+	for _, line in ipairs(graph.lines) do connected[line.from .. ">" .. line.to] = true end
+	for _, one in ipairs(graph.things) do things[one.key] = one end
+	for _, one in ipairs(graph.remembered) do
+		local remembered = { from = one.from, to = one.to } --: is(remembered, sound_views.Kept)
+		for _, from in ipairs(one.from_keys) do
+			-- By the taker's process, or all as one where none is known: whether one of them has this giver, and the first.
+			local is_served, first = {}, {} --: is(is_served, Map(Number, Boolean)); is(first, Map(Number, String))
+			for _, to in ipairs(one.to_keys) do
+				local taker = things[to]
+				local process = taker and taker.process_number or 0
+				local before = first[process]
+				is_served[process] = is_served[process] or connected[from .. ">" .. to] == true
+				if not before or to < before then first[process] = to end
+			end
+			for _, to in ipairs(one.to_keys) do
+				local taker = things[to]
+				local process = taker and taker.process_number or 0
+				if things[from] and taker and (connected[from .. ">" .. to] or not is_served[process] and first[process] == to) then kept[#kept + 1] = { from = from, to = to, remembered = remembered } end
+			end
+		end
+	end
+	return kept
+end
+--: is_function(kept_of, { sound_views.Graph }, { List(KeptLine) })
+
 function M.shown(graph, shows_everything, keeps)
 	--: is(graph, sound_views.Graph); is(shows_everything, Boolean); is(keeps, Set(String))
+	local kept = kept_of(graph)
 	if shows_everything then
-		local all = { things = graph.things, lines = graph.lines } --: is(all, Shown)
+		local all = { things = graph.things, lines = graph.lines, kept = kept } --: is(all, Shown)
 		return all
 	end
 	local by_key, wanted = {}, {} --: is(by_key, Map(String, Thing)); is(wanted, Set(String))
@@ -164,6 +245,7 @@ function M.shown(graph, shows_everything, keeps)
 		if one.kind ~= "made here" then by_key[one.key] = one end
 		if (one.is_busy or keeps[one.key]) and (one.kind == "program" or one.kind == "device") then wanted[one.key] = true end
 	end
+	for _, one in ipairs(kept) do if by_key[one.from] and by_key[one.to] then wanted[one.from], wanted[one.to] = true, true end end
 	for _, line in ipairs(graph.lines) do
 		for _, key in ipairs({ line.from, line.to }) do
 			local one = by_key[key]
@@ -179,9 +261,10 @@ function M.shown(graph, shows_everything, keeps)
 			if from and to and wanted[line.to] then shown[line.from] = true end
 		end
 	end
-	local out = { things = {}, lines = {} } --: is(out, Shown)
+	local out = { things = {}, lines = {}, kept = {} } --: is(out, Shown)
 	for _, one in ipairs(graph.things) do if shown[one.key] then out.things[#out.things + 1] = one end end
 	for _, line in ipairs(graph.lines) do if shown[line.from] and shown[line.to] then out.lines[#out.lines + 1] = line end end
+	for _, one in ipairs(kept) do if shown[one.from] and shown[one.to] then out.kept[#out.kept + 1] = one end end
 	return out
 end
 --: is_function(M.shown, { sound_views.Graph, Boolean, Set(String) }, { Shown })
@@ -210,7 +293,7 @@ end
 
 function M.can_connect(from, to)
 	--: is(from, Tile); is(to, Tile)
-	return from.gives_key ~= nil and to.takes_key ~= nil and from.column < to.column
+	return from.gives_key ~= nil and to.takes_key ~= nil and from.column < to.column and not M.is_absent(from.key) and not M.is_absent(to.key)
 end
 --: is_function(M.can_connect, { Tile, Tile }, { Boolean })
 
@@ -258,7 +341,7 @@ function M.lay(shown, before, windows)
 				local new = { tiles = {}, group = nil, row = 0, was = nil } --: is(new, Unit)
 				unit, by_program[program], units[#units + 1] = new, new, new
 			end
-			local place = program .. "\n" .. (said(one) or "")
+			local place = program .. "\n" .. (said(one) or "") .. (M.is_absent(one.key) and "\n" .. ABSENT or "")
 			local tile = placed[place]
 			if tile then tile.members[#tile.members + 1] = one.key else
 				tile = tile_of(one, one.gives and 1 or 3, M.WIDE, windows)
@@ -280,13 +363,27 @@ function M.lay(shown, before, windows)
 			local key = "line\n" .. from.key .. "\n" .. to.key
 			local known = laid.line_by_key[key]
 			if not known then
-				local new = { key = key, from = from.key, to = to.key, is_busy = false, made_by = "system", pairs = {} } --: is(new, Line)
+				local new = { key = key, from = from.key, to = to.key, is_busy = false, made_by = "system", pairs = {}, remembered = {} } --: is(new, Line)
 				known, laid.line_by_key[key], laid.lines[#laid.lines + 1] = new, new, new
 			end
 			local pair = { from = line.from, to = line.to } --: is(pair, Pair)
 			known.pairs[#known.pairs + 1] = pair
 			known.is_busy = known.is_busy or line.is_busy
 			if line.made_by == "person" then known.made_by = "person" end
+		end
+	end
+	for _, one in ipairs(shown.kept) do
+		local from, to = laid.by_key[laid.of_thing[one.from] or ""], laid.by_key[laid.of_thing[one.to] or ""]
+		if from and to and from.gives_key and to.takes_key and from.column < to.column then
+			local key = "line\n" .. from.key .. "\n" .. to.key
+			local known = laid.line_by_key[key]
+			if not known then
+				local new = { key = key, from = from.key, to = to.key, is_busy = false, made_by = "person", pairs = {}, remembered = {} } --: is(new, Line)
+				known, laid.line_by_key[key], laid.lines[#laid.lines + 1] = new, new, new
+			end
+			local is_there = false
+			for _, other in ipairs(known.remembered) do is_there = is_there or other == one.remembered end
+			if not is_there then known.remembered[#known.remembered + 1] = one.remembered end
 		end
 	end
 
