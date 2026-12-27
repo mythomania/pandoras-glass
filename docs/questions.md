@@ -417,3 +417,14 @@ What the first version of the view took (docs/sound_connections.md); the user ha
 - **Movement:** stripes run along a line, faster and stronger with the level; each tile has a meter. Pulses or one of the two alone may read better.
 - **Lines are chosen with the pointer only;** arrow keys go through tiles and lines in one order, and nothing shows which line the keyboard is on.
 - **The page** doesn't have the view: devices aren't handed the computer's sound.
+
+## Open as… (December 27, 2026)
+
+The user asked "how can i open a kra as folder without opening preview". "Open as…" (Ctrl+Shift+Enter, the marking menu, the search) lists a file's views and opens it in the chosen one; in that list, Ctrl+Enter opens it in a new tab and Shift+Enter in a new window.
+
+- **Remembering the chosen view for that kind of file** ("always open .kra as an archive"). Not built, and not asked for. `default_view` in the settings stays as it is.
+- **The action is offered for every file,** also for one with a single view, where choosing it says "“notes.txt” has only one view." Which views a file has is only known once a Way has opened it, and nothing is opened before the person chooses the action. Taken: that.
+- **The list names the views as the open window does** ("Show as archive", "Show as image"), the one that "Open" gives first. Open: whether it should mark that one.
+- **A file that a window shows already** comes forward in that window and changes to the chosen view there, where "Open" would only bring it forward. Taken: that.
+- **Only the keys** open the chosen view in a new tab or window; Ctrl+click and Shift+click on a line of the list do what a click does.
+- **The page** doesn't have the action.
