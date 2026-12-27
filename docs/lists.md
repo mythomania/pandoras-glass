@@ -92,7 +92,11 @@ A film's length, a picture's dimensions and a film's frame rate are parts of fol
 - **Shown only,** a part is read for the rows and tiles that are drawn. A row is drawn again when its value has come, at most every 100 ms.
 - **Sorted by it,** unknown values are last, in both directions, and the whole folder is read in the background while the view stays at its beginning. A folder with more such files than `most_files_read_to_sort` (5,000) is only read when asked ("Read all"); until then what is known is sorted. While it reads, the sort control stays above the list and counts ("Sort by dimensions ↓ · read 36 of 300 files"); its ✕, or "Stop reading", ends it.
 - **Offered** in the choosers where the folder has files of those kinds.
-- **Not built:** filter groups on such values; folders that aren't on the disk and folders in a page, where nothing is read.
+- **Filtered by it:** the groups "Length" (under 4 min, 4 to 20 min, over 20 min: the bounds of video sites' filters; no length) and "Resolution" (under 1 MP, 1 to 5, 5 to 20, over 20; no dimensions) are data of the kind like its other groups, with `of` as a part has it, so `filter_length` and `filter_resolution` are settings. They are offered where the folder has such files. Megapixels rather than the longer side: it's what the column sorts by, and the same for portrait and landscape. `megapixels` is a property that the reader chain adds to what has a width and a height, so the index and the search have it too.
+- **While such a choice is on,** the folder's files of those kinds are read (or taken from the index) as for sorting, with the same limit, "Read all" and "Stop reading"; the filter control counts ("6 of 300 · Under 4 min · read 36 of 300 files"), unless the sort control already does. A file that isn't read yet is hidden, also by "No length": nobody knows yet whether it has one. If files stay unread, the control says how many ("· 7 files not read"). The ✕ of the filter also stops what was only read for it.
+- **Counts** beside the choices are there once every such file of the folder is read; a count of the files read so far would look like the folder's.
+- **"No length" and "No dimensions"** are the files of those kinds in which the reader found none: truncated and broken ones.
+- **Not built:** folders that aren't on the disk and folders in a page, where nothing is read.
 
 ## Live updates and their cost
 
