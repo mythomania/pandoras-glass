@@ -1,6 +1,6 @@
 // What a browser gives when something is pasted or dropped, as a Given of lua/window/selections.lua.
 //
-//   given_of(data) -> a Given with `files`. It has to be called while the event is handled, as the browser gives nothing afterwards. While something is only dragged over, just its types are known
+//   given_of(data, event) -> a Given with `files`. event: of the drag; its keys, and the effect that the browser shows at the pointer. It has to be called while the event is handled, as the browser gives nothing afterwards. While something is only dragged over, just its types are known
 /** @import { Given } from "./selections.js" */
 
 /** The type under which browsers say that there are files. */
@@ -8,7 +8,8 @@ export const FILES = "Files";
 
 /**
  * A file, or a folder with what list() gives.
- * @typedef {{ name: string, file: File, list?: undefined } | { name: string, file?: undefined, list: () => Promise<Came[]> }} Came
+ * is_bare: only bytes are on the clipboard, which the browser gives the name "image.png".
+ * @typedef {{ name: string, file: File, list?: undefined, is_bare?: boolean } | { name: string, file?: undefined, list: () => Promise<Came[]>, is_bare?: undefined }} Came
  */
 /** @typedef {Given & { files: Came[] }} GivenFiles */
 
@@ -47,9 +48,10 @@ export const given_files = (files) => ({ types: new Map([[FILES, true]]), read: 
 
 /**
  * @param {DataTransfer} data
+ * @param {DragEvent} [event]
  * @returns {GivenFiles}
  */
-export function given_of(data) {
+export function given_of(data, event) {
 	const texts = new Map(data.types.filter((type) => type !== FILES).map((type) => [type, data.getData(type)]));
 	/** @type {Came[]} */
 	const files = [];
@@ -57,7 +59,12 @@ export function given_of(data) {
 		if (item.kind !== "file") continue;
 		const entry = item.webkitGetAsEntry(), file = item.getAsFile();
 		if (entry && is_folder(entry)) files.push({ name: entry.name, list: () => list(entry) });
-		else if (file) files.push({ name: file.name, file });
+		else if (file) files.push({ name: file.name, file, is_bare: !event && /^image\.\w+$/.test(file.name) && Date.now() - file.lastModified < 60_000 });
 	}
-	return { types: new Map(data.types.map((type) => [type, true])), read: (type, told) => told(texts.get(type)), take() {}, done() {}, files };
+	/** @type {Partial<Given>} */
+	const of_drag = event ? {
+		keys: () => ({ ctrl: event.ctrlKey, shift: event.shiftKey, alt: event.altKey }),
+		shows(verb) { if (verb === "copy" || verb === "move" || verb === "link") data.dropEffect = verb; },
+	} : {};
+	return { ...of_drag, types: new Map(data.types.map((type) => [type, true])), read: (type, told) => told(texts.get(type)), take() {}, done() {}, files };
 }

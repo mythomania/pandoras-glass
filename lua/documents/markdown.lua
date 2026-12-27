@@ -587,7 +587,12 @@ function M.table(lines, number, inside)
 	local columns = #cells_of(head)
 	local rulers = cells_of(under)
 	if #rulers ~= columns then return nil end
-	for _, one in ipairs(rulers) do if not one.text:find("^:?%-+:?$") then return nil end end
+	local aligns = {} --: is(aligns, Map(Number, String))
+	for i, one in ipairs(rulers) do
+		if not one.text:find("^:?%-+:?$") then return nil end
+		local is_left, is_right = one.text:sub(1, 1) == ":", one.text:sub(-1) == ":"
+		aligns[i] = is_left and is_right and "center" or is_left and "left" or is_right and "right" or nil
+	end
 	local rows, at = {}, number
 	--: is(rows, List(List(documents.Cell)))
 	while true do
@@ -601,7 +606,7 @@ function M.table(lines, number, inside)
 				--: is(block, TextBlock)
 				local own = found[i]
 				if own then inside.fill(block, { own }, "cell") end
-				row[i] = { blocks = own and own.text ~= "" and { block } or {}, is_heading = at == number, columns = 1, rows = 1 }
+				row[i] = { blocks = own and own.text ~= "" and { block } or {}, is_heading = at == number, align = aligns[i], columns = 1, rows = 1 }
 			end
 			rows[#rows + 1] = row
 		end
@@ -1330,6 +1335,7 @@ local function titled(title)
 	--: is(title, Optional(String))
 	return title and ' "' .. title:gsub('["\\]', "\\%0") .. '"' or ""
 end
+local RULERS = { left = ":---", center = ":---:", right = "---:" } --: is(RULERS, Map(String, String))
 local LOOKS = { emphasized = "*", strong = "**", struck = "~~" }
 --: is(LOOKS, Map(String, String))
 local TAGS = { underlined = "u", raised = "sup", lowered = "sub", highlighted = "mark" }
@@ -1480,7 +1486,11 @@ function M.written(blocks, lose, first_note, more)
 						cells[k] = its and inline(its, notes, true) or ""
 					end
 					lines[#lines + 1] = "| " .. table.concat(cells, " | ") .. " |"
-					if i == 1 then lines[#lines + 1] = "|" .. (" --- |"):rep(columns) end
+					if i == 1 then
+						local under = {} --: is(under, List(String))
+						for k = 1, columns do under[k] = " " .. (RULERS[row[k] and row[k].align or ""] or "---") .. " |" end
+						lines[#lines + 1] = "|" .. table.concat(under)
+					end
 				end
 				text = table.concat(lines, "\n")
 			end

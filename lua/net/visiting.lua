@@ -7,7 +7,7 @@
 --   Visitor:
 --     ask(request, hearing) -> a Running. request: { method, address, headers, body }: an addresses' Address. hearing: { head(address, head), body(bytes),
 --       ended(trouble) }: address: where it came from in the end. ended: nil: all is there. An answer that isn't 2xx is an answer, too
---     fetch(address, most_bytes, told): tells { address, content_type, content }; "failed" if it isn't 2xx, or is more
+--     fetch(address, most_bytes, told): tells { address, content_type, content }; "failed" if it isn't 2xx, is more, or nothing comes for 20 s
 -- Going on after a redirection, a request that has a body only keeps it if the site says so (307 and 308; RFC 9110, section 15.4). "Authorization" only goes to the
 -- place for which it was meant.
 local addresses = require("net.addresses")
@@ -27,6 +27,8 @@ local streams = require("net.streams")
 --: Cookie = { name = String, value = String, host = String, is_for_below = Boolean, path = String, needs_tls = Boolean, until_unix_seconds = Optional(Number) }
 
 local MOST_STEPS = 20
+-- After so long without any byte, fetch() gives up.
+local SILENT_MS = 20000
 local REDIRECTED = { [301] = true, [302] = true, [303] = true, [307] = true, [308] = true }
 --: is(REDIRECTED, Set(Number))
 
@@ -164,16 +166,26 @@ return function(options)
 		end }
 	end
 	--: is_function(ask, { Request, Hearing }, { results.Running })
-	return { ask = ask, fetch = function(address, most_bytes, told)
+	local visitor = { ask = ask, fetch = function(address, most_bytes, told)
 		local pieces, count, from, kind, problem, running = {}, 0, address, "", nil, nil
 		--: is(pieces, List(String)); is(problem, Optional(results.Trouble)); is(running, Optional(results.Running))
+		local heard_ms, is_over = tools.now_ms(), false
+		local function watch()
+			if is_over then return end
+			if tools.now_ms() - heard_ms < SILENT_MS then return tools.wake(watch, heard_ms + SILENT_MS) end
+			problem = problem or results.failed("the server doesn't answer")
+			if running then running.stop() end
+		end
+		--: is_function(watch, {}, {})
 		local own = ask({ method = "GET", address = address, headers = {}, body = "" }, { head = function(at, head)
+			heard_ms = tools.now_ms()
 			from, kind = at, head.headers["content-type"] or ""
 			if head.status < 200 or head.status > 299 then
 				local after = http.after_ms(head.headers, tools.unix_time())
 				problem = (head.status == 429 or head.status == 503) and { is = "not now", why = head.reason, again_in_ms = after } or results.failed(("%d %s"):format(head.status, head.reason))
 			end
 		end, body = function(bytes)
+			heard_ms = tools.now_ms()
 			count = count + #bytes
 			if not problem and count <= most_bytes then pieces[#pieces + 1] = bytes end
 			if not problem and count > most_bytes then
@@ -181,12 +193,15 @@ return function(options)
 				if running then running.stop() end
 			end
 		end, ended = function(trouble)
+			is_over = true
 			local wrong = problem or trouble
 			if wrong then return told(wrong) end
 			local fetched = { address = from, content_type = kind, content = table.concat(pieces) } --: is(fetched, Fetched)
 			told(results.done(fetched))
 		end })
 		running = own
+		tools.wake(watch, heard_ms + SILENT_MS)
 		return own
-	end }
+	end } --: is(visitor, Visitor)
+	return visitor
 end

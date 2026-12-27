@@ -7,6 +7,7 @@
 --     ask(label, text, area, got): asks for a text. area: where it's going to be, in units of the plane, or nil
 --     say(text): tells the user something. saved: a previous out(), or nil
 --   Drawing: tools: Tools as in everything.way. over(w, h): what is seen over a plane of this size, for ui.things' Plane
+--     resize(by): the lines are so many of the offered sizes wider, or with less than 0 thinner.
 --     choosers(): the settings of the tool in use (ui.chooser). out(): the settings, to be kept. is_drawing(): whether one of the tools is in use. boxes(): where the shapes are, in units of the plane
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
@@ -335,7 +336,15 @@ function M.new(o)
 		changed()
 	end } --: is(of_size, choosers.Chooser)
 
-	return { tools = tools, over = function(w)
+	return { tools = tools, resize = function(by)
+		local at = 1
+		for i, one in ipairs(SIZES) do if one <= size then at = i end end
+		local new = SIZES[math.max(1, math.min(#SIZES, at + by))] or size
+		if new == size then return end
+		size = new
+		restyle("change size")
+		changed()
+	end, over = function(w)
 		noted:read("")
 		units = w
 		-- They also change without the tools, such as by undoing.

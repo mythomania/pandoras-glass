@@ -20,7 +20,8 @@ local make = require("bind.plan")
 --: local Id = make.Id
 --: local Place = make.Place
 --: Description = { declarations = List(String), layouts = Map(String, String), calls = Map(String, String),
---:     kinds = Map(String, Kind), releases = Map(String, String), empties = Map(String, String), ids = Map(String, Id) }
+--:     kinds = Map(String, Kind), releases = Map(String, String), empties = Map(String, String), ids = Map(String, Id),
+--:     starts = Map(String, String) }
 --   layouts, calls: Lua source, by name. The rest is as in a Library
 local wrappers = {}
 
@@ -176,6 +177,13 @@ local function number_check(head, how, label, value, name, lo, hi, masks, requir
 		head:add("local " .. name .. "_never = " .. set_of(never))
 	end
 	return "core.whole" .. start .. ", " .. number(lo) .. ", " .. number(hi) .. (#never > 0 and ", " .. name .. "_never" or "") .. ")"
+end
+
+-- What C gets if a callback fails. LuaJIT makes NULL of nil.
+local function failed_answer(callback)
+	--: is(callback, Callback)
+	local result = callback.result
+	return result and result.how ~= "handed" and number(callback.answer) or "nil"
 end
 
 local function kind_of(name)
@@ -401,8 +409,8 @@ local function write_layout(layout)
 			head:add("scale = " .. field.scale .. ", least = " .. number(field.lo) .. ", most = " .. number(field.hi) .. ", reads = " .. tostring(field.reads) .. ",")
 			if callback then
 				head:add("type = " .. quoted(callback.type) .. ", convert = call_" .. field.name .. ", answer = "
-					.. (callback.result and number(callback.answer) or "nil") .. ", has_threads = " .. tostring(callback.has_threads) .. ", starts = "
-					.. tostring(layout.starts ~= "") .. ",")
+					.. failed_answer(callback) .. ", has_threads = " .. tostring(callback.has_threads) .. ", starts = "
+					.. tostring(layout.starts ~= "") .. ", is_through = " .. tostring(callback.is_through) .. ",")
 			end
 			head:add("read = function(p, i) return p[i]" .. access(field.path) .. " end,")
 			head:open("write = function(p, i, value, size)")
@@ -540,6 +548,9 @@ function write_callback(head, callback, label, name)
 	--: is(names, List(String)); is(given, List(String)); is(passed, List(String)); is(stacked, List(String))
 	local seen = { shown = true, func_ = true }
 	--: is(seen, Map(String, Boolean))
+	--: Room = { own = String, is_optional = Boolean, make = String }
+	local rooms = {}
+	--: is(rooms, List(Room))
 	for index, param in ipairs(callback.params) do
 		local own = param.label:match("([%a_][%w_]*)$") or ""
 		names[index] = (seen[own] or not is_usable(own)) and "p" .. index or own
@@ -586,18 +597,29 @@ function write_callback(head, callback, label, name)
 			local value = "core.copied(" .. layout_of(param.memory) .. ", " .. own .. ", "
 				.. (size and "tonumber(" .. (names[size.of] or "") .. ")" or number(param.least)) .. ")"
 			given[#given + 1] = "(" .. own .. " ~= nil and " .. value .. " or nil)"
+		elseif how == "room" then
+			local size = param.sizes[1]
+			rooms[#rooms + 1] = { own = own, is_optional = param.nullable, make = (param.nullable and own .. " ~= nil and " or "") .. "core.room(" .. layout_of(param.memory) .. ", "
+				.. (size and "tonumber(" .. (names[size.of] or "") .. ")" or number(param.least)) .. ")" .. (param.nullable and " or nil" or "") }
+			given[#given + 1] = own .. "_room"
 		elseif how == "handle" then
 			given[#given + 1] = "core.shown(shown, " .. kind_of(param.kind) .. ", " .. own .. ", " .. tostring(param.is_new) .. ")"
 		end
 	end
 	local result = callback.result
 	head:open("local function " .. name .. "(func_, shown" .. (#passed > 0 and ", " or "") .. table.concat(passed, ", ") .. ")")
+	for _, room in ipairs(rooms) do
+		head:add("local " .. room.own .. "_room = " .. room.make)
+	end
 	head:add((result and "local answer = " or "") .. "func_(" .. table.concat(given, ", ") .. ")")
+	for _, room in ipairs(rooms) do
+		head:add((room.is_optional and "if " .. room.own .. "_room then " or "") .. "core.fill(" .. room.own .. ", " .. room.own .. "_room)" .. (room.is_optional and " end" or ""))
+	end
 	if result then
 		-- Lists are created at each call instead of once, which doesn't matter because callbacks aren't compiled anyway.
 		head:add(number_check(head, result.how, label .. ", the answer", "answer", "answer", result.lo, result.hi, result.masks, 0,
 			result.values, result.never))
-		head:add(result.how == "boolean" and "return answer and 1 or 0" or "return answer")
+		head:add(result.how == "boolean" and "return answer and 1 or 0" or result.how == "handed" and "return core.handed(answer)" or "return answer")
 	end
 	head:close("end")
 end
@@ -706,6 +728,19 @@ local function write_call(call, library)
 		end
 		return false
 	end
+	-- Whether the object that the call returns keeps these.
+	local function is_staying(param)
+		--: is(param, Param)
+		local layout = library.layouts[param.memory]
+		for _, field in ipairs(layout and layout.fields or {}) do
+			local callback = field.callback
+			if callback and callback.stays then
+				return true
+			end
+		end
+		return false
+	end
+
 	-- The expression for the cell of a parameter.
 	local function cell_of(index)
 		--: is(index, Number)
@@ -822,7 +857,7 @@ local function write_call(call, library)
 				given[#given + 1] = own
 			end
 		end
-		if param.keep == "param" or param.keep == "result" then
+		if param.keep == "param" or param.keep == "result" or param.keep == "forever" then
 			body:add("core.keepable(" .. quoted(label) .. ", " .. cell_of(index) .. ", " .. tostring(param.refers) .. ")")
 		end
 		if optional then
@@ -1043,7 +1078,7 @@ local function write_call(call, library)
 		if callback then
 			write_callback(head, callback, label, "call_" .. own)
 			body:add("local " .. own .. "_cell = core.callback(library, " .. quoted(label) .. ", " .. quoted(callback.type) .. ", "
-				.. own .. ", call_" .. own .. ", " .. (callback.result and number(callback.answer) or "nil") .. ", " .. tostring(callback.is_through) .. ", "
+				.. own .. ", call_" .. own .. ", " .. failed_answer(callback) .. ", " .. tostring(callback.is_through) .. ", "
 				.. tostring(callback.has_threads) .. ")")
 			local keeper = call.params[callback.keeper]
 			if callback.is_during then
@@ -1064,12 +1099,20 @@ local function write_call(call, library)
 		end
 	end
 
+	local staying = {}
+	--: is(staying, List(String))
 	for _, index in ipairs(lending) do
 		local own, param = names[index] or "", call.params[index]
 		if param then
 			body:add("local " .. own .. "_lent = core.lend(" .. quoted(call.name .. ", " .. param.label) .. ", " .. own .. ", "
 				.. tostring(param.is_read) .. ", " .. own .. "_reads, library)")
-			table.insert(after_call, 1, "core.give_back(" .. own .. "_lent)")
+			if param.keep == "forever" then
+				table.insert(after_call, 1, "core.keep_lent_forever(library, " .. own .. "_lent, " .. own .. ".store)")
+			elseif is_staying(param) then
+				staying[#staying + 1] = own .. "_lent"
+			else
+				table.insert(after_call, 1, "core.give_back(" .. own .. "_lent)")
+			end
 		end
 	end
 	if call.remembers > 0 then
@@ -1126,6 +1169,9 @@ local function write_call(call, library)
 			missing[#missing + 1] = "tonumber(result)"
 		end
 		body:open("if " .. test .. " then")
+		for _, own in ipairs(staying) do
+			body:add("core.give_back(" .. own .. ")")
+		end
 		body:add("core.raise()")
 		body:add("return " .. table.concat(missing, ", "))
 		body:close("end")
@@ -1181,6 +1227,10 @@ local function write_call(call, library)
 			end
 		end
 	end
+	-- derive.lua makes sure that there is one new object, or a failure.
+	for _, own in ipairs(staying) do
+		body:add("core.keep_lent(" .. quoted(call.name) .. ", " .. own .. ", o1.cell)")
+	end
 	for index, param in ipairs(call.params) do
 		if first and first.how == "id" and param.keep == "result" then
 			local own = names[index] or ""
@@ -1208,7 +1258,7 @@ function wrappers.describe(library)
 		calls[name] = write_call(call, library)
 	end
 	local description = { declarations = library.declarations, layouts = layouts, calls = calls, kinds = library.kinds,
-		releases = library.releases, empties = library.empties, ids = library.ids }
+		releases = library.releases, empties = library.empties, ids = library.ids, starts = library.starts }
 	--: is(description, Description)
 	return description
 end

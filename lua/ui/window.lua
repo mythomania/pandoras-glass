@@ -79,7 +79,7 @@ local M = {}
 --: Overlay = { uses_pointer = Boolean, after = Function({ windows.Key }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Heard = Function({ selections.Offered }, { selections.Offered })
---: Uses = { next = Optional(Function({ windows.Window }, {})) }
+--: Uses = { next = List(Function({ windows.Window }, {})) }
 --: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), copy_text = Function({ String, String }, {}), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }), paste = Function({ selections.Given }, { Boolean }), wanted_cursor = Function({}, { String }), send = Function({ windows.Event }, {}) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }), backs = Optional(Function({}, { List(behinds.Back) })) }
 --: Size = { w = Number, h = Number }
@@ -396,11 +396,11 @@ local function open_one(system, o, where, heard, uses)
 		end
 		-- Several events can come between two frames. Who has the focus is what the one before has led to, and not what was drawn last.
 		local is_typed = e.type == "key" or e.type == "ime"
-		local used = uses.next
+		local hearing = uses.next
 		local is_use = e.type == "key" or e.type == "pointer_button" and e.down
-		if used and is_use then
-			uses.next = nil
-			used(win)
+		if is_use and #hearing > 0 then
+			uses.next = {}
+			for _, one in ipairs(hearing) do one(win) end
 		end
 		if is_typed then ui:update() end
 		if e.type == "pointer_button" then
@@ -594,7 +594,7 @@ function M.new(system, reader, heard_copy)
 	--: is(reader, Optional(atspi.Reader))
 	local all = {}
 	--: is(all, List(Shown))
-	local uses = { next = nil } --: is(uses, Uses)
+	local uses = { next = {} } --: is(uses, Uses)
 	return setmetatable({ system = system, reader = reader, heard = heard_copy, uses = uses, all = all, used = nil, passed = nil, heir = nil }, Windows)
 end
 
@@ -642,7 +642,7 @@ end
 
 function Windows:when_used(fn)
 	--: is(fn, Function({ windows.Window }, {}))
-	self.uses.next = fn
+	table.insert(self.uses.next, fn)
 end
 
 function Windows:clear_clipboard()
@@ -708,7 +708,7 @@ function Windows:run()
 	while #self.all > 0 do
 		local nexts, time = {}, self.system.now_ms()
 		--: is(nexts, Map(Number, Number))
-		for i, shown in ipairs(self.all) do nexts[i] = shown.ui.hub.kept:timers():run(time) end
+		for i, shown in ipairs(self.all) do nexts[i] = shown.ui:run_timers(time) end
 		-- What one of them changed, another may show.
 		for _, shown in ipairs(self.all) do shown.show() end
 		if self.reader then self.reader:sync() end

@@ -16,6 +16,7 @@ local stores = require("things.store")
 
 -- A hidden copy has another kind, so that nothing else has to be told to leave it out.
 local KIND, HIDDEN = "copy", "deleted copy"
+local SHELF, DROPPED, ONLY_COPIES = "on shelf", "dropped", "only copies"
 -- Longer ones are contents (bytes).
 local MOST_VALUE = 64 * 1024
 -- How often a result is looked at until it's complete (ms).
@@ -65,7 +66,7 @@ local function new(o)
 		end
 		table.sort(formats, function(a, b) return (places[a] or 0) < (places[b] or 0) end)
 		return { id = thing.id, name = name, title = thing.text("title") or name, text = thing.text("text"), formats = formats, copied = copied, program = thing.text("program"), is_guess = thing.flag("program is a guess") == true, origin = thing.text("origin") or "",
-			left_out = thing.text("left out"), bytes = thing.number("bytes") or 0 }
+			left_out = thing.text("left out"), bytes = thing.number("bytes") or 0, is_on_shelf = thing.flag(SHELF) == true, is_dropped = thing.flag(DROPPED) == true, only_copies = thing.flag(ONLY_COPIES) == true }
 	end
 	--: is_function(copy_of, { stores.Thing }, { Optional(Copy) })
 	local function things_of(copies)
@@ -158,6 +159,16 @@ local function new(o)
 				change("Remember a copy", function()
 					local parts = {} --: is(parts, Map(String, stores.Thing))
 					for _, part in ipairs(thing.parts()) do parts[part.text("type") or ""] = part end
+					local was_copied = thing.text("kind") == KIND and thing.flag(DROPPED) ~= true
+					if not given.is_on_shelf then
+						thing.set(DROPPED, nil)
+					elseif thing.text("kind") ~= KIND then
+						thing.set(DROPPED, true)
+					end
+					if given.is_on_shelf then
+						thing.set(SHELF, true)
+						thing.set(ONLY_COPIES, given.only_copies or nil)
+					end
 					thing.set("kind", KIND)
 					thing.set("name", name)
 					thing.set("title", given.title)
@@ -165,7 +176,8 @@ local function new(o)
 					thing.set("copied", given.copied)
 					-- Lists are sorted upwards, and the newest is to come first, also while the list isn't complete yet.
 					thing.set("order", -given.copied)
-					thing.set("expires", given.expires)
+					-- A copy that is put on the shelf expires as before once it isn't there anymore.
+					if not (given.is_on_shelf and was_copied) then thing.set("expires", given.expires) end
 					thing.set("origin", given.origin)
 					thing.set("program", given.program)
 					thing.set("program is a guess", given.is_guess or nil)
@@ -213,15 +225,38 @@ local function new(o)
 		end)
 	end, hide = function(copies, is_hidden, told)
 		change(is_hidden and "Delete copies" or "Restore copies", function() for _, thing in ipairs(things_of(copies)) do thing.set("kind", is_hidden and HIDDEN or KIND) end end, told)
+	end, on_shelf = function(told)
+		local result = person.find({ kind = KIND, order = "order", conditions = { { is = "is so", name = SHELF, is_so = true } } })
+		wait_for(result, nil, function()
+			local out = {} --: is(out, List(Copy))
+			for _, id in ipairs(result.ids()) do
+				local thing = person.thing(id)
+				out[#out + 1] = thing and copy_of(thing)
+			end
+			told(out)
+		end)
+	end, put_on_shelf = function(copies, is_on, until_, told)
+		change(is_on and "Put on the shelf" or "Remove from the shelf", function()
+			for _, thing in ipairs(things_of(copies)) do
+				thing.set(SHELF, is_on or nil)
+				local is_dropped = thing.flag(DROPPED) == true
+				thing.set("kind", (is_on or not is_dropped) and KIND or HIDDEN)
+				if is_dropped then thing.set("expires", not is_on and until_ or nil) end
+			end
+		end, told)
 	end, erase = function(copies, told) erase(things_of(copies), "Delete copies permanently", told) end, erase_all = function(told)
-		everything("order", function(all) erase(all, "Clear the clipboard history", told) end)
+		everything("order", function(all)
+			local out = {} --: is(out, List(stores.Thing))
+			for _, one in ipairs(all) do if not one.flag(SHELF) then out[#out + 1] = one end end
+			erase(out, "Clear the clipboard history", told)
+		end)
 	end, tidy = function(now, most_bytes, told)
 		everything("order", function(all)
 			local old, left, bytes = {}, {}, 0
 			--: is(old, List(stores.Thing)); is(left, List(stores.Thing)); is(bytes, Number)
 			for _, one in ipairs(all) do
 				bytes = bytes + (one.number("bytes") or 0)
-				if one.text("tag") then continue end
+				if one.text("tag") or one.flag(SHELF) then continue end
 				local expires = one.number("expires")
 				if expires and expires <= now then old[#old + 1] = one else left[#left + 1] = one end
 			end

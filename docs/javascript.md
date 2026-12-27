@@ -8,7 +8,7 @@ The type checker provides the types that make this possible.
 - `check/all` compiles the modules that `page/` imports and all `*_carried.lua` modules, so a construct that the compiler refuses is an error there, too.
 - What was compiled is kept (`check/cache.lua`): the JavaScript of a module depends on its source and on the sources of everything that it requires, directly or not. An unchanged tree takes under 1 s, a changed module 3 to 4 s, and one that almost everything uses, such as `lua/results.lua`, about 10 s, like a full build.
 - `page/` contains the hand-written JavaScript. A file there replaces the Lua module with the same path, such as `page/unicode/texts.js`. The others are about the DOM, which browsers handle themselves: text fields, scrolling, dialogs.
-- `lua/web/browser.lua` has the types of what a browser provides, for Lua that only runs in a page, such as `lua/everything/page_program.lua`. `page/everything/start.js` passes `window` to that.
+- `lua/web/browser.lua` has the types of what a browser provides, for Lua that only runs in a page, such as `lua/in_page/program.lua`. `page/everything/start.js` passes `window` to that.
 
 ## Output
 
@@ -35,6 +35,8 @@ Objects of the browser have the names that they have in JavaScript, and null bec
 | `browser.Blob.new(parts, options)` | `new browser.Blob(parts, options)` |
 | `browser.Element.of(e.target)` | `e.target` if it's `instanceof Element`, or else `undefined` |
 | `document.listen.click(hear, options)`, `unlisten` | `document.addEventListener("click", hear, options)`, `removeEventListener`; each event has its own type |
+| `bytes.put(i, v)`, `bytes.at(i)` for a typed array | `bytes[i] = v`, `bytes.at(i)`; indices count from 0, as in the browser |
+| `promise["then"](done, failed)` | `promise.then(done, failed)`; there is no `await` |
 | `storage.getItem(name)` | `storage.getItem(name) ?? undefined` |
 | `local now = performance.now` | refused: a function of the browser needs its object |
 
@@ -60,7 +62,7 @@ Use `unicode/texts` instead (`starts`, `fold`, `repeats`, `first`, `size`). `tab
 
 The page first arrives as HTML that the program rendered with `ui.markup`. The script then takes over the existing elements (hydration). Both use the same compiled `ui.markup`, so they can't disagree, and typed text, focus and scroll position are kept.
 
-`show.js` passes on events, `match.js` updates the DOM to match `ui.markup`, `rows.js` handles large tables, `planes.js` planes. `seen.js` works around a Firefox bug where the page isn't redrawn after a list gets shorter, and `still.js` keeps the scroll position when the header changes height.
+This part is in `lua/in_page`: `showing.lua` passes on events, `matching.lua` updates the DOM to match `ui.markup`, `rows.lua` handles large tables, `planes.lua` planes, `menus.lua` menus. `place_shown.lua` works around a Firefox bug where the page isn't redrawn after a list gets shorter, and `port.lua` keeps the scroll position when the header changes height. `page/native.js` has what Lua has no words for: positions in UTF-16, and functions that only some browsers have. Colored, numbered and completed text in fields (`colored.js`, `edited.js`, `helped.js`) is JavaScript, as it's all about such positions.
 
 In the page run the views, looks, selection, lists and menus. Data, files, history and sorting stay with the program. The song example is 188 KB with comments, 51 KB compressed.
 
@@ -128,4 +130,4 @@ starts with a new `page`. A program that passes `records` stores the numbers, so
 - TypeScript checks the output in strict mode. An error there is a compiler bug or a missing type declaration.
 - Each refusal has an example that triggers it, and one that follows its advice and must compile.
 - `mistakes.mjs` plants errors in the compiler to see whether the tests notice. `unnoticed.txt` lists those that weren't and for which no program with a different result is known.
-- `tests/page/line_cases.mjs`, `line_random.mjs` and `songs_random.mjs` test the line with delays, broken connections and restarts.
+- `tests/page/line_cases.mjs` and `line_random.mjs` test the line with delays, broken connections and restarts.

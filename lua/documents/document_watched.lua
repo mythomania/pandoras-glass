@@ -25,11 +25,12 @@ local watching = require("watching")
 --: ListBlock = { is = "list", items = List(Item), is_numbered = Boolean, first_number = Number }
 --: Quote = { is = "quote", blocks = List(Block) }
 --: Group = { is = "group", what = watching.Content, blocks = List(Block) }
---: Cell = { blocks = List(Block), is_heading = Boolean, columns = Number, rows = Number }
+--: Cell = { blocks = List(Block), is_heading = Boolean, align = Optional(String), columns = Number, rows = Number }
 --: TableBlock = { is = "table", rows = List(List(Cell)) }
 --: Unknown = { is = "unknown", what = watching.Content }
 --: Block = OneOf(Paragraph, Heading, Code, ListBlock, Quote, Group, TableBlock, document.Line, Unknown)
 --: Passage = { block = TextBlock, from_byte = Number, to_byte = Number }
+--: Lead = { link = Link, block = TextBlock }
 --: NewText = { is = "new text", block = TextBlock, from_byte = Number, to_byte = Number, text = watching.Content }
 --: Marking = { is = "marking", block = TextBlock, mark = Mark }
 --: Unmarking = { is = "unmarking", block = TextBlock, mark = Mark }
@@ -39,7 +40,7 @@ local watching = require("watching")
 --: Rejection = { is = "rejection", block = TextBlock, mark = Mark }
 --: Change = OneOf(NewText, Marking, Unmarking, Removal, Addition, Acceptance, Rejection)
 --: Suggestion = { by = String, at_unix_seconds = Optional(Number), texts = List(NewText) }
---: Document = { format = document.Format, content = watching.Content, title = Optional(watching.Content), author_names = List(watching.Content), blocks = List(Block), change = Optional(Function({ List(document.Change), results.Told(results.WithLosses(document.Document)) }, { results.Running })), suggest = Optional(Function({ document.Suggestion, results.Told(results.WithLosses(document.Document)) }, { results.Running })), read_picture = Optional(Function({ document.Picture, results.Told(results.Content(String)) }, { results.Running })), find_in_source = Optional(Function({ document.Passage, results.Told(document.Span) }, { results.Running })) }
+--: Document = { format = document.Format, content = watching.Content, title = Optional(watching.Content), author_names = List(watching.Content), blocks = List(Block), change = Optional(Function({ List(document.Change), results.Told(results.WithLosses(document.Document)) }, { results.Running })), suggest = Optional(Function({ document.Suggestion, results.Told(results.WithLosses(document.Document)) }, { results.Running })), read_picture = Optional(Function({ document.Picture, results.Told(results.Content(String)) }, { results.Running })), find_in_source = Optional(Function({ document.Passage, results.Told(document.Span) }, { results.Running })), leads_to = Optional(List(Lead)) }
 --: Original = { content = watching.Content, format = document.Format }
 --: New = { format = document.Format, title = Optional(watching.Content), blocks = List(Block) }
 --: Document_change = { does = "document.Document.change", on = Document, given = List(Change), result = Optional(results.Result(watching.SeenWithLosses(Document))) }
@@ -475,7 +476,7 @@ function kinds.Cell(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, document.Cell)
-		local own = { blocks = watching.list(kinds.Block(watcher)).note(value.blocks), is_heading = value.is_heading, columns = value.columns, rows = value.rows } --: is(own, Cell)
+		local own = { blocks = watching.list(kinds.Block(watcher)).note(value.blocks), is_heading = value.is_heading, align = value.align, columns = value.columns, rows = value.rows } --: is(own, Cell)
 		return own
 	end
 	--: is_function(note, { document.Cell }, { Cell })
@@ -484,7 +485,7 @@ end
 --: is_function(kinds.Cell, { Watcher }, { watching.Kind(document.Cell, Cell) })
 function texts.Cell(value)
 	--: is(value, Cell)
-	return watching.fields("Cell", watching.field("blocks", watching.list_text(texts.Block)(value.blocks)) .. watching.field("is_heading", watching.boolean_text(value.is_heading)) .. watching.field("columns", watching.number_text(value.columns)) .. watching.field("rows", watching.number_text(value.rows)))
+	return watching.fields("Cell", watching.field("blocks", watching.list_text(texts.Block)(value.blocks)) .. watching.field("is_heading", watching.boolean_text(value.is_heading)) .. watching.field("align", watching.optional_text(watching.quoted)(value.align)) .. watching.field("columns", watching.number_text(value.columns)) .. watching.field("rows", watching.number_text(value.rows)))
 end
 
 function kinds.TableBlock(watcher)
@@ -581,6 +582,22 @@ end
 function texts.Span(value)
 	--: is(value, document.Span)
 	return watching.fields("Span", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)))
+end
+
+function kinds.Lead(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, document.Lead)
+		local own = { link = kinds.Link(watcher).note(value.link), block = kinds.TextBlock(watcher).note(value.block) } --: is(own, Lead)
+		return own
+	end
+	--: is_function(note, { document.Lead }, { Lead })
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+end
+--: is_function(kinds.Lead, { Watcher }, { watching.Kind(document.Lead, Lead) })
+function texts.Lead(value)
+	--: is(value, Lead)
+	return watching.fields("Lead", watching.field("link", texts.Link(value.link)) .. watching.field("block", texts.TextBlock(value.block)))
 end
 
 function kinds.NewText(watcher)
@@ -741,7 +758,7 @@ function kinds.Document(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, document.Document)
-		local own = { format = value.format, content = watching.content(keeps(watcher, "Document.content")).note(value.content), title = watching.optional(watching.content(keeps(watcher, "Document.title"))).note(value.title), author_names = watching.list(watching.content(keeps(watcher, "Document.author_names"))).note(value.author_names), blocks = watching.list(kinds.Block(watcher)).note(value.blocks), change = value.change, suggest = value.suggest, read_picture = value.read_picture, find_in_source = value.find_in_source } --: is(own, Document)
+		local own = { format = value.format, content = watching.content(keeps(watcher, "Document.content")).note(value.content), title = watching.optional(watching.content(keeps(watcher, "Document.title"))).note(value.title), author_names = watching.list(watching.content(keeps(watcher, "Document.author_names"))).note(value.author_names), blocks = watching.list(kinds.Block(watcher)).note(value.blocks), change = value.change, suggest = value.suggest, read_picture = value.read_picture, find_in_source = value.find_in_source, leads_to = watching.optional(watching.list(kinds.Lead(watcher))).note(value.leads_to) } --: is(own, Document)
 		if keeps(watcher, "Cited.after") and keeps(watcher, "Cited.before") and keeps(watcher, "Cited.key") and keeps(watcher, "Code.text") and keeps(watcher, "Comment.by") and keeps(watcher, "Comment.text") and keeps(watcher, "Deletion.by") and keeps(watcher, "Document.author_names") and keeps(watcher, "Document.content") and keeps(watcher, "Document.title") and keeps(watcher, "Embedded.address") and keeps(watcher, "Formula.source") and keeps(watcher, "Group.what") and keeps(watcher, "Heading.text") and keeps(watcher, "Insertion.by") and keeps(watcher, "Link.address") and keeps(watcher, "Link.title") and keeps(watcher, "Paragraph.text") and keeps(watcher, "Picture.address") and keeps(watcher, "Picture.title") and keeps(watcher, "Tag.name") and keeps(watcher, "Unknown.what") and keeps(watcher, "UnknownMark.what") then Document_whole[own] = value end
 		return own
 	end
@@ -793,6 +810,7 @@ function kinds.Document(watcher)
 				return call
 			end)(told)
 		end or nil,
+			leads_to = value.leads_to,
 		} --: is(wrapped, document.Document)
 		kept[1] = wrapped
 		Document_originals[wrapped] = value
@@ -804,7 +822,7 @@ end
 --: is_function(kinds.Document, { Watcher }, { watching.Kind(document.Document, Document) })
 function texts.Document(value)
 	--: is(value, Document)
-	return watching.fields("Document", watching.field("format", texts.Format(value.format)) .. watching.field("content", watching.content_text(value.content)) .. watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("author_names", watching.list_text(watching.content_text)(value.author_names)) .. watching.field("blocks", watching.list_text(texts.Block)(value.blocks)))
+	return watching.fields("Document", watching.field("format", texts.Format(value.format)) .. watching.field("content", watching.content_text(value.content)) .. watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("author_names", watching.list_text(watching.content_text)(value.author_names)) .. watching.field("blocks", watching.list_text(texts.Block)(value.blocks)) .. watching.field("leads_to", watching.optional_text(watching.list_text(texts.Lead))(value.leads_to)))
 end
 function walks.Document(value, visitor)
 	--: is(value, Document)

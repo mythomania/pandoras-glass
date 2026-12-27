@@ -96,7 +96,7 @@ declarations = {
 "typedef struct { int32_t sType; const void *pNext; void * dstSet; uint32_t dstBinding; uint32_t dstArrayElement; uint32_t descriptorCount; int32_t descriptorType; const void *pImageInfo; const void *pBufferInfo; const void *pTexelBufferView; } @VkWriteDescriptorSet;",
 "typedef struct { void * sampler; void * imageView; int32_t imageLayout; } @VkDescriptorImageInfo;",
 "typedef struct { void * buffer; uint64_t offset; uint64_t range; } @VkDescriptorBufferInfo;",
-}, layouts = {}, releases = {}, empties = {}, ids = {},
+}, layouts = {}, releases = {}, empties = {}, ids = {}, starts = {},
 kinds = {
 VkBuffer = { name = "VkBuffer", is_number = false },
 VkCommandBuffer = { name = "VkCommandBuffer", is_number = false },
@@ -1444,7 +1444,7 @@ local function put_VkPipelineMultisampleStateCreateInfo(p, v, held)
 	p.rasterizationSamples = 1
 end
 local type_VkPipelineMultisampleStateCreateInfo = core.struct(library, "@VkPipelineMultisampleStateCreateInfo")
-local values_VkCompareOp = { [1] = true, [7] = true }
+local values_VkCompareOp = { [4] = true, [7] = true }
 local function put_VkPipelineDepthStencilStateCreateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkPipelineDepthStencilStateCreateInfo", "a record", v) end
 	p.sType = 25
@@ -3184,7 +3184,7 @@ VK_BUFFER_USAGE_STORAGE_BUFFER_BIT = 32,
 VK_BUFFER_USAGE_TRANSFER_DST_BIT = 2,
 VK_BUFFER_USAGE_TRANSFER_SRC_BIT = 1,
 VK_COMPARE_OP_ALWAYS = 7,
-VK_COMPARE_OP_LESS = 1,
+VK_COMPARE_OP_GREATER = 4,
 VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE = 2,
 VK_DESCRIPTOR_TYPE_STORAGE_BUFFER = 7,
 VK_DYNAMIC_STATE_SCISSOR = 1,

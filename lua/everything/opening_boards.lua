@@ -1,0 +1,167 @@
+-- Opens boards for everything.ways.board in a window. in_page.opening_boards is the one for web pages, for which the computer does it (everything.board_views).
+--
+--   opening_boards.new({ tools, readers, read_picture, picture_of, font }) -> an Opener. readers: boards.reader's, by format. read_picture(bytes, side, done): done(image, why), at most so many pixels wide and high
+--     picture_of(list, w, h) -> a picture of what is in the list. font: as boards.drawn has it
+--     random(count) -> bytes
+--   opening_boards.changed(tools, reader, content, edits, told) -> a function that stops it: told(the content with these edits, those that don't fit it), or told(nil, {}, why)
+--   opening_boards.readers(tools) -> all that there are
+--   opening_boards.sliced(tools, work, told) -> a function that stops it: does work(pause), for at most SLICE_MS at a time, and then told()
+local board_way = require("everything.ways.board")
+local boards = require("boards.board")
+local display = require("draw.list")
+local drawn = require("boards.drawn")
+local hash = require("web.hash")
+local ids = require("boards.ids")
+local layouts = require("text.layout")
+local painting = require("boards.painting")
+local paints = require("draw.paint")
+local readers = require("boards.reader")
+local results = require("results")
+local way = require("everything.way")
+
+local M = {}
+
+-- So that a frame is still drawn in time.
+local SLICE_MS = 4
+-- Device pixels: a picture in a board is decoded at most this large.
+local MOST = 2048
+-- Around the board in a preview, as a part of its side.
+local BESIDE = 0.03
+
+--: Embedded = { image = Optional(paints.Image), why = String }
+--: Options = { random = Function({ Number }, { String }), tools = results.Tools, readers = Map(String, readers.Reader), read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
+--:     picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }), font = Function({ Number }, { layouts.Wanted }) }
+
+function M.readers(tools)
+	--: is(tools, readers.Tools)
+	return { excalidraw = require("boards.excalidraw").reader(tools), canvas = require("boards.canvas").reader(tools) }
+end
+--: is_function(M.readers, { readers.Tools }, { Map(String, readers.Reader) })
+
+function M.sliced(tools, work, told)
+	--: is(tools, results.Tools); is(work, Function({ Function({}, {}) }, {})); is(told, Function({}, {}))
+	local ends_ms, is_stopped = 0, false
+	local go_on = in_pieces(function(pause) work(function() if tools.now_ms() >= ends_ms then pause() end end) end)
+	local function go()
+		if is_stopped then return end
+		ends_ms = tools.now_ms() + SLICE_MS
+		if go_on() then return told() end
+		tools.wake(go, tools.now_ms())
+	end
+	--: is_function(go, {}, {})
+	tools.wake(go, tools.now_ms())
+	return function() is_stopped = true end
+end
+--: is_function(M.sliced, { results.Tools, Function({ Function({}, {}) }, {}), Function({}, {}) }, { Function({}, {}) })
+
+function M.changed(tools, reader, content, edits, told)
+	--: is(tools, results.Tools); is(reader, readers.Reader); is(content, String); is(edits, List(boards.Edit)); is(told, Function({ Optional(String), List(boards.Edit), Optional(String) }, {}))
+	local written, unfit, why = nil, {}, nil --: is(written, Optional(String)); is(unfit, List(boards.Edit)); is(why, Optional(String))
+	return M.sliced(tools, function(pause)
+		local file, trouble = reader.read(content, pause)
+		if not file then
+			why = trouble
+			return
+		end
+		local new = boards.change(file.board, edits)
+		pause()
+		local out, problem = reader.write(content, new.board, pause)
+		written, unfit, why = out and out.content, new.unfit, problem
+	end, function() told(written, unfit, why) end)
+end
+--: is_function(M.changed, { results.Tools, readers.Reader, String, List(boards.Edit), Function({ Optional(String), List(boards.Edit), Optional(String) }, {}) }, { Function({}, {}) })
+
+-- The bytes in a data: URL, or nil. Everything else would be loaded from somewhere.
+local function bytes_in(address)
+	--: is(address, String)
+	local from = address:match("^data:image/[^,;]*[^,]*;base64,()")
+	return from and hash.from_base64(address:sub(from)) or nil
+end
+--: is_function(bytes_in, { String }, { Optional(String) })
+
+function M.new(o)
+	--: is(o, Options)
+	local function read(format, content, told)
+		--: is(format, String); is(content, String); is(told, Function({ Optional(boards.Board), Optional(String) }, {}))
+		local reader = o.readers[format]
+		if not reader then return function() end end
+		local file, why = nil, nil --: is(file, Optional(boards.File)); is(why, Optional(String))
+		return M.sliced(o.tools, function(pause) file, why = reader.read(content, pause) end, function() told(file and file.board, why) end)
+	end
+	--: is_function(read, { String, String, Function({ Optional(boards.Board), Optional(String) }, {}) }, { Function({}, {}) })
+	local opener = { new_id = function() return ids(o.random) end, change = function(around, format, edits, told)
+		local reader = o.readers[format]
+		if not reader then return told(nil, {}, nil) end
+		around.read_again(function(content)
+			--: is(content, results.Result(String))
+			if content.is ~= "done" then return told(nil, {}, results.why(content)) end
+			M.changed(o.tools, reader, content.value, edits, told)
+		end)
+	end, read = function(around, format, text, told)
+		if text then return read(format, text, told) end
+		local stop, is_stopped = function() end, false --: is(stop, Function({}, {}))
+		around.read_again(function(content)
+			--: is(content, results.Result(String))
+			if is_stopped then return end
+			if content.is ~= "done" then return told(nil, results.why(content)) end
+			stop = read(format, content.value, told)
+		end)
+		return function()
+			is_stopped = true
+			stop()
+		end
+	end, pictures = function(told)
+		--: is(told, Function({}, {}))
+		local all, is_closed = {}, false --: is(all, Map(String, Embedded))
+		return { picture = function(address)
+			local known = all[address]
+			if known then return known.image, known.why end
+			local new = { image = nil, why = "" } --: is(new, Embedded)
+			all[address] = new
+			o.tools.wake(function()
+				if is_closed then return end
+				local function put(image, why)
+					--: is(image, Optional(paints.Image)); is(why, Optional(String))
+					if is_closed then return end
+					new.image, new.why = image, image and "" or why or "This picture can't be read."
+					told()
+				end
+				local bytes = bytes_in(address)
+				if bytes then o.read_picture(bytes, MOST, put) else put(nil, nil) end
+			end, o.tools.now_ms())
+			return nil, ""
+		end, close = function() is_closed, all = true, {} end }
+	end, small = function(format, content, side, told)
+		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {}))
+		read(format, content, function(board)
+			local box = board and painting.around(board)
+			if not board or not box then return told(nil) end
+			local beside = math.max(box.w, box.h, 1) * BESIDE
+			local x, y, w, h = box.x - beside, box.y - beside, box.w + 2 * beside, box.h + 2 * beside
+			local scale = math.min(1, side / math.max(w, h))
+			local wide, high, list = math.max(1, math.floor(w * scale + 0.5)), math.max(1, math.floor(h * scale + 0.5)), display.new()
+			local colors = { ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, raised = 0xfff1f3f6, is_dark = false } --: is(colors, painting.Colors)
+			-- Without a background of its own on white, as nobody knows where it's shown. Files and pictures on it are only named.
+			local look = { back = painting.color(board.background, colors), colors = colors, halo = nil, sources = { picture = function() return nil, "" end, file = function(path)
+				--: is(path, String)
+				return { name = path:match("[^/]+$") or path, image = nil, text = nil, why = nil }
+			end } } --: is(look, drawn.Look)
+			local painter = drawn.new(o.font, o.tools.now_ms)
+			M.sliced(o.tools, function(pause)
+				local function draw()
+					list = display.new()
+					list:shape({ x = 0, y = 0, w = wide, h = high }, 0xffffffff)
+					return painter.draw(list, board, x, y, scale, { x = x, y = y, w = w, h = h }, look)
+				end
+				--: is_function(draw, {}, { Boolean })
+				if draw() then return end
+				repeat pause() until painter.go_on()
+				draw()
+			end, function() told({ picture = o.picture_of(list, wide, high) }) end)
+		end)
+	end } --: is(opener, board_way.Opener)
+	return opener
+end
+--: is_function(M.new, { Options }, { board_way.Opener })
+
+return M

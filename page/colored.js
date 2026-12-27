@@ -1,7 +1,7 @@
 // Syntax highlighting: ranges of a text are colored by the CSS Custom Highlight API, so its element stays as it is. That doesn't reach into fields: a browser shows the text of a field in one color, so the same text lies over it in a `pre` that nothing can press and nobody is told of, which is colored
 // instead. The field's own is transparent, and everything else about it is as always: caret, selection, undo, spelling. Where a browser doesn't have that, the text stays plain.
 import * as code_colors from "./ui/code_colors.js";
-import { guests } from "./match.js";
+import { guests } from "./in_page/matching.js";
 /** @import { Colors } from "./everything/text_colors.js" */
 /** @import { Result, Running } from "./results.js" */
 
@@ -12,7 +12,8 @@ const LONGEST = 2 ** 18;
 /** How long nobody types before the colors are asked for (ms). */
 const RESTS_MS = 200;
 
-const SHEET = new CSSStyleSheet();
+/** Has the colors, too, so a shadow tree with colored text in it needs it as well. */
+export const SHEET = new CSSStyleSheet();
 SHEET.replaceSync(`
 .colored_text {
 	position: absolute;
@@ -69,7 +70,7 @@ function color_of(colors, name) {
  */
 export function put_behind(node, over) {
 	let one = node.nextElementSibling;
-	while (one && one !== over && guests.has(one)) one = one.nextElementSibling;
+	while (one && one !== over && guests.get(one)) one = one.nextElementSibling;
 	if (one !== over) node.after(over);
 }
 
@@ -206,7 +207,7 @@ class ColoredField {
 		this.#over.inert = true;
 		// Otherwise a line break at the end would have no line of its own, as it has one in a field.
 		this.#over.append(this.#text, "\u200b");
-		guests.add(this.#over);
+		guests.set(this.#over, true);
 		node.addEventListener("scroll", this.#scrolled, { passive: true });
 		this.#sizes.observe(node);
 		this.#text.data = node.value;
@@ -276,7 +277,7 @@ class ColoredText {
 	}
 
 	update() {
-		// Another text has another node (match.js).
+		// Another text has another node (in_page/matching.lua).
 		const text = this.#node.firstChild;
 		if (text instanceof Text) this.#coloring.show(text, getComputedStyle(this.#node).color);
 	}

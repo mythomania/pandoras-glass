@@ -13,11 +13,36 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **A list item without a `Key`** can't be found again after a restart, and the window says so.
 - **The descriptions of functions** (parameters, results, marks) are in generated `_types.lua` files, separate from the `_carried.lua` files, because a page doesn't need them.
 
-`lua/everything/start.lua` is the only file with access to the computer and the only one that selects implementations. What is available from the start is its table `begins`. It has one entry, `everything.opener`, with a function `open_folder` that takes a path. So the user only gets folders that they named.
+`lua/everything/start.lua` is the only file with access to the computer, and it and its parts in `lua/everything/starting/` are the only ones that select implementations. LuaJIT allows 200 local variables in a function, and `start.lua` is one function: what belongs to one subject goes into a module in `starting/`, which gets what it uses as a table and returns what others need. There is one each for the Ways (`ways`), 3D models (`models`), fonts, the clipboard history (`clipboard`), schemas and web access (`schemas`), notebooks, indexes, sources of the search window (`search_sources`), sharing and the page (`sharing`), archives, files made for other programs (`given_files`), checking names in the settings (`checking_names`), and keys from other programs (`anywhere`). What is available from the start is its table `begins`. It has one entry, `everything.opener`, with a function `open_folder` that takes a path. So the user only gets folders that they named.
 
 ## Showing things
 
 **A Way** (`everything/way.lua`) shows one kind of thing. `start.lua` has the list, and the first one that supports a thing is used. A Way provides its own actions (`actions`), editing tools (`tools`) and the things it contains (`things`). It doesn't define shortcuts, gestures, menus or anything around the thing. Things without a Way are shown by name.
+
+**Documents open formatted** (`everything/ways/document.lua`): Markdown, HTML, Org, EPUB, Word (docx) and OpenDocument (odt), by their names (`everything/formatted.lua`) and read by `lua/documents`. In a window, `lua/pages` draws it (`everything/drawn_document.lua`); in a web page the computer sends HTML made from the same tree (`everything/rendering_texts.lua`) and the browser lays it out (`page/everything/drawing_documents.js`).
+
+- **"Edit"** (Ctrl+E) shows the text at the place that was read, "Show formatted" goes back. Both show the same open text, so undo, saving and what isn't saved are those of the text. `markdown` under `default_view` in the settings is `formatted` (default) or `text`, and what was chosen for a file stays with its window. Files over 1 MB open as text and offer to format them.
+- **Only what is text has "Edit"**, so EPUB, Word and OpenDocument files don't. HTML looks like the other documents and not as its own style sheets have it; forms and what scripts add aren't there. Org hides what isn't text: TODO, priorities, tags, dates and drawers, which "Edit" shows. A document in another format of `lua/documents` (such as rtf) needs an installed program, and opens as before.
+- **OpenDocument** (`documents/odt.lua`): text with its looks, headings, lists, tables, notes, comments, tracked changes, links to headings and bookmarks, formulas and pictures. Text in frames comes after the paragraph that has the frame. Headers, footers and drawings aren't shown, and files with a password say so.
+- **EPUB:** all chapters are one page. Links to another chapter, or a place in it, go there. In a web page the computer reads the file, and only what is shown is sent.
+- **Previews** in tiles show the beginning formatted (`everything/document_previews.lua`), without pictures. Of text only the first 4 KB are read for it, of EPUB, Word and OpenDocument files all. For a web page, the computer reads the beginning (`read_beginning` of `everything/rendered_texts.lua`) and the browser lays it out.
+- **Links** (`everything/links.lua`): to a heading, to a file seen from this one (an address that begins with `/` begins at the root of the file system, in a web page at the shared folder), or on the web, which opens in the browser. Other schemes do nothing.
+- **Pictures** are files that the text names, read when they come into view. A picture on the web is only loaded if a rule allows it (web_access.md), as its server learns when the file is opened and from which network address. Otherwise a link stands there, which offers to load it once, or always
+  for the file, the folder, the host or everything. SVG pictures, which many badges are, can't be shown in windows yet.
+- **Code** has the editor's colors if its language is given and known, up to 256 KB each.
+- **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
+
+**PDF files** (`everything/ways/pdf.lua` in windows). PDFium reads them, in a locked process that gets nothing but the open file and a few fonts (`lua/pdf/work.lua`), so a file that is made to break it can't reach anything else. If it crashes, the process is started again without that page.
+
+- **The library** isn't in the repository. When a PDF is first opened, the window asks to download it (8 MB, github.com/bblanchon/pdfium-binaries, a third party's builds). `lua/pdf/libraries.lua` has the checksum of the download, `lua/bind/libraries.lua` that of what is kept, in `libraries` of the program's data. About half of the file is for debuggers and is left out. "Licenses" shows where it's from.
+- **Another reader** can take its place: `lua/pdf/pdf.lua` has the interface (Reader and Document) that the view uses.
+- **Pages** are drawn as they're seen, in tiles of 1024 pixels at exactly the size on the screen, so they're sharp at any zoom. Until a tile is there, the page is white. Without a zoom of its own, each page is as wide as the window.
+- **Text** can be selected, copied and searched; words that are divided at the end of a line are whole then. Search reads the text of all pages, about 1 ms each. Scans have no text.
+- **Going somewhere:** links, the outline (in the search window, as headings of other documents) and "Go to page…" (Ctrl+L).
+- **The file** is read as PDFium asks for it, not all at once: 5000 pages (23 MB) open in about 16 ms.
+- **In a web page** the browser's own viewer shows the file (`page/everything/framed_pdf.js`), so nothing has to be downloaded on the computer. The viewer gets the file's address and asks for the parts it needs, if the browser does that. When a file opens, the app keeps the keyboard. After a click into the viewer, all keys go to it, and the app's shortcuts don't work (Firefox and Chrome) until a click outside of it, or Shift+Tab until its toolbar is behind. A page can't change that. In a browser without a viewer, such as Chrome on Android, the window says so and has a "Download" button.
+- **Not there yet:** forms, comments, signatures, printing, changes. Fonts that aren't in the file are replaced: by the app's font for Chinese, Japanese and Korean text, and otherwise by PDFium's own, which have no Arabic, Hebrew or Thai, among others. Windows has the code, but it wasn't tried there.
+- **Chinese, Japanese and Korean text whose font isn't in the file** is drawn with the font that the app takes for such text itself (`lua/pdf/fonts.lua`). The locked process gets the paths of at most four font files and opens them before it's locked. So the lock then also allows reading these files, and still no other: no system call was added, and it can't open anything. HarfBuzz makes a font of the regular weight out of a variable one there, as PDFium would take its thinnest. That takes about a second per language, only when a page needs it, and 200 MB while it's made. On Windows the process can only read fonts that Windows lets every such container read, not one that only the user installed.
 
 **All actions have the same form,** `{ id, needs, run }`, based on ~/git/interact (`lua/actions/`). The actions of a thing come from the functions of its interface, and their parameters are what the action needs (`everything/doing.lua`). If something is missing, it's requested in a way that fits how the action was started: after a gesture, by clicking a folder; from the command palette, with a picker; for an area, on the picture itself.
 
@@ -32,6 +57,12 @@ These present the actions, and can be replaced without changing things, Ways or 
 
 Differences from ~/git/interact: actions report their end by a callback, since there are no promises here, and pending work is an object with `cancel` (`actions/pending.lua`). The menu only appears after a third of a second, or on a click. Bindings have no releases, holds, sequences or gamepads. Search results aren't ranked by use, only actions are.
 
+### A thing inside another window
+
+`everything/nested.lua` shows a thing by its Way in a part of another window: with its own page, state, focus and actions, but without a window. Its toolbar, buttons and messages are around its part. The part is a *guest* of the window's UI ([ui.md](ui.md)).
+
+**The side preview** (Alt+P, `everything/side_preview.lua`) shows the selected file beside a folder that way. It's off by default, and whether it's shown and how wide it is are kept as settings of that folder (`folder_layout.side_preview`, `side_preview_width_pixels`). It follows the selection after 120 ms, so that moving through many files opens only the last one. Films don't start by themselves in it. What is typed in it is kept like in a window. It doesn't exist in the web page yet.
+
 ### Common actions
 
 | Action | Shortcut | |
@@ -43,6 +74,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Show changes since last commit | | the same for the last commit of the Git repository. Lines that differ are also marked beside the text (documents.md) |
 | Show as text, tree, table or graph | Ctrl+T | for structured data and tables; the graph for ComfyUI workflows |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
+| Next picture mode, or a mode by name | S | how a picture fills its window, see below |
 | Rename, Move to trash | F2, Delete | |
 | Delete permanently | Shift+Delete | Always asks first. A held key asks once, and Cancel has the focus. Not in the marking menu or the buttons; last in the search. |
 | Magnifier | | a lens over the program's windows (`lua/lens/`). On desktops that don't report window positions, it stays within one window |
@@ -54,61 +86,92 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 - **Our own windows give their own color,** with its alpha, before anything is mixed. It's read by drawing the window's display list again around the point, from front to back, until something isn't fully transparent. The magnified view shows the screen instead, as that is what one aims at.
 - **Below them, only the mixed color is known,** and the view says so. It comes from a picture of each screen (`lua/wayland/screen_pictures.lua`, `zwlr_screencopy_manager_v1`: Hyprland, sway and others with wlroots' protocols), which stands still while picking.
 - **Without window positions or a pinned surface,** as on GNOME, the view stays within our windows. A click on something fully transparent there lets the desktop pick (`org.freedesktop.portal.Screenshot`, `PickColor`: GNOME, KDE, Hyprland). Where that is missing as well, a notice says that the screen can't be read. Not built: `ext-image-copy-capture` (COSMIC) and Windows.
-- **`color_notation`** in `look.json` is how a color is written: `hex` (with alpha, the default), `hex_opaque`, `rgb` or `hsl`.
+- **`color_notation`** in the settings is how a color is written: `hex` (with alpha, the default), `hex_opaque`, `rgb` or `hsl`.
 
 ### Links
 
-A link opens what it leads to, with that path, so a file has one window and saving never replaces a link by a file. The folder's own functions never follow links (`lua/folders/folder.lua`); only the program does, for what the user opens and for previews.
+A link opens what it leads to, with that path, so saving never replaces a link by a file. The folder's own functions never follow links (`lua/folders/folder.lua`); only the program does, for what the user opens and for previews.
 
 ## Appearance
 
-The look is data (`everything/look.lua`): `shipped.look`, overridden by the user's `$XDG_CONFIG_HOME/everything/look.json`. Everything that draws reads it while drawing, so all windows update immediately, also when another program changes the file.
+The look is data (`everything/look.lua`): `shipped.look`, overridden by `appearance` in the user's [settings](settings.md). Everything that draws reads it while drawing, so all windows update immediately, also when another program changes the file.
 
-```json
-{
-  "as": "dark",
-  "all": { "opacity": 0.6, "round": 0, "colors": { "accent": "#c04a00" } },
-  "types": { "picture": { "behind": "checkerboard" } }
-}
+```toml
+[appearance]
+color_scheme = "dark"
+
+[appearance.default]
+corner_radius_scale = 0
+opacity = { window = 0.6 }
+colors = { accent = "#c04a00" }
+
+[appearance.by_type.picture]
+transparent_picture_background = "checkerboard"
 ```
 
-The header of `look.lua` lists all fields. Without `as`, the theme follows the desktop (org.freedesktop.portal.Settings). Actions such as "Make window more transparent", "Use dark theme" and "Appearance settings…" change it too, with undo.
+`everything/declared_settings.lua` has all settings. With `color_scheme = "system"`, which is the default, the theme follows the desktop (org.freedesktop.portal.Settings). Actions such as "Make window more transparent", "Use dark theme" and "Settings…" change it too, with undo.
 
 - **Fonts** can be chosen for text and for code, with an own fallback order: see [fonts.md](fonts.md).
-- **The file is created with the first change** and written after a pause. Only changed values are edited, so the rest of the file is preserved. Invalid values are reported and ignored; if the file isn't valid JSON, the previous look stays. If it's a read-only symlink, as Home Manager creates, the program says so.
+- **The file is created with the first change** and written after a pause. Only changed values are edited, so the rest of the file is preserved.
 - **Opacity applies to the background,** never to letters and pictures, and can be 0. The user's value is never corrected. It can differ for windows, search and menus.
-- **Letters get an outline** in the opposite color if the contrast could be too low over black or white (`contrast`, calculated as in WCAG 2, in `everything/seen.lua`). `outline` sets its strength; 0 turns it off.
-- **Transparent parts of a picture pass clicks and drops through** to the window below, if the picture has no background (`picture/solid.lua`; a few pixels around opaque parts count too). While the controls are visible, the window's edges can be grabbed. While cropping, the whole picture reacts. Folders and texts always react everywhere.
-- **Rounded corners** (`round`, a factor) are only drawn if the desktop leaves decorations to the program and the window isn't tiled. Pictures with transparent pixels keep their own shape.
+- **Letters get an outline** in the opposite color if the contrast could be too low over black or white (`minimum_text_contrast`, calculated as in WCAG 2, in `everything/seen.lua`). `text_outline_scale` sets its strength; 0 turns it off.
+- **Empty areas of any window can pass clicks and drops through** (`click_through_empty_space`: for all windows, a type or one file; or "Click through empty areas"). It's on for pictures, films and 3D models, and off for the rest, as a click on empty space ends the selection in a folder. A window with a background, or with nothing in it, takes the pointer everywhere. Not in the web page. `way.taken` decides it.
+- **Transparent parts of a picture** pass clicks and drops to the window below, if the picture has no background (`picture/solid.lua`; a few pixels around opaque parts count too). While the controls are visible, the window's edges can be grabbed. While cropping, the whole picture reacts. Folders and texts always react everywhere.
+- **How a picture fills a space of another shape** has one set of modes everywhere (`ui/filling.lua`), in windows and in the page: `fit` (all of it is visible), `cover` (no empty space, the rest is cut off), `stretch`, `center` (original size), `tile`, `mirrored_tile` (every second one is mirrored, so the edges fit), `nine_patch` (corners stay as they are, edges and middle are stretched) and `tiled_nine_patch` (they are repeated).
+  - *In a picture's window:* `picture.scaling_mode`, for all pictures or a single one. S goes to the next mode. The usual one is `fit`, in which the window has the shape of the picture and grows with it; in the others it can have any size. Zooming works in all but `stretch`: it scales the tiles and the edges of a nine-patch. Cropping and drawing always show the picture itself. Transparent parts pass clicks through in every mode.
+  - *Behind a transparent picture:* `transparent_picture_background = "picture"` and the table `background_picture` with its `path`, `scaling_mode` (usually `cover`) and `scale`, or "Show picture on another picture…". `scale` is for the modes with an original size. Films and 3D models have no picture behind them. An animated background stands still in windows. If its file can't be read, a message beside the window says so, as for other values of the settings that can't be used.
+  - *Nine-patches:* `nine_patch_edges_pixels = [top, right, bottom, left]`, next to `scaling_mode`. Without it, the marks of an Android `.9.png` count (`picture/nine_patch.lua`), whose outermost pixels aren't shown then; without marks, the edges are a third of the shorter side. Several stretched parts count as one, from the first to the last.
+  - Tiled, stretched and cut into nine, a picture is held in memory as a whole, with at most 2^24 pixels; a larger one is made smaller for that, unless something was drawn on it or it is a `.9.png` (`picture/filled.lua`). A device that opens the page gets the background pictures of the settings, but not their paths.
+- **Rounded corners** (`corner_radius_scale`) are only drawn if the desktop leaves decorations to the program and the window isn't tiled. Pictures with transparent pixels keep their own shape.
 - **Keyboard focus and selection are separate:** the focus ring only appears after a key was used, as with `:focus-visible`. The result of an action is selected and scrolled into view.
 
 ## Files and changes
+
+**A file in several windows.** Opening a file that has a window brings that window to the front. "Open in new window" (Shift+Enter in a folder) shows it once more.
+
+- **Texts** (also Markdown and structured data): all windows show the same text, with one undo history, one encoding and one saved state (`File` in `everything/open_text.lua`). Selection, folding and comparison belong to each window. In memory, `text/edit.lua` has twins of a text, and `ui/field.lua` a field for each.
+- **Tables and pictures:** each window has its own unsaved changes. When one is saved, the others read the file again. Changed cells stay; a crop is dropped, because it was of another picture.
+- **Closing** one of several windows keeps its unsaved changes beside those of the others (`left` in `everything/written.lua`). Opening the file again gives them back, the latest first.
+- **In a web page** a file has one window, since a page's fields (`page/ui/field.js`) can't have twins.
 
 **Files are only written by "Save".** Closing a window and "Quit" don't ask. Unsaved changes are kept, restored when the thing is opened again, indicated below its name, and can be discarded with "Discard changes". State without unsaved changes is deleted after 60 days.
 If another program has changed the file, it isn't overwritten: the window offers "Overwrite with my version" and "Load the version on disk". The old content of a picture goes to the trash first.
 
 **State** is in `$XDG_STATE_HOME/everything/`:
 
-- `open.json` has the open windows, with selection, scroll position, size, position and undo steps; what was open before; how often actions were used; and the user's own `keys` and `pointer` bindings, by action, which replace the defaults (an empty list removes them): `"pointer": { "forward": ["timeline:wheel:down"] }`. It contains no passwords. It's written one second after a change, and immediately after an action. If it can't be read, it's left alone and `open.new.json` is used.
+- `open.json` has the open windows, with selection, scroll position, size, position and undo steps; what was open before; and how often actions were used. What the user chooses is in the settings instead. It contains no passwords. It's written one second after a change, and immediately after an action. If it can't be read, it's left alone and `open.new.json` is used.
 - Typed text has one file per text (`journal.lua`, `written.lua`): the original content, then one line per step. A long content comes as it is, after a line that says how many bytes it has, and so does a long text that a step removed or put in: the program reads it from there when it's undone, instead of keeping it in memory. Each new start of the file copies them over before the old file is deleted. A step is written when the next one begins or after a one-second pause. If the program is killed, the last word can be missing; after a power failure, also what the disk hadn't stored yet, because the program doesn't wait for the disk.
 
 **Updating while it runs.** `bin/everything` runs from a copy of its files in `$XDG_CACHE_HOME/everything/program`, so that modules, libraries and helpers loaded later are of the same version. The copy is named by the names, sizes and times of the files; it's made when there is none (about 95 MB, shared with the original on Btrfs and XFS), and the ones that nothing runs from are deleted then. When a window gets the focus, at most once a minute, the program looks whether the original has changed (`everything/versions.lua`). Then "Restart to update" is the first button of each window and is in the search: it quits and starts the new version, with all windows as they were. A program in the Nix store runs from there, as it never changes. On Windows there's no copy yet.
 
-**Moving and copying** uses the clipboard or dragging (`everything/handed.lua`). Within the program, things are passed as themselves; to other programs, as files. "Cut" and "Paste" move, "Copy" and "Paste" copy, dragging moves. Content pasted without a target folder is saved in `$XDG_DATA_HOME/everything/things` and opened in a window. Files from other programs are always copied.
+**Moving and copying** uses the clipboard or dragging (`everything/handed.lua`). Within the program, things are passed as themselves; to other programs, as files. "Cut" and "Paste" move, "Copy" and "Paste" copy, dragging moves. Content pasted without a target folder is saved in `$XDG_DATA_HOME/everything/things` and opened in a window. Files from other programs are copied. The [shelf](shelf.md) keeps things between two drags.
+
+**Keys while dragging** (`drops` in `everything/shipped.lua`, `everything/dropping.lua`) are those of Windows' Explorer: Ctrl copies, Shift moves, Alt or Ctrl+Shift creates a symbolic link to the path. The window under the pointer says what the drop does ("Move to “Pictures”"), and changes it with the keys. Where there's no folder, a drop only opens things, whatever is held. Limits of Wayland:
+- The keys come from the window under the pointer. Hyprland reports them during a drag; sway doesn't, so there the ones held at the start of the drag count.
+- Other programs are offered copying only, or also moving if Shift is held when the drag starts, as a drag can't change what it offers and file managers move whenever they may. Wayland has no action for links, so there are none in other programs. We never delete anything because another program said it moved it.
+- Files from another program are moved with Shift if that program allows it, by us; it's told "copied", so that it doesn't delete anything itself. Texts and pictures without a file are always copied.
 
 - Nothing is overwritten. If a name is taken, a number is added. The system call guarantees this, even if another program creates the file at the same moment.
 - **Moving to another file system** copies everything, checks that nothing was changed meanwhile, and only then removes the originals (`files/disk_work.lua`). If it fails or is stopped before that, the copy is removed. It isn't built for Windows.
 - While a folder keeps changing, it's listed again more seldom the longer that takes (`everything/paced.lua`).
+- **A folder window keeps a name and about 100 bytes of status per file** (`everything/listed.lua`). The rest is made for the rows that are drawn. With 30,000 files, that's 13 MB more than an empty folder.
+- **From 200 selected files on, a few stand for all of them** (`everything/many.lua`): one of each kind decides which actions are offered. An action that needs every thing gets them made first, in slices of 8 ms, and is offered anew for all of them, so a wrong guess can't change anything. Selecting 30,000 files takes 0.14 s. Copying or cutting them claims the clipboard at once; the list for it is made in the background, about 0.2 ms per file.
+- **A folder's tile has a count and the first 12 names,** and isn't watched. It's made again when its folder's date has changed, which the window looks at when it gets the keyboard. In a web page, it needs "Reload".
+- **From 200 items on, moving goes in batches of 500** (`move_all` in `folders/on_disk.lua`), several thousand per second. The disk process checks each file, renames it, and syncs both folders once per batch. If the first one can't be moved that way, such as to another disk, they are moved one by one, which is much slower. Undoing and redoing use the same batches. Escape stops them too, after the current batch or item; undo or redo again does the rest. Fewer items, copying and the trash go one by one.
 - Read-only files aren't replaced.
 - Deleted files go to the system's trash (`files/trash.lua`).
 - "Delete permanently" (`deleting.lua`) counts what goes before it can be confirmed, and also removes unsaved changes, undo steps and index entries of it. Links are deleted themselves, except in a window that was opened through one: there the original is deleted, and the question says so. Folders that contain another file system are refused.
 - **Copied content stays available after its window closes,** because the window's Wayland connection stays open until something else is copied. It's lost when the program ends. clipboard.md is the design for keeping it.
 
+**Pasting into a folder** adds one file for what is on the clipboard, as one step to undo: files under their own names, a picture as "Picture <date> <time>.png", a text as .txt, a web address by itself as a link file (.url, `files/link_files.lua`). HTML is pasted as its plain text; if the other program offers none, as .html. The web page can do the same, except that HTML without plain text isn't pasted.
+
+**The name of one new item is offered to be changed:** the field for it is shown, but the folder keeps the keyboard. A key that types a character begins the name, and Left, Right, Home and End go into the field if the folder has no use for them, as Left and Right in a list. Any other key and a press elsewhere do what they always do, and end the offer. The keys are those of "begin rename" in `key_bindings`; with an empty list, nothing is offered.
+
 **Dropping from other programs** (`loose/taking.lua`, `everything/pasting.lua`). Of several types, the file's own bytes come before converted ones, and a picture before its address. The page and the address are kept as properties (`xdg.origin.url`, `everything/origins.lua`).
 - Dropped on a folder it's saved there, on a folder's item in that folder. On a window that has no use for it, it opens as its own window.
 - Firefox 160 only gives pictures that it encoded again (PNG or JPEG, so a GIF is a still), whatever types it offers. "Download original" (`net/downloading.lua`, up to 256 MB) fetches the address; nothing is fetched without that. Chromium gives the original bytes.
 - A link becomes a `.url` file with a view of its own (`ways/link.lua`): open, copy the address, download.
-- **While something is held over a folder,** it's shown faded in its place there (`everything/held.lua`): one file of this computer, or a picture of up to `preview_drops_mb` (look.json, 16 MB; 0: never). It's read once the pointer has been over the window for 0.2 s, reading stops when it leaves, and nothing is written. Once shown, it keeps its space, and what moved under the pointer because of it isn't taken as the target until the pointer moves by 8 pixels.
+- **While something is held over a folder,** it's shown faded in its place there (`everything/held.lua`): one file of this computer, or a picture of up to `max_drag_preview_megabytes` (16 MB; 0: never). It's read once the pointer has been over the window for 0.2 s, reading stops when it leaves, and nothing is written. Once shown, it keeps its space, and what moved under the pointer because of it isn't taken as the target until the pointer moves by 8 pixels.
 - **Empty space of the desktop:** "Accept drops on the desktop" puts a transparent surface below all windows (`everything/drop_surface.lua`). It's off at first, as Wayland has one input region for the pointer and for drags: the wallpaper and a shell's own background get no clicks while it's on.
 - **A shell can pass on what was dropped on it:** `bin/everything drop=-` reads `{ "screen": name, "x": , "y": , "data": { type: base64 } }` from its input (`everything/handed_over.lua`); `drop=FILE` reads it from a file. All types that were offered can be included. If the program isn't running, it's started and the command still ends at once. For quickshell, with `QtQuick`, `Quickshell`, `Quickshell.Io` and `Quickshell.Wayland`:
 
@@ -207,4 +270,4 @@ The current behavior is given first.
 5. **Log:** until the program ends, without content and without calls that only read.
 6. **Passwords:** requested after each start. Or stored, for example in the desktop's keyring?
 7. **Confirmation dialogs:** none, since everything can be undone.
-8. **`lua/loose`, `bin/loose`, `examples/` and `lua/example`:** may they be deleted once the program replaces them?
+8. **`lua/loose`, `bin/loose`, `examples/` and `lua/example`:** answered "yes". They are deleted, with the tests that depended on them; `lua/loose` keeps `handing.lua`, `naming.lua` and `taking.lua`, which the program uses.

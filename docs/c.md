@@ -44,7 +44,7 @@ Look the fact up in the documentation or the source code, and name the place tha
 - The place must prove the claim. For "C doesn't keep it", that usually means checking every field that could store the pointer. **If nothing proves it, don't write the claim.**
 - A claim that is unknown, misspelled, contradictory, unused or about the wrong kind of parameter is an error. Contradictions between sources are resolved with `overrules(source, function)`.
 
-Some claims are generated from machine-readable sources: man-pages, syzkaller, LLVM's `BuildLibCalls`, Vala bindings, HarfBuzz's annotations (`tools/claims/readers.lua`), and assertions in Box2D and Box3D (`checks.lua`). Rules for these readers:
+Some claims are generated from machine-readable sources: man-pages, syzkaller, LLVM's `BuildLibCalls`, Vala bindings, HarfBuzz's annotations (`tools/claims/readers.lua`), and assertions in Box3D (`checks.lua`). Rules for these readers:
 
 1. They read notation and a fixed list of sentences, never free prose.
 2. The number and types of the parameters must match the header, because functions with the same name can differ.
@@ -64,7 +64,7 @@ Little can be generated: of 121 functions the library used at first, 12 were cal
 | What does it point to? | `is_string(p)`: zero-terminated. `is_length_of(n, p)`: `n` elements; `is_size_of(n, p)`: `n` bytes; `has_length(p, 2)`; `is_one(p)`. `is_length_at(n, p)`, `is_size_at(n, p)`: `*n` is the capacity before and the count after. `is_list_of_strings(p)`: NULL-terminated array. `is_data_for(p, callback)`: always NULL. `is_field_of(p, T.f)`: a field of an object | yes, unless it's an opaque struct, which becomes a handle |
 | Is any content safe? | `takes_any(p)`, also for a type or field | yes, unless C only writes |
 | Does it contain addresses? | `is_plain(p)`: no | yes, for `void *` |
-| Does C keep it? | `keeps_nothing(p)`, `is_kept_by(p, x)`, with `takes_reference(p)` if `x` holds its own reference | yes, also for each address in a struct |
+| Does C keep it? | `keeps_nothing(p)`, `is_kept_by(p, x)`, with `takes_reference(p)` if `x` holds its own reference; `is_kept_forever(p)` for memory that C only reads and never lets go of | yes, also for each address in a struct |
 | Does the call free it? | `releases(p)`; `releases_at(p)` for `free(T **)` | part of the previous question |
 | Must an output slot be initialized? | `is_null_before(p)`, `only_writes(p)` | yes, for objects |
 | Does C write to it? | `only_reads(p)`, or `const` in the header | no; without it, strings aren't accepted |
@@ -101,12 +101,14 @@ Each field is a function: `c.AVFrame_width(frame)`, `c.AVFrame_set_width(frame, 
 
 | Question | Claims | Required |
 |---|---|---|
-| When is it called? | `is_called_during(cb)`: only during this call. `is_called_until(cb, x)`: as long as `x` exists | yes |
+| When is it called? | `is_called_during(cb)`: only during this call. `is_called_until(cb, x)`: as long as `x` exists; for a callback in a struct, `x` can be the result of the function that gets the struct. `is_called_forever(cb)`: for one in a struct that `is_kept_forever` | yes |
 | On which thread? | `is_called_on_same_thread(cb)`, `is_called_on_other_threads(cb)` | if the library starts threads |
 | By which functions? | `is_called_through(cb, x)`: only by calls involving `x` | no, but every call into the library is slow without it |
 | Are its arguments valid later? | `is_valid_during(p, cb)`; `is_new(p)` for an object created for this call | yes; `is_new` only to use the object |
 | What if the Lua function fails? | `is_answer_after_error(cb, 0)` | if it returns something |
 | Is every return value safe? | `takes_any_answer(cb)`, `answers_between(cb, 0, 10)` | if it returns something |
+| Does C only hand back the address that it returns? | `is_only_handed_back(cb)`: Lua returns a whole number in its place, 0 for NULL, and gets that number wherever a callback's parameter `is_only_handed_back` as well | if it returns an address |
+| May a buffer that it fills be NULL? | `never_null(p)`, `may_be_null(p)` | yes |
 
 An error in a callback is stored and raised once C has returned, because an error can't pass through C. A callback that refers to the object that keeps it is never freed, so close that object explicitly.
 
@@ -118,7 +120,7 @@ Variadic functions, and functions whose behavior depends on a constant, are spli
 
 ### What a C type doesn't ask
 
-- **For each library:** `needs_no_start()`. Libraries that need an initialization function aren't supported yet.
+- **For each library:** `needs_no_start()`, or `is_started_by(f)`: the function that has to be called once before all others. lua/bind calls it when the library is loaded.
 - **For each object type:** the order question above.
 - **Functions that don't return once on the calling thread.** `noreturn` and `returns_twice` in the header are recognized, and there's a list with `vfork`, `setjmp`, `longjmp`, `clone`, `pthread_exit` and functions that install signal handlers. For every other function this is assumed.
 
@@ -126,7 +128,7 @@ Variadic functions, and functions whose behavior depends on a constant, are spli
 
 Structs can be passed and returned by value. LuaJIT doesn't compile such calls, so they cost about 0.5 µs.
 
-`is_id(b2BodyId)` marks a struct that only names an object. It needs `is_checked_by(b2BodyId, b2Body_IsValid)`, which is called before each use, so a stale ID is an error whatever destroyed the object. The same ID is the same Lua object. Box2D's generation counter has 16 bits, so after 65,536 reuses an old ID can refer to a new object; that's wrong, but memory-safe.
+`is_id(b3BodyId)` marks a struct that only names an object. It needs `is_checked_by(b3BodyId, b3Body_IsValid)`, which is called before each use, so a stale ID is an error whatever destroyed the object. The same ID is the same Lua object. Box3D's generation counter has 16 bits, so after 65,536 reuses an old ID can refer to a new object; that's wrong, but memory-safe.
 
 Other claims are checked before the call as well: `is_only_for(x, f, v)` (`f(x)` must be `v`), `is_below(n, f, x)`, `belongs_to(x, f, y)`, `is_another(x, y)`, `is_at_most(x, y)`, `is_never_after(x, f)`, `is_true(x)`, `is_unit(v, d)`, `are_apart(p, q, d)`, `are_below(x.indices, x.count)`, `is_unfinished_until(x, f, y)`. The functions used must have no side effects and accept every value.
 
@@ -256,8 +258,8 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
 
 - **HarfBuzz** validates a font once and then trusts its memory, so fonts are copied, never mapped. Large tables (`glyf`, `CFF` and bitmaps above 2 MB) aren't loaded: shaping uses a font without them, and each glyph is drawn from a small font containing only that glyph (`lua/text/one_glyph.lua`).
   Fonts with `COLR`, `sbix`, variations without `HVAR` or large subroutines are read whole. This saves up to 140 MB with CJK and emoji fonts, and costs 0.18 ms when a CJK glyph is first drawn.
-- **Box2D and Box3D** produce the same results for the same steps on x86_64 and aarch64, with any number of threads, if the library version is the same. So a history can store inputs instead of positions, as long as that version is kept.
-  Some functions are restricted because of bugs in the libraries: `SetAwake` can only wake a body, and in Box3D, pre-solve events are unavailable and meshes are static. `tests/bind/box_mistakes.c` reproduces them; they haven't been reported.
+- **Box3D** produces the same results for the same steps on x86_64 and aarch64, with any number of threads, if the library version is the same. So a history can store inputs instead of positions, as long as that version is kept.
+  Some functions are restricted because of bugs in the library: `SetAwake` can only wake a body, pre-solve events are unavailable and meshes are static. `tests/bind/box_mistakes.c` reproduces them; they haven't been reported.
 - **`qsort`** isn't available: an inconsistent comparison corrupts memory in some C libraries, and `table.sort` is faster.
 - **`setsockopt`** only allows `SO_REUSEADDR` and `TCP_NODELAY`. Each further option must be examined, since some take addresses.
 

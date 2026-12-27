@@ -115,11 +115,11 @@ return function(o)
 			local noted, all, now_ms, last_kept = changes.new(), around.kept:timers(), around.now_ms, kept_of(around.saved)
 			-- Without it, the user has just opened the film, and it plays.
 			local state = last_kept or { at = 0, volume = 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
-			local plays = last_kept == nil
+			local plays = last_kept == nil and not around.starts_still
 			local film, player, trouble, gone, is_closed = nil, nil, nil, nil, false
 			--: is(film, Optional(films.Film)); is(player, Optional(players.Player)); is(trouble, Optional(String)); is(gone, Optional(String)); is(is_closed, Boolean)
 			local texts, others = {}, {} --: is(texts, List(Text)); is(others, List(films.Film))
-			local placed = on_plane.new(around, "film")
+			local placed = on_plane.new(around, "film", nil)
 
 			local function from()
 				--: is_function(from, {}, { films.From })

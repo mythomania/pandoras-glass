@@ -46,7 +46,9 @@ If another view of the same data should show it too, it belongs to the data. Oth
 - An element's identity is the path of the `key`s around it. Elements without a key don't count, so wrapping something in a group changes nothing. Keys must be unique among siblings.
 - The focused item of a list stays alive when it's scrolled out of view. If the focused element disappears, the focus returns to where it came from, or to the nearest focusable ancestor.
 
-Undo isn't part of the layer. Text fields undo typing; everything else is up to the program. `things/history.lua` provides a history with a memory limit.
+Undo isn't part of the layer. Text fields undo typing; everything else is up to the program.
+
+**Guests:** a part of a tree can have a `ui.kept` of its own (`kept:guest`, `Part.guest`), so that its paths, state, focus and timers are apart from those around it and stay valid when it's shown elsewhere. `everything/nested.lua` shows whole things that way.
 
 ## Layout
 
@@ -77,7 +79,7 @@ The context menu of a whole window opens in its own popup (`ui/popped.lua`) and 
 
 The UI is brought up to date before each event, so an event never acts on an outdated tree. A drag keeps calling the function it started with, even if the element is described again meanwhile.
 
-Commands and their keys are data (`ui/bindings.lua`): code refers to commands, never to keys.
+Commands and their keys are data (`ui/bindings.lua`): code refers to commands, never to keys. The key `character` stands for any that types one. A binding with `if_unused` only applies to a key that neither what has the focus nor another binding has a use for.
 
 **Not supported:** touch in windows (the window reports it, but the layer ignores it), pinch gestures on touchpads (`zwp_pointer_gestures_v1`), and selecting text across several elements.
 
@@ -130,5 +132,3 @@ With 100,000 songs in a window of 900×1200 pixels, including drawing: selecting
 | `kept`, `choice`, `field`, `place`, `state` | UI state |
 | `meaning`, `atspi` | accessibility |
 | `window`, `person` | windows; text scale, direction and fonts |
-
-`bin/luajit examples/run.lua songs` and `controls` show examples.

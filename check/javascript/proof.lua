@@ -440,6 +440,17 @@ return function(c)
 		return all
 	end
 
+	-- { [Table] = type }: the instances that a literal in setmetatable makes, and all such types of this file. The literal itself has no type.
+	local makes, is_own = {}, {}
+	each(facts.chunk.body, function(node)
+		if node.type == "Call" and #node.args == 2 and strip(node.args[1]).type == "Table" and strip(node.args[2]).type == "Name" then
+			local instances = declarations[strip(node.callee)] == "setmetatable" and facts.class(declarations[strip(node.args[2])])
+			if instances then
+				makes[strip(node.args[1])], is_own[instances] = instances, true
+			end
+		end
+	end)
+
 	-- What is put into a field of this table, wherever that is. What could be another table's counts, too, if it isn't sure.
 	local by_table = {}
 	local function put_into(type, key)
@@ -456,6 +467,9 @@ return function(c)
 					for _, literal in ipairs(literals or {}) do
 						is_other = is_other and literal ~= owner
 					end
+				end
+				if not owner and makes[one.literal] and is_own[type] then
+					is_other = makes[one.literal] ~= type
 				end
 				if not is_other then
 					list[#list + 1] = one

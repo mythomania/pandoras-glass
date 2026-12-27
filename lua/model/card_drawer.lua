@@ -11,13 +11,16 @@
 -- The bytes that go to the card are a copy that nobody else can change, and only what scene.check_primitive found
 -- sound in that copy is drawn: the shaders read wherever indices and Views lead.
 local cameras = require("model.camera")
+local checking = require("model.checking")
 local drawing = require("model.drawing")
+local folds = require("model.fold")
 local memories = require("bind.memory")
 local on_card = require("model.on_card")
 local orders = require("gpu.orders")
 local pieces = require("model.pieces")
 local raster = require("draw.raster")
 local scenes = require("model.scene")
+local smaller = require("model.smaller")
 local solid = require("gpu.solid")
 local writers = require("model.card_writer")
 
@@ -26,9 +29,6 @@ local writers = require("model.card_writer")
 --: Options = { memory = memories.Memory, card = Card, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Function({}, { Number }),
 --:     longest_ms = Function({}, { Number }), most_textures = Function({}, { Number }) }
 
--- How long checking goes on before others get their turn (ms), and how many indices and vertices are checked between
--- two looks at the clock.
-local SLICE_MS, ELEMENTS = 4, 20000
 -- How long a picture waits for the card's process to start (ms), and how often it looks.
 local STARTS_MS, LOOKS_MS = 15000, 30
 -- A picture is drawn in several orders, each of which has as many triangles as can cost as much as
@@ -48,31 +48,6 @@ local BOXES = 8192
 local LIGHT, LIGHT_MUCH, ABOVE, BELOW = { -0.371, 0.743, 0.557 }, 0.8, 0.35, 0.15
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
-
--- A picture at half the width and height: each pixel the mean of four, colors weighted by their alpha as they aren't
--- multiplied with it.
-local function halve(memory, image)
-	--: is(memory, memories.Memory); is(image, raster.Image)
-	local w, h = max(1, floor(image.w / 2)), max(1, floor(image.h / 2))
-	local out = memory.UInt32s(w * h)
-	local from, to = image.px:bytes(), out:bytes()
-	local right, below = image.w > 1 and 4 or 0, image.h > 1 and 4 * image.w or 0
-	for y = 0, h - 1 do
-		for x = 0, w - 1 do
-			local at, into = 4 * (2 * y * image.w + 2 * x), 4 * (y * w + x)
-			local a1, a2, a3, a4 = from:get(at + 3), from:get(at + right + 3), from:get(at + below + 3), from:get(at + below + right + 3)
-			local alpha = a1 + a2 + a3 + a4
-			for part = 0, 2 do
-				local sum = alpha == 0 and from:get(at + part) + from:get(at + right + part) + from:get(at + below + part) + from:get(at + below + right + part)
-					or (from:get(at + part) * a1 + from:get(at + right + part) * a2 + from:get(at + below + part) * a3 + from:get(at + below + right + part) * a4) * 4 / alpha
-				to:set(into + part, floor(sum / 4 + 0.5))
-			end
-			to:set(into + 3, floor(alpha / 4 + 0.5))
-		end
-	end
-	return { px = out, w = w, h = h }
-end
---: is_function(halve, { memories.Memory, raster.Image }, { raster.Image })
 
 local function megabytes(bytes)
 	--: is(bytes, Number)
@@ -94,19 +69,17 @@ return function(o)
 		local words = o.memory.UInt32s(layout.words)
 		local bytes, views = words:bytes(), {}
 		--: is(views, Map(Number, memories.View))
-		local lacks, sound, is_closed = {}, {}, false
-		--: is(lacks, List(scenes.Lack)); is(sound, Map(Number, Set(Number)))
+		local lacks, is_closed = {}, false
+		--: is(lacks, List(scenes.Lack))
 		for _, lack in ipairs(scene.lacks) do lacks[#lacks + 1] = lack end
 		local function lack(kind, text, details)
 			--: is(kind, String); is(text, String); is(details, List(String))
 			if #details > 0 then lacks[#lacks + 1] = { kind = kind, text = text, count = #details, is_minor = false, details = details } end
 		end
 		--: is_function(lack, { String, String, List(String) }, {})
-		local has = function(mesh, primitive)
-			local of = sound[mesh]
-			return of ~= nil and of[primitive] == true
-		end
-		--: is(has, on_card.Has)
+		-- Until they're checked, none is sound.
+		local has = function() return false end
+		--: is(has, checking.Has)
 
 		-- What the card's process has: its writer, and the numbers there of the records, the picture that is drawn into
 		-- and the textures (pictures[...].id), 0 for none. is_sent: it has the records. is_pictured: and every texture that
@@ -117,8 +90,9 @@ return function(o)
 		--: is(process, Optional(writers.Writer))
 		local pictures, textures, draws, hears = {}, {}, {}, {}
 		--: is(pictures, Map(Number, on_card.Pictured)); is(textures, Map(Number, raster.Image)); is(draws, List(on_card.Draw)); is(hears, List(Function({}, {})))
+		local fold = { scale = 1, center = { 0, 0, 0 } } --: is(fold, folds.Fold)
 		local function rewrite()
-			draws = on_card.write(scene, layout, words, has)
+			draws = on_card.write(scene, layout, words, has, fold)
 			is_sent = false
 		end
 
@@ -188,11 +162,12 @@ return function(o)
 			local constants = o.memory.UInt32s(solid.CONSTANTS)
 			local reals = constants:floats()
 			local start = #solid.constants - 1
-			for i = 1, 16 do reals:set(start + i, projection.to_screen[i] or 0) end
+			local to_screen, eye = on_card.folded(fold, projection.to_screen, projection.eye)
+			for i = 1, 16 do reals:set(start + i, to_screen[i] or 0) end
 			local light = projection.light or { LIGHT[1] or 0, LIGHT[2] or 0, LIGHT[3] or 0, LIGHT_MUCH, ABOVE, BELOW }
-			for i = 1, 3 do reals:set(start + 16 + i, projection.eye[i] or 0) end
+			for i = 1, 3 do reals:set(start + 16 + i, eye[i] or 0) end
 			for i = 1, 6 do reals:set(start + 19 + i, light[i] or 0) end
-			local walk, is_first, began = pieces.new(function(index) return draws[index] end, projection.to_screen, wide, high), true, o.now_ms()
+			local walk, is_first, began = pieces.new(function(index) return draws[index] end, to_screen, wide, high), true, o.now_ms()
 			local function cost(count, pixels) return solid.cost(own.costs, count, pixels) end
 			--: is(cost, pieces.Cost)
 			-- The draws of the next order, and how many numbers they are.
@@ -276,7 +251,7 @@ return function(o)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {}))
 			if not (w >= 1 and h >= 1 and w * h <= MOST_PIXELS) then return done(nil, "the picture is too large") end
-			local how = pieces.check(function(index) return draws[index] end, projection.to_screen)
+			local how = pieces.check(function(index) return draws[index] end, (on_card.folded(fold, projection.to_screen, projection.eye)), fold.scale)
 			if how == "large" then return done(nil, "it's too large for a graphics card to draw") end
 			if how == "small" then return done(nil, "it's too small for a graphics card to draw") end
 			if how == "far" then return done(nil, "this view is too far away to draw") end
@@ -334,7 +309,7 @@ return function(o)
 							end
 							local before = textures[largest]
 							if not before then break end
-							local half = halve(o.memory, before)
+							local half = smaller.halve(o.memory, before)
 							textures[largest], lessened[largest], held = half, true, held - 4 * size + 4 * half.w * half.h
 							local known, own = pictures[largest], o.card.writer()
 							if known and known.id ~= 0 and own and own == process then orders.code.gone(own.steps, known.id) end
@@ -360,50 +335,20 @@ return function(o)
 
 		local function finish()
 			if is_closed then return end
-			rewrite()
 			local least, most = on_card.bound(scene, has)
+			if least and most then fold = on_card.fold(least, most) end
+			rewrite()
 			if not least or not most or #draws == 0 then return told(nil, "it has no triangles that can be shown") end
 			ask_pictures()
 			told({ least = least, most = most, lacks = lacks, draw = draw, changed = function(hear) hears[#hears + 1] = hear end, is_whole = function() return awaited == 0 end, close = close }, nil)
 		end
 
-		-- Each primitive of each mesh is checked once, however many nodes show it.
 		local function check()
-			local mesh, number, checking, damaged = 1, 1, nil, {}
-			--: is(checking, Optional(scenes.Checking)); is(damaged, List(String))
-			local function go_on()
-				if is_closed then return end
-				local until_ms = o.now_ms() + SLICE_MS
-				repeat
-					local of = scene.meshes[mesh]
-					if not of then
-						lack("damaged", #damaged == 1 and "One part is damaged and left out." or #damaged .. " parts are damaged and left out.", damaged)
-						return finish()
-					end
-					local primitive = of.primitives[number]
-					if not primitive then
-						mesh, number = mesh + 1, 1
-					else
-						local now = checking or scenes.check_primitive(primitive, views)
-						checking = now
-						local result = now.check_more(ELEMENTS)
-						local is_over = true
-						if result.is == "sound" then
-							primitive.least, primitive.most, primitive.boxes, primitive.sizes = result.least, result.most, result.boxes, result.sizes
-							local set = sound[mesh] or {}
-							--: is(set, Set(Number))
-							set[number], sound[mesh] = true, set
-						elseif result.is == "damaged" then
-							damaged[#damaged + 1] = (of.name ~= "" and of.name or "mesh " .. mesh) .. ", part " .. number .. ": " .. result.why
-						else
-							is_over = false
-						end
-						if is_over then number, checking = number + 1, nil end
-					end
-				until o.now_ms() >= until_ms
-				o.wake(go_on, 0)
-			end
-			go_on()
+			checking.run({ wake = o.wake, now_ms = o.now_ms }, scene, views, function() return is_closed end, function(found, damaged)
+				has = found
+				lack("damaged", #damaged == 1 and "One part is damaged and left out." or #damaged .. " parts are damaged and left out.", damaged)
+				finish()
+			end)
 		end
 
 		local unread = {}

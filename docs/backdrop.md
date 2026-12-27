@@ -1,21 +1,19 @@
 # What is behind a surface
 
-`backdrop` in `look.json` is a list of effects that are applied one after another to what lies behind a translucent surface, before the surface's own color is drawn on it. (`behind` is something else: what is behind transparent pictures.)
+`backdrop_effects` in the settings is a list of effects that are applied one after another to what lies behind a translucent surface, before the surface's own color is drawn on it. (`transparent_picture_background` is something else: what is behind transparent pictures.)
 
-```json
-{ "all": {
-  "backdrop": {
-    "window": [],
-    "menu": [{ "kind": "blur", "radius": 12 }, { "kind": "color", "saturation": 1.4 }, { "kind": "noise", "amount": 0.02 }]
-  } } }
+```toml
+[appearance.default.backdrop_effects]
+window = []
+menu = [{ kind = "blur", radius = 12 }, { kind = "color", saturation = 1.4 }, { kind = "noise", amount = 0.02 }]
 ```
 
-- **Surfaces** are `window`, `finder` (the command palette), `menu` (menus and the controls beside a window), `marking` (the marking menu) and `panel` (what opens over a window's content: the panels for sorting and filtering, suggestions and explanations while typing). A list directly in `backdrop` is for all of them. `marking` is as `menu` if it isn't set, and `panel` as `marking`. The same holds for their `opacity`. Edges and text previews in folders have an opacity, but no effects.
+- **Surfaces** are `window`, `search_window` (the command palette), `menu` (menus and the controls beside a window), `marking_menu` and `panel` (what opens over a window's content: the panels for sorting and filtering, suggestions and explanations while typing). `marking_menu` is as `menu` if it isn't set, and `panel` as `marking_menu`. The same holds for their `opacity`. Edges and text previews in folders have an opacity, but no effects.
 - As usual it can be set for everything, a type or one thing. A later layer replaces the list of a surface as a whole.
 - **An empty list** means no effect. If nothing is set, windows and the command palette are blurred where the desktop can do that, unless their opacity is 0, and menus have no effect.
 - **Behind an opaque surface** nothing is calculated.
 - **Tint** isn't an effect of its own: that's the surface's color with its `opacity`.
-- **`blur`** is the short form: `false` is an empty list for all surfaces, `true` a blur with the usual values. If both are in the same layer, `backdrop` counts more.
+- **For all surfaces at once** there is `default`, as in the other tables of this kind ([settings.md](settings.md)): `backdrop_effects = { default = [] }` turns off all effects.
 
 | Kind | Values | |
 |---|---|---|

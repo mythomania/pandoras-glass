@@ -1,6 +1,8 @@
 -- Folders on the disks of this computer.
 --
---   folders({ start, wake, now_ms, watch, is_low }) -> { at(path) -> a folder.Folder, copy, close() }. copy(entry, place, told): of a file or folder from here to a folder from here, in a process of its own meanwhile, with all
+--   folders({ start, wake, now_ms, watch, is_low }) -> { at(path) -> a folder.Folder, copy, outline, glance, close() }. outline(path, told): what is there, with little about each, for long lists; told(Outline) or told(nil, why)
+--     glance(path, most, told): how many names there are that aren't hidden, and the first of them by name.
+-- copy(entry, place, told): of a file or folder from here to a folder from here, in a process of its own meanwhile, with all
 --     metadata and links. Until it's finished, it's called NAME.part, which remains if a folder is stopped or fails. nil: it isn't from here. start: of companions.lua. watch(path, heard) -> stop, or nil and why,
 --     heard: files.on_disk's Heard; or nil: then changes can't be followed. is_low: with low priority, for work that nobody waits for
 --
@@ -25,6 +27,13 @@ local results = require("results")
 
 --: Options = { is_low = Optional(Boolean), start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch = Optional(Function({ String, on_disk.Heard }, { Optional(Function({}, {})), Optional(String) })) }
 --: local Running = results.Running
+-- By number: name, whether it's a folder, bytes and time of the last change of a file, or that of a folder. mark: another text once anything about it is different. entry(i): as list has it
+--: Outline = { names = List(String), is_folder = Map(Number, Boolean), sizes = Map(Number, Number), times = Map(Number, Number), hidden = Map(Number, Boolean), marks = List(String), entry = Function({ Number }, { Optional(folders.Entry) }) }
+--: Glance = { count = Number, names = List(String) }
+--: Outlined = { outline = Function({ Function({ Optional(Outline), String }, {}) }, {}), glance = Function({ Number, Function({ Optional(Glance), String }, {}) }, {}) }
+-- mark: of an Outline, "": whatever has the name now. to_name: "": its own, with a number if that is taken
+--: ToMove = { name = String, mark = String, to_name = String }
+--: MovedItem = { name = String, mark = String }
 --: local Nothing = results.Nothing
 --: local Value = apart_values.Value
 --: local Status = on_disk.Status
@@ -37,6 +46,8 @@ local results = require("results")
 -- Bytes per message.
 local PIECE = 4 * 2 ^ 20
 local LOOK_AGAIN_MS = 1000
+-- How long reading a list goes on before others have their turn.
+local TURN_MS = 8
 local NONE = apart_values.NONE
 
 return function(options)
@@ -48,6 +59,7 @@ return function(options)
 	local known_files = weak_map() --: is(known_files, Map(files.File, Known))
 	local known_places = weak_map() --: is(known_places, Map(folders.PlacedFile, String))
 	local known_folders = weak_map() --: is(known_folders, Map(folders.Subfolder, KnownFolder))
+	local outlines = weak_map() --: is(outlines, Map(folders.Folder, Outlined))
 	local identities = identities_of.new()
 	local function is_same(one, other)
 		--: is(one, Optional(Known))
@@ -300,6 +312,14 @@ return function(options)
 						if now then told(results.done(changed(now))) end
 					end)
 					return { stop = function() end }
+				end,
+				set_changed_at = function(seconds, told)
+					local whole = math.floor(seconds)
+					ask("set_changed_at", { full, disk_work.to_value(status), whole, math.floor((seconds - whole) * 1e9) }, true, told, function(values)
+						local now = disk_work.to_status(values[1])
+						if now then told(results.done(changed(now))) end
+					end)
+					return { stop = function() end }
 				end } --: is(own, files.File)
 			own.list_properties = function(told)
 				return looking(function(tell)
@@ -472,6 +492,15 @@ return function(options)
 				end)
 			end
 			--: is_function(adding, { String }, { Function({ results.Told(folders.NewFileWriting) }, { Running }) })
+			local function entry_of(name, status, leads_to)
+				--: is(name, String); is(status, Status); is(leads_to, String)
+				local full = below(where, name)
+				if status.kind == "file" then return M.placed(full, name, status) end
+				if status.kind == "dir" then return M.subfolder(full, name, status) end
+				if status.kind == "link" then return { is = "link", is_hidden = status.is_hidden, told_by = told_by(status), name = name, leads_to = leads_to, remove = removable(full, status) } end
+				return { is = "other", is_hidden = status.is_hidden, told_by = told_by(status), name = name, remove = removable(full, status) }
+			end
+			--: is_function(entry_of, { String, Status, String }, { folders.Entry })
 			local function entry(one)
 				--: is(one, Value)
 				local status = disk_work.to_status(one)
@@ -481,13 +510,54 @@ return function(options)
 				elseif one.kind == "fields" then name, leads_to = one.fields.name, one.fields.leads_to
 				else name = nil end
 				if not status or type(name) ~= "string" then return nil end
-				local full = below(where, name)
-				if status.kind == "file" then return M.placed(full, name, status) end
-				if status.kind == "dir" then return M.subfolder(full, name, status) end
-				if status.kind == "link" then return { is = "link", is_hidden = status.is_hidden, told_by = told_by(status), name = name, leads_to = type(leads_to) == "string" and leads_to or "", remove = removable(full, status) } end
-				return { is = "other", is_hidden = status.is_hidden, told_by = told_by(status), name = name, remove = removable(full, status) }
+				return entry_of(name, status, type(leads_to) == "string" and leads_to or "")
 			end
 			--: is_function(entry, { Value }, { Optional(folders.Entry) })
+			local function outline(told)
+				--: is(told, Function({ Optional(Outline), String }, {}))
+				ask("list", { path, was }, false, function(trouble) told(nil, results.why(trouble)) end, function(values)
+					local found = values[1]
+					local packed = type(found) == "table" and found.kind == "items" and found.items or {} --: is(packed, List(Value))
+					local names, marks, is_folder, sizes, times, hidden = {}, {}, {}, {}, {}, {}
+					--: is(names, List(String)); is(marks, List(String)); is(is_folder, Map(Number, Boolean)); is(sizes, Map(Number, Number)); is(times, Map(Number, Number)); is(hidden, Map(Number, Boolean))
+					local own = { names = names, marks = marks, is_folder = is_folder, sizes = sizes, times = times, hidden = hidden, entry = function(i)
+						local name, mark = names[i], marks[i]
+						if not name or not mark then return nil end
+						return entry_of(name, disk_work.from_text(mark))
+					end } --: is(own, Outline)
+					local at = 0
+					local function go_on()
+						-- For a few ms, then others have their turn.
+						local until_ms = tools.now_ms() + TURN_MS
+						while at < #packed do
+							at = at + 1
+							local text, name = packed[at], nil --: is(name, Optional(String))
+							for _, one in ipairs(type(text) == "string" and apart_values.unpacked(text) or {}) do
+								if type(one) ~= "string" then continue end
+								if not name then name = one continue end
+								local i = #names + 1
+								local kind, size, time, is_hidden = disk_work.glance_at(one)
+								names[i], marks[i], name = name, one, nil
+								if kind == "dir" then is_folder[i], times[i] = true, time elseif kind == "file" then sizes[i], times[i] = size, time end
+								if is_hidden then hidden[i] = true end
+							end
+							if tools.now_ms() >= until_ms and at < #packed then return tools.wake(function() go_on() end, tools.now_ms()) end
+						end
+						told(own, "")
+					end
+					--: is_function(go_on, {}, {})
+					go_on()
+				end)
+			end
+			local function glance(most, told)
+				--: is(most, Number); is(told, Function({ Optional(Glance), String }, {}))
+				ask("glance", { path, was, most }, false, function(trouble) told(nil, results.why(trouble)) end, function(values)
+					local count, names = values[1], {} --: is(names, List(String))
+					for i, one in ipairs(values) do if i > 1 and type(one) == "string" then names[#names + 1] = one end end
+					local own = { count = type(count) == "number" and count or 0, names = names } --: is(own, Glance)
+					told(own, "")
+				end)
+			end
 			local own = {
 				find_one = function(name, told)
 					if folders.problem_of_name(name) then return results.later(tools, told, results.done(nil)) end
@@ -498,13 +568,24 @@ return function(options)
 				list = function(told)
 					return looking(function(tell)
 						ask("list", { path, was }, false, tell, function(values)
-							local found, items = values[1], {}
-							--: is(items, List(folders.Entry))
-							for _, one in ipairs(type(found) == "table" and found.kind == "items" and found.items or {}) do
-								local read = entry(one)
-								if read then items[#items + 1] = read end
+							local found = values[1]
+							local packed = type(found) == "table" and found.kind == "items" and found.items or {} --: is(packed, List(Value))
+							-- In parts, since what is kept of an entry while it can be used is about 5 KB.
+							local function part(i)
+								--: is(i, Number)
+								local text, items = packed[i], {}
+								--: is(items, List(folders.Entry))
+								local name = nil --: is(name, Optional(String))
+								for _, one in ipairs(type(text) == "string" and apart_values.unpacked(text) or {}) do
+									if type(one) ~= "string" then continue end
+									if not name then name = one continue end
+									items[#items + 1], name = entry_of(name, disk_work.from_text(one)), nil
+								end
+								if i >= #packed then return results.part(items, nil) end
+								return results.part(items, function(next_told) return results.later(tools, next_told, part(i + 1)) end)
 							end
-							tell(results.part(items, nil))
+							--: is_function(part, { Number }, { results.Done(results.Part(folders.Entry)) })
+							tell(part(1))
 						end)
 					end, told)
 				end,
@@ -543,7 +624,7 @@ return function(options)
 				end,
 				follow_changes = follow(where),
 			} --: is(own, folders.Folder)
-			places[own] = where
+			places[own], outlines[own] = where, { outline = outline, glance = glance }
 			return own
 		end
 		--: is_function(M.folder, { Where }, { folders.Folder })
@@ -617,5 +698,28 @@ return function(options)
 	return { copy = copy, at = function(path)
 		--: is(path, String)
 		return on(start(), path)
+	end, outline = function(path, told)
+		--: is(path, String); is(told, Function({ Optional(Outline), String }, {}))
+		local own = outlines[on(start(), path)]
+		if own then own.outline(told) end
+	end, glance = function(path, most, told)
+		--: is(path, String); is(most, Number); is(told, Function({ Optional(Glance), String }, {}))
+		local own = outlines[on(start(), path)]
+		if own then own.glance(most, told) end
+	end, move_all = function(from, to, items, told)
+		--: is(from, String); is(to, String); is(items, List(ToMove)); is(told, Function({ List(MovedItem), String }, {}))
+		local asked = {} --: is(asked, List(Value))
+		for _, one in ipairs(items) do asked[#asked + 1], asked[#asked + 2], asked[#asked + 3] = one.name, one.mark, one.to_name end
+		start().ask("rename_all", { from, disk_work.OUTERMOST, to, disk_work.OUTERMOST, apart_values.packed(asked) }, function(values, why)
+			local packed, ended = values and values[1], values and values[2]
+			local out = {} --: is(out, List(MovedItem))
+			if type(packed) ~= "string" then return told(out, why or "the process for disk access ended unexpectedly") end
+			local texts = apart_values.unpacked(packed)
+			for i = 1, #texts, 2 do
+				local name, mark = texts[i], texts[i + 1]
+				if type(name) == "string" and type(mark) == "string" then out[#out + 1] = { name = name, mark = mark } end
+			end
+			told(out, type(ended) == "string" and ended or "")
+		end)
 	end, close = close }
 end

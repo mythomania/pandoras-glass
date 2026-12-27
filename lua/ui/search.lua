@@ -4,7 +4,7 @@
 --   search.new(kept) -> Search. ui.shown has one per window, for the documents in it
 --   search:open(name, searched, mode): shows the bar next to the thing with this name. If it's already open, selects the text in it. mode: "find"; "replace" and "line" only with searched.editing
 --   search:close(): returns the focus to where it was
---   search.searched: what is being searched, or nil. search:bar(sheet) -> the bar, or nil. It uses the rules "search_field", "search_button", "search_check" and "search_note" of the sheet, if it has them
+--   search.searched: what is being searched, or nil. search:bar(sheet) -> the bar, or nil. It uses the rules "search_bar" (around a row), "search_field", "search_button", "search_check" and "search_note" of the sheet, if it has them
 --   Keys, as in most browsers and editors: Enter, F3 and Ctrl+G go to the next match, Shift+F3 and Ctrl+Shift+G to the previous one, and Escape closes the bar
 --
 --   Searched: find(text): marks all matches, and goes to the first one after the position where the search started; "": removes the marks. go(by): moves by this many matches, wrapping around
@@ -129,7 +129,7 @@ local function line_bar(self, editing, own)
 	--: is(self, Search); is(editing, Editing); is(own, looks.Sheet)
 	local line = line_of(self)
 	line:shown()
-	return { kind = "group", key = "\0line", label = "Go to line in " .. self.name, look = LOOK.search, children = {
+	return { kind = "group", key = "\0line", label = "Go to line in " .. self.name, look = own.search_bar or LOOK.search, children = {
 		{ kind = "field", key = "text", look = own.search_field, label = "Line number", field = line, done = function(how)
 			--: is(how, String)
 			if how == "escape" then
@@ -155,7 +155,7 @@ function Search:bar(own)
 	if editing and self.mode == "line" then return line_bar(self, editing, own) end
 	local state = searched.state()
 	none = state.count == 0
-	local find = { kind = "group", key = "\0search", label = "Find in " .. self.name, look = LOOK.search, children = {
+	local find = { kind = "group", key = "\0search", label = "Find in " .. self.name, look = own.search_bar or LOOK.search, children = {
 		{ kind = "field", key = "text", look = own.search_field, label = "Find in " .. self.name, field = field, search = true, done = function(how)
 			--: is(how, String)
 			if how == "enter" then searched.go(1) elseif how == "escape" then self:close() end
@@ -174,7 +174,7 @@ function Search:bar(own)
 			self.said = count == 1 and "Replaced 1 match" or ("Replaced %d matches"):format(count)
 			self.changes:wrote("")
 		end
-		rows[2] = { kind = "group", key = "replace", look = LOOK.search, children = {
+		rows[2] = { kind = "group", key = "replace", look = own.search_bar or LOOK.search, children = {
 			{ kind = "field", key = "by", look = own.search_field, label = "Replace with", field = by, done = function(how)
 				--: is(how, String)
 				if how == "enter" then editing.replace(by:text()) elseif how == "escape" then self:close() end

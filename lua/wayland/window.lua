@@ -260,6 +260,10 @@ local function setup(conn, system, opts, where)
 			local under, popup = self:find(on)
 			if under and not popup and what == "move" then self:look_through(x, y) end
 			if under then push(queue, { type = "drag", what = what, given = given, x = x * under.scale, y = y * under.scale, popup = popup }) end
+		end, function()
+			if not self.keyboard_on then return nil end
+			local shift, ctrl, alt = self:modifiers()
+			return { ctrl = ctrl, shift = shift, alt = alt }
 		end)
 		conn:adopt(present.id, function(opcode, m)
 			if opcode == 0 then self:seat_capabilities(present, read_u32(m, 0)) end
@@ -1278,6 +1282,8 @@ function Window:keyboard_event(opcode, m, fd)
 		--: is(mods, Modifiers)
 		self.mods = mods
 		if self.kb then set_modifiers(self.kb, mods) end
+		local seat = self.seat
+		if seat then seat.selections:keys_changed() end
 	elseif opcode == 5 then -- repeat_info: keys per second, ms
 		self.repeat_rate, self.repeat_delay = read_i32(m, 0), read_i32(m, 4)
 		if self.repeat_rate <= 0 then self.held = nil end
@@ -1444,7 +1450,9 @@ function Window:drag(offered, icon, popup)
 	self.icon = nil
 	local along = icon and surfaces(self.shared, icon.w, icon.h, self.scale, true) or nil
 	if along then along:resized() end
-	if not seat.selections:drag(offered, serial, on and on.surface.id or self.surface.id, along and along.id) then
+	local shift, ctrl, alt = self:modifiers()
+	local keys = { ctrl = ctrl, shift = shift, alt = alt } --: is(keys, window_selections.Keys)
+	if not seat.selections:drag(offered, serial, on and on.surface.id or self.surface.id, along and along.id, keys) then
 		if along then along:close() end
 		return false
 	end
@@ -1563,7 +1571,13 @@ function Window:close()
 	else self.surface.pool:close() end
 	local dmabuf = self.surface.shared.dmabuf
 	if dmabuf then dmabuf:close() end
-	if stays and chosen then conn:stay(function() return chosen:is_owner() end) else conn:close() end
+	if stays and chosen then
+		conn.lends = chosen:lends()
+		conn:stay(function()
+			conn.lends = chosen:lends()
+			return chosen:is_owner()
+		end)
+	else conn:close() end
 end
 --: extends(Window, windows.Window)
 

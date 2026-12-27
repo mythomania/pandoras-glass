@@ -15,6 +15,7 @@ local controls = require("ui.control")
 local elements = require("ui.elements")
 local field_search = require("ui.field_search")
 local fields = require("ui.field")
+local filling = require("ui.filling")
 local harfbuzz = require("text.harfbuzz")
 local keeping = require("ui.kept")
 local looks = require("ui.looks")
@@ -324,9 +325,8 @@ function M.new(o)
 		local image, known = dresser.picture(name) or error("nobody handed over the picture " .. name, 0), images[name]
 		if known and known.image == image then return known.draw end
 		local function draw(list, w, h, corners)
-			local by = min(w / image.w, h / image.h)
-			local wide, high = image.w * by, image.h * by
-			local x, y, round = (w - wide) / 2, (h - high) / 2, #corners > 0
+			local x, y, wide, high = filling.place("fit", image.w, image.h, w, h, 1)
+			local round = #corners > 0
 			local into = round and display.new() or list
 			into:shape({ x = x, y = y, w = wide, h = high }, { kind = "picture", image = image, x = x, y = y, w = wide, h = high })
 			if round then list:group(into, { cut = { x = 0, y = 0, w = w, h = h, corners = corners } }) end
@@ -820,7 +820,7 @@ function M.new(o)
 		--: is(children, List(elements.Element))
 		--: is(places, List(surfaces.Area))
 		local over = el.over
-		if over then children[2], places[1] = { kind = "drawing", key = "over", w = 0, h = 0, draw = over.draw, args = { over.version } }, { x = 0, y = 0, w = el.w, h = el.h } end
+		if over then children[2], places[1] = { kind = "drawing", key = "over", w = 0, h = 0, draw = over.draw, args = { over.version }, parted = over.parted }, { x = 0, y = 0, w = el.w, h = el.h } end
 		for _, mark in ipairs(el.marks or {}) do
 			local worn = wear(dress, "mark", mark.look)
 			local near = { kind = "mark", name = mark.look and mark.look.name, path = path .. "/" .. tree.step(mark.key), chosen = list ~= nil and list.o.choice:has(mark.key), open = false,
@@ -856,12 +856,29 @@ function M.new(o)
 		return table.concat(out, "\0")
 	end
 
+	-- The rule of a plane with what it's filled with. The same one for the same list, as what is made of a rule is kept.
+	local filled = weak_map() --: is(filled, Map(List(looks.Picture), looks.Rule))
+	local function plane_look(el)
+		--: is(el, things.Plane)
+		local fills = el.fills
+		if not fills or #fills == 0 then return el.look end
+		local known = filled[fills]
+		if known then return known end
+		local behind = {} --: is(behind, List(looks.Layer))
+		for i, one in ipairs(fills) do behind[i] = one end
+		local new = looks.over(el.look, { behind = behind })
+		new.name = el.look and el.look.name
+		filled[fills] = new
+		return new
+	end
+	--: is_function(plane_look, { things.Plane }, { Optional(looks.Rule) })
+
 	local function plane_of(dress, around, el, fills_page)
 		--: is(dress, Dress)
 		--: is(around, Around)
 		--: is(el, things.Plane)
 		--: is(fills_page, Boolean)
-		local worn, path = wear(dress, "plane", el.look), around.path .. "/" .. tree.step(el.key)
+		local worn, path = wear(dress, "plane", plane_look(el)), around.path .. "/" .. tree.step(el.key)
 		local near = near_of("plane", el.look, around, path, false, el.states)
 		local mask, may = met(worn, near)
 		local ink, bar, kept, sign, given = inked(around.ink, rule_of(worn, mask)), bar_of(path), planes[path], sign_of(near), marks_as_text(el.marks) .. (el.over and "\0\0" .. el.over.version or "")
@@ -882,7 +899,7 @@ function M.new(o)
 		local em_of = dresser.style(ink).size
 		return dresser.scrolls(worn, mask, may, ink, { key = el.key, one = true, ring = true, sides = false, bar = bar, high = not fills_page and LINES * em_of or nil,
 			own = { 0, TABLE * em }, view = view, thumb = thumb_of(el.label, bar, ink, path),
-			across = { lies_over = el.plane.frame ~= nil, size = kept.size, thumb = thumb_of(el.label, kept.across, ink, path, true) } })
+			across = { lies_over = el.plane.frame ~= nil or el.plane.rest ~= "whole", size = kept.size, thumb = thumb_of(el.label, kept.across, ink, path, true) } })
 	end
 	--: is_function(plane_of, { Dress, Around, things.Plane, Boolean }, { elements.Element })
 
@@ -1003,7 +1020,7 @@ function M.new(o)
 		--: is(around, Around)
 		--: is(children, List(elements.Element))
 		--: is(names, List(String))
-		for i, cell in ipairs(el.row(id)) do
+		for i, cell in ipairs(el.row(id, false)) do
 			children[i], names[i] = cell_of(dress, around, cell, list and "gridcell" or "cell"), cell.look.name or ""
 		end
 		local is = list and list:row(id) or { role = "row", name = el.source.name(id) }

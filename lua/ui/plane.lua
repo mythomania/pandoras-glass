@@ -3,6 +3,9 @@
 --   planes.new(saved) -> plane; saved: a previous out(), or nil
 --   plane:shows() -> the scale: logical pixels per unit of the plane
 --   plane:fit("whole"): shows all of it, but not enlarged. plane:fit("all"): as large as possible with all of it visible. plane:fit("wide"): fills the width
+--     plane:fit("cover"): as small as possible without empty space. plane:fit("original"): at its original size. In both, its middle is seen until somebody scrolls
+--   plane:frames(area): what is fitted in and centered is this part of the plane instead of all of it, as on a board, which has space around what is on it. nil: all of it
+--   plane:rests(how): what be_original() goes back to if the window isn't resized, "whole" to begin with. With another one, its scroll bars lie over it, as they do if the window is resized
 --   plane:by(factor, x, y): multiplies the scale. The point x, y of the view stays in place, by default the center
 --   plane:move(x, y): scrolls to the right and down by this many logical pixels
 --   plane:bring(area): scrolls it into view. area: in units of the plane
@@ -23,7 +26,8 @@
 --   plane:is(on) -> controls.Is
 --   plane:use(hand): gives what the left button, a finger or a pen does on the plane to a tool; nil: back to the plane
 --     Hand: begin(at), move(at), done(at): one press until it's released. cancel(): it was taken away, or canceled -> whether there was one. cursor(at): the shape of the pointer there; nil: the usual one
---     At: x, y: in units of the plane, not rounded, and maybe outside it. unit: how many of them a logical pixel is. count: 2 for the second press of a double click
+--     At: x, y: in units of the plane, not rounded, and maybe outside it. unit: how many of them a logical pixel is. count: 2 for the second press of a double click. button: "left" or "middle", for begin
+--     takes_middle: it gets the middle button too. key(name): a key without Ctrl, such as "shift+left" -> whether it used it; nil: none
 --   plane:follow(on): call it before put(). Scrolls the active mark into view if it has changed
 --   plane:stands(left, top): the current position, if put() didn't set it, because browsers scroll by themselves
 --   plane:let_go(): the pointer was taken away during a drag
@@ -73,10 +77,11 @@ local PATIENCE_MS = 200
 -- press: where there is no mark that does something.
 --: On = { label = String, marks = Optional(List(Mark)), list = Optional(lists.ListBox), press = Optional(Function({ controls.Press }, {})) }
 
---: At = { x = Number, y = Number, unit = Number, count = Number, shift = Boolean, ctrl = Boolean }
---: Hand = { begin = Function({ At }, {}), move = Function({ At }, {}), done = Function({ At }, {}), cancel = Function({}, { Boolean }), cursor = Function({ Optional(At) }, { Optional(String) }) }
--- Something that is drawn over the picture of the plane, below its marks. draw(list, w, h, args): w, h: of the whole plane in logical pixels. It's always the same function, and called again when the version has changed.
---: Over = { draw = elements.Draw, version = Number }
+--: At = { x = Number, y = Number, unit = Number, count = Number, shift = Boolean, ctrl = Boolean, button = String, device = String }
+--: Hand = { takes_middle = Optional(Boolean), key = Optional(Function({ String }, { Boolean })), begin = Function({ At }, {}), move = Function({ At }, {}), done = Function({ At }, {}), cancel = Function({}, { Boolean }), cursor = Function({ Optional(At) }, { Optional(String) }) }
+-- Something that is drawn over the picture of the plane, below its marks. draw(list, w, h, args, status): w, h: of the whole plane in logical pixels. It's always the same function, and called again when the version has changed.
+-- parted: it's told in status.seen which part of that is visible, and called again when that changes.
+--: Over = { draw = elements.Draw, version = Number, parted = Optional(Boolean) }
 
 --: Within = Function({ popups.Rect }, { Optional(popups.Rect) })
 --: Frame = { reshape = Function({ Within, Function({}, {}) }, {}), after = Function({ Number, Function({}, {}) }, {}) }
@@ -95,13 +100,13 @@ Plane.__index = Plane
 -- shown: the scale at the last put(), nil before the first. at: the point that stays in place while zooming. moved: scrolling that hasn't been applied yet. held: where the pointer holds the plane. left, top: the position.
 -- sight: what has to be scrolled into view. choice, followed: the active mark at the last check. pressed: the mark that was pressed here, which isn't scrolled into view.
 -- w, h, room: from the last put().
--- frame: see grows_with. next: the size that was requested from the window. zooming: the request after that one. is_asked: it's about to be sent. pans: whether some of the plane isn't visible.
+-- inner: see frames. frame: see grows_with. next: the size that was requested from the window. zooming: the request after that one. is_asked: it's about to be sent. pans: whether some of the plane isn't visible.
 -- changes: "pans" when that changes, "" for a new scale, "wanted" for the code that displays it, "asks" for a focus request, "area" for the selected area.
 function M.new(saved)
 	--: is(saved, Optional(Saved))
 	local plane = setmetatable({ fits = saved and saved.fits, scale = saved and saved.scale or 1, shown = nil, at = nil, moved = nil, held = nil, left = 0, top = 0, sight = nil, choice = nil, followed = 0, pressed = nil, asks = false,
 		giving = nil, hand = nil, is_held = false, pointer = nil, w = 0, h = 0, room = NO_ROOM, frame = nil, next = nil, zooming = nil, is_asked = false, pans = false,
-		changes = changes.new() }, Plane)
+		rest = "whole", centers = false, inner = nil, is_new = saved == nil, put_at = nil, changes = changes.new() }, Plane)
 	--: is(plane.shown, Optional(Number))
 	--: is(plane.at, Optional(Point))
 	--: is(plane.moved, Optional(Point))
@@ -110,7 +115,7 @@ function M.new(saved)
 	--: is(plane.choice, Optional(choices.Choice))
 	--: is(plane.pressed, Optional(String))
 	--: is(plane.giving, Optional(Giving)); is(plane.hand, Optional(Hand)); is(plane.pointer, Optional(String))
-	--: is(plane.room, Room)
+	--: is(plane.room, Room); is(plane.inner, Optional(Area)); is(plane.is_new, Boolean)
 	--: is(plane.frame, Optional(Frame)); is(plane.next, Optional(Next)); is(plane.zooming, Optional(Zooming))
 	if not saved then plane.fits = "whole" end
 	return plane
@@ -130,7 +135,20 @@ end
 function Plane:fit(how)
 	--: is(how, String)
 	self.fits, self.at = how, nil
+	self.centers, self.put_at = how == "cover" or how == "original" or self.inner ~= nil, nil
 	self.changes:wrote("wanted")
+end
+
+function Plane:frames(area)
+	--: is(area, Optional(Area))
+	-- One that was open before stays where it was.
+	if area and not self.inner and self.is_new then self.centers = true end
+	self.inner, self.is_new = area, false
+end
+
+function Plane:rests(how)
+	--: is(how, String)
+	self.rest = how
 end
 
 function Plane:grows_with(frame)
@@ -228,7 +246,7 @@ end
 
 -- At its original size, or if there isn't enough space, as large as possible with all of it visible.
 function Plane:be_original()
-	if not self.frame or self.giving or not self.shown then return self:fit("whole") end
+	if not self.frame or self.giving or not self.shown then return self:fit(self.rest) end
 	local new = { factor = 1, x = nil, y = nil, fits = true } --: is(new, Zooming)
 	self:zoom(new)
 end
@@ -561,9 +579,9 @@ end
 local function hand_points(self, hand, p)
 	--: is(self, Plane); is(hand, Hand); is(p, controls.Pointing)
 	local scale = self.shown or 1
-	local at = { x = (p.x - self.left) / scale, y = (p.y - self.top) / scale, unit = 1 / scale, count = p.count, shift = p.shift, ctrl = p.ctrl } --: is(at, At)
+	local at = { x = (p.x - self.left) / scale, y = (p.y - self.top) / scale, unit = 1 / scale, count = p.count, shift = p.shift, ctrl = p.ctrl, button = p.button or "", device = p.device } --: is(at, At)
 	local was_held, is_used = self.is_held, false
-	if p.is == "press" and p.button == "left" then
+	if p.is == "press" and (p.button == "left" or p.button == "middle" and hand.takes_middle) then
 		self.is_held, is_used = true, true
 		self:ask()
 		hand.begin(at)
@@ -590,8 +608,12 @@ local function scale_in(self, w, h, room)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: is(room, Room)
+	local inner = self.inner
+	if inner then w, h = max(1, inner.w), max(1, inner.h) end
 	if self.fits == "whole" then return min(1, room.w / w, room.h / h) end
 	if self.fits == "all" then return min(room.w / w, room.h / h) end
+	if self.fits == "cover" then return max(room.w / w, room.h / h) end
+	if self.fits == "original" then return 1 end
 	return self.fits == "wide" and room.w / w or self.scale
 end
 --: is_function(scale_in, { Plane, Number, Number, Room }, { Number })
@@ -656,6 +678,9 @@ function Plane:put(w, h, room, rtl, x, y)
 		self.next, self.fits, self.scale, self.at = nil, wanted.is_whole and "all" or nil, wanted.scale, nil
 		x, y = rtl and room.w - wanted.left - w * wanted.scale or wanted.left, wanted.top
 	end
+	local put_at = self.put_at
+	-- Scrolling by a browser is in whole pixels.
+	if self.moved or self.sight or not self.fits or put_at and abs(x - put_at.x) + abs(y - put_at.y) > 3 then self.centers = false end
 	local scale, was, at, moved = scale_in(self, w, h, room), self.shown, self.at, self.moved
 	local wide, high = w * scale, h * scale
 	if was and was ~= scale and not has_come then
@@ -675,7 +700,14 @@ function Plane:put(w, h, room, rtl, x, y)
 		self.shown = scale
 		self.changes:wrote("")
 	end
+	if self.centers then
+		local inner = self.inner
+		local middle_x, middle_y = inner and inner.x + inner.w / 2 or w / 2, inner and inner.y + inner.h / 2 or h / 2
+		x, y = room.w / 2 - (rtl and w - middle_x or middle_x) * scale, room.h / 2 - middle_y * scale
+	end
 	x, y = within(x, wide, room.w), within(y, high, room.h)
+	local now_at = { x = x, y = y } --: is(now_at, Point)
+	self.put_at = now_at
 	self.left, self.top = rtl and room.w - x - wide or x, y
 	local pans = wide > room.w + 0.5 or high > room.h + 0.5
 	if pans ~= self.pans then
@@ -713,6 +745,9 @@ function Plane:is(on)
 			if e.alt or e.super then return false end
 			if giving and (not e.ctrl or giving.grid) and key_area(self, giving, e) then return true end
 			if e.ctrl then return false end
+			local hand = self.hand
+			local of_hand, name = hand and hand.key, e.key
+			if of_hand and name and of_hand((e.shift and "shift+" or "") .. name) then return true end
 			if e.text == "+" then self:by(STEP) elseif e.text == "-" then self:by(1 / STEP) elseif e.text == "0" then self:be_original() else return false end
 			return true
 		end,

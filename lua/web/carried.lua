@@ -39,12 +39,17 @@ local M = {}
 --: Callable = { does = Does, one = Optional(String), destroys = Optional(Boolean), lasts = Optional(Boolean), call = Function({ Optional(Json), String, Function({ Told }, {}) }, { results.Running }), follow = Optional(Function({ String, Function({ Followed }, {}) }, { results.Running })) }
 --: Entry = { at = String, type = String, text = String, holds = Holds, calls = Map(String, Callable) }
 --: Asked = { at = String, name = String, does = Does, given = Optional(String), version = String }
---: HeardDone = { is = "done", value = Json }
+-- type: of a thing that was asked for by its address.
+--: HeardDone = { is = "done", value = Json, type = Optional(String) }
 --: Heard = OneOf(HeardDone, results.Failed, results.NotNow, results.Unclear, results.Stopped)
 --: HeardValue = { is = "heard", value = Json }
 --: HeardFollowed = OneOf(HeardValue, Started, Interrupted)
 --: Side = { add = Function({ String, String, String, Map(String, Callable) }, { Entry }), find = Function({ String }, { Optional(Entry) }), step = Function({ String, Optional(String), Number }, { String }), ask = Function({ Asked, Function({ Heard }, {}) }, { results.Running }), follow = Optional(Function({ String, String, Function({ HeardFollowed }, {}) }, { results.Running })) }
 --: function Carried(T) return { write = Function({ T, String }, { String }), read = Function({ Optional(Json) }, { T }), key = Function({ T }, { Optional(String) }), version = String, bytes = Optional(Function({ T }, { String })) } end
+
+local function only_data() error("this holds a thing that isn't data", 0) end
+-- For what is only data, such as to keep it.
+M.DATA = { add = only_data, find = function() return nil end, step = function(way, name) return way .. "/" .. (name or "") end, ask = only_data, follow = nil } --: is(M.DATA, Side)
 
 -- Writing one answer never waits for anything, so this belongs to one at a time.
 local written = "nothing private" --: is(written, Holds)

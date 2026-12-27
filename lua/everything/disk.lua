@@ -3,6 +3,9 @@
 --   disk.at_of(reach, path) -> the address for an absolute path, as an entry of its parent folder, so that it can be renamed and moved
 --   disk.folder_at(reach, path) -> the address of the folder itself, as a target for adding things
 --   disk.path_of(at) -> the path, or nil if it isn't on the disk
+--   disk.inside_at(reach, path, within) -> the address of what a file on the disk contains, as a folder (everything.opener, open_inside)
+--   disk.inside_at_of(reach, at) -> the address of what the file at this address contains, whether the file is on the disk or in an archive itself; nil: it's neither
+--   disk.inside_of(at) -> where a thing in such a folder is: path, within, and names: those that lead to it from the top of the innermost archive; none for the folder itself. nil: it isn't in one
 local percent = require("web.percent")
 local json = require("web.json")
 local reaching = require("everything.reach")
@@ -10,6 +13,8 @@ local thing = require("everything.thing")
 local values = require("web.values")
 
 local M = {}
+
+--: Inside = { path = String, within = List(String), names = List(String) }
 
 function M.folder_at(reach, path)
 	--: is(reach, reaching.Reach)
@@ -43,6 +48,47 @@ local function path_of(at)
 	return path == "" and "/" or path
 end
 --: is_function(path_of, { String }, { Optional(String) })
+function M.inside_at(reach, path, within)
+	--: is(reach, reaching.Reach); is(path, String); is(within, List(String))
+	local items = {} --: is(items, List(json.Json))
+	for i, one in ipairs(within) do items[i] = one end
+	return reach.way_of("open", "open_inside", { is = "object", fields = { path = path, within = { is = "list", items = items } } })
+end
+--: is_function(M.inside_at, { reaching.Reach, String, List(String) }, { String })
+
+function M.inside_of(at)
+	--: is(at, String)
+	local opened, rest = at:match("^open/open_inside=([^/#]*)([^#]*)")
+	if not opened or not rest then return nil end
+	local given = json.read_any(percent.decoded(opened))
+	local within, names = {}, {} --: is(within, List(String)); is(names, List(String))
+	local path = attempt(function()
+		local f = values.fields(given)
+		for i, one in ipairs(values.items(f.within)) do within[i] = values.text(one) end
+		return values.text(f.path)
+	end)
+	if not path then return nil end
+	while rest ~= "" do
+		local name, more = rest:match("^/list/([^/]+)(.*)$")
+		if not name or not more then return nil end
+		names[#names + 1], rest = percent.decoded(name), more
+	end
+	return { path = path, within = within, names = names }
+end
+--: is_function(M.inside_of, { String }, { Optional(Inside) })
+
+function M.inside_at_of(reach, at)
+	--: is(reach, reaching.Reach); is(at, String)
+	local path, inside = M.path_of(at), M.inside_of(at)
+	if path then return M.inside_at(reach, path, {}) end
+	if not inside or #inside.names == 0 then return nil end
+	local within = {} --: is(within, List(String))
+	for i, one in ipairs(inside.within) do within[i] = one end
+	within[#within + 1] = table.concat(inside.names, "/")
+	return M.inside_at(reach, inside.path, within)
+end
+--: is_function(M.inside_at_of, { reaching.Reach, String }, { Optional(String) })
+
 -- A window asks this of each of its things whenever it shows itself, and reading the address costs: the last answers are kept. elsewhere: those that aren't on the disk.
 local known, elsewhere, count, MOST_KNOWN = {}, {}, 0, 2000 --: is(known, Map(String, String)); is(elsewhere, Set(String))
 function M.path_of(at)

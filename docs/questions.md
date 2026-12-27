@@ -4,30 +4,46 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 ## Editing and cropping
 - **Dropping a cropped, unsaved image onto a folder** moves the uncropped original. Taken: left as it is.
-- **An edited JPEG that is encoded again** loses a little quality each time it's saved. Taken: it isn't announced, and the quality follows the file unless `jpeg_quality` is set.
+- **An edited JPEG that is encoded again** loses a little quality each time it's saved. Taken: it isn't announced, and the quality follows the file unless `edited_jpeg_quality` is set.
 
+
+## Files
+- **Keys while dragging, on empty space of the desktop or on something that isn't a folder.** Taken: they do nothing there, and the drop opens the thing. Open: whether Ctrl should put a copy into the folder for pasted things.
+- **A link to something in the same folder** gets a number, like a copy ("a 2.txt"). Taken: that; other file managers write "Link to a.txt".
+- **Opening many files at once.** Taken: at most 50 windows by "Open" or by dropping; more are refused with a message, instead of asking first. The number is `MOST_WINDOWS` in lua/everything/thing_window.lua, not a setting.
 
 ## Texts and code
+- **HTML in a Markdown file** is shown as far as it can be read (tables, pictures, `<details>`, `<kbd>`), not as source text. Taken: sizes, alignment, sound, video and comments are left out without a message.
+- **A link in a Markdown file that begins with `/`** starts at the root of the file system, in a web page at the shared folder. Taken: yes, though on GitHub it starts at the repository.
+- **Markdown files over 1 MB** open as text, with a button to format them. Taken: yes.
+- **Text fields of a web page in Lua.** A browser counts UTF-16 units in a text and Lua counts bytes, so `#text` and `:sub` are refused in Lua for a page, and the code around text fields is still JavaScript (about 2,000 lines: `ui/field`, `edited`, `helped`, `colored`, `differences`, `everything/text_files`). To move it, a small module `unicode/utf16` could be added, whose positions are a type of their own, so that the check refuses to mix them with bytes: `at(text, byte)` and `byte(text, at)` to convert, `size(text)`, `part(text, from, to)`, `find(text, what, from)`, `lines(text)` for where each line starts, and `shared(one, other)` for how much two texts have in common at both ends, all counted from 0 as browsers do. Taken: not built, these files stay JavaScript. Open: whether that's worth it, as it means more code to maintain and the same behavior.
 - **Typing help (errors, completion, explanations) can be turned off for everything, a type or a file,** not for a single place in a text. Taken: not built.
 
 ## Films and models
 - **The light on a model.** Taken: one light from behind the viewer's left shoulder, above, and a weaker light from all around that is brighter from above. It stays where it is while the model is turned.
 - **The view when a model opens.** Taken: from the front right and a bit above, all of it in the picture with a tenth of room around. The file's own cameras are choices beside the window, not the opening view.
-- **Behind a model.** Taken: nothing, as for pictures, so the desktop shows through; `behind` in look.json changes it, for all models or one.
+- **Behind a model.** Taken: nothing, as for pictures, so the desktop shows through; `transparent_picture_background` in the settings changes it, for all models or one. The user: "clickthrough?". Built as for pictures: where nothing of the model is drawn, the pointer goes to what is behind the window, with the same setting (`click_through_empty_space`) and the same ways to still take the window (its edges and controls while they are shown, the search, the marking menu). So a drag that turns the model has to begin on the model while that setting is on; with it off, and in a web page, it can begin on the empty space too (the coordinator's choice, as the user left it open: "up to u").
 - **Texts drawn on a picture in a web page** have the browser's font while editing and the computer's in the saved picture, so their width can differ slightly. Taken: accepted. The alternative is sending the font to the browser (some 100 kB to MB).
 - **Tools in a web page** are shown as signs, as on the desktop, with their settings beside them, so the row can take two lines in a narrow window. Taken: yes, rather than moving the settings into ☰.
-- **In a web page, the computer draws a model** and sends pictures, so turning it is as fast as the connection. Drawing it in the browser (WebGL) would be a second drawer, and the device would have to load the whole model. Taken: pictures.
 - **Which card draws models.** Taken: the one that draws windows, and the driver that calculates on the processor if none does. On a card a picture of a model is drawn in pieces that take at most 50 ms each, whatever is in the file, so that a model can't hold the card until the kernel resets it for every program. A model of a million triangles takes 6 to 8 ms per picture on the built-in graphics and 80 to 116 on the processor. Nothing was tried on the RX 7900 XTX, where models are drawn as soon as windows are. The 50 ms are an estimate that can be 10 to 20 times too low, which is still far from the kernel's 10 s. A file made for it can hold the card for 50 ms at a time for up to 10 s per picture, so the desktop may drop to about 20 frames a second while such a model is open: the 50 ms can be lowered, which costs more pieces for every model. Pictures on a model larger than 8192 x 8192 pixels are left out. A picture that isn't done after 10 s is given up, and the window says that the model takes too long to draw: is 10 s right?
 - **Other input on a model:** Ctrl+wheel and the keys for larger and smaller zoom toward the pointer, Home returns to the opening view, the arrow keys turn. Taken: these, all of them bindings.
-- **A model whose numbers a graphics card can't calculate with** (all of it nearer than 2^-100 to its origin, or reaching beyond 2^100) isn't drawn, and the window says that it's too small or too large for a graphics card to draw. Taken: yes, on the processor too, which draws with the same 32-bit numbers. Zooming in stops at a millionth of the scene's size, and zooming out where the picture is 200 times as high as the scene, which is then still a point of a few pixels.
-- **Settings for models in look.json** are numbers under `"model"`, for all, a type or a file like the others: `light` and `around` (how strong the light and the light from around are, 1 as usual, 0 to 10), `light_side` and `light_height` (where the light comes from, in degrees: to the right of the scene's front seen from above, and above the ground; usually -33.7 and 48), `field` (the free camera's angle of view in degrees, usually 34.4) and `file_camera` (true: open at the file's first camera, false: at the free one). Taken by the agent that built it: these names, degrees, and that a model with a camera opens at it unless a view was stored (docs/models.md had "the file's" as the default; before, it opened at the free one). The light follows look.json while the app runs; the other two count when a model opens. A preview in a folder shows a model as it would open, and is made again when one of these settings changes; in a web page it's drawn with the computer's settings and isn't made again there.
-- **Actions for the settings of a model** change what look.json says of the model that is open: stronger and weaker light, the same for the light from around (steps of 0.25), the light from further left, right, higher, lower (15 degrees), a wider and a narrower angle of view (5 degrees, also for the view that is shown), and opening at the file's camera or the free one. Taken by the agent that built it: these steps, that they write for this model alone (the existing actions carry a thing's settings to its type or to all), and no keys by default. They are found in the search (Ctrl+K), and the user's own keys reach them: `"keys": { "model_narrower": ["f9"] }` in the kept state (`open.json`) was tried. There is no place in the app yet where a key is given to an action; that is the same for every action. The limits have no actions: they need a number typed in.
+- **A model whose numbers a graphics card can't calculate with** isn't drawn, and the window says that it's too small or too large for a graphics card to draw. The user: "we can optionally pre-scale on cpu iff we think it makes sense". Built: each node is moved to the scene's middle and scaled to a size between 1 and 2 before its numbers get 32 bits. That helps a scene that lies far from its origin, whose corners a card would otherwise put on a coarse grid. It doesn't take the message away: that only comes for a scene smaller than 2^-100 or with coordinates beyond 2^100, where the file's own 32-bit numbers are at their end.
+- **Settings for models** are under `model`, for all, a type or a file like the others. Their names are the usual terms, as the user asked ("idk standard"; "avoiding ambiguity, and consistency"), in one scheme: the thing, then what of it, then the unit; `max_` for a limit. `directional_light_intensity` and `ambient_light_intensity` (times the usual, 0 to 10; "directional" and "intensity" as in glTF's KHR_lights_punctual and three.js, where Blender says "sun" and "strength"), `directional_light_azimuth_degrees` and `directional_light_elevation_degrees` (usually -33.7 and 48; the sources agree on the two words and not on where azimuth is 0, so ours is said in the description: 0 from the scene's front, positive to the right), `camera_vertical_field_of_view_degrees` (usually 34.4; vertical as glTF's `yfov` and three.js's `fov`), `open_at_first_file_camera` (true or false; no source has a term for it) and `supersampling_per_axis` (1, 2 or 3; "per axis" because "2x" means 2 x 2 samples in some places and 2 in others). An old name in the file is reported with its new one and isn't applied. Taken by the agent that built it: that a model with a camera opens at it unless a view was stored. The light follows look.json while the app runs; the camera's two count when a model opens. A preview in a folder shows a model as it would open, and is made again when one of these settings changes; in a web page it's drawn with the computer's settings and isn't made again there. One light from one direction is what there is for now; the user called it arbitrary, and docs/models.md says what could replace it.
+- **Actions for the settings of a model** change what the settings say of the model that is open: stronger and weaker light, the same for the light from around (steps of 0.25), the light from further left, right, higher, lower (15 degrees), a wider and a narrower angle of view (5 degrees, also for the view that is shown), and opening at the file's camera or the free one. Taken by the agent that built it: these steps, that they write for this model alone (the existing actions carry a thing's settings to its type or to all), and no keys by default. They are found in the search (Ctrl+K), and the user's own keys reach them: `model_narrower = ["f9"]` under `key_bindings` in the settings (then still in `open.json`) was tried. There is no place in the app yet where a key is given to an action; that is the same for every action. The limits have no actions: they need a number typed in.
 - **Turning a model freely** instead of with up staying up isn't built; nobody has asked for it. If it's wanted, the proposals are: a drag works like a trackball (the model follows the pointer around the axis across the drag); the setting is a switch per model like the others, `"model": { "upright": false }`; and a view is leveled when the setting is switched back (it keeps where it looks and drops the roll).
-- **How smooth a model's edges are** is `smooth` under `"model"` (1, 2 or 3 times the size in each direction, drawn and made smaller on the card). Taken by the agent that built it: the name, 2 as usual, that it's left out while a slow picture is drawn smaller during turning, that the page gets what the computer's setting says, and that a picture too large for it (more than 2^25 pixels when enlarged, which is 256 MiB on the card; a 3840 x 2160 window still gets 2) gets the next smaller factor without a note.
+- **A model in a web page is drawn by the browser** (docs/models.md has the design; the user: "bandwidth AND latency????????", "consider downscaling textures + progressive streaming idk"). Four things in it are taken, not asked: (1) The parts arrive in order, the largest in the opening view first, and the textures small first and then sharp. There is no coarse stand-in for a huge mesh until a large model is seen to feel slow. (2) A model that is too heavy for the device shows a still picture from the computer, says so, and has the button "Load anyway" beside that note and in its menu (built; the coordinator's choice, as the user left it open: "up to u"). Too heavy is geometry above `max_web_page_geometry_mebibytes` (taken: 64, about two million triangles) under `model_limits`; textures in a page together stay below `max_web_page_texture_memory_mebibytes` (taken: 64). (3) Edges are smoothed by the browser's multisampling where `supersampling_per_axis` is above 1, not by drawing larger. (4) Nothing moves: animations aren't played, as in the windows. Is any of these wrong?
+- **How smooth a model's edges are** is `supersampling_per_axis` under `"model"` (1, 2 or 3 times the size in each direction, drawn and made smaller on the card). Taken by the agent that built it: 2 as usual, that it's left out while a slow picture is drawn smaller during turning, that the page gets what the computer's setting says, and that a picture too large for it (more than 2^25 pixels when enlarged, which is 256 MiB on the card; a 3840 x 2160 window still gets 2) gets the next smaller factor without a note.
+
+## Settings
+- **Names and tables of `settings.toml`:** the list is in [settings.md](settings.md). Taken: `appearance` with `default`, `light`, `dark`, `by_type` and `by_path`, and the names there.
+- **One value for everything** (the user: "cascade? hierarchy? general settings should maybe still exist"). Taken: `default` in tables such as `opacity` counts for each line that isn't there. What a later layer says with `default` counts more than a single line of an earlier one: an `opacity.default` for pictures more than an `opacity.window` for everything. Is that the order you expect, and is the name `default` right, as `appearance.default` has it, too?
+- **"Make window more transparent"** writes `window`, `search_window` and `menu`, as it did, and leaves `default` alone. Taken: yes.
+- **The clipboard's usual rules** aren't in the file until someone writes `rules`, which then replace all of them. Taken: this, so that better ones arrive with an update.
+- **A changed setting is saved** three seconds after a change in the program, without Ctrl+S; what is typed in the settings window itself is saved with Ctrl+S like any file. Taken: as it was.
 
 ## Fonts and look
 - **The system's default font** is what fontconfig has for `sans-serif` and `monospace`. GNOME also has a font setting of its own (`org.gnome.desktop.interface`), which GTK apps follow and which can differ. Taken: fontconfig only.
-- **The page blurs only if `blur` is on.** Taken: yes.
+- **The page blurs only if `backdrop_effects` says so.** Taken: yes.
 
 ## Sharing and devices
 - **Other devices can only change files over encrypted connections** unless that's allowed in the sharing window. Taken: yes.
@@ -57,7 +73,7 @@ The design is docs/launcher.md; section 5 there has the reasons.
 - **What was typed and chosen is remembered,** to order results by use. Taken: yes, in the state file.
 - **An application entry for the app** (`everything.desktop` among the user's applications). The desktop's portal gives a key from anywhere only to a program that has one, and the desktop's menu and "Open with" of other programs need it too. Taken: nothing writes one; without it the app says which command to set a key for.
 - **Which folders are notebooks.** Taken: the person names each in the search window, with the folder in front; nothing looks for vaults by itself. Only Markdown folders (Obsidian) so far.
-- **Which kind a notebook is** (Markdown as in Obsidian, a Logseq graph, Org files). Taken: found out from what is in the folder when it's named, and written into `notebooks.json` where it can be corrected; the search window doesn't ask.
+- **Which kind a notebook is** (Markdown as in Obsidian, a Logseq graph, Org files). Taken: found out from what is in the folder when it's named, and written into the settings (`notebooks`) where it can be corrected; the search window doesn't ask.
 - **Naming a notebook could index its folder, too,** so that the notes' text is found from the start. Taken: it doesn't; a folder is only indexed when somebody chooses that, and the message that names the notebook says how. An index is a readable copy of the notes' text in the app's cache folder.
 - **Finished tasks in the search.** Taken: only unfinished tasks of notes are listed.
 - **The app's own actions when no window is open** (clipboard history, indexed folders). Taken: listed first in the search while nothing is typed; notices then appear in a small window of their own.
@@ -83,3 +99,93 @@ Taken by the app's agent, not settled by the user.
 - **When a part can't be moved,** such as a file that can't be read. Taken: nothing of that item is moved. Other items that were cut with it are.
 - **Undo** copies everything back. It shows no progress and can't be stopped yet.
 
+
+## Fitting, tiling and nine-patches
+Taken by the app's agent, not settled by the user.
+
+- **Names of the settings.** Taken: `picture.scaling_mode` and `picture.nine_patch_edges_pixels`; for the picture behind transparent ones `transparent_picture_background = "picture"` with a table `background_picture` (`path`, `scaling_mode`, `scale`, `nine_patch_edges_pixels`).
+- **Names of the modes.** Taken: `fit`, `cover`, `stretch`, `center`, `tile`, `mirrored_tile`, `nine_patch`, `tiled_nine_patch`. `fill` is avoided, as it means `cover` in desktop settings and `stretch` in CSS.
+- **What a mode is set for.** Taken: S and the menu change it for this picture and remember it; "Apply this appearance to all windows of this type" makes it the one for all pictures.
+- **The key S** goes through all eight modes in turn. Open: whether only the common ones, such as fit, cover and tile.
+- **Where tiles begin.** Taken: at the top left, as in CSS, not in the middle of the window.
+- **A picture opened as `.9.png`** is shown as it is, with its marks. Taken: only the nine-patch modes, tiles and `stretch` leave the marks out.
+- **A background without a mode.** Taken: `cover`, as desktops do.
+- **A picture behind windows of other kinds,** such as folders and texts. Taken: only behind transparent pictures so far, as with the checkerboard.
+
+## Screenshots, the dialog for a place, and the portal
+Taken by the app's agent, not settled by the user. The design and its reasons are in docs/capture.md, section 5, with the same numbers.
+
+1. **Where a screenshot lives until it's saved.** Taken: as a draft in the app's state, not among the person's files. Built as a PNG file in the state folder (`drafts/`), so that opening, restoring and unsaved changes work as for any file.
+2. **Closing an unsaved screenshot.** Taken: closing keeps the draft, and the search lists closed ones ("draft" narrows to them). Like unsaved changes, a draft isn't forgotten after a time: it stays until somebody saves it or deletes it in its window. Open: whether drafts that nobody opened for long should go by themselves.
+3. **Whether the window closes after Copy or Save.** Taken: yes for one that the key from anywhere started, no otherwise, as one setting. Not built: no window closes after Copy. After Save, the draft's window is replaced by the saved file's.
+4. **An ordinary window, or the frozen screens with the editor on top.** Taken: the ordinary window first; the covering form later.
+5. **What is captured.** Taken: all screens, without the pointer. Screens with different scales are joined at the densest one's, the others enlarged, and the window says so.
+6. **Whether the app may write `portals.conf`.** Not taken: asked of the user.
+7. **Which portal interfaces, in what order.** Not taken: asked of the user.
+8. **Whether a program's request may start the app.** Not taken: asked of the user.
+9. **The app's own dialog or the system's.** Taken: its own, which is what is built. The system's as a choice isn't built.
+10. **The command line.** Taken: `bin/everything do <action id> [arguments as a JSON object]`, for actions that need no window. A file called `do` is opened with `everything -- do`.
+11. **The key.** Taken: Print is proposed, and nothing is bound by the app: `desktop.global_shortcuts` is empty until the person names an action in it, and then the desktop is asked. The app never writes a compositor's configuration; where a desktop has no such shortcuts, the person binds a key to `everything do capture_screen`. Each action that proposes a key has two actions that turn it on and off ("Take a screenshot with a key from anywhere"), and they say the command to bind where the desktop gives programs no keys. The shelf's key is the same mechanism (`everything do shelf`).
+12. **The wheel in Edit.** Taken: four actions (next and previous tool, thicker and thinner), the plain wheel changes the size while a drawing tool is active, Ctrl+wheel stays zoom. Built as bindings like any other: `thicker` and `thinner` on the plain wheel, `next_tool` and `previous_tool` on `]` and `[`. Open: which keys; the tools go around from the last to the first.
+13. **A font for the text tool.** Taken: the app's font chooser, after everything else. Not built.
+- **A name that is taken.** Taken: "Save as…" replaces nothing; the new file gets a number, as everywhere in the app. Open: whether to ask about replacing, as other programs do.
+- **A name without a known ending.** Taken: a picture is saved as PNG and `.png` is added.
+## The shelf
+
+[shelf.md](shelf.md) has the reasons.
+
+- **The shelf inside the clipboard history,** as its pinned part. Taken: yes, one store.
+- **Opening it during a drag.** Taken: only a key, Ctrl+Alt+S. An edge of the screen could be added.
+- **A file dragged in from another program is moved when it's dragged out into a folder of ours.** Taken: yes, if that program allowed moving.
+- **Things stay on the shelf after they were copied somewhere.** Taken: yes; only moving takes them off.
+- **Ctrl copies and Shift moves.** Taken: yes, in every drag.
+
+## Loading from the web and PDF
+- **Pictures from the web in a document:** the user wants to allow them, by conditions: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "a global whitelist + per file, folder etc although folder maybe cant be 100% reliable", and the conditions "eventually the same language as everything else". Taken: nothing is loaded until allowed (web_access.md). Lists of trackers aren't read yet.
+- **PDFium,** which reads PDF files: the user said "acceptable cost for now perhaps". Taken by the coordinating agent: it isn't in the repository, but downloaded after asking when a PDF is first opened, with its checksum in the repository.
+- **Who builds PDFium.** Taken by the coordinating agent: the builds of github.com/bblanchon/pdfium-binaries for now, a third party. Open: whether to build it ourselves.
+
+## Archives
+Taken by the agent that built docs/archives.md, not settled by the user.
+
+- **Changing an archive in the app** (dropping files on it, renaming and deleting inside). Taken: not possible, and the app says so; the readers could do it for ZIP, tar and asar, but it has no undo yet.
+- **A drag out of an archive without a key.** Taken: it copies, and the archive keeps the entry.
+- **Which files open as a folder.** Taken: every file that one of the formats recognizes and that no earlier view shows, so a docx, epub or jar opens as a folder of its parts. "Extract Here" is only offered by name (zip, tar, 7z, …) or in a window that shows an archive.
+- **The name of the action.** Taken: "Extract Here", found in the search as unpack, unzip and untar too.
+- **7z, RAR, xz, zstd and bzip2 need libarchive of the system.** Taken: found by the loader or `LD_LIBRARY_PATH`; it isn't shipped with the app, so on NixOS these formats don't open by default. Open, three ways:
+  - *A setting for its path:* one field in `settings.toml` (say `archives.libarchive_path`) read through `everything/settings.lua` and handed to `linux/archives.lua`, which already takes a path. Its dependencies (libz, liblzma, libzstd, libbz2) are found from the library itself on NixOS. Small, but the person has to know a store path that changes with updates.
+  - *An installed `7z` as an implementation:* a Format beside `files/formats/solid.lua` that lists with `7z l -slt -ba` and reads an entry with `7z x -so`, run through `linux/commands.lua` in its sandbox, found on `PATH`. Reading one entry starts a process each time, and for a solid archive unpacks what is before it, so unpacking everything should be one `7z x -so` of all entries read in the listing's order. It also covers formats that libarchive doesn't read (and `unrar` the newest RAR). About 200 lines; on NixOS `7z` isn't installed by default either.
+  - *Shipping libarchive* in `native/`, built as the other libraries are: works everywhere without a setting, and costs about 1 MB per platform and its dependencies.
+- **A failed or stopped unpack** removes what it wrote. Open: keep it when it was stopped by the person.
+- **A ZIP with only DOS times** gets the time of unpacking, because its time zone is unknown. Other unpackers take the reader's zone.
+- **The limit against archives that unpack to too much.** Taken: the free space of the disk; no limit of its own and no question before a large one.
+- **Files for other programs** are unpacked into the app's cache folder when a program asks for them, and removed after a week. Open: whether that is soon enough, and Flatpak programs can't read them.
+
+
+## Boards
+Taken by the app's agent for the design in [boards](boards.md), not settled by the user.
+
+- **Clicking a file on a board** selects it; a double-click or Enter goes into it, so that the wheel scrolls its text. Otherwise the wheel moves the board.
+- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel or the middle button; Space+drag isn't built yet.
+- **A finger** that drags from empty space pans, as a finger has no wheel. Taken: an area is only selected with a mouse or pen.
+- **Ctrl+plus, Ctrl+minus and Ctrl+0 in the page** zoom the whole page, as the browser does, both over pictures and boards; Ctrl+wheel and two fingers zoom the picture or board. Taken: this, as people with poor sight rely on those keys.
+- **Duplicating what the app can't show** (an item of a kind it doesn't know). Taken: it's left out; the item itself stays in the file as it is.
+- **Excalidraw's hand-drawn look.** Taken: clean lines at first; the file keeps its look for Excalidraw.
+- **How many files on a board are live at once.** Taken: 12, of these 2 films and 2 models; the others show their preview.
+- **The background color that Excalidraw keeps in a drawing** is shown, opaque, in the dark mode turned around as Excalidraw does it. Taken: if the settings say how opaque windows are, it has that opacity.
+- **Web addresses on a board** are cards. Taken: nothing is loaded before a click.
+- **tldraw.** Taken: reading only, and later.
+
+
+## Lists of things that aren't files
+Taken by the agent that wrote the design in [lists](lists.md), not settled by the user. Nothing is built.
+
+- **Squares, while the pointer rests.** With nothing selected, scrolling goes toward the square under the pointer, and after each step the squares are laid out anew. Taken: the folder first scrolled toward stays the target until the pointer moves 8 pixels or a button is pressed, and is drawn as hovered meanwhile. Otherwise each step would go toward whatever landed under the pointer.
+- **Squares, when the selection is the shown folder or above it.** It gives no direction then. Taken: the square under the pointer is the target.
+- **Asking before ending things.** Taken: only "Kill" asks, as the one function marked destructive; "End" and stopping a service don't, and say that they can't be undone or offer Undo. Ending something that the app itself runs under, such as the desktop session, asks too.
+- **A list that re-sorts while you look at it.** Taken: the order stands still while a pointer button is down on it or a menu of it is open, and otherwise follows every update. Open: whether it should only change on a key or click.
+- **Whose processes are listed.** Taken: everyone's, as far as the system shows them; only your own can be ended.
+- **How often processes are measured.** Taken: every 2 seconds, a setting, and only while a window shows them.
+- **Sizes in disk usage.** Taken: the files' own sizes, with a note that holes, compression and shared blocks aren't seen. Space actually taken on disk is later.
+- **Which systemd units.** Taken: services and timers; sockets, mounts and targets not yet.
+- **Processes and services in the page shared with other devices.** Taken: not handed to them.

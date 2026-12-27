@@ -162,6 +162,6 @@ Run it again after a large update of Windows.
 - `lua/linux/sockets.lua` gives types to `apart`, `dbus`, `input/dbus.lua` and `sound`, with descriptors that go along with bytes; `linux/machine.lua` to `running/processes.lua`.
 - `lua/apart/*`: libraries of the system as ELF, limits by Landlock. `lua/gpu/drivers.lua`: ELF, glibc's loader, manifests in `/usr/share`.
 - `lua/input/*`: xkb keymaps, compose files in `/usr/share/X11`, IBus.
-- Paths written out: `media/ffmpeg_live.lua`, `pages/chromium.lua`, `pages/webkit.lua`, `loose/start.lua`.
+- Paths written out: `media/ffmpeg_live.lua`, `pages/chromium.lua`, `pages/webkit.lua`.
 - Only on Linux by what they are, so nothing to change: `declared/nixos.lua`, `schedules/{systemd_tasks,runit_services,cron_tasks}.lua`, `settings/{gsettings,sysctl}.lua`,
   `programs/{apk,nix_profile}.lua`, `sounds/{alsa_*,pipewire*,pulse_*,jack_*}.lua`, `kernel/*`, `linux/{machine,panels,supplies,netlink}.lua`, `logs/journal.lua`.

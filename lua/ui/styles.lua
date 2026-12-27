@@ -4,6 +4,7 @@
 --   styles.css(page, pictures, within) -> the style sheet of the look of that page, for what is in it. pictures(name): of the
 --     pictures that the look names. within: a selector: only for the page that is in such an element, as one of several in a document (ui.markup's prefix)
 --   styles.BASE: what is the same for all pages, to be loaded before that
+local filling_css = require("ui.filling_css")
 local lays = require("ui.lays")
 local looks = require("ui.looks")
 local marks = require("ui.marks")
@@ -17,8 +18,7 @@ local rem, plain_number, percent = types.rem, types.number, types.percent
 
 
 
---: local Picture = markup.Picture
---: Pictures = Function({ String }, { Optional(markup.Picture) })
+--: local Pictures = filling_css.Pictures
 
 local DOWN, BESIDE, BACK = marks.polygon(marks.of("down", false)), marks.polygon(marks.of("beside", false)), marks.polygon(marks.of("beside", true))
 local TICK, DASH = marks.polygon(marks.of("tick", false)), marks.polygon(marks.of("dash", false))
@@ -81,11 +81,13 @@ M.BASE = [[
 	}
 	textarea { display: block; height: 10em; overflow: auto; resize: none; }
 	iframe { display: block; width: 100%; height: 10em; max-height: 20em; border: 0; }
-	:is(body, article):has(> :is(main, section) > :is(textarea, figure, iframe, canvas)) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
+	:is(body, article):has(> :is(main, section) > :is(textarea, figure, iframe, canvas, [role=document])) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
 	:is(main, section) > :is(textarea, figure) { height: auto; }
 	:is(main, section) > iframe { height: 100%; max-height: none; }
 	/* It's as large as its place, whatever it has in it. All that fingers do there is up to the script. */
 	canvas { display: block; width: 100%; height: 100%; min-height: 0; contain: size; touch-action: none; }
+	[role=document] { height: 100%; min-height: 0; contain: size; overflow: auto; }
+	video { display: block; width: 100%; height: 100%; object-fit: contain; }
 	body:has(> header + main + aside) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 22rem; }
 	body:has(> aside) > header { grid-column: 1 / -1; }
 	aside { overflow: auto; align-content: start; }
@@ -540,20 +542,6 @@ local function stops_of(on, stops)
 end
 --: is_function(stops_of, { Sheet, List(looks.Stop) }, { String })
 
-local function picture_of(on, name)
-	--: is(on, Sheet)
-	--: is(name, String)
-	return on.pictures(name) or error("nobody handed over the picture " .. name, 0)
-end
---: is_function(picture_of, { Sheet, String }, { Picture })
-
-local function address_of(on, name)
-	--: is(on, Sheet)
-	--: is(name, String)
-	local address = picture_of(on, name).address:gsub('"', "%%22"):gsub("\\", "%%5C"):gsub("\n", "")
-	return 'url("' .. address .. '")'
-end
-
 -- A layer, as image, position, size and repeat.
 local function layer_of(on, layer)
 	--: is(on, Sheet)
@@ -565,24 +553,10 @@ local function layer_of(on, layer)
 			percent(layer.y), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
 	elseif layer.kind == "conic" then
 		return ("conic-gradient(from %sdeg at %s %s, %s)"):format(plain_number(layer.angle), percent(layer.x), percent(layer.y), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
-	elseif layer.kind == "whole" then return address_of(on, layer.picture), "center", "contain", "no-repeat"
-	elseif layer.kind == "filling" then return address_of(on, layer.picture), "center", "cover", "no-repeat"
-	elseif layer.kind == "tiled" then
-		local size = layer.size
-		return address_of(on, layer.picture), "0 0", size and rem(size) or "auto", "repeat"
-	else error("a frame is not a background", 0) end
+	elseif looks.is_frame(layer) then error("a picture in nine parts is not a background", 0)
+	else return filling_css.filled_with(on.pictures, layer) end
 end
 --: is_function(layer_of, { Sheet, looks.Layer }, { String, String, String, String })
-
-local function sides_of(numbers, unit)
-	--: is(numbers, List(Number))
-	--: is(unit, Function({ Number }, { String }))
-	local out = {}
-	--: is(out, List(String))
-	for i, n in ipairs(numbers) do out[i] = unit(n) end
-	return table.concat(out, " ")
-end
---: is_function(sides_of, { List(Number), Function({ Number }, { String }) }, { String })
 
 -- How many layers a rule has behind it, at most.
 local function most_layers(rule)
@@ -619,10 +593,9 @@ local function layers_of(on, layers, kind, out)
 	if kind == "one_of" then images[1], places[1], sizes[1], repeats[1] = "var(--arrow)", "var(--arrow-at)", ".3125em .375em, .3125em .375em", "no-repeat, no-repeat" end
 	for i = #layers, 1, -1 do
 		local layer = layers[i]
-		if layer and layer.kind == "frame" then
+		if layer and layer.kind == "picture" and looks.is_frame(layer) then
 			framed = true
-			out[#out + 1] = ("border-image: %s %s fill / %s%s"):format(address_of(on, layer.picture), sides_of(layer.cut, plain_number), sides_of(layer.sides, rem),
-				layer.tiled and " round" or "")
+			out[#out + 1] = filling_css.frame_of(on.pictures, layer)
 		elseif layer then
 			local image, place, size, repeated = layer_of(on, layer)
 			images[#images + 1], places[#places + 1], sizes[#sizes + 1], repeats[#repeats + 1] = image, place, size, repeated
@@ -909,7 +882,7 @@ local function uses_of(page)
 			local source = el.source
 			for i = 1, math.min(ROWS, source.count()) do
 				local id = source.key_at(i)
-				for _, cell in ipairs(id and el.row(id) or {}) do
+				for _, cell in ipairs(id and el.row(id, false) or {}) do
 					use(cell.look, "cell")
 					local inside = cell.thing
 					if inside then walk(inside) end
@@ -999,7 +972,7 @@ end
 local function has_frame(layers)
 	--: is(layers, Optional(List(looks.Layer)))
 	local last = layers and layers[#layers]
-	if last and last.kind == "frame" then return true else return false end
+	return last ~= nil and looks.is_frame(last)
 end
 
 -- Whether the page can be seen beside the top, or at its corners.

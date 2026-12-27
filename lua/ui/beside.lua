@@ -2,7 +2,7 @@
 -- screen, they are placed over the edge instead. They appear when the pointer is over the content or when requested, and stay while the pointer moves to them or is on them (WCAG 1.4.13).
 --
 --   beside.new({ controls, place, open, told, is_open }) -> beside. is_open(): whether something that was opened from a control is open, such as a menu; as long as it is, all controls stay that are there. controls(): the current ones, in order: those on the same side stand next to each other
---     place(control, before, above, no_room) -> its ui.near Place. before: the box of the one before it on that side, as near:box() has it. above: for a corner at the bottom, that of the one on the side "bottom", which is between it and the window. no_room: below that one there was none, so the compositor has put it on that one
+--     place(control, before, above, no_room) -> its ui.near Place. before: the box of the one before it on that side, or in the same box `at`, as near:box() has it. above: for a corner at the bottom, that of the one on the side "bottom", which is between it and the window. no_room: below that one there was none, so the compositor has put it on that one
 --     open(control, place, pointer) -> a ui.near for it, or nil
 --     told(what, key, x, y): pointer events on a control: "enter", "over" when it moves and "leave"; for `raw` controls also "press", then "drag" when it has moved far enough and "move" from then on, and at the end "drop", or "click" if it hasn't been dragged
 --   Control: key. side: "top", "right", "bottom", "left", or a corner such as "top_right". at: the box in the window that `side` refers to, instead of the whole window (logical pixels). make: creates its content. is_kept: it's shown wherever the pointer is
@@ -162,8 +162,10 @@ function Beside:run()
 				there.near:close()
 				there = nil
 			end
-			-- With a box of its own, it has nothing to do with the others.
-			local before, box = not control.at and last[control.side] or nil, nil --: is(box, Optional(popups.Rect))
+			-- With a box of its own, it has nothing to do with those of the window.
+			local at = control.at
+			local row = at and ("%s %d %d"):format(control.side, at.x, at.y) or control.side
+			local before, box = last[row], nil --: is(box, Optional(popups.Rect))
 			if before then
 				box = before:box()
 				-- It goes next to where the other one really is, as the screen's edge can have moved that.
@@ -188,7 +190,7 @@ function Beside:run()
 					self.all[control.key] = there
 				end
 			end
-			if there and not control.at then last[control.side] = there.near end
+			if there then last[row] = there.near end
 		end
 	end
 	for key, one in pairs(self.all) do

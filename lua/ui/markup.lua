@@ -12,6 +12,7 @@
 --   the thing that follows; after "//" come the parts of that menu. Keys in ids never contain ":" and are never empty.
 --   Links, menus of buttons, dialogs, unfolding, fields and checkboxes work without scripts. Context menus
 --   exist, but need a script to open; screen readers also need one to know that a checkbox is partly checked.
+local filling_css = require("ui.filling_css")
 local looks = require("ui.looks")
 local planes = require("ui.plane")
 local things = require("ui.things")
@@ -19,7 +20,7 @@ local things = require("ui.things")
 local M = {}
 
 -- address: the URL for the browser; w, h: the original size in CSS pixels.
---: Picture = { address = String, w = Number, h = Number }
+--: local Picture = filling_css.Picture
 
 -- Attributes without a value have "".
 --: Attribute = { String, String }
@@ -28,10 +29,10 @@ local M = {}
 --: Words = { kind = "words", text = String }
 --: Piece = OneOf(Element, Words)
 
--- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.framed). is_drawn(name): the script draws the document (page/drawn.js), so it's a canvas. rows(table) -> the first and the last row to include; the markup
--- states the total.
+-- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.framed). is_drawn(name): the script draws the document (page/drawn.js), so it's a canvas; is_written(name): or fills it with elements, so it's a <div>. rows(table) -> the first and the last row to include; the markup
+-- states the total. is_unseen: as for the rows of ui.things' Table.
 -- prefix: what all ids begin with. A page that has one is in an article, as one of several in a document.
---: Options = { prefix = Optional(String), pictures = Optional(Function({ String }, { Optional(Picture) })), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), is_drawn = Optional(Function({ String }, { Boolean })), rows = Function({ things.Table }, { Number, Number }) }
+--: Options = { prefix = Optional(String), pictures = Optional(filling_css.Pictures), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), is_drawn = Optional(Function({ String }, { Boolean })), is_written = Optional(Function({ String }, { Boolean })), rows = Function({ things.Table }, { Number, Number }), is_unseen = Optional(Boolean) }
 
 -- Encodes a key as a part of an id: unique for each key, and without spaces, which ids can't contain. Most keys don't change.
 -- "\0" is kept, because HTML can't contain it.
@@ -213,16 +214,24 @@ end
 
 
 -- The style of a plane's element, which base.css uses: its size, and the width at which it's shown.
-function M.plane_style(el)
-	--: is(el, things.Plane)
+function M.plane_style(el, pictures)
+	--: is(el, things.Plane); is(pictures, Optional(filling_css.Pictures))
 	local plane, wide = el.plane, ""
-	if plane.fits == "wide" then wide = "; --wide: 100%"
+	local inner = plane.inner
+	if inner and plane.fits then
+		local across, down = ("100cqw * %d / %d"):format(el.w, math.max(1, math.floor(inner.w))), ("100cqh * %d / %d"):format(el.w, math.max(1, math.floor(inner.h)))
+		if plane.fits == "wide" then wide = "; --wide: calc(" .. across .. ")"
+		elseif plane.fits == "original" then wide = ("; --wide: %dpx"):format(el.w)
+		else wide = "; --wide: " .. (plane.fits == "cover" and "max(" or "min(") .. (plane.fits == "whole" and ("%dpx, "):format(el.w) or "") .. across .. ", " .. down .. ")" end
+	elseif plane.fits == "wide" then wide = "; --wide: 100%"
 	elseif plane.fits == "all" then wide = ("; --wide: min(100cqw, 100cqh * %d / %d)"):format(el.w, el.h)
+	elseif plane.fits == "cover" then wide = ("; scrollbar-width: none; --wide: max(100cqw, 100cqh * %d / %d)"):format(el.w, el.h)
+	elseif plane.fits == "original" then wide = ("; --wide: %dpx"):format(el.w)
 	elseif not plane.fits then wide = ("; --wide: calc(%dpx * %d / 1000000)"):format(el.w, math.floor(plane.scale * 1000000 + 0.5)) end
 	-- While an area is being drawn, touches draw instead of scrolling.
-	return ("--w: %d; --h: %d"):format(el.w, el.h) .. wide .. (plane:gives() and "; touch-action: none" or "")
+	return ("--w: %d; --h: %d"):format(el.w, el.h) .. wide .. (plane:gives() and "; touch-action: none" or "") .. (el.fills and pictures and "; " .. filling_css.fills(el.fills, pictures) or "")
 end
---: is_function(M.plane_style, { things.Plane }, { String })
+--: is_function(M.plane_style, { things.Plane, Optional(filling_css.Pictures) }, { String })
 
 -- The style that positions something on a plane.
 local function place_on(el, at)
@@ -258,11 +267,11 @@ local function plane_of(on, el, all, from, id)
 	local area = el.plane:area()
 	local is_stepped = on.options.is_stepped
 	if name and is_stepped and is_stepped(name) then inside[1] = element("picture", {}, {}) elseif name then inside[1] = picture_of(on, name, attributes(), "", nil) end
-	-- The script draws in it what lies over the picture (page/planes.js).
+	-- The script draws in it what lies over the picture (in_page.planes).
 	if el.over then inside[#inside + 1] = element("svg", { { "aria-hidden", "true" } }, {}) end
 	for _, mark in ipairs(el.marks or {}) do inside[#inside + 1] = mark_of(el, mark, id .. "/") end
 	if area then inside[#inside + 1] = element("b", attributes():add("style", place_on(el, area)).list, {}) end
-	return element("figure", all:add("role", "group"):add("aria-label", el.label):add("tabindex", "0"):add("style", M.plane_style(el)).list, { element("span", {}, inside) }, from)
+	return element("figure", all:add("role", "group"):add("aria-label", el.label):add("tabindex", "0"):add("style", M.plane_style(el, on.options.pictures)).list, { element("span", {}, inside) }, from)
 end
 --: is_function(plane_of, { Writing, things.Plane, Attributes, From, String }, { Piece })
 
@@ -276,13 +285,13 @@ local function row_of(on, el, id, index)
 	local own = before .. id_of(el.key) .. "/" .. id_of(id)
 	-- Tab gets to the active row, not to each link in all of them.
 	on.is_in_list = list ~= nil
-	for i, cell in ipairs(el.row(id)) do
+	for i, cell in ipairs(el.row(id, on.options.is_unseen or false)) do
 		local inside = cell.thing
 		on.before = own .. "/" .. id_of(cell.look.name or "") .. "/"
 		cells[i] = element("td", attributes():add("class", class(cell.look, cell.states)).list, inside and on.thing(on, inside) or { words(cell.text or "") })
 	end
 	on.before, on.is_in_list = before, false
-	local all = attributes():add("id", own):add("class", class(el.row_look, states and states(id))):add("aria-rowindex", ("%d"):format(index + 1))
+	local all = attributes():add("id", own):add("class", class(el.row_look, states and states(id))):add("aria-rowindex", ("%d"):format(index + 1)):add("draggable", el.can_drag and "true" or nil)
 	if list then
 		local level = list.o.level
 		if level then
@@ -429,7 +438,10 @@ local function thing(on, el)
 			all_of(on, el.children, before), from), menu, el.label or "", id)
 	elseif el.kind == "plane" then return { plane_of(on, el, all, from, id) }
 	elseif el.kind == "document" then
-		local documents, is_drawn = on.options.documents, on.options.is_drawn
+		local documents, is_drawn, is_written = on.options.documents, on.options.is_drawn, on.options.is_written
+		-- One without a label is a picture of what is named beside it.
+		if is_written and is_written(el.document) and el.label == "" then return { element("div", all:add("role", "document"):add("aria-hidden", "true").list, {}, from) } end
+		if is_written and is_written(el.document) then return { element("div", all:add("role", "document"):add("aria-label", el.label):add("tabindex", "0").list, {}, from) } end
 		if is_drawn and is_drawn(el.document) then return { element("canvas", all:add("role", "img"):add("aria-label", el.label):add("tabindex", "0").list, {}, from) } end
 		if not documents then error("nobody has said where the document " .. el.document .. " is", 0) end
 		if el.look then error("the document " .. el.document .. " looks as it says itself, not as a look does", 0) end

@@ -15,6 +15,7 @@ local layouts = require("text.layout")
 local lists = require("ui.list")
 local meanings = require("ui.meaning")
 local looks = require("ui.looks")
+local filling_css = require("ui.filling_css")
 local markup = require("ui.markup")
 local memory = require("bind.memory")
 local pages = require("ui.page")
@@ -24,9 +25,6 @@ local planes = require("ui.plane")
 local png = require("draw.png")
 local raster = require("draw.raster")
 local shown = require("ui.shown")
-local song_looks = require("example.song_looks")
-local song_page = require("example.song_page")
-local song_view = require("example.song_view")
 local styles = require("ui.styles")
 local things = require("ui.things")
 local tree = require("ui.tree")
@@ -35,10 +33,7 @@ local types = require("ui.lays.types")
 
 --: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
 --: Png = { decode = Function({ String }, { Optional(paints.Image), Optional(String) }) }
---: Support = { root = String, BUNDLED = String, WEIGHTS = String, read = Function({ String }, { String }), weighing = Function({ Number }, { layouts.Fonts }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, png = Png, directory = Function({}, { Directory }), LONGEST = Number, run = Function({ Number, String, String, String, String, String, String }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }), example = Function({ String }, { Function({ SongOptions }, { Program }) }) }
---: Program = { place = String, page = Function({}, { things.Page }) }
---: SongOptions = { person = elements.Person, count = Optional(Number), now_ms = Function({}, { Number }), open = Optional(Function({ SongWindow }, {})) }
---: SongWindow = { view = song_view.View }
+--: Support = { root = String, BUNDLED = String, WEIGHTS = String, read = Function({ String }, { String }), weighing = Function({ Number }, { layouts.Fonts }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, png = Png, directory = Function({}, { Directory }), LONGEST = Number, run = Function({ Number, String, String, String, String, String, String }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }) }
 local support = ... or error("tests/run.lua runs this", 0)
 --: is(support, Support)
 
@@ -122,7 +117,7 @@ local function bmp_of(px, w, h, stride)
 	return table.concat(out)
 end
 local function cat() return { address = "cat.bmp", w = CAT.w, h = CAT.h } end
---: is(cat, styles.Pictures)
+--: is(cat, filling_css.Pictures)
 
 -- In the window ----------------------------------------------------------------------------------
 
@@ -1638,49 +1633,6 @@ local function random_case(kind, seed)
 end
 --: is_function(random_case, { String, Number }, { Case })
 
--- The program ------------------------------------------------------------------------------------------
-
-local function song_cases()
-	local cases = {}
-	--: is(cases, List(Case))
-	for _, form in ipairs({ "list", "tiles" }) do
-		for _, state in ipairs({ "as it begins", "with something chosen and renamed" }) do
-			cases[#cases + 1] = { name = "songs as " .. form .. ", " .. state, sizes = { 390, 500, 640, 900, 1280 }, page = function()
-				local view = nil
-				--: is(view, Optional(song_view.View))
-				local program = support.example("songs")({ person = persons.new(fonts, 1, false), count = 14, now_ms = function() return 0 end,
-					open = function(one) view = one.view end })
-				local on = view or error("no window", 0)
-				on:show_as(form)
-				if state ~= "as it begins" then
-					on.songs.rename("s7", "A rather long title that somebody gave to this song", function() end)
-					on.choice:only({ "s2" })
-					on:open({ "s2" })
-				end
-				return song_page(on)(form == "tiles" and song_looks.tiles or song_looks.list)
-			end }
-		end
-	end
-	return cases
-end
---: is_function(song_cases, {}, { List(Case) })
-
-local function control_cases()
-	local cases = {}
-	--: is(cases, List(Case))
-	local menu, focus = { does = "click", path = "/actions/file", id = "file" }, { does = "focus", path = "/actions/wrap", id = "wrap" }
-	--: is(menu, Act)
-	--: is(focus, Act)
-	for i, name in ipairs({ "as they begin", "with a menu", "with the focus on a check" }) do
-		cases[#cases + 1] = { name = "controls " .. name, sizes = { 390, 640, 900 }, high = 600, act = i == 2 and menu or i == 3 and focus or nil, page = function()
-			local program = support.example("controls")
-			return program({ person = persons.new(fonts, 1, false), now_ms = function() return 0 end }).page()
-		end }
-	end
-	return cases
-end
---: is_function(control_cases, {}, { List(Case) })
-
 -- The arrow of a button that is too narrow for it, over the field beside it: what is pressed there is the field.
 local function arrow_cases()
 	return { { name = "a field below an arrow", sizes = { 640 }, high = 600, act = { does = "press", path = "/beside/field/field", id = "field" }, page = function(kept)
@@ -1717,14 +1669,14 @@ local PAINTS = {
 	{ name = "a gradient from the middle", says = { behind = { { kind = "radial", x = 0.3, y = 0.6, rx = 0.5, ry = 0.7, stops = STOPS } } } },
 	{ name = "rings", says = { behind = { { kind = "radial", x = 0.5, y = 0.5, rx = 0.6, ry = 1.2, stops = { { at = 0, color = RED }, { at = 0.4, color = BLUE } }, repeats = true } } } },
 	{ name = "a gradient around", says = { behind = { { kind = "conic", x = 0.4, y = 0.5, angle = 30, stops = STOPS } } } },
-	{ name = "a whole picture", says = { behind = { { kind = "whole", picture = "cat" } } } },
-	{ name = "a picture that fills", says = { most_w = 6, behind = { { kind = "filling", picture = "cat" } } } },
-	{ name = "a picture as tiles", says = { behind = { { kind = "tiled", picture = "cat" } } } },
-	{ name = "a picture as large tiles", says = { behind = { { kind = "tiled", picture = "cat", size = 4 } }, round = 1 } },
-	{ name = "two over a color", says = { fill = BLUE, behind = { { kind = "tiled", picture = "cat" }, FAINT } } },
-	{ name = "a frame", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } } } },
-	{ name = "a frame with repeated sides", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 }, tiled = true } } } },
-	{ name = "a frame over a shadow inside", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } },
+	{ name = "a whole picture", says = { behind = { { kind = "picture", picture = "cat", mode = "fit" } } } },
+	{ name = "a picture that fills", says = { most_w = 6, behind = { { kind = "picture", picture = "cat", mode = "cover" } } } },
+	{ name = "a picture as tiles", says = { behind = { { kind = "picture", picture = "cat", mode = "tile" } } } },
+	{ name = "a picture as large tiles", says = { behind = { { kind = "picture", picture = "cat", mode = "tile", wide = 4 } }, round = 1 } },
+	{ name = "two over a color", says = { fill = BLUE, behind = { { kind = "picture", picture = "cat", mode = "tile" }, FAINT } } },
+	{ name = "a frame", says = { behind = { { kind = "picture", picture = "cat", mode = "nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } } } },
+	{ name = "a frame with repeated sides", says = { behind = { { kind = "picture", picture = "cat", mode = "tiled_nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } } } },
+	{ name = "a frame over a shadow inside", says = { behind = { { kind = "picture", picture = "cat", mode = "nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } },
 		shadows = { { x = 0, y = 0.5, blur = 1, color = SHADE_OF, inside = true } } } },
 	{ name = "something in front", says = { front = { FAINT } } },
 	{ name = "something in front within a line", says = { front = { DIAGONAL }, line = RED, round = 0.5 } },
@@ -1742,8 +1694,8 @@ local PAINTS = {
 -- For all kinds; what one of them can't have is left out.
 local SEVERAL = {
 	{ name = "a shadow", says = { round = 0.5, shadows = { { x = 0.125, y = 0.125, blur = 0.5, color = SHADE_OF } } } },
-	{ name = "things behind", says = { behind = { { kind = "tiled", picture = "cat" }, FAINT }, round = 0.5, shadows = { { x = 0.125, y = 0.125, blur = 0.5, color = SHADE_OF } } } },
-	{ name = "a frame", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.25, 0.25, 0.25, 0.25 } } } } },
+	{ name = "things behind", says = { behind = { { kind = "picture", picture = "cat", mode = "tile" }, FAINT }, round = 0.5, shadows = { { x = 0.125, y = 0.125, blur = 0.5, color = SHADE_OF } } } },
+	{ name = "a frame", says = { behind = { { kind = "picture", picture = "cat", mode = "nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.25, 0.25, 0.25, 0.25 } } } } },
 	{ name = "something in front", says = { front = { FAINT }, line = RED } },
 	{ name = "a ring", says = { ring = RED, round = 0.5 } },
 	{ name = "a ring below something in front", says = { ring = RED, front = { DIAGONAL } } },
@@ -1840,7 +1792,7 @@ local function top_cases()
 						local sheet = unwritten(plain())
 						sheet.page = say(sheet.page or {}, page, { behind = { DIAGONAL } })
 						-- With room around what is in it, or nothing of it would be seen.
-						sheet.top = say(say({ across = 3, down = 2 }, fill, { fill = color(0xe0e0e0) }), behind, { behind = { { kind = "whole", picture = "cat" } } })
+						sheet.top = say(say({ across = 3, down = 2 }, fill, { fill = color(0xe0e0e0) }), behind, { behind = { { kind = "picture", picture = "cat", mode = "fit" } } })
 						return sample(sheet, kept)
 					end }
 			end
@@ -1990,23 +1942,7 @@ for _, kind in ipairs({ "chromium", "firefox" }) do
 			check(kind, some)
 		end
 	end
-	M["what_is_said_in_" .. kind] = function()
-		local cases, there = song_cases(), {}
-		--: is(there, Map(String, Boolean))
-		for _, case in ipairs(control_cases()) do cases[#cases + 1] = case end
-		for _, case in ipairs(other_cases()) do
-			-- They only look different, but for what is open.
-			local open = case.act and case.act.path or ""
-			if not there[open] then cases[#cases + 1] = case end
-			there[open] = true
-		end
-		for _, case in ipairs(side_cases()) do cases[#cases + 1] = case end
-		for _, case in ipairs(cases) do case.said, case.sizes = true, { 640 } end
-		check(kind, cases)
-	end
 	M["weights_in_" .. kind] = function() check(kind, weight_cases()) end
-	M["the_controls_in_" .. kind] = function() check(kind, control_cases()) end
-	M["the_songs_in_" .. kind] = function() check(kind, song_cases()) end
 	M["each_word_in_" .. kind] = function()
 		local moved = {}
 		--: is(moved, Map(String, Boolean))
@@ -2029,13 +1965,6 @@ for _, kind in ipairs({ "chromium", "firefox" }) do
 		--: is(cases, List(Case))
 		for i = 1, count do cases[i] = drawn_case(kind, first + i - 1) end
 		check(kind, cases)
-	end
-	M["large_text_in_" .. kind] = function()
-		local cases = song_cases()
-		for _, more in ipairs({ control_cases(), other_cases() }) do
-			for _, case in ipairs(more) do cases[#cases + 1] = case end
-		end
-		check(kind, cases, 1.5)
 	end
 	for part = 1, PARTS do
 		M[("random_%d_in_%s"):format(part, kind)] = function()

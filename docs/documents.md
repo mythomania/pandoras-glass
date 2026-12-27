@@ -4,7 +4,7 @@ What docs/interfaces.md says holds here, too. This is what is particular to them
 
 | Interface | What it is for | Impls |
 |---|---|---|
-| `documents.document`: Reader, Document, Writer | what a text says and how it's built, changing it, making a new one | Markdown, HTML, Org, plain text, docx, epub (all ours); pandoc; pdftotext; Tesseract |
+| `documents.document`: Reader, Document, Writer | what a text says and how it's built, changing it, making a new one | Markdown, HTML, Org, plain text, docx, epub, odt (all ours; odt is only read); pandoc; pdftotext; Tesseract |
 | `documents.converter`: Converter | from one format to another | pandoc, LibreOffice, any Reader with any Writer |
 | `documents.syntax`: SyntaxReader | how a program is built | tree-sitter, our own parser of Lua |
 | `writing.helper`: Helper | mistakes, completion, definitions, renaming | language servers, Hunspell |
@@ -32,7 +32,7 @@ changed, is refused.
 **Nothing is changed blindly.** After each change the new source is read again. If a text doesn't say what it should then, for example since
 the new text would be a list in Markdown, the change fails and says so. This is one function for all of them (`documents/source.lua`).
 
-**What can't be changed in place has no `change`.** That is nil for what pandoc, pdftotext and Tesseract read, as they don't know where something came from.
+**What can't be changed in place has no `change`.** That is nil for what pandoc, pdftotext and Tesseract read, as they don't know where something came from, and for odt, whose reader does but has no writer yet.
 What's left is making a new one: `writer.write`. Its name says that nothing of the old file comes along that isn't in the blocks. Nothing falls back from
 the one to the other.
 
@@ -167,7 +167,7 @@ chosen; what is larger than the table adds rows if it can, and else says so and 
 
 **Cutting** leaves the cells where they are, dimmed, until they are pasted, as with files. This way nothing is lost if they never are, or if they are pasted in another program. Moving them within a table is one step to undo. Escape, copying something else, and sorting, filtering or changing the table end the cut; pasting then copies the cells.
 
-**A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `views` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`everything/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. As text it can have up to 100 MB, like any other.
+**A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `default_view` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`everything/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. As text it can have up to 100 MB, like any other.
 
 **Files that aren't UTF-8** ("Texts in other encodings" below) are converted as a whole when they're opened, as the table needs UTF-8 and reads the file in parts. If the first such character is only found while the rows are counted, the table is opened again.
 
@@ -353,7 +353,7 @@ It's shown as everything that a Helper says, see “What is shown of a server's 
 
 ### Settings
 
-**The program's own** are `look.json` with a description (`everything/look_described.lua`). "Appearance settings…" opens it as any other data file: all that can be set, what holds now, what is changed, with colors as colors.
+**The program's own** are `settings.toml` with a description (from `everything/declared_settings.lua`). "Settings…" opens it as any other data file: all that can be set, what holds now, what is changed, with colors as colors.
 
 - **Tried at once, and not written:** as long as something is in the text that isn't in the file, the program goes by the text. A value that isn't allowed is marked, and what held before stays for that one; the rest holds.
 - **Written once,** on Ctrl+S or when the settings are closed. Actions such as "Make window more transparent" change the same text by path, which is written 3 seconds after the last one, or when the program ends. Until then it's kept with
@@ -406,10 +406,10 @@ and one open text for each file; the part for step 1 is taken out of `ways/text.
 
 The first and the third are answered: as built, and by hand.
 
-1. **When is `look.json` written?** Only on Ctrl+S, as every other file; until then what was changed holds, also after a new start, and it's said that it isn't in the file. Or by itself once the settings are closed, and for an action like "More see-through"
+1. **When is `settings.toml` written?** Only on Ctrl+S, as every other file; until then what was changed holds, also after a new start, and it's said that it isn't in the file. Or by itself once the settings are closed, and for an action like "More see-through"
    when the program ends?
 2. **From what size on does a data file open as text?** Answered: as structure, or by size, as text means that one can break the syntax. Built as said at the first step.
-3. **Is their `look.json` made by Home Manager?** Then the lines to put in could be Nix as well. JSON until they say.
+3. **Is their `settings.toml` made by Home Manager?** Then the lines to put in could be Nix as well. TOML until they say.
 4. **May SchemaStore's list ship with the program?** Answered: yes.
 5. **What else is "etc"?** After these three: `.env`, INI and `.desktop`. Or XML or others first?
 6. **Whose settings first** after the program's own: git, the desktop's, or a program that they name?

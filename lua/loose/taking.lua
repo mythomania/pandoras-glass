@@ -8,11 +8,12 @@
 -- Taken for granted: that a program offers its best types first or at least honestly, and that who offers a file next to its bytes means
 -- the file, which has a name and all there is to know about it.
 local encodings = require("unicode.encodings")
+local link_files = require("files.link_files")
 local selections = require("window.selections")
 
 local M = {}
 
--- One of path, bytes, text and link. type, name: of bytes, as the other program says. link: an address, of which nothing else came.
+-- One of path, bytes, text and link. type, name: of bytes, as the other program says; type of a text: "text/html" if it's that, otherwise nil. link: an address, of which nothing else came.
 -- is_converted: the other program made the bytes from a file that it doesn't give. from: the address of the bytes themselves. title: what the other program calls it.
 --: Came = { is_converted = Optional(Boolean), path = Optional(String), name = Optional(String), bytes = Optional(String), type = Optional(String), text = Optional(String), link = Optional(String), from = Optional(String), title = Optional(String) }
 --: Done = Function({ List(Came), Optional(String) }, {})
@@ -53,6 +54,7 @@ local function candidates(types)
 	if is_office and text then out[#out + 1] = text end
 	for _, one in ipairs(bytes) do out[#out + 1] = one end
 	if text and not is_office then out[#out + 1] = text end
+	if #out == 0 and types[HTML] then out[1] = HTML end
 	return out
 end
 --: is_function(candidates, { Map(String, Boolean) }, { List(String) })
@@ -227,8 +229,13 @@ function M.take(given, tools, done)
 			elseif mime:find("^image/") or mime:find("^audio/") or mime:find(ANY) then
 				-- Firefox encodes a picture that is dragged anew, in each type that it offers.
 				came[1] = { is_converted = given.types[PROMISED] == true and not mime:find(ANY), bytes = data, name = about.name or mime:match(';name="([^"]+)"'), type = not mime:find(ANY) and mime or nil, from = about.picture, title = about.title }
+			elseif mime == HTML then
+				-- Without any words it's only a picture, whose address is known.
+				local text = plain(data)
+				if text:gsub("<[^>]*>", ""):find("%S") then came[1] = { text = text, type = HTML } end
 			elseif not is_link(data) then
-				came[1] = { text = data }
+				local link = link_files.address_of(data)
+				came[1] = link and { link = link, title = about.title } or { text = data }
 			end
 			if #came > 0 then finish(came) else go_on(at + 1) end
 		end

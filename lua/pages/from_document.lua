@@ -15,9 +15,12 @@ local M = {}
 --: local Block = documents.Block
 --: local Mark = documents.Mark
 -- colored: how the text of a block of code is built, nil: it isn't known, or not yet.
---: Options = { colored = Function({ documents.Code }, { Optional(syntax.Node) }) }
--- Colors as #rrggbb. text_px: how large most text is. families: as CSS has them.
---: Look = { text = String, faint = String, back = String, raised = String, line = String, accent = String, text_px = Number, families = String, fixed_families = String, word = String, number = String, comment = String, name = String, added = String, removed = String, marked = String }
+-- instead(address): a link that stands where the picture with that address would be: what it says after the text of the picture, and where it leads, or nil: nowhere; nil: the picture is there. nil: always.
+--: Options = { colored = Function({ documents.Code }, { Optional(syntax.Node) }), instead = Optional(Instead) }
+--: Instead = Function({ String }, { Optional(Offer) })
+--: Offer = { says = String, to = Optional(String) }
+-- Colors as #rrggbb or #rrggbbaa. text_px: how large most text is. families: as CSS has them. fixed_part: how large code is, of the text around it, 0.9 if nil.
+--: Look = { fixed_part = Optional(Number), text = String, faint = String, back = String, raised = String, line = String, accent = String, text_px = Number, families = String, fixed_families = String, word = String, number = String, comment = String, name = String, added = String, removed = String, marked = String }
 
 local LOOKS = { emphasized = "em", strong = "strong", struck = "s", underlined = "u", raised = "sup", lowered = "sub" }
 --: is(LOOKS, Map(String, String))
@@ -34,12 +37,13 @@ li > ul, li > ol { margin: 0.2em 0 }
 li { margin: 0.2em 0 }
 a { color: ACCENT }
 blockquote { padding: 0 0 0 1em; border-left: 3px solid LINE; color: FAINT }
-code, pre { font-family: FIXED; font-size: 0.9em }
+code, pre { font-family: FIXED; font-size: PARTem }
 code { background: RAISED; border-radius: 3px; padding: 0.1em 0.3em }
 pre { background: RAISED; border-radius: 6px; padding: 0.8em 1em; overflow-x: auto; direction: ltr; text-align: left }
 pre code { background: none; padding: 0; font-size: 1em }
 table { border-collapse: collapse }
-td, th { border: 1px solid LINE; padding: 0.3em 0.7em; vertical-align: top; text-align: start }
+td, th { border: 1px solid LINE; padding: 0.3em 0.7em; vertical-align: top }
+td:not([align]), th:not([align]) { text-align: start }
 th { background: RAISED }
 hr { border: 0; border-top: 1px solid LINE; margin: 1.5em 0 }
 img { max-width: 100% }
@@ -51,7 +55,7 @@ del { background: REMOVED }
 .notes { border-top: 1px solid LINE; margin-top: 2em; font-size: 0.9em }
 .task { list-style-type: none }
 .s-text { color: WORD } .s-number { color: NUMBER } .s-comment { color: COMMENT; font-style: italic } .s-name { color: NAME }
-]]):gsub("%u%u%u%u+", { TEXT = look.text, BACK = look.back, SIZE = ("%g"):format(look.text_px), FAMILIES = look.families, ACCENT = look.accent, LINE = look.line, FAINT = look.faint, FIXED = look.fixed_families, RAISED = look.raised, ADDED = look.added,
+]]):gsub("%u%u%u%u+", { PART = ("%g"):format(look.fixed_part or 0.9), TEXT = look.text, BACK = look.back, SIZE = ("%g"):format(look.text_px), FAMILIES = look.families, ACCENT = look.accent, LINE = look.line, FAINT = look.faint, FIXED = look.fixed_families, RAISED = look.raised, ADDED = look.added,
 		REMOVED = look.removed, MARKED = look.marked, WORD = look.word, NUMBER = look.number, COMMENT = look.comment, NAME = look.name })
 end
 
@@ -67,11 +71,11 @@ function M.page(document, options)
 	--: is(names, Set(String))
 	--: is(sources, Map(Element, Block)); is(notes, List(documents.Note))
 	local add_blocks
+	local leads, ids = {}, {} --: is(leads, Map(Mark, documents.TextBlock)); is(ids, Map(Block, String))
+	for _, one in ipairs(document.leads_to or {}) do leads[one.link] = one.block end
 
-	-- What links call a heading that has no name of its own: as GitHub and most others have it, so that a list of contents works.
-	local function named(text)
-		--: is(text, String)
-		local plain = text:lower():gsub("[%z\1-\31!-,./:-@%[-%^`{-~]", ""):gsub(" ", "-")
+	local function unique(plain)
+		--: is(plain, String)
 		local name, count = plain, 0
 		while names[name] do
 			count = count + 1
@@ -80,6 +84,27 @@ function M.page(document, options)
 		names[name] = true
 		return name
 	end
+	--: is_function(unique, { String }, { String })
+	-- What links call a heading that has no name of its own: as GitHub and most others have it, so that a list of contents works.
+	local function named(text)
+		--: is(text, String)
+		local plain = text:lower():gsub("[%z\1-\31!-,./:-@%[-%^`{-~]", ""):gsub(" ", "-")
+		return unique(plain)
+	end
+	-- What links call a block that they lead to.
+	local function id_of(block)
+		--: is(block, documents.TextBlock)
+		local id = ids[block]
+		if id then return id end
+		local new_id = "place"
+		if block.is == "heading" then
+			local name = block.name
+			new_id = name and unique(name) or named(block.text)
+		else new_id = unique(new_id) end
+		ids[block] = new_id
+		return new_id
+	end
+	--: is_function(id_of, { documents.TextBlock }, { String })
 
 	-- What a mark puts around its text, or instead of it; nil: nothing.
 	local function around(mark, text)
@@ -88,12 +113,20 @@ function M.page(document, options)
 		elseif mark.is == "code" then return new("code"), false
 		elseif mark.is == "link" then
 			local title = mark.title
-			local own = { href = mark.address }
+			local target = leads[mark]
+			local own = { href = target and "#" .. id_of(target) or mark.address }
 			--: is(own, Map(String, String))
 			if title then own.title = title end
 			return new("a", own), false
 		elseif mark.is == "picture" then
-			local title = mark.title
+			local title, instead = mark.title, options.instead
+			local other = instead and instead(mark.address)
+			if other then
+				local to = other.to
+				local link = to and new("a", { href = to, title = mark.address }) or new("span", { class = "said", title = mark.address })
+				tree.add(link, tree.text((text ~= "" and text .. " · " or "") .. other.says))
+				return link, true
+			end
 			local own = { src = mark.address, alt = text }
 			--: is(own, Map(String, String))
 			if title then own.title = title end
@@ -135,6 +168,16 @@ function M.page(document, options)
 	-- A text with its marks. They can cross each other; elements can't, so one that does is there more than once.
 	local function add_text(into, text, marks)
 		--: is(into, Element); is(text, String); is(marks, List(Mark))
+		-- A line break in the text of a paragraph is one that is to be seen.
+		local function add(to, some)
+			--: is(to, Element); is(some, String)
+			if into.name == "code" then return tree.add(to, tree.text(some)) end
+			for line, ends in some:gmatch("([^\n]*)(\n?)") do
+				if line ~= "" then tree.add(to, tree.text(line)) end
+				if ends ~= "" then tree.add(to, new("br")) end
+			end
+		end
+		--: is_function(add, { Element, String }, {})
 		local cuts, seen = {}, {}
 		--: is(cuts, List(Number)); is(seen, Set(Number))
 		local function cut(at)
@@ -189,7 +232,7 @@ function M.page(document, options)
 			end
 			if to > from and from >= replaced_to then
 				local last = open[#open]
-				tree.add(last and last.element or into, tree.text(text:sub(from + 1, to)))
+				add(last and last.element or into, text:sub(from + 1, to))
 			end
 		end
 	end
@@ -231,9 +274,8 @@ function M.page(document, options)
 			own = new("p", { dir = "auto" })
 			add_text(own, block.text, block.marks)
 		elseif block.is == "heading" then
-			local level, name = math.max(1, math.min(6, block.level)), block.name
-			own = new("h" .. level, { dir = "auto" })
-			own.attributes.id = name or named(block.text)
+			own = new("h" .. math.max(1, math.min(6, block.level)), { dir = "auto" })
+			own.attributes.id = id_of(block)
 			add_text(own, block.text, block.marks)
 		elseif block.is == "code" then
 			own = new("pre")
@@ -283,6 +325,8 @@ function M.page(document, options)
 				tree.add(own, tr)
 				for _, cell in ipairs(row) do
 					local td = new(cell.is_heading and "th" or "td", { dir = "auto" })
+					local align = cell.align
+					if align then td.attributes.align = align end
 					if cell.columns > 1 then td.attributes.colspan = ("%d"):format(cell.columns) end
 					if cell.rows > 1 then td.attributes.rowspan = ("%d"):format(cell.rows) end
 					tree.add(tr, td)
@@ -334,6 +378,8 @@ function M.page(document, options)
 			i = i + 1
 		end
 	end
+	-- Known only now, as a link can lead to what is after it.
+	for element, block in pairs(sources) do element.attributes.id = element.attributes.id or ids[block] end
 	local page = { root = root, quirks = "no" }
 	--: is(page, tree.Page)
 	return page, sources

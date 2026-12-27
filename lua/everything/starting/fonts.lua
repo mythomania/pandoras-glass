@@ -1,0 +1,62 @@
+-- Which fonts there are, and who reads text with them.
+--
+--   fonts({ sys, root }) -> fonts: families() -> what can be chosen as a font, the general ones first. usual(is_code) -> the name of the font without a setting. shipped_face: the program's own font.
+--     person_of(seen) -> a ui.person with the fonts of what seen() gives, whatever that currently says. be_still(is_still): for all of them
+return function(o)
+	local sys, root = o.sys, o.root
+	local lettered, choices, persons = {}, require("text.font_choice"), require("ui.person")
+	-- For what the system has no font for, or if it's chosen.
+	local shipped_face = assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf"))
+	-- The fonts for each choice that was made, false for those that there would be anyway.
+	local chosen_fonts = {}
+	local function fonts_for(choice, letters)
+		local key = (letters or "") .. "\0" .. choices.key(choice)
+		if chosen_fonts[key] == nil then chosen_fonts[key] = sys.fonts.chosen(choice, letters, shipped_face) or false end
+		return chosen_fonts[key] or nil
+	end
+	local function letters_of(letters)
+		if lettered[letters] == nil then
+			local choice = choices.none()
+			choice.family = letters == "fixed" and "monospace" or letters
+			lettered[letters] = fonts_for(choice, letters == "fixed" and letters or nil) or false
+		end
+		return lettered[letters] or nil
+	end
+	local fonts = assert(letters_of("sans-serif"))
+	-- The name of the font without a setting.
+	local function usual_font(is_code)
+		local name = is_code and "monospace" or "sans-serif"
+		return sys.fonts.preferred_face({ name }, nil, nil) and name or sys.fonts.family(shipped_face)
+	end
+	-- What can be chosen as a font: first those that the system's settings (fontconfig) have for the general names, and the program's own.
+	local font_choices
+	local function font_families()
+		if font_choices then return font_choices end
+		local shipped_name = sys.fonts.family(shipped_face)
+		font_choices = {}
+		for _, name in ipairs({ "sans-serif", "serif", "monospace" }) do
+			local face = sys.fonts.preferred_face({ name }, nil, nil)
+			if face then font_choices[#font_choices + 1] = { name = name, label = name .. " (" .. sys.fonts.family(face) .. ")", is_fixed = name == "monospace", is_general = true } end
+		end
+		font_choices[#font_choices + 1] = { name = shipped_name, label = shipped_name .. " (built-in)", is_fixed = false, is_general = true }
+		for _, one in ipairs(sys.fonts.families()) do
+			if one.name ~= shipped_name then font_choices[#font_choices + 1] = { name = one.name, label = one.name, is_fixed = one.is_fixed, is_general = false } end
+		end
+		return font_choices
+	end
+	local is_still_now, all_persons = false, setmetatable({}, { __mode = "k" })
+	-- Whoever reads text with the fonts of a look, whatever it currently says.
+	local function person_of(seen)
+		local new = persons.new(fonts, 1, false, nil, letters_of, function(letters)
+			local look_now = seen()
+			local choice = look_now[letters == "fixed" and "code_font" or "font"]
+			return choice and { fonts = fonts_for(choice, letters), size = choice.size or 1 } or nil
+		end)
+		new.still, all_persons[new] = is_still_now, true
+		return new
+	end
+	return { families = font_families, usual = usual_font, shipped_face = shipped_face, person_of = person_of, be_still = function(is_still)
+		is_still_now = is_still
+		for one in pairs(all_persons) do one.still = is_still end
+	end }
+end

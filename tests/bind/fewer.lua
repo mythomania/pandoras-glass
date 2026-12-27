@@ -1,7 +1,7 @@
 -- Leaves out each claim about a shipped library, one at a time. No function may become callable by that, and one that stays
 -- callable may only accept less, or say less about its result.
 --
---   luajit tests/bind/run.lua fewer <libc|harfbuzz|box2d|box3d|ffmpeg>
+--   luajit tests/bind/run.lua fewer <libc|harfbuzz|box3d|ffmpeg>
 --
 -- For a claim about a type or a field, looks at everything that is callable; else at the function that it's about, also at
 -- those that aren't callable.

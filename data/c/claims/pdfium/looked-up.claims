@@ -1,0 +1,815 @@
+-- Claims about PDFium that were looked up. Each names its place, and the line below it is what to look for there.
+-- documented: a promise. seen_in_code: only what the code does now. docs/c.md
+-- What a page, a letter, a bookmark, a link and its target are can only be asked for while the document is open, and no function
+-- that would change it is here.
+--: is_started_by(FPDF_InitLibrary)
+--:   documented("pdfium 8230", "public/fpdfview.h:321")
+--    Initialize the PDFium library (alternative form).
+--: takes_any_order(FPDF_DOCUMENT)
+--:   documented("pdfium 8230", "public/fpdfview.h:600")
+--    Load PDF document from a custom access descriptor.
+--: takes_any_order(FPDF_PAGE)
+--:   documented("pdfium 8230", "public/fpdfview.h:737")
+--    Load a page inside the document.
+--: takes_any_order(FPDF_BITMAP)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:805")
+--    ValidateBitmapPremultiplyState(pBitmap);
+--: takes_any_order(FPDF_TEXTPAGE)
+--:   documented("pdfium 8230", "public/fpdf_text.h:20")
+--    Prepare information about all characters in a page.
+--: takes_any_order(FPDF_BOOKMARK)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:93")
+--    pdfium::WrapRetain(CPDFDictionaryFromFPDFBookmark(bookmark)));
+--: takes_any_order(FPDF_DEST)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:313")
+--    CPDF_Dest destination(pdfium::WrapRetain(CPDFArrayFromFPDFDest(dest)));
+--: takes_any_order(FPDF_ACTION)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:233")
+--    CPDF_Action cAction(pdfium::WrapRetain(CPDFDictionaryFromFPDFAction(action)));
+--: takes_any_order(FPDF_LINK)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:411")
+--    CPDF_Link cLink(pdfium::WrapRetain(CPDFDictionaryFromFPDFLink(link)));
+-- What the file has less than this is an error of reading.
+--: takes_any(FPDF_FILEACCESS.m_FileLen)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/cpdfsdk_customaccess.cpp:33")
+--    return new_pos.IsValid() && new_pos.ValueOrDie() <= GetSize() &&
+--: never_null(FPDF_FILEACCESS.m_GetBlock)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/cpdfsdk_customaccess.cpp:34")
+--    file_access_.m_GetBlock(
+--: is_called_until(FPDF_FILEACCESS.m_GetBlock, result)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:414")
+--: is_called_through(FPDF_FILEACCESS.m_GetBlock, result)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:414")
+--    return LoadDocumentImpl(pdfium::MakeRetain<CPDFSDK_CustomAccess>(pFileAccess),
+--: takes_any_answer(FPDF_FILEACCESS.m_GetBlock)
+--:   documented("pdfium 8230", "public/fpdfview.h:508")
+--: is_answer_after_error(FPDF_FILEACCESS.m_GetBlock, 0)
+--:   documented("pdfium 8230", "public/fpdfview.h:508")
+--    Return value: should be non-zero if successful, zero for error.
+--: is_data_for(FPDF_FILEACCESS.m_GetBlock.param, FPDF_FILEACCESS.m_GetBlock)
+--:   documented("pdfium 8230", "public/fpdfview.h:515")
+--: may_be_null(FPDF_FILEACCESS.m_Param)
+--:   documented("pdfium 8230", "public/fpdfview.h:515")
+--    be used as the first parameter to the m_GetBlock callback.
+--: is_length_of(FPDF_FILEACCESS.m_GetBlock.size, FPDF_FILEACCESS.m_GetBlock.pBuf)
+--:   documented("pdfium 8230", "public/fpdfview.h:504")
+--: is_valid_during(FPDF_FILEACCESS.m_GetBlock.pBuf, FPDF_FILEACCESS.m_GetBlock)
+--:   documented("pdfium 8230", "public/fpdfview.h:504")
+--: never_null(FPDF_FILEACCESS.m_GetBlock.pBuf)
+--:   documented("pdfium 8230", "public/fpdfview.h:504")
+--    The pointer to the buffer is never NULL and the size is never 0.
+--: only_writes(FPDF_FILEACCESS.m_GetBlock.pBuf)
+--:   documented("pdfium 8230", "public/fpdfview.h:502")
+--: takes_any(FPDF_FILEACCESS.m_GetBlock.pBuf)
+--:   documented("pdfium 8230", "public/fpdfview.h:502")
+--    A function pointer for getting a block of data from a specific position.
+--: takes_any(FS_MATRIX.a)
+--:   documented("pdfium 8230", "public/fpdfview.h:133")
+--: takes_any(FS_MATRIX.b)
+--:   documented("pdfium 8230", "public/fpdfview.h:133")
+--: takes_any(FS_MATRIX.c)
+--:   documented("pdfium 8230", "public/fpdfview.h:133")
+--: takes_any(FS_MATRIX.d)
+--:   documented("pdfium 8230", "public/fpdfview.h:133")
+--: takes_any(FS_MATRIX.e)
+--:   documented("pdfium 8230", "public/fpdfview.h:133")
+--: takes_any(FS_MATRIX.f)
+--:   documented("pdfium 8230", "public/fpdfview.h:133")
+--    Matrix for transformation, in the form [a b c d e f], equivalent to:
+--: takes_any(FS_RECTF.left)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:866")
+--: takes_any(FS_RECTF.top)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:866")
+--: takes_any(FS_RECTF.right)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:866")
+--: takes_any(FS_RECTF.bottom)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:866")
+--    FX_RECT clip_rect = clipping_rect.ToFxRect();
+--: takes_any(FS_SIZEF.width)
+--:   documented("pdfium 8230", "public/fpdfview.h:165")
+--: takes_any(FS_SIZEF.height)
+--:   documented("pdfium 8230", "public/fpdfview.h:165")
+--    Rectangle size. Coordinate system agnostic.
+-- PDFium keeps the interface for the system's fonts, and the functions in it, until another one takes its place, which nothing here can wait for.
+--: is_one_of(FPDF_SYSFONTINFO.version, 1, 2)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:49")
+--    Version number of the interface. Currently must be 1 or 2.
+--: may_be_null(FPDF_SYSFONTINFO.Release)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:76")
+--    if (info_->Release) {
+--: may_be_null(FPDF_SYSFONTINFO.EnumFonts)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:82")
+--    if (info_->EnumFonts) {
+--: may_be_null(FPDF_SYSFONTINFO.GetFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:104")
+--    if (!info_->GetFont) {
+--: may_be_null(FPDF_SYSFONTINFO.GetFaceName)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:121")
+--    if (!info_->GetFaceName) {
+--: may_be_null(FPDF_SYSFONTINFO.GetFontCharset)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:137")
+--    if (!info_->GetFontCharset) {
+--: may_be_null(FPDF_SYSFONTINFO.MapFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:93")
+--    if (!info_->MapFont) {
+--: may_be_null(FPDF_SYSFONTINFO.GetFontData)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:113")
+--    if (!info_->GetFontData) {
+--: may_be_null(FPDF_SYSFONTINFO.DeleteFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:146")
+--    if (info_->DeleteFont) {
+--: is_called_forever(FPDF_SYSFONTINFO.MapFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:176")
+--: is_called_forever(FPDF_SYSFONTINFO.GetFontData)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:176")
+--: is_called_forever(FPDF_SYSFONTINFO.DeleteFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:176")
+--    std::make_unique<CFX_ExternalFontInfo>(font_infoExt));
+--: is_only_handed_back(FPDF_SYSFONTINFO.MapFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:72")
+--: is_only_handed_back(FPDF_SYSFONTINFO.MapFont.pThis)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:72")
+--: is_only_handed_back(FPDF_SYSFONTINFO.GetFontData.pThis)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:72")
+--: is_only_handed_back(FPDF_SYSFONTINFO.GetFontData.hFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:72")
+--: is_only_handed_back(FPDF_SYSFONTINFO.DeleteFont.pThis)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:72")
+--: is_only_handed_back(FPDF_SYSFONTINFO.DeleteFont.hFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:72")
+--    class CFX_ExternalFontInfo final : public SystemFontInfoIface {
+--: takes_any_answer(FPDF_SYSFONTINFO.MapFont)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:111")
+--: is_answer_after_error(FPDF_SYSFONTINFO.MapFont, 0)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:111")
+--    An opaque pointer for font handle, or NULL if system mapping is
+--: is_only_handed_back(FPDF_SYSFONTINFO.MapFont.bExact)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:109")
+--    bExact      -   Obsolete: this parameter is now ignored.
+--: is_string(FPDF_SYSFONTINFO.MapFont.face)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:100")
+--: never_null(FPDF_SYSFONTINFO.MapFont.face)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:100")
+--: is_valid_during(FPDF_SYSFONTINFO.MapFont.face, FPDF_SYSFONTINFO.MapFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:100")
+--    face.c_str(), &iExact);
+--: takes_any_answer(FPDF_SYSFONTINFO.GetFontData)
+--:   seen_in_code("pdfium 8230", "core/fxge/cfx_fontmapper.cpp:831")
+--: is_answer_after_error(FPDF_SYSFONTINFO.GetFontData, 0)
+--:   seen_in_code("pdfium 8230", "core/fxge/cfx_fontmapper.cpp:831")
+--    if (size != data_size) {
+--: may_be_null(FPDF_SYSFONTINFO.GetFontData.buffer)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:154")
+--: only_writes(FPDF_SYSFONTINFO.GetFontData.buffer)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:154")
+--: takes_any(FPDF_SYSFONTINFO.GetFontData.buffer)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:154")
+--    buffer      -   The buffer receiving the font data. Can be NULL if
+--: is_length_of(FPDF_SYSFONTINFO.GetFontData.buf_size, FPDF_SYSFONTINFO.GetFontData.buffer)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:117")
+--: is_valid_during(FPDF_SYSFONTINFO.GetFontData.buffer, FPDF_SYSFONTINFO.GetFontData)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:117")
+--    fxcrt::CollectionSize<unsigned long>(buffer));
+
+
+--: function c.FPDF_LoadCustomDocument(pFileAccess, password)
+--:   is_one(pFileAccess)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/cpdfsdk_customaccess.cpp:13")
+--:   only_reads(pFileAccess)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/cpdfsdk_customaccess.cpp:13")
+--:   keeps_nothing(pFileAccess)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/cpdfsdk_customaccess.cpp:13")
+--      : file_access_(*pFileAccess) {}
+--:   is_string(password)
+--:     documented("pdfium 8230", "public/fpdfview.h:603")
+--:   may_be_null(password)
+--:     documented("pdfium 8230", "public/fpdfview.h:603")
+--:   takes_any(password)
+--:     documented("pdfium 8230", "public/fpdfview.h:603")
+--      password    -   Optional password for decrypting the PDF file.
+--:   keeps_nothing(password)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:186")
+--      document->LoadDoc(std::move(pFileAccess), password);
+--:   is_new(result)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:193")
+--      return FPDFDocumentFromCPDFDocument(document.release());
+--:   is_failure(NULL)
+--:     documented("pdfium 8230", "public/fpdfview.h:430")
+--      A handle to the loaded document, or NULL on failure.
+--:   is_released_by(result, FPDF_CloseDocument)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:929")
+--      std::unique_ptr<CPDF_Document>(CPDFDocumentFromFPDFDocument(document));
+--: end
+
+--: function c.FPDF_CloseDocument(document)
+--:   releases(document)
+--:     documented("pdfium 8230", "public/fpdfview.h:1012")
+--      Close a loaded PDF document.
+--: end
+
+--: function c.FPDF_GetLastError()
+--:   needs_no_more()
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:933")
+--:   never_fails()
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:933")
+--      return FXSYS_GetLastError();
+--: end
+
+--: function c.FPDF_GetPageCount(document)
+--:   keeps_nothing(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:493")
+--:   never_fails()
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:493")
+--      return pExtension ? pExtension->GetPageCount() : doc->GetPageCount();
+--: end
+
+--: function c.FPDF_GetPageSizeByIndexF(document, page_index, size)
+--:   keeps_nothing(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1194")
+--      size->height = page->GetPageHeight();
+--:   takes_any(page_index)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:515")
+--      if (!CPDF_Page::IsValidPageDictLoose(dict)) {
+--:   is_one(size)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1193")
+--:   only_writes(size)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1193")
+--:   keeps_nothing(size)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1193")
+--      size->width = page->GetPageWidth();
+--:   is_failure(0)
+--:     documented("pdfium 8230", "public/fpdfview.h:823")
+--      Non-zero for success. 0 for error (document or page not found).
+--: end
+
+--: function c.FPDF_LoadPage(document, page_index)
+--:   is_kept_by(document, result)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:519")
+--:   is_new(result)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:519")
+--      auto pPage = pdfium::MakeRetain<CPDF_Page>(doc, std::move(dict));
+--:   takes_any(page_index)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:503")
+--      if (page_index < 0 || page_index >= FPDF_GetPageCount(document)) {
+--:   is_failure(NULL)
+--:     documented("pdfium 8230", "public/fpdfview.h:742")
+--      A handle to the loaded page, or NULL if page load fails.
+--:   is_released_by(result, FPDF_ClosePage)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:915")
+--      pPage.Unleak(IPDFPageFromFPDFPage(page));
+--: end
+
+--: function c.FPDF_ClosePage(page)
+--:   releases(page)
+--:     documented("pdfium 8230", "public/fpdfview.h:1004")
+--      Close a loaded PDF page.
+--: end
+
+--: function c.FPDF_GetPageBoundingBox(page, rect)
+--:   keeps_nothing(page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:555")
+--      *rect = FSRectFFromCFXFloatRect(pPage->GetBBox());
+--:   is_one(rect)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:555")
+--:   only_writes(rect)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:555")
+--:   keeps_nothing(rect)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:555")
+--      *rect = FSRectFFromCFXFloatRect(pPage->GetBBox());
+--:   is_failure(0)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:547")
+--      return false;
+--: end
+
+--: function c.FPDF_GetPageWidthF(page)
+--:   keeps_nothing(page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:528")
+--:   never_fails()
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:528")
+--      return pPage ? pPage->GetPageWidth() : 0.0f;
+--: end
+
+--: function c.FPDF_GetPageHeightF(page)
+--:   keeps_nothing(page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:537")
+--:   never_fails()
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:537")
+--      return pPage ? pPage->GetPageHeight() : 0.0f;
+--: end
+
+--: function c.FPDFBitmap_Create(width, height, alpha)
+--:   takes_any(width)
+--:     seen_in_code("pdfium 8230", "core/fxge/dib/cfx_dibitmap.cpp:509")
+--:   takes_any(height)
+--:     seen_in_code("pdfium 8230", "core/fxge/dib/cfx_dibitmap.cpp:509")
+--      if (width <= 0 || height <= 0) {
+--:   is_boolean(alpha)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:995")
+--      alpha ? FXDIB_Format::kBgra : FXDIB_Format::kBgrx)) {
+--:   is_new(result)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1002")
+--      return FPDFBitmapFromCFXDIBitmap(pBitmap.Leak());
+--:   is_failure(NULL)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:996")
+--      return nullptr;
+--:   is_released_by(result, FPDFBitmap_Destroy)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1152")
+--      destroyer.Unleak(CFXDIBitmapFromFPDFBitmap(bitmap));
+--: end
+
+--: function c.FPDFBitmap_GetStride(bitmap)
+--:   keeps_nothing(bitmap)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1147")
+--:   never_fails()
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1147")
+--      return pBitmap ? pBitmap->GetPitch() : 0;
+--: end
+
+--: function c.FPDFBitmap_GetHeight(bitmap)
+--:   keeps_nothing(bitmap)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1142")
+--:   never_fails()
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1142")
+--      return pBitmap ? pBitmap->GetHeight() : 0;
+--: end
+
+--: function c.FPDFBitmap_GetBuffer(bitmap)
+--:   keeps_nothing(bitmap)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1132")
+--:   points_into(result, bitmap)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1132")
+--      return pBitmap ? pBitmap->GetWritableBuffer().data() : nullptr;
+--:   is_plain(result)
+--:     documented("pdfium 8230", "public/fpdfview.h:1249")
+--      The pointer to the first byte of the bitmap buffer.
+--:   has_length_from_both(result, FPDFBitmap_GetStride, FPDFBitmap_GetHeight, bitmap)
+--:     documented("pdfium 8230", "public/fpdfview.h:1251")
+--:   is_failure(NULL)
+--:     documented("pdfium 8230", "public/fpdfview.h:1251")
+--      The stride may be more than width * number of bytes per pixel
+--: end
+
+--: function c.FPDFBitmap_Destroy(bitmap)
+--:   releases(bitmap)
+--:     documented("pdfium 8230", "public/fpdfview.h:1290")
+--      Destroy a bitmap and release all related buffers.
+--: end
+
+--: function c.FPDFBitmap_FillRect(bitmap, left, top, width, height, color)
+--:   keeps_nothing(bitmap)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1060")
+--      RetainPtr<CFX_DIBitmap> pBitmap(CFXDIBitmapFromFPDFBitmap(bitmap));
+--:   takes_any(left)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1099")
+--:   takes_any(top)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1099")
+--:   takes_any(width)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1099")
+--:   takes_any(height)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:1099")
+--      fill_rect.Intersect(FX_RECT(0, 0, pBitmap->GetWidth(), pBitmap->GetHeight()));
+--:   is_between(color, 0, 0xFFFFFFFF)
+--:     documented("pdfium 8230", "public/fpdfview.h:1223")
+--      color       -   A 32-bit value specifing the color, in 8888 ARGB
+--:   is_failure(0)
+--:     documented("pdfium 8230", "public/fpdfview.h:1226")
+--      Returns whether the operation succeeded or not.
+--: end
+
+--: function c.FPDF_RenderPageBitmapWithMatrix(bitmap, page, matrix, clipping, flags)
+--:   keeps_nothing(bitmap)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:664")
+--:   keeps_nothing(page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:664")
+--      CPDF_Page::RenderContextClearer clearer(pPage);
+--:   is_one(matrix)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:870")
+--:   keeps_nothing(matrix)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:870")
+--      transform_matrix *= CFXMatrixFromFSMatrix(*matrix);
+--:   is_one(clipping)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:864")
+--:   keeps_nothing(clipping)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:864")
+--      clipping_rect = CFXFloatRectFromFSRectF(*clipping);
+--:   is_flags(flags, FPDF_ANNOT, FPDF_LCD_TEXT, FPDF_NO_NATIVETEXT, FPDF_GRAYSCALE, FPDF_RENDER_LIMITEDIMAGECACHE, FPDF_RENDER_FORCEHALFTONE, FPDF_PRINTING)
+--:     documented("pdfium 8230", "public/fpdfview.h:848")
+--:   is_one_of(flags, 0)
+--:     documented("pdfium 8230", "public/fpdfview.h:848")
+--      Page rendering flags. They can be combined with bit-wise OR.
+--:   never_fails()
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:873")
+--      *color_scheme=*/nullptr);
+--: end
+
+--: function c.FPDFText_LoadPage(page)
+--:   is_kept_by(page, result)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:51")
+--:   is_new(result)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:51")
+--      std::make_unique<CPDF_TextPage>(pPDFPage, viewRef.IsDirectionR2L());
+--:   is_failure(NULL)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:46")
+--      return nullptr;
+--:   is_released_by(result, FPDFText_ClosePage)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:59")
+--      std::unique_ptr<CPDF_TextPage> textpage_deleter(
+--: end
+
+--: function c.FPDFText_ClosePage(text_page)
+--:   releases(text_page)
+--:     documented("pdfium 8230", "public/fpdf_text.h:34")
+--      Release all resources allocated for a text page information
+--: end
+
+--: function c.FPDFText_CountChars(text_page)
+--:   keeps_nothing(text_page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:65")
+--:   is_failure_below(0)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:65")
+--      return textpage ? textpage->CountChars() : -1;
+--: end
+
+--: function c.FPDFText_GetUnicode(text_page, index)
+--:   keeps_nothing(text_page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:76")
+--:   never_fails()
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:76")
+--      return charinfo.unicode();
+--:   takes_any(index)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:38")
+--      return static_cast<size_t>(index) < textpage->size() ? textpage : nullptr;
+--: end
+
+--: function c.FPDFText_IsGenerated(text_page, index)
+--:   keeps_nothing(text_page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:98")
+--:   is_failure_below(0)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:98")
+--      return charinfo.char_type() == CPDF_TextPage::CharType::kGenerated ? 1 : 0;
+--:   takes_any(index)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:38")
+--      return static_cast<size_t>(index) < textpage->size() ? textpage : nullptr;
+--: end
+
+--: function c.FPDFText_IsHyphen(text_page, index)
+--:   keeps_nothing(text_page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:109")
+--:   is_failure_below(0)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:109")
+--      return charinfo.char_type() == CPDF_TextPage::CharType::kHyphen;
+--:   takes_any(index)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:38")
+--      return static_cast<size_t>(index) < textpage->size() ? textpage : nullptr;
+--: end
+
+--: function c.FPDFText_GetLooseCharBox(text_page, index, rect)
+--:   keeps_nothing(text_page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:287")
+--:   is_one(rect)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:287")
+--:   only_writes(rect)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:287")
+--:   keeps_nothing(rect)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:287")
+--      *rect = FSRectFFromCFXFloatRect(textpage->GetCharLooseBounds(index));
+--:   takes_any(index)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:38")
+--      return static_cast<size_t>(index) < textpage->size() ? textpage : nullptr;
+--:   is_failure(0)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:279")
+--      return false;
+--: end
+
+--: function c.FPDFBookmark_GetFirstChild(document, bookmark)
+--:   only_reads(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:95")
+--:   only_reads(bookmark)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:95")
+--:   keeps_nothing(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:95")
+--:   keeps_nothing(bookmark)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:95")
+--      tree.GetFirstChild(cBookmark).GetDict());
+--:   may_be_null(bookmark)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:51")
+--      bookmark - handle to the current bookmark. Pass NULL for the first top
+--:   points_into(result, document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:95")
+--      tree.GetFirstChild(cBookmark).GetDict());
+--:   is_failure(NULL)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:54")
+--      Returns a handle to the first child of |bookmark| or the first top-level
+--: end
+
+--: function c.FPDFBookmark_GetNextSibling(document, bookmark)
+--:   only_reads(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:113")
+--:   only_reads(bookmark)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:113")
+--:   keeps_nothing(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:113")
+--:   keeps_nothing(bookmark)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:113")
+--      tree.GetNextSibling(cBookmark).GetDict());
+--:   points_into(result, document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:113")
+--      tree.GetNextSibling(cBookmark).GetDict());
+--:   is_failure(NULL)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:66")
+--      Returns a handle to the next sibling of |bookmark|, or NULL if this is the
+--: end
+
+--: function c.FPDFBookmark_GetTitle(bookmark, buffer, buflen)
+--:   keeps_nothing(bookmark)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:125")
+--      WideString title = cBookmark.GetTitle();
+--:   is_size_of(buflen, buffer)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/cpdfsdk_helpers.cpp:364")
+--:   keeps_nothing(buffer)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/cpdfsdk_helpers.cpp:364")
+--:   is_plain(buffer)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/cpdfsdk_helpers.cpp:364")
+--      fxcrt::try_spancpy(result_span, encoded_text_span);
+--:   only_writes(buffer)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:74")
+--      Get the title of |bookmark|.
+--:   never_fails()
+--:     documented("pdfium 8230", "public/fpdf_doc.h:80")
+--      Returns the number of bytes in the title, including the terminating NUL
+--: end
+
+--: function c.FPDFBookmark_GetDest(document, bookmark)
+--:   only_reads(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:172")
+--:   only_reads(bookmark)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:172")
+--:   keeps_nothing(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:172")
+--:   keeps_nothing(bookmark)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:172")
+--      CPDF_Dest dest = cBookmark.GetDest(doc);
+--:   points_into(result, document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:182")
+--      return FPDFDestFromCPDFArray(action.GetDest(doc).GetArray());
+--:   is_failure(NULL)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:121")
+--      Returns the handle to the destination data, or NULL if no destination is
+--: end
+
+--: function c.FPDFBookmark_GetAction(bookmark)
+--:   keeps_nothing(bookmark)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:193")
+--:   points_into(result, bookmark)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:193")
+--      return FPDFActionFromCPDFDictionary(cBookmark.GetAction().GetDict());
+--:   is_failure(NULL)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:130")
+--      Returns the handle to the action data, or NULL if no action is associated
+--: end
+
+--: function c.FPDFAction_GetType(action)
+--:   keeps_nothing(action)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:233")
+--:   never_fails()
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:233")
+--      CPDF_Action cAction(pdfium::WrapRetain(CPDFDictionaryFromFPDFAction(action)));
+--: end
+
+--: function c.FPDFAction_GetURIPath(document, action, buffer, buflen)
+--:   only_reads(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:296")
+--:   only_reads(action)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:296")
+--:   keeps_nothing(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:296")
+--:   keeps_nothing(action)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:296")
+--      ByteString path = cAction.GetURI(doc);
+--:   is_size_of(buflen, buffer)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:297")
+--:   keeps_nothing(buffer)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:297")
+--:   is_plain(buffer)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:297")
+--      fxcrt::try_spancpy(result_span, path.span_with_terminator());
+--:   only_writes(buffer)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:209")
+--      Get the URI path of |action|.
+--:   never_fails()
+--:     documented("pdfium 8230", "public/fpdf_doc.h:216")
+--      Returns the number of bytes in the URI path, including the trailing NUL
+--: end
+
+--: function c.FPDFDest_GetDestPageIndex(document, dest)
+--:   only_reads(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:314")
+--:   only_reads(dest)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:314")
+--:   keeps_nothing(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:314")
+--:   keeps_nothing(dest)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:314")
+--      return destination.GetDestPageIndex(doc);
+--:   is_failure_below(0)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:243")
+--      Returns the 0-based page index containing |dest|. Returns -1 on error.
+--: end
+
+--: function c.FPDFDest_GetLocationInPage(dest, hasXVal, hasYVal, hasZoomVal, x, y, zoom)
+--:   keeps_nothing(dest)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:352")
+--      if (!destination.GetXYZ(&bHasX, &bHasY, &bHasZoom, x, y, zoom)) {
+--:   is_one(hasXVal)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:356")
+--:   only_writes(hasXVal)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:356")
+--:   keeps_nothing(hasXVal)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:356")
+--      *hasXVal = bHasX;
+--:   is_one(hasYVal)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:357")
+--:   only_writes(hasYVal)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:357")
+--:   keeps_nothing(hasYVal)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:357")
+--      *hasYVal = bHasY;
+--:   is_one(hasZoomVal)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:358")
+--:   only_writes(hasZoomVal)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:358")
+--:   keeps_nothing(hasZoomVal)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:358")
+--      *hasZoomVal = bHasZoom;
+--:   is_one(x)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:352")
+--:   only_writes(x)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:352")
+--:   keeps_nothing(x)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:352")
+--:   is_one(y)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:352")
+--:   only_writes(y)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:352")
+--:   keeps_nothing(y)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:352")
+--:   is_one(zoom)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:352")
+--:   only_writes(zoom)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:352")
+--:   keeps_nothing(zoom)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:352")
+--      if (!destination.GetXYZ(&bHasX, &bHasY, &bHasZoom, x, y, zoom)) {
+--:   is_failure(0)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:269")
+--      Returns TRUE on successfully reading the /XYZ value.
+--: end
+
+--: function c.FPDFLink_Enumerate(page, start_pos, link_annot)
+--:   keeps_nothing(page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:454")
+--:   is_one(start_pos)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:454")
+--:   reads_and_writes(start_pos)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:454")
+--:   keeps_nothing(start_pos)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:454")
+--      *start_pos = static_cast<int>(i + 1);
+--:   is_between(start_pos, 0, 2147483647)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:334")
+--      start_pos  - the start position, should initially be 0 and is updated with
+--:   is_one(link_annot)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:455")
+--:   only_writes(link_annot)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:455")
+--:   keeps_nothing(link_annot)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:455")
+--:   points_into(link_annot, page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:455")
+--      *link_annot = FPDFLinkFromCPDFDictionary(dict.Get());
+--:   is_failure(0)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:338")
+--      Returns TRUE on success.
+--: end
+
+--: function c.FPDFLink_GetDest(document, link)
+--:   only_reads(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:412")
+--:   only_reads(link)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:412")
+--:   keeps_nothing(document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:412")
+--:   keeps_nothing(link)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:412")
+--      FPDF_DEST dest = FPDFDestFromCPDFArray(cLink.GetDest(doc).GetArray());
+--:   points_into(result, document)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:421")
+--      return FPDFDestFromCPDFArray(action.GetDest(doc).GetArray());
+--:   is_failure(NULL)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:316")
+--      Returns a handle to the destination, or NULL if there is no destination
+--: end
+
+--: function c.FPDFLink_GetAction(link)
+--:   keeps_nothing(link)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:430")
+--:   points_into(result, link)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:430")
+--      return FPDFActionFromCPDFDictionary(cLink.GetAction().GetDict());
+--:   is_failure(NULL)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:326")
+--      Returns a handle to the action associated to |link|, or NULL if no action.
+--: end
+
+--: function c.FPDFLink_GetAnnotRect(link_annot, rect)
+--:   keeps_nothing(link_annot)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:484")
+--:   is_one(rect)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:484")
+--:   only_writes(rect)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:484")
+--:   keeps_nothing(rect)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_doc.cpp:484")
+--      *rect = FSRectFFromCFXFloatRect(pAnnotDict->GetRectFor("Rect"));
+--:   is_failure(0)
+--:     documented("pdfium 8230", "public/fpdf_doc.h:359")
+--      Returns true on success.
+--: end
+
+--: function c.FPDF_PageToDevice(page, start_x, start_y, size_x, size_y, rotate, page_x, page_y, device_x, device_y)
+--:   keeps_nothing(page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:980")
+--      std::optional<CFX_PointF> pos = pPage->PageToDevice(rect, rotate, page_point);
+--:   is_between(start_x, 0, 0)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:951")
+--:   is_between(start_y, 0, 0)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:951")
+--:   is_between(size_x, 1, 1073741824)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:951")
+--:   is_between(size_y, 1, 1073741824)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:951")
+--      const FX_RECT rect(start_x, start_y, start_x + size_x, start_y + size_y);
+--:   is_between(rotate, 0, 3)
+--:     documented("pdfium 8230", "public/fpdfview.h:906")
+--      rotate      -   Page orientation:
+--:   takes_any(page_x)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:979")
+--:   takes_any(page_y)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:979")
+--      CFX_PointF page_point(static_cast<float>(page_x), static_cast<float>(page_y));
+--:   is_one(device_x)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:985")
+--:   only_writes(device_x)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:985")
+--:   keeps_nothing(device_x)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:985")
+--      *device_x = FXSYS_roundf(pos->x);
+--:   is_one(device_y)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:986")
+--:   only_writes(device_y)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:986")
+--:   keeps_nothing(device_y)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_view.cpp:986")
+--      *device_y = FXSYS_roundf(pos->y);
+--:   is_failure(0)
+--:     documented("pdfium 8230", "public/fpdfview.h:1093")
+--      Returns true if the conversion succeeds, and |device_x| and
+--: end
+
+--: function c.FPDFText_GetBoundedText(text_page, left, top, right, bottom, buffer, buflen)
+--:   keeps_nothing(text_page)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:415")
+--      WideString wstr = textpage->GetTextByRect(rect);
+--:   takes_any(left)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:414")
+--:   takes_any(top)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:414")
+--:   takes_any(right)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:414")
+--:   takes_any(bottom)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:414")
+--      CFX_FloatRect rect((float)left, (float)bottom, (float)right, (float)top);
+--:   is_length_of(buflen, buffer)
+--:     documented("pdfium 8230", "public/fpdf_text.h:458")
+--:   only_writes(buffer)
+--:     documented("pdfium 8230", "public/fpdf_text.h:458")
+--      buflen      -   Number of UTF-16 values (not bytes) that `buffer`
+--:   keeps_nothing(buffer)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:431")
+--      fxcrt::Copy(copy_span, buffer_span);
+--:   never_fails()
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:432")
+--      return pdfium::checked_cast<int>(copy_span.size());
+--: end
+
+--: function c.FPDF_SetSystemFontInfo(font_info)
+--:   is_one(font_info)
+--:     documented("pdfium 8230", "public/fpdf_sysfontinfo.h:278")
+--      font_info       -   Pointer to a FPDF_SYSFONTINFO structure
+--:   only_reads(font_info)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:152")
+--      UnownedPtr<FPDF_SYSFONTINFO> const info_;
+--:   is_kept_forever(font_info)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:176")
+--      std::make_unique<CFX_ExternalFontInfo>(font_infoExt));
+--: end

@@ -10,6 +10,7 @@
 --   kept:asking() -> for lists, selects and menus (ui.asking); shared by all names
 --   kept:timers() -> the timers (ui.timer); shared by all names
 --   kept:under(name) -> kept: the same store, with this prefix for every name
+--   kept:guest(is_quiet) -> what elements.Part has as `guest`, for a UI with this kept inside another one
 --   kept:forget(name): resets what was stored under this name, or under names inside it
 --
 -- To show the same state in another UI, use the same names. It then shares the selection and position.
@@ -18,6 +19,7 @@ local asking = require("ui.asking")
 local choices = require("ui.choice")
 
 local edits = require("text.edit")
+local elements = require("ui.elements")
 local fields = require("ui.field")
 local planes = require("ui.plane")
 local spots = require("ui.place")
@@ -123,14 +125,15 @@ end
 
 -- options.text is only used if there's no stored text. The callbacks of the last caller are used, so that a field
 -- can be continued in another UI.
-function Kept:field(name, options)
+function Kept:field(name, options, beside)
+	--: is(beside, Optional(fields.Field))
 	--: is(name, String)
 	--: is(options, fields.Options)
 	local store = self.store
 	name = self.inside .. name
 	local field = store.fields[name]
 	if not field then
-		field = fields.new(options, store.saved.fields[name])
+		field = fields.new(options, not beside and store.saved.fields[name] or nil, beside)
 		if not options.password then
 			local own = field
 			own.on.heard = function(how, edit)
@@ -160,6 +163,13 @@ end
 function Kept:asking() return self.store.asking end
 
 function Kept:timers() return self.store.timers end
+
+function Kept:guest(is_quiet)
+	--: is(is_quiet, Boolean)
+	local own = self
+	return { at = nil, is_quiet = is_quiet, place = function(name) return own:place(name) end, let_go = function(name) own:let_go(name) end, state = own:state(), timers = own:timers(), asking = own:asking() }
+end
+--: is_function(Kept.guest, { Kept, Boolean }, { elements.Guest })
 
 -- The focus, or nil.
 function Kept:focus() return self.store.focus[self.inside] end

@@ -37,6 +37,7 @@
 --     opts.index_keeping: finding.indexes' keeping, or nil
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
 --       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
+--     libarchive: files.libarchive's, with the library of this system (linux.archives)
 --     open_database(path) -> a tables.sqlite Asking for an SQLite database that can come from anybody, in processes of its own (linux.databases)
 --     place_of(path, directory, staying) -> a finding.indexed Place: what `path` is on, for what is known of it and kept in `directory` (finding.indexed's PlaceOf)
 --     sound: sound.output on the user's sound server, which is only looked for when something
@@ -47,6 +48,7 @@
 --     limit_models(most_memory, most_ms): the memory (bytes) and the time that reading a 3D model may take from now on
 --     read_model(from, done) -> { cancel }: the 3D model of a file, read in a locked process (model.reading's read). from: { path } or
 --       { bytes }. done(model, why) is called while the program waits for something. Whoever gets a model closes it
+--     pdf: PDF files, and the library for them, which has to be downloaded once (pdf.opening)
 --     problem_with_films(): why there can't be any, for people, or nil; sound alone can always be played
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
@@ -75,6 +77,8 @@
 --     applications(folder_at) -> application.Applications: the programs of the desktop's menu, each of which can be started (applications.on_linux). folder_at: on_disk's at.
 --       Nothing else here runs a program that isn't shut in, and no command can be given: only what the menu's files name
 --     keys() -> keys.keys' Keys: keys that the desktop lets this program have from anywhere, by its portal. Where there is none, following them is interrupted
+--     is_lending() -> whether a connection without a window is still needed, as what was copied in the window is on the clipboard: until another program copies something, the program has to go on
+--     capturing() -> screens.capturing's Capturing: pictures of the screens, by wlr-screencopy. What it can do here, its describe says
 --     hear_stillness(told) -> stop. told(is_still): whether the desktop is set to show fewer animations, after each change; false before the first call
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
 --     staying(path, saving) -> files.staying's Staying: which disks stay, as the person says, kept in that file
@@ -82,6 +86,7 @@
 --     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
 --     disk_folders(is_low) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
+--     answering(path, came): linux.answering's serve, at which others wait for an answer
 --     random(n) -> n random bytes
 --     launch_token() -> what the program that started this one gave it, so that its window may come to the front (xdg_activation_v1); nil if nothing
 --     passing(directory): files.passing's, for files that other programs are to have
@@ -180,7 +185,7 @@ local function watched_folders(about, start, now_ms, is_low)
 	--: is(about, watching.Options); is(start, starting.Start); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean))
 	local watch = watching(about)
 	local disk = folders({ start = start, wake = about.socket.wake, now_ms = now_ms, watch = watch.file, is_low = is_low })
-	return { at = disk.at, copy = disk.copy, close = function()
+	return { at = disk.at, copy = disk.copy, outline = disk.outline, move_all = disk.move_all, glance = disk.glance, close = function()
 		disk.close()
 		watch.close()
 	end }
@@ -393,15 +398,27 @@ return function(opts)
 	--: is_function(card_of_all, {}, { cards.Card })
 
 
+	-- Every connection that may still be open: one outlives its window while something that was copied there is on the clipboard.
+	local connected = {} --: is(connected, List(connections_to.Connection))
 	local function start_connection()
 		local connection, err = connect_compositor()
 		if not connection then return nil, err end
 		local conn = connections_to(connection, descriptor.close)
 		-- A window's poll reads its own socket; this is for the polls of other windows, and for a connection that has outlived its window.
 		if connection.fd then socket.watch(connection.fd, function() conn:serve() end) end
+		connected[#connected + 1] = conn
 		return conn
 	end
 	--: is_function(start_connection, {}, { Optional(connections_to.Connection), Optional(String) })
+	local function is_lending()
+		local is_so = false
+		for i = #connected, 1, -1 do
+			local conn = connected[i]
+			if conn and conn.dead then table.remove(connected, i) elseif conn and conn.lends and conn.is_wanted then is_so = true end
+		end
+		return is_so
+	end
+	--: is_function(is_lending, {}, { Boolean })
 	local function open_once(conn, o, where, again)
 		--: is(conn, connections_to.Connection); is(again, Boolean)
 		--: is(o, windows.Options)
@@ -483,6 +500,7 @@ return function(opts)
 		clipboards = clipboards({ app_id = opts.app_id, desktop = desktops.other(), c = opts.c, memory = memory, socket = socket, connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list = file.list, log = log, connect = start_connection, pipes = descriptor, wake = socket.wake, now_ms = process.now_ms }),
 		open_index = index.open,
 		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
+		libarchive = require("linux.archives")({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }, env),
 		place_of = place_of,
 		graphics = {
 			list = function() return gpu_cards.list({ list = file.list, read_file = file.read_file }) end,
@@ -498,6 +516,7 @@ return function(opts)
 		},
 		staying = staying.new,
 		sound = output,
+		pdf = require("pdf.opening")({ start = start, files = on_disk, memory = memory, root = opts.root, wake = socket.wake, now_ms = process.now_ms, platform = "linux-" .. opts.architecture, folder = own_data and own_data .. "/libraries" }),
 		open_film = media.open_film,
 		problem_with_films = media.problem_with_films,
 		open_picture = media.open_picture,
@@ -550,6 +569,10 @@ return function(opts)
 			if not conn then return told(nil, why) end
 			require("wayland.screen_pictures").take({ conn = conn, shared_memory = function(size) return descriptor.shared_memory("screen", size) end, memory = memory }, told)
 		end,
+		is_lending = is_lending,
+		capturing = function()
+			return require("wayland.screen_pictures").capturing(start_connection, function(size) return descriptor.shared_memory("screen", size) end, memory)
+		end,
 		pick_color = function(told)
 			--: is(told, Function({ Optional(Number), Optional(String) }, {}))
 			require("screens.picked_color")(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
@@ -583,6 +606,7 @@ return function(opts)
 			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low)
 		end,
 		only_one = only_one(opts.c, memory, socket, log),
+		answering = require("linux.answering").answering(opts.c, memory, socket, log),
 		random = random,
 		launch_token = function() return env("XDG_ACTIVATION_TOKEN") end,
 		passing = function(directory) return passing.new({ files = on_disk, unix_time = process.unix_time, directory = directory }) end,

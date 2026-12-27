@@ -7,11 +7,11 @@
 For each grapheme cluster, the first that has glyphs for it:
 
 1. `family` of the settings. The default is the system's: `sans-serif`, and for code `monospace`.
-2. The fonts of `fallback`, in their order.
+2. The fonts of `fallback_families`, in their order.
 3. The system's fonts, by: whether colors (emoji) are wanted, the families that fontconfig prefers strongly for the user's families and the language, the languages that a font declares, the families that it prefers weakly, how much of the following text the font covers, weight and width.
-4. `M PLUS 1p`, which comes with the program. It's also used if the system has no fonts at all, and can be chosen as `family` or in `fallback`. If it doesn't have the character either, the missing glyph of the first font.
+4. `M PLUS 1p`, which comes with the program. It's also used if the system has no fonts at all, and can be chosen as `family` or in `fallback_families`. If it doesn't have the character either, the missing glyph of the first font.
 
-**With nothing set, the system's own order applies.** General names (`sans-serif`, `serif`, `monospace`, `system-ui` and others that fontconfig knows) aren't fonts: fontconfig says which font they mean, which can depend on the language. So with a general name and no `fallback`, only the rules in 3 decide, for every character. A font that was chosen by them is kept for the following text of the same script if it has the characters, except that an emoji font isn't kept for spaces, digits and symbols without color. With a `fallback`, the font that fontconfig names first for it is used as `family`, and the user's list comes after it.
+**With nothing set, the system's own order applies.** General names (`sans-serif`, `serif`, `monospace`, `system-ui` and others that fontconfig knows) aren't fonts: fontconfig says which font they mean, which can depend on the language. So with a general name and no `fallback_families`, only the rules in 3 decide, for every character. A font that was chosen by them is kept for the following text of the same script if it has the characters, except that an emoji font isn't kept for spaces, digits and symbols without color. With `fallback_families`, the font that fontconfig names first for it is used as `family`, and the user's list comes after it.
 
 What the user has named counts more than the language of the text. The program's font and those of a general name are skipped for a script where they're made for another language, such as a Japanese font for Chinese text.
 
@@ -19,26 +19,33 @@ With `family`, fontconfig is asked for the user's families, so its aliases apply
 
 ## Settings
 
-In every part of `look.json` (`all`, `light`, `dark`, `types`, `things`), later ones override earlier ones:
+In every layer of `appearance` ([settings.md](settings.md)), later ones override earlier ones:
 
-```json
-{
-  "all": { "font": { "family": "Inter", "fallback": ["Noto Sans JP"], "features": { "ss01": 1 } } },
-  "types": { "text": { "code_font": { "family": "~/fonts/Iosevka.ttc", "size": 1.1 } }, "interface": { "font": { "weight": 500 } } }
-}
+```toml
+[appearance.default.font]
+family = "Inter"
+fallback_families = ["Noto Sans JP"]
+opentype_features = { ss01 = 1 }
+
+[appearance.by_type.text.code_font]
+family = "~/fonts/Iosevka.ttc"
+size_scale = 1.1
+
+[appearance.by_type.interface.font]
+weight = 500
 ```
 
 - `font` is for everything, and `code_font` for code and other text that is fixed-width by default. It doesn't have to be fixed-width.
-- `family`, and each entry of `fallback`: the name of an installed family, a general name, or the path of a font file (from `/` or `~/`; `#2` at the end is the third font in a collection).
-- `size` is a factor from 0.5 to 4, because fonts of the same size look differently large. The size of all text is `letters`, and zooming multiplies both.
+- `family`, and each entry of `fallback_families`: the name of an installed family, a general name, or the path of a font file (from `/` or `~/`; `#2` at the end is the third font in a collection).
+- `size_scale` is a factor from 0.5 to 4, because fonts of the same size look differently large. The size of all text is `text_scale`, and zooming multiplies both.
 - `weight`: 1 to 1000. The nearest one that the family has, or exactly that for variable fonts. Bold text is 700, or 200 more than the weight.
-- `features`: OpenType features by their four letters; 0 turns one off. `axes`: variation axes by their four letters. They belong to one font, so a layer that sets another `family` starts without those of the layers below.
-- `types.interface` applies to what belongs to no file: toolbars, menus, names beside windows, search.
+- `opentype_features`: OpenType features by their four letters; 0 turns one off. `variation_axes`: variation axes by their four letters. They belong to one font, so a layer that sets another `family` starts without those of the layers below.
+- `by_type.interface` applies to what belongs to no file: toolbars, menus, names beside windows, search.
 - A family that isn't installed, or a file that can't be read, is reported once and skipped.
 
 While editing, the settings window offers the general names with the fonts they currently mean, the font of the program, and the installed families, each written in itself; for `code_font`, fixed-width ones come first. "Fixed-width only" leaves out the others. Typing goes to a name. A path is typed as the value. Everything that is drawn asks for the fonts of its window (`ui/person.lua`), so a change shows at once.
 
-**Costs:** the installed fonts are read at each start, from a cache. Without the cache, the first window took 0.1 s longer (0.4 instead of 0.3 s, Ryzen 9 9900X). A changed setting only opens the fonts that it names. Whether a font has a character is kept, so for each further font in `fallback` a character costs one more lookup in a table.
+**Costs:** the installed fonts are read at each start, from a cache. Without the cache, the first window took 0.1 s longer (0.4 instead of 0.3 s, Ryzen 9 9900X). A changed setting only opens the fonts that it names. Whether a font has a character is kept, so for each further font in `fallback_families` a character costs one more lookup in a table.
 
 ## Which font was it?
 

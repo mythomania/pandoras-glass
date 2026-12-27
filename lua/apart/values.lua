@@ -3,6 +3,7 @@
 --
 --   write(message) -> its bytes, with their length before them. reader() -> read(bytes) -> all messages that are whole now, or nil and
 --     why the other side can't be understood; nothing can follow then
+--   packed(values) -> a String; unpacked(it) -> the values, or it fails
 --
 --: None = { kind = "none" }
 --: Whole = { kind = "whole", high = Number, low = Number }
@@ -169,6 +170,16 @@ local function read_message(text)
 	for index = 1, reader:number() do message.values[index] = reader:value(0) end
 	if reader.at ~= #text + 1 then nonsense() end
 	return message
+end
+
+-- For values that wait inside another message, unread, where they need a tenth of the memory.
+function values.packed(all)
+	--: is(all, List(Value))
+	return values.write({ word = "", id = 0, name = "", values = all })
+end
+function values.unpacked(text)
+	--: is(text, String)
+	return read_message(text:sub(5)).values
 end
 
 function values.reader()

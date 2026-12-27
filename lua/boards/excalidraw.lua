@@ -1,74 +1,60 @@
--- Drawings of Excalidraw (https://docs.excalidraw.com/docs/codebase/json-schema), files called .excalidraw.
--- An arrow holds on to what it leads to, but says itself where it ends, so it's moved with that. A text in a shape is an element of its own there; here it's the text of the shape, or of the arrow.
+-- Drawings of Excalidraw (https://docs.excalidraw.com/docs/codebase/json-schema and packages/element/src/types.ts in its sources), files called .excalidraw.
+-- A text in a shape is an element of its own there; here it's the text of the shape, or of the line, and goes along with it.
 -- How wide a text is depends on the font, which isn't looked at here: it's estimated, until Excalidraw measures it when somebody edits it.
--- Not known: how something is hatched, how thick or see-through it is, what is grouped without a frame, and links on things. All of it stays. Not read: drawings within Markdown, as the plugin for Obsidian keeps them.
+-- Not known, and kept: how something is hatched, how rough it looks, the pressure of a pen, customData. Not read: drawings within Markdown, as the plugin for Obsidian keeps them.
 --
 --   excalidraw.reader(tools) -> a boards.board Reader
 local boards = require("boards.board")
+local changing = require("boards.changing")
 local readers = require("boards.reader")
 local hash = require("web.hash")
 local json = require("web.json")
+local json_items = require("boards.json_items")
 local json_places = require("boards.json_places")
-local results = require("results")
 local schema = require("net.schema")
 
 local M = {}
 
 --: local Json = json.Json
 --: local JsonPlace = json_places.Place
---: local Board = boards.Board
---: local Thing = boards.Thing
---: local Line = boards.Line
+--: local Item = boards.Item
 --: local Place = boards.Place
 --: local Point = boards.Point
---: Bound = { id = String, kind = String }
---: Element = { id = String, json = JsonPlace, number = Number }
+--: local Fields = schema.Fields
+-- What is kept of an element of the file besides its item, as all of it would be too much for a large one. text: the one with the text in it.
+--: Element = { id = String, version = Number, number = Number, kind = String, item = Optional(Item), text = Optional(Words) }
+-- A text that is in another element. text_size, align: of its Look
+--: Words = { id = String, number = Number, container = String, text = String, place = Place, text_size = Optional(Number), align = Optional(boards.Align), own = Optional(Item) }
+--: Read = { root = JsonPlace, file = boards.File, elements = Map(String, Element) }
 
 M.FORMAT = "excalidraw"
 
 local FONT_PIXELS, LINE, WIDE = 20, 1.25, 0.55
-local SHAPES = { rectangle = "rectangle", ellipse = "ellipse", diamond = "diamond" } --: is(SHAPES, Map(String, boards.ShapeKind))
+local SHAPES = { rectangle = "rectangle", ellipse = "ellipse", diamond = "diamond", stickynote = "rectangle" } --: is(SHAPES, Map(String, boards.ShapeKind))
+local DASHES = { dashed = "dashed", dotted = "dotted" } --: is(DASHES, Map(String, boards.Dash))
+local ALIGNS = { left = "left", center = "center", right = "right" } --: is(ALIGNS, Map(String, boards.Align))
+local HOLDS = { "text", "shape", "address", "group", "picture", "stroke", "line", "turned", "free ends", "shape text", "frames", "groups", "links", "locked", "order", "color", "fill", "line_width", "opacity", "text_size", "dash", "align", "is_rounded" } --: is(HOLDS, List(String))
 
-local function text_in(place, name)
-	--: is(place, JsonPlace); is(name, String)
-	local own = place.fields[name]
-	return own and schema.text(own.value)
+local function text_in(fields, name)
+	--: is(fields, Fields); is(name, String)
+	return schema.text(fields[name])
 end
---: is_function(text_in, { JsonPlace, String }, { Optional(String) })
-local function number_in(place, name)
-	--: is(place, JsonPlace); is(name, String)
-	local own = place.fields[name]
-	return own and schema.number(own.value) or 0
+--: is_function(text_in, { Fields, String }, { Optional(String) })
+local function number_in(fields, name)
+	--: is(fields, Fields); is(name, String)
+	return schema.number(fields[name]) or 0
 end
---: is_function(number_in, { JsonPlace, String }, { Number })
-local function place_of(place)
-	--: is(place, JsonPlace)
-	return { x = number_in(place, "x"), y = number_in(place, "y"), width = number_in(place, "width"), height = number_in(place, "height"), turned_radians = number_in(place, "angle") }
+--: is_function(number_in, { Fields, String }, { Number })
+local function place_of(fields)
+	--: is(fields, Fields)
+	return { x = number_in(fields, "x"), y = number_in(fields, "y"), width = number_in(fields, "width"), height = number_in(fields, "height"), turned_radians = number_in(fields, "angle") }
 end
---: is_function(place_of, { JsonPlace }, { Place })
-local function points_of(place)
-	--: is(place, JsonPlace)
-	local all, x, y = {}, number_in(place, "x"), number_in(place, "y")
-	--: is(all, List(Point))
-	local points = place.fields.points
-	for _, one in ipairs(points and points.items or {}) do
-		local first, second = one.items[1], one.items[2]
-		all[#all + 1] = { x = x + (first and schema.number(first.value) or 0), y = y + (second and schema.number(second.value) or 0) }
-	end
-	return all
-end
---: is_function(points_of, { JsonPlace }, { List(Point) })
-local function held_by(place, name)
-	--: is(place, JsonPlace); is(name, String)
-	local own = place.fields[name]
-	return own and text_in(own, "elementId")
-end
---: is_function(held_by, { JsonPlace, String }, { Optional(String) })
+--: is_function(place_of, { Fields }, { Place })
 local function object(fields)
-	--: is(fields, schema.Fields)
+	--: is(fields, Fields)
 	return { is = "object", fields = fields }
 end
---: is_function(object, { schema.Fields }, { Json })
+--: is_function(object, { Fields }, { Json })
 local function list(items)
 	--: is(items, List(Json))
 	return { is = "list", items = items }
@@ -88,19 +74,205 @@ local function measured(text, font_pixels)
 end
 --: is_function(measured, { String, Number }, { Number, Number })
 
--- Points as an element has them, with what else depends on them.
-local function line_fields(points)
-	--: is(points, List(Point))
-	local first, items = points[1] or { x = 0, y = 0 }, {}
-	--: is(items, List(Json))
-	local left, right, top, bottom = first.x, first.x, first.y, first.y
-	for i, one in ipairs(points) do
-		items[i] = list({ one.x - first.x, one.y - first.y })
-		left, right, top, bottom = math.min(left, one.x), math.max(right, one.x), math.min(top, one.y), math.max(bottom, one.y)
+-- The points of a line on the board, turned as the element is, since no line is turned here.
+local function points_of(fields)
+	--: is(fields, Fields)
+	local all, x, y = {}, number_in(fields, "x"), number_in(fields, "y") --: is(all, List(Point))
+	for _, one in ipairs(schema.items(fields.points) or {}) do
+		local own = schema.items(one) or {}
+		all[#all + 1] = { x = x + (schema.number(own[1]) or 0), y = y + (schema.number(own[2]) or 0) }
 	end
-	return { x = first.x, y = first.y, width = right - left, height = bottom - top, points = list(items) }
+	return all
 end
---: is_function(line_fields, { List(Point) }, { schema.Fields })
+--: is_function(points_of, { Fields }, { List(Point) })
+local function turned(points, radians)
+	--: is(points, List(Point)); is(radians, Number)
+	if radians == 0 then return points end
+	local around, all, c, s = changing.boxed(points), {}, math.cos(radians), math.sin(radians) --: is(all, List(Point))
+	local middle_x, middle_y = around.x + around.width / 2, around.y + around.height / 2
+	for i, one in ipairs(points) do
+		local dx, dy = one.x - middle_x, one.y - middle_y
+		all[i] = { x = middle_x + dx * c - dy * s, y = middle_y + dx * s + dy * c }
+	end
+	return all
+end
+--: is_function(turned, { List(Point), Number }, { List(Point) })
+
+-- Reading ----------------------------------------------------------------------------------------------
+
+local function look_of(fields)
+	--: is(fields, Fields)
+	local fill = text_in(fields, "backgroundColor")
+	return { color = text_in(fields, "strokeColor"), fill = fill ~= "transparent" and fill or nil, line_width = schema.number(fields.strokeWidth), opacity = fields.opacity ~= nil and number_in(fields, "opacity") / 100 or nil,
+		text_size = schema.number(fields.fontSize), dash = DASHES[text_in(fields, "strokeStyle") or ""], align = ALIGNS[text_in(fields, "textAlign") or ""], is_rounded = schema.fields(fields.roundness) ~= nil }
+end
+--: is_function(look_of, { Fields }, { boards.Look })
+
+-- thing: also if there's no such element, which is only known at the end.
+local function end_of(fields, binding, arrow)
+	--: is(fields, Fields); is(binding, String); is(arrow, String)
+	local own, is_aimed = schema.fields(fields[binding]), false
+	if own then
+		local fixed = schema.items(own.fixedPoint)
+		local x, y = fixed and schema.number(fixed[1]), fixed and schema.number(fixed[2])
+		-- Excalidraw avoids exactly the middle, so as not to switch between two sides.
+		if x and y then is_aimed = text_in(own, "mode") ~= "inside" and math.abs(x - 0.5) < 0.01 and math.abs(y - 0.5) < 0.01
+		else is_aimed = own.focus ~= nil and number_in(own, "focus") == 0 end
+	end
+	return { thing = own and text_in(own, "elementId"), has_arrow = text_in(fields, arrow) ~= nil, is_aimed = is_aimed }
+end
+--: is_function(end_of, { Fields, String, String }, { boards.End })
+
+local function sign_in(fields, number)
+	--: is(fields, Fields); is(number, Number)
+	local scale = schema.items(fields.scale)
+	return scale ~= nil and (schema.number(scale[number]) or 1) < 0
+end
+--: is_function(sign_in, { Fields, Number }, { Boolean })
+
+-- Without the text that is in it, and with the names of files instead of the pictures, until all is read.
+local function item_of(id, kind, fields)
+	--: is(id, String); is(kind, String); is(fields, Fields)
+	local at, shape, what = place_of(fields), SHAPES[kind], nil --: is(what, Optional(boards.What))
+	if shape then what = { is = "shape", shape = shape, text = nil }
+	elseif kind == "text" then what = { is = "text", text = text_in(fields, "originalText") or text_in(fields, "text") or "", is_markdown = false, is_wrapped = fields.autoResize ~= nil and fields.autoResize ~= true }
+	elseif kind == "frame" or kind == "magicframe" then what = { is = "group", text = text_in(fields, "name") or "" }
+	elseif kind == "arrow" then
+		local around, points = changing.boxed(turned(points_of(fields), at.turned_radians))
+		if #points == 0 then return nil end
+		at = around
+		what = { is = "line", points = points, from = end_of(fields, "startBinding", "startArrowhead"), to = end_of(fields, "endBinding", "endArrowhead"), text = nil, is_square = fields.elbowed == true }
+	elseif kind == "line" or kind == "freedraw" then
+		local radians, around, points = at.turned_radians, changing.boxed(points_of(fields))
+		around.turned_radians, at = radians, around
+		what = { is = "stroke", points = points, is_free = kind == "freedraw" }
+	elseif kind == "image" then
+		local crop = schema.fields(fields.crop)
+		local cut = crop and { x = number_in(crop, "x"), y = number_in(crop, "y"), width = number_in(crop, "width"), height = number_in(crop, "height"), of_width = number_in(crop, "naturalWidth"), of_height = number_in(crop, "naturalHeight") } or nil --: is(cut, Optional(boards.Crop))
+		what = { is = "picture", address = text_in(fields, "fileId"), crop = cut, is_mirrored_across = sign_in(fields, 1), is_mirrored_down = sign_in(fields, 2) }
+	elseif kind == "embeddable" or kind == "iframe" then what = { is = "address", address = text_in(fields, "link") or "" }
+	else what = { is = "unknown", name = kind } end
+	if not what then return nil end
+	local groups = {} --: is(groups, List(String))
+	for _, one in ipairs(schema.items(fields.groupIds) or {}) do groups[#groups + 1] = schema.text(one) end
+	return { id = id, place = at, look = look_of(fields), what = what, belongs = { groups = groups, frame = text_in(fields, "frameId"), link = what.is ~= "address" and text_in(fields, "link") or nil, is_locked = fields.locked == true } }
+end
+--: is_function(item_of, { String, String, Fields }, { Optional(Item) })
+
+local function read_all(content, pause)
+	--: is(content, String); is(pause, Optional(Function({}, {})))
+	local there, order, inside, items = {}, {}, {}, {} --: is(there, Map(String, Element)); is(order, List(Element)); is(inside, List(Words)); is(items, List(Item))
+	local root, why = json_places.outline(content, { elements = function(number, value)
+		local fields = schema.fields(value)
+		local id = fields and text_in(fields, "id") or ""
+		if not fields or fields.isDeleted == true or id == "" or there[id] then return end
+		local kind = text_in(fields, "type") or ""
+		local own = { id = id, version = number_in(fields, "version"), number = number, kind = kind, item = item_of(id, kind, fields), text = nil } --: is(own, Element)
+		there[id], order[#order + 1] = own, own
+		local container = kind == "text" and text_in(fields, "containerId")
+		if container then
+			inside[#inside + 1] = { id = id, number = number, container = container, text = text_in(fields, "originalText") or text_in(fields, "text") or "", place = place_of(fields), text_size = schema.number(fields.fontSize), align = ALIGNS[text_in(fields, "textAlign") or ""], own = own.item }
+		end
+	end }, pause)
+	if not root then return nil, why end
+	local kind, all, files = root.fields.type, root.fields.elements, root.fields.files
+	if not kind or kind.value ~= "excalidraw" or not all then return nil, "this isn't a drawing of Excalidraw" end
+	for _, one in ipairs(inside) do
+		local around, own = there[one.container], there[one.id]
+		if around and own and not around.text then around.text, own.item = one, nil end
+	end
+	local contents = files and schema.fields(files.value) or {}
+	for _, own in ipairs(order) do
+		if pause then pause() end
+		local item = own.item
+		if not item then continue end
+		local what, belongs, look, text = item.what, item.belongs, item.look, own.text
+		if belongs.frame and not there[belongs.frame] then belongs.frame = nil end
+		if what.is == "line" then
+			for _, one in ipairs({ what.from, what.to }) do if not one.thing or not there[one.thing] then one.thing, one.is_aimed = nil, false end end
+			what.text = text and text.text
+		elseif what.is == "shape" then what.text = text and text.text
+		elseif what.is == "picture" then
+			local file = schema.fields(contents[what.address or ""])
+			what.address = file and text_in(file, "dataURL")
+		else end
+		if text then look.text_size, look.align = text.text_size, text.align end
+		items[#items + 1] = item
+	end
+	local state = root.fields.appState
+	local shown = state and schema.fields(state.value)
+	local board = { items = items, holds = HOLDS, background = shown and text_in(shown, "viewBackgroundColor") } --: is(board, boards.Board)
+	return { root = root, file = { format = M.FORMAT, content = content, board = board }, elements = there }, nil
+end
+--: is_function(read_all, { String, Optional(Function({}, {})) }, { Optional(Read), Optional(String) })
+
+local function read(content, pause)
+	--: is(content, String); is(pause, Optional(Function({}, {})))
+	local all, why = read_all(content, pause)
+	return all and all.file, why
+end
+--: is_function(read, { String, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
+
+-- Writing ----------------------------------------------------------------------------------------------
+
+-- Points as an element has them, with where it begins.
+local function put_points(fields, points)
+	--: is(fields, Fields); is(points, List(Point))
+	local first, items = points[1] or { x = 0, y = 0 }, {} --: is(items, List(Json))
+	for i, one in ipairs(points) do items[i] = list({ one.x - first.x, one.y - first.y }) end
+	fields.x, fields.y, fields.points = first.x, first.y, list(items)
+end
+--: is_function(put_points, { Fields, List(Point) }, {})
+
+-- What is there of an item in the fields of its element. Of `was` and of what it's now, only the difference is written, so nothing here has to be as Excalidraw would say it.
+local function fields_of(item)
+	--: is(item, Item)
+	local place, look, belongs, what, groups = item.place, item.look, item.belongs, item.what, {} --: is(groups, List(Json))
+	for i, one in ipairs(belongs.groups) do groups[i] = one end
+	local fields = { x = place.x, y = place.y, width = place.width, height = place.height, angle = place.turned_radians, backgroundColor = look.fill or "transparent", strokeStyle = look.dash or "solid", groupIds = list(groups), frameId = belongs.frame or NOTHING,
+		link = belongs.link or NOTHING, locked = belongs.is_locked, roundness = look.is_rounded and object({ type = what.is == "shape" and what.shape == "rectangle" and 3 or 2 }) or NOTHING } --: is(fields, Fields)
+	if look.color then fields.strokeColor = look.color end
+	if look.line_width then fields.strokeWidth = look.line_width end
+	if look.opacity then fields.opacity = math.floor(look.opacity * 100 + 0.5) end
+	if what.is == "text" then
+		fields.text, fields.originalText, fields.autoResize, fields.fontSize, fields.textAlign = what.text, what.text, not what.is_wrapped, look.text_size or FONT_PIXELS, look.align or "left"
+	elseif what.is == "group" then fields.name = what.text ~= "" and what.text or NOTHING
+	elseif what.is == "address" then fields.link = what.address
+	elseif what.is == "stroke" then put_points(fields, changing.points(item))
+	elseif what.is == "line" then
+		put_points(fields, changing.points(item))
+		local function put_end(own, binding, arrow)
+			--: is(own, boards.End); is(binding, String); is(arrow, String)
+			-- The way that Excalidraw converts when it reads it, as it knows the font and so how large everything is.
+			fields[binding] = own.thing and object({ elementId = own.thing, focus = 0, gap = 1 }) or NOTHING
+			fields[arrow] = own.has_arrow and "arrow" or NOTHING
+		end
+		--: is_function(put_end, { boards.End, String, String }, {})
+		put_end(what.from, "startBinding", "startArrowhead")
+		put_end(what.to, "endBinding", "endArrowhead")
+	elseif what.is == "picture" then
+		local crop = what.crop
+		fields.scale = list({ what.is_mirrored_across and -1 or 1, what.is_mirrored_down and -1 or 1 })
+		fields.crop = crop and object({ x = crop.x, y = crop.y, width = crop.width, height = crop.height, naturalWidth = crop.of_width, naturalHeight = crop.of_height }) or NOTHING
+	else return fields end
+	return fields
+end
+--: is_function(fields_of, { Item }, { Fields })
+
+local function words_of(item)
+	--: is(item, Item)
+	local what = item.what
+	if what.is == "shape" or what.is == "line" then return what.text ~= "" and what.text or nil else return nil end
+end
+--: is_function(words_of, { Item }, { Optional(String) })
+
+local function type_of(item)
+	--: is(item, Item)
+	local what = item.what
+	if what.is == "text" then return not what.is_markdown and "text" or nil elseif what.is == "shape" then return what.shape elseif what.is == "address" then return "embeddable" elseif what.is == "group" then return "frame"
+	elseif what.is == "picture" then return "image" elseif what.is == "stroke" then return what.is_free and "freedraw" or "line" elseif what.is == "line" then return "arrow" else return nil end
+end
+--: is_function(type_of, { Item }, { Optional(String) })
 
 function M.reader(tools)
 	--: is(tools, readers.Tools)
@@ -112,340 +284,176 @@ function M.reader(tools)
 	local function now_ms() return math.floor(tools.unix_time() * 1000) end
 	--: is_function(now_ms, {}, { Number })
 
-	local function element(kind, fields)
-		--: is(kind, String); is(fields, schema.Fields)
-		local all = { id = hash.hex(tools.random(10)), type = kind, angle = 0, strokeColor = "#1e1e1e", backgroundColor = "transparent", fillStyle = "solid", strokeWidth = 2, strokeStyle = "solid", roughness = 1, opacity = 100,
-			groupIds = list({}), frameId = NOTHING, roundness = NOTHING, seed = random_number(), version = 1, versionNonce = random_number(), isDeleted = false, boundElements = list({}), updated = now_ms(), link = NOTHING, locked = false }
-		--: is(all, schema.Fields)
+	local function element(id, kind, fields)
+		--: is(id, String); is(kind, String); is(fields, Fields)
+		local all = { id = id, type = kind, angle = 0, strokeColor = "#1e1e1e", backgroundColor = "transparent", fillStyle = "solid", strokeWidth = 2, strokeStyle = "solid", roughness = 1, opacity = 100,
+			groupIds = list({}), frameId = NOTHING, roundness = NOTHING, seed = random_number(), version = 1, versionNonce = random_number(), isDeleted = false, boundElements = list({}), updated = now_ms(), link = NOTHING, locked = false } --: is(all, Fields)
+		if kind == "text" then
+			all.fontSize, all.fontFamily, all.textAlign, all.verticalAlign, all.containerId, all.lineHeight, all.autoResize = FONT_PIXELS, 5, "left", "top", NOTHING, LINE, true
+		elseif kind == "arrow" or kind == "line" then
+			all.lastCommittedPoint, all.startBinding, all.endBinding, all.startArrowhead, all.endArrowhead = NOTHING, NOTHING, NOTHING, NOTHING, NOTHING
+		elseif kind == "freedraw" then all.pressures, all.simulatePressure = list({}), true
+		elseif kind == "image" then all.status, all.scale = "saved", list({ 1, 1 }) end
 		for name, value in pairs(fields) do all[name] = value end
 		return all
 	end
-	--: is_function(element, { String, schema.Fields }, { schema.Fields })
-	-- container: what the text is in, with the middle of that.
-	local function text_element(text, x, y, container, color)
-		--: is(text, String); is(x, Number); is(y, Number); is(container, Optional(String)); is(color, Optional(String))
-		local width, height = measured(text, FONT_PIXELS)
-		if container then x, y = x - width / 2, y - height / 2 end
-		local own = element("text", { x = x, y = y, width = width, height = height, text = text, originalText = text, fontSize = FONT_PIXELS, fontFamily = 1, textAlign = container and "center" or "left", verticalAlign = container and "middle" or "top", containerId = container or NOTHING, lineHeight = LINE, autoResize = true })
-		if color then own.strokeColor = color end
-		return own
-	end
-	--: is_function(text_element, { String, Number, Number, Optional(String), Optional(String) }, { schema.Fields })
+	--: is_function(element, { String, String, Fields }, { Fields })
 
-	-- What an element is by now: nil if it goes.
-	local function changed(root, things, items, lines, line_items, edits)
-		--: is(root, JsonPlace); is(things, List(Thing)); is(items, List(Element)); is(lines, List(Line)); is(line_items, List(Element)); is(edits, List(boards.Edit))
-		local elements = root.fields.elements
-		if not elements then return nil, "there are no elements" end
-		--: One = { json = Optional(JsonPlace), number = Number, set = schema.Fields, is_gone = Boolean, place = Place, id = String }
-		local all, new_things = {}, {}
-		--: is(all, Map(String, One)); is(new_things, List({ thing = Thing, id = String }))
-		local order = {}
-		--: is(order, List(One))
-		for number, place in ipairs(elements.items) do
-			local own = { json = place, number = number, set = {}, is_gone = false, place = place_of(place), id = text_in(place, "id") or "" } --: is(own, One)
-			order[#order + 1], all[own.id] = own, own
+	local function write(content, board, pause)
+		--: is(content, String); is(board, boards.Board); is(pause, Optional(Function({}, {})))
+		local was, why = read_all(content, pause)
+		if not was then return nil, why end
+		local list_there = was.root.fields.elements
+		-- All fields that an element has in the file.
+		local function fields_in(number)
+			--: is(number, Number)
+			local place = list_there and list_there.items[number]
+			return place and schema.fields(json_places.open(content, place).value) or {}
 		end
-		local function add(fields)
-			--: is(fields, schema.Fields)
-			local id = schema.text(fields.id) or ""
-			local own = { json = nil, number = 0, set = fields, is_gone = false, place = { x = schema.number(fields.x) or 0, y = schema.number(fields.y) or 0, width = schema.number(fields.width) or 0, height = schema.number(fields.height) or 0, turned_radians = 0 }, id = id } --: is(own, One)
-			order[#order + 1], all[id] = own, own
-			return id
+		--: is_function(fields_in, { Number }, { Fields })
+		local there, now, wanted, dropped, pictures, needs = was.elements, {}, {}, {}, {}, {}
+		--: is(now, Set(String)); is(wanted, List(json_items.Wanted)); is(dropped, List(Number)); is(pictures, List({ id = String, address = String })); is(needs, Map(String, Map(String, String)))
+		-- What each thing says that refers to it: lines and texts, by id. "": not any more.
+		local function refer(thing, id, kind)
+			--: is(thing, Optional(String)); is(id, String); is(kind, String)
+			if not thing then return end
+			local own = needs[thing] or {}
+			needs[thing], own[id] = own, kind
 		end
-		--: is_function(add, { schema.Fields }, { String })
-		local function id_of(thing)
-			--: is(thing, Thing)
-			for i, one in ipairs(things) do if one == thing then return (items[i] or { id = nil }).id end end
-			for _, one in ipairs(new_things) do if one.thing == thing then return one.id end end
-			return nil
-		end
-		--: is_function(id_of, { Thing }, { Optional(String) })
-		local function field(one, name)
-			--: is(one, One); is(name, String)
-			local own = one.set[name]
-			if own ~= nil then return own end
-			local there = one.json and one.json.fields[name]
-			return there and there.value
-		end
-		--: is_function(field, { One, String }, { Optional(Json) })
-		local function bound(one)
-			--: is(one, One)
-			local ids = {}
-			--: is(ids, List(Bound))
-			for _, each in ipairs(schema.items(field(one, "boundElements")) or {}) do
-				local own = schema.fields(each)
-				if own then ids[#ids + 1] = { id = schema.text(own.id) or "", kind = schema.text(own.type) or "" } end
+		--: is_function(refer, { Optional(String), String, String }, {})
+		for _, item in ipairs(board.items) do now[item.id] = true end
+		for id, own in pairs(there) do
+			local item = own.item
+			if not item or now[id] then continue end
+			dropped[#dropped + 1] = own.number
+			if own.text then dropped[#dropped + 1] = own.text.number end
+			local line = item.what.is == "line" and item.what or nil
+			if line then
+				refer(line.from.thing, id, "")
+				refer(line.to.thing, id, "")
 			end
-			return ids
 		end
-		--: is_function(bound, { One }, { List(Bound) })
-		local function bind(one, id, kind)
-			--: is(one, One); is(id, String); is(kind, Optional(String))
-			local kept = {}
-			--: is(kept, List(Json))
-			for _, each in ipairs(bound(one)) do if each.id ~= id then kept[#kept + 1] = object({ id = each.id, type = each.kind }) end end
-			if kind then kept[#kept + 1] = object({ id = id, type = kind }) end
+		local function changed(fields)
+			--: is(fields, Fields)
+			-- By these Excalidraw knows which of two is the newer one.
+			fields.versionNonce, fields.updated = random_number(), now_ms()
+		end
+		--: is_function(changed, { Fields }, {})
+		local by_id, versions = {}, {} --: is(by_id, Map(String, json_items.Wanted)); is(versions, Map(Number, Number))
+		for _, one in pairs(there) do versions[one.number] = one.version end
+		for _, item in ipairs(board.items) do
+			if pause then pause() end
+			local id, what, look = item.id, item.what, item.look
+			local own, words = there[id], words_of(item)
+			local before = own and own.item
+			local fields = fields_of(item)
+			local one = { number = own and own.number, set = fields, gone = {} } --: is(one, json_items.Wanted)
+			local line, line_before = what.is == "line" and what or nil, before and before.what.is == "line" and before.what or nil
+			if line_before and line then
+				if line_before.from.thing ~= line.from.thing then refer(line_before.from.thing, id, "") end
+				if line_before.to.thing ~= line.to.thing then refer(line_before.to.thing, id, "") end
+			end
+			if line then
+				if line_before == nil or line_before.from.thing ~= line.from.thing then refer(line.from.thing, id, "arrow") end
+				if line_before == nil or line_before.to.thing ~= line.to.thing then refer(line.to.thing, id, "arrow") end
+			end
+			local picture, picture_before = what.is == "picture" and what or nil, before and before.what.is == "picture" and before.what or nil
+			local address = picture and picture.address
+			if address and (not picture_before or picture_before.address ~= address) then
+				local file = hash.hex(hash.sha256(address)):sub(1, 40)
+				fields.fileId = file
+				pictures[#pictures + 1] = { id = file, address = address }
+			end
+			if before and own then
+				one.set, one.gone = json_items.different(fields_of(before), fields)
+				if line and (one.set.points or one.set.x or one.set.y) and number_in(fields_in(own.number), "angle") ~= 0 then one.set.angle = 0 end
+				if one.set.height and own.kind == "stickynote" then one.set.baseHeight = item.place.height end
+			else
+				local kind = type_of(item)
+				if not kind then return nil, what.is == "text" and "a text has no Markdown there" or ("there is no %s on this kind of board"):format(what.is) end
+				if #changing.points(item) == 1 then return nil, "a line needs two points" end
+				one.set = element(id, kind, fields)
+			end
+			wanted[#wanted + 1], by_id[id] = one, one
+			-- The text in it.
+			local text = own and own.text
+			local text_before = before and words_of(before)
+			if text and not words then
+				dropped[#dropped + 1] = text.number
+				refer(id, text.id, "")
+			elseif words then
+				local size, x, y = look.text_size or FONT_PIXELS, changing.middle(item)
+				local set, width, height = {}, measured(words, size) --: is(set, Fields)
+				if text and before and text_before then
+					local has_grown = words ~= text_before or size ~= (before.look.text_size or FONT_PIXELS)
+					if words ~= text_before then set.text, set.originalText = words, words end
+					if size ~= (before.look.text_size or FONT_PIXELS) then set.fontSize = size end
+					if look.align and look.align ~= before.look.align then set.textAlign = look.align end
+					if before.place.turned_radians ~= item.place.turned_radians then set.angle = item.place.turned_radians end
+					if look.color and look.color ~= before.look.color then set.strokeColor = look.color end
+					local at, was_x, was_y = text.place, changing.middle(before)
+					local text_x, text_y = at.x + x - was_x, at.y + y - was_y
+					if has_grown then
+						if look.align ~= "left" then text_x = text_x + (at.width - width) * (look.align == "right" and 1 or 0.5) end
+						text_y = text_y + (at.height - height) / 2
+						set.width, set.height = width, height
+					end
+					if text_x ~= at.x then set.x = text_x end
+					if text_y ~= at.y then set.y = text_y end
+					wanted[#wanted + 1] = { number = text.number, set = set, gone = {} }
+				else
+					local text_id = hash.hex(tools.random(10))
+					set = { x = x - width / 2, y = y - height / 2, width = width, height = height, text = words, originalText = words, fontSize = size, textAlign = look.align or "center", verticalAlign = "middle", containerId = id, angle = item.place.turned_radians,
+						frameId = fields.frameId, groupIds = fields.groupIds }
+					if look.color then set.strokeColor = look.color end
+					wanted[#wanted + 1] = { number = nil, set = element(text_id, "text", set), gone = {} }
+					refer(id, text_id, "text")
+				end
+			end
+		end
+		for thing, all in pairs(needs) do
+			local one, own, kept, has = by_id[thing], there[thing], {}, {} --: is(kept, List(Json)); is(has, Set(String))
+			if not one then continue end
+			for _, each in ipairs(own and schema.items(fields_in(own.number).boundElements) or {}) do
+				local bound = schema.fields(each)
+				local id = bound and text_in(bound, "id") or ""
+				if all[id] ~= "" and not has[id] then kept[#kept + 1], has[id] = each, true end
+			end
+			local ids = {} --: is(ids, List(String))
+			for id, kind in pairs(all) do if kind ~= "" and not has[id] then ids[#ids + 1] = id end end
+			table.sort(ids)
+			for _, id in ipairs(ids) do kept[#kept + 1] = object({ id = id, type = all[id] or "" }) end
 			one.set.boundElements = list(kept)
 		end
-		--: is_function(bind, { One, String, Optional(String) }, {})
-		local function leads_to(one, name)
-			--: is(one, One); is(name, String)
-			local own = schema.fields(field(one, name))
-			return own and schema.text(own.elementId)
-		end
-		--: is_function(leads_to, { One, String }, { Optional(String) })
-		local function points(one)
-			--: is(one, One)
-			local out, x, y = {}, schema.number(field(one, "x")) or 0, schema.number(field(one, "y")) or 0
-			--: is(out, List(Point))
-			for _, each in ipairs(schema.items(field(one, "points")) or {}) do
-				local own = schema.items(each) or {}
-				out[#out + 1] = { x = x + (schema.number(own[1]) or 0), y = y + (schema.number(own[2]) or 0) }
-			end
-			return out
-		end
-		--: is_function(points, { One }, { List(Point) })
-		local function text_of(one)
-			--: is(one, One)
-			for _, each in ipairs(bound(one)) do
-				local own = each.kind == "text" and all[each.id]
-				if own and not own.is_gone then return own end
-			end
-			return nil
-		end
-		--: is_function(text_of, { One }, { Optional(One) })
-		local function middle_of(one)
-			--: is(one, One)
-			local own = points(one)
-			local first, last = own[1], own[#own]
-			if first and last then
-				local middle = own[math.floor(#own / 2) + 1] or first
-				if #own % 2 == 1 then return middle.x, middle.y end
-				local before = own[#own / 2] or first
-				return (before.x + middle.x) / 2, (before.y + middle.y) / 2
-			end
-			return one.place.x + one.place.width / 2, one.place.y + one.place.height / 2
-		end
-		--: is_function(middle_of, { One }, { Number, Number })
-		local function put_text(one, text)
-			--: is(one, One); is(text, String)
-			local own = text_of(one)
-			local x, y = middle_of(one)
-			if text == "" then
-				if own then own.is_gone = true bind(one, own.id, nil) end
-				return
-			end
-			if not own then return bind(one, add(text_element(text, x, y, one.id, nil)), "text") end
-			local width, height = measured(text, schema.number(field(own, "fontSize")) or FONT_PIXELS)
-			for name, value in pairs({ text = text, originalText = text, x = x - width / 2, y = y - height / 2, width = width, height = height }) do own.set[name] = value end
-		end
-		--: is_function(put_text, { One, String }, {})
-		-- All arrows that hold on to it: name is where.
-		local function each_arrow(id, hear)
-			--: is(id, String); is(hear, Function({ One, String }, {}))
-			for i = 1, #order do
-				local one = order[i]
-				if not one or one.is_gone then continue end
-				for _, name in ipairs({ "startBinding", "endBinding" }) do if leads_to(one, name) == id then hear(one, name) end end
+		for _, one in ipairs(wanted) do
+			local number = one.number
+			if number and (next(one.set) or next(one.gone)) then
+				one.set.version = (versions[number] or 0) + 1
+				changed(one.set)
 			end
 		end
-		--: is_function(each_arrow, { String, Function({ One, String }, {}) }, {})
-		local function set_points(one, new)
-			--: is(one, One); is(new, List(Point))
-			for name, value in pairs(line_fields(new)) do one.set[name] = value end
-			local own = text_of(one)
-			if not own then return end
-			local x, y = middle_of(one)
-			own.set.x, own.set.y = x - (schema.number(field(own, "width")) or 0) / 2, y - (schema.number(field(own, "height")) or 0) / 2
-		end
-		--: is_function(set_points, { One, List(Point) }, {})
-		local function drop(one)
-			--: is(one, One)
-			one.is_gone = true
-			local text = text_of(one)
-			if text then text.is_gone = true end
-			for _, name in ipairs({ "startBinding", "endBinding" }) do
-				local other = all[leads_to(one, name) or ""]
-				if other and not other.is_gone then bind(other, one.id, nil) end
+		local text, root = content, was.root
+		if #pictures > 0 then
+			local changes, files = json_places.changes(text), was.root.fields.files
+			local known = files and schema.fields(files.value) or {}
+			local all = {} --: is(all, Fields)
+			for _, one in ipairs(pictures) do
+				local file = object({ mimeType = one.address:match("^data:([^;,]+)") or "image/png", id = one.id, dataURL = one.address, created = now_ms(), lastRetrieved = now_ms() })
+				all[one.id] = file
+				if files and not known[one.id] then changes.set(files, one.id, file) end
 			end
+			if not files then changes.set(was.root, "files", object(all)) end
+			text = changes.text()
+			local again, problem = json_places.outline(text, { elements = function() end }, pause)
+			if not again then return nil, problem end
+			root = again
 		end
-		--: is_function(drop, { One }, {})
-
-		for _, edit in ipairs(edits) do
-			if edit.is == "new thing" then
-				local thing = edit.thing
-				local at = thing.place
-				local fields = { x = at.x, y = at.y, width = at.width, height = at.height, angle = at.turned_radians }
-				--: is(fields, schema.Fields)
-				if thing.color then fields.strokeColor = thing.color end
-				local id = ""
-				if thing.is == "text" then
-					if thing.is_markdown then return nil, "a text has no Markdown there" end
-					local own = text_element(thing.text, at.x, at.y, nil, thing.color)
-					own.angle = at.turned_radians
-					id = add(own)
-				elseif thing.is == "shape" then
-					id = add(element(thing.shape, fields))
-					local own = all[id]
-					if own and thing.text then put_text(own, thing.text) end
-				elseif thing.is == "group" then
-					fields.name = thing.text ~= "" and thing.text or NOTHING
-					id = add(element("frame", fields))
-				elseif thing.is == "stroke" then
-					if #thing.points < 2 then return nil, "a stroke needs two points" end
-					for name, value in pairs(line_fields(thing.points)) do fields[name] = value end
-					for _, name in ipairs({ "startBinding", "endBinding", "startArrowhead", "endArrowhead", "lastCommittedPoint" }) do fields[name] = NOTHING end
-					id = add(element("line", fields))
-				elseif thing.is == "address" then
-					fields.link = thing.address
-					id = add(element("embeddable", fields))
-				else return nil, ("no %s can be put on this kind of board here"):format(thing.is) end
-				new_things[#new_things + 1] = { thing = thing, id = id }
-			elseif edit.is == "new line" then
-				local from, to = all[id_of(edit.from) or ""], all[id_of(edit.to) or ""]
-				if not from or not to or from.is_gone or to.is_gone or from == to then return nil, "a line needs two things of this board" end
-				local start, stop = boards.ends(from.place, to.place)
-				local fields = line_fields({ start, stop })
-				fields.startBinding, fields.endBinding = object({ elementId = from.id, focus = 0, gap = 1 }), object({ elementId = to.id, focus = 0, gap = 1 })
-				fields.startArrowhead, fields.endArrowhead, fields.lastCommittedPoint = NOTHING, "arrow", NOTHING
-				local id = add(element("arrow", fields))
-				bind(from, id, "arrow")
-				bind(to, id, "arrow")
-				local own = all[id]
-				if own and edit.text then put_text(own, edit.text) end
-			elseif edit.is == "new place" then
-				local thing, now = edit.thing, edit.place
-				local one = all[id_of(thing) or ""]
-				if not one or one.is_gone then return nil, "this isn't on this board" end
-				local was = one.place
-				local is_sized = now.width ~= was.width or now.height ~= was.height
-				if is_sized and (thing.is == "text" or thing.is == "stroke" or thing.is == "unknown") then return nil, ("the size of a %s can't be changed here"):format(thing.is) end
-				local x, y = schema.number(field(one, "x")) or 0, schema.number(field(one, "y")) or 0
-				for name, value in pairs({ x = x + now.x - was.x, y = y + now.y - was.y, width = now.width, height = now.height, angle = now.turned_radians }) do
-					--: is(value, Number)
-					if schema.number(field(one, name)) ~= value then one.set[name] = value end
-				end
-				one.place = now
-				local dx, dy = now.x + now.width / 2 - was.x - was.width / 2, now.y + now.height / 2 - was.y - was.height / 2
-				local text = text_of(one)
-				if text then text.set.x, text.set.y = (schema.number(field(text, "x")) or 0) + dx, (schema.number(field(text, "y")) or 0) + dy end
-				each_arrow(one.id, function(arrow, name)
-					local own = points(arrow)
-					local last = own[name == "startBinding" and 1 or #own]
-					if last then last.x, last.y = last.x + dx, last.y + dy end
-					set_points(arrow, own)
-				end)
-			else
-				local thing, line = edit.thing, edit.line
-				local one = thing and all[id_of(thing) or ""]
-				if line then for i, each in ipairs(lines) do if each == line then one = all[(line_items[i] or { id = "" }).id] end end end
-				if not one or one.is_gone then return nil, "this isn't on this board" end
-				if edit.is == "new text" then
-					if line or thing and thing.is == "shape" then put_text(one, edit.text)
-					elseif thing and thing.is == "group" then one.set.name = edit.text
-					elseif thing and thing.is == "text" then
-						local width, height = measured(edit.text, schema.number(field(one, "fontSize")) or FONT_PIXELS)
-						one.set.text, one.set.originalText, one.set.width, one.set.height = edit.text, edit.text, width, height
-					else return nil, "it has no text there" end
-				else
-					drop(one)
-					if thing then
-						each_arrow(one.id, function(arrow) drop(arrow) end)
-						-- What was in a frame stays, in none.
-						for _, own in ipairs(order) do if not own.is_gone and schema.text(field(own, "frameId")) == one.id then own.set.frameId = NOTHING end end
-					end
-				end
-			end
-		end
-		return order, nil
+		local new, problem = json_items.write(text, root, "elements", wanted, dropped, pause)
+		if not new then return nil, problem end
+		return { format = M.FORMAT, content = new, board = board }, nil
 	end
-	--: is_function(changed, { JsonPlace, List(Thing), List(Element), List(Line), List(Element), List(boards.Edit) }, { Optional(List(One)), Optional(String) })
-
-	local function written(content, root, order)
-		--: is(content, String); is(root, JsonPlace); is(order, List(One))
-		local changes, elements = json_places.changes(content), root.fields.elements
-		if not elements then return content end
-		for _, one in ipairs(order) do
-			local there = one.json
-			if one.is_gone then
-				if there then changes.remove(elements, one.number) end
-			elseif not there then changes.add(elements, object(one.set))
-			elseif next(one.set) ~= nil then
-				for name, value in pairs(one.set) do changes.set(there, name, value) end
-				-- By these Excalidraw knows which of two is the newer one.
-				changes.set(there, "version", number_in(there, "version") + 1)
-				changes.set(there, "versionNonce", random_number())
-				changes.set(there, "updated", now_ms())
-			end
-		end
-		return changes.text()
-	end
-	--: is_function(written, { String, JsonPlace, List(One) }, { String })
-
-	local function read(content)
-		--: is(content, String)
-		local root, why = json_places.read(content)
-		if not root then return nil, why end
-		local elements = root.fields.elements
-		if text_in(root, "type") ~= "excalidraw" or not elements then return nil, "this isn't a drawing of Excalidraw" end
-		local things, items, lines, line_items = {}, {}, {}, {}
-		--: is(things, List(Thing)); is(items, List(Element)); is(lines, List(Line)); is(line_items, List(Element))
-		local there, texts, by_id = {}, {}, {}
-		--: is(there, Map(String, JsonPlace)); is(texts, Map(String, String)); is(by_id, Map(String, Thing))
-		for _, place in ipairs(elements.items) do
-			local deleted = place.fields.isDeleted
-			if not schema.fields(place.value) or deleted and deleted.value == true then continue end
-			there[text_in(place, "id") or ""] = place
-		end
-		for _, place in ipairs(elements.items) do
-			local container = text_in(place, "containerId")
-			if container and there[container] and there[text_in(place, "id") or ""] == place then texts[container] = text_in(place, "originalText") or text_in(place, "text") or "" end
-		end
-		for number, place in ipairs(elements.items) do
-			local id, kind = text_in(place, "id") or "", text_in(place, "type") or ""
-			local container = text_in(place, "containerId")
-			if there[id] ~= place or kind == "arrow" or kind == "text" and container and there[container] then continue end
-			local at, color, shape, thing = place_of(place), text_in(place, "strokeColor"), SHAPES[kind], nil
-			--: is(thing, Optional(Thing))
-			if shape then thing = { is = "shape", place = at, color = color, shape = shape, text = texts[id] }
-			elseif kind == "text" then thing = { is = "text", place = at, color = color, text = text_in(place, "originalText") or text_in(place, "text") or "", is_markdown = false }
-			elseif kind == "frame" then thing = { is = "group", place = at, color = color, text = text_in(place, "name") or "" }
-			elseif kind == "line" or kind == "freedraw" then
-				local points = points_of(place)
-				for _, one in ipairs(points) do at.x, at.y = math.min(at.x, one.x), math.min(at.y, one.y) end
-				thing = { is = "stroke", place = at, color = color, points = points }
-			elseif kind == "image" then
-				local files, file = root.fields.files, text_in(place, "fileId")
-				local own = files and file and files.fields[file]
-				thing = { is = "picture", place = at, color = nil, address = own and text_in(own, "dataURL") }
-			elseif kind == "embeddable" or kind == "iframe" then thing = { is = "address", place = at, color = color, address = text_in(place, "link") or "" }
-			else thing = { is = "unknown", place = at, color = color, what = kind } end
-			things[#things + 1], items[#items + 1], by_id[id] = thing, { id = id, json = place, number = number }, thing
-		end
-		for number, place in ipairs(elements.items) do
-			local id = text_in(place, "id") or ""
-			if text_in(place, "type") ~= "arrow" or there[id] ~= place then continue end
-			local points = points_of(place)
-			local first, last = points[1], points[#points]
-			if not first or not last then continue end
-			lines[#lines + 1] = { from = { thing = by_id[held_by(place, "startBinding") or ""], x = first.x, y = first.y, has_arrow = text_in(place, "startArrowhead") ~= nil }, to = { thing = by_id[held_by(place, "endBinding") or ""], x = last.x, y = last.y, has_arrow = text_in(place, "endArrowhead") ~= nil }, text = texts[id], color = text_in(place, "strokeColor") }
-			line_items[#line_items + 1] = { id = id, json = place, number = number }
-		end
-		local own = { format = M.FORMAT, content = content, things = things, lines = lines, change = function(edits, told)
-			--: is(edits, List(boards.Edit)); is(told, results.Told(Board))
-			local order, problem = changed(root, things, items, lines, line_items, edits)
-			if order then
-				local new, reason = read(written(content, root, order))
-				if new then return results.later(tools, told, results.done(new)) end
-				problem = reason
-			end
-			return results.later(tools, told, results.failed(problem or "it can't be read any more"))
-		end } --: is(own, Board)
-		return own, nil
-	end
-	--: is_function(read, { String }, { Optional(Board), Optional(String) })
-	return { format = M.FORMAT, read = read, new = function() return read('{\n  "type": "excalidraw",\n  "version": 2,\n  "source": "https://excalidraw.com",\n  "elements": [],\n  "appState": {},\n  "files": {}\n}\n') or error("it can be read") end }
+	--: is_function(write, { String, boards.Board, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
+	return { format = M.FORMAT, read = read, write = write, new = function() return read('{\n  "type": "excalidraw",\n  "version": 2,\n  "source": "https://excalidraw.com",\n  "elements": [],\n  "appState": {},\n  "files": {}\n}\n', nil) or error("it can be read") end }
 end
 --: is_function(M.reader, { readers.Tools }, { readers.Reader })
 

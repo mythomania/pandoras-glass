@@ -1,7 +1,6 @@
 # Sound, pictures and film
 
 Playback and decoding: `lua/sound/`, `lua/sounds/`, `lua/film/`, `lua/picture/` and the sandboxed process in `lua/locked/`. Editing and saving are in making.md, the choice of sound output in computer.md.
-Try it with `bin/luajit examples/run.lua film FILE` and `bin/luajit examples/run.lua pictures FOLDER/*`.
 
 Unless a source is given, times and sizes were measured on a Ryzen 9 9900X with FFmpeg 9.1, while other work kept the machine at a load of 28 to 50. Statements marked [M] are from memory and weren't looked up.
 
@@ -224,7 +223,7 @@ Modules for the process have the whole C library until it locks itself. So `sys`
 
 | | |
 |---|---|
-| allowed | reading the file; writing to the shared memory; the socket; memory, threads, clocks, random numbers |
+| allowed | reading the file, and the fonts that a PDF file's process gets (program.md), all opened before the lock; writing to the shared memory; the socket; memory, threads, clocks, random numbers |
 | not allowed | opening files, network, starting programs or processes, and everything else |
 
 - **`seccomp`** allows 28 system calls, and four more with conditions (`mmap`, `mprotect`, `clone`, `fcntl`). Others fail with `EPERM`. On x86_64, the kernel always allows `uretprobe` and `uprobe` as well (`seccomp_uprobe_exception` in `kernel/seccomp.c`), which end the process.

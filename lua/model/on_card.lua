@@ -6,15 +6,19 @@
 --     buffers' bytes already are. has(mesh, primitive) -> whether the bytes of this primitive were found sound
 --     (scene.check_primitive); the others are left out
 --   on_card.bound(scene, has) -> the corners of the box around all that is drawn, or nil if nothing is
+--   on_card.each_shown(scene, f): f(index, node, mesh) for each node below the roots that has a mesh, once, parents first
+--   on_card.mirrors(matrix) -> whether it turns triangles around
 --
 -- A buffer's bytes begin at a multiple of 4, so floats that the file aligned to their buffer are aligned in the records.
+local checking = require("model.checking")
+local folds = require("model.fold")
 local scenes = require("model.scene")
 local solid = require("gpu.solid")
 local memories = require("bind.memory")
 
 local M = {}
 
-local floor, huge = math.floor, math.huge
+local floor, huge, max = math.floor, math.huge, math.max
 
 -- places: for each buffer, the byte of the records where it begins. tables: the word where the draws' tables begin.
 -- matrices: the word where the matrices begin. words: all of the records. draws, nodes: how many tables and matrices.
@@ -23,10 +27,11 @@ local floor, huge = math.floor, math.huge
 -- and drawn after all others. matrix: from the mesh's coordinates to the scene's. least, most, boxes, sizes: the primitive's.
 -- index_size: 2 or 4 if the card can read its indices itself, which are then that many bytes each from byte index_at
 -- of the records; otherwise 0.
+--: local Fold = folds.Fold
 --: Draw = { at = Number, count = Number, image = Optional(Number), blends = Boolean, matrix = List(Number), least = Optional(List(Number)),
 --:     index_at = Number, index_size = Number,
 --:     most = Optional(List(Number)), boxes = Optional(List(Number)), sizes = Optional(List(Number)) }
---: Has = Function({ Number, Number }, { Boolean })
+--: local Has = checking.Has
 --: Pictured = { id = Number, w = Number, h = Number }
 
 local MODES = { triangles = solid.modes.triangles, triangle_strip = solid.modes.strip, triangle_fan = solid.modes.fan }
@@ -68,6 +73,7 @@ local function each_shown(scene, f)
 	end
 end
 --: is_function(each_shown, { scenes.Scene, Function({ Number, scenes.Node, scenes.Mesh }, {}) }, {})
+M.each_shown = each_shown
 
 function M.lay(scene)
 	--: is(scene, scenes.Scene)
@@ -103,11 +109,14 @@ local function mirrors(m)
 	return at(1) * (at(6) * at(11) - at(7) * at(10)) - at(5) * (at(2) * at(11) - at(3) * at(10)) + at(9) * (at(2) * at(7) - at(3) * at(6)) < 0
 end
 --: is_function(mirrors, { List(Number) }, { Boolean })
+M.mirrors = mirrors
 
-function M.write(scene, layout, words, has)
+M.fold, M.folded = folds.fold, folds.folded
+
+function M.write(scene, layout, words, has, fold)
 	--: is(scene, scenes.Scene); is(layout, Layout)
 	--: is(words, memories.UInt32s)
-	--: is(has, Has)
+	--: is(has, Has); is(fold, Fold)
 	local floats, world = words:floats(), scenes.calculate_world_matrices(scene)
 	local places = layout.places
 	local opaque, blended = {}, {}
@@ -132,8 +141,15 @@ function M.write(scene, layout, words, has)
 	end
 	--: is_function(put, { Number, String, Optional(scenes.View), Optional(Number) }, { Boolean })
 	each_shown(scene, function(index, node, mesh)
-		local matrix = world[index] or node.matrix
-		for i = 1, 16 do floats:set(matrix_at + i - 1, matrix[i] or 0) end
+		local given, matrix = world[index] or node.matrix, {}
+		--: is(matrix, List(Number))
+		for i = 1, 16 do
+			local axis = (i - 1) % 4 + 1
+			local value = given[i] or 0
+			if axis <= 3 then value = fold.scale * (i > 12 and value - (fold.center[axis] or 0) or value) end
+			matrix[i] = value
+			floats:set(matrix_at + i - 1, value)
+		end
 		for number, primitive in ipairs(mesh.primitives) do
 			local mode = MODES[primitive.mode]
 			if mode then
@@ -192,7 +208,7 @@ function M.write(scene, layout, words, has)
 	for _, draw in ipairs(blended) do opaque[#opaque + 1] = draw end
 	return opaque
 end
---: is_function(M.write, { scenes.Scene, Layout, memories.UInt32s, Has }, { List(Draw) })
+--: is_function(M.write, { scenes.Scene, Layout, memories.UInt32s, Has, Fold }, { List(Draw) })
 
 function M.bound(scene, has)
 	--: is(scene, scenes.Scene)

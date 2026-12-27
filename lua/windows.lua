@@ -21,15 +21,18 @@ return function(opts)
 	})
 	local libraries = require("bind.libraries")(opts.root .. "/")
 	-- All of them before anything is called: bind.bind.
-	local function all(name)
-		local library, problems = bind.all(libraries[name], opts.root .. "/native/" .. platform .. "/" .. name .. ".dll")
+	local function all(name, path)
+		local library, problems = bind.all(libraries[name], path or opts.root .. "/native/" .. platform .. "/" .. name .. ".dll")
 		if not library then error(problems[1].file .. ": " .. problems[1].message, 0) end
 		return library
 	end
 	-- A process that is shut in (windows.locked_inside) can't load what needs windows.
 	if opts.only_c then
 		local own = {}
-		for _, name in ipairs(opts.libraries or {}) do own[name] = all(name) end
+		for _, one in ipairs(opts.libraries or {}) do
+			local name, path = one:match("^([^=]*)=(.*)$")
+			own[name or one] = all(name or one, path)
+		end
 		return { c = all("shut"), memory = bind.memory, libraries = own }
 	end
 	local given = { c = all("win"), memory = bind.memory }

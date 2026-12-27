@@ -6,7 +6,12 @@
 --     options.is_dark(): whether the dark look is wanted; a page of HTML is asked for that one
 --     options.load: gets what a page asks for. nil: nothing is loaded, and viewing:unloaded() says what was asked for. It is never asked for scripts, frames, sound or video
 --     options.picture: reads the bytes of a picture. nil: none is shown
+--     options.image(address, told): reads the picture at an address itself, instead of `load` and `picture`. nil: these two do. What is in the document itself is always read by these
 --     options.colored: how code is built (from_document)
+--     options.highlight: colors for code beyond that, asked for when a piece of code is drawn first; nil: none. marks(code, told): tells what stands where in it (writing.colorer), once or never. color(name): of
+--       a mark with this name, nil: as the text
+--     options.halo(): around all letters, or nil. options.is_clear: a page without a background of its own has none, instead of a white one
+--     options.instead: links instead of pictures (from_document); nil: none
 --     options.follow(address): somebody pressed a link that leads out of the document. Only http:, https:, mailto: and addresses without a scheme get there
 --   viewing:show(source, is_newer): something else, or if is_newer, the same after it has changed. What was seen stays where it was, as long as it's still there, and so does what is
 --     selected; in a newer one also what was unfolded, and the pictures, until they have been read again
@@ -24,13 +29,15 @@
 --   viewing:begins(), viewing:has_found_from(point), viewing:around_found(at): where what is selected begins, whether one is known from there on, what is written around one of them
 --   viewing:next(by, from) -> the key of the piece with the one that is so many further, round the end, or nil; it is selected then. by 0: the first from `from` on, a Point.
 --     Otherwise `from` is where to begin if nothing is selected
---   viewing:go(name) -> the key of the piece in which the element with this id is, or nil
+--   viewing:go(name) -> the key of the piece in which the element with this id is, or nil. viewing:headings() -> those of the page with an id, in their order
+--   viewing:block_at(key) -> the block of the document that this piece shows, or the next one after it that has a text; nil: none, or this is a page
 --   viewing:press(lead): what a link or a summary does; the key of a piece to go to, if it leads there
 --   viewing:outside() -> outside.Report. viewing:missing() -> a line for people on what isn't shown as it is meant to be, or nil
 --   viewing:unloaded() -> what was asked for and not loaded
 --   viewing:html() -> all of it as a page for pages.framed or a web engine, with how it looks in it
 local boxes = require("pages.boxes")
 local changes = require("things.changes")
+local colorers = require("writing.colorer")
 local documents = require("documents.document")
 local fonts = require("pages.fonts")
 local formulas = require("pages.formulas")
@@ -66,7 +73,9 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: Loaded = { content = results.Content(String) }
 --: Load = Function({ outside.Wanted, results.Told(results.Content(String)) }, { results.Running })
 --: ReadPicture = Function({ String, results.Told(paints.Image) }, { results.Running })
---: Options = { fonts = fonts.Fonts, math_families = List(String), look = Function({}, { from_document.Look }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), colored = Function({ documents.Code }, { Optional(syntax.Node) }), follow = Function({ String }, {}) }
+--: Highlight = { marks = Function({ documents.Code, Function({ List(colorers.Mark) }, {}) }, {}), color = Function({ String }, { Optional(Number) }) }
+--: Heading = { level = Number, name = String, id = String }
+--: Options = { fonts = fonts.Fonts, math_families = List(String), look = Function({}, { from_document.Look }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), image = Optional(ReadPicture), highlight = Optional(Highlight), halo = Optional(Function({}, { Optional(lists.Halo) })), is_clear = Optional(Boolean), colored = Function({ documents.Code }, { Optional(syntax.Node) }), follow = Function({ String }, {}), instead = Optional(from_document.Instead) }
 -- text: its number on the page. byte: in it.
 --: Point = { text = Number, byte = Number }
 -- Something in a page that can be pressed. to: where it leads, nil for the summary of a <details>. rects: where it's seen in its piece. name: for those who can't see it.
@@ -95,7 +104,8 @@ function M.new(options)
 	--: is(texts, Map(Number, String)); is(pieces, Map(String, Piece)); is(held, Map(String, Held)); is(former, Map(String, Held)); is(sheets_held, Map(String, String)); is(opened, Map(Element, Boolean)); is(waiting, List(results.Running)); is(old, List(String)); is(found, List(Found)); is(found_in, Map(Number, List(Found)))
 	local room = { w = 600, h = 400, screen_w = 600, screen_h = 400, density = 1 }
 	--: is(room, Room)
-	local self = setmetatable({ options = options, page = page, sheets = styles.open(page, {}), sheet = "", changes = changes.new(), texts = texts, pieces = pieces, held = held, former = former, sheets_held = sheets_held, opened = opened, waiting = waiting, old = old, found = found, found_in = found_in, looked = 0,
+	local sources, tints = {}, {} --: is(sources, Map(Element, documents.Block)); is(tints, Map(documents.Code, List(paint.Tint)))
+	local self = setmetatable({ sources = sources, tints = tints, options = options, page = page, sheets = styles.open(page, {}), sheet = "", changes = changes.new(), texts = texts, pieces = pieces, held = held, former = former, sheets_held = sheets_held, opened = opened, waiting = waiting, old = old, found = found, found_in = found_in, looked = 0,
 		room = room, laid = nil, formula = nil, source = nil, from = nil, to = nil, version = 0, report = nil, wanted = "", ignores_case = true }, Viewing)
 	--: is(self.formula, Optional(Function({ Element, properties.Style }, { laying.Laid }))); is(self.laid, Optional(Laid)); is(self.source, Optional(Source)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.report, Optional(outside.Report))
 	return self
@@ -164,20 +174,27 @@ local function image_of(self, element)
 	local own = { image = before and before.image, bytes = before and before.bytes }
 	--: is(own, Held)
 	self.held[address] = own
-	if address ~= "" then
+	local function shows(image)
+		--: is(image, paints.Image)
+		if self.held[address] ~= own then return end
+		own.image = image
+		self.laid, self.pieces = nil, {}
+		wrote(self)
+	end
+	local direct = self.options.image
+	if direct and address ~= "" and not address:find("^%s*[dD][aA][tT][aA]:") then
+		self.waiting[#self.waiting + 1] = direct(address, function(result)
+			--: is(result, results.Result(paints.Image))
+			if result.is == "done" then shows(result.value) else end
+		end)
+	elseif address ~= "" then
 		ask(self, address, "picture", function(bytes)
 			if self.held[address] ~= own then return end
 			own.bytes = bytes
 			if not read then return wrote(self) end
 			self.waiting[#self.waiting + 1] = read(bytes, function(result)
 				--: is(result, results.Result(paints.Image))
-				if result.is == "done" then
-					if self.held[address] == own then
-						own.image = result.value
-						self.laid, self.pieces = nil, {}
-						wrote(self)
-					end
-				else end
+				if result.is == "done" then shows(result.value) else end
 			end)
 		end)
 	end
@@ -348,14 +365,22 @@ function Viewing:show(source, is_newer)
 	self.waiting, self.old = {}, before and before.keys or {}
 	local is_same = self.source == source
 	self.source, self.from, self.to = source, nil, nil
-	if not is_same then self.former, self.held, self.sheets_held = is_newer and self.held or {}, {}, {} end
+	if not is_same then self.former, self.held, self.sheets_held = is_newer and self.held or {}, {}, {} else
+		-- Those that were still being read were stopped above, so they are asked for again.
+		for address, one in pairs(self.held) do if not one.image and not one.bytes then self.held[address] = nil end end
+	end
 	-- What somebody has opened or closed: by how many of them are before it, as the elements will be others.
 	local opened = {}
 	--: is(opened, Map(Number, Boolean))
 	if is_same or is_newer then for i, one in ipairs(unfolding(self)) do opened[i] = self.opened[one] end end
 	self.opened = {}
+	local sources = {} --: is(sources, Map(Element, documents.Block))
 	if source.is == "page" then self.page, self.sheet = html.read(source.html), ""
-	else self.page, self.sheet = from_document.page(source.document, { colored = self.options.colored }), from_document.sheet(self.options.look()) end
+	else
+		self.page, sources = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead })
+		self.sheet = from_document.sheet(self.options.look())
+	end
+	self.sources, self.tints = sources, {}
 	for i, one in ipairs(unfolding(self)) do self.opened[one] = opened[i] end
 	reopen(self)
 	for _, address in ipairs(self.sheets.missing) do
@@ -604,11 +629,39 @@ local function ranges(self, number)
 end
 --: is_function(ranges, { Viewing, Number }, { List(paint.Range) })
 
+-- The colors of code; asks for them if nobody has yet.
+local function tints_of(self, number)
+	--: is(self, Viewing); is(number, Number)
+	local by, own = self.options.highlight, lay(self).boxed.texts[number]
+	if not by or not own then return nil end
+	local at = own.box.element
+	while at and at.name ~= "pre" do at = at.parent end
+	local block = at and self.sources[at]
+	if not block then return nil end
+	if block.is ~= "code" then return nil else end
+	local code, known = block, self.tints[block]
+	if known then return known end
+	self.tints[code] = {}
+	by.marks(code, function(marks)
+		--: is(marks, List(colorers.Mark))
+		if not self.tints[code] then return end
+		local out = {} --: is(out, List(paint.Tint))
+		for _, one in ipairs(marks) do
+			local color = by.color(one.name)
+			if color then out[#out + 1] = { from = one.from_byte, to = one.to_byte, color = color } end
+		end
+		self.tints[code] = out
+		wrote(self)
+	end)
+	return nil
+end
+--: is_function(tints_of, { Viewing, Number }, { Optional(List(paint.Tint)) })
+
 function Viewing:draw(key, list, is_behind, is_body)
 	--: is(key, String); is(list, lists.DisplayList); is(is_behind, Boolean); is(is_body, Boolean)
 	local one, own, formula = self:piece(key), lay(self), self.formula
 	if not one or not formula then return end
-	local options = { picture = function(element) return image_of(self, element) end, formula = formula, look = function(number) return ranges(self, number) end, bare = own.bare }
+	local options = { picture = function(element) return image_of(self, element) end, formula = formula, look = function(number) return ranges(self, number) end, colors = function(number) return tints_of(self, number) end, halo = self.options.halo and self.options.halo() or nil, bare = own.bare }
 	--: is(options, paint.Options)
 	if is_behind then for _, around in ipairs(one.behind) do paint.into(list, around, 0, one.above, options) end end
 	if is_body then paint.into(list, one.body, 0, one.above, options) end
@@ -618,7 +671,7 @@ end
 function Viewing:canvas()
 	self.changes:read("")
 	local color = lay(self).canvas
-	return color >= 0x1000000 and color or 0xFFFFFFFF
+	return color >= 0x1000000 and color or self.options.is_clear and 0 or 0xFFFFFFFF
 end
 
 -- What of a piece looks different from before, as numbers.
@@ -963,6 +1016,33 @@ function Viewing:go(name)
 end
 --: is_function(Viewing.go, { Viewing, String }, { Optional(String) })
 
+function Viewing:headings()
+	local out = {} --: is(out, List(Heading))
+	for _, element in ipairs(tree.all(self.page.root)) do
+		local level, id = element.name:match("^h([1-6])$"), element.attributes.id
+		if level and id then out[#out + 1] = { level = tonumber(level) or 1, name = inline.plain(tree.words(element)), id = id } end
+	end
+	return out
+end
+--: is_function(Viewing.headings, { Viewing }, { List(Heading) })
+
+function Viewing:block_at(key)
+	--: is(key, String)
+	local own = lay(self)
+	for i = own.index[key] or 1, #own.flow.leaves do
+		local leaf = own.flow.leaves[i]
+		local first = leaf and own.boxed.texts[leaf.from]
+		local at = leaf and (leaf.element or first and leaf.to >= leaf.from and first.box.element) or nil
+		while at do
+			local block = self.sources[at]
+			if block and (block.is == "paragraph" or block.is == "heading" or block.is == "code") then return block else end
+			at = at.parent
+		end
+	end
+	return nil
+end
+--: is_function(Viewing.block_at, { Viewing, String }, { Optional(documents.TextBlock) })
+
 function Viewing:press(lead)
 	--: is(lead, Lead)
 	local to = lead.to
@@ -1032,7 +1112,7 @@ function Viewing:html()
 	local own, source = { root = tree.element("html", {}, -1), quirks = "no" }, self.source
 	--: is(own, tree.Page)
 	if source then
-		if source.is == "page" then own = html.read(source.html) else own = from_document.page(source.document, { colored = self.options.colored }) end
+		if source.is == "page" then own = html.read(source.html) else own = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead }) end
 	end
 	local head = nil
 	--: is(head, Optional(Element))

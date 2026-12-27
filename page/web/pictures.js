@@ -14,9 +14,11 @@ import { only_old } from "./kept.js";
 const MOST = 96 * 4 * steps.TILE ** 2;
 /** What a browser fetches at once from a server without HTTP/2 is 6, and something else may be wanted, too. */
 const AT_ONCE = 4;
+/** Of an image that is put together from tiles. */
+const MOST_PIXELS = 2 ** 24;
 const AGAIN_MS = 2000, AGAIN_AT_MOST_MS = 30000;
 
-/** Exactly one of the two: picture: the file itself, as ui/markup.js takes it. stepped: as show.js takes it. close: nobody shows it any more. */
+/** Exactly one of the two: picture: the file itself, as ui/markup.js takes it. stepped: as native.js takes it. close: nobody shows it any more. */
 /** @typedef {{ width: number, height: number, count: number, has_alpha: boolean, picture: Picture | undefined, stepped: Stepped<string> | undefined, close: () => void }} Opened */
 
 /** @param {string} content */
@@ -51,7 +53,7 @@ function patiently(call, told) {
 }
 
 /**
- * The same, but only this part of it is seen (page/tiles.js).
+ * The same, but only this part of it is seen (in_page/tiles.lua).
  * @param {Opened} opened
  * @param {{ x: number, y: number, width: number, height: number }} part
  * @returns {Opened}
@@ -130,5 +132,50 @@ export function pictures(tiles) {
 		});
 		return () => stop();
 	}
-	return { small, open };
+	/**
+	 * One image of it that isn't smaller than it's seen, which is the caller's to revoke: for pictures between text. width: of the original.
+	 * @param {File} file
+	 * @param {number} wide in device pixels, at most
+	 * @param {(found: { address: string, width: number } | undefined, why: string | undefined) => void} told
+	 * @returns {() => void}
+	 */
+	function fitting(file, wide, told) {
+		let is_over = false;
+		/** @type {(() => void)[]} */
+		const stops = [patiently((hear) => tiles.look(file, hear), (look, why) => {
+			if (!look) return told(undefined, why);
+			const { width, height, is_small } = look, last = steps.last(width, height);
+			let step = steps.enough(last, Math.min(1, wide / width), 1);
+			while (step < last && steps.size(width, step) * steps.size(height, step) > MOST_PIXELS) step++;
+			if (is_small || step === last) {
+				stops.push((is_small ? patiently((/** @type {(result: Result<string>) => void} */ hear) => file.read(hear), (content, trouble) => told(content === undefined ? undefined : { address: address_of(content), width }, trouble))
+					: small(file, (address, trouble) => told(address === undefined ? undefined : { address, width }, trouble))));
+				return;
+			}
+			const canvas = new OffscreenCanvas(steps.size(width, step), steps.size(height, step)), pen = canvas.getContext("2d"), wanted = steps.in_sight(width, height, step, { x: 0, y: 0, w: width, h: height }, 0);
+			let left = wanted.length;
+			const next = () => {
+				const tile = wanted.pop();
+				if (!tile || is_over) return;
+				stops.push(patiently((hear) => tiles.read_tile({ file, tile }, hear), async (content, trouble) => {
+					if (content === undefined) {
+						is_over = true;
+						return told(undefined, trouble);
+					}
+					const bitmap = await createImageBitmap(new Blob([bytes_of(content)]));
+					pen?.drawImage(bitmap, tile.column * steps.TILE, tile.row * steps.TILE);
+					bitmap.close();
+					if (--left > 0) return next();
+					const blob = await canvas.convertToBlob();
+					if (!is_over) told({ address: URL.createObjectURL(blob), width }, undefined);
+				}));
+			};
+			for (let i = 0; i < AT_ONCE; i++) next();
+		})];
+		return () => {
+			is_over = true;
+			for (const stop of stops) stop();
+		};
+	}
+	return { small, open, fitting };
 }

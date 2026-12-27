@@ -3,11 +3,11 @@
 --   none(): as if nothing were set
 local M = {}
 
--- off: formats (data.languages) without schemas. files: which schema files with names of that pattern have, "none": none. sites: hosts from which schemas are downloaded without being asked again.
+-- off: formats (data.languages) without schemas. files: which schema files with names of that pattern have, "none": none.
 --: Association = { pattern = String, address = String }
---: Settings = { is_on = Boolean, off = Set(String), files = List(Association), sites = Set(String) }
+--: Settings = { off = Set(String), files = List(Association) }
 
-function M.none() return { is_on = true, off = {}, files = {}, sites = {} } end
+function M.none() return { off = {}, files = {} } end
 --: is_function(M.none, {}, { Settings })
 
 return M

@@ -32,9 +32,11 @@ local popups = require("window.popup")
 local presentations = require("everything.presentation")
 local raster = require("draw.raster")
 local shown = require("ui.shown")
+local side_preview = require("everything.side_preview")
 local toolbars = require("ui.toolbar")
 local typing = require("ui.typing")
 local ui_windows = require("ui.window")
+local way = require("everything.way")
 local windows = require("window.window")
 
 --: extends(planes.Within, windows.Within)
@@ -147,7 +149,7 @@ end
 
 -- As in ui.beside. raw: the bindings decide what a gesture on it does. at: it belongs to a box in the window.
 --: Stand = { raw = Boolean, make = Function({ String }, { elements.Element }) }
-local SIDES = { top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_left = { "top_left", "top_right" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" }, bottom_end = { "bottom_right", "bottom_left" } }
+local SIDES = { top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_left = { "top_left", "top_right" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" }, below = { "bottom", "bottom" }, bottom_end = { "bottom_right", "bottom_left" } }
 --: is(SIDES, Map(String, List(String)))
 
 local function open_window(o, options)
@@ -226,7 +228,8 @@ local function open_window(o, options)
 		local now = control("typed")
 		local on, done = now and now.field, now and now.done
 		if not now or not on or not done then return nothing() end
-		local style, colors = person.style(15), colors_now()
+		-- At an item it covers the name that it has now.
+		local style, colors = person.style(15), now.at and options.seen().opaque or colors_now()
 		local ed = typing.wear(on, style)
 		local field = { kind = "text", key = "field", text = on.on:text(), style = style, color = colors.ink, halo = colors.halo, editor = ed, stamp = on:shown(), selection = colors.marked, selection_line = colors.marked_line, caret = colors.ink,
 			is = typing.edit({ name = now.label, field = on, done = function(how)
@@ -312,7 +315,8 @@ local function open_window(o, options)
 			local now, win = control(id), inside and inside.win
 			local bar, run = now and now.toolbar, now and now.run
 			if not bar or not run or not win then return nothing() end
-			return toolbars.shown(bar, { person = person, colors = colors_now(), wide = math.max(TOOLBAR, math.floor(win.w / win.scale)), run = run, over = function(new)
+			local at = now and now.at
+			return toolbars.shown(bar, { person = person, colors = colors_now(), wide = at and math.floor(at.w) or math.max(TOOLBAR, math.floor(win.w / win.scale)), run = run, over = function(new)
 				tip_of, tip_on = new, id
 				noted:wrote("tip")
 			end, wheel = function(part) if turn_wheel then turn_wheel(part) end end })
@@ -385,7 +389,7 @@ local function open_window(o, options)
 		local place = {} --: is(place, Map(String, Number))
 		for i, one in ipairs(o.beside) do place[one.id] = i end
 		for _, one in ipairs(options.controls()) do
-			local how, side = STANDS[one.id], one.at and "over_bottom" or sides[one.id]
+			local how, side = STANDS[one.id], one.at and ((one.buttons or one.id == "said") and "below" or "over_bottom") or sides[one.id]
 			if side then out[#out + 1] = { key = one.id, side = side, at = one.at, make = how and how.make or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), raw = how ~= nil and how.raw, is_kept = one.is_kept or one.id == open_id } end
 		end
 		local last = place.name or 0
@@ -415,7 +419,10 @@ local function open_window(o, options)
 		local shown_now = besides.new({ controls = stand, now_ms = given.now_ms, is_open = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end, place = function(control, before, above, no_room)
 			local at, box, scale = SIDES[control.side] or {}, control.at, win.scale
 			local anchor, gravity, dx, dy = at[1] or "bottom", at[2] or "bottom", 0, 0
-			if before then
+			if before and box then
+				-- Away from that edge of the box.
+				dy = (control.side == "below" and before.y + before.h + GAP * scale or before.y - GAP * scale) - (box.y + box.h) * scale
+			elseif before then
 				-- An offset from the same corner of the window that the one before has.
 				local gap = GAP * scale
 				if gravity:find("left") then dx = before.x - gap - (anchor:find("right") and win.w or 0) else dx = before.x + before.w + gap - (anchor:find("right") and win.w or 0) end
@@ -497,13 +504,13 @@ local function open_window(o, options)
 			return bar and bar.is_idle_hidden() and math.max(0, moved_at + IDLE - o.now_ms()) or nil
 		end
 		--: is_function(rests_in, {}, { Optional(Number) })
-		-- Transparent parts of a picture let the pointer through. While the controls are shown, the resize border takes it, too. Recomputed after SETTLED_MS without changes, or while it changes if that's cheap, but immediately when the whole window or the
+		-- Transparent parts let the pointer through (way.taken). While the controls are shown, the resize border takes it, too. Recomputed after SETTLED_MS without changes, or while it changes if that's cheap, but immediately when the whole window or the
 		-- border is affected.
 		local took_ms, computed_at = 0, 0
 		local function take_pointer()
-			local takes = view.takes
 			local w, h = math.floor(win.w / win.scale), math.floor(win.h / win.scale)
-			local where = takes and not marks:is_open() and not given.is_over() and options.seen().through and takes(w, h) or nil
+			local look = options.seen()
+			local where = not marks:is_open() and not given.is_over() and look.through and way.taken(view, look, w, h) or nil
 			local has_edges = shown_now.are_shown
 			local now = where and (where.says or ("%d %d %d"):format(given.drawn(), w, h)) or ""
 			if now ~= wants_taken then wants_taken, wanted_since = now, o.now_ms() end
@@ -512,17 +519,22 @@ local function open_window(o, options)
 			had_edges = has_edges
 			if is_new then
 				taken = wants_taken
+				local began = o.now_ms()
 				if not where then places = nil
-				elseif where.rects then places = where.rects()
+				elseif where.rects then
+					places = where.rects()
+					computed_at = o.now_ms()
+					took_ms = computed_at - began
 				elseif where.is_part then
 					local all = {} --: is(all, List(popups.Rect))
-					for _, one in ipairs(given.boxes(where.is_part)) do
+					local is_part, around = where.is_part, options.around
+					for _, one in ipairs(given.boxes(function(path) return is_part(path) or around ~= nil and around.is_part(path) end)) do
 						local x0, y0, x1, y1 = math.max(0, math.floor(one.x)), math.max(0, math.floor(one.y)), math.min(w, math.ceil(one.x + one.w)), math.min(h, math.ceil(one.y + one.h))
 						if x1 > x0 and y1 > y0 then all[#all + 1] = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 } end
 					end
 					places = all
 				else
-					local list, began = given.list(), o.now_ms()
+					local list = given.list()
 					-- In a large window, half the resolution is exact enough, and takes a quarter of the time.
 					local by = win.w * win.h > HALVED_FROM and 2 or 1
 					places = list and filled(o.picture_of(list, math.ceil(win.w / by), math.ceil(win.h / by), win.scale / by), win.scale / by, MOST_PLACES)
@@ -553,12 +565,14 @@ local function open_window(o, options)
 		--: is_function(take_pointer, {}, {})
 		local helps = help_popups.new({ person = person, colors = function() return options.seen().panel end, scale = function() return win.scale end, open = function(root, place, pointer) return open_near(root, place, pointer, function(all) return all.panel end) end })
 		local size = ""
+		-- What ends the offer of a field once everybody has had the key that was pressed; it does nothing if that has begun it.
+		local offer_ends = nil --: is(offer_ends, Optional(Function({}, {})))
 		local function key_event(e)
 			--: is(e, windows.Key)
 			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time }
 			--: is(key, controls.Key)
-			local name, by_text = bindings.of_key(key), bindings.of_text(key)
-			local event = { x = nil, y = nil, is_held = false, on = nil } --: is(event, bindings.Event)
+			local name = bindings.of_key(key)
+			local event = { x = nil, y = nil, is_held = false, on = nil, text = key.text } --: is(event, bindings.Event)
 			if marks:is_open() then
 				if name then bindings.run(o.bindings, marks:commands(), "menu", name, false, event) end
 				return true
@@ -575,8 +589,11 @@ local function open_window(o, options)
 				if not open_panel:key(key) and name then options.press(name, true, event) end
 				return true
 			end
-			local near = control("typed") and shown_now:near("typed")
-			if near then
+			local asked = control("typed")
+			local near, ends = asked and shown_now:near("typed"), asked and asked.offer_ends
+			if ends then
+				if not bindings.is_modifier(key) then offer_ends = ends end
+			elseif near then
 				if not near:key(key) and name then options.press(name, true, event) end
 				return true
 			end
@@ -586,7 +603,8 @@ local function open_window(o, options)
 			-- Typing hides the controls, so that they don't cover the text.
 			if key.text and not key.ctrl and not bar_now() then shown_now:hide() end
 			local is_in_text = given.input:field() ~= nil
-			return name ~= nil and options.press(name, is_in_text, event) or by_text ~= nil and options.press(by_text, is_in_text, event)
+			for _, press in ipairs(bindings.presses(key)) do if options.press(press, is_in_text, event) then return true end end
+			return false
 		end
 		--: is_function(key_event, { windows.Key }, { Boolean })
 		-- Scrolling counts as one press per step where that's bound to something. Touchpads send many small steps, which are added up to this distance (logical pixels).
@@ -620,6 +638,11 @@ local function open_window(o, options)
 		turn_wheel = function(part) if scrolled then wheel_event(scrolled, part) end end
 		return { event = function(e)
 			scrolled = e.type == "scroll" and e or nil
+			if e.type == "pointer_button" then
+				local asked, near = e.down and control("typed") or nil, shown_now:near("typed")
+				local ends = asked and asked.offer_ends
+				if ends and near and near.popup == e.popup then options.press("typed:click", false, { x = nil, y = nil, is_held = true, on = nil }) elseif ends then ends() end
+			else end
 			if e.type == "resize" and not e.popup then
 				local now = ("%d %d"):format(e.w, e.h)
 				if now ~= size then
@@ -635,6 +658,8 @@ local function open_window(o, options)
 				if e.focused then
 					options.came_forward()
 				else
+					local asked = control("typed")
+					if asked and asked.offer_ends then asked.offer_ends() end
 					marks:close()
 					open_chooser(nil)
 					shown_now:over(false)
@@ -683,7 +708,18 @@ local function open_window(o, options)
 				return true
 			end
 			return shown_now:event(e)
-		end, after = function() end, show = function()
+		end, after = function(e)
+			if e.type ~= "key" then return end
+			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time } --: is(key, controls.Key)
+			for _, press in ipairs(bindings.presses(key)) do
+				if options.press(press, given.input:field() ~= nil, { x = nil, y = nil, is_held = false, on = nil, text = e.text, is_unused = true }) then return end
+			end
+		end, show = function()
+			local ends = offer_ends
+			if ends then
+				offer_ends = nil
+				ends()
+			end
 			marks:wait()
 			local near = marks.near
 			if near then near:show() end
@@ -741,6 +777,7 @@ local function open_window(o, options)
 		local now = placed.read(remembered.place)
 		own.take(given, now and x and y and { screen = now.screen, x = now.x + x, y = now.y + y } or nil)
 	end } --: is(passing, ui_windows.Passing)
+	local content = shown.new({ person = options.person or person, kept = options.kept, page = options.page, large = view.large, pictures = view.pictures, documents = view.documents })
 	local window, why = o.windows:open({ title = options.title, person = person, kept = options.kept, bare = true, floats = true, size = view.size, first = options.first, session = { id = type(id) == "string" and id or nil, began = function(new)
 			options.remember("session", new)
 		end, place = place, spot = options.spot, moved = function(now) options.remember("place", placed.out(now)) end, restored = function(workspace) if workspace then options.restored(workspace) end end }, shape = view.shape and function()
@@ -763,7 +800,7 @@ local function open_window(o, options)
 			if not view.is_paper or seen.window >= 1 or not effects.asks_blur(seen.backdrop.window) then return nil end
 			return is_free and seen.round.window or 0
 		end, frame = function(root) return root end, paused = options.used, used = options.used, log = o.log,
-		root = shown.new({ person = options.person or person, kept = options.kept, page = options.page, large = view.large, pictures = view.pictures, documents = view.documents }),
+		root = options.around and options.around.root(content) or content,
 		passing = passing, closed = function(lost) options.closed(lost ~= nil) end })
 	if not window then return nil, why end
 	opened = window
@@ -795,5 +832,5 @@ end
 
 return function(o)
 	--: is(o, Options)
-	return { REMEMBERED = { "session", "place" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options) end }
+	return { preview_beside = side_preview, REMEMBERED = { "session", "place" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options) end }
 end

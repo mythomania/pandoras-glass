@@ -164,7 +164,7 @@ export class Field {
 		if (cut && this.#can_change) {
 			this.replace_with(decoder.decode(bytes.slice(0, from)) + decoder.decode(bytes.slice(to)));
 			this.select(from, from);
-			// The browser can only undo what is done while it has the focus (page/match.js).
+			// The browser can only undo what is done while it has the focus (page/native.js).
 			this.ask();
 		}
 		return text;
@@ -256,7 +256,7 @@ export class Field {
 		if (this.#difference?.base !== base || this.#difference.text !== text) this.#difference = { base, text, is: difference(base, text) };
 		return this.#difference.is;
 	}
-	/** All of them are beside the text (page_presentation.js), beginning with the first. */
+	/** All of them are beside the text (in_page/bar.lua), beginning with the first. */
 	go_to_change() {}
 	/** Indenting is only there in windows so far. @param {Code} code */
 	write_as(code) {

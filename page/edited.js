@@ -2,7 +2,7 @@
 // draw inside of a field, so here a canvas lies over it. Where the letters are is measured in a hidden element that breaks its lines like the field. Only the lines that are seen are looked at.
 import * as code_colors from "./ui/code_colors.js";
 import { lay_over, put_behind } from "./colored.js";
-import { guests } from "./match.js";
+import { guests } from "./in_page/matching.js";
 /** @import { Shows } from "./ui/elements.js" */
 /** @import { Field } from "./ui/field.js" */
 
@@ -70,7 +70,7 @@ class EditedField {
 		for (const one of [this.#mirror, this.#canvas, this.#place]) {
 			one.ariaHidden = "true";
 			one.inert = true;
-			guests.add(one);
+			guests.set(one, true);
 		}
 		this.#mirror.append(this.#text, "\u200b");
 		node.addEventListener("scroll", this.#later, { passive: true });

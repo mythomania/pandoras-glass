@@ -4,7 +4,7 @@ return {
 
 	-- The names that only annotations may use, besides those they declare.
 	annotation_names = {
-		is = true, extends = true, is_function = true, inline_for_typechecking = true,
+		is = true, is_whole = true, extends = true, is_function = true, inline_for_typechecking = true,
 		Function = true, Optional = true, String = true, Natural = true, List = true, Number = true, Boolean = true,
 		Map = true, Set = true, OneOf = true, Method = true, Distinct = true, Rest = true,
 	},
@@ -12,7 +12,6 @@ return {
 	-- Which files find their modules in which directories.
 	module_roots = {
 		{ "lua/", "lua/" },
-		{ "examples/", "lua/" },
 		{ "tests/", "lua/", "tests/" },
 		{ "check/", "check/" },
 		{ "page/", "lua/" },
@@ -23,7 +22,6 @@ return {
 	outside = {
 		["check/cache.lua"] = true,
 		["check/start.lua"] = true,
-		["examples/run.lua"] = true,
 		["lua/computer.lua"] = true,
 		["lua/linux.lua"] = true,
 		["lua/card.lua"] = true,
@@ -33,7 +31,6 @@ return {
 		["tools/card/rules.lua"] = true,
 		["tools/card/shaders.lua"] = true,
 		["lua/windows.lua"] = true,
-		["lua/loose/start.lua"] = true,
 		["lua/everything/start.lua"] = true,
 		["lua/sandbox.lua"] = true,
 		["tests/bind/run.lua"] = true,
@@ -80,12 +77,11 @@ return {
 
 	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
 	-- Of the tests, those that say their types.
-	typed = { "lua/", "examples/", "tests/asking_test.lua", "tests/controls_test.lua", "tests/history_test.lua", "tests/late.lua", "tests/page_test.lua",
+	typed = { "lua/", "tests/asking_test.lua", "tests/page_test.lua",
 		"tests/page/arranged.lua", "tests/page/basics.lua", "tests/page/marked.lua", "tests/page/numbers.lua", "tests/page/steps.lua",
-		"tests/page/plane.lua", "tests/page/things.lua", "tests/plane_test.lua", "tests/screen_reader_test.lua", "tests/songs_test.lua", "tests/things_test.lua", "tests/ui_test.lua",
-		"tests/ui_window_test.lua", "tests/used_test.lua", "tests/web_test.lua" },
+		"tests/page/plane.lua", "tests/page/things.lua", "tests/plane_test.lua", "tests/screen_reader_test.lua", "tests/things_test.lua", "tests/ui_test.lua",
+		"tests/ui_window_test.lua", "tests/web_test.lua" },
 	untyped = {
-		["examples/run.lua"] = "starts a program, with arg, io, os and dofile",
 		["lua/bind/raw.lua"] = "calls C, whose values have no types",
 		["lua/bind/raw_linux.lua"] = "calls C, whose values have no types",
 		["lua/bind/raw_windows.lua"] = "calls C, whose values have no types",
@@ -94,8 +90,21 @@ return {
 		["lua/card.lua"] = "takes the FFI and a file from LuaJIT",
 		["lua/gpu/start.lua"] = "starts a program, with the FFI, io and dofile",
 		["lua/windows.lua"] = "takes the FFI, files and the environment from LuaJIT",
-		["lua/loose/start.lua"] = "starts a program, with arg, io, os and dofile",
 		["lua/everything/start.lua"] = "starts a program, with arg, io, os and dofile",
+		["lua/everything/starting/anywhere.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/archives.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/capture.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/checking_names.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/clipboard.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/fonts.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/given_files.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/indexes.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/models.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/notebooks.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/schemas.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/search_sources.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/sharing.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/ways.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 		["lua/sandbox.lua"] = "loads the files of the program, with load",
 		["lua/locked/start.lua"] = "starts a program, with jit and dofile",
 		["lua/things/helping_start.lua"] = "starts a program, with dofile",
