@@ -83,7 +83,7 @@ return function(o)
 				end)
 			end
 			--: is_function(show, { Function({ Optional(model_way.Shown), Optional(String) }, {}) }, {})
-			told({ cameras = model.cameras, lacks = lacks_of(model.lacks), show = show, surface = function(is, wants)
+			told({ cameras = model.cameras, front = model.scene.front, lacks = lacks_of(model.lacks), show = show, surface = function(is, wants)
 				local wanted_w, wanted_h = 0, 0
 				local draw = function(list, w, h, _, status)
 					noted:read("frame")

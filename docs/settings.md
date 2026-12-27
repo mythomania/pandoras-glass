@@ -39,6 +39,8 @@ undo = ["ctrl+z"]
 
 "Settings…" in the search window (Ctrl+K) opens the file like any other TOML file, with all settings, their defaults and what they mean.
 
+`button_content` in a layer of `appearance` says what a control with a sign shows: `icon` (the default; the name is shown under the pointer), `label` or `icon_and_label`.
+
 ## Said once, or by surface
 
 **`default` in a table whose lines are all the same kind of value counts for every line of that table that isn't there.** So one line says it for everything, and others only say what differs:

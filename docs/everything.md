@@ -346,6 +346,10 @@ The user went through docs/questions.md. Their words, by entry:
 - Same tab is for places, not for every file. I had made a plain open of any file go in the same tab; the user: "when did i say
   ????", "wtf, it was about opening folders no??? who made it about everything", "its about folders and folder-like things bc what
   if you wanted to open something 7 levels deep"
+- A thing that is both itself and a place: ".kra are both images and folders no? not sure how to open as image vs poen as folder";
+  whether the folder view gets its own gesture: "*for now* depends on how often users would want one vs the other"; whether a choice
+  sticks: "??? for both questions it should depend on what users are actually doing in those cases no?"
+- "ooo imagine telemetry (esp. for things the app thinks are friction)"
 
 ## Status, December 27, 2026
 

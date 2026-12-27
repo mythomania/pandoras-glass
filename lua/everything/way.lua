@@ -132,7 +132,7 @@ M.STOPPED = "It was stopped."
 --   version(): which version of the file was read or written last; nil: nobody knows. is_still(version, hear): whether the file is that one. Then it needn't be read again. knows(version): the file is this one by now, as another window of the program has read or written it
 --   replace: writes new content, but only if the file still has the content that was last read or written
 --   note(): saves the current out() immediately, even if the program ends right after
---   label(id), key(id): an action's label, and its shortcut as shown to the user, or nil. at(): the current address of the thing
+--   label(id), key(id): an action's label, and its shortcut as shown to the user, or nil. sign(id): the sign that it's known by (ui.signs), or nil. at(): the current address of the thing
 --   is_draft: the thing has no place yet: it's kept with the program's state until somebody saves it somewhere (docs/capture.md)
 --   is_derived: the content was made from the thing by a Way that passes it to this one. So it can't be edited, and the thing's address and name say nothing about it
 --   format: of derived content, the id of its format (everything.document_formats) where its name doesn't say it
@@ -251,6 +251,7 @@ M.STOPPED = "It was stopped."
 --:   note = Function({}, {}),
 --:   label = Function({ String }, { String }),
 --:   key = Function({ String }, { Optional(String) }),
+--:   sign = Function({ String }, { Optional(String) }),
 --:   at = Function({}, { String }),
 --:   follow = Function({ String, Optional(String), Function({}, {}) }, {}),
 --:   add = Function({ String, Content, Optional(String) }, {}),

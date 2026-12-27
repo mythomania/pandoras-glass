@@ -23,7 +23,7 @@ local results = require("results")
 --:     magnify = Optional(String), minify = Optional(String), between_levels = Optional(String) }
 --: Draw = { part = Number, matrix = List(Number), is_mirrored = Boolean }
 --: Described = { least = List(Number), most = List(Number), scale = Number, center = List(Number), vertex_bytes = Number, index_bytes = Number,
---:     parts = List(Part), draws = List(Draw), images = List(Number), lacks = List(Lack), cameras = List(Camera) }
+--:     parts = List(Part), draws = List(Draw), images = List(Number), lacks = List(Lack), cameras = List(Camera), front = Number }
 --: Piece = { file = files.File, is_indices = Boolean, at = Number }
 --: ToTexture = { file = files.File, image = Number, size = Number }
 -- A device that may only read can do all of this.
