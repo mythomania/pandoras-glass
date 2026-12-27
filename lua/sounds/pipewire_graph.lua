@@ -289,7 +289,8 @@ return function(opts)
 					known[key] = true
 					graph.things[#graph.things + 1] = { key = key, gives = which ~= TAKES, kind = kind, name = name, about = about ~= name and about ~= "" and about or nil,
 						icon_name = properties["application.icon-name"] or properties["application.icon_name"],
-						process_number = tonumber(properties["application.process.id"]) or kind == "program" and client and client.process_number or nil, is_busy = node.state == RUNNING }
+						process_number = tonumber(properties["application.process.id"]) or kind == "program" and client and client.process_number or nil,
+						application_id = kind == "program" and (properties["pipewire.access.portal.app_id"] or properties["application.id"]) or nil, program_file = kind == "program" and properties["application.process.binary"] or nil, is_busy = node.state == RUNNING }
 				end
 				add(GIVES, gives)
 				add(TAKES, takes)
