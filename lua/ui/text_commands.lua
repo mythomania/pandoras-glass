@@ -2,7 +2,7 @@
 --
 --   text_commands.list: Command:
 --     id. label: for users; without it, the command is only useful with a shortcut. keys: as in ui.bindings
---     changes: only for editable texts. lines: only for texts with several lines. code: only for texts with a ui.field Code. compares: only while the text is compared with another version
+--     changes: only for editable texts. moves: only moves the caret, so with several lines also only for editable ones: elsewhere no caret is seen, and the key scrolls lines: only for texts with several lines. code: only for texts with a ui.field Code. compares: only while the text is compared with another version
 --     swaps: only if that other version can be edited too (ui.compared)
 --     helps: only where the field's help can do this now (ui.field_help's can)
 --     run(ed, field, e): returns whether it did something; if not, the key is passed to the elements around the text. e: the event, nil if it wasn't run by a key
@@ -19,8 +19,8 @@ local line_edits = require("text.line_edits")
 local M = {}
 
 --: Run = Function({ editor.Editor, field.Field, Optional(controls.Key) }, { Boolean })
---: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, lines = Boolean, code = Boolean, compares = Boolean, swaps = Boolean, helps = Optional(String), run = Run }
---: Needs = { changes = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean), compares = Optional(Boolean), swaps = Optional(Boolean), helps = Optional(String) }
+--: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, moves = Optional(Boolean), lines = Boolean, code = Boolean, compares = Boolean, swaps = Boolean, helps = Optional(String), run = Run }
+--: Needs = { changes = Optional(Boolean), moves = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean), compares = Optional(Boolean), swaps = Optional(Boolean), helps = Optional(String) }
 
 local list, keys_of = {}, {}
 --: is(list, List(Command))
@@ -28,7 +28,7 @@ local list, keys_of = {}, {}
 
 local function add(id, label, keys, needs, run)
 	--: is(id, String); is(label, Optional(String)); is(keys, List(String)); is(needs, Needs); is(run, Run)
-	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, lines = needs.lines == true, code = needs.code == true, compares = needs.compares == true, swaps = needs.swaps == true, helps = needs.helps, run = run }
+	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, moves = needs.moves == true, lines = needs.lines == true, code = needs.code == true, compares = needs.compares == true, swaps = needs.swaps == true, helps = needs.helps, run = run }
 	keys_of[#keys_of + 1] = { id = id, scope = "text", keys = keys, pointer = nil, in_text = true }
 end
 --: is_function(add, { String, Optional(String), List(String), Needs, Run }, {})
@@ -36,13 +36,15 @@ end
 -- Moving the carets --------------------------------------------------------------------------
 
 --: Move = Function({ editor.Editor, Boolean, Optional(controls.Key) }, { Boolean })
-local function moves(name, key, move)
+-- in_all: also where no caret is seen.
+local function moves(name, key, move, in_all)
+	--: is(in_all, Optional(Boolean))
 	--: is(name, String); is(key, String); is(move, Move)
 	local extended = key:gsub("([^+]+)$", "shift+%1")
-	add("move_" .. name, nil, { key }, {}, function(ed, _, e) return move(ed, false, e) end)
+	add("move_" .. name, nil, { key }, { moves = not in_all }, function(ed, _, e) return move(ed, false, e) end)
 	add("select_" .. name, nil, { extended }, {}, function(ed, _, e) return move(ed, true, e) end)
 end
---: is_function(moves, { String, String, Move }, {})
+--: is_function(moves, { String, String, Move, Optional(Boolean) }, {})
 
 local function always(run)
 	--: is(run, Function({ editor.Editor, Boolean }, {}))
@@ -57,10 +59,13 @@ moves("left", "left", always(function(ed, extend) ed:move_left(extend) end))
 moves("right", "right", always(function(ed, extend) ed:move_right(extend) end))
 moves("word_left", "ctrl+left", always(function(ed, extend) ed:move_word_left(extend) end))
 moves("word_right", "ctrl+right", always(function(ed, extend) ed:move_word_right(extend) end))
-moves("line_start", "home", always(function(ed, extend) ed:move_line_start(extend) end))
-moves("line_end", "end", always(function(ed, extend) ed:move_line_end(extend) end))
-moves("start", "ctrl+home", always(function(ed, extend) ed:move_start(extend) end))
-moves("end", "ctrl+end", always(function(ed, extend) ed:move_end(extend) end))
+-- Without a caret, Home and End go to the ends of the text, as in documents.
+local function is_read(ed, extend) return ed.on.multiline and not ed.on.can_change and not extend end
+--: is_function(is_read, { editor.Editor, Boolean }, { Boolean })
+moves("line_start", "home", always(function(ed, extend) if is_read(ed, extend) then ed:move_start(false) else ed:move_line_start(extend) end end), true)
+moves("line_end", "end", always(function(ed, extend) if is_read(ed, extend) then ed:move_end(false) else ed:move_line_end(extend) end end), true)
+moves("start", "ctrl+home", always(function(ed, extend) ed:move_start(extend) end), true)
+moves("end", "ctrl+end", always(function(ed, extend) ed:move_end(extend) end), true)
 -- e.by: the number of lines for page up and down, which only the view around it knows.
 local function by_lines(ed, extend, e)
 	--: is(ed, editor.Editor); is(extend, Boolean); is(e, Optional(controls.Key))
@@ -90,7 +95,7 @@ add("cursor_above", "Add cursor above", { "ctrl+alt+up" }, { lines = true }, fun
 	ed:add_caret(-1)
 	return true
 end)
-add("cursor_below", "Add cursor below", { "ctrl+alt+down" }, { lines = true }, function(ed)
+add("cursor_below", "Add cursor below", { "ctrl+alt+down" }, { lines = true, moves = true }, function(ed)
 	ed:add_caret(1)
 	return true
 end)

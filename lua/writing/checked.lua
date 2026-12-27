@@ -2,13 +2,14 @@
 --
 --   Checker: name: what the settings call it. program: the name it's found by in the search path
 --     settings_files: the names of its own settings files in the folder of a text or one above, so that a run that is shut in can be handed them
+--     home_settings: the person's own settings for it, as names below their home folder; config_settings: the same below their folder for settings (XDG_CONFIG_HOME). Files or folders
 --     fits(name, text) -> whether it knows this text at all: the settings choose by language, and a checker for shell scripts may not know every shell
 --     words(name, text) -> what it's called with. The text arrives on its standard input, as it may not be saved, and it runs in the folder of the file
 --     read(ended, lines) -> the problems that it wrote, or nil and why its output isn't understood
 --   Ended: output, said: its standard output and error output. code: what it returned
 --   checked.lines(text) -> Lines: byte_at(line, column) -> the byte (0 is the first) of that place; both count from 1, the column in characters. Beyond a line's end is its end
 --   checked.helper({ tools, checker, start, limits }) -> a helper.Helper
---     start(name, text) -> where and as what it runs for this text, or nil: it isn't for it, or isn't installed, and then nothing is wrong. Asked for each run
+--     start(name, text) -> where and as what it runs for this text, or nil: it isn't for it, or isn't installed, and then nothing is wrong. Asked for each run. reads: what else it's handed to read
 --     limits(): seconds: a run that takes longer is ended. output_bytes: so is one that writes more. Both then find nothing
 --   A run is ended when its text is changed or closed. Nothing waits for one.
 local commands = require("commands.running")
@@ -33,11 +34,18 @@ local M = {}
 --:     name = String,
 --:     program = String,
 --:     settings_files = List(String),
+--:     home_settings = List(String),
+--:     config_settings = List(String),
 --:     fits = Function({ String, String }, { Boolean }),
 --:     words = Function({ String, String }, { List(String) }),
 --:     read = Function({ Ended, Lines }, { Optional(List(Found)), Optional(String) }),
 --: }
---: Started = { program = commands.Program, directory = places.Place, environment = List(String) }
+--: Started = {
+--:     program = commands.Program,
+--:     directory = places.Place,
+--:     reads = List(places.Place),
+--:     environment = List(String),
+--: }
 --: Limits = { seconds = Number, output_bytes = Number }
 --: Options = {
 --:     tools = results.Tools,
@@ -105,7 +113,7 @@ function M.helper(options)
 			end
 			--: is_function(take, { List(String), String }, {})
 			local why
-			run, why = started.program:run({ program = started.program.name, words = checker.words(new.name, new.content), places = {} }, { directory = started.directory, environment = started.environment, input = true, network = false }, {
+			run, why = started.program:run({ program = started.program.name, words = checker.words(new.name, new.content), places = started.reads }, { directory = started.directory, environment = started.environment, input = true, network = false }, {
 				output = function(bytes) take(output, bytes) end, said = function(bytes) take(said, bytes) end, ended = function(ending)
 					is_over = true
 					if ending.stopped and not is_given_up then return told({ is = "stopped" }) end

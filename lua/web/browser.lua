@@ -57,7 +57,8 @@
 --:   clientLeft = Number, clientTop = Number, clientWidth = Number, clientHeight = Number, offsetTop = Number, offsetWidth = Number, offsetHeight = Number, scrollLeft = Number, scrollTop = Number, scrollWidth = Number, scrollHeight = Number }
 --: extends(Element, EventTarget)
 -- files: what was picked in one of the type "file".
---: HTMLInputElement = { value = String, valueAsNumber = Number, checked = Boolean, indeterminate = Boolean, files = Optional(FileList) }
+--: HTMLInputElement = { showPicker = Function({}, {}), value = String, valueAsNumber = Number, checked = Boolean, indeterminate = Boolean, files = Optional(FileList) }
+--: EyeDroppers = { new = Function({}, { { open = Function({}, { Promise({ sRGBHex = String }) }) } }) }
 --: Inputs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLInputElement) }) }
 -- Positions count UTF-16 units, from 0.
 --: HTMLTextAreaElement = { value = String, selectionStart = Number, selectionEnd = Number, selectionDirection = String, setSelectionRange = Function({ Number, Number, String }, {}) }
@@ -74,10 +75,13 @@
 -- href: the whole address, also of a relative one.
 --: HTMLAnchorElement = { href = String, download = String, click = Function({}, {}) }
 --: Anchors = { of = Function({ Optional(EventTarget) }, { Optional(HTMLAnchorElement) }) }
---: PlayerEvents = { loadedmetadata = Listen(Event), play = Listen(Event), pause = Listen(Event), volumechange = Listen(Event), error = Listen(Event) }
+--: PlayerEvents = { loadedmetadata = Listen(Event), play = Listen(Event), pause = Listen(Event), volumechange = Listen(Event), error = Listen(Event), timeupdate = Listen(Event), ended = Listen(Event), durationchange = Listen(Event) }
 -- In seconds. videoWidth, videoHeight: 0 until it's known, and without pictures. readyState: 0 until its metadata is there. play(): fails if the browser doesn't let it.
 --: HTMLVideoElement = { src = String, controls = Boolean, preload = String, muted = Boolean, paused = Boolean, ended = Boolean, currentTime = Number, readyState = Number, videoWidth = Number, videoHeight = Number, error = Optional(MediaError), play = Function({}, { Promise(Boolean) }), pause = Function({}, {}), load = Function({}, {}), listen = PlayerEvents }
 --: MediaError = { code = Number }
+-- duration: in seconds; not a number until the metadata is there, and infinite for a stream. volume: from 0 to 1.
+--: HTMLAudioElement = { src = String, preload = String, muted = Boolean, paused = Boolean, ended = Boolean, currentTime = Number, duration = Number, volume = Number, playbackRate = Number, error = Optional(MediaError), play = Function({}, { Promise(Boolean) }), pause = Function({}, {}), load = Function({}, {}), listen = PlayerEvents }
+--: Audios = { of = Function({ Optional(EventTarget) }, { Optional(HTMLAudioElement) }) }
 --: Videos = { of = Function({ Optional(EventTarget) }, { Optional(HTMLVideoElement) }) }
 --: Selection = { isCollapsed = Boolean, removeAllRanges = Function({}, {}) }
 --: ResizeEntry = { target = Element }
@@ -235,12 +239,12 @@
 --: StorageEvent = { key = Optional(String) }
 --: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(Listening) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Listen(Event), resize = Listen(Event), online = Listen(Event), blur = Listen(Event), copy = Listen(ClipboardEvent) }
 --: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, scrollY = Number, devicePixelRatio = Number, visualViewport = Optional(VisualViewport), CSS = Css, getComputedStyle = Function({ Element }, { ComputedStyle }), parseFloat = Function({ String }, { Number }), scrollTo = Function({ Number, Number }, {}), getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
---:   AbortController = AbortControllers, fetch = Function({ String, Optional(FetchOptions) }, { Promise(Response) }), Headers = HeadersClass, WebSocket = WebSockets, crypto = Crypto, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLInputElement = Inputs, HTMLTextAreaElement = TextAreas, HTMLSelectElement = Selects, HTMLDetailsElement = DetailsElements, HTMLImageElement = Images, OffscreenCanvas = OffscreenCanvases, Document = Documents, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, ResizeObserver = ResizeObservers,
+--:   AbortController = AbortControllers, fetch = Function({ String, Optional(FetchOptions) }, { Promise(Response) }), Headers = HeadersClass, WebSocket = WebSockets, crypto = Crypto, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLInputElement = Inputs, HTMLTextAreaElement = TextAreas, HTMLSelectElement = Selects, HTMLDetailsElement = DetailsElements, HTMLImageElement = Images, OffscreenCanvas = OffscreenCanvases, Document = Documents, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, HTMLAudioElement = Audios, ResizeObserver = ResizeObservers,
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,
 --:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),
 --:   Element = Elements, IntersectionObserver = IntersectionObservers, Blob = Blobs, TextEncoder = TextEncoders, URL = Urls, Date = Dates, Intl = Intl,
---:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), encodeURIComponent = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
+--:   EyeDropper = Optional(EyeDroppers), matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), encodeURIComponent = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
 --:   setTimeout = Function({ Function({}, {}), Number }, { Timer }), clearTimeout = Function({ Optional(Timer) }, {}) }
 
 return {}

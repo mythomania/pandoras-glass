@@ -153,7 +153,7 @@ Taken by the app's agent, not settled by the user. The design and its reasons ar
 - **Closing the window** (the usual `"closing": "ends"`) answers with status 2 and the file as it is on disk; what was typed and not saved stays as unsaved changes, and isn't written. `"accepts"` writes it.
 - **One ask per thing.** A second ask about the same path is refused (status 4) while the first is open.
 - **A path where nothing is.** Taken by the coordinating agent: an empty text that is written there on Accept, as an editor does; nothing is created before.
-- **A Markdown file, or anything that doesn't open for typing,** opens with Edit on for an ask. Taken by the coordinating agent. It then opens that way the next time too, as a window remembers how it was. Open: whether an ask should leave that as it was.
+- **The thing that is asked about** opens with Edit on for an ask. Taken by the coordinating agent. It then opens that way the next time too, as a window remembers how it was. Open: whether an ask should leave that as it was.
 - **What was typed and not accepted** stays as unsaved changes of the file. When the asking program writes the file anew before it asks again, as `git commit` does after a commit that was aborted by closing the window, the old typing comes back inside the new content, at the place it had. Taken: left so, as nothing typed is thrown away anywhere in the app. Open: whether Give up, or closing, should discard what was typed for an ask.
 - **A file that is asked about opens with the cursor at the start,** and the size, place and view that its window had the last time are forgotten, unless it has unsaved typing. Taken: that; `git commit` writes its message file anew each time, and the remembered cursor landed inside its comment lines.
 - **A wrong `do ask` when the app isn't running** (status 4) still starts it, with the search window. Taken: left so.
@@ -217,26 +217,40 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **Processes and services in the page shared with other devices.** Taken: not handed to them.
 
 ## Character cards
-- **"Show as card" opens a window of its own** beside the picture, as "Show metadata" does, since a window can't change what shows its file. Taken: that. Open: whether a window should be able to switch between the picture and the card.
-- **`default_view.character_card = "card"`** opens a file with a card as the card. Taken: from that window the picture's own window can't be reached; the setting has to be changed back for that.
-- **"Show as card" is offered for every PNG and JSON file,** as the card in a PNG is after the pixels and isn't seen without reading the file. Taken: a file without a card says so.
+- **"Show as card" and "Show as chat" are views in the file's own window,** as "Show as text" is, on Ctrl+T with the other views. Taken: that (it was a second window before).
+- **`default_view.character_card = "card"`** opens a file with a card as the card; "Show as image" goes back, and a window that went back stays so after a restart. Taken: that.
+- **"Show as card" is offered only for a file with a card:** JSON that begins as one, and a PNG whose chunks hold one, for which the bytes that the image's view has read are walked once. Taken: that.
 - **What the card shows:** name, creator, character version, tags, the long texts, alternate and group-only greetings, example messages. Taken: no picture, lorebook or extensions, which the info panel has.
 - **`{{user}}` is shown as "You",** `{{char}}` as the nickname or name. Taken: other placeholders, such as `{{time}}`, stay as written.
 - **A card field with the escapes `\r\n` as text** (a card that was escaped twice) shows them as text. Taken: left, as that is what the file says.
+- **A long text unfolded in the metadata window** is at most 320 pixels high and scrolls inside its row, as every document that isn't a window's main part. Taken: that. Open: whether it should be as high as its text, so that only the window scrolls.
+- **Which texts fold there:** those of more than 80 bytes or more than one line; shorter ones are shown as before, with `{{char}}` as written. Taken: that.
+- **A version 1 card as JSON whose description is longer than 4 KB** isn't recognized by its beginning, as only `name` and `description` are seen there and many other files have both. Taken: left; such a file has no "Show as card".
+- **The index reads every file again once,** as the properties reader has a new version (the property `contains`). Taken: that.
+- **A chat opens at its first messages,** as every document does, and "Last" goes to the end once the file was walked. Taken: that. Open: whether it should open at the latest messages, as chat programs do.
+- **A recognized chat still opens as JSON Lines,** with "Show as chat" beside the other views; `default_view.sillytavern_chat = "chat"` opens it as the chat. Taken: that. Open: whether the chat should be what opens.
+- **What a message shows:** name, `send_date` as the file has it, the text, other swipes folded. Taken: nothing of `extra` (model, reasoning, token counts), which the tree view has.
 - **Cards in the web page.** Taken: not there. A page can't read the bytes of a PNG, so the computer has to read the card for it.
 
 ## Checking scripts, and running them
 
 - **A missing interpreter is a warning, not an error.** `#!/bin/bash` is right on most computers and wrong on this one. Taken: warning; a file that isn't executable is a hint.
 - **Checkers run when a file opens,** not only in edit mode, also in the side preview. Taken: yes, as they are shut in.
-- **Checkers are shut in by default** (`text_checking.confine_checkers`), which needs bubblewrap; without it they don't run, and nothing says so but the setting's description. A shut-in checker doesn't see `~/.config/shellcheckrc`, a checker installed below the home folder, or files that a script sources from outside the folder it was handed. Taken: that. Or should a checker read the whole home folder (still without network and writing)?
-- **Which folder a shut-in checker reads:** the nearest one from the file's upwards with its settings file, else the file's. With `~/.shellcheckrc` and a script anywhere below the home folder, that is the whole home folder, read-only. Taken: that.
+- **Checkers are shut in by default** (`text_checking.confine_checkers`), which needs bubblewrap; without it they don't run, and nothing says so but the setting's description. A shut-in checker is handed the person's own settings files for it, which its entry names (`~/.shellcheckrc`, `shellcheckrc` and `shellcheck` in the XDG config folder), read-only. It doesn't see a checker installed below the home folder, or files that a script sources from outside the folder it was handed. Taken: that.
+- **Which folder a shut-in checker reads:** the nearest one from the file's upwards with its settings file, else the file's. The search stops below the home folder, so `~/.shellcheckrc` never makes the whole home folder readable.
 - **Sourced files:** ShellCheck follows them only if its settings say so (`external-sources=true`). Taken: its own default.
-- **After saving** nothing runs again, as the text was already checked as typed. A file that a script sources and that changed is only seen after the next edit.
 - **The first line of a script is always checked;** only `problem_markers` turns its marks off. A switch of its own?
 - **ShellCheck itself wasn't run:** it isn't installed here. Built against shellcheck(1) (`--format=json1`), tried with a stand-in that prints one finding in that format.
 - **The web page** gets neither yet. The path exists (`everything/device_helpers.lua` gives a Helper by file name, `page/helped.js` marks what it finds). Needed: these Helpers added there, and a decision, as a device's text would be checked by programs of this computer: the first line tells the device which programs this computer has, and a checker would have to run with no folder at all.
-- **Run** (a script started from the app) is designed, not built: see the report of December 27.
+- **Run starts a file with all that the person may do,** not shut in: a script is run to do something on this computer. So "Run…" is only an action, never what opening a file does, and it asks first. A setting to shut runs in?
+- **The question is asked once per version of a file** (its size and times), and again after the app restarts. Enter is on Cancel. Taken: agreement isn't kept on disk. The question isn't marked as dangerous yet: that marking (`is_destructive`, commit 7704509e) isn't in `together`.
+- **What runs is the file on disk.** With unsaved changes the question says so and its button is "Save and run"; nothing is saved without that.
+- **A run ends with its window, and with the app.** The program is told that its terminal is gone, and ended 3 seconds later if it's still there. The keeper process that lets terminals outlive the app isn't used. Should a run go on when its window closes?
+- **A window that comes back after a restart starts nothing:** it says "Not running." and has "Run again", which asks.
+- **Which files get "Run…":** in a folder those that can be executed (their rights only, no file is read for a menu); in a file's own window also one whose first line starts with `#!`. No arguments, no `.desktop` entries, no file without a `#!` line that can't be executed.
+- **While a program runs, its window has the keyboard,** Ctrl+K too, as in any terminal; "Stop" is a button above the window. After the end the keys are the app's again.
+- **The web page** has no "Run…": it would start programs on this computer from a device.
+- **"Move to trash" and "Rename" are offered in a run's window** as in every window of a file, and mean the file.
 
 ## Texts that are long because the interface lacks something
 From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts was cut to the fact; what would let it be shorter, or say more where the person asks for it, isn't built. Most valuable first.
@@ -259,3 +273,34 @@ From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts 
 - **Upload progress in a web page is a sentence** with a percentage and "Press Esc to cancel." There is no progress bar and no Cancel button, which a phone needs, as it has no Esc. Taken: nothing built.
 - **A limit that was hit has no way to the setting.** "… Using the CPU instead." (the GPU setting), "some folders are rescanned every 15 minutes: inotify watch limit reached" (a system limit, with nowhere to say how to raise it), the model limits (`max_texture_memory_mebibytes` and the others), and a read-only settings file ("Changes apply and are kept, but not in this file.", with nowhere to say where they are kept). An action on the notice that opens the settings file at that setting would do for those that are settings. Taken: the texts name no setting.
 - **The link for a browser on this computer says when it expires in a sentence:** "It works once and expires after 5 minutes." A countdown beside the link would replace it. Taken: nothing built.
+
+## Reading and editing
+
+- **Unbound letters in a text that is read** show "View only. Press Ctrl+E to edit.", as tables do. Taken: that, and no type-to-find, as Ctrl+F is there and letters can be bound.
+- **Delete in a text that is read** does the same and doesn't move the file to the trash, unlike in images. Taken: that, since somebody who selects a word and presses Delete means the word.
+- **Double click in a text that is read** begins editing, so it doesn't select a word there. Asked for so; selecting a word needs a drag then. Open: whether to select the word and leave editing to Ctrl+E.
+- **A copy of an SVG** is as large as it's shown, so zooming chooses the size. Taken: that, with the size in the list of formats and no field to type one.
+- **The width of a line drawn over an image** counts pixels of the file, so "2 px" over a 16 × 16 icon is an eighth of it. Taken: left so.
+
+## Audio played in a folder
+Built on the user's "we still cant play mp3s in file browser itself" (media.md, "Audio in a folder"). Taken without asking:
+
+- **Each folder window has its own player,** so two windows can play at once. Or one for the whole app, where starting a file anywhere stops the other?
+- **When a file ends** and `sound.after_playing` is `stop`, its row goes back to a plain row and the bar goes away. Paused, both stay.
+- **A file that plays in the folder and is then opened in its own window** plays twice: the folder doesn't stop its own. Taken: left so; stopping the folder's when the window opens needs the window to tell the folder.
+- **Keys in the folder:** only Space (and K) and M. Left, Right, Up, Down and Home keep moving through the folder, so seeking and volume are on the bar. Previous and next audio file have no keys yet.
+- **In the list layout** an audio file's cover isn't shown, as the control is in its place.
+- **The control is a character** (▶, ⏸), not the bar's drawn sign: a `ui.things` Button takes a text or a named picture.
+- **In a page:** nothing follows a file that ended and a file starts at full volume, as the computer's `sound` settings aren't sent to the page. Not confirmed that it plays there: the trial's pointer didn't reach Chromium, and Space on a chosen audio file did nothing.
+- **A renamed or moved file** that plays is stopped, as it's found by its name in the folder.
+
+## Model weights and programs
+- **What opening a .gguf, .safetensors, .exe or ELF file shows.** Taken: its metadata as a tree, since it has no other view (metadata.md). A program that is also an archive opens as the archive, and "Show metadata" shows the rest.
+- **A long text in the tree** (a chat template, a manifest) is shown whole and wrapped, as for image metadata. Taken: that; folding long texts would be a change to the tree for every file.
+- **The tensors' table** is reached with "Show as table" on the "Tensors" row, not shown at once. Taken: the facts first. Its totals are in the facts ("Parameters", "Tensor data"), not a row of the table.
+- **A vocabulary of 150,000 tokens** is in the tree as one folded row; making it took 0.28 s and 110 MB in a trial, in the app's own process. Taken: accepted. Reading it in another process, or leaving large arrays out until they are unfolded, would avoid the pause.
+- **`quantization` of a safetensors file** is the data type of most of its parameters ("F16"). Taken: yes, so one column and one search name cover both formats.
+- **The icon of a Windows program isn't in its info window,** only in folders. Taken: nothing built; the tree would need a row that is a picture.
+- **"Signed by"** names who the file says signed it. Taken: no check of the signature or the chain, and no word for "not verified" beside it.
+- **Programs on Linux have no ending,** so "Show metadata" isn't offered for them in a folder, where only the name is known; opening one shows it. Taken: left so.
+- **In a web page** none of this is shown: the page has no tree for data files and no image metadata either.

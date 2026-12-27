@@ -18,18 +18,19 @@ local planes = require("ui.plane")
 local filled = require("picture.filled")
 local nine_patch = require("picture.nine_patch")
 local readings = require("picture.metadata.reading")
-local recognizing = require("media.recognizing")
+local recognized = require("everything.recognized")
 local removing = require("picture.metadata.removing")
 local results = require("results")
 local seens = require("everything.seen")
 local shown = require("ui.shown")
 local solids = require("picture.solid")
+local steps = require("picture.steps")
 local sources = require("film.source")
 local views = require("everything.ways.picture")
 local way = require("everything.way")
 
 --: Shared = { changes = changes.Changes, users = Number, own = Optional(filled.Filled), why = Optional(String), stop = Function({}, {}) }
---: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading, cropping = crop_files.Cropping, pixels = Function({ List(boards.Item), pictures.Part }, { memories.UInt32s }) }
+--: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading, cropping = crop_files.Cropping, pixels = Function({ List(boards.Item), pictures.Part, Number }, { memories.UInt32s }) }
 --: extends(turned.Step, planes.Step)
 --: extends(pictures.Image, raster.Image)
 --: extends(larges.Large, shown.Large)
@@ -60,12 +61,12 @@ end
 return function(o)
 	--: is(o, Options)
 	local without = removing({ reading = o.reading, open = o.open, png = o.png, cropping = o.cropping })
-	local function over_of(shapes)
-		--: is(shapes, List(boards.Item))
+	local function over_of(shapes, by)
+		--: is(shapes, List(boards.Item)); is(by, Number)
 		if #shapes == 0 then return nil end
-		return function(area) return o.pixels(shapes, area) end
+		return function(area) return o.pixels(shapes, area, by) end
 	end
-	--: is_function(over_of, { List(boards.Item) }, { Optional(crop_files.Over) })
+	--: is_function(over_of, { List(boards.Item), Number }, { Optional(crop_files.Over) })
 	-- open: as of_content.
 	local function opened_of(picture, bytes, open)
 		--: is(picture, pictures.Picture); is(bytes, String); is(open, Function({ String, Function({ Optional(views.Opened) }, {}) }, {}))
@@ -120,11 +121,24 @@ return function(o)
 			grid = { x = x, y = y }
 		end
 		local problem = picture.problem
-		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, content = bytes, is_png = is_png, grid = grid, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, can_save = function() return is_png or is_jpeg end, formats = o.cropping.formats, show = show, fill = function(part, shapes, mode, is_named_nine, timers)
-			return filled.new(picture, { memory = o.memory, part = part, over = over_of(shapes), mode = mode, is_named_nine = is_named_nine, timers = timers })
-		end, again = again, crop = function(part, as, shapes, give)
-			o.cropping.crop({ picture = picture, bytes = bytes, jpeg = jpeg, part = part, is_png = as ~= nil and as.format == "png", is_jpeg = as ~= nil and as.format == "jpeg", format = as and as.format, quality = as and { step = as.step, most_bytes = as.most_bytes, number = as.number }, is_bare = false, over = over_of(shapes) }, function(made, why) give(made and { content = made.bytes, is_png = made.is_png, format = made.format, lost = made.lost }, why) end)
-		end, without = function(part, shapes, give) without(bytes, part, over_of(shapes), function(new, is_new_png, said) give(new, is_new_png, said) end) end, close = function() picture:close() end }
+		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, finest = picture.finest, content = bytes, is_png = is_png, grid = grid, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, can_save = function() return is_png or is_jpeg end, formats = o.cropping.formats, show = show, fill = function(part, shapes, mode, is_named_nine, timers)
+			return filled.new(picture, { memory = o.memory, part = part, over = over_of(shapes, 1), mode = mode, is_named_nine = is_named_nine, timers = timers })
+		end, again = again, crop = function(part, as, shapes, by, give)
+			local function run(of, its, after)
+				--: is(of, pictures.Picture); is(its, pictures.Part); is(after, Function({}, {}))
+				o.cropping.crop({ picture = of, bytes = bytes, jpeg = jpeg, part = its, is_png = as ~= nil and as.format == "png", is_jpeg = as ~= nil and as.format == "jpeg", format = as and as.format, quality = as and { step = as.step, most_bytes = as.most_bytes, number = as.number }, is_bare = false, over = over_of(shapes, of.enlarged) }, function(made, why)
+					after()
+					give(made and { content = made.bytes, is_png = made.is_png, format = made.format, lost = made.lost }, why)
+				end)
+			end
+			--: is_function(run, { pictures.Picture, pictures.Part, Function({}, {}) }, {})
+			if by <= 1 then return run(picture, part, function() end) end
+			o.open({ bytes = bytes, enlarged = by }, function(new, why)
+				if not new then return give(nil, why) end
+				local its = steps.enlarged(part, new.enlarged, new.width, new.height)
+				run(new, { x = its.x, y = its.y, width = its.width, height = its.height }, function() new:close() end)
+			end)
+		end, without = function(part, shapes, give) without(bytes, part, over_of(shapes, 1), function(new, is_new_png, said) give(new, is_new_png, said) end) end, close = function() picture:close() end }
 		--: is(new, views.Opened)
 		return new
 	end
@@ -137,7 +151,7 @@ return function(o)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(views.Opened) }, {}))
 		around.begins(function(begins)
-			if begins.is ~= "done" or not recognizing.picture(begins.value) then return told(nil) end
+			if begins.is ~= "done" or not recognized.is(begins.value, "picture") then return told(nil) end
 			around.read(function(content)
 				if content.is ~= "done" or content.value == "" then return told(nil) end
 				of_content(content.value, function(opened, why)
@@ -153,7 +167,7 @@ return function(o)
 		--: is(side, Number)
 		--: is(told, Function({ Optional(way.Small) }, {}))
 		-- FFmpeg finds a picture in many files that aren't one, such as a texture in a model.
-		if not recognizing.picture(begins) then return told(nil) end
+		if not recognized.is(begins, "picture") then return told(nil) end
 		read(function(content)
 			if content.is ~= "done" or content.value == "" then return told(nil) end
 			o.read({ bytes = content.value }, { fit = { width = side, height = side } }, function(image) told(image and { picture = image, is_shaped = is_shaped(image) } or nil) end)

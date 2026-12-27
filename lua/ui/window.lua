@@ -42,7 +42,7 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), bare = Optional(Boolean), floats = Optional(Boolean) }
---: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean }, {})), collect_for = Optional(Function({ Number }, { Boolean })) }
+--: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) })), collect_for = Optional(Function({ Number }, { Boolean })) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.edged), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
@@ -80,7 +80,8 @@ local M = {}
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Heard = Function({ selections.Offered }, { selections.Offered })
 --: Uses = { next = List(Function({ windows.Window }, {})) }
---: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), copy_text = Function({ String, String }, {}), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }), paste = Function({ selections.Given }, { Boolean }), wanted_cursor = Function({}, { String }), send = Function({ windows.Event }, {}) }
+--   scale_at(x, y): Is.scale of what is at that point, in device pixels; nil: nothing there has one
+--: Inside = { scale_at = Function({ Number, Number }, { Optional(Number) }), win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), copy_text = Function({ String, String }, {}), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }), paste = Function({ selections.Given }, { Boolean }), wanted_cursor = Function({}, { String }), send = Function({ windows.Event }, {}) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }), backs = Optional(Function({}, { List(behinds.Back) })) }
 --: Size = { w = Number, h = Number }
 --: Options = { takes_keys = Optional(Boolean), with = Optional(Function({ Inside }, { With })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), first = Optional(Size), session = Optional(windows.Session), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), edge = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })), behind = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
@@ -540,7 +541,13 @@ local function open_one(system, o, where, heard, uses)
 		-- What hovering changed is drawn with the next frame, which an event announces.
 		waits = function() return not (is_stale() and win:ready()) and (not menu or menu:is_drawn()) and (not with or with.is_drawn()) end }
 	--: is(shown, Shown)
-	local inside = { win = win, ui = ui, input = input, now_ms = system.now_ms, at = paths_at, box = function(is_it)
+	local inside = { win = win, ui = ui, input = input, now_ms = system.now_ms, at = paths_at, scale_at = function(x, y)
+			for _, node in ipairs(input:at(x, y)) do
+				local is = node.el.is
+				if is and is.scale then return is.scale() end
+			end
+			return nil
+		end, box = function(is_it)
 			local best = nil --: is(best, Optional(String))
 			for path in pairs(ui.hub.by_path) do if (not best or #path < #best) and is_it(path) then best = path end end
 			local node = best and ui.hub.by_path[best]
@@ -705,6 +712,8 @@ function Windows:freed() self.has_freed = true end
 function Windows:run()
 	-- used_ms: when something last happened. clean_ms: when memory was last given back. is_clean: whether memory was given back since.
 	-- again_ms: memory is given back a second time then, as what a closed window has begun only ends at its next turn, and keeps what it needs until then.
+	-- giving: gives back memory, a step at each turn that has nothing else to do.
+	local giving = nil --: is(giving, Optional(Function({ Number }, { Boolean })))
 	local has_closed, used_ms, clean_ms, is_clean, again_ms = false, self.system.now_ms(), self.system.now_ms(), true, nil --: is(again_ms, Optional(Number))
 	while #self.all > 0 do
 		local nexts, time = {}, self.system.now_ms()
@@ -742,10 +751,13 @@ function Windows:run()
 			local rest = max(0, ceil(clean_at - now))
 			if rest == 0 then
 				local is_again = again_ms ~= nil and now >= again_ms
-				before_waiting(has_closed or is_again)
+				giving = before_waiting(has_closed or is_again)
 				if has_closed then again_ms = now + CLOSED_MS elseif is_again then again_ms = nil end
 				has_closed, clean_ms, is_clean = false, now, true
 			else wait = wait < 0 and rest or min(wait, rest) end
+		end
+		if giving and wait ~= 0 then
+			if giving(STEP_MS) then giving = nil else wait = 0 end
 		end
 		-- ipairs also comes to those that are opened meanwhile.
 		local left = {}

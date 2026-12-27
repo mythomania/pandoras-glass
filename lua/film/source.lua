@@ -1,9 +1,9 @@
 -- The file of a film or picture that somebody wants to open, for a locked process to read.
 --
---   source(files, from) -> an open file (linux.files), or nil and why; from: { path } or { bytes }
+--   source(files, from) -> an open file (linux.files), or nil and why; from: { path } or { bytes }. enlarged: of a picture without pixels: as if the file named a size so many times as large, 1 or more
 local files = require("files.on_disk")
 
---: From = { path = Optional(String), bytes = Optional(String) }
+--: From = { path = Optional(String), bytes = Optional(String), enlarged = Optional(Number) }
 
 local function source(its_files, from)
 	--: is(its_files, files.Files)

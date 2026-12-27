@@ -41,6 +41,14 @@ local function halo_of(name, colors)
 end
 --: is_function(halo_of, { String, markings.Colors }, { Optional(looks.Halo) })
 
+local function danger_halo(name, colors)
+	--: is(name, String); is(colors, markings.Colors)
+	local halo = colors.danger_halo
+	return halo and { color = looks.color(name, halo.color), wide = halo.wide } or nil
+end
+--: is_function(danger_halo, { String, markings.Colors }, { Optional(looks.Halo) })
+local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
+
 local with_rules = weak.create() --: is(with_rules, weak.Weak(looks.Sheet, looks.Sheet))
 function M.with_rules(sheet, seen)
 	--: is(sheet, looks.Sheet); is(seen, seens.Seen)
@@ -49,6 +57,7 @@ function M.with_rules(sheet, seen)
 	local marking, panel, changed = seen.marking, seen.panel, code_colors.changed(seen.colors.ink)
 	local halo, panel_halo = halo_of("bar_halo", marking), halo_of("bar_panel_halo", panel)
 	local fill, line, active = looks.color("bar_menu", marking.fill), looks.color("bar_line", marking.line), looks.color("bar_active", marking.active)
+	local destructive = { state = "destructive", color = looks.color("bar_danger", marking.danger), halo = danger_halo("bar_danger_halo", marking) } --: is(destructive, looks.When)
 	local all = {} --: is(all, looks.Sheet)
 	for name, rule in pairs(sheet) do all[name] = rule end
 	all.bar = { lay = { kind = "across", gap = 0.25 }, across = 0.5, down = 0.25 }
@@ -61,9 +70,9 @@ function M.with_rules(sheet, seen)
 	all.bar_between = { down = 0.25, solid = 0.5 }
 	all.bar_name = { weight = 600, down = 0.25 }
 	all.bar_line = { size = 0.875, solid = 0.75, down = 0.25 }
-	all.bar_press = { across = 0.625, down = 0.375, round = 0.375, when = { { hovered = true, fill = looks.color("bar_pointed", 0x20808080) } } }
+	all.bar_press = { across = 0.625, down = 0.375, round = 0.375, when = { { hovered = true, fill = looks.color("bar_pointed", 0x20808080) }, { state = "destructive", color = looks.color("bar_panel_danger", panel.danger), halo = danger_halo("bar_panel_danger_halo", panel) } } }
 	-- As opaque as what is beside a window on the desktop, whatever is behind the window.
-	all.bar_button = { across = 0.625, down = 0.375, round = 0.375, line = line, fill = fill, halo = halo, when = { { hovered = true, fill = active } } }
+	all.bar_button = { across = 0.625, down = 0.375, round = 0.375, line = line, fill = fill, halo = halo, when = { { hovered = true, fill = active }, destructive } }
 	all.changes = { lay = { kind = "down", gap = 0.75 }, across = 0.75, down = 0.5 }
 	all.change = { lay = { kind = "down" } }
 	all.added = { fill = looks.color("added", changed.added), across = 0.25 }
@@ -76,7 +85,7 @@ function M.with_rules(sheet, seen)
 	all.bar_field = { across = 0.375, down = 0.25, round = 0.375, line = looks.color("bar_line", seen.colors.line) }
 	-- As the marking menu of a window on the desktop.
 	all.menu = { fill = fill, line = line, round = 0.375, down = 0.25, halo = halo }
-	all.item = { across = 0.75, down = 0.375, when = { { active = true, fill = active } } }
+	all.item = { across = 0.75, down = 0.375, when = { { active = true, fill = active }, destructive } }
 	local out = looks.sheet(all)
 	with_rules.set(sheet, out)
 	return out
@@ -159,7 +168,7 @@ local function panel_of(own, is_open, close, rule)
 					local id, note = one.id, one.note
 					local text = note and one.label .. " (" .. note .. ")" or one.label
 					if kind == "any" then inside[#inside + 1] = { kind = "check", key = id, text = text, checked = tostring(one.is_on), set = function() own.pick(id) end }
-					else inside[#inside + 1] = { kind = "button", key = id, look = rule("bar_press"), text = text, label = one.label, press = function()
+					else inside[#inside + 1] = { kind = "button", key = id, look = rule("bar_press"), states = one.is_destructive and DESTRUCTIVE or nil, text = text, label = one.label, press = function()
 						own.pick(id)
 						close()
 					end } end
@@ -279,7 +288,7 @@ function M.new(picture_of)
 					if id ~= "close" then
 						-- Only the sign, as its name would leave no room for the settings of the tool.
 						local picture = sign and sign_picture(id, sign, seen.colors.ink) or nil
-						to[#to + 1] = { kind = "button", key = one.id .. " " .. id, look = rule("bar_button"), picture = picture, text = (button.is_on and "✓ " or "") .. (picture and "" or label), label = button.is_on and label .. " (on)" or label, press = function()
+						to[#to + 1] = { kind = "button", key = one.id .. " " .. id, look = rule("bar_button"), states = button.is_destructive and DESTRUCTIVE or nil, picture = picture, text = (button.is_on and "✓ " or "") .. (picture and "" or label), label = button.is_on and label .. " (on)" or label, press = function()
 							if run then run(id) end
 						end }
 					end

@@ -48,7 +48,7 @@ local BOTH = 2 * PAD + SIDE
 local HIGH = SIDE + SWATCH + 3 * PAD
 local LIGHT, DARK = 0xffffffff, 0xffc8c8c8
 -- What the program has just closed, such as a menu, fades out for this long on some desktops, and would be in the picture.
-local FADED_MS = 200
+local FADED_MS = 450
 local ANSWER_MS = 2000
 
 local function plain(color)
