@@ -298,6 +298,11 @@ The user went through docs/questions.md. Their words, by entry:
   think things opening in separate windows vs same window should both be supported. not sure which side preview should be by
   default, but global toggle for default (e.g. controls inside window and/or 'standard' controls, and sidebar inside window etc)",
   "idk!!!"
+- A preview on a held key, and what shows on hover: "would be possibly neat if you could hold a key to open a hover preview possibly
+  inside the window but not sure if that makes sense (ok maybe 'inside the window' is copout and restrictive), or (sorta like
+  windows but less ass) hover contextual actions and stuff (info, open in x/y/z, i guess kinda like a marking menu + info and stuff)"
+- Several things in one window, to my "the missing sibling: a split": "*layout? grid, rows, cols, canvas/freeform etc etc? timeline?
+  idk what timeline is tbf"
 
 ## Status, December 27, 2026
 
