@@ -366,5 +366,15 @@ another program then adds appears in it. Undo. To the trash and Undo. Cut and pa
 "cannot find". A text that is being edited with unsaved changes keeps them, the cursor and editing through the rename and its Undo, is saved to where the file is by
 then, and its "1 of 1" stays.
 
-Not pressed: tabs, a film that plays, a picture with unsaved edits, the side preview, a window that has been to other folders (Back after a move), many windows at once.
+A tab that isn't the one shown was left out by that: a window could only put something else in the place of the content it shows (`ui.window`'s `replace` refused
+any other one, and said "the window was closed", which it wasn't). The rule there was that only what is shown can be replaced; now one that isn't shown is replaced
+where it is, behind, and the window goes on showing what it shows. Pressed (`t11.sh`, `out/r-a.png`): a tab on `Sub`, the first tab shown, `Sub` renamed there; the
+second tab is labeled "Other", and gone to it lists the folder, gets a file that another program adds, and is `Sub` again after Undo in the first tab.
+
+Something that plays while the folder above it is renamed: not seen, as nothing plays in the trial's box. With its stand-in PipeWire alone the program says "no sound:
+cannot connect to …/pulse/native"; with `pipewire-pulse` started beside it the program's stream is made and times out, as nothing in the box links it to the stand-in
+speaker, and the shown position stood still before the rename as after it (`t12.sh`, `t13.sh`). By the code, the new view is told that the one before goes on
+(`goes_on`, as a tab that moves to another window), which is what has a film play on from where it was.
+
+Not pressed: a film or sound that plays, a picture with unsaved edits, the side preview, a window that has been to other folders (Back after a move), many windows at once.
 

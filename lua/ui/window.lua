@@ -157,8 +157,9 @@ end
 --: Stands = { has_keyboard = Boolean, x = Optional(Number), y = Optional(Number) }
 -- Native: what stays when a window gets another content. o: of what is in it now, for what the desktop tells about the window.
 -- count: how many contents it holds, of which one is shown. is_closing: the desktop or the person closes the window, with all that is in it.
--- place: where the desktop last said it is; nil: it hasn't.
+-- place: where the desktop last said it is; nil: it hasn't. opens_behind: what is opened in it now takes the place of a content that isn't shown, so nothing of the window is its.
 --: Native = {
+--:   opens_behind = Optional(Boolean),
 --:   win = windows.Window,
 --:   o = Options,
 --:   stands = Stands,
@@ -174,7 +175,7 @@ end
 -- size(), forget(), go_to(): as window.window's own_size, forget and go_to. reshape(within, cannot): as its reshape. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
 -- add(options): something else is in the same window as well, and is what the window shows; what was shown stays, behind it. come(): the window shows this one of its contents. is_front(): whether it does. Closing one of several leaves the window open,
 --   and when it was the one shown, another one is.
--- replace(options): something else is in the same window from now on, which takes the size that options.first or else options.size asks for if it holds nothing else. What was in it is closed (options.closed), and its Opened does nothing to the window any more. nil and why: the window was closed, or something else has replaced this already
+-- replace(options): something else is in the same window from now on, which takes the size that options.first or else options.size asks for if it holds nothing else. What was in it is closed (options.closed), and its Opened does nothing to the window any more. One that isn't shown is replaced where it is, and the window goes on showing what it shows. nil and why: the window was closed, or something else has replaced this already
 --: Opened = { add = Function({ Options }, { Optional(Opened), Optional(String) }), come = Function({}, {}), is_front = Function({}, { Boolean }), replace = Function({ Options }, { Optional(Opened), Optional(String) }), close = Function({}, {}), go_to = Function({}, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}) }
 
 -- The only way from here to the clipboard, so that all copies are heard of. Selected text ("primary") isn't.
@@ -215,8 +216,9 @@ local function open_one(system, o, where, heard, uses, native)
 	end
 	local session = o.session
 	local opened, why = native and native.win, nil --: is(opened, Optional(windows.Window)); is(why, Optional(String))
+	local is_behind = native ~= nil and native.opens_behind == true
 	if native then
-		native.o = o
+		if not is_behind then native.o = o end
 		first_w, first_h = native.win:own_size()
 	else opened, why = system.open_window({ title = o.title, width = first_w, height = first_h, min_width = o.min_w or 320, min_height = o.min_h or 240,
 		size = size and function(w, h)
@@ -248,10 +250,10 @@ local function open_one(system, o, where, heard, uses, native)
 	--: is_function(tell_place, {}, {})
 	held = lasting
 	lasting.count = lasting.count + 1
-	if native then win:set_title(title) end
+	if native and not is_behind then win:set_title(title) end
 	local function close() open = false end
 	-- Whether the window shows this one of its contents.
-	local is_front = true
+	local is_front = not is_behind
 	-- Whether its corners are its own: not where it touches something, nor where the desktop draws what is around windows, and with that their corners.
 	local function is_free() return win.csd and not win.constrained end
 	--: is_function(is_free, {}, { Boolean })
@@ -668,7 +670,7 @@ local function open_one(system, o, where, heard, uses, native)
 		ui.hub.stale, over_is_new, shape = true, true, ""
 		stand(before)
 	end
-	if native then stand(native.stands) end
+	if native and not is_behind then stand(native.stands) end
 	return shown, nil
 end
 --: is_function(open_one, { System, Options, Optional(places.Where), Optional(Heard), Uses, Optional(Native) }, { Optional(Shown), Optional(String) })
@@ -722,12 +724,14 @@ end
 --: is_function(put_in, { Shown, Shown }, {})
 
 -- What whoever opened it has of what is in a window now.
-local function opened_of(self, shown, title)
-	--: is(self, Windows); is(shown, Shown); is(title, String)
-	local ui, content, win = shown.ui, shown.set_title, shown.win
+-- of: the content, if it isn't the one that the window shows now.
+local function opened_of(self, shown, title, of)
+	--: is(self, Windows); is(shown, Shown); is(title, String); is(of, Optional(Shown))
+	local mine = of or shown
+	local ui, content, win = mine.ui, mine.set_title, shown.win
 	local function is_in() return shown.ui == ui end
 	--: is_function(is_in, {}, { Boolean })
-	return { close = shown.close, go_to = function() win:go_to() end, reshape = function(within, cannot)
+	return { close = mine.close, go_to = function() win:go_to() end, reshape = function(within, cannot)
 		-- The size is the window's, not that of one of several contents.
 		if is_in() and shown.native.count == 1 then win:reshape(within, cannot) else cannot() end
 	end, size = function() return win:own_size() end, forget = function() if is_in() then win:forget() end end, come_forward = function()
@@ -739,8 +743,34 @@ local function opened_of(self, shown, title)
 		if not is_in() then return end
 		content(new)
 		if self.reader then self.reader:set_title(ui, new) end
-	end, copy = function(offered) offer_from(win, self.heard, "clipboard", offered) end, copied = shown.copied, replace = function(o)
-		if shown.is_over or not is_in() then return nil, "the window was closed" end
+	end, copy = function(offered) offer_from(win, self.heard, "clipboard", offered) end, copied = mine.copied, replace = function(o)
+		if shown.is_over then return nil, "the window was closed" end
+		if not is_in() then
+			-- Among those that aren't shown: the new one is there instead, and the window goes on showing what it shows.
+			for i, one in ipairs(shown.behind or {}) do
+				if one.ui == ui then
+					local native = shown.native
+					native.opens_behind = true
+					local new, why = open_one(self.system, o, nil, self.heard, self.uses, native)
+					native.opens_behind = nil
+					if not new then return nil, why end
+					new.rest()
+					local behind = shown.behind
+					if behind then behind[i] = new end
+					local reader = self.reader
+					if reader then
+						reader:remove(ui)
+						reader:add(new.ui, o.title)
+					end
+					one.is_over = true
+					one.closed()
+					native.count = native.count - 1
+					self.has_freed = true
+					return opened_of(self, shown, o.title, new), nil
+				end
+			end
+			return nil, "something else is there by now"
+		end
 		shown.native.stands = shown.stands()
 		local closed = shown.closed
 		local new, why = open_one(self.system, o, nil, self.heard, self.uses, shown.native)
@@ -759,7 +789,7 @@ local function opened_of(self, shown, title)
 			if w ~= now_w or h ~= now_h then win:reshape(function() return { x = 0, y = 0, w = w, h = h } end, function() end) end
 		end
 		self.has_freed = true
-		return opened_of(self, shown, o.title), nil
+		return opened_of(self, shown, o.title, nil), nil
 	end, add = function(o)
 		if shown.is_over then return nil, "the window was closed" end
 		local stands = shown.stands()
@@ -780,7 +810,7 @@ local function opened_of(self, shown, title)
 		local place, session = shown.native.place, o.session
 		if place and session then session.moved(place) end
 		if self.reader then self.reader:add(new.ui, o.title) end
-		return opened_of(self, shown, o.title), nil
+		return opened_of(self, shown, o.title, nil), nil
 	end, is_front = is_in, come = function()
 		local behind = shown.behind
 		if shown.is_over or is_in() or not behind then return end
@@ -796,7 +826,7 @@ local function opened_of(self, shown, title)
 		end
 	end }
 end
---: is_function(opened_of, { Windows, Shown, String }, { Opened })
+--: is_function(opened_of, { Windows, Shown, String, Optional(Shown) }, { Opened })
 
 function Windows:open(o, where)
 	--: is(o, Options)
@@ -806,7 +836,7 @@ function Windows:open(o, where)
 	self.all[#self.all + 1] = shown
 	if o.takes_keys then self.heir = { shown = shown, until_ms = self.system.now_ms() + HEIR_MS } end
 	if self.reader then self.reader:add(shown.ui, o.title) end
-	return opened_of(self, shown, o.title), nil
+	return opened_of(self, shown, o.title, nil), nil
 end
 --: is_function(Windows.open, { Windows, Options, Optional(places.Where) }, { Optional(Opened), Optional(String) })
 
