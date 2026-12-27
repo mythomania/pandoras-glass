@@ -2014,8 +2014,9 @@ function M.open(program, first, saved, told, as, spot, inside)
 			readers[#readers + 1] = hear
 			if #readers > 1 then return end
 			read_again(function(result)
-				content = result
-				for _, each in ipairs(readers) do each(result) end
+				local all = readers
+				content, readers = result, {}
+				for _, each in ipairs(all) do each(result) end
 			end)
 		end
 		--: is_function(read_once, { results.Told(String) }, {})
