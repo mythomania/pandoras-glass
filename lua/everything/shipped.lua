@@ -4,6 +4,8 @@ local bindings = require("ui.bindings")
 local color_choosers = require("ui.color_chooser")
 local declared = require("data.declared")
 local json = require("web.json")
+local list_kinds = require("everything.list_kinds")
+local texts = require("unicode.texts")
 local values = require("web.values")
 
 local M = {}
@@ -323,6 +325,15 @@ M.people = {
 	reset_zoom = { label = "Reset zoom", words = "actual original normal size 100%", is_here = true },
 }
 --: is(M.people, Map(String, Person))
+-- Sorting by a column and showing it, for the lists that aren't folders: worded from the column's label, where nothing above words it.
+for _, kind in ipairs(list_kinds.all) do
+	for _, part in ipairs(kind.parts) do
+		local first = texts.first(part.label, 1)
+		local name = part.label:find("^%u%l") and texts.fold(first) .. (texts.after(part.label, first) or "") or part.label
+		M.people["sort_by_" .. part.id] = M.people["sort_by_" .. part.id] or { label = "Sort by " .. name, words = "order column", is_here = true }
+		M.people["show_" .. part.id] = M.people["show_" .. part.id] or { label = "Show or hide " .. name, words = "column", is_here = true }
+	end
+end
 
 local WORDS = {
 	add_folder = "add create directory mkdir",
@@ -595,6 +606,8 @@ M.slots = {
 	pdf = { "copy_path", "rename", "redo", "close", "go_to_page", "remove", "undo", "find" },
 	font = { "copy_path", "rename", "redo", "close", "font_usual", "remove", "undo", "find" },
 	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
+	-- A row of a list that isn't a folder, by the type of its rows.
+	["running.program_rows.Row"] = { "go_on", "rename", "pause", "close", "open", "remove", "ask_to_end", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 

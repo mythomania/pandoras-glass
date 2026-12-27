@@ -952,6 +952,9 @@ function M.new(o)
 		--: is(typed, String)
 		--: is(told, Function({ List(finders.Known) }, {}))
 		--: is(base, Optional(String))
+		-- A copied path often ends with a line break, which a field of one line has as a space: it's left out if nothing begins with the name that ends so.
+		local bare, tell = typed:match("^(.-)%s+$"), told
+		if bare then told = function(all) if #all > 0 then tell(all) else complete(bare, tell, base) end end end
 		-- As it's pasted from elsewhere: in quotation marks, or as a file:// address.
 		local quote = typed:match("^[\"']")
 		if quote then typed = typed:sub(2):gsub(quote .. "$", "") end
