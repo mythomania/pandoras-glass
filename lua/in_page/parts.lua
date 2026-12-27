@@ -3,16 +3,16 @@ local bindings = require("ui.bindings")
 local browsers = require("web.browser")
 local carried = require("web.carried")
 local colorers = require("writing.colorer")
+local controls = require("ui.control")
 local described = require("web.described")
 local doing = require("everything.doing")
+local documents = require("ui.shown")
 local drawn = require("drawings.drawn")
 local elements = require("ui.elements")
 local fields = require("ui.field")
 local files = require("files.file")
 local folders = require("folders.folder")
 local markings = require("ui.marking")
-local model_views = require("everything.model_views")
-local model_way = require("everything.ways.model")
 local paints = require("draw.paint")
 local picture = require("everything.ways.picture")
 local picture_edits = require("everything.picture_edits")
@@ -38,13 +38,13 @@ local tiles = require("picture.tiles")
 --: Uploads = { add_from = Function({ selections.Given, String, Own }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 --: UploadOptions = { reach = reaching.Reach, doing = doing.Doing, now_ms = Function({}, { Number }) }
 --: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}) }
---: ModelOptions = { models = Function({ Function({ model_views.ModelViews }, {}) }, {}), file_of = Function({ Thing }, { files.File }) }
 --: Helping = { name = String, wants = Function({}, { seens.Help }), colors = Function({}, { markings.Colors }), ask = Function({ Function({ text_helping.TextHelping }, { results.Running }) }, { results.Running }) }
 -- A Side whose contents stay the bytes that came: where a function gives a results.Content, a name comes instead, and take(name) gives the bytes, only while it's being told. For what is large and no text.
 --: Buffers = { side = carried.Side, take = Function({ String }, { Optional(browsers.ArrayBuffer) }) }
+-- canvas_shown(is, wants, put): a document that is a canvas, which page/drawn.js puts there: put(canvas) then, and wants(w, h) when it has this size in device pixels. picture_at(address, w, h): a picture as the page has them.
 -- side: of page/web/asking.js. FILES: the type of files that come from outside.
 --: Color = Function({ text_colors.What, results.Told(text_colors.Colors) }, { results.Running })
 --: Parts = { person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), letters = drawn.Style, colorer = Function({ Color }, { colorers.Colorer }), FILES = String, picture_of = Function({ String, Number, Number }, { paints.Image }), side = Function({}, { carried.Side }), buffers = Function({}, { Buffers }), presentation = Function({ Shared }, { Shown }),
---:   downloading = Function({ DownloadOptions }, { Downloads }), uploading = Function({ UploadOptions }, { Uploads }), dragged = Function({ described.Types, List(Thing) }, { Optional(String) }), opening_pictures = Function({ PictureOptions }, { picture.Opener }), opening_models = Function({ ModelOptions }, { model_way.Opener }), help_with = Function({ fields.Field, Helping }, {}) }
+--:   downloading = Function({ DownloadOptions }, { Downloads }), uploading = Function({ UploadOptions }, { Uploads }), dragged = Function({ described.Types, List(Thing) }, { Optional(String) }), opening_pictures = Function({ PictureOptions }, { picture.Opener }), canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.Shown }), picture_at = Function({ String, Number, Number }, { paints.Image }), help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}

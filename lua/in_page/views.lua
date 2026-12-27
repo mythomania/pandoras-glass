@@ -8,6 +8,7 @@ local colorers = require("writing.colorer")
 local drawing_tools = require("drawings.tools")
 local fields = require("ui.field")
 local folder = require("everything.ways.folder")
+local opening_models = require("in_page.opening_models")
 local folder_carried = require("folders.folder_carried")
 local languages = require("writing.languages")
 local looks = require("ui.looks")
@@ -119,7 +120,8 @@ function M.new(o, told)
 			end
 			return known
 		end })
-		if o.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = parts.opening_models({ file_of = file_of, models = coming("models", model_views_carried.ModelViews(side), side, log) }) }) end
+		local model_buffers = parts.buffers()
+		if o.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = opening_models({ browser = o.browser, buffers = model_buffers, file_of = file_of, canvas_shown = parts.canvas_shown, picture_at = parts.picture_at, models = coming("models", model_views_carried.ModelViews(model_buffers.side), model_buffers.side, log) }) }) end
 		ways[#ways + 1] = text({ language = o.browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
 		ways[#ways + 1] = unknown()
 		told(ways, "")

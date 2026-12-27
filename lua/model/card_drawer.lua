@@ -13,6 +13,7 @@
 local cameras = require("model.camera")
 local checking = require("model.checking")
 local drawing = require("model.drawing")
+local folds = require("model.fold")
 local memories = require("bind.memory")
 local on_card = require("model.on_card")
 local orders = require("gpu.orders")
@@ -89,7 +90,7 @@ return function(o)
 		--: is(process, Optional(writers.Writer))
 		local pictures, textures, draws, hears = {}, {}, {}, {}
 		--: is(pictures, Map(Number, on_card.Pictured)); is(textures, Map(Number, raster.Image)); is(draws, List(on_card.Draw)); is(hears, List(Function({}, {})))
-		local fold = { scale = 1, center = { 0, 0, 0 } } --: is(fold, on_card.Fold)
+		local fold = { scale = 1, center = { 0, 0, 0 } } --: is(fold, folds.Fold)
 		local function rewrite()
 			draws = on_card.write(scene, layout, words, has, fold)
 			is_sent = false

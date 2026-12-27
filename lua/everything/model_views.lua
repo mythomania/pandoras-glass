@@ -10,7 +10,7 @@
 --     small(wanted, told): a preview, as a PNG
 -- For a browser that draws the model itself (model.sent has what the words mean), all by the file, so nothing stays open for it:
 --     describe(file, told): what is drawn, and where it lies in the two runs of bytes
---     geometry(wanted, told): at most 4 MiB of the run of vertices or of indices, from byte `at`
+--     geometry(wanted, told): at most PIECE bytes of the run of vertices or of indices, from byte `at`
 --     small_textures(file, told): all pictures that the description names, at most SMALL pixels wide and high. Little-endian numbers of
 --       32 bits: how many; for each the image, its full width and height (0 if it can't be read), and how many bytes its file has; then the files (PNG or JPEG)
 --     texture(wanted, told): one picture, at most `size` pixels wide and high, as a PNG or JPEG. Colors aren't multiplied with alpha
@@ -43,4 +43,4 @@ local results = require("results")
 --:     describe = results.Lasting(Function({ files.File, results.Told(Described) }, { Running })), geometry = results.Lasting(Function({ Piece, results.Told(results.Content(String)) }, { Running })),
 --:     small_textures = results.Lasting(Function({ files.File, results.Told(results.Content(String)) }, { Running })), texture = results.Lasting(Function({ ToTexture, results.Told(results.Content(String)) }, { Running })) }
 
-return { GONE = "This model was closed.", SMALL = 64 }
+return { GONE = "This model was closed.", SMALL = 64, PIECE = 4 * 1024 * 1024 }
