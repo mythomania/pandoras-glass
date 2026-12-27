@@ -200,6 +200,7 @@ The user went through docs/questions.md. Their words, by entry:
 - **An exact crop of a JPEG saved as a PNG copy:** "who said users expect image editing to be lossless. not to mention pngs are often huge relative to pngs + ur preservog jpeg artifacts then".
 - **Edit begins with the crop tool:** "see qti's screenshot tool for reference".
 - New ideas in the same message: "ooh what about tiling images/various modes of background tiling/fit" and "also what about 9patch".
+- Later the same day. **A model whose numbers a graphics card can't calculate with:** "we can optionally pre-scale on cpu iff we think it makes sense". **Settings for models in look.json:** "for now. things like single point source e.g. seem arbitrary"; of `field` and `file_camera`: "these settings names aren't self-contained". **Limits for models:** "sure". **A model that can't be read:** "sure". And: "why tf is it called look.json anyway". On a tile of a folder with 30,000 files taking 735 MB: "yeah that seems wrong lmao". They asked "btw do we have previews for md files yet" (no: Markdown opens as text).
 
 ## Status, December 27, 2026
 
