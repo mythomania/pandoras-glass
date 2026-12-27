@@ -33,6 +33,16 @@ export function fail(why) {
 export const instance = (value, Class) => value instanceof Class ? value : undefined;
 
 /**
+ * One element of a typed array.
+ * @param {{ [index: number]: number }} array
+ * @param {number} index from 0
+ * @param {number} value
+ */
+export function put(array, index, value) {
+	array[index] = value;
+}
+
+/**
  * What `..` and tostring make of it. LuaJIT writes a number with 14 digits, and rounds a half to the even digit.
  * @param {string | number | boolean | undefined} value
  */

@@ -26,13 +26,13 @@ local effects = require("backdrop.effects")
 local descriptions = require("data.description")
 local languages = require("data.languages")
 local layered = require("everything.look_layers")
+local writing = require("everything.look_writing")
 local notations = require("colors.notation")
 local look_described = require("everything.look_described")
 local parts = require("data.parts")
 local selections = require("window.selections")
 local settings = require("data.setting")
 local schema_settings = require("data.schema_settings")
-local choices = require("text.font_choice")
 local json = require("web.json")
 local looks = require("ui.looks")
 local seens = require("everything.seen")
@@ -50,76 +50,11 @@ local M = {}
 
 -- The pause after the last change (ms), because changes often come in groups.
 local SAVE_MS = 3000
+local object, partial_json = writing.object, writing.partial
 local ALL, SIZES, none, empty, lay, read_partial, read_layers = layered.TOGETHER, layered.SIZES, layered.none, layered.empty, layered.lay, layered.read_partial, layered.read
 M.none = none
 
-local function object(fields)
-	--: is(fields, Map(String, Json))
-	return { is = "object", fields = fields }
-end
---: is_function(object, { Map(String, Json) }, { Json })
-
 -- Reading and writing -------------------------------------------------------------------------------------
-
-local function font_json(one)
-	--: is(one, Optional(choices.Choice))
-	if not one then return nil end
-	local fields = {} --: is(fields, Map(String, Json))
-	fields.family, fields.size, fields.weight = one.family, one.size, one.weight
-	local fallback = one.fallback
-	if fallback then
-		local items = {} --: is(items, List(Json))
-		for i, name in ipairs(fallback) do items[i] = name end
-		fields.fallback = { is = "list", items = items }
-	end
-	for name, all in pairs({ features = one.features, axes = one.axes }) do
-		local own = {} --: is(own, Map(String, Json))
-		for tag, value in pairs(all) do own[tag] = value end
-		if next(own) then fields[name] = object(own) end
-	end
-	return object(fields)
-end
---: is_function(font_json, { Optional(choices.Choice) }, { Optional(Json) })
-
-local function partial_json(one)
-	--: is(one, Partial)
-	local fields, colors = {}, {} --: is(fields, Map(String, Json)); is(colors, Map(String, Json))
-	for name, color in pairs(one.colors) do colors[name] = looks.hex(color % 2 ^ 24 + 0xff000000) end
-	if next(colors) then fields.colors = object(colors) end
-	local function put(name, all)
-		--: is(name, String); is(all, Map(String, Number))
-		local out = {} --: is(out, Map(String, Json))
-		for key, number in pairs(all) do out[key] = number end
-		if next(out) then fields[name] = object(out) end
-	end
-	local clear = one.opacity
-	if clear.window and clear.window == clear.finder and clear.window == clear.menu and not clear.marking and not clear.small and not clear.line then fields.opacity = clear.window else put("opacity", clear) end
-	put("contrast", one.contrast)
-	put("crop", one.crop)
-	local model = {} --: is(model, Map(String, Json))
-	for key, number in pairs(one.model) do
-		if key == "open_at_first_file_camera" then model[key] = number == 1 else model[key] = number end
-	end
-	if next(model) then fields.model = object(model) end
-	for name, number in pairs(one.sizes) do fields[name] = number end
-	for name, font in pairs({ font = one.font, code_font = one.code_font }) do fields[name] = font_json(font) end
-	local backdrop, surfaces = one.backdrop, {} --: is(surfaces, Map(String, Json))
-	for name, list in pairs(backdrop) do if name == "" then fields.backdrop = effects.write(list) else surfaces[name] = effects.write(list) end end
-	if next(surfaces) then fields.backdrop = object(surfaces) end
-	fields.behind, fields.blur, fields.through = one.behind, one.blur, one.through
-	for name, words in pairs({ sort = one.sort, filter = one.filter, layout = one.layout }) do
-		local all = {} --: is(all, Map(String, Json))
-		for key, word in pairs(words) do all[key] = word end
-		fields[name] = object(all)
-	end
-	for name, all in pairs({ help = one.help, editor = one.editor, controls = one.controls }) do
-		local out = {} --: is(out, Map(String, Json))
-		for key, so in pairs(all) do out[key] = so end
-		if next(out) then fields[name] = object(out) end
-	end
-	return fields
-end
---: is_function(partial_json, { Partial }, { Map(String, Json) })
 
 local function layers_json(layers)
 	--: is(layers, Layers)

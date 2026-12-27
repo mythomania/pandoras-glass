@@ -39,7 +39,8 @@ local M = {}
 --: Callable = { does = Does, one = Optional(String), destroys = Optional(Boolean), lasts = Optional(Boolean), call = Function({ Optional(Json), String, Function({ Told }, {}) }, { results.Running }), follow = Optional(Function({ String, Function({ Followed }, {}) }, { results.Running })) }
 --: Entry = { at = String, type = String, text = String, holds = Holds, calls = Map(String, Callable) }
 --: Asked = { at = String, name = String, does = Does, given = Optional(String), version = String }
---: HeardDone = { is = "done", value = Json }
+-- type: of a thing that was asked for by its address.
+--: HeardDone = { is = "done", value = Json, type = Optional(String) }
 --: Heard = OneOf(HeardDone, results.Failed, results.NotNow, results.Unclear, results.Stopped)
 --: HeardValue = { is = "heard", value = Json }
 --: HeardFollowed = OneOf(HeardValue, Started, Interrupted)
