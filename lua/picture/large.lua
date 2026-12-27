@@ -33,7 +33,10 @@ local AHEAD, MOST_AHEAD = 300, 2 ^ 25
 -- An animation that is later than this (ms) goes on from where it is instead of catching up. It wasn't seen meanwhile, or this computer is too slow for it.
 local LOST = 1000
 
---: Source = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, read = Method({ pictures.Wanted, pictures.Shown }, { pictures.Request }) }
+-- What a Source's `read` gives back: cancel() makes that nobody hears of it any more. For a Source that isn't a file's picture, such as a spectrogram.
+--: Request = { cancel = Method({}, {}) }
+--: extends(pictures.Request, Request)
+--: Source = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, read = Method({ pictures.Wanted, pictures.Shown }, { Request }) }
 --: extends(pictures.Picture, Source)
 --: extends(controls.Box, steps.Box)
 --: Begin = Function({ Function({ Optional(pictures.Image) }, {}) }, {})

@@ -364,7 +364,7 @@ end
 local models = require("everything.starting.models")({ sys = sys, look = look, settings = settings, path_of = on_disk.path_of })
 local character_names = require("everything.character_names")({ read_file = function(path) return (sys.files.read_file(path)) end, memory = sys.memory, root = root })
 local ways = require("everything.starting.ways")({ sys = sys, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
-	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped, wave_color = function() return look.seen(nil, nil).colors.pale end,
+	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped, wave_color = function() return look.seen(nil, nil).colors.pale end, log = log,
 	run_way = require("everything.starting.running")({ sys = sys, path_of = on_disk.path_of }),
 	text_help = require("everything.starting.checkers")({ sys = sys, settings = settings, languages = sys.languages, path_of = on_disk.path_of, getenv = os.getenv }),
 	above = function(at)

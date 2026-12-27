@@ -524,6 +524,8 @@ function Sound.read(at)
 		spectrum_scale = setting(at, "spectrum_scale", choice({ "log", "mel" }), "log", "Frequency scale of the spectrum, 40 Hz–16 kHz."),
 		spectrum_fall_ms = setting(at, "spectrum_fall_ms", whole(0, 5000), 500, "Time a bar of the spectrum takes to fall from the top, in milliseconds. 0: bars don't fall slowly."),
 		spectrum_hold_ms = setting(at, "spectrum_hold_ms", whole(0, 5000), 700, "Time a peak mark of the spectrum stays before it falls, in milliseconds."),
+		spectrogram_scale = setting(at, "spectrogram_scale", choice({ "log", "mel", "linear" }), "log", "Frequency scale of the spectrogram, up to half the sample rate. log: from 40 Hz."),
+		spectrogram_colors = setting(at, "spectrogram_colors", choice({ "magma", "viridis", "gray" }), "magma", "Color map of the spectrogram, from −120 dB to 0 dB."),
 	}, Sound)
 end
 
