@@ -431,7 +431,12 @@ local function errors(source_of, types)
 			local type = owner and is_all and (lhs.kind == "prim" or lhs.kind == "literal") and rhs.kind == "var" and #rhs.lower < 2
 				and (rhs.lower[1] and rhs.lower[1].kind == "nil" and "Optional(" .. got .. ")" or #rhs.lower == 0 and got)
 			if type and of.table and of.key == nil then
-				type = of.table.index and #of.table.index.key.get.lower == 1 and "List(" .. got .. ")"
+				local index, is_list = of.table.index, of.table.is_list
+				if of.table.kind then
+					-- A table of the file being checked. Of another one, interface.lua has kept the answer.
+					is_list = index and (#index.key.get.lower == 1 and 1 or 0)
+				end
+				type = is_list and is_list == 1 and "List(" .. got .. ")"
 			end
 			return messages.needs_type_there(name, rhs.file, is_all and got or nil, type)
 		elseif kind == "unhandled" then
@@ -672,8 +677,8 @@ local function errors(source_of, types)
 		end
 		local of = kind == "closed" and owner_of(rhs)
 		if of then
-			local field = of.table and of.key ~= nil and of.table.fields[of.key]
-			local set_at = field and field.set_at
+			local fields = of.table and of.key ~= nil and of.table.fields
+			local set_at = of.set_at or fields and fields[of.key] and fields[of.key].set_at
 			show_too({ file = rhs.file, node = of.node or set_at and (set_at.target_node or set_at.node) or of.table.node },
 				label.no_type)
 		elseif kind == "count" or kind == "counts" then

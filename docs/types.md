@@ -390,9 +390,12 @@ Three places need more than "the reference is in a stream":
   (whether it is open, its class, its index), never at other keys. The rest of the table is `=`. A missing field is an error.
 - **A reference to the returned table from inside the file** (a function that returns the module, a method's `self`) leads to `=*`, so whoever can reach the
   table as a value depends on all its fields.
-- **`of.table`** is the exception, marked `WEAK` in `interface.lua`. Every variable below a field of the returned table points back to that table this way, so
-  that a message can say "field x of M". It leads to `=` only. This is sound because only `errors.lua` follows `of.table`, to word an error, and a file with an
-  error is never kept; its messages are always worded from the current objects. **Nothing that decides a type may follow `of.table` or `found_in`.**
+- **`of.table` of a kept file isn't the table.** Every variable below a field of a table has an `of` that names the table, so that a message can say
+  "field x of M". If the kept `of` led to the returned table, each field would depend on all the others. So `pack` keeps, in place of a table of the file
+  itself, a `shown`: what messages say of that table (`label`, `name`, `node`, `found_in`, `is_list`), and in the `of` the `set_at` of its field. A `shown` has
+  no fields and leads to no type, so no code can get from a variable of another file to the table that it is in, whatever it reads; what it can read is in the
+  streams like everything else. The `shown` of the returned table belongs to `=`. `errors.lua` reads `of.table` as either: the table while its file is being
+  walked, the `shown` afterwards.
 
 Whoever gives the walk a new way to learn about another file has to record it in `hand_out`, or make the file use `*`.
 

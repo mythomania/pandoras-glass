@@ -43,8 +43,13 @@ local FIELDS = {
 	site = { { "kind", "value" }, { "file", "file" }, { "node", "node" }, { "whole", "node" }, { "target_node", "node" },
 		{ "pattern", "node" }, { "since", "node" }, { "is_method", "value" }, { "is_missing", "value" },
 		{ "by_library", "value" }, { "path", "path" }, { "wanted", "whole" }, { "instances", "type" }, { "entry", "entry" } },
-	-- `table` is WEAK.
-	of = { { "table", "type" }, { "key", "value" }, { "node", "node" }, { "name", "value" }, { "within", "of" } },
+	-- table: a table of the same file is kept as a `shown`, see there. set_at: of its field `key`, for the same reason
+	of = { { "table", "type" }, { "key", "value" }, { "node", "node" }, { "name", "value" }, { "within", "of" },
+		{ "set_at", "site" } },
+	-- What messages say of the table that a variable was found in: all that errors.lua reads through `of.table`, and
+	-- nothing that leads to the table. So a file that reaches a variable below a field of a table can't reach the other
+	-- fields through it, and doesn't depend on them. is_list: 1 if it has an index with one kind of key, 0 if another index
+	shown = { { "label", "value" }, { "name", "value" }, { "node", "node" }, { "found_in", "of" }, { "is_list", "value" } },
 	entry = { { "tag", "value" }, { "is_method", "value" }, { "is_fixed", "value" }, { "get", "type" }, { "set", "type" },
 		{ "call", "type" }, { "value", "type" }, { "stated", "type" }, { "own", "type" }, { "set_at", "site" },
 		{ "captures", "site" } },
@@ -75,11 +80,6 @@ local FIELDS = {
 	constructor = { { "name", "value" }, { "file", "file" }, { "is_table", "value" }, { "is_record", "value" },
 		{ "is_wrong", "value" }, { "params", "types" }, { "body", "type" }, { "parents", "types" } },
 }
--- WEAK[kind][key]: a field that only errors.lua follows, to word a message. Where it leads to the table that a file
--- returns, the unit that has it depends on "=" of that file and not on all its fields; every variable below a field of
--- that table leads back to it this way. Nothing else may follow such a field: a file with an error is never kept, so
--- its messages are always worded from what the files are now, but a file without one is kept by what its units say.
-local WEAK = { of = { table = true } }
 -- What a variable that isn't of a finished file is only asked for while its own file is checked.
 local ONLY_CLOSED = { file = true, of = true, found_in = true, origin = true, is_settled = true }
 
@@ -177,7 +177,7 @@ return function(state, types, library)
 		end
 		-- How a stream names an object: 0 none; 1 one of its unit; 2 one of another unit of this file; 3 one of another
 		-- file; 4 one of the library. What follows each is of a fixed length, so two streams are only equal if their names are.
-		local function name(unit, out, id, mark)
+		local function name(unit, out, id)
 			if id == 0 then
 				out[#out + 1] = 0
 			elseif id < 0 then
@@ -189,9 +189,8 @@ return function(state, types, library)
 					add_edge(unit, file, key)
 				end
 			elseif is_split and id == root_id then
-				local key = mark == 2 and "=" or "=*"
-				out[#out + 1], out[#out + 2], out[#out + 3] = 2, key, 1
-				add_edge(unit, "", key)
+				out[#out + 1], out[#out + 2], out[#out + 3] = 2, "=*", 1
+				add_edge(unit, "", "=*")
 			else
 				if not owner[id] then
 					own(unit, id)
@@ -210,7 +209,7 @@ return function(state, types, library)
 			for at = from, to do
 				if skip and at >= skip[1] and at <= skip[2] then
 				elseif value_marks[at] then
-					name(unit, out, values[at], value_marks[at])
+					name(unit, out, values[at])
 				else
 					out[#out + 1] = values[at]
 				end
@@ -221,6 +220,10 @@ return function(state, types, library)
 		local returned = add_unit("=")
 		if root_id > 0 then
 			own(returned, root_id)
+		end
+		if found.root_shown then
+			-- Or the first field that leads to it would own it, and the others would depend on that field.
+			own(returned, found.root_shown)
 		end
 		local roots = { [returned] = 1 }
 		local at, seen = found.names_at + 1, {}
@@ -255,7 +258,7 @@ return function(state, types, library)
 			elseif unit == returned and is_split then
 				out[1], out[2] = 1, 1
 			else
-				name(unit, out, list[roots[unit]], 1)
+				name(unit, out, list[roots[unit]])
 				if unit ~= returned and unit.key:sub(1, 1) == ":" then
 					-- is_listed
 					out[#out + 1] = list[roots[unit] + 1]
@@ -283,7 +286,7 @@ return function(state, types, library)
 					local parts = {}
 					for index, part in ipairs(found.generic[schemes[schemes_done]]) do
 						local one = {}
-						name(unit, one, part, 1)
+						name(unit, one, part)
 						for position, value in ipairs(one) do
 							one[position] = #tostring(value) .. " " .. tostring(value)
 						end
@@ -332,11 +335,11 @@ return function(state, types, library)
 			size = size + 1
 			list[size] = value
 		end
-		-- marks[position in list]: 1 where the number there stands for an object, 2 where a WEAK field has it
+		-- marks[position in list]: true where the number there stands for an object
 		local marks = {}
 		-- ids[object]: negative for one of another file, which others = { index in files, unit key, number in the unit }[]
-		-- has. weak_ids: the same for the table that another file returns, where a WEAK field leads to it. kinds[id]: as in FIELDS
-		local ids, weak_ids, count, own, kinds, others, other_count, file_ids = {}, {}, 0, {}, {}, {}, 0, {}
+		-- has. kinds[id]: as in FIELDS. shown_of[table]: its `shown`
+		local ids, count, own, kinds, others, other_count, file_ids, shown_of = {}, 0, {}, {}, {}, 0, {}, {}
 		-- Those that have to exist before the rest is read, each after those that it is made of: see `read_special`.
 		-- special_at[id] = { first, last } in it. special_marks: as `marks`
 		local special, special_at, special_marks = {}, {}, {}
@@ -362,42 +365,29 @@ return function(state, types, library)
 			end
 			return site.node ~= nil
 		end
-		function ref(object, kind, is_weak)
+		function ref(object, kind)
 			if not object then
 				return 0
-			end
-			local known = ids[object]
-			if known and (known > 0 or not is_weak) then
-				return known
+			elseif ids[object] then
+				return ids[object]
 			end
 			local at = home[object]
 			if at then
 				local file, id = math.floor(at / MANY), at % MANY
 				local address = addresses[file]
-				local is_root = address.root == id
-				is_weak = is_weak and is_root
-				if not is_weak and known then
-					return known
-				elseif is_weak and weak_ids[object] then
-					return weak_ids[object]
-				end
 				if not file_ids[file] then
 					files[#files + 1] = paths[file]
 					file_ids[file] = #files
 				end
 				other_count = other_count + 1
 				local unit, index
-				if is_root then
-					unit, index = is_weak and "=" or "=*", 1
+				if address.root == id then
+					unit, index = "=*", 1
 				else
 					unit, index = address_of(address, id)
 				end
 				others[3 * other_count - 2], others[3 * other_count - 1], others[3 * other_count] = file_ids[file], unit, index
-				if is_weak then
-					weak_ids[object] = -other_count
-				else
-					ids[object] = -other_count
-				end
+				ids[object] = -other_count
 				return -other_count
 			end
 			local same
@@ -440,10 +430,25 @@ return function(state, types, library)
 			return id
 		end
 
-		local function put_ref(object, kind, is_weak)
-			local id = ref(object, kind, is_weak)
+		local function put_ref(object, kind)
+			local id = ref(object, kind)
 			size = size + 1
-			list[size], marks[size] = id, is_weak and 2 or 1
+			list[size], marks[size] = id, true
+		end
+		-- What is kept of a field of an `of`.
+		local function of_field(of, key)
+			local table = of.table
+			if not table or home[table] or key ~= "table" and key ~= "set_at" then
+				-- A table of another file is one that this file has asked for a key that isn't written, so it depends on all of it.
+				return key ~= "set_at" and of[key] or nil
+			elseif key == "set_at" then
+				local entry = of.key ~= nil and table.fields and table.fields[of.key]
+				return entry and entry.set_at
+			end
+			local keys = table.index and table.index.key.get
+			shown_of[table] = shown_of[table] or { label = table.label, name = table.name, node = table.node,
+				found_in = table.found_in, is_list = table.index and (keys and keys.lower and #keys.lower == 1 and 1 or 0) }
+			return shown_of[table]
 		end
 
 		local write = {}
@@ -624,14 +629,17 @@ return function(state, types, library)
 				for index, field in ipairs(FIELDS[kind]) do
 					local key = field[1]
 					local value = object[key]
+					if kind == "of" then
+						value = of_field(object, key)
+					end
 					if value and not (is_open and ONLY_CLOSED[key]) and not (key == "own" and value == (object.value or object.get))
 						and not (key == "file" and value == path)
 						-- The value of an Item is a node, which a list can't hold and nothing asks for.
 						and not (kind == "node" and key == "value" and type(value) == "table") then
 						mask = mask + 2 ^ (index - 1)
 						local before = size
-						if WEAK[kind] and WEAK[kind][key] then
-							put_ref(value, field[2], true)
+						if shown_of[object.table] == value and kind == "of" and key == "table" then
+							put_ref(value, "shown")
 						else
 							write[field[2]](value, object, key)
 						end
@@ -667,7 +675,8 @@ return function(state, types, library)
 		end
 		local packed, renamed = divide({ list = list, marks = marks, special = special, special_at = special_at,
 			special_marks = special_marks, others = others, files = files, count = count, starts = starts, stops = stops,
-			fields_at = fields_at, generic = generic, names_at = names_at, extended_at = extended_at, extended_to = extended_to })
+			fields_at = fields_at, generic = generic, names_at = names_at, extended_at = extended_at, extended_to = extended_to,
+			root_shown = ids[shown_of[root] or false] })
 		-- Each object gets the number that its unit gives it.
 		for _, part in ipairs({ { list, marks, starts, 0 }, { special, special_marks, special_at, 1 } }) do
 			local values, value_marks = part[1], part[2]
@@ -852,7 +861,7 @@ return function(state, types, library)
 			if mask < 0 then
 				into.file, mask = path, -mask - 1
 			end
-			if not (kind == "node" or kind == "site" or kind == "of" or kind == "entry" or kind == "made") then
+			if not (kind == "node" or kind == "site" or kind == "of" or kind == "entry" or kind == "made" or kind == "shown") then
 				into.kind = kind
 			end
 			for _, field in ipairs(FIELDS[kind]) do
