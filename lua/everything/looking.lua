@@ -1,6 +1,6 @@
 -- Searches all folders that the user has opened, by name and text content (docs/finding.md). In a folder without an index, names are read again for each search, and contents only if the user asks for that. Results are reported as they're found.
 --
---   looking.new({ tools, reach, types, roots, read_properties, folder_at, index }) -> find(words, add, ended) -> a Running; and warm(): begins listing the names in the roots, for when somebody is about to search. words: as in everything.typed_search
+--   looking.new({ tools, reach, types, roots, read_properties, folder_at, index }) -> find(words, add, ended) -> a Running. words: as in everything.typed_search
 --     read_properties: a files.finding.ReadProperties, or nil
 --     names (optional): an everything.known_names KnownNames, which knows the names in a folder that has no index
 --       Whoever gives it says that each root is all of the folder at its path. Only then an index answers for names as well; without it names are listed from the root's folder, which can be less than
@@ -121,14 +121,6 @@ end
 function M.new(o)
 	--: is(o, Options)
 	local reach = o.reach
-	local function warm()
-		local names, folder_at, index = o.names, o.folder_at, o.index
-		if not names or not folder_at then return end
-		for _, root in ipairs(o.roots()) do
-			local path = root.path
-			if path and (o.titled and names.is_titled(path) or not (index and index(path))) then names.of(path, left_out.without(o.tools, folder_at, path)) end
-		end
-	end
 	return function(words, add, told_end, reads_what)
 		--: is(told_end, Function({ Boolean }, {})); is(reads_what, Optional(String))
 		local lines = weak_map() --: is(lines, Map(files.File, String))
@@ -380,8 +372,8 @@ function M.new(o)
 			end)
 		end
 		return steps.running
-	end, warm
+	end
 end
---: is_function(M.new, { Options }, { Look, Function({}, {}) })
+--: is_function(M.new, { Options }, { Look })
 
 return M
