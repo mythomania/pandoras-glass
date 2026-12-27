@@ -528,6 +528,17 @@ The user went through docs/questions.md. Their words, by entry:
   like we would have established this at some point in the past" (it had been: callers "don't pass IDs or addresses around"). On
   having it looked at: "worth a shot, i dont actually remember what crescent does about that". Nothing here is an order to build.
 
+- December 28, on keeping hold of a file other programs change: "file paths survive a save"; "also we KNOW how many apps save, per
+  file type", then "but we don't know about EVERY program that touches it"; for a path that stands with another file behind it:
+  "well if we didnt see it disappear for longer than [duration]..."; an identifier in an extended attribute: "as long as it makes
+  nothing sensitive leak"; "L just subsume everything"; on btrfs device numbers changing: "L but yeah has to be handled". The
+  design for it and whether set properties travel with a file were left to the assistant ("up to u").
+- On every piece of work going through one long-lived agent: "quadratic" (its history is read again at each wake). The summarizing
+  of the main conversation: "unavoidable".
+- A concept of the user's from years ago, "amorphous intelligence", "although the concept as a whole isnt necessarily whats
+  relevant here". What is: "no fixed number of parts"; to "the same with one computer or with five": "or 3 (thing 1) + 2 (thing
+  2)"; that wholes can split apart and come together again: "yes, the most critical part". Thinking aloud; nothing ordered.
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
