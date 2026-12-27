@@ -1,0 +1,196 @@
+-- The waveform of whole audio files on a disk (film.film's Peaks), for a timeline and a tile: measured once in a decoding process of its own, one file at a
+-- time, and kept in the cache folder by the file's path, size and modification time.
+--
+--   sound_peaks.new({ open, files, memory, place_of, cache, log }) -> Service
+--     open: linux.system's open_film. cache: the app's cache folder, or nil: nothing is kept. place_of: linux.system's: nothing is kept of a file on an
+--       encrypted or removable disk, as with thumbnails
+--   Service.wave(path, length, hear) -> the same as ui.toolbar's Wave, for a slider that goes through `length` seconds
+--   Service.of(path, hear) -> Peaks, or nil while nothing is known. It may cover only the beginning of the file until is_complete. The same table is given until more is
+--     known. hear (optional): called each time more of this file is known, until it is complete or can't be read
+--
+-- TODO: the files in the cache folder are never removed. 8 kB each; thumbnails (picture.thumbnails) have a limit and a list of what was last looked at.
+local films = require("film.film")
+local hash = require("web.hash")
+local indexed = require("finding.indexed")
+local memories = require("bind.memory")
+local on_disk = require("files.on_disk")
+local toolbars = require("ui.toolbar")
+
+local M = {}
+
+--: Options = {
+--:   open = Function({ films.From, films.Opened }, {}),
+--:   files = on_disk.Files,
+--:   memory = memories.Memory,
+--:   place_of = indexed.PlaceOf,
+--:   cache = Optional(String),
+--:   log = Function({ String }, {}),
+--: }
+--: Service = {
+--:   of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks) }),
+--:   wave = Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Wave) }),
+--: }
+-- stamp: the file's size and modification time when it was asked for. used: the service's count when it was last asked for.
+--: Entry = {
+--:   stamp = String,
+--:   peaks = Optional(films.Peaks),
+--:   is_settled = Boolean,
+--:   used = Number,
+--:   hearing = List(Function({}, {})),
+--:   wave = Optional(toolbars.Wave),
+--:   wave_of = Optional(films.Peaks),
+--:   wave_length = Number,
+--: }
+
+-- How many files' peaks stay in memory (8 kB each).
+local KEPT = 256
+local HEAD = "everything peaks 1"
+
+-- What ui.toolbar's Slider draws of them, in a file of `length` seconds.
+function M.wave(peaks, length)
+	--: is(peaks, films.Peaks); is(length, Number)
+	local wave = { pairs = peaks.pairs, count = peaks.count, share = length > 0 and peaks.count * peaks.per / peaks.rate / length or 1 } --: is(wave, toolbars.Wave)
+	return wave
+end
+--: is_function(M.wave, { films.Peaks, Number }, { toolbars.Wave })
+
+function M.new(o)
+	--: is(o, Options)
+	local files, folder = o.files, o.cache and o.cache .. "/peaks" or nil
+	local entries, count, uses = {}, 0, 0 --: is(entries, Map(String, Entry)); is(count, Number); is(uses, Number)
+	-- Paths that wait, the last one first: that is what the person looks at now.
+	local waiting, is_busy = {}, false --: is(waiting, List(String)); is(is_busy, Boolean)
+
+	local function name_of(path)
+		--: is(path, String)
+		return hash.hex(hash.md5(path))
+	end
+	local function kept(path, stamp)
+		--: is(path, String); is(stamp, String)
+		local bytes = folder and files.read_file(folder .. "/" .. name_of(path))
+		if not bytes then return nil end
+		local head, of, its, per, rate, pairs_count, from = bytes:match("^([^\n]*)\n([^\n]*)\n([^\n]*)\n(%d+) (%d+) (%d+)\n()")
+		local each, a_second, pairs = tonumber(per), tonumber(rate), tonumber(pairs_count)
+		if head ~= HEAD or of ~= path or its ~= stamp or not each or not a_second or not pairs or not from then return nil end
+		if each < 1 or a_second < 1 or pairs > 4096 or #bytes - from + 1 ~= 2 * pairs then return nil end
+		local found = { pairs = bytes:sub(from), count = pairs, per = each, rate = a_second, is_complete = true } --: is(found, films.Peaks)
+		return found
+	end
+	--: is_function(kept, { String, String }, { Optional(films.Peaks) })
+	local function keep(path, stamp, peaks)
+		--: is(path, String); is(stamp, String); is(peaks, films.Peaks)
+		local cache = o.cache
+		if not folder or not cache then return end
+		local place = o.place_of(path, cache, nil)
+		if place.is_encrypted ~= false or place.is_removable ~= false or place.needs_password ~= false then return end
+		local to = folder .. "/" .. name_of(path)
+		local ok, why = files.make_private(folder)
+		local file = nil --: is(file, Optional(on_disk.File))
+		if ok then
+			if files.status(to .. ".new") then files.remove(to .. ".new") end
+			file, why = files.create(to .. ".new")
+		end
+		if file then
+			ok, why = file:write(o.memory.view(("%s\n%s\n%s\n%d %d %d\n"):format(HEAD, path, stamp, peaks.per, peaks.rate, peaks.count) .. peaks.pairs))
+			file:close()
+			if ok then ok, why = files.rename(to .. ".new", to) end
+			if not ok then files.remove(to .. ".new") end
+		end
+		if not file or not ok then o.log("can't save a waveform: " .. tostring(why)) end
+	end
+
+	local function tell(entry)
+		--: is(entry, Entry)
+		local hearing = entry.hearing
+		if entry.is_settled then entry.hearing = {} end
+		for _, hear in ipairs(hearing) do hear() end
+	end
+	local go_on = nil --: is(go_on, Optional(Function({}, {})))
+	local function measure(path)
+		--: is(path, String)
+		local entry = entries[path]
+		local function settle()
+			is_busy = false
+			if entry then
+				entry.is_settled = true
+				tell(entry)
+			end
+			if go_on then go_on() end
+		end
+		if not entry or entry.is_settled then return settle() end
+		o.open({ path = path, bytes = nil }, function(film, why)
+			if not film or not film.sounds[1] then
+				if film then film:close() end
+				if why then o.log("can't read the waveform of " .. path .. ": " .. why) end
+				return settle()
+			end
+			film:peaks(1, function(peaks, trouble)
+				if peaks then entry.peaks = peaks end
+				if not peaks or peaks.is_complete then
+					film:close()
+					if peaks then keep(path, entry.stamp, peaks) elseif trouble then o.log("can't read the waveform of " .. path .. ": " .. trouble) end
+					return settle()
+				end
+				tell(entry)
+			end)
+		end)
+	end
+	go_on = function()
+		if is_busy then return end
+		local path = table.remove(waiting)
+		if not path then return end
+		is_busy = true
+		measure(path)
+	end
+
+	local function forget_oldest()
+		local oldest, least = nil, math.huge --: is(oldest, Optional(String))
+		for path, entry in pairs(entries) do
+			if entry.is_settled and entry.used < least then oldest, least = path, entry.used end
+		end
+		if oldest then entries[oldest], count = nil, count - 1 end
+	end
+
+	local function of(path, hear)
+		--: is(path, String); is(hear, Optional(Function({}, {})))
+		local entry = entries[path]
+		uses = uses + 1
+		if not entry then
+			local status = files.stat(path)
+			if not status then return nil end
+			local stamp = ("%d %d"):format(status.mtime, status.size)
+			local found = kept(path, stamp)
+			local new = { stamp = stamp, peaks = found, is_settled = found ~= nil, used = uses, hearing = {}, wave = nil, wave_of = nil, wave_length = 0 } --: is(new, Entry)
+			entry, entries[path], count = new, new, count + 1
+			if count > KEPT then forget_oldest() end
+			if not found then
+				waiting[#waiting + 1] = path
+				if go_on then go_on() end
+			end
+		end
+		entry.used = uses
+		if hear and not entry.is_settled then
+			entry.hearing[#entry.hearing + 1] = hear
+			-- Whoever listens plays it: before the tiles that wait.
+			for i, one in ipairs(waiting) do
+				if one == path then
+					table.remove(waiting, i)
+					waiting[#waiting + 1] = path
+					break
+				end
+			end
+		end
+		return entry.peaks
+	end
+	--: is_function(of, { String, Optional(Function({}, {})) }, { Optional(films.Peaks) })
+	local own = { of = of, wave = function(path, length, hear)
+		local peaks, entry = of(path, hear), entries[path]
+		if not peaks or not entry then return nil end
+		if entry.wave_of ~= peaks or entry.wave_length ~= length then entry.wave, entry.wave_of, entry.wave_length = M.wave(peaks, length), peaks, length end
+		return entry.wave
+	end } --: is(own, Service)
+	return own
+end
+--: is_function(M.new, { Options }, { Service })
+
+return M

@@ -6,6 +6,7 @@ local fields = require("ui.field")
 local lists = require("ui.list")
 local looks = require("ui.looks")
 local planes = require("ui.plane")
+local toolbars = require("ui.toolbar")
 
 local M = {}
 
@@ -35,7 +36,8 @@ local M = {}
 -- One item of source: a dropdown list, or with `spread` in its rule, radio buttons, which are styled as checks in the state "one".
 --: Choose = { kind = "one_of", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, source = controls.Source, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean) }
 -- A slider for a value from 0 to 1. text: the value in words, such as "1:02 of 3:40". set(value, is_dragged): is_dragged while the pointer moves it, and at the end false.
---: Range = { kind = "range", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, value = Number, text = String, set = Function({ Number, Boolean }, {}), off = Optional(Boolean) }
+-- wave: the waveform of what it goes through, drawn in a window where the slider is long enough.
+--: Range = { kind = "range", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, value = Number, text = String, set = Function({ Number, Boolean }, {}), off = Optional(Boolean), wave = Optional(toolbars.Wave) }
 -- A collapsible section. The content only exists while it's open.
 --: Unfold = { kind = "unfold", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, open = Boolean, set = Function({ Boolean }, {}), inside = Thing }
 -- is_navigation: links to elsewhere, a landmark for screen readers. menu: a context menu. It makes the group focusable, so that it can be opened with the keyboard.

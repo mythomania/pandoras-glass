@@ -13,7 +13,7 @@
 --     toolbars(), actions(), label(id): as way.View has them, for as long as something plays, is paused, or has ended without anything following it: the bar then
 --       has the file at its start until another one plays or the bar is closed
 --     close(): the view is gone
---   Voice: look(): the sound that is heard now (Look), or nil while there is none. times in seconds. go(at, is_dragged): as film.player's. length(): 0 until it's known. problem(): why it can't go on, as a reason for people; nil: it can
+--   Voice: look(): the sound that is heard now (Look), or nil while there is none. peaks(): the waveform of the whole file as far as it's known, for the timeline; hear() when there is more. times in seconds. go(at, is_dragged): as film.player's. length(): 0 until it's known. problem(): why it can't go on, as a reason for people; nil: it can
 --
 -- Where a file stands and how loud it is are kept as its own window keeps them (everything.ways.film's Kept), so the window goes on from there.
 local changes = require("things.changes")
@@ -45,6 +45,7 @@ local M = {}
 --:   length = Function({}, { Number }),
 --:   problem = Function({}, { Optional(String) }),
 --:   look = Function({}, { Optional(Look) }),
+--:   peaks = Function({}, { Optional(toolbars.Wave) }),
 --: }
 --: Wanted = {
 --:   at = Number,
@@ -361,6 +362,9 @@ function M.new(around, voices, host, stage)
 	end, tip = function(value)
 		local now = current
 		return { text = clock(value * (now and length(now) or 0)), picture = nil }
+	end, peaks = function()
+		local voice = current and current.voice
+		return voice and voice.peaks() or nil
 	end } --: is(timeline, toolbars.Slider)
 	local volume = { is = "slider", id = "volume", label = "Volume", wide = 72, value = function()
 		local now = current
@@ -423,7 +427,8 @@ function M.new(around, voices, host, stage)
 		local now = current
 		if not now or now.key ~= key or now.is_ended then return nil end
 		local whole = length(now)
-		return { share = whole > 0 and min(1, position(now) / whole) or 0, seek = function(share, is_dragged) seek(now, share, is_dragged) end }
+		local voice = now.voice
+		return { share = whole > 0 and min(1, position(now) / whole) or 0, seek = function(share, is_dragged) seek(now, share, is_dragged) end, wave = voice and voice.peaks() or nil }
 	end, toolbars = function()
 		noted:read("now")
 		return current and { bar } or {}

@@ -4,6 +4,7 @@
 --     open, play: linux.system's open_film and play_film. path_of(at): everything.disk's; a file that isn't on a disk isn't played here
 --     facts(at, told): told(film.facts' Facts), for the length where the decoder knows none
 --     first_volume(), after(): the settings sound.default_volume_percent, from 0 to 1, and sound.after_playing
+--     peaks: everything.sound_peaks' wave
 --     display(), show(kind): the settings of what moves with the sound (everything.moving_levels' Display), and writes sound.visualization
 local film_facts = require("film.facts")
 local films = require("film.film")
@@ -11,6 +12,7 @@ local players = require("film.player")
 local playing_here = require("everything.playing_here")
 local moving_levels = require("everything.moving_levels")
 local player_look = require("everything.player_look")
+local toolbars = require("ui.toolbar")
 
 --: Options = {
 --:   open = Function({ films.From, films.Opened }, {}),
@@ -21,6 +23,7 @@ local player_look = require("everything.player_look")
 --:   after = Function({}, { String }),
 --:   display = Function({}, { moving_levels.Display }),
 --:   show = Function({ String }, {}),
+--:   peaks = Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Wave) }),
 --: }
 
 return function(o)
@@ -37,6 +40,9 @@ return function(o)
 			local player = o.play(film, { at = wanted.at, volume = wanted.volume, speed = wanted.speed, sound = 1, size = nil, text = nil, takes_planes = nil })
 				local is_closed, read_length = false, nil --: is(read_length, Optional(Number))
 			player.changed = hear
+			o.peaks(path, 0, function()
+				if not is_closed then hear() end
+			end)
 			if not film.length then
 				o.facts(one.at, function(found)
 					read_length = found and found.length_seconds
@@ -52,7 +58,8 @@ return function(o)
 				end, is_playing = function() return player.is_playing end, is_over = function() return player.is_over end, position = function()
 					local _, at = player:now(0)
 					return at
-				end, length = function() return film.length or read_length or 0 end, problem = function() return player.problem end, look = player_look(player) } --: is(voice, playing_here.Voice)
+				end, length = function() return film.length or read_length or 0 end, problem = function() return player.problem end, look = player_look(player),
+				peaks = function() return o.peaks(path, film.length or read_length or 0, nil) end } --: is(voice, playing_here.Voice)
 			told(voice, "")
 		end)
 	end } --: is(own, playing_here.Voices)

@@ -55,7 +55,7 @@ function M.new(browser, types, sound)
 			-- Not a number until the metadata is there, and without end for a stream.
 			local seconds = audio.duration
 			return seconds == seconds and seconds < math.huge and seconds or 0
-		end, problem = function() return trouble end, look = function() return nil end } --: is(voice, playing_here.Voice)
+		end, problem = function() return trouble end, look = function() return nil end, peaks = function() return nil end } --: is(voice, playing_here.Voice)
 		told(voice, "")
 	end } --: is(own, playing_here.Voices)
 	return own

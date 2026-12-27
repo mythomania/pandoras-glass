@@ -49,6 +49,7 @@ local way = require("everything.way")
 --:   stage = Optional(one_playing.Stage),
 --:   display = Optional(Function({}, { moving_levels.Display })),
 --:   show = Optional(Function({ String }, {})),
+--:   peaks = Optional(Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Wave) })),
 --: }
 --: Volumes = { first = Function({}, { Number }), master = Function({}, { Number }), set_master = Function({ Number }, {}), set_first = Function({ Number }, {}) }
 --: Named = { title = String, language = String }
@@ -485,7 +486,11 @@ return function(o)
 					is_dragging = is_dragged
 					now:go(value * length(), is_dragged)
 					if is_dragged then hear() else changed() end
-				end, tip = tip, left = leave_tip } --: is(timeline, toolbars.Slider)
+				end, tip = tip, left = leave_tip, peaks = function()
+					-- Of an audio file: a video's timeline shows its frames.
+					local path = o.peaks and film and not film.pictures and o.path_of(around.at())
+					return path and o.peaks and o.peaks(path, length(), nil) or nil
+				end } --: is(timeline, toolbars.Slider)
 			local volume = { is = "slider", id = "volume", label = "Volume", wide = 72, value = function() return state.is_muted and 0 or state.volume end, text = function() return percent(state.is_muted and 0 or state.volume) end,
 				set = function(value, is_dragged) set_volume(value, not is_dragged) end, tip = function(value) return { text = percent(value), picture = nil } end, least = 330 } --: is(volume, toolbars.Slider)
 			local bar = { id = "player", label = "Player", is_idle_hidden = function() return player ~= nil and player.is_playing and film ~= nil and film.pictures ~= nil end, parts = function()
@@ -662,6 +667,12 @@ return function(o)
 			local offered = nil --: is(offered, Optional(way.View))
 			load(function()
 				if is_closed then return end
+				local path = o.peaks and film and not film.pictures and o.path_of(around.at())
+				if path and o.peaks then
+					o.peaks(path, 0, function()
+						if not is_closed then noted:wrote("now") end
+					end)
+				end
 				if o.facts then
 					o.facts(around.at(), function(found)
 						if is_closed then return end
