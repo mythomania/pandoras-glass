@@ -9,6 +9,7 @@
 --     Texts have to be equal, except for upper and lower case. A list means any of its values.
 --     "program": the id of the program, such as "org.mozilla.firefox", where it's known or can be guessed (docs/clipboard.md). "origin": "this program" or "another program". "format": a MIME type. "secret": marked as a password.
 --     "encrypted", "removable": it's from a file on such a disk. "hour": 0 to 23
+--   on: whether anything is remembered at all; the switch of the whole history
 --   other_programs: whether copies made in other programs are remembered at all; the rules apply to them as well
 local by = require("finding.conditions_by")
 local json = require("web.json")
@@ -20,7 +21,7 @@ local M = {}
 --: local Json = json.Json
 --: Remember = OneOf("no", "until the program ends", "on disk")
 --: Rule = { when = List(property.Condition), remember = Remember, days = Optional(Number) }
---: Settings = { rules = List(Rule), other_programs = Boolean, most_format_bytes = Number, most_bytes = Number }
+--: Settings = { is_on = Boolean, rules = List(Rule), other_programs = Boolean, most_format_bytes = Number, most_bytes = Number }
 --: About = { types = List(String), origin = String, program = Optional(String), is_secret = Boolean, is_encrypted = Boolean, is_removable = Boolean, hour = Number }
 
 M.THIS, M.ANOTHER = "this program", "another program"
@@ -67,12 +68,12 @@ function M.read(value, first)
 	if value == nil then return nil, "it isn't valid JSON" end
 	return attempt(function()
 		local f = values.fields(value)
-		local list, others, format, all = first.rules, f.other_programs, f.largest_format_mib, f.all_mib
+		local list, others, format, all, is_on = first.rules, f.other_programs, f.largest_format_mib, f.all_mib, f.on
 		if f.rules ~= nil then
 			list = {}
 			for i, one in ipairs(values.items(f.rules)) do list[i] = rule_of(one) end
 		end
-		local settings = { rules = list, other_programs = others == nil and first.other_programs or others == true, most_format_bytes = type(format) == "number" and format * MIB or first.most_format_bytes,
+		local settings = { is_on = is_on == nil and first.is_on or is_on == true, rules = list, other_programs = others == nil and first.other_programs or others == true, most_format_bytes = type(format) == "number" and format * MIB or first.most_format_bytes,
 			most_bytes = type(all) == "number" and all * MIB or first.most_bytes } --: is(settings, Settings)
 		return settings
 	end)

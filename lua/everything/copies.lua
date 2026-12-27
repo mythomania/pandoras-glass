@@ -4,7 +4,8 @@
 --     history: for `special`, copies.special has to be given to it. reach, path_of, shown, read_file, file_with: as in everything.program
 --     open_list(listed) -> the finder with this list. open(at, name): a window. confirm(asked): asks first (everything.confirm). settings(): opens the settings. say(text): next to the window in front
 --     front(): the path of what the window in front shows, or nil. place_of(path): whether it's on an encrypted or a removable disk
---     mark: a type that only this run of the program offers. others: whether copies from other programs are remembered: is_on(), set(is_on). needs_x11(): whether that only works through XWayland here. leaves_out(id): whether nothing from this program is remembered; leave_out(id, is_so). name_of(id): what people call it. The two that change something say themselves what goes wrong; nil: this system can't tell
+--     mark: a type that only this run of the program offers. others: whether copies from other programs are remembered: is_on(), set(is_on). needs_x11(): whether that only works through XWayland here. uses_x11(): whether it's doing that now. leaves_out(id): whether nothing from this program is remembered; leave_out(id, is_so). name_of(id): what people call it. The two that change something say themselves what goes wrong; nil: this system can't tell
+--     switch: of the whole history: is_on(), set(is_on), which says itself what goes wrong. days(): how many days what is copied now is kept, or nil if that's not in days
 --     clear_clipboard(). small(at): how the thing at an address looks in a list, or nil. time_text(unix_time): such as "14:05" or "December 24, 14:05". now_ms, wake, unix_time
 --   Copies:
 --     tools: for every window: "clipboard_history" and "paste_as"
@@ -12,7 +13,9 @@
 --     offered(things) -> what a copy in the history gives when it's copied or dragged, or nil if it isn't one
 --     actions_of(things, done) -> what can be done with copies, or nothing if one of them isn't a copy
 --     restore(when_used): after a start: puts the last copy back on the clipboard if that is empty. when_used: as of ui.window
---     watch(desktop): hears of copies in other programs from this clipboard.system_clipboard, and puts the last copy back when the clipboard becomes empty. Takes the place of restore
+--     is_on(), set_on(is_on): the whole history. clear(): deletes all copies, after asking
+--     introduction(shortcut): what a person has to know about it before it remembers anything, or nil while it's off. shortcut: the keys that show the history, or nil
+--     watch(desktop, is_start): hears of copies in other programs from this clipboard.system_clipboard, and puts the last copy back when the clipboard becomes empty. Takes the place of restore. is_start: what is on the clipboard already counts as copied now; otherwise only what comes after it
 --   copies.PLACE: the address of the folder with all copies (clipboard.history_folder)
 local cells = require("tables.copied")
 local confirms = require("everything.confirm")
@@ -40,11 +43,12 @@ local M = {}
 --: local Json = json.Json
 --: Tool = { id = String, run = Function({ ui_windows.Inside }, {}) }
 -- show: the clipboard history, without a window to paste into.
---: Others = { is_on = Function({}, { Boolean }), needs_x11 = Function({}, { Boolean }), set = Function({ Boolean }, {}), name_of = Function({ String }, { String }), leaves_out = Function({ String }, { Boolean }), leave_out = Function({ String, Boolean }, {}) }
+--: Switch = { is_on = Function({}, { Boolean }), set = Function({ Boolean }, {}), days = Function({}, { Optional(Number) }) }
+--: Others = { is_on = Function({}, { Boolean }), uses_x11 = Function({}, { Boolean }), needs_x11 = Function({}, { Boolean }), set = Function({ Boolean }, {}), name_of = Function({ String }, { String }), leaves_out = Function({ String }, { Boolean }), leave_out = Function({ String, Boolean }, {}) }
 --: Options = { history = histories.History, reach = reaching.Reach, path_of = Function({ String }, { Optional(String) }), shown = Function({ String }, { String }), read_file = Function({ String }, { Optional(String), Optional(String) }), file_with = Function({ String, String }, { Optional(String) }),
 --:   open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), confirm = Function({ confirms.Asked }, {}), settings = Function({}, {}), say = Function({ String }, {}), front = Function({}, { Optional(String) }), place_of = Function({ String }, { indexed.Place }),
---:   mark = String, others = Optional(Others), clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.Small) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
---: Copies = { tools = List(Tool), show = Function({}, {}), heard = Function({ selections.Offered }, { selections.Offered }), watch = Function({ system_clipboard.SystemClipboard }, {}), offered = Function({ List(thing.Thing) }, { Optional(selections.Offered) }), actions_of = Function({ List(thing.Thing), doing.Done }, { List(invoking.Action) }), restore = Function({ Function({ Function({ windows.Window }, {}) }, {}) }, {}) }
+--:   mark = String, switch = Switch, others = Optional(Others), clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.Small) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: Copies = { tools = List(Tool), show = Function({}, {}), is_on = Function({}, { Boolean }), set_on = Function({ Boolean }, {}), clear = Function({}, {}), introduction = Function({ Optional(String) }, { Optional(String) }), heard = Function({ selections.Offered }, { selections.Offered }), watch = Function({ system_clipboard.SystemClipboard, Boolean }, {}), offered = Function({ List(thing.Thing) }, { Optional(selections.Offered) }), actions_of = Function({ List(thing.Thing), doing.Done }, { List(invoking.Action) }), restore = Function({ Function({ Function({ windows.Window }, {}) }, {}) }, {}) }
 
 M.PLACE = "copies"
 local TITLE = "Clipboard history"
@@ -239,6 +243,29 @@ function M.new(o)
 		return out
 	end
 	--: is_function(about_programs, { List(Copy), String }, { List(palettes.Item) })
+	local function set_on(is_on)
+		--: is(is_on, Boolean)
+		o.switch.set(is_on)
+		if o.switch.is_on() ~= is_on then return end
+		o.say(is_on and "The clipboard history is on" or "The clipboard history is off, and nothing you copy is remembered.\nEarlier copies stay until they expire. To delete them now, search for “Clear clipboard history”.")
+	end
+	--: is_function(set_on, { Boolean }, {})
+	local function clear()
+		o.confirm({ question = "Clear the clipboard history?", about = "All copies will be deleted permanently. This can't be undone.", yes = "Clear", run = function()
+			if history.last() then o.clear_clipboard() end
+			history.erase_all(function(why) o.say(why and "Can't clear the clipboard history: " .. why or "The clipboard history is empty") end)
+		end })
+	end
+	local function introduction(shortcut)
+		--: is(shortcut, Optional(String))
+		if not o.switch.is_on() then return nil end
+		local others, days = o.others, o.switch.days()
+		local has_others = others ~= nil and others.is_on()
+		return "Everything is also a clipboard manager.\nWhile it's running, what you copy" .. (has_others and " in any program" or " in it") .. " is remembered" .. (days and (" for %g days"):format(days) or "")
+			.. ".\nPasswords that are marked as secret aren't." .. (shortcut and "\n" .. shortcut .. " shows the clipboard history." or "") .. (has_others and others ~= nil and others.uses_x11() and "\nOn this desktop, that keeps XWayland running, which takes about 50 MB of memory." or "")
+			.. "\nTo turn it off, search for “Turn off clipboard history”."
+	end
+	--: is_function(introduction, { Optional(String) }, { Optional(String) })
 	local function commands()
 		local out = {} --: is(out, List(palettes.Item))
 		local function pause(seconds)
@@ -249,7 +276,12 @@ function M.new(o)
 			end
 		end
 		--: is_function(pause, { Optional(Number) }, { Function({}, {}) })
-		if history.paused() then
+		local is_on = o.switch.is_on()
+		if not is_on then
+			local on = item("on", "Turn on clipboard history", "remember start enable", function() set_on(true) end)
+			on.is_first, on.is_last, on.note = true, nil, "The clipboard history is off"
+			out[1] = on
+		elseif history.paused() then
 			local resume = item("resume", "Resume clipboard history", "pause continue remember", pause(0))
 			resume.is_first, resume.is_last, resume.note = true, nil, (pause_text() or "")
 			out[1] = resume
@@ -259,13 +291,8 @@ function M.new(o)
 			out[3] = item("pause", "Pause until resumed", "stop private incognito", pause(nil))
 		end
 		out[#out + 1] = item("manage", "Open as folder", "manage delete tag save window", function() o.open(M.PLACE, TITLE) end)
-		out[#out + 1] = item("clear", "Clear clipboard history…", "delete remove erase all permanently", function()
-			o.confirm({ question = "Clear the clipboard history?", about = "All copies will be deleted permanently. This can't be undone.", yes = "Clear", run = function()
-				if history.last() then o.clear_clipboard() end
-				history.erase_all(function(why) o.say(why and "Can't clear the clipboard history: " .. why or "The clipboard history is empty") end)
-			end })
-		end)
-		local others = o.others
+		out[#out + 1] = item("clear", "Clear clipboard history…", "delete remove erase all permanently", clear)
+		local others = is_on and o.others or nil
 		if others and others.is_on() then
 			out[#out + 1] = item("others", "Stop remembering copies from other programs", "all applications system desktop off", function() others.set(false) end)
 		elseif others then
@@ -274,6 +301,7 @@ function M.new(o)
 					yes = "Remember", run = function() others.set(true) end })
 			end)
 		end
+		if is_on then out[#out + 1] = item("off", "Turn off clipboard history", "stop disable remember", function() set_on(false) end) end
 		out[#out + 1] = item("settings", "Clipboard settings…", "rules days size programs passwords", o.settings)
 		return out
 	end
@@ -363,7 +391,7 @@ function M.new(o)
 	end
 	--: is_function(paste_as, { ui_windows.Inside }, {})
 
-	return { show = function() show_history(nil) end, tools = { { id = "clipboard_history", run = show_history }, { id = "paste_as", run = paste_as } }, heard = function(offered)
+	return { is_on = o.switch.is_on, set_on = set_on, clear = clear, introduction = introduction, show = function() show_history(nil) end, tools = { { id = "clipboard_history", run = show_history }, { id = "paste_as", run = paste_as } }, heard = function(offered)
 		first_copy, was_put_back = nil, false
 		local again = picked and picked.offered == offered and picked.copy or nil
 		if again and again.origin == rules.ANOTHER and not (o.others and o.others.is_on()) then
@@ -377,11 +405,17 @@ function M.new(o)
 			if type_ == formats.TEXT then selections.read_text(given, fn) else given.read(type_, fn) end
 		end })
 		return is_watching and system_clipboard.marked(offered, o.mark) or offered
-	end, watch = function(desktop)
+	end, watch = function(desktop, is_start)
+		--: is(is_start, Boolean)
 		is_watching = true
+		local is_first = not is_start
 		desktop.follow(function(change)
 			changed = changed + 1
 			local mine, given = changed, change.given
+			if is_first then
+				is_first = false
+				return
+			end
 			if given then
 				if given.types[o.mark] then return end
 				first_copy, was_put_back = nil, false
@@ -398,13 +432,13 @@ function M.new(o)
 				end
 				--: is_function(heard, { Optional(String), Boolean }, {})
 				-- While these copies aren't remembered, nobody has to be asked.
-				if not (o.others and o.others.is_on()) then return heard(nil, false) end
+				if not (o.switch.is_on() and o.others and o.others.is_on()) then return heard(nil, false) end
 				return change.find_program(heard)
 			end
-			if was_put_back then return end
+			if was_put_back or not o.switch.is_on() then return end
 			o.wake(function()
 				local copy = history.last() or first_copy
-				if mine ~= changed or not copy then return end
+				if mine ~= changed or not copy or not o.switch.is_on() then return end
 				was_put_back = true
 				desktop.offer(system_clipboard.marked(offered_of(copy), o.mark))
 				history.put_back(copy)
@@ -447,7 +481,7 @@ function M.new(o)
 				-- Its own clipboard says nothing before it has the focus, and with a key or a press it has.
 				if win:given("clipboard") then return end
 				local copy = first_copy
-				if not copy or history.last() or is_watching then return end
+				if not copy or history.last() or is_watching or not o.switch.is_on() then return end
 				win:offer("clipboard", offered_of(copy))
 				history.put_back(copy)
 			end)

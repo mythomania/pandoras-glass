@@ -32,7 +32,7 @@ M.people = {
 	switch_same = { label = "Switch to another window of this type…", words = "open windows list texts tabs go to", is_here = true },
 	restart = { label = "Restart to update", words = "new version upgrade quit reopen", is_here = true },
 	quit = { label = "Quit (windows reopen next time)", is_here = true, is_last = true },
-	-- These four are in the search window only, as they're about no window.
+	-- These are in the search window only, as they're about no window.
 	key_anywhere = { label = "Open search with a key from anywhere", words = "global shortcut hotkey launcher summon desktop", is_here = true },
 	no_key_anywhere = { label = "Stop opening search with a key from anywhere", words = "global shortcut hotkey launcher", is_here = true },
 	stay = { label = "Keep running when all windows are closed", words = "background launcher stay tray", is_here = true },
@@ -41,6 +41,9 @@ M.people = {
 	drops = { label = "Accept drops on the desktop", words = "drag empty space background wallpaper", is_here = true },
 	no_drops = { label = "Stop accepting drops on the desktop", words = "drag empty space background wallpaper", is_here = true },
 	no_stay = { label = "Stop running when all windows are closed", words = "background launcher stay tray", is_here = true },
+	clipboard_on = { label = "Turn on clipboard history", words = "clipboard manager remember copies", is_here = true },
+	clipboard_off = { label = "Turn off clipboard history", words = "clipboard manager stop disable remember copies", is_here = true },
+	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", is_here = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
 	open_link = { label = "Open link", words = "browser web page address url" },
@@ -500,13 +503,14 @@ M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, li
 -- The clipboard settings, as they are written into clipboard.json when the user opens them (clipboard.rules says what can be in it). The first rule that matches a copy counts.
 M.clipboard = [[
 {
+	"on": true,
 	"rules": [
 		{ "when": { "secret": true }, "remember": "no" },
 		{ "when": { "origin": "this program", "encrypted": true }, "remember": "until the program ends" },
 		{ "when": { "origin": "this program", "removable": true }, "remember": "until the program ends" },
 		{ "when": {}, "remember": "on disk", "days": 30 }
 	],
-	"other_programs": false,
+	"other_programs": true,
 	"largest_format_mib": 64,
 	"all_mib": 2048
 }
