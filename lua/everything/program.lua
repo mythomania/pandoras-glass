@@ -31,6 +31,7 @@ local asking = require("everything.asks")
 local notifiers = require("notifications.notifier")
 local arounds = require("everything.around")
 local bindings = require("ui.bindings")
+local color_choosers = require("ui.color_chooser")
 local changes = require("things.changes")
 local confirms = require("everything.confirm")
 local copying = require("everything.copies")
@@ -169,7 +170,7 @@ local M = {}
 --:   open_link = Optional(Function({ String, Function({ String }, {}) }, {})),
 --:   download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Running })),
 --:   target_of = Function({ String }, { String }),
---:   pick_color = Optional(Function({ Function({ Number }, {}) }, {})),
+--:   color_dialog = Optional(color_choosers.Dialog), palette = Optional(List(color_choosers.Named)), pick_color = Optional(color_choosers.Pick),
 --:   copy_color = Optional(Function({}, {})),
 --:   notebooks = Optional(Notebooks),
 --:   anywhere = Optional(Anywhere),
@@ -1738,7 +1739,7 @@ function M.new(o)
 			opening = opening - 1
 			go_on()
 		end)
-	end, open_inside = open_inside, is_draft = is_draft, pick_color = o.pick_color, confirm = confirm, find_around = function(path, text, from)
+	end, open_inside = open_inside, is_draft = is_draft, color_dialog = o.color_dialog, palette = o.palette, pick_color = o.pick_color, confirm = confirm, find_around = function(path, text, from)
 		local folder = folder_around(path)
 		if not folder then return end
 		open_at(disk.at_of(reach, folder), name_of(folder), nil, function(own, trouble)

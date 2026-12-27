@@ -404,11 +404,15 @@ local function open_window(o, options)
 	end
 	local function stand()
 		local out = {} --: is(out, List(besides.Control))
+		noted:read("open")
+		-- The open panel hangs down over what is below a small window, whose surfaces the desktop may stack above it.
+		local open_side = open_id and (sides[open_id] or "top_left") or "bottom_left"
+		local is_covered = open_side:find("^top") ~= nil
 		local place = {} --: is(place, Map(String, Number))
 		for i, one in ipairs(o.beside) do place[one.id] = i end
 		for _, one in ipairs(options.controls()) do
 			local how, side = STANDS[one.id], one.at and ((one.buttons or one.id == "said") and "below" or "over_bottom") or sides[one.id]
-			if side then out[#out + 1] = { key = one.id, side = side, at = one.at, make = how and how.make or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), raw = how ~= nil and how.raw, is_kept = one.is_kept or one.id == open_id } end
+			if side and not (is_covered and side:find("^bottom")) then out[#out + 1] = { key = one.id, side = side, at = one.at, make = how and how.make or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), raw = how ~= nil and how.raw, is_kept = one.is_kept or one.id == open_id } end
 		end
 		local last = place.name or 0
 		table.sort(out, function(a, b) return (place[a.key] or last) < (place[b.key] or last) end)

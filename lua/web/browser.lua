@@ -54,7 +54,8 @@
 --:   insertBefore = Function({ Element, Optional(Element) }, {}), scrollIntoView = Function({ ViewOptions }, {}), scrollTo = Function({ ScrollOptions }, {}), scrollBy = Function({ ScrollOptions }, {}), showPopover = Function({ PopoverOptions }, {}), hidePopover = Function({}, {}),
 --:   clientLeft = Number, clientTop = Number, clientWidth = Number, clientHeight = Number, offsetTop = Number, offsetWidth = Number, offsetHeight = Number, scrollLeft = Number, scrollTop = Number, scrollWidth = Number, scrollHeight = Number }
 --: extends(Element, EventTarget)
---: HTMLInputElement = { value = String, checked = Boolean, indeterminate = Boolean }
+--: HTMLInputElement = { showPicker = Function({}, {}), value = String, checked = Boolean, indeterminate = Boolean }
+--: EyeDroppers = { new = Function({}, { { open = Function({}, { Promise({ sRGBHex = String }) }) } }) }
 --: Inputs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLInputElement) }) }
 -- Positions count UTF-16 units, from 0.
 --: HTMLTextAreaElement = { value = String, selectionStart = Number, selectionEnd = Number, selectionDirection = String, setSelectionRange = Function({ Number, Number, String }, {}) }
@@ -202,7 +203,7 @@
 --:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),
 --:   Element = Elements, IntersectionObserver = IntersectionObservers, Blob = Blobs, TextEncoder = TextEncoders, URL = Urls, Date = Dates, Intl = Intl,
---:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), encodeURIComponent = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
+--:   EyeDropper = Optional(EyeDroppers), matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), encodeURIComponent = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
 --:   setTimeout = Function({ Function({}, {}), Number }, { Timer }), clearTimeout = Function({ Optional(Timer) }, {}) }
 
 return {}

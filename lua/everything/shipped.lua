@@ -1,6 +1,7 @@
 -- What the program begins with, as data, and the only place where any of it is said: what people can do and what that is called, by which keys and movements, where it is in the marking menu, and
 -- what is around a thing. All of it a person can have otherwise: what they have changed is kept beside it and lies over it.
 local bindings = require("ui.bindings")
+local color_choosers = require("ui.color_chooser")
 local declared = require("data.declared")
 local json = require("web.json")
 local values = require("web.values")
@@ -219,6 +220,7 @@ M.people = {
 	erase_copy = { label = "Delete copy permanently…", words = "erase remove clipboard history", is_destructive = true, only_chosen = true },
 	leave_out_program = { label = "Don't remember copies from this app…", words = "exclude ignore block application program clipboard history", only_chosen = true },
 	look_desktop = { label = "Use system theme", is_here = true },
+	background_color = { label = "Background color…", words = "behind transparent transparency solid fill picture", is_here = true },
 	behind_nothing = { label = "Show picture without background", is_here = true },
 	behind_color = { label = "Show picture on solid color", is_here = true },
 	behind_checkerboard = { label = "Show picture on checkerboard", is_here = true },
@@ -565,7 +567,7 @@ M.signs = {
 --: is(M.signs, Map(String, List(List(Number))))
 -- The colors that the drawing tools offer. The first is the one they begin with.
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
---: is(M.palette, List({ label = String, color = Number }))
+--: is(M.palette, List(color_choosers.Named))
 -- The key that is proposed to the desktop for an action that somebody wants a shortcut from anywhere for (desktop.global_shortcuts). The person or the desktop decides.
 -- Each has two actions that turn it on and off: its id with "_key", and with "no_" before that.
 M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false } }
@@ -783,6 +785,7 @@ M.groups = {
 		behind_nothing
 		behind_color
 		behind_checkerboard
+		background_color
 		behind_picture
 		click_through
 		not_click_through

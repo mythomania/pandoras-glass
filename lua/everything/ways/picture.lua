@@ -19,7 +19,7 @@ local picture_formats = require("everything.picture_formats")
 local places = require("actions.places")
 local boards = require("boards.board")
 local drawings = require("drawings.drawing")
-local drawing_tools = require("drawings.tools")
+local color_choosers = require("ui.color_chooser")
 local drawn = require("boards.drawn")
 local fillings = require("picture.filled")
 local filling = require("ui.filling")
@@ -50,7 +50,7 @@ local way = require("everything.way")
 --: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.Filled }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(boards.Item), Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { fill_behind = on_plane.FillBehind, first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: extends(drawings.Tool, way.Tool)
---: Draw = { palette = List(drawing_tools.Named), new_id = Function({}, { String }) }
+--: Draw = { palette = List(color_choosers.Named), new_id = Function({}, { String }) }
 --: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener, draw = Optional(Draw) }
 
 local DRAGS = { "select area", "pan view" } --: is(DRAGS, List(String))
@@ -348,7 +348,7 @@ return function(o)
 					return out
 				end
 				--: is_function(left_out, {}, { List(planes.Mark) })
-				local function behind() return around.seen("picture", around.thing).behind end
+				local function behind() return around.tried_background() and "color" or around.seen("picture", around.thing).behind end
 				--: is_function(behind, {}, { String })
 				local crops = { id = "crop", stays = true, says = "", begin = function() end, finish = function()
 					is_cropping = false
@@ -372,7 +372,7 @@ return function(o)
 				end, drag_of = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, size = drawings.size_for(whole.width, whole.height), say = around.say, ask = function(label, text, area, got)
 					local scale = plane:shows()
 					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
-				end, pick_color = around.pick_color, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
+				end, color_dialog = around.color_dialog, pick_color = around.pick_color, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
 				local function is_drawing() return drawing ~= nil and drawing.is_drawing() end
 				--: is_function(is_drawing, {}, { Boolean })

@@ -248,6 +248,7 @@ function Colors.read(at)
 		border = setting(at, "border", COLOR, 0xffc3c9d4, "Lines and borders."),
 		accent = setting(at, "accent", COLOR, 0xff2f6fde, "Selection and focus."),
 		danger = setting(at, "danger", COLOR, 0xffa51219, "Destructive actions."),
+		picture_background = optional(at, "picture_background", COLOR, "Behind transparent images and models, if transparent_picture_background is \"color\". Not set: the same as background."),
 		crop_shade = setting(at, "crop_shade", COLOR, 0xff000000, "The cropped-off area."),
 	}, Colors)
 end

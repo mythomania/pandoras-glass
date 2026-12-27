@@ -35,7 +35,7 @@ local floor, max, min = math.floor, math.max, math.min
 -- For a document that lua/pages draws. The sheet is for what is around it. raised: behind code and headings of tables. letters: a factor for their size. own_paper: how opaque the background is that a document brings along itself, 0 to 1: all of it, unless the settings say how opaque windows are.
 --: Document = { sheet = looks.Sheet, ink = Number, pale = Number, line = Number, accent = Number, raised = Number, letters = Number, own_paper = Number, halo = Optional({ color = Number, wide = Number }) }
 -- opaque: the colors of a control that lies over other text.
---: Seen = { opaque = markings.Colors, background = Optional(Background), picture_mode = String, insets = Optional(List(Number)), document = Document, search = Function({ Number }, { looks.Sheet }), folder = Function({ Number, Optional(List(Number)) }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), layout = Map(String, String), help = Help, editor = declared_settings.TextEditor, hides = Function({ String }, { Boolean }), model = declared_settings.Model, font = Optional(choices.Choice), code_font = Optional(choices.Choice), colors = markings.Colors, marking = markings.Colors, panel = markings.Colors, backdrop = Backdrop, marking_opacity = Number, panel_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
+--: Seen = { picture_background = Optional(Number), opaque = markings.Colors, background = Optional(Background), picture_mode = String, insets = Optional(List(Number)), document = Document, search = Function({ Number }, { looks.Sheet }), folder = Function({ Number, Optional(List(Number)) }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String, Optional(Number) }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), layout = Map(String, String), help = Help, editor = declared_settings.TextEditor, hides = Function({ String }, { Boolean }), model = declared_settings.Model, font = Optional(choices.Choice), code_font = Optional(choices.Choice), colors = markings.Colors, marking = markings.Colors, panel = markings.Colors, backdrop = Backdrop, marking_opacity = Number, panel_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
 
 -- How large a thing in a folder is, in heights of the text.
 M.SIDE = 8
@@ -391,20 +391,25 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 	end
 	--: is_function(folder, { Number, Optional(List(Number)) }, { looks.Sheet })
 	-- “mark”: what goes when it's cropped. “draft”: what stays.
-	local function picture(behind)
-		--: is(behind, String)
-		local page = { color = inked, halo = halo_of(outlined or behind == "nothing" and 1 or 0), size = letters } --: is(page, looks.Rule)
-		if behind == "color" then page.fill = color("paper", paper)
+	-- trying: a color instead of the one that is set.
+	local own_behind = colors.picture_background.value
+	local function picture(behind, trying)
+		--: is(behind, String); is(trying, Optional(Number))
+		local filled = trying or own_behind or paper
+		-- What is written on it is in the usual color, which may be hard to read on another ground.
+		local is_hard = behind == "color" and contrast(ink, mixed(filled, paper, floor(filled / 2 ^ 24) % 256 / 255)) < 4.5
+		local page = { color = inked, halo = halo_of(outlined or (behind == "nothing" or is_hard) and 1 or 0), size = letters } --: is(page, looks.Rule)
+		if behind == "color" then page.fill = color("behind", filled)
 		elseif behind == "checkerboard" then page.behind = { { kind = "picture", picture = M.CHECKERS, mode = "tile", wide = SQUARE * 2 } } end
 		local outline = look.crop_tool.outline_scale.value
-		local known = pictures[behind] or looks.sheet({ page = page, trouble = { size = 0.875 }, both = { lay = { kind = "across", gap = 0.375 } },
+		local known = not trying and pictures[behind] or looks.sheet({ page = page, trouble = { size = 0.875 }, both = { lay = { kind = "across", gap = 0.375 } },
 			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } },
 			plane = { when = { { active = true, ring = looks.NONE } } }, mark = { fill = color("cut", thin(colors.crop_shade.value, look.crop_tool.shade_opacity.value)) },
 			draft = { name = "kept", shadows = outline > 0 and { { x = 0, y = 0, blur = 0, spread = 0.125 * outline, color = color("kept-around", paper) }, { x = 0, y = 0, blur = 0, spread = 0.0625 * outline, color = color("kept-line", ink) } } or nil } })
-		pictures[behind] = known
+		if not trying then pictures[behind] = known end
 		return known
 	end
-	--: is_function(picture, { String }, { looks.Sheet })
+	--: is_function(picture, { String, Optional(Number) }, { looks.Sheet })
 	local own_button = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft }, { active = true, ring = accented } } } --: is(own_button, looks.Rule)
 	local document = { ink = ink, pale = pale, line = thin(line, max(0.5, 0.8 * edge)), accent = accent, raised = thin(ink, 0.08), letters = letters, own_paper = is_opacity_set and window or 1, halo = window_halo > 0 and { color = paper, wide = HALO * window_halo } or nil,
 		sheet = looks.sheet(with_search({ page = { fill = ground, color = inked, halo = window_edge, size = letters }, top = { across = 1.25 * space }, trouble = { size = 0.875, down = 0.375 }, search_bar = { lay = { kind = "across", gap = 0.5 }, down = 0.5 },
@@ -412,7 +417,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 			-- Instead of the document: why it isn't there, and buttons that change that.
 			says = { across = 1, down = 0.75, lay = { kind = "down", gap = 0.625 } }, buttons = { lay = { kind = "across", gap = 0.375 } } })) } --: is(document, Document)
 	return {
-		document = document, search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, behind = look.transparent_picture_background.value, background = background, picture_mode = look.picture.scaling_mode.value, insets = look.picture.nine_patch_edges_pixels.value, through = look.click_through_empty_space.value,
+		document = document, search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, picture_background = own_behind, behind = look.transparent_picture_background.value, background = background, picture_mode = look.picture.scaling_mode.value, insets = look.picture.nine_patch_edges_pixels.value, through = look.click_through_empty_space.value,
 		sort = sort, filter = filter, font = font, code_font = code_font, layout = layout, editor = look.text_editor, hides = hidden_by(look.window_controls), model = look.model, help = { problems = look.typing_help.problem_markers.value, completion = look.typing_help.completion_suggestions.value, explanations = look.typing_help.hover_explanations.value },
 		unknown = looks.sheet({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1, down = 1 }, text = {} }),
 		sharing = looks.sheet({

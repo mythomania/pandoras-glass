@@ -9,7 +9,7 @@
 local board_way = require("everything.ways.board")
 local boards = require("boards.board")
 local display = require("draw.list")
-local drawing_tools = require("drawings.tools")
+local color_choosers = require("ui.color_chooser")
 local drawn = require("boards.drawn")
 local hash = require("web.hash")
 local ids = require("boards.ids")
@@ -30,7 +30,7 @@ local MOST = 2048
 local BESIDE = 0.03
 
 --: Embedded = { image = Optional(paints.Image), why = String }
---: Options = { palette = List(drawing_tools.Named), random = Function({ Number }, { String }), tools = results.Tools, readers = Map(String, readers.Reader), read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
+--: Options = { palette = List(color_choosers.Named), random = Function({ Number }, { String }), tools = results.Tools, readers = Map(String, readers.Reader), read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
 --:     picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }), font = Function({ Number }, { layouts.Wanted }) }
 
 function M.readers(tools)

@@ -14,6 +14,7 @@
 --     gone(own, is_lost, out, is_unsaved, is_wanted), left(own): the window isn't there any more, which had `out`; and then, once, that all that was done in it is where it belongs, but for `unsaved`
 --     asked: a folder is to be pressed, in any window. offer(things, verb): as everything.handed. take(given, folder, own): something is put into that folder, or nowhere in particular, in that window
 local choosers = require("ui.chooser")
+local color_choosers = require("ui.color_chooser")
 local rows = require("ui.buttons")
 local helds = require("everything.held")
 local offered = require("everything.offered")
@@ -173,7 +174,7 @@ local M = {}
 --:   origin_of = Optional(Function({ String }, { Optional(Origin) })),
 --:   open_link = Optional(Function({ String, Function({ String }, {}) }, {})),
 --:   download_from = Optional(Function({ String, String, Own, Boolean }, {})),
---:   pick_color = Optional(Function({ Function({ Number }, {}) }, {})),
+--:   color_dialog = Optional(color_choosers.Dialog), palette = Optional(List(color_choosers.Named)), pick_color = Optional(color_choosers.Pick),
 --:   confirm = Function({ confirms.Asked }, {}),
 --:   download = Optional(Function({ List(Thing), Own }, {})),
 --:   find_around = Optional(Function({ String, Optional(String), Own }, {})),
@@ -477,6 +478,15 @@ function M.open(program, first, saved, told, as, spot, inside)
 
 	local work = pendings.new()
 	local typed, is_offering = nil, false --: is(typed, Optional(Typed))
+	-- A background color that is shown but not chosen yet.
+	local trying = nil --: is(trying, Optional(Number))
+	local function try(color)
+		--: is(color, Optional(Number))
+		if color == trying then return end
+		trying = color
+		noted:wrote("trying")
+	end
+	--: is(try, color_choosers.Trying)
 	local function end_offer()
 		local now = typed
 		if not now or not now.is_offered then return end
@@ -521,17 +531,20 @@ function M.open(program, first, saved, told, as, spot, inside)
 	end
 	--: is(ask_text, invoking.Ask)
 	-- at: where in the window; nil: with the other controls.
-	local function ask_text_at(label, text, at, got)
-		--: is(label, String); is(text, String); is(at, Optional(presentations.Box)); is(got, Function({ String }, {}))
+	local function ask_text_at(label, text, at, got, typing)
+		--: is(label, String); is(text, String); is(at, Optional(presentations.Box)); is(got, Function({ String }, {})); is(typing, Optional(Function({ Optional(String) }, {})))
 		beside_kept:forget("typed")
-		local field = beside_kept:field("typed", { text = text, now_ms = program.now_ms })
+		local field = beside_kept:field("typed", { text = text, now_ms = program.now_ms, changed = typing and function(read)
+			--: is(read, Function({}, { String }))
+			typing(read())
+		end or nil })
 		field:select(0, texts.size(text))
 		field:ask()
-		local new = { at = at, is_wide = false, label = label, field = field, got = function(value) if type(value) == "string" then got(value) end end } --: is(new, Typed)
+		local new = { at = at, is_wide = false, label = label, field = field, got = function(value) if type(value) == "string" then got(value) elseif typing then typing(nil) end end } --: is(new, Typed)
 		typed = new
 		noted:wrote("typed")
 	end
-	--: is_function(ask_text_at, { String, String, Optional(presentations.Box), Function({ String }, {}) }, {})
+	--: is_function(ask_text_at, { String, String, Optional(presentations.Box), Function({ String }, {}), Optional(Function({ Optional(String) }, {})) }, {})
 	local function ask_line(label, text, got) ask_text_at(label, text, nil, got) end
 	--: is_function(ask_line, { String, String, Function({ String }, {}) }, {})
 	-- A text to be read, chosen and copied.
@@ -701,6 +714,40 @@ function M.open(program, first, saved, told, as, spot, inside)
 		return { text = text, kept = function() return step.kept(text) end, back = function(told) told(step.back()) end, forth = function(told) told(step.forth()) end }
 	end
 	--: is_function(look_change, { String, look_changes.Step }, { Change })
+	-- What is behind the transparent parts of the thing; nil: it has none, or something else is there instead of a color.
+	local function background_chooser()
+		local now_behind = view and view.behind and view.behind()
+		if not now_behind then return nil end
+		local look = program.look
+		local function set(says, mode, color)
+			--: is(says, String); is(mode, String); is(color, Optional(Number))
+			try(nil)
+			local step, why = look.changes.change(look_key(mine.at), function(layer)
+				local all, own = { layer.transparent_picture_background.to(mode) }, layer.colors.picture_background --: is(all, List(declared.Change))
+				if mode == "color" and (color ~= nil or own.own ~= nil) then all[2] = own.to(color) end
+				return all
+			end)
+			did(step and look_change(says, step) or nil, why)
+		end
+		--: is_function(set, { String, String, Optional(Number) }, {})
+		local label = (people.background_color and people.background_color.label or "background_color"):gsub("…$", "")
+		local own_color = seen_now().picture_background
+		return color_choosers.new({ id = "background_color", label = label, get = function()
+			if now_behind ~= "color" or not own_color then return nil end
+			return own_color
+		end, set = function(color) set("change background color", "color", color) end, others = function()
+			return { { id = "nothing", label = "Transparent", is_on = now_behind == "nothing" }, { id = "checkerboard", label = "Checkerboard", is_on = now_behind == "checkerboard" }, { id = "theme", label = "Theme color", is_on = now_behind == "color" and not own_color } }
+		end, pick = function(id) set("change background", id == "theme" and "color" or id, nil) end, palette = program.palette or {}, ask = function(asks, text, typing, got) ask_text_at(asks, text, nil, got, typing) end,
+			dialog = program.color_dialog, pick_color = program.pick_color, tries = try, say = say })
+	end
+	--: is_function(background_chooser, {}, { Optional(choosers.Chooser) })
+	local function choosers_now()
+		local all, background = {}, background_chooser() --: is(all, List(choosers.Chooser))
+		for _, one in ipairs(view and view.choosers and view.choosers() or {}) do all[#all + 1] = one end
+		if background then all[#all + 1] = background end
+		return all
+	end
+	--: is_function(choosers_now, {}, { List(choosers.Chooser) })
 	local function look_actions(add)
 		--: is(add, Function({ String, Function({ invoking.Context }, {}) }, {}))
 		local now_view, by = view, view_way
@@ -1073,7 +1120,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				context.finish()
 			end) end
 		end
-		for _, one in ipairs(is_self and view and view.choosers and view.choosers() or {}) do
+		for _, one in ipairs(is_self and choosers_now() or {}) do
 			add(one.id, now(function() if opened then opened.open_chooser(one.id) end end))
 		end
 		add("find", now(function() program.find(own) end))
@@ -1582,7 +1629,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				out[#out + 1] = { id = id, label = person and person.label or "", lines = {}, is_kept = false }
 			end
 		end
-		for _, one in ipairs(view and view.choosers and view.choosers() or {}) do
+		for _, one in ipairs(choosers_now()) do
 			out[#out + 1] = { id = one.id, label = one.label, lines = {}, is_kept = one.is_kept(), chooser = one }
 		end
 		for _, one in ipairs(view and view.toolbars and view.toolbars() or {}) do
@@ -2083,7 +2130,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end
 		--: is_function(click, { pressing.Press }, {})
 		local follow_link = program.follow_link
-		by.open({ is_draft = program.is_draft(mine.at), follow_link = follow_link and function(address) follow_link(mine.at, address, say) end or nil, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, refuse = function(why)
+		by.open({ is_draft = program.is_draft(mine.at), follow_link = follow_link and function(address) follow_link(mine.at, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, refuse = function(why)
 			refused = why
 			noted:wrote("refused")
 		end, drag_of = function(input, among)
@@ -2096,7 +2143,10 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, look_for_folders = function(what)
 			local step, why = program.look.changes.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
-		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
+		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, tried_background = function()
+			noted:read("trying")
+			return trying
+		end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, version = function() return exact_at end, knows = function(version) exact_at, reads = version, true end, is_still = function(version, hear)
 				local own_thing = mine
 				find_now(function(at, found, one)
