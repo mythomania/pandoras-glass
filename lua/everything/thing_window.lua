@@ -70,7 +70,7 @@ local M = {}
 -- text(), is_unsaved(), save(): as everything.texts_at has them for what is open
 -- reshape(within, cannot), size(): as of ui.window's Opened. is_over(): it had to be placed over another window of ours.
 -- through: the path of the link that it was opened by, if this isn't the thing's own path.
---: Own = { through = Optional(String), find_in_files = Function({ Optional(String) }, {}), reshape = Function({ planes.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), is_over = Function({}, {}), text = Function({}, { Optional(fields.Field) }), go_to_text = Function({}, { Optional(fields.Field) }), is_unsaved = Function({}, { Boolean }), save = Function({}, {}), way = Function({}, { Optional(String) }), id = Number, as = Optional(String), thing = Thing, moved = Function({ String, String }, {}), renamed = Function({ String, String }, {}), looked = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), out = Function({}, { Json }), view = Function({}, { Optional(Json) }), close = Function({}, {}), say = Function({ String }, {}), did = doing.Done, actions = Function({}, { List(palettes.Item) }), folder = Function({}, { Optional(Thing) }) }
+--: Own = { through = Optional(String), find_in_files = Function({ Optional(String) }, {}), reshape = Function({ planes.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), is_over = Function({}, {}), text = Function({}, { Optional(fields.Field) }), go_to_text = Function({}, { Optional(fields.Field) }), is_unsaved = Function({}, { Boolean }), save = Function({}, {}), way = Function({}, { Optional(String) }), id = Number, as = Optional(String), thing = Thing, moved = Function({ String, String }, {}), renamed = Function({ String, String }, {}), looked = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), out = Function({}, { Json }), view = Function({}, { Optional(Json) }), close = Function({}, {}), say = Function({ String }, {}), say_until = Function({ String }, { Function({}, {}) }), did = doing.Done, actions = Function({}, { List(palettes.Item) }), folder = Function({}, { Optional(Thing) }) }
 -- Whether the system offers this program to open files with. set(is_on) -> whether that worked, and why not
 --: OpenWith = { is_on = Function({}, { Boolean }), set = Function({ Boolean }, { Boolean, Optional(String) }) }
 -- link_to: the address of a thing, where things are links.
@@ -1335,7 +1335,10 @@ function M.open(program, first, saved, told, as, spot)
 				fields_out.w, fields_out.h = w, h
 			end
 			return { is = "object", fields = fields_out }
-		end, close = function() if opened then opened.close() end end, say = say, did = did, actions = items, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
+		end, close = function() if opened then opened.close() end end, say = say, say_until = function(text)
+			say(text)
+			return function() if said == text then say("") end end
+		end, did = did, actions = items, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
 		own = now_own
 		local over_paths, over_x, over_y = {}, 0, 0 --: is(over_paths, List(String)); is(over_x, Number); is(over_y, Number)
 		-- Where the pointer was when what it holds was given a place here. That moves other things, and one that comes to lie under the pointer isn't meant.

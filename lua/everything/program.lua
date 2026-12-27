@@ -1323,7 +1323,11 @@ function M.new(o)
 		-- The search window has said it itself.
 		if not text or is_ending then return end
 		if opening > 0 or finder then return o.wake(introduce_copies, o.now_ms() + PATIENCE_MS) end
-		if front then front.say(text) else notice(text, o.copies.show) end
+		if front then
+			-- It covers what is behind it, so it goes with the first key or click.
+			local stop = front.say_until(text)
+			o.windows:when_used(function() stop() end)
+		else notice(text, o.copies.show) end
 		introduced()
 	end
 	return { start = function()
