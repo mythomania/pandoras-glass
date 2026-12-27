@@ -4,6 +4,8 @@ local bindings = require("ui.bindings")
 local color_choosers = require("ui.color_chooser")
 local declared = require("data.declared")
 local json = require("web.json")
+local list_kinds = require("everything.list_kinds")
+local texts = require("unicode.texts")
 local values = require("web.values")
 
 local M = {}
@@ -37,6 +39,7 @@ M.people = {
 	switch_window = { label = "Switch window…", words = "open windows list tabs go to", is_here = true },
 	switch_same = { label = "Switch to another window of this type…", words = "open windows list texts tabs go to", is_here = true },
 	restart = { label = "Restart to update", words = "new version upgrade quit reopen", is_here = true },
+	reopen_closed = { label = "Reopen closed window", about = "Repeat for more", words = "undo close recently closed restore tab back", is_here = true },
 	quit = { label = "Quit", is_here = true, is_last = true },
 	-- These are in the search window only, as they're about no window.
 	key_anywhere = { label = "Enable global shortcut for search", words = "key from anywhere open hotkey launcher summon desktop", is_here = true },
@@ -177,6 +180,7 @@ M.people = {
 	stop_program = { label = "Stop", is_here = true },
 	as_card = { label = "Show as card", is_here = true },
 	as_chat = { label = "Show as chat", is_here = true },
+	show_as_archive = { label = "Show as archive" },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -323,6 +327,15 @@ M.people = {
 	reset_zoom = { label = "Reset zoom", words = "actual original normal size 100%", is_here = true },
 }
 --: is(M.people, Map(String, Person))
+-- Sorting by a column and showing it, for the lists that aren't folders: worded from the column's label, where nothing above words it.
+for _, kind in ipairs(list_kinds.all) do
+	for _, part in ipairs(kind.parts) do
+		local first = texts.first(part.label, 1)
+		local name = part.label:find("^%u%l") and texts.fold(first) .. (texts.after(part.label, first) or "") or part.label
+		M.people["sort_by_" .. part.id] = M.people["sort_by_" .. part.id] or { label = "Sort by " .. name, words = "order column", is_here = true }
+		M.people["show_" .. part.id] = M.people["show_" .. part.id] or { label = "Show or hide " .. name, words = "column", is_here = true }
+	end
+end
 
 local WORDS = {
 	add_folder = "add create directory mkdir",
@@ -359,6 +372,7 @@ local WORDS = {
 	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
 	as_card = "character card description scenario greeting first message sillytavern tavern chub",
 	as_chat = "chat log conversation messages swipes sillytavern tavern jsonl",
+	show_as_archive = "contents inside zip layers files open folder krita kra openraster ora",
 	copy_entry_path = "copy where the entry is key",
 	choose_schema = "json schema description validate",
 	show_unset = "possible optional properties defaults schema",
@@ -406,6 +420,8 @@ M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the m
 M.bindings = {
 	{ id = "quit", scope = "thing", keys = { "ctrl+q" }, in_text = true },
 	{ id = "quit", scope = "palette", keys = { "ctrl+q" }, in_text = true },
+	{ id = "reopen_closed", scope = "thing", keys = { "ctrl+shift+t" }, in_text = true },
+	{ id = "reopen_closed", scope = "palette", keys = { "ctrl+shift+t" }, in_text = true },
 	{ id = "cancel", scope = "thing", keys = { "escape" }, in_text = true },
 	{ id = "cancel", scope = "thing", keys = { "escape" }, in_text = true, if_unused = true },
 	-- The key that begins it is the first, as it also ends it where Enter has a use of its own.
@@ -455,6 +471,7 @@ M.bindings = {
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" }, pointer = { "info:click" } },
 	{ id = "as_card", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_chat", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "show_as_archive", scope = "thing" },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- As browsers search tabs. Ctrl+Tab leaves what uses Tab itself (ui.control).
 	{ id = "show_wrap", scope = "thing", keys = { "alt+z" }, in_text = true },
@@ -595,6 +612,8 @@ M.slots = {
 	pdf = { "copy_path", "rename", "redo", "close", "go_to_page", "remove", "undo", "find" },
 	font = { "copy_path", "rename", "redo", "close", "font_usual", "remove", "undo", "find" },
 	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
+	-- A row of a list that isn't a folder, by the type of its rows.
+	["running.program_rows.Row"] = { "go_on", "rename", "pause", "close", "open", "remove", "ask_to_end", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 
@@ -692,6 +711,7 @@ M.groups = {
 		stop_program
 		as_card
 		as_chat
+		show_as_archive
 		unpack
 		share
 		save
@@ -922,6 +942,7 @@ M.sources = {
 	program = { label = "App", scope = { "program", "setting", "settings" } },
 	calculator = { label = "Calculator", scope = { "calc", "=" } },
 	units = { label = "Unit conversion", scope = { "unit", "units", "convert" } },
+	closed = { label = "Recently closed", scope = { "closed" } },
 	windows = { label = "Open windows", scope = { "window", "windows", "win" } },
 	drafts = { label = "Drafts", scope = { "draft", "drafts" } },
 	waiting = { label = "Waiting for you", scope = { "asks", "asked" } },

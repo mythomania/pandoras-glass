@@ -27,6 +27,8 @@ There are four features: show it, copy a value of it, keep it when a cropped ima
 
 **Stealth metadata** is in the lowest bits of the pixels, so the image has to be decoded, which happens in the sandboxed process of `picture.picture`, with `is_stored` for the exact values. It's only done when metadata is asked for and the format is lossless (PNG, lossless WebP, TIFF). First only the columns with the 15-byte signature are fetched, then only the columns with data.
 
+**Krita and OpenRaster files** (docs/media.md, "Files with a flattened image inside") have their facts in XML inside the zip. `picture.metadata.reading` gets `flattened` and asks it when a file begins as one of them. Shown: the document (title, subject, description, keywords, author, license, when it was made and changed, editing time), the image (resolution, color model, bit depth, profile, software), and the layers as a tree, each a line with its kind, whether it's visible, its opacity and its blend mode. `description` (also the title), `keywords`, `author`, `software`, `width_px` and `height_px` become properties. XML that can't be read is said under "Not read", and the image still shows.
+
 ## Showing
 
 "Show metadata" (Alt+Enter or Ctrl+I) in the menu and the command palette opens a window with the metadata as a tree, the same view that JSON files have. It's a window of its own, so that a prompt can be read beside its image. It's also available for images in a folder.

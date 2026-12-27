@@ -47,6 +47,7 @@ local standing = require("windows.standing")
 local stands = require("window.stands")
 local system_fonts = require("text.system_fonts")
 local drawings = require("svg.drawings")
+local flattened_reading = require("picture.flattened_reading")
 local texts = require("windows.texts")
 local indexed = require("finding.indexed")
 local staying = require("files.staying")
@@ -172,7 +173,7 @@ return function(opts)
 		end
 	end
 	local start_locked = locked({ start = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, notes = notes, now_ms = now_ms, log = log }), wake = turns.wake, now_ms = now_ms, log = log })
-	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms, drawings = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, wake = turns.wake, now_ms = now_ms }) })
+	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms, drawings = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, wake = turns.wake, now_ms = now_ms }), containers = flattened_reading.new({ now_ms = now_ms, wake = turns.wake, unix_time = unix_time, memory = memory }) })
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = start, memory = memory, library = rows, wake = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
