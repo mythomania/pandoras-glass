@@ -4,7 +4,7 @@
 --     web: linux.system's. port, places, devices, keep: as for web.server. bases: the public addresses, the one for links first
 --     begin(gives, device, is_private) -> the Beginning of a device, or nil and why there is none. gives, is_private: what web.devices stores for the device. The device can reach everything from there
 --     Beginning: { folder, name, notebooks, shows, can_change, files, removed }. notebooks(): those in it, as everything.shared_notebooks' Shared. can_change: nil: the device can only read. files, removed: as everything.shared_folder has them. name: the folder's display name. shows: the address below the folder of what is shown first; nil: the folder itself
---     search(root, notebooks): an everything.search for what is in everything.looking's Root. tiles: picture.tiles'. colors: everything.text_colors'. helping: everything.text_helping's. script: page/everything/start.js with all its imports (page/build). look() -> the user's look.json, or nil
+--     search(root, notebooks): an everything.search for what is in everything.looking's Root. tiles: picture.tiles'. colors: everything.text_colors'. helping: everything.text_helping's. script: page/everything/start.js with all its imports (page/build). look() -> the fields of the user's settings
 local carried = require("web.carried")
 local devices_of = require("web.devices")
 local files_of = require("web.files")
@@ -33,21 +33,29 @@ local tiles_of = require("picture.tiles")
 
 local M = {}
 
+--: local Json = json.Json
 --: Notebooks = Function({}, { List(shared_notebooks.Shared) })
 --: Beginning = { folder = folders.Folder, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews) }
---: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, helping = text_helping.TextHelping, script = String, look = Function({}, { Optional(String) }) }
+--: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }) }
 
 local AT, REMOVED = "shared", "removed"
 
--- Removes the settings for single things, because these contain paths, also of things that the device can't access.
-local function look_for_page(text)
-	--: is(text, String)
-	local value = json.read(text)
-	if type(value) ~= "table" or value.is ~= "object" then return nil end
-	value.fields.things = nil
-	return json.write(value)
+-- Only what a page can use. Not the settings for single things, because these contain paths, also of things that the device can't access.
+local function look_for_page(all)
+	--: is(all, Map(String, Json))
+	local out = {} --: is(out, Map(String, Json))
+	out.color_notation = all.color_notation
+	local function only(from, is_kept)
+		--: is(from, String); is(is_kept, Function({ String }, { Boolean }))
+		local value, own = all[from], {} --: is(own, Map(String, Json))
+		for name, one in pairs(type(value) == "table" and value.is == "object" and value.fields or {}) do if is_kept(name) then own[name] = one end end
+		out[from] = { is = "object", fields = own }
+	end
+	only("appearance", function(name) return name ~= "by_path" end)
+	only("data_files", function(name) return name == "default_view" end)
+	return json.write_any({ is = "object", fields = out })
 end
---: is_function(look_for_page, { String }, { Optional(String) })
+--: is_function(look_for_page, { Map(String, Json) }, { String })
 
 function M.serve(o)
 	--: is(o, Options)
@@ -64,13 +72,12 @@ function M.serve(o)
 	local function page(device)
 		--: is(device, String)
 		local one, trouble = begin(device)
-		local text = o.look()
-		local look, at = text and look_for_page(text), AT
+		local look, at = look_for_page(o.look()), AT
 		if one and one.shows then at = AT .. one.shows end
 		local scripts = {} --: is(scripts, List(String))
 		if one then scripts[1] = files:address("everything.js") end
 		return pages.html({ title = "Everything", look = {}, top = {}, main = { kind = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
-			styles = { files:address("base.css") }, scripts = scripts, first = '{"look":' .. (look and json.text(look) or "null") .. ',"begins":' .. json.any_text(at) .. ',"name":' .. json.any_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
+			styles = { files:address("base.css") }, scripts = scripts, first = '{"look":' .. json.text(look) .. ',"begins":' .. json.any_text(at) .. ',"name":' .. json.any_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
 	end
 	--: is_function(page, { String }, { String })
 	handing, why = o.web:hand_out({ name = "everything", port = o.port, places = o.places, devices = o.devices, keep = o.keep, origins = function(port)

@@ -194,7 +194,7 @@ M.people = {
 	look_for_type = { label = "Apply this appearance to all windows of this type", is_here = true },
 	look_for_all = { label = "Apply this appearance to all windows", is_here = true },
 	look_usual = { label = "Reset appearance of this window", is_here = true },
-	edit_look = { label = "Appearance settings…", is_here = true },
+	edit_look = { label = "Settings…", is_here = true },
 	open_with = { label = "Add Everything to “Open with” menus", is_here = true },
 	not_open_with = { label = "Remove Everything from “Open with” menus", is_here = true },
 	play_pause = { label = "Play", words = "pause stop resume continue", is_here = true },
@@ -295,7 +295,7 @@ local WORDS = {
 	look_for_type = "let all of this kind look like one",
 	look_for_all = "let everything look like one",
 	look_usual = "let look like the others",
-	edit_look = "change look as a text settings colors theme opacity transparency",
+	edit_look = "appearance preferences options configuration colors theme opacity transparency keys shortcuts settings.toml",
 	open_with = "open with register default program file types explorer",
 	not_open_with = "open with unregister default program file types explorer",
 }
@@ -508,19 +508,19 @@ all.through, picture.through = false, true
 M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture, film = picture, model = picture }, things = {} }
 --: is(M.look, looks.Layers)
 
--- The clipboard settings, as they are written into clipboard.json when the user opens them (clipboard.rules says what can be in it). The first rule that matches a copy counts.
+-- What counts for clipboard_history where settings.toml says nothing (clipboard.rules says what can be in it), as JSON. The first rule that matches a copy counts.
 M.clipboard = [[
 {
-	"on": true,
+	"enabled": true,
 	"rules": [
 		{ "when": { "secret": true }, "remember": "no" },
-		{ "when": { "origin": "this program", "encrypted": true }, "remember": "until the program ends" },
-		{ "when": { "origin": "this program", "removable": true }, "remember": "until the program ends" },
+		{ "when": { "origin": "this program", "encrypted_disk": true }, "remember": "until the program ends" },
+		{ "when": { "origin": "this program", "removable_disk": true }, "remember": "until the program ends" },
 		{ "when": {}, "remember": "on disk", "days": 30 }
 	],
-	"other_programs": true,
-	"largest_format_mib": 64,
-	"all_mib": 2048
+	"record_other_programs": true,
+	"max_format_mebibytes": 64,
+	"max_total_mebibytes": 2048
 }
 ]]
 

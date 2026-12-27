@@ -54,7 +54,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 - **Our own windows give their own color,** with its alpha, before anything is mixed. It's read by drawing the window's display list again around the point, from front to back, until something isn't fully transparent. The magnified view shows the screen instead, as that is what one aims at.
 - **Below them, only the mixed color is known,** and the view says so. It comes from a picture of each screen (`lua/wayland/screen_pictures.lua`, `zwlr_screencopy_manager_v1`: Hyprland, sway and others with wlroots' protocols), which stands still while picking.
 - **Without window positions or a pinned surface,** as on GNOME, the view stays within our windows. A click on something fully transparent there lets the desktop pick (`org.freedesktop.portal.Screenshot`, `PickColor`: GNOME, KDE, Hyprland). Where that is missing as well, a notice says that the screen can't be read. Not built: `ext-image-copy-capture` (COSMIC) and Windows.
-- **`color_notation`** in `look.json` is how a color is written: `hex` (with alpha, the default), `hex_opaque`, `rgb` or `hsl`.
+- **`color_notation`** in the settings is how a color is written: `hex` (with alpha, the default), `hex_opaque`, `rgb` or `hsl`.
 
 ### Links
 
@@ -62,24 +62,29 @@ A link opens what it leads to, with that path, so a file has one window and savi
 
 ## Appearance
 
-The look is data (`everything/look.lua`): `shipped.look`, overridden by the user's `$XDG_CONFIG_HOME/everything/look.json`. Everything that draws reads it while drawing, so all windows update immediately, also when another program changes the file.
+The look is data (`everything/look.lua`): `shipped.look`, overridden by `appearance` in the user's [settings](settings.md). Everything that draws reads it while drawing, so all windows update immediately, also when another program changes the file.
 
-```json
-{
-  "as": "dark",
-  "all": { "opacity": 0.6, "round": 0, "colors": { "accent": "#c04a00" } },
-  "types": { "picture": { "behind": "checkerboard" } }
-}
+```toml
+[appearance]
+color_scheme = "dark"
+
+[appearance.default]
+corner_radius_scale = 0
+opacity = { window = 0.6 }
+colors = { accent = "#c04a00" }
+
+[appearance.by_type.picture]
+transparent_picture_background = "checkerboard"
 ```
 
-The header of `look.lua` lists all fields. Without `as`, the theme follows the desktop (org.freedesktop.portal.Settings). Actions such as "Make window more transparent", "Use dark theme" and "Appearance settings…" change it too, with undo.
+`look_settings.lua` lists all settings. Without `color_scheme`, the theme follows the desktop (org.freedesktop.portal.Settings). Actions such as "Make window more transparent", "Use dark theme" and "Settings…" change it too, with undo.
 
 - **Fonts** can be chosen for text and for code, with an own fallback order: see [fonts.md](fonts.md).
-- **The file is created with the first change** and written after a pause. Only changed values are edited, so the rest of the file is preserved. Invalid values are reported and ignored; if the file isn't valid JSON, the previous look stays. If it's a read-only symlink, as Home Manager creates, the program says so.
+- **The file is created with the first change** and written after a pause. Only changed values are edited, so the rest of the file is preserved.
 - **Opacity applies to the background,** never to letters and pictures, and can be 0. The user's value is never corrected. It can differ for windows, search and menus.
-- **Letters get an outline** in the opposite color if the contrast could be too low over black or white (`contrast`, calculated as in WCAG 2, in `everything/seen.lua`). `outline` sets its strength; 0 turns it off.
+- **Letters get an outline** in the opposite color if the contrast could be too low over black or white (`minimum_text_contrast`, calculated as in WCAG 2, in `everything/seen.lua`). `text_outline_scale` sets its strength; 0 turns it off.
 - **Transparent parts of a picture pass clicks and drops through** to the window below, if the picture has no background (`picture/solid.lua`; a few pixels around opaque parts count too). While the controls are visible, the window's edges can be grabbed. While cropping, the whole picture reacts. Folders and texts always react everywhere.
-- **Rounded corners** (`round`, a factor) are only drawn if the desktop leaves decorations to the program and the window isn't tiled. Pictures with transparent pixels keep their own shape.
+- **Rounded corners** (`corner_radius_scale`) are only drawn if the desktop leaves decorations to the program and the window isn't tiled. Pictures with transparent pixels keep their own shape.
 - **Keyboard focus and selection are separate:** the focus ring only appears after a key was used, as with `:focus-visible`. The result of an action is selected and scrolled into view.
 
 ## Files and changes
@@ -89,7 +94,7 @@ If another program has changed the file, it isn't overwritten: the window offers
 
 **State** is in `$XDG_STATE_HOME/everything/`:
 
-- `open.json` has the open windows, with selection, scroll position, size, position and undo steps; what was open before; how often actions were used; and the user's own `keys` and `pointer` bindings, by action, which replace the defaults (an empty list removes them): `"pointer": { "forward": ["timeline:wheel:down"] }`. It contains no passwords. It's written one second after a change, and immediately after an action. If it can't be read, it's left alone and `open.new.json` is used.
+- `open.json` has the open windows, with selection, scroll position, size, position and undo steps; what was open before; and how often actions were used. What the user chooses is in the settings instead. It contains no passwords. It's written one second after a change, and immediately after an action. If it can't be read, it's left alone and `open.new.json` is used.
 - Typed text has one file per text (`journal.lua`, `written.lua`): the original content, then one line per step. A long content comes as it is, after a line that says how many bytes it has, and so does a long text that a step removed or put in: the program reads it from there when it's undone, instead of keeping it in memory. Each new start of the file copies them over before the old file is deleted. A step is written when the next one begins or after a one-second pause. If the program is killed, the last word can be missing; after a power failure, also what the disk hadn't stored yet, because the program doesn't wait for the disk.
 
 **Updating while it runs.** `bin/everything` runs from a copy of its files in `$XDG_CACHE_HOME/everything/program`, so that modules, libraries and helpers loaded later are of the same version. The copy is named by the names, sizes and times of the files; it's made when there is none (about 95 MB, shared with the original on Btrfs and XFS), and the ones that nothing runs from are deleted then. When a window gets the focus, at most once a minute, the program looks whether the original has changed (`everything/versions.lua`). Then "Restart to update" is the first button of each window and is in the search: it quits and starts the new version, with all windows as they were. A program in the Nix store runs from there, as it never changes. On Windows there's no copy yet.
@@ -108,7 +113,7 @@ If another program has changed the file, it isn't overwritten: the window offers
 - Dropped on a folder it's saved there, on a folder's item in that folder. On a window that has no use for it, it opens as its own window.
 - Firefox 160 only gives pictures that it encoded again (PNG or JPEG, so a GIF is a still), whatever types it offers. "Download original" (`net/downloading.lua`, up to 256 MB) fetches the address; nothing is fetched without that. Chromium gives the original bytes.
 - A link becomes a `.url` file with a view of its own (`ways/link.lua`): open, copy the address, download.
-- **While something is held over a folder,** it's shown faded in its place there (`everything/held.lua`): one file of this computer, or a picture of up to `preview_drops_mb` (look.json, 16 MB; 0: never). It's read once the pointer has been over the window for 0.2 s, reading stops when it leaves, and nothing is written. Once shown, it keeps its space, and what moved under the pointer because of it isn't taken as the target until the pointer moves by 8 pixels.
+- **While something is held over a folder,** it's shown faded in its place there (`everything/held.lua`): one file of this computer, or a picture of up to `max_drag_preview_megabytes` (16 MB; 0: never). It's read once the pointer has been over the window for 0.2 s, reading stops when it leaves, and nothing is written. Once shown, it keeps its space, and what moved under the pointer because of it isn't taken as the target until the pointer moves by 8 pixels.
 - **Empty space of the desktop:** "Accept drops on the desktop" puts a transparent surface below all windows (`everything/drop_surface.lua`). It's off at first, as Wayland has one input region for the pointer and for drags: the wallpaper and a shell's own background get no clicks while it's on.
 - **A shell can pass on what was dropped on it:** `bin/everything drop=-` reads `{ "screen": name, "x": , "y": , "data": { type: base64 } }` from its input (`everything/handed_over.lua`); `drop=FILE` reads it from a file. All types that were offered can be included. If the program isn't running, it's started and the command still ends at once. For quickshell, with `QtQuick`, `Quickshell`, `Quickshell.Io` and `Quickshell.Wayland`:
 

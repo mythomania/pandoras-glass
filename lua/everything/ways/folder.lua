@@ -134,7 +134,7 @@ return function(o)
 		list = made
 		made:ask()
 
-		-- layout, parts and wides are as look.json says: what is shown of each item, and how wide its columns are; wides: nil as tiles.
+		-- layout, parts and wides are as the settings say: what is shown of each item, and how wide its columns are; wides: nil as tiles.
 		local layout, parts, wides = nil, {}, nil --: is(layout, Optional(Map(String, String))); is(parts, List(arranging.Part)); is(wides, Optional(List(Number)))
 		local function lay_out()
 			local wanted = around.seen("folder", around.thing).layout
