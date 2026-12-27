@@ -117,7 +117,7 @@ function M.new(o)
 		o.busy(1)
 		local many = o.many and o.many.of(things)
 		local files, of, percent, is_over = 0, "", nil, false --: is(percent, Optional(Number)); is(of, String)
-		local name, is_said = doing.called(how == "move" and "Moving" or how == "copy" and "Copying" or "Unpacking", things, many and many.count), false
+		local name, is_said = doing.called(how == "move" and "Moving" or how == "copy" and "Copying" or "Extracting", things, many and many.count), false
 		local function ended(change, why)
 			is_over = true
 			o.busy(-1)
@@ -208,7 +208,6 @@ function M.new(o)
 		return is_any
 	end
 	--: is_function(stop_copying, { Own }, { Boolean })
-	local MOST_WINDOWS = 50
 	-- As put_things, for a list that stands for many things, into a folder.
 	local function put_list(things, verb, folder_at, from, does)
 		--: is(things, List(Thing)); is(verb, String); is(folder_at, String); is(from, Optional(Own)); is(does, Optional(String))
@@ -234,8 +233,8 @@ function M.new(o)
 		local verb, addresses = handed.read(text)
 		if not verb then return end
 		if verb == "carry" and folder_at and does then verb = does end
-		if verb == "carry" and not folder_at and #addresses > MOST_WINDOWS then
-			if from then from.say(("That would open %d windows. Drop at most %d items."):format(#addresses, MOST_WINDOWS)) end
+		if verb == "carry" and not folder_at and #addresses > thing_windows.MOST_WINDOWS then
+			if from then from.say(("That would open %d windows. Drop at most %d items."):format(#addresses, thing_windows.MOST_WINDOWS)) end
 			return
 		end
 		local found, lost = {}, {} --: is(found, List(Thing)); is(lost, List(String))

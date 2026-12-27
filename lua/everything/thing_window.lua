@@ -107,7 +107,11 @@ local DOUBLE_MS = 400
 local PATH = 80
 -- How long a control beside the window shows that it has copied something (ms).
 local COPIED_MS = 1500
+-- So many are opened at once.
 local MOST_WINDOWS = 50
+M.MOST_WINDOWS = MOST_WINDOWS
+-- After this time, undoing is said to be going on.
+local STEPPING_MS = 500
 -- After this time, saving is said to be going on.
 local SAVING_MS = 500
 -- So many steps can be taken back after a new start.
@@ -240,7 +244,7 @@ function M.open(program, first, saved, told, as, spot)
 		if own then program.kept_at_once(own) end
 	end
 	-- A change's text begins with a verb, as in "rename “sea”". What has none here is what an action is called.
-	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", move = "Moved", rename = "Renamed" } --: is(PAST, Map(String, String))
+	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", extract = "Extracted", move = "Moved", rename = "Renamed" } --: is(PAST, Map(String, String))
 	local function did(change, why)
 		--: is(change, Optional(Change))
 		--: is(why, String)
@@ -257,6 +261,7 @@ function M.open(program, first, saved, told, as, spot)
 	-- One after the other. One that couldn't be taken back stays the next one, so that nobody takes back something older without knowing.
 	local is_stepping, more = false, {} --: is(more, List(Boolean))
 	local failed = nil --: is(failed, Optional(Change))
+	local stepping = nil --: is(stepping, Optional(Change))
 	local function step(is_forth)
 		--: is(is_forth, Boolean)
 		if is_stepping then more[#more + 1] = is_forth return end
@@ -264,11 +269,19 @@ function M.open(program, first, saved, told, as, spot)
 		if is_forth then list, other = undone, done end
 		local last = list[#list]
 		if not last then return end
-		is_stepping = true
+		is_stepping, stepping = true, last
+		local waiting = kept:timers():after(STEPPING_MS, function()
+			local key = last.stop and bindings.shown(program.bindings, "cancel")
+			say((is_forth and "Redoing: " or "Undoing: ") .. last.text .. "…" .. (key and " To stop, press " .. key .. "." or ""))
+		end)
 		local go = is_forth and last.forth or last.back
 		go(function(why)
-			is_stepping, failed = false, nil
-			if why then
+			kept:timers():stop(waiting)
+			is_stepping, stepping, failed = false, nil, nil
+			if why == way.STOPPED then
+				more = {}
+				say((is_forth and "Redo" or "Undo") .. " stopped halfway: " .. last.text .. ". " .. (is_forth and "Redo" or "Undo") .. " again to finish.")
+			elseif why then
 				failed, more = last, {}
 				say((is_forth and "Can't redo: " or "Can't undo: ") .. last.text .. ". " .. why)
 			else
@@ -1007,6 +1020,11 @@ function M.open(program, first, saved, told, as, spot)
 				preparing()
 				preparing = nil
 				say("")
+				return true
+			end
+			local stop = stepping and stepping.stop
+			if stop then
+				stop()
 				return true
 			end
 			local mine_now = own
