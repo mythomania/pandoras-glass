@@ -1629,6 +1629,23 @@ function M.new(o)
 		for _, one in ipairs(o.shelf.actions_of(all_of_them, tell, whole)) do out[#out + 1] = one end
 		return out
 	end, unpack = work.unpack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
+
+	local change_files = { copy = function(one, folder, told)
+		local function done(change, why) told(change, why) end
+		--: is(done, doing.Done)
+		work.copy({ one }, disk.folder_at(reach, folder), done)
+	end, remove = function(path, told)
+		local function done(change, why) told(change, why) end
+		--: is(done, doing.Done)
+		local at = disk.at_of(reach, path)
+		reach.find(at, function(found)
+			if found.is ~= "done" then return told(nil, results.why(found)) end
+			local there = thing.read(o.types, found.value.type, found.value.value)
+			if not there then return told(nil, "This type of item isn't supported.") end
+			there.at, there.seen = thing.place(at), found.value.at
+			work.remove({ there }, done)
+		end)
+	end } --: is(change_files, way.ChangeFiles)
 	local share = o.share
 	local deletes = nil --: is(deletes, Optional(deleting.Deleting))
 	local function confirm(asked)
@@ -1746,7 +1763,7 @@ function M.new(o)
 		open_at(disk.at_of(reach, folder), name_of(folder), nil, function(own, trouble)
 			if own then own.find_in_files(text) elseif trouble ~= "" then from.say(trouble) end
 		end)
-	end, indexing_of = indexing_of, files_at = function(at, say)
+	end, indexing_of = indexing_of, change_files = change_files, files_at = function(at, say)
 			local path = disk.path_of(at)
 			return path and { indexing = indexing_of(path, say), path = path, texts = texts, open = function(which, place)
 				open_at(disk.at_of(reach, which), name_of(which), nil, function(own, trouble)
