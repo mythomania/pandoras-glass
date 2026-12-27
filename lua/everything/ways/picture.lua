@@ -262,7 +262,7 @@ return function(o)
 					local new_part = { x = 0, y = 0, width = old_part.width, height = old_part.height } --: is(new_part, pictures.Part)
 					-- Move the original to the trash first, so that it can always be restored.
 					around.put_in_trash(old, function(why)
-						if why then return around.say("Not saved, because the original can't be moved to the trash: " .. why) end
+						if why then return around.say("Not saved. Can't move the original to the trash: " .. why) end
 						write(new, new_part, {}, function(trouble)
 							if trouble then return around.say("Not saved: " .. trouble) end
 							around.say("Saved. The original is in the trash.")
@@ -278,7 +278,7 @@ return function(o)
 					local before, after, said = nil, nil, "" --: is(before, Optional(Replace)); is(after, Optional(Replace))
 					local function run(one, new, new_shapes, done)
 						--: is(one, Optional(Replace)); is(new, pictures.Part); is(new_shapes, List(boards.Item)); is(done, Function({ Optional(Replace), Optional(String) }, {}))
-						if not one then return done(nil, "The other version isn't there anymore.") end
+						if not one then return done(nil, "The other version no longer exists.") end
 						next_part = new
 						one(function(other, why)
 							if not other then
@@ -317,7 +317,7 @@ return function(o)
 						-- It may have been closed or changed meanwhile, or while the question was open.
 						local function has_changed()
 							if not is_closed and picture == its and part == old_part and shapes == old_shapes then return false end
-							around.say("Not saved, because the picture has changed. Try again.")
+							around.say("Not saved: the picture changed. Try again.")
 							return true
 						end
 						--: is_function(has_changed, {}, { Boolean })
@@ -326,7 +326,7 @@ return function(o)
 							if there then replace_there(there, old_part, old_shapes) elseif type(content) == "string" then replace(old, content, old_part, old_shapes) end
 						end
 						if not lost then return go() end
-						if not confirm then return around.say("Not saved, because some data would be lost. " .. lost) end
+						if not confirm then return around.say("Not saved: some data would be lost. " .. lost) end
 						confirm({ question = "Replace “" .. around.thing.name .. "”?", about = lost:gsub(",\n", ", ") .. "\nThe original will be moved to the trash.", yes = "Replace", run = function()
 							go()
 						end })
@@ -358,7 +358,7 @@ return function(o)
 				end, give_up = function() return false end } --: is(crops, way.Tool)
 				crops.begin = function()
 					-- On another computer, the grid is only known some time after the picture was opened.
-					crops.says = "Drag over the part to keep" .. (picture.grid and ". Hold Ctrl to avoid encoding it again" or "")
+					crops.says = "Drag to select the area to keep" .. (picture.grid and ". Hold Ctrl to crop without re-encoding" or "")
 					is_cropping = true
 					look_at(part)
 					plane:fit("all")
