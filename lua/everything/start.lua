@@ -22,7 +22,9 @@ local state, on_web, on_web_changes
 local dropped, is_handed = nil, false --: is(dropped, Optional(String))
 local named, is_path = {}, false
 local shows --: is(shows, Optional(String))
-for _, one in ipairs(arg) do
+-- `do ID [ARGUMENTS]` is an action for the running program, or for this one.
+local action, action_args, arguments = require("everything.asked").action_in(arg)
+for _, one in ipairs(arguments) do
 	local where = not is_path and one:match("^state=(.+)$")
 	local shares = not is_path and one:match("^web=(.+)$")
 	local changes = not is_path and one:match("^change=(.+)$")
@@ -47,9 +49,13 @@ for _, one in ipairs(arg) do
 	elseif shares or changes then on_web, on_web_changes = shares or changes, changes ~= nil
 	elseif one == "--" and not is_path then is_path = true
 	elseif one:sub(1, 1) == "-" and not is_path then
-		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [show=shelf] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]")
+		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [show=shelf] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...], or everything do ACTION [ARGUMENTS as a JSON object]")
 		os.exit(1)
 	else named[#named + 1] = one end
+end
+if action and not action:find("^[%w_.]+$") then
+	log("Usage: everything do ACTION [ARGUMENTS as a JSON object]. A file that is called “do” is opened with: everything -- do")
+	os.exit(1)
 end
 -- If the program runs already, a start only passes on what to open, or calls up finding. That is done with the C library alone: loading all that a program with windows needs
 -- takes about six times as long. In the same order as below: what to open is written before the other is told. The folder is the one that the system has for the state.
@@ -66,10 +72,11 @@ if jit.os == "Linux" and not state and not on_web then
 	local wanted, not_there = asks.files_in(named, on_disk)
 	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
 		local asking = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random })
-		if #wanted > 0 or token and not dropped and not shows then is_passed = asking.put(wanted, token) == true end
+		if action then is_passed = asking.put_action(action, action_args, token) == true
+		elseif #wanted > 0 or token and not dropped and not shows then is_passed = asking.put(wanted, token) == true end
 		if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
 		if shows and asking.put_shown(shows, token) then shows, is_passed = nil, true end
-		if (is_passed or #wanted == 0 and not token and not dropped) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
+		if (is_passed or #wanted == 0 and not token and not dropped and not action) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
 			for _, one in ipairs(not_there) do log(one) end
 			os.exit(#not_there == 0 and 0 or 1)
 		end
@@ -109,16 +116,21 @@ if shows then
 end
 -- Here no instance runs: it would have been told above.
 if is_handed and jit.os == "Linux" and #named == 0 and not own_state and not on_web and os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((sys.files.realpath(source .. "/bin/everything") or source .. "/bin/everything"):gsub("'", "'\\''"))) == 0 then os.exit(0) end
-if (#wanted > 0 or token and not shows) and not is_passed then
+if action and not is_passed then
+	local ok, trouble = asked.put_action(action, action_args, token)
+	if not ok then log("Can't pass on what to do: " .. tostring(trouble)) end
+elseif (#wanted > 0 or token and not shows) and not is_passed then
 	local ok, trouble = asked.put(wanted, token)
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
 
 local program, sharing, indexes, windows
-local function hear_asked(is_start)
+-- done: called when the actions that were asked for allow other windows to open.
+local function hear_asked(is_start, done)
 	-- The same can have been asked for twice, such as by a start that failed.
-	local paths, by, is_given, is_in, is_shown = {}, nil, false, {}, false
+	local paths, by, is_given, is_in, is_shown, acts = {}, nil, false, {}, false, {}
 	for _, one in ipairs(asked.take()) do
+		acts[#acts + 1] = one.action
 		for _, path in ipairs(one.paths) do
 			if not is_in[path] then paths[#paths + 1], is_in[path] = path, true end
 		end
@@ -131,10 +143,16 @@ local function hear_asked(is_start)
 		end
 	end
 	if is_shown then program.show_shelf(by) end
-	if #paths > 0 or not is_start and not is_given and not is_shown then program.asked(paths, by) end
+	if #paths > 0 or not is_start and not is_given and not is_shown and #acts == 0 then program.asked(paths, by) end
+	local function go(i)
+		local one = acts[i]
+		if not one then return done() end
+		program.act(one.id, one.args, function() go(i + 1) end)
+	end
+	go(1)
 end
 -- Until the program is there, what is asked for waits in its folder.
-local free, why = sys.only_one("everything " .. state, function() if program then hear_asked(false) end end)
+local free, why = sys.only_one("everything " .. state, function() if program then hear_asked(false, function() end) end end)
 if not free then
 	if why ~= "it runs already" then log(why) end
 	os.exit(why == "it runs already" and #not_there == 0 and 0 or 1)
@@ -186,12 +204,12 @@ local types = described.with({}, { require("folders.folder_types"), require("fil
 
 -- Where things go that aren't put into a folder, and what is removed ------------------------------------
 
-local function own()
-	local path = assert(sys.own_path("data")) .. "/things"
+local function made(path)
 	local ok, trouble = sys.files.make_private(path)
 	if not ok then return nil, "Can't create " .. path .. ": " .. tostring(trouble) end
 	return path
 end
+local function own() return made(assert(sys.own_path("data")) .. "/things") end
 
 local function clock_now()
 	local now = sys.unix_time()
@@ -438,6 +456,7 @@ local function copy_color(inside)
 	end)
 end
 tools[#tools + 1] = { id = "pick_color", run = copy_color }
+if sys.capturing then tools[#tools + 1] = { id = "capture_screen", run = function() program.capture_screen() end } end
 copies.restore(function(fn) windows:when_used(fn) end)
 clipboard.watch(copies)
 
@@ -488,7 +507,25 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		end
 		return out
 	end)(),
-	shipped = { sources = shipped.sources, people = people, bindings = keys, drops = shipped.drops, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = shipped.groups, layout = around.all[shipped.around], blank = ways.blank }, look = look, settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
+	-- Things that have no place yet, such as a picture of the screen: with the state, as they're unsaved changes of nothing (docs/capture.md).
+	drop_draft = function(path) sys.files.remove(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts",
+	capture_screen = require("everything.starting.capture")(sys),
+	shipped = {
+		anywhere = shipped.anywhere,
+		sources = shipped.sources,
+		people = people,
+		bindings = keys,
+		drops = shipped.drops,
+		slots = shipped.slots,
+		signs = shipped.signs,
+		most_buttons = shipped.most_buttons,
+		changes = shipped.changes,
+		offers = shipped.offers,
+		groups = shipped.groups,
+		layout = around.all[shipped.around],
+		blank = ways.blank,
+	},
+	look = look, settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
 	file_system_of = function(path)
 		local there = sys.files.status(path)
 		return there and there.device
@@ -518,8 +555,8 @@ repeat
 		if not is_started then
 			is_started = true
 			-- Before the start, so that the search window isn't opened beside it.
-			hear_asked(true)
-			program.start()
+			-- An action that was asked for with the start is done before the windows of the last run come back: a picture of the screen is of what was there.
+			hear_asked(true, function() program.start() end)
 		end
 		-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 		repeat
@@ -527,8 +564,9 @@ repeat
 			if program.is_opening() then sys.wait(100)
 			-- Others can go on looking at what is shared.
 			-- Nor does it end without a window if the person wants it to stay, to be called up again.
-			elseif (sharing.handing() or sharing.is_preparing() or program.stays()) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
-		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing() or program.stays()))
+			-- Nor while something that was copied in a window is still on the clipboard: it would be gone with the program (docs/capture.md).
+			elseif (sharing.handing() or sharing.is_preparing() or program.stays() or (sys.is_lending ~= nil and sys.is_lending())) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
+		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing() or program.stays() or (sys.is_lending ~= nil and sys.is_lending())))
 		return true
 	end, function(e)
 		e = tostring(e)

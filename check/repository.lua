@@ -93,6 +93,7 @@ return {
 		["lua/everything/start.lua"] = "starts a program, with arg, io, os and dofile",
 		["lua/everything/starting/anywhere.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 		["lua/everything/starting/archives.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/capture.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 		["lua/everything/starting/checking_names.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 		["lua/everything/starting/clipboard.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 		["lua/everything/starting/fonts.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",

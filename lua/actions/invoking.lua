@@ -18,7 +18,8 @@ local M = {}
 
 --: Args = Map(String, json.Json)
 --: Choice = { value = json.Json, label = String, note = Optional(String) }
---: Param = { name = String, wants = String, choices = Optional(List(Choice)), typed = Optional(Function({ String }, { List(Choice) })) }
+-- label: what the question says, if not what the action's does. begins: what is proposed, from what was given before it
+--: Param = { label = Optional(String), begins = Optional(Function({ Args }, { String })), name = String, wants = String, choices = Optional(List(Choice)), typed = Optional(Function({ String }, { List(Choice) })) }
 --: Trigger = { via = String, at = Optional({ x = Number, y = Number }) }
 --: Context = { trigger = Trigger, work = pending.Work, finish = Function({}, {}) }
 --: Action = { id = String, needs = List(Param), run = Function({ Args, Context }, {}) }

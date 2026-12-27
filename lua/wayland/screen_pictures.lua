@@ -2,24 +2,29 @@
 --
 --   screen_pictures.take({ conn, shared_memory, memory }, told): conn: a new wayland.connection, which this closes. shared_memory(size): as in linux.descriptors. told(pictures, why) is called once, not
 --     before this returns: a picture for each screen by name, without the pointer; or nil and why. With wl_output older than version 4, screens have no names and there's nothing to tell them apart by, so that is an error, too
+--   screen_pictures.capturing(connect, shared_memory, memory) -> a screens.capturing Capturing. connect() -> a new connection, or nil and why. A part's place is what xdg-output says (zxdg_output_manager_v1), or else
+--     wl_output's position and the picture's size divided by wl_output's scale, which is wrong for a fractional scale
 --
 -- A picture is upright, whatever the screen's rotation, and has the pixels that the screen shows, 0xAARRGGBB, all of them opaque.
+local capturing = require("screens.capturing")
 local connection = require("wayland.connection")
 local descriptors = require("linux.descriptors")
 local memories = require("bind.memory")
 local raster = require("draw.raster")
+local results = require("results")
 local wire = require("wayland.wire")
 
-local u32, read_u32 = wire.u32, wire.read_u32
+local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 local floor = math.floor
 
 local M = {}
 
 --: Options = { conn = connection.Connection, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), memory = memories.Memory }
 --: Offer = { format = Number, w = Number, h = Number, stride = Number }
---: Output = { id = Number, name = String, turn = Number, offer = Optional(Offer), is_upside_down = Boolean, room = Optional(descriptors.SharedMemory), picture = Optional(raster.Image) }
+-- x, y, scale: wl_output's. logical: xdg-output's position and size, where there is one.
+--: Output = { id = Number, name = String, turn = Number, offer = Optional(Offer), is_upside_down = Boolean, room = Optional(descriptors.SharedMemory), picture = Optional(raster.Image), x = Number, y = Number, scale = Number, logical = Optional(capturing.Place) }
 
-local MANAGER, OUTPUT, SHM = "zwlr_screencopy_manager_v1", "wl_output", "wl_shm"
+local MANAGER, OUTPUT, SHM, PLACES = "zwlr_screencopy_manager_v1", "wl_output", "wl_shm", "zxdg_output_manager_v1"
 -- wl_output: the event `name` came with this version.
 local NAMED = 4
 -- With this version of the manager, the compositor says when all formats have been offered. Before, there's only one.
@@ -64,25 +69,21 @@ local function upright(new, from, offer, channels, turn, is_upside_down)
 end
 --: is_function(upright, { memories.Memory, memories.UInt32s, Offer, Channels, Number, Boolean }, { raster.Image })
 
-function M.take(o, told)
-	--: is(o, Options); is(told, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}))
+-- told(outputs), each with its picture; or nil and why. -> stop(): gives up, and told isn't called.
+local function take_all(o, with_pointer, told)
+	--: is(o, Options); is(with_pointer, Boolean); is(told, Function({ Optional(List(Output)), Optional(String) }, {}))
 	local conn, outputs, is_over = o.conn, {}, false --: is(outputs, List(Output))
 	local function finish(all, why)
-		--: is(all, Optional(Map(String, raster.Image))); is(why, Optional(String))
+		--: is(all, Optional(List(Output))); is(why, Optional(String))
 		if is_over then return end
 		is_over = true
 		for _, one in ipairs(outputs) do if one.room then one.room:free() end end
 		told(all, why)
 	end
-	--: is_function(finish, { Optional(Map(String, raster.Image)), Optional(String) }, {})
+	--: is_function(finish, { Optional(List(Output)), Optional(String) }, {})
 	local function look_if_done()
-		local all = {} --: is(all, Map(String, raster.Image))
-		for _, one in ipairs(outputs) do
-			local picture = one.picture
-			if not picture then return end
-			all[one.name] = picture
-		end
-		finish(all, nil)
+		for _, one in ipairs(outputs) do if not one.picture then return end end
+		finish(outputs, nil)
 	end
 
 	local function capture(output, manager, version, shm)
@@ -116,7 +117,7 @@ function M.take(o, told)
 				look_if_done()
 			elseif event == 3 then finish(nil, "the desktop refused a picture of the screen") end -- failed
 		end)
-		conn:send(manager, 0, u32(frame) .. u32(0) .. u32(output.id)) -- capture_output, without the pointer
+		conn:send(manager, 0, u32(frame) .. u32(with_pointer and 1 or 0) .. u32(output.id)) -- capture_output; overlay_cursor
 	end
 	--: is_function(capture, { Output, Number, Number, Number }, {})
 
@@ -126,17 +127,31 @@ function M.take(o, told)
 		if not manager or not shm then return finish(nil, "this desktop has no pictures of the screen for programs") end
 		for _, global in ipairs(conn.globals) do if global.interface == OUTPUT then
 			if global.version < NAMED then return finish(nil, "this desktop doesn't name its screens") end
-			local output = { id = 0, name = "", turn = 0, offer = nil, is_upside_down = false, room = nil, picture = nil } --: is(output, Output)
+			local output = { id = 0, name = "", turn = 0, offer = nil, is_upside_down = false, room = nil, picture = nil, x = 0, y = 0, scale = 1, logical = nil } --: is(output, Output)
 			output.id = conn:bind(global, NAMED, function(event, content)
-				if event == 0 then
+				if event == 0 then -- geometry
+					output.x, output.y = read_i32(content, 0), read_i32(content, 4)
 					local _, after = wire.read_string(content, 20)
 					_, after = wire.read_string(content, after)
 					output.turn = read_u32(content, after)
+				elseif event == 3 then output.scale = math.max(1, read_i32(content, 0))
 				elseif event == 4 then output.name = wire.read_string(content, 0) end
 			end)
 			outputs[#outputs + 1] = output
 		end end
 		if #outputs == 0 then return finish(nil, "there is no screen") end
+		local places = conn:global(PLACES)
+		if places then
+			local places_id = conn:bind(places, 1)
+			for _, output in ipairs(outputs) do
+				local x, y = 0, 0
+				local id = conn:new_id(function(event, content)
+					if event == 0 then x, y = read_i32(content, 0), read_i32(content, 4) -- logical_position
+					elseif event == 1 then output.logical = { x = x, y = y, w = read_i32(content, 0), h = read_i32(content, 4) } end -- logical_size, which comes after it
+				end)
+				conn:send(places_id, 1, u32(id) .. u32(output.id)) -- get_xdg_output
+			end
+		end
 		local shm_id = conn:bind(shm, 1)
 		local manager_id, version = conn:bind(manager, OFFERS_END)
 		conn:after_all(function() for _, output in ipairs(outputs) do capture(output, manager_id, version, shm_id) end end)
@@ -146,7 +161,76 @@ function M.take(o, told)
 		if conn.dead then finish(nil, conn.dead) end
 		return not is_over
 	end)
+	return function()
+		if is_over then return end
+		is_over = true
+		for _, one in ipairs(outputs) do if one.room then one.room:free() end end
+	end
+end
+--: is_function(take_all, { Options, Boolean, Function({ Optional(List(Output)), Optional(String) }, {}) }, { Function({}, {}) })
+
+function M.take(o, told)
+	--: is(o, Options); is(told, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}))
+	take_all(o, false, function(outputs, why)
+		if not outputs then return told(nil, why) end
+		local all = {} --: is(all, Map(String, raster.Image))
+		for _, one in ipairs(outputs) do all[one.name] = one.picture end
+		told(all, nil)
+	end)
 end
 --: is_function(M.take, { Options, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}) }, {})
+
+function M.capturing(connect, shared_memory, memory)
+	--: is(connect, Function({}, { Optional(connection.Connection), Optional(String) }))
+	--: is(shared_memory, Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) })); is(memory, memories.Memory)
+	local function describe(told)
+		--: is(told, Function({ capturing.Can }, {}))
+		local conn = connect()
+		if not conn then return told({ screens = nil, pointer = nil }) end
+		local is_known = false
+		conn:after_all(function()
+			local has = conn:global(MANAGER) ~= nil and conn:global(SHM) ~= nil
+			is_known = true
+			told({ screens = has and "free" or nil, pointer = has and "in the picture" or nil })
+		end)
+		conn:stay(function()
+			if conn.dead and not is_known then
+				is_known = true
+				told({ screens = nil, pointer = nil })
+			end
+			return not is_known
+		end)
+	end
+	local function take(wanted, told)
+		--: is(wanted, capturing.Wanted); is(told, Function({ Optional(capturing.Taken), Optional(String) }, {}))
+		local nothing = { stop = function() end } --: is(nothing, results.Running)
+		if wanted.from ~= "screens" then
+			told(nil, "only all screens can be taken here")
+			return nothing
+		end
+		local conn, why = connect()
+		if not conn then
+			told(nil, why or "there is no connection to the desktop")
+			return nothing
+		end
+		local stop = take_all({ conn = conn, shared_memory = shared_memory, memory = memory }, wanted.with_pointer, function(outputs, trouble)
+			if not outputs then return told(nil, trouble or "the screen can't be read") end
+			local parts = {} --: is(parts, List(capturing.Part))
+			for _, one in ipairs(outputs) do
+				local picture = one.picture
+				if picture then
+					local place = one.logical or { x = one.x, y = one.y, w = picture.w / one.scale, h = picture.h / one.scale } --: is(place, capturing.Place)
+					parts[#parts + 1] = { picture = picture, name = one.name, place = place }
+				end
+			end
+			told({ parts = parts }, nil)
+		end)
+		return { stop = stop }
+	end
+	--: is_function(take, { capturing.Wanted, Function({ Optional(capturing.Taken), Optional(String) }, {}) }, { results.Running })
+	local out = { describe = describe, take = take } --: is(out, capturing.Capturing)
+	return out
+end
+--: is_function(M.capturing, { Function({}, { Optional(connection.Connection), Optional(String) }), Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), memories.Memory }, { capturing.Capturing })
 
 return M
