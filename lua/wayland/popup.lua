@@ -13,6 +13,9 @@
 --     for the window; place: as for window.window's open_popup
 --   popups:find(surface) -> the popup of a wl_surface, or nil. popups:own(popup) -> the same popup with this module's type, or nil
 --   popups:close(told): closes all; told: whether to send "popup_done" for each
+--   popups:may_be_misplaced(): the window may have moved or changed: asks the compositor to place them again until nothing changes any more. popups.is_carried: the
+--     window may be moving all the time, so that goes on
+--   popups:run(now), popups:next_ms() -> when to call that, or nil
 --   popup:offset() -> x, y: from the window's top left corner, in logical pixels
 --   popup.surface: its wayland.surface
 --   everything else: see window.window
@@ -34,6 +37,12 @@ local u32, read_i32 = wire.u32, wire.read_i32
 --: Wm = { id = Number, version = Number }
 -- In logical pixels, relative to the parent without its margin.
 --: Configured = { x = Number, y = Number, w = Number, h = Number }
+
+-- The compositor moves popups along with their window, but it only fits them to the screen when they're placed. set_reactive asks for doing so again
+-- after moves; Hyprland 0.57 ignores that, and while it animates a window, it fits them to where that is at the moment. So they're placed again: at
+-- this distance (ms), until this many answers in a row have been the same. RECHECK_MS: while one of them isn't where it was asked to be because of
+-- the edge of the screen, as a move away from there may come with no event at all.
+local AGAIN_MS, SAME, RECHECK_MS = 120, 4, 1000
 
 local Popups = {}
 Popups.__index = Popups
@@ -143,10 +152,10 @@ function Popups:open(parent, place)
 	-- x, y: relative to the parent, in logical pixels; pending: until a
 	-- configure; later: where to move it once it's shown. around: its margin in
 	-- logical pixels; told_w, told_h: the size for which the window geometry
-	-- was last sent. short: a place that didn't fit in what the parent showed.
+	-- was last sent; told_after: the place's room_after then. short: a place that didn't fit in what the parent showed.
 	local popup = setmetatable({ popups = self, parent = parent, surface = surface, xdg_surface = xdg_surface, id = id,
-		grab = place.grab or false, w = surface.w, h = surface.h, scale = surface.scale, x = 0, y = 0, configured = false,
-		closed = false, pending = nil, later = nil, short = is_cut and place or nil, around = around, margin = NONE, told_w = nil, told_h = nil, blurred = nil }, Popup)
+		place = place, grab = place.grab or false, w = surface.w, h = surface.h, scale = surface.scale, x = 0, y = 0, configured = false,
+		closed = false, pending = nil, later = nil, short = is_cut and place or nil, around = around, margin = NONE, told_w = nil, told_h = nil, told_after = 0, blurred = nil }, Popup)
 	local function measure()
 		local scale = surface.scale
 		popup.w, popup.h, popup.scale = surface.w, surface.h, scale
@@ -209,6 +218,43 @@ function Popups:own(popup)
 	return nil
 end
 
+function Popups:may_be_misplaced()
+	if #self.list == 0 then return end
+	self.left, self.is_asked = SAME, true
+end
+
+-- Where a place is if nothing is in the way, in logical pixels, relative to what it belongs to.
+local function unhindered(place, w, h, scale)
+	--: is(place, Place); is(w, Number); is(h, Number); is(scale, Number)
+	local r, anchor, gravity = place.rect, place.anchor, place.gravity
+	local x = anchor:find("left") and r.x or anchor:find("right") and r.x + r.w or r.x + r.w / 2
+	local y = anchor:find("top") and r.y or anchor:find("bottom") and r.y + r.h or r.y + r.h / 2
+	x, y = (x + (place.dx or 0)) / scale, (y + (place.dy or 0)) / scale
+	return gravity:find("left") and x - w or gravity:find("right") and x or x - w / 2, gravity:find("top") and y - h or gravity:find("bottom") and y or y - h / 2
+end
+--: is_function(unhindered, { Place, Number, Number, Number }, { Number, Number })
+
+function Popups:run(now)
+	--: is(now, Number)
+	if self.is_asked then self.is_asked, self.again_at = false, min(self.again_at or math.huge, now + AGAIN_MS) end
+	local at = self.again_at
+	if not at or now < at then return end
+	local is_hindered = false
+	for _, p in ipairs(self.list) do
+		if not p.parent and not p.closed and p.surface.shown_w and p:move(p.place) then
+			local around = p.around
+			local x, y = unhindered(p.place, p.surface.logical_w - around.left - around.right, p.surface.logical_h - around.top - around.bottom, self.surface.scale)
+			-- The compositor works with whole pixels.
+			is_hindered = is_hindered or math.abs(x - p.x) > 2 or math.abs(y - p.y) > 2
+		end
+	end
+	self.left = max(0, self.left - 1)
+	self.again_at = #self.list > 0 and (self.left > 0 or self.is_carried) and now + AGAIN_MS or is_hindered and now + RECHECK_MS or nil
+end
+
+function Popups:next_ms() return self.is_asked and 0 or self.again_at end
+--: is_function(Popups.next_ms, { Popups }, { Optional(Number) })
+
 function Popups:close(told)
 	--: is(told, Optional(Boolean))
 	for i = #self.list, 1, -1 do
@@ -223,6 +269,8 @@ function Popup:configure(m)
 	self.popups.shared.conn:send(self.xdg_surface, 4, m:sub(1, 4)) -- ack_configure
 	self.configured, self.pending = true, nil
 	local w, h = surface.logical_w, surface.logical_h
+	local is_elsewhere = p ~= nil and (p.x ~= self.x or p.y ~= self.y)
+	if is_elsewhere then self.popups:may_be_misplaced() end
 	if p then
 		self.x, self.y = p.x, p.y
 		local around = self.around
@@ -233,7 +281,7 @@ function Popup:configure(m)
 		surface:resized()
 	elseif w ~= surface.logical_w or h ~= surface.logical_h then
 		surface:resize(w, h)
-	elseif surface.shown_w then
+	elseif surface.shown_w and is_elsewhere then
 		-- A new position only takes effect with a commit, and there's
 		-- nothing new to draw.
 		surface:commit()
@@ -254,14 +302,17 @@ end
 function Popup:tell_margin()
 	local surface, around, shared = self.surface, self.around, self.popups.shared
 	local w, h, conn = surface.logical_w, surface.logical_h, shared.conn
-	if around == NONE or w == self.told_w and h == self.told_h then return end
-	self.told_w, self.told_h = w, h
+	local after = math.floor((self.place.room_after or 0) / surface.scale)
+	if around == NONE and after == 0 and self.told_after == 0 or w == self.told_w and h == self.told_h and after == self.told_after then return end
+	self.told_w, self.told_h, self.told_after = w, h, after
+	local taking = u32(around.left) .. u32(around.top) .. u32(max(1, w - around.left - around.right - after))
+		.. u32(max(1, h - around.top - around.bottom))
 	local inner = u32(around.left) .. u32(around.top) .. u32(max(1, w - around.left - around.right))
 		.. u32(max(1, h - around.top - around.bottom))
 	conn:send(self.xdg_surface, 3, inner) -- set_window_geometry
 	local area = conn:new_id()
 	conn:send(shared.compositor, 1, u32(area)) -- create_region
-	conn:send(area, 1, inner) -- add
+	conn:send(area, 1, taking) -- add
 	conn:send(surface.id, 5, u32(area)) -- set_input_region
 	conn:destroy(area, 0)
 end
@@ -318,6 +369,7 @@ function Popup:open_popup(place) return self.popups:open(self, place) end
 function Popup:move(place)
 	--: is(place, Place)
 	local popups, parent = self.popups, self.parent
+	self.place = place
 	if self.closed or popups.wm.version < 3 then return false end
 	-- xdg_popup.reposition requires a mapped popup.
 	if not self.surface.shown_w then
@@ -368,6 +420,9 @@ return function(shared, wm, surface, xdg_surface, tell)
 	--: is(tell, Function({ String, Popup }, {}))
 	local list = {}
 	--: is(list, List(Popup))
-	return setmetatable({ shared = shared, wm = wm, surface = surface, xdg_surface = xdg_surface, tell = tell, list = list, layer = nil,
-		seat = nil, serial = nil, blurred = nil }, Popups)
+	-- again_at: when to place them again; is_asked: soon, which run() makes a time of; left: how many answers have to be the same yet.
+	local self = setmetatable({ shared = shared, wm = wm, surface = surface, xdg_surface = xdg_surface, tell = tell, list = list, layer = nil,
+		seat = nil, serial = nil, blurred = nil, left = 0, again_at = nil, is_asked = false, is_carried = false }, Popups)
+	--: is(self.is_carried, Boolean); is(self.again_at, Optional(Number))
+	return self
 end
