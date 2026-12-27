@@ -5,8 +5,8 @@ here was concluded by an LLM. Open questions are in [questions.md](questions.md)
 
 "Sound connections" is in the search (`everything do sound_connections`). Left, "Audio from": what gives sound. Right, "Audio to": what takes it. In the middle,
 below both: a device that does both and has both sides shown (a made-up microphone that programs play into), once, with lines in on its left and out on its right. One line
-per connection, no ports. A tile has the program's icon, its window's title (else what it says that it plays, never a path), small after that its name, and a level meter. Stripes run along a line while sound flows, faster and stronger with the level; a
-silent line is still and faint, and a line that the session manager made is fainter than one a person made.
+per connection, no ports. A tile has the program's icon, its window's title (else what it says that it plays, never a path), small after that its name, and a level meter. Stripes in the meters' color run along a line while sound flows, wider and faster the louder it is; a
+silent line is thin and still, and a line that the session manager made is fainter than one a person made.
 
 - **Connect:** drag from a tile onto a tile of the other side. Tiles that can take it are outlined during the drag.
 - **Disconnect:** select the line and press Delete, or drag one of its ends (the outer fifth) off. Dropped on another tile of the same side, the end is connected there instead.
@@ -54,7 +54,9 @@ A line is shown if both its ends are.
 
 Only givers that are shown are followed, and only while the view is drawn: each drawing notes its time, the view asks to be drawn once a second while nothing moves, and
 a following that wasn't drawn for 2.5 s is stopped. It starts again with the next drawing, and when the set of shown givers changes. A taker shows the loudest of what
-comes in over busy lines. A meter is full at 0 dB and empty at -48 dB.
+comes in over busy lines. A meter is full at 0 dB and empty at -48 dB. A line's stripes use the same scale: 2.5 units wide and 14 units a second when just heard, 9 wide and 164 a second at
+0 dB, so a still picture shows how loud by the width. How far the stripes of a line have moved is kept per line and advanced by the level at each drawing, so a
+change of level changes their speed without a jump.
 
 ## Not built
 

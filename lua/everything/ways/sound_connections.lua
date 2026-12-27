@@ -9,8 +9,8 @@
 -- What is chosen dims all that isn't on its path.
 -- How loud: the things that give and are shown are followed (SoundViews.levels) while this is drawn, and not otherwise: each drawing notes its time, and a following
 --   that wasn't drawn for UNSEEN_MS ends. What takes has no level of its own: it shows the loudest of what comes in.
--- Stripes run along a line while sound flows, faster and stronger the louder it is; a silent line is still and faint. A line that the session manager made is fainter
---   than one that a person made.
+-- Stripes in the color of the meters run along a line while sound flows, wider and faster the louder it is as it's heard (in dB); a silent line is thin and still.
+--   A line that the session manager made is fainter than one that a person made.
 local changes = require("things.changes")
 local controls = require("ui.control")
 local icon_files = require("applications.icon_files")
@@ -65,9 +65,13 @@ local NEAR, TINY = 7, 4
 -- Of a line's length from its end, a press there holds that end.
 local END = 0.2
 -- Units of the plane: the picture of a thing in its tile, and around it; the bar that shows how loud it is; how wide a line is, and a stripe on it; how long a stripe and the room after it are.
-local ICON, INSET, METER, THIN, WIDE, STRIPE, ROOM = 32, 10, 3, 2, 5, 14, 14
--- Units a second that stripes move at when silent, and what is added at full level.
-local SLOW, FAST = 24, 220
+local ICON, INSET, METER, THIN, STRIPE, ROOM = 32, 10, 3, 2, 14, 12
+-- Units of the plane: how wide a stripe is on a line that is just heard, and on one at full level.
+local NARROW, WIDE = 2.5, 9
+-- Units a second that stripes move at when just heard, and what is added at full level.
+local SLOW, FAST = 14, 150
+-- dB: what a meter and a line show as nothing.
+local SILENCE = -48
 -- A level falls by this much a second, so that a short peak is seen.
 local FALL = 1.6
 -- What is quieter counts as silence: -48 dB.
@@ -85,6 +89,13 @@ local SMALL_ICON = 16
 local TARGET, DIM, BUSY = "target", "dim", "busy"
 
 local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
+
+-- A level as it's heard, from 0 at SILENCE dB and below to 1 at 0 dB.
+local function heard(level)
+	--: is(level, Number)
+	return level > 0 and max(0, min(1, 1 - math.log10(level) * 20 / SILENCE)) or 0
+end
+--: is_function(heard, { Number }, { Number })
 
 -- A color with its alpha multiplied.
 local function thin(color, by)
@@ -157,6 +168,8 @@ return function(o)
 		local peaks, levels, drawn_ms, seen_ms = {}, {}, nil, nil --: is(peaks, Map(String, Number)); is(levels, Map(String, Number)); is(drawn_ms, Optional(Number)); is(seen_ms, Optional(Number))
 		local followed, following_levels, is_ticking, frames = "", nil, false, 0 --: is(following_levels, Optional(results.Running))
 		local rules = nil --: is(rules, Optional(Rules))
+		-- flows: by the key of a line, how far its stripes have moved, in units of the plane. flowed_ms: when they last moved.
+		local flows, flowed_ms = {}, nil --: is(flows, Map(String, Number)); is(flowed_ms, Optional(Number))
 		-- windows: of all programs, as they were told last. asked_ms: when they were asked for. icons: by what a thing says of itself; icons_asked: those that were asked for.
 		local windows, asked_ms = {}, nil --: is(windows, List(other_windows.Window)); is(asked_ms, Optional(Number))
 		local icons, icons_asked = {}, {} --: is(icons, Map(String, paints.Image)); is(icons_asked, Set(String))
@@ -494,7 +507,9 @@ return function(o)
 			for key in pairs(choice:all()) do chosen[key] = true end
 			local path, holding = sound_connections.on_path(laid, chosen), held
 			if holding and not holding.is_moved then holding = nil end
-			local time = around.now_ms() / 1000
+			local time = around.now_ms()
+			local passed = min(0.1, (time - (flowed_ms or time)) / 1000)
+			flowed_ms = time
 			for _, line in ipairs(laid.lines) do
 				local key = line.key
 				local x0, y0, x1, y1 = ends_of(line)
@@ -504,15 +519,18 @@ return function(o)
 					if holding.is_from then x0, y0 = holding.now_x, holding.now_y else x1, y1 = holding.now_x, holding.now_y end
 				end
 				local points, long = sound_connections.curve(x0 * scale, y0 * scale, x1 * scale, y1 * scale, POINTS)
-				local level = line.is_busy and (now[line.from] or 0) or 0
-				local faint = (path and not path[key] and 0.25 or 1) * (line.made_by == "person" and 1 or 0.6)
-				local color = chosen[key] and document.accent or document.ink
-				list_:stroke(points, (chosen[key] and THIN + 1 or THIN) * scale, thin(color, (level > 0 and 0.5 or 0.3) * faint))
-				if level > 0 then
-					local step, shift = (STRIPE + ROOM) * scale, (time * (SLOW + FAST * level) * scale) % ((STRIPE + ROOM) * scale)
-					for from = shift - step, long, step do
+				local loud = line.is_busy and heard(now[line.from] or 0) or 0
+				local faint = path and not path[key] and 0.25 or 1
+				-- The line itself is still; one that the session manager made is fainter than one a person made.
+				list_:stroke(points, (chosen[key] and THIN + 1.5 or THIN) * scale, thin(chosen[key] and document.accent or document.ink, (chosen[key] and 1 or line.made_by == "person" and 0.45 or 0.3) * faint))
+				-- Stripes only while it sounds: they move by how loud it is since they were last drawn, so that a change of level doesn't make them jump.
+				local flowed = ((flows[key] or 0) + (SLOW + FAST * loud) * passed) % (STRIPE + ROOM)
+				flows[key] = flowed
+				if loud > 0 then
+					local step = (STRIPE + ROOM) * scale
+					for from = flowed * scale - step, long, step do
 						local stripe = part(points, max(0, from), min(long, from + STRIPE * scale))
-						if #stripe >= 4 then list_:stroke(stripe, WIDE * scale, thin(color, (0.45 + 0.55 * level) * faint)) end
+						if #stripe >= 4 then list_:stroke(stripe, (NARROW + (WIDE - NARROW) * loud) * scale, thin(document.accent, faint)) end
 					end
 				end
 			end
@@ -553,8 +571,7 @@ return function(o)
 				local room = tile.w - pictured - 2 * INSET
 				local left, top = x + (pictured + INSET) * scale, y + (tile.h - (tile.group and 7 or INSET) - METER) * scale
 				list_:round_rect(left, top, room * scale, METER * scale, METER / 2 * scale, thin(document.ink, 0.12 * faint), 0, nil)
-				-- By loudness as it's heard: the bar is full at 0 dB and empty at -48 dB.
-				local share = level > 0 and max(0, 1 + math.log10(level) * 20 / 48) or 0
+				local share = heard(level)
 				if share > 0 then list_:round_rect(left, top, room * share * scale, METER * scale, METER / 2 * scale, thin(document.accent, faint), 0, nil) end
 			end
 			saw(moves)

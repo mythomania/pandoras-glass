@@ -407,7 +407,7 @@ What the first version of the view took (docs/sound_connections.md); the user ha
 - **Which things are one program:** those of one process number. A program whose streams come from several processes (a browser's) shows as several.
 - **Plugging a game into a voice chat leaves the game on the loudspeakers and the microphone in the chat.** With that line selected, the search offers "Disconnect “Game” from “Speakers”" and "Disconnect “Microphone” from “Chat”". Should the drag ask, or offer these at once on the line?
 - **A removed connection can't be undone** with Ctrl+Z; dragging again connects it. One that the session manager made doesn't come back by itself.
-- **Movement:** stripes run along a line, faster and stronger with the level; each tile has a meter. Pulses or one of the two alone may read better.
+- **Movement:** stripes in the meters' blue run along a line, wider and faster the louder it is (by dB); a silent line is a thin still line; each tile has a meter. Taken: wider, not denser, as stripes that change their spacing jump. Pulses may read better.
 - **Lines are chosen with the pointer only;** arrow keys go through tiles and lines in one order, and nothing shows which line the keyboard is on.
 - **The page** doesn't have the view: devices aren't handed the computer's sound.
 
