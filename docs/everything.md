@@ -366,6 +366,9 @@ The user went through docs/questions.md. Their words, by entry:
   and not only its files: "possibly"
 - `~/git/rhizone/run-game`: "manages ren'py, nwjs etc runtimes; save editing; eventually 'native' running/saves for twine (sugarcube,
   harlowe) by running it in somewhere we control"; "the motivating problem is some renpy games not coming with the linux part"
+- What `everything` does to all the software out there, in one word. To my "OS": "ok wouldn't disagree, but that's what it is not
+  what it does to all the software out there"; to "subsumes": "right part of speech, yes it is a goal but not how i'd phrase it
+  either"; the user's word: "unifies."
 
 ## Status, December 27, 2026
 
