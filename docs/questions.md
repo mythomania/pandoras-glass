@@ -131,3 +131,13 @@ Taken by the agent that built docs/archives.md, not settled by the user.
 - **The limit against archives that unpack to too much.** Taken: the free space of the disk; no limit of its own and no question before a large one.
 - **Files for other programs** are unpacked into the app's cache folder when a program asks for them, and removed after a week. Open: whether that is soon enough, and Flatpak programs can't read them.
 
+
+## Boards
+Taken by the app's agent for the design in [boards](boards.md), not settled by the user.
+
+- **Clicking a file on a board** selects it; a double-click or Enter goes into it, so that the wheel scrolls its text. Otherwise the wheel moves the board.
+- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel, the middle button or Space+drag.
+- **Excalidraw's hand-drawn look.** Taken: clean lines at first; the file keeps its look for Excalidraw.
+- **How many files on a board are live at once.** Taken: 12, of these 2 films and 2 models; the others show their preview.
+- **Web addresses on a board** are cards. Taken: nothing is loaded before a click.
+- **tldraw.** Taken: reading only, and later.
