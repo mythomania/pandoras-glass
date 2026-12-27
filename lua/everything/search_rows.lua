@@ -1,0 +1,31 @@
+-- What a saved search finds, as a list that can be followed (finding.listing): a row for each thing that the search finds now (everything.saved_searches makes it).
+-- docs/properties.md, "A search saved as a place"
+--
+--   Listing: as finding.listing's, of these rows. It searches when it's listed, and again when something changed while it's followed
+--   Row: key, name, properties: as finding.listing's. The key is made of the thing's path, written so that it can be part of an address. name: the thing's name where it is
+--   Properties:
+--     path: where the thing is. The thing itself is the file or folder there, with all that a file or folder has
+--
+-- A row has no functions: what is done with a found thing is done with the file or folder that it is.
+local listing = require("finding.listing")
+local property = require("finding.property")
+local results = require("results")
+
+--: local Running = results.Running
+--: Row = {
+--:   key = results.Key(String),
+--:   name = String,
+--:   properties = List(property.Property),
+--: }
+--: extends(Row, listing.Row)
+--: Changes = {
+--:   rows = List(Row),
+--:   gone = List(String),
+--: }
+--: Listing = {
+--:   list = results.ReadOnly(Function({ results.Told(results.Part(Row)) }, { Running })),
+--:   find_one = results.ReadOnly(Function({ String, results.Told(Optional(Row)) }, { Running })),
+--:   follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Changes) }, { Running }))),
+--: }
+
+return { PATH = "path" }

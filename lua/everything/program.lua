@@ -40,6 +40,7 @@ local confirms = require("everything.confirm")
 local copying = require("everything.copies")
 local remote_places = require("everything.remote_places")
 local set_properties = require("everything.set_properties")
+local saved_searches = require("everything.saved_searches")
 local shelves = require("everything.shelf")
 local starts = require("everything.asked")
 local described = require("web.described")
@@ -205,6 +206,7 @@ local M = {}
 --:   places = Map(String, Place),
 --:   shelf = shelves.OnShelf,
 --:   properties = Optional(set_properties.SetProperties),
+--:   searches = Optional(saved_searches.SavedSearches),
 --:   hold_ending = Optional(Function({ Boolean }, {})),
 --:   clock = Function({}, { arranging.Clock }),
 --:   written = Optional(arranging.Written),
@@ -270,6 +272,8 @@ local M = {}
 --:   front = Function({}, { Optional(String) }),
 --:   confirm = Function({ confirms.Asked }, {}),
 --:   small = Function({ String }, { Optional(palettes.Small) }),
+--:   search = looking.Look,
+--:   searched_folders = Function({}, { List(String) }),
 --: }
 --: Recent = { path = String, is_folder = Boolean }
 
@@ -931,7 +935,7 @@ function M.new(o)
 	-- Asked for here, as this function has as many of the file's modules as LuaJIT lets it use.
 	local TRASH = require("everything.trash_place").PLACE
 	local on_disk = require("everything.travel_disk")
-	local travel = travels.new({ is_place = function(at) return at == TRASH or require("everything.list_kinds").places[at] == true or on_disk.is_place(at) end, parent_of = function(at)
+	local travel = travels.new({ is_place = function(at) return at == TRASH or require("everything.list_kinds").places[at] == true or require("everything.saved_searches").is_at(at) or on_disk.is_place(at) end, parent_of = function(at)
 		return on_disk.parent_of(reach, at, function(inside)
 			if trash_place then return trash_place.above(inside) end
 			return nil, ""
@@ -1927,6 +1931,15 @@ function M.new(o)
 							again()
 						end }, fit = nil }
 					end
+					local searches = o.searches
+					if searches and not searches.has(name) then
+						offers[#offers + 1] = { item = { is_offer = true, key = "save search", label = "Save search “" .. name .. "”", note = "", hint = nil, small = nil, run = function()
+							searches.save(name, function(change, why)
+								if from then from.did(change, why) elseif why ~= "" then o.log(why) end
+								if change then open_found(searches.at_of(name), name, nil) end
+							end)
+						end }, fit = nil }
+					end
 					offers[#offers + 1] = { item = { is_offer = true, key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() add((name:gsub("/", " ")) .. ".txt", "", nil, from, function(own) if own then own.begin_typing() end end) end }, fit = nil }
 				end
 				give(offers)
@@ -2345,6 +2358,9 @@ function M.new(o)
 		place_actions = function(from)
 			local remote, out = o.remote, {} --: is(out, List(thing_windows.PlaceAction))
 			for i, one in ipairs(remote and remote.actions(from.thing.at, from.thing.name, from.folder() ~= nil, from.say) or {}) do out[i] = { id = one.id, run = one.run } end
+			local searches = o.searches
+			local words = searches and searches.words_at(from.thing.at)
+			if searches and words and searches.has(words) then out[#out + 1] = { id = "remove_saved_search", run = function() searches.remove(words, function(change, why) from.did(change, why) end) end } end
 			return out
 		end,
 		pick_folder = function(from, got) open_finder(from, "folder", "", function(at) got(at) end, nil) end,
@@ -2631,7 +2647,11 @@ function M.new(o)
 	end, notify = function(text, clicked) notice(text, clicked) end, front = function()
 		local own = all[#all]
 		return own and disk.path_of(own.thing.at) or nil
-	end, stays = function() return stays end, small = small_in_finder, confirm = confirm, finish = function()
+	end, stays = function() return stays end, small = small_in_finder, search = look, searched_folders = function()
+		local out = {} --: is(out, List(String))
+		for i, root in ipairs(roots()) do out[i] = root.path end
+		return out
+	end, confirm = confirm, finish = function()
 		-- Whoever asked hears that nobody answers any more, so nothing waits for the person.
 		if ask_notices then ask_notices.stop() end
 		done_in.settle()

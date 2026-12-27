@@ -709,6 +709,13 @@ The shape is the coordinator's, from the user's "'tags' are a subset of arbitrar
 - **`comment`** is what `user.xdg.comment` is called as a property, and a property set without a value is written to `user.xdg.tags`. Taken by the agent. A tag with a comma can't be written there and fails with that reason.
 - **A name with a colon in the search** is now the property of that name (`for:harbor`), where it was a plain word before, unless a slash follows the colon (`https://…`). Taken by the agent. A file whose name has such a word in it is found by typing the word without the colon.
 - **Two questions to set a property,** the name and then the value, with "No value" first. Taken by the agent. Open: one line for both, an editor of all of a thing's properties at once, and where they are shown (no column, no line in "Show metadata" yet).
+- **What a saved search searches.** Taken by the agent that built it: what the search window searches at that moment, so the folders opened recently, which change as other
+  folders are opened; the same words can find other things next week without any file having changed. Open: whether a saved search keeps the folders it was made over, or
+  searches everything that has an index.
+- **A saved search shows at most what the search window would** (300 by content), without saying that there is more. Open: no limit for a place, or a line that says so.
+- **"Remove saved search" isn't drawn as dangerous**, as "Remove from saved servers" isn't: it deletes no file and Undo takes it back. Taken by the agent.
+- **A window still shows a search after it was removed**, so that Undo is in reach there. Taken by the agent. Open: closing it, or going back to the folder.
+- **The words are the search's name.** Taken by the agent: no name of its own, and the same words can't be saved twice. Open: renaming.
 - **Undo of "set" on several things** takes it back from all of them as one step. A property that another program changed in between is removed or put back as the step recorded it.
 
 ### A browser's bookmarks as one end of a sync (not built)

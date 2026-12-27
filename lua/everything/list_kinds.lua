@@ -86,6 +86,22 @@ M.trash = { id = "trash", label = "Trash", has_folders = true, words_in = "title
 	} }
 --: is(M.trash, arranging.Kind)
 
+-- What a saved search finds (everything.search_rows, shown by everything.ways.trash): files and folders, each where it is.
+M.saved_search = { id = "saved_search", label = "Saved searches", has_folders = true, words_in = "title",
+	parts = {
+		{ id = "folder", name = "folder", label = "Path", wide = 18, begins_down = false },
+		{ id = "size", name = "size_bytes", label = "Size", wide = 5.5, begins_down = true },
+		{ id = "date", name = "changed_at_unix_seconds", label = "Date modified", wide = 10, begins_down = true },
+		{ id = "type", name = "kind", label = "Type", wide = 8.5, begins_down = false },
+	},
+	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
+	layout = { as = "list", tiles = "folder", list = "folder size date", preview = "false", preview_wide = "320" },
+	groups = {
+		{ id = "kinds", label = "Type", name = "kind", is = "text", choices = (arranging.FOLDER.groups[1] or { choices = {} }).choices },
+		{ id = "size", label = "Size", name = "size_bytes", is = "number", choices = arranging.SIZES },
+	} }
+--: is(M.saved_search, arranging.Kind)
+
 -- Sorted by `order` (everything.history_rows): the newest step first, and a window's steps as Undo takes them.
 M.history = { id = "history", label = "History", has_folders = false, words_in = nil,
 	parts = {
@@ -149,7 +165,7 @@ M.drives = { id = "drives", label = "Drives", has_folders = false, words_in = ni
 -- The addresses of the lists that are places (way.View's is_place): what is opened from a row there goes on in the same window, as from a folder.
 M.places = { drives = true } --: is(M.places, Set(String))
 
-M.all = { M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.software } --: is(M.all, List(arranging.Kind))
-M.every = { arranging.FOLDER, M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.software } --: is(M.every, List(arranging.Kind))
+M.all = { M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.saved_search, M.software } --: is(M.all, List(arranging.Kind))
+M.every = { arranging.FOLDER, M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.saved_search, M.software } --: is(M.every, List(arranging.Kind))
 
 return M

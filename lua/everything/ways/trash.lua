@@ -3,6 +3,8 @@
 --
 --   trash(o, of) -> a Way. o: as everything.list_view has them. of: id: of the Way. shows: the type of the listing. kind: what can be shown, sorted and filtered
 --     (list_kinds.trash). labels: of the actions that are worded for this kind of list, by their ids (everything.shipped's list_labels). shown(path): as a path is written for people
+--     origin: the name of the rows' property that says where an item was (files.trashed's ORIGIN). nil: the rows only say where the items are (everything.search_rows): an
+--       item is called as it is there, and the part "folder" is the path of the folder that it's in
 --
 -- The rows say where the items are; the folders of the trash that have them are listed as folders (with what is hidden, as a name with a dot is an item like any other),
 -- and a row whose item isn't in its folder isn't shown. Everything is read again when the listing says that something changed, paced as a folder's.
@@ -28,8 +30,9 @@ local way = require("everything.way")
 --:   kind = arranging.Kind,
 --:   labels = Map(String, String),
 --:   shown = Function({ String }, { String }),
+--:   origin = Optional(String),
 --: }
--- One item. folder, name: where it is in the trash. origin: the path that it had. called: its name there. at: its address. mark: of the row
+-- One item. folder, name: where it is. origin: the path that it had; its path, if the rows don't say where it was. called: its name there. at: its address. mark: of the row
 --: Item = {
 --:   folder = String,
 --:   name = String,
@@ -74,10 +77,11 @@ return function(o, of)
 				local own = type(one) == "table" and one.is == "object" and one.fields or nil
 				local name, text, number = own and own.name, own and own.text, own and own.unix_seconds
 				if name == trashed.PATH and type(text) == "string" then path = text
-				elseif name == trashed.ORIGIN and type(text) == "string" then origin = text
+				elseif name == of.origin and type(text) == "string" then origin = text
 				elseif name == trashed.TRASHED and type(number) == "number" then time = number end
 			end
 			local folder, name = split(path or "")
+			if not of.origin then origin = path end
 			if not path or not origin or not folder or not name then return end
 			local _, called = split(origin)
 			into[key] = { folder = folder, name = name, origin = origin, called = called or name, trashed = time, at = disk.at_of(reach, path), mark = type(seen) == "string" and seen or "" }
@@ -104,7 +108,7 @@ return function(o, of)
 			local all, i = number_of(item)
 			if not item or not all then return nil end
 			if part == "size" then return all.size(i) elseif part == "date" then return all.changed_at(i) elseif part == "type" then return all.is_folder(i) and "Folder" or kinds.type_text(item.called)
-			elseif part == "origin" then return of.shown((split(item.origin)) or "") elseif part == "trashed" then return item.trashed end
+			elseif part == "origin" then return of.shown((split(item.origin)) or "") elseif part == "folder" then return of.shown(item.folder) elseif part == "trashed" then return item.trashed end
 			return nil
 		end
 		--: is_function(value, { String, String }, { Optional(OneOf(String, Number)) })
@@ -128,8 +132,9 @@ return function(o, of)
 			local item = items[key]
 			local all, i = number_of(item)
 			if not item or not all then return {} end
-			local out, size, changed, time = { property.title(item.called), { is = "text", name = "kind", text = kind_of(key) }, { is = "text", name = trashed.ORIGIN, text = item.origin } }, all.size(i), all.changed_at(i), item.trashed
+			local out, size, changed, time = { property.title(item.called), { is = "text", name = "kind", text = kind_of(key) } }, all.size(i), all.changed_at(i), item.trashed
 			--: is(out, List(property.Property))
+			if of.origin then out[#out + 1] = { is = "text", name = trashed.ORIGIN, text = item.origin } end
 			if size then out[#out + 1] = { is = "number", name = "size_bytes", number = size } end
 			if changed then out[#out + 1] = { is = "time", name = "changed_at", unix_seconds = changed } end
 			if time then out[#out + 1] = { is = "time", name = "trashed_at", unix_seconds = time } end
