@@ -470,6 +470,9 @@ The user went through docs/questions.md. Their words, by entry:
   the people using Lumen still not being able to change it: "well. because lumen still is software. only the truly insane would
   even conceptualize of 'ah yes we shall make anti-software'"
 
+- "when will it be not?" (software), meant as "what will it be when it's no longer software". Offered "a medium", the user's
+  own word, with its question mark: "atmosphere?"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
