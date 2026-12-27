@@ -938,7 +938,7 @@ function M.new(o)
 	end)
 	-- A picture of all screens, as a draft in a window of its own (docs/capture.md).
 	local is_capturing = false
-	-- The folder that the last draft was saved into.
+	-- The path of the folder that the last draft was saved into. Not its address: that is of the folder as it was then, and it has changed by what was saved.
 	local last_place = nil --: is(last_place, Optional(String))
 	-- Opens a draft, behind which the windows of the last run are restored first if they aren't yet: set below.
 	local open_new = function(at, name, said) end --: is(open_new, Function({ String, String, Optional(String) }, {}))
@@ -1127,6 +1127,27 @@ function M.new(o)
 			end)
 		end
 		if not wants_folder then
+			-- What was made here and has no place yet, such as a screenshot, and isn't in a window: it stays until somebody saves or deletes it (docs/capture.md).
+			searched[#searched + 1] = always("drafts", function(typed, add, ended)
+				if not typed:find("%S") or o.kind(o.drafts_path) ~= "dir" then
+					ended()
+					return nil
+				end
+				local folder_at, is_open = disk.folder_at(reach, o.drafts_path), {} --: is(is_open, Map(String, Boolean))
+				for _, one in ipairs(all) do is_open[one.thing.at] = true end
+				o.list(folder_at, nil, function(listed)
+					local out = {} --: is(out, List(sources.Entry))
+					for _, name in ipairs(listed and listed.names or {}) do
+						local at = thing.in_folder(reach, folder_at, name)
+						if not is_open[at] and finders.matches(name, typed) then
+							out[#out + 1] = { item = { key = at, label = name, note = "Draft · Unsaved", run = function() open_at(at, name, nil, function(_, trouble) if trouble ~= "" then notice(trouble, nil) end end) end }, fit = nil }
+						end
+					end
+					add(out)
+					ended()
+				end)
+				return nil
+			end)
 			searched[#searched + 1] = always("program", function(typed, add, ended)
 				local out = {} --: is(out, List(sources.Entry))
 				local function offer(id, run)
@@ -1291,17 +1312,9 @@ function M.new(o)
 		--: is(path, String); is(outer, String)
 		return path == outer or path:sub(1, #outer + 1) == outer .. "/"
 	end
-	deletes = deleting.new({ folder = o.folder, trash = o.trash, file_system_of = o.file_system_of, confirm = confirm, shown = function(path) return short(o.shown(path)) end, count_unsaved = function(path)
-		local found, count = {}, 0 --: is(found, Set(String))
-		for _, key in ipairs(done_in.unsaved()) do if is_below(key, path) then found[key] = true end end
-		for _, one in ipairs(all) do
-			local own = disk.path_of(one.thing.at)
-			-- Its window knows best.
-			if own and is_below(own, path) then found[own] = one.is_unsaved() or nil end
-		end
-		for _ in pairs(found) do count = count + 1 end
-		return count
-	end, deleted = function(paths)
+	-- The things there are gone for good: their windows close, and their unsaved changes, undo steps and place in the index go with them.
+	local function gone(paths)
+		--: is(paths, List(String))
 		local function is_gone(path)
 			--: is(path, String)
 			for _, one in ipairs(paths) do if is_below(path, one) then return true end end
@@ -1321,7 +1334,19 @@ function M.new(o)
 		for i = #recent, 1, -1 do if is_gone((recent[i] or { path = "" }).path) then table.remove(recent, i) end end
 		if indexes then for _, path in ipairs(paths) do indexes.folders.deleted(path) end end
 		save()
-	end, busy = function(by) opening = opening + by end, cancel_key = function() return bindings.shown(bound, "cancel") end, now_ms = o.now_ms, wake = o.wake })
+	end
+	--: is_function(gone, { List(String) }, {})
+	deletes = deleting.new({ folder = o.folder, trash = o.trash, file_system_of = o.file_system_of, confirm = confirm, shown = function(path) return short(o.shown(path)) end, count_unsaved = function(path)
+		local found, count = {}, 0 --: is(found, Set(String))
+		for _, key in ipairs(done_in.unsaved()) do if is_below(key, path) then found[key] = true end end
+		for _, one in ipairs(all) do
+			local own = disk.path_of(one.thing.at)
+			-- Its window knows best.
+			if own and is_below(own, path) then found[own] = one.is_unsaved() or nil end
+		end
+		for _ in pairs(found) do count = count + 1 end
+		return count
+	end, deleted = gone, busy = function(by) opening = opening + by end, cancel_key = function() return bindings.shown(bound, "cancel") end, now_ms = o.now_ms, wake = o.wake })
 	-- What somebody can do about the index of the folder at this path. say: beside the window that asks.
 	local function indexing_of(path, say)
 		--: is(path, String); is(say, Function({ String }, {}))
@@ -1480,14 +1505,16 @@ function M.new(o)
 			return path and percent.file(path)
 		end, add = function(name, content, folder_at, own, said) add(name, content, folder_at, own, nil, said) end, places = { now = nil, changed = function() for _, own in ipairs(all) do own.placing() end end, show = function(at)
 			-- A draft has no folder: where the last one went, or home.
-			local folder = is_draft(at) and (last_place or disk.at_of(reach, o.home)) or (thing.place_of(at))
+			local folder = is_draft(at) and disk.at_of(reach, last_place or o.home) or (thing.place_of(at))
 			if folder then open_at(folder, name_of(disk.path_of(folder) or ""), nil, function(_, trouble) if trouble ~= "" then notice(trouble, nil) end end) end
 		end, add = function(name, content, folder_at, own, opens, told)
-			last_place = folder_at
+			last_place = disk.path_of(folder_at) or last_place
 			add(name, content, folder_at, own, function(_, why) told(why == "") end, "Saved in " .. name_of(disk.path_of(folder_at) or ""), nil, nil, opens)
 		end, drop = function(at)
 			local path = disk.path_of(at)
-			if path and is_draft(at) then o.drop_draft(path) end
+			if not path or not is_draft(at) then return end
+			o.drop_draft(path)
+			gone({ path })
 		end }, came_forward = function(own)
 			if o.versions and not has_newer then
 				o.versions.check(function()
