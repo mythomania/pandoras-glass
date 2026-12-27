@@ -10,7 +10,7 @@ local streams = require("net.streams")
 return function(sys)
 	--: is(sys, companions.Inside)
 	local read, is_gone = apart_values.reader(), false
-	local work = disk_work.work(sys.files, sys.memory, sys.random, sys.now_ms)
+	local work, go_on = disk_work.work(sys.files, sys.memory, sys.random, sys.now_ms)
 	local link = nil
 	--: is(link, Optional(streams.Link))
 	link = streams.link(sys.parent, { got = function(data)
@@ -32,5 +32,6 @@ return function(sys)
 			own:send(apart_values.write(answer))
 		end
 	end, ended = function() is_gone = true end })
-	while not is_gone do sys.wait(-1) end
+	-- What goes on by itself does so whenever no request is there.
+	while not is_gone do sys.wait(go_on() and 0 or -1) end
 end
