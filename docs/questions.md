@@ -648,3 +648,15 @@ The user said: "can be popups on compositors that arent wrong right". The adapte
 - **Left and Right** also step where the view has no use for them; the hover text names only Alt+Page Up and Alt+Page Down.
 - **The controls with a gesture text** (the path, the metadata, the handle) say "Click to copy the path" and never the key (Ctrl+Shift+C, Alt+Enter, Menu), and "All actions" has no key of its own id. Open: whether they should name the key too.
 - **The media keys** are still shown as "MEDIA_NEXT", "MEDIA_PREVIOUS", "MEDIA_PLAY" on the player's buttons. Open: what to call them.
+
+## The waveform on an audio file's tile (December 27, 2026)
+The user said: "audio waveform in the folder item preview kinda really small", and of which preview: "thumbnail; it might be very quiet but still tiny line not super useful". What was built is the coordinating agent's pick, not the user's (media.md, "The waveform timeline"):
+
+- **The tile's waveform is scaled to the file's own loudness,** by one factor for the whole file, so that its shape fills the tile's height. So two tiles can't be compared: a quiet file and a loud one look alike. A different answer (true levels with a floor, or a logarithmic height) would keep them comparable and change only `picture` in `everything/sound_peaks.lua`.
+- **By a high share, not the highest sample:** the height is what all stretches but one in a hundred stay below, so a single click ends at the edge and the rest keeps its shape. Taken without asking: one in a hundred. A file whose loud part is shorter than that (half a minute in an hour of silence) is scaled to its quiet part, and the loud part is a block.
+- **At most 1000 times (60 dB),** so a recording of silence shows a thin line and not its noise as sound. Taken without asking.
+- **It uses the tile's room:** the picture is as high as it is wide; it was a strip half as high. In the list layout the 24 px picture is the same one.
+- **The player's timeline keeps true levels,** in the folder's bar, a row's bar and the file's own window.
+- **The kept waveforms grew** from 8.5 to 25 kB a file for it (int16 beside int8), so the default limit of 128 MiB holds about 5,000 files instead of 15,000. Open: whether the limit should grow with it.
+
+Also taken for "we might want to make sure we can preview even for 1gb audio file": of a file of more than 34 minutes only a quarter second of each of its 4096 stretches is decoded, so the time no longer grows with the length. Open: the marks for clipping in a long file's spectrogram overview come from those bursts now and miss clipping that is shorter than a stretch more often than before; and a tile still waits until the whole waveform is there (2 to 5 s for 1 GB) instead of showing the first coarse round.
