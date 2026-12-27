@@ -131,7 +131,7 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 
 ### Appearance settings
 
-The page begins with the computer's `look.json`. What is changed in the page (`page/everything/look_here.js`) lies over it and never changes that file: a phone may need something else, and a device that can only read can have its own appearance. It's kept in the browser's `localStorage`: the dark or light theme and the settings of everything and of types for all shares, those of single things by share. That includes how folders are sorted, filtered and laid out. "Reset the appearance in this browser" in the command palette removes it all.
+The page begins with the computer's `look.json`. What is changed in the page (`lua/in_page/look_here.lua`) lies over it and never changes that file: a phone may need something else, and a device that can only read can have its own appearance. It's kept in the browser's `localStorage`: the dark or light theme and the settings of everything and of types for all shares, those of single things by share. That includes how folders are sorted, filtered and laid out. "Reset the appearance in this browser" in the command palette removes it all.
 
 ### HTML
 

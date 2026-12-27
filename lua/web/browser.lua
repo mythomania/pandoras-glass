@@ -5,7 +5,7 @@
 --   null becomes nil. A function can only be called on its object, not kept
 -- Only what is used is here. What browsers have, and where it can be null: the IDL of the standards (https://github.com/w3c/webref); which event is of which class is only in their prose.
 
---: Style = { background = String, colorScheme = String }
+--: Style = { background = String, colorScheme = String, setProperty = Function({ String, String }, {}), removeProperty = Function({ String }, {}) }
 --: Listening = { capture = Optional(Boolean), once = Optional(Boolean), passive = Optional(Boolean) }
 --: Event = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}) }
 --: MouseEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean }
@@ -43,8 +43,10 @@
 
 --: Timer = {}
 --: Console = { warn = Function({ String }, {}) }
---: WindowEvents = { pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Function({ Function({ Event }, {}), Optional(Listening) }, {}) }
---: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents,
+-- key: nil if all was removed.
+--: StorageEvent = { key = Optional(String) }
+--: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(Listening) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Function({ Function({ Event }, {}), Optional(Listening) }, {}) }
+--: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents,
 --:   Element = Elements, Blob = Blobs, URL = Urls, Date = Dates, Intl = Intl,
 --:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), encodeURI = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
 --:   setTimeout = Function({ Function({}, {}), Number }, { Timer }), clearTimeout = Function({ Optional(Timer) }, {}) }

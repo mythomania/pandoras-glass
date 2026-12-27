@@ -7,8 +7,8 @@ import * as code_colors from "../ui/code_colors.js";
 import * as bindings from "../ui/bindings.js";
 import * as backdrops from "./backdrop.js";
 import * as looks from "../ui/looks.js";
-import { put_fonts } from "./fonts.js";
-import { DOWNLOAD } from "./handed.js";
+import * as fonts from "../in_page/fonts.js";
+import { DOWNLOAD } from "../in_page/offering.js";
 import * as selections from "../window/selections.js";
 import * as stacks from "../window/stack.js";
 import { FILES, given_files, given_of } from "../window/transfer.js";
@@ -531,7 +531,7 @@ export function presentation(shared) {
 			wear(page) {
 				const seen = options.seen();
 				const { is_paper = false } = view;
-				put_fonts(root.style, seen);
+				fonts.put(root.style, seen.font, seen.code_font);
 				root.style.setProperty("--edge", is_paper ? looks.hex(seen.line) : "transparent");
 				backdrops.put(root.style, "backdrop", is_paper ? seen.backdrop.window : [], seen.window);
 				backdrops.put(root.style, "marking", seen.backdrop.marking, seen.marking_opacity);
@@ -741,7 +741,7 @@ function open_palette({ title, kept, page, pictures, commands, seen, closed }, b
 	show({
 		root, prefix: "palette:", signal, kept, page, pictures,
 		wear(page) {
-			put_fonts(dialog.style, seen());
+			fonts.put(dialog.style, seen().font, seen().code_font);
 			dialog.style.setProperty("--edge", looks.hex(seen().line));
 			backdrops.put(dialog.style, "backdrop", seen().backdrop.finder, 0);
 			dialog.style.setProperty("--round", `${seen().round.window}px`);
