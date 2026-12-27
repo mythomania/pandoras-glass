@@ -111,10 +111,12 @@ return function(o)
 	local sound_peaks = require("everything.sound_peaks").new({ open = sys.open_film, files = sys.files, memory = sys.memory, place_of = sys.place_of, cache = cache, most_bytes = function() return sound_now().max_waveform_cache_mebibytes.value * 1048576 end, unix_time = sys.unix_time, log = o.log })
 	local sound_voices = require("everything.sound_voices")({ peaks = sound_peaks.wave, open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end, display = sound_display, show = show_sound })
 	-- An audio file's spectrogram is another view in its window; its rows and colors are the settings'.
-	local spectrograms = require("everything.ways.spectrogram")({ tiles = require("everything.sound_spectrograms").new({ memory = sys.memory, now_ms = sys.now_ms, wake = sys.wake }), look = function()
+	local spectrogram_tiles = require("everything.sound_spectrograms").new({ memory = sys.memory, now_ms = sys.now_ms, wake = sys.wake })
+	local function spectrogram_look()
 		local now = sound_now()
 		return now.spectrogram_scale.value, now.spectrogram_colors.value
-	end })
+	end
+	local spectrograms = require("everything.ways.spectrogram")({ tiles = spectrogram_tiles, look = spectrogram_look, path_of = on_disk.path_of, peaks_of = sound_peaks.of })
 	settings.follow(function()
 		spectrograms.restyle()
 		return {}
@@ -198,5 +200,5 @@ return function(o)
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
-	return { list = ways, peaks_of = sound_peaks.of, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
+	return { list = ways, peaks_of = sound_peaks.of, spectrograms = { tiles = spectrogram_tiles, look = spectrogram_look }, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
 end

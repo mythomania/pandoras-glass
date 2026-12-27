@@ -50,6 +50,12 @@ return function(o)
 		local function waveforms_of(shared)
 			return require("everything.serving_waveforms").new({ path_of = shared.path_of, peaks_of = o.ways.peaks_of })
 		end
+		local spectrograms_written = nil
+		local function spectrograms_of(shared)
+			local tools = { now_ms = sys.now_ms, wake = sys.wake }
+			spectrograms_written = spectrograms_written or require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) })
+			return require("everything.serving_spectrograms").new({ path_of = shared.path_of, open = sys.open_film, tiles = o.ways.spectrograms.tiles, look = o.ways.spectrograms.look, written = spectrograms_written, tools = tools })
+		end
 		local function documents_of(shared)
 			return require("everything.rendering_texts")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, path_of = shared.path_of, can_change = change ~= nil,
 				web = loading and { may = loading.drawn.may, get = loading.get, allow = function(path, done) loading.access.allow(path, "file", "", done) end } or nil })
@@ -63,12 +69,12 @@ return function(o)
 		local place, name = (path or ""):match("^(.*)/([^/]+)$")
 		if kind == "dir" then
 			local own = limited(disk.at(path), path, false)
-			return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false), fonts = fonts_of(own), waveforms = waveforms_of(own), documents = documents_of(own) }
+			return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false), fonts = fonts_of(own), waveforms = waveforms_of(own), spectrograms = spectrograms_of(own), documents = documents_of(own) }
 		end
 		if kind == "file" and name then
 			place = place == "" and "/" or place
 			local own = limited(require("folders.single")(disk.at(place), name), place, true)
-			return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), fonts = fonts_of(own), waveforms = waveforms_of(own), documents = documents_of(own), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = require("everything.thing").in_folder(reach, "", name) }
+			return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), fonts = fonts_of(own), waveforms = waveforms_of(own), spectrograms = spectrograms_of(own), documents = documents_of(own), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = require("everything.thing").in_folder(reach, "", name) }
 		end
 		return nil, (name or "The shared item") .. " no longer exists."
 	end
