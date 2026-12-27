@@ -1,5 +1,6 @@
 -- A layout given as a grid of rule names, line by line. A name that appears in several adjacent cells
--- covers all of them. Children are vertically centered in their rows.
+-- covers all of them. Children are vertically centered in their rows. Children of one name are in the same place, as are
+-- those that `over` puts where another is; a later child lies over an earlier one.
 --
 -- The sizes of columns and rows are calculated like the tracks of a CSS grid: CSS Grid Layout, 12.4 to 12.7
 -- (https://www.w3.org/TR/css-grid-2/#algo-track-sizing).
@@ -8,7 +9,15 @@ local types = require("ui.lays.types")
 local huge, max, min = math.huge, math.max, math.min
 
 -- to_end: if there is more height than needed, it goes above the first line instead of being distributed among all lines.
---: Places = { kind = "places", to_end = Optional(Boolean), gap = Optional(Number), columns = List(types.Size), lines = List(List(String)) }
+-- over: names that aren't in `lines`, each with the name in `lines` whose place it has too.
+--: Places = {
+--:   kind = "places",
+--:   to_end = Optional(Boolean),
+--:   gap = Optional(Number),
+--:   columns = List(types.Size),
+--:   lines = List(List(String)),
+--:   over = Optional(Map(String, String)),
+--: }
 -- The columns and rows that a name covers.
 --: Span = { from = Number, to = Number, top = Number, bottom = Number }
 -- The space that is needed in the tracks from first to last: at least a, preferably b.
@@ -172,6 +181,7 @@ return function(o)
 			end
 		end
 	end
+	for name, under in pairs(o.over or {}) do spans[name] = spans[under] or error("the arrangement has no place " .. under .. " for " .. name .. " to lie over", 0) end
 
 	local function span_of(kids, i)
 		--: is(kids, types.Kids)

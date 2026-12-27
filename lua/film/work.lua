@@ -13,12 +13,14 @@
 --   "pictures" track, "sound" track: what this process is for from now on
 --   "at", "after", "key" tick, width, height, takes_planes -> tick, length, what it is: 0: opaque, 1: alpha, 2: none, 3: planes, format, size; see film.pictures. Written: the picture
 --   "samples" from, count -> ends_at; see film.samples. Written: the samples
+--   "peaks" expected -> count, per, is_complete, rate; see film.peaks. After "sound". It answers with what it has every quarter of a second, and the same question goes on. Written: the pairs
 --   "lines" track: this process is for its subtitles; "between" from, to -> size, how much of it is text; see film.lines. Written: the lines
 --   "index" track -> count. Written: when each picture is seen, in ticks, as doubles, in their order
 local ffmpeg = require("c.ffmpeg")
 local lines = require("film.lines")
 local memories = require("bind.memory")
 local message = require("locked.message")
+local peaks = require("film.peaks")
 local pictures = require("film.pictures")
 local samples = require("film.samples")
 local tracks = require("film.track")
@@ -374,7 +376,18 @@ return function(sys)
 			end
 			return nil
 		end
-		local words = { about = about, pictures = choose_pictures, sound = choose_sound, lines = choose_lines, between = look_between, index = make_index, samples = look_for_samples, at = look_for("at"), after = look_for("after"),
+		local measurer = nil --: is(measurer, Optional(peaks.Peaks))
+		local function look_for_peaks(numbers)
+			--: is(numbers, List(Number))
+			local it = measurer or peaks.new(sys, begin(nil), start_of(opened()), numbers[1] or 0, write, open_track.words)
+			measurer = it
+			go = function(is_late)
+				local count, per, is_complete = it.go_on(is_late)
+				return count and { count, per or 1, is_complete and 1 or 0, it.rate }
+			end
+			return nil
+		end
+		local words = { about = about, peaks = look_for_peaks, pictures = choose_pictures, sound = choose_sound, lines = choose_lines, between = look_between, index = make_index, samples = look_for_samples, at = look_for("at"), after = look_for("after"),
 			key = look_for("key"), more = function() return nil end }
 		--: is(words, Map(String, Function({ List(Number) }, { Optional(List(Number)) })))
 

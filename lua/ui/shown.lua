@@ -695,9 +695,9 @@ function M.new(o)
 			set(to, false)
 			return true
 		end } --: is(is, controls.Is)
-		local color = ink.color.value
+		local color, wave = ink.color.value, el.wave
 		return box(worn, mask, may, ink, { key = el.key, is = is, names = NO_NAMES, middle = true, own = { size * FIELD_LEAST, size * FIELD }, children = { { kind = "group", arrange = arranged, children = {
-			{ kind = "drawing", w = 0, h = 0, draw = toolbars.groove, args = { value, color, dresses.thin(color, 0.3), ink.halo and ink.halo.color or 0 } } } } } })
+			{ kind = "drawing", w = 0, h = 0, draw = wave and toolbars.wave_groove(wave) or toolbars.groove, args = { value, color, dresses.thin(color, 0.3), ink.halo and ink.halo.color or 0 } } } } } })
 	end
 	--: is_function(range_of, { Dress, Around, things.Range }, { elements.Element })
 

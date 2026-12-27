@@ -9,11 +9,16 @@
 --     button: id: of the action. sign: one of ui.signs'. label: the action's, with its key
 --     slider: from 0 to 1. wide: in logical pixels; nil: the remaining space. value(), text(): the current value, and as text. set(value, is_dragged): called while it's dragged, and at the end with false
 --       tip(value): what is at that place; nil: nothing is shown while pointing at it
+--       peaks(): a Wave, or nil: the waveform of what the slider goes through, drawn in the groove's place where the slider is at least 100 pixels long
+--   Wave: pairs: `count` times two bytes, the least and the largest sample of each stretch as int8 (film.film's Peaks). share: how much of the slider's range they cover:
+--     below 1 while only the beginning is known. The same table as long as nothing is different. columns: in a page, which can't read bytes, instead of pairs: the
+--     least and then the largest sample of each of some stretches of equal length, from -127 to 127; a window doesn't look at them
 --     text: widest: one that is as wide as it can get, so that nothing moves when it changes
 --     levels: something that moves with the sound, `wide` logical pixels wide. kind: "spectrum": values() are bars from 0 to 1, from left to right, followed by as many marks of
---       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `id`
+--       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `action`, or else `id`. values is the same function for as long as it's the same display, and
+--       notes what it reads (things.changes) itself: only the display is made anew when that is written, so parts() shouldn't read it
 --   Tip: text, picture: optional
---   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders
+--   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders. toolbar.wave_groove(wave): like groove, with that waveform
 local arranges = require("ui.arrange")
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
@@ -25,11 +30,17 @@ local signs = require("ui.signs")
 
 local M = {}
 
-local max, min = math.max, math.min
+local floor, max, min = math.floor, math.max, math.min
 
 --: Tip = { text = String, picture = Optional(paints.Image) }
+--: Wave = {
+--:   pairs = String,
+--:   count = Number,
+--:   share = Number,
+--:   columns = Optional(List(Number)),
+--: }
 --: Button = { is = "button", id = String, sign = String, label = String, least = Optional(Number) }
---: Slider = { is = "slider", id = String, label = String, wide = Optional(Number), value = Function({}, { Number }), text = Function({}, { String }), set = Function({ Number, Boolean }, {}), tip = Optional(Function({ Number }, { Tip })), left = Optional(Function({}, {})), least = Optional(Number) }
+--: Slider = { is = "slider", id = String, label = String, wide = Optional(Number), value = Function({}, { Number }), text = Function({}, { String }), set = Function({ Number, Boolean }, {}), tip = Optional(Function({ Number }, { Tip })), left = Optional(Function({}, {})), least = Optional(Number), peaks = Optional(Function({}, { Optional(Wave) })) }
 --: Text = { is = "text", id = String, text = String, widest = String, least = Optional(Number) }
 --: Levels = {
 --:   is = "levels",
@@ -39,6 +50,7 @@ local max, min = math.max, math.min
 --:   wide = Number,
 --:   values = Function({}, { List(Number) }),
 --:   least = Optional(Number),
+--:   action = Optional(String),
 --: }
 --: Part = OneOf(Button, Slider, Text, Levels)
 --: Toolbar = { id = String, label = String, is_idle_hidden = Function({}, { Boolean }), parts = Function({}, { List(Part) }) }
@@ -82,6 +94,67 @@ end
 --: is(groove, elements.Draw)
 M.groove = groove
 
+-- A waveform is drawn where the groove is at least so long; its columns are BAR wide and PITCH apart (logical pixels).
+local LEAST_WAVE, BAR, PITCH = 100, 2, 3
+local function signed(byte) return byte >= 128 and byte - 256 or byte end
+--: is_function(signed, { Number }, { Number })
+-- The last waves and what draws them, the newest last.
+--: Groove = {
+--:   wave = Wave,
+--:   draw = elements.Draw,
+--: }
+local wave_grooves, MOST_GROOVES = {}, 8 --: is(wave_grooves, List(Groove))
+-- The same function for the same wave, so that a drawing with it only counts as another one when the wave is.
+function M.wave_groove(wave)
+	--: is(wave, Wave)
+	for _, one in ipairs(wave_grooves) do
+		if one.wave == wave then return one.draw end
+	end
+	-- By how many columns there are: the least and the largest sample of each, or nil where nothing is known yet.
+	local columns = {} --: is(columns, Map(Number, List(Number)))
+	local function levels_of(count)
+		--: is(count, Number)
+		local made = columns[count]
+		if made then return made end
+		local out, pairs_count, covered = {}, wave.count, max(wave.share, 1e-9) --: is(out, List(Number))
+		for i = 1, count do
+			local from, to = floor((i - 1) / count / covered * pairs_count), floor(i / count / covered * pairs_count)
+			if from >= pairs_count then break end
+			local low, high = 127, -127
+			for at = from, max(from, min(to, pairs_count) - 1) do
+				low, high = min(low, signed(wave.pairs:byte(2 * at + 1) or 0)), max(high, signed(wave.pairs:byte(2 * at + 2) or 0))
+			end
+			out[2 * i - 1], out[2 * i] = low, high
+		end
+		columns = { [count] = out }
+		return out
+	end
+	--: is_function(levels_of, { Number }, { List(Number) })
+	local function draw(list, w, h, args, status)
+		local long = max(0, w - 2 * KNOB)
+		if long < LEAST_WAVE then return groove(list, w, h, args, status) end
+		local value, color, line, middle, half = args[1] or 0, args[2] or 0, args[3] or 0, h / 2, h / 2 - 1
+		local count = floor(long / PITCH)
+		local levels, at = levels_of(count), KNOB + long * value
+		for i = 1, count do
+			local x, low, high = KNOB + (i - 1) * PITCH, levels[2 * i - 1], levels[2 * i]
+			local ink = x + BAR / 2 <= at and color or line
+			if low and high then
+				local top, bottom = middle - high * half / 127, middle - low * half / 127
+				list:fill(x, min(top, middle - 0.5), BAR, max(1, bottom - top), ink)
+			else
+				list:fill(x, middle - 0.5, BAR, 1, line)
+			end
+		end
+		list:fill(at - 1, 0, 2, h, color)
+	end
+	--: is(draw, elements.Draw)
+	if #wave_grooves >= MOST_GROOVES then table.remove(wave_grooves, 1) end
+	wave_grooves[#wave_grooves + 1] = { wave = wave, draw = draw }
+	return draw
+end
+--: is_function(M.wave_groove, { Wave }, { elements.Draw })
+
 -- Draws what moves with a sound at x, y: kind: "spectrum": values are bars from 0 to 1 followed by as many marks of their peaks; else: the samples of a line. The values begin after values[from].
 function M.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from)
 	--: is(list, display_lists.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(kind, String); is(color, Number); is(peak_color, Number); is(values, List(Number)); is(from, Number)
@@ -108,6 +181,32 @@ end
 -- args: 1 for a spectrum and 0 for an oscilloscope, the color, that of the peaks, then the values.
 local function levels(list, w, h, args) M.draw_levels(list, 0, 0, w, h, args[1] == 1 and "spectrum" or "oscilloscope", args[2] or 0, args[3] or 0, args, 3) end
 --: is(levels, elements.Draw)
+
+-- Makes the drawing of a `levels` part from "kind ink line wide". The same function for the same values, so that the part is only made anew when they say so.
+--: Moving = {
+--:   values = Function({}, { List(Number) }),
+--:   make = Function({ String }, { elements.Element }),
+--: }
+local movings, MOST_MOVINGS = {}, 8 --: is(movings, List(Moving))
+local function moving(values)
+	--: is(values, Function({}, { List(Number) }))
+	for _, one in ipairs(movings) do
+		if one.values == values then return one.make end
+	end
+	local function make(given)
+		--: is(given, String)
+		local kind, ink, line, wide = given:match("^(%S+) (%d+) (%d+) (%d+)$")
+		local args = { kind == "spectrum" and 1 or 0, tonumber(ink) or 0, tonumber(line) or 0 } --: is(args, List(Number))
+		for _, value in ipairs(values()) do args[#args + 1] = value end
+		local drawing = { kind = "drawing", w = tonumber(wide) or 0, h = HIGH - 10, draw = levels, args = args } --: is(drawing, elements.Element)
+		return drawing
+	end
+	--: is_function(make, { String }, { elements.Element })
+	if #movings >= MOST_MOVINGS then table.remove(movings, 1) end
+	movings[#movings + 1] = { values = values, make = make }
+	return make
+end
+--: is_function(moving, { Function({}, { List(Number) }) }, { Function({ String }, { elements.Element }) })
 
 local function fixed(w, h, most)
 	--: is(w, Number); is(h, Number); is(most, Boolean)
@@ -176,7 +275,8 @@ local function slider(part, o)
 		arrange = slid[wide] or fixed(wide, HIGH - 4, false)
 		slid[wide] = arrange
 	end
-	return { kind = "group", key = part.id, is = is, arrange = arrange, children = { { kind = "drawing", w = 0, h = 0, draw = groove, args = { part.value(), colors.ink, colors.line, colors.halo and colors.halo.color or 0 } } } }
+	local wave = part.peaks and part.peaks()
+	return { kind = "group", key = part.id, is = is, arrange = arrange, children = { { kind = "drawing", w = 0, h = 0, draw = wave and M.wave_groove(wave) or groove, args = { part.value(), colors.ink, colors.line, colors.halo and colors.halo.color or 0 } } } }
 end
 --: is_function(slider, { Slider, Options }, { elements.Element })
 
@@ -200,14 +300,13 @@ function M.shown(bar, o)
 			children[#children + 1] = slider(part, o)
 			if not part.wide then flexible = #children end
 		elseif part.is == "levels" then
-			local id, wide = part.id, part.wide
-			local is = behaviors.button({ name = part.label, press = function() o.run(id) end }) --: is(is, controls.Is)
+			local id, wide, action = part.id, part.wide, part.action or part.id
+			local is = behaviors.button({ name = part.label, press = function() o.run(action) end }) --: is(is, controls.Is)
 			is.cursor = "pointer"
-			local args = { part.kind == "spectrum" and 1 or 0, colors.ink, colors.line } --: is(args, List(Number))
-			for _, value in ipairs(part.values()) do args[#args + 1] = value end
 			local arrange = slid[wide] or fixed(wide, HIGH - 4, false)
 			slid[wide] = arrange
-			children[#children + 1] = { kind = "group", key = id, is = is, arrange = arrange, children = { { kind = "drawing", w = wide, h = HIGH - 10, draw = levels, args = args } } }
+			-- A part of its own: what moves is made anew many times a second, and nothing else of the toolbar is.
+			children[#children + 1] = { kind = "group", key = id, is = is, arrange = arrange, children = { elements.part("levels", moving(part.values), ("%s %d %d %d"):format(part.kind, colors.ink, colors.line, wide)) } }
 		else
 			children[#children + 1] = { kind = "group", key = part.id, arrange = WIDEST, children = { text(part.text), text(part.widest) } }
 		end

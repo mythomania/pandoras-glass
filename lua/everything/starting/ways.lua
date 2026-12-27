@@ -77,13 +77,16 @@ return function(o)
 		end)
 	end
 	local stage = require("everything.one_playing").new()
+	require("everything.starting.media_controls")({ sys = sys, stage = stage, path_of = on_disk.path_of })
 	-- What moves with the sound that plays (everything.moving_levels).
 	local function sound_display()
 		local now = sound_now()
 		return { kind = now.visualization.value, bars = now.spectrum_bars.value, scale = now.spectrum_scale.value, fall_ms = now.spectrum_fall_ms.value, hold_ms = now.spectrum_hold_ms.value }
 	end
 	local function show_sound(kind) settings.change({ sound_now().visualization.to(kind) }) end
-	local sound_voices = require("everything.sound_voices")({ open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end, display = sound_display, show = show_sound })
+	local cache = sys.own_path("cache")
+	local sound_peaks = require("everything.sound_peaks").new({ open = sys.open_film, files = sys.files, memory = sys.memory, place_of = sys.place_of, cache = cache, log = o.log })
+	local sound_voices = require("everything.sound_voices")({ peaks = sound_peaks.wave, open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end, display = sound_display, show = show_sound })
 	local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return settings.now().edited_jpeg_quality.value end, write = sys.write_pictures })
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size) return { fonts = person.style(16).fonts, size = size } end
@@ -126,7 +129,7 @@ return function(o)
 		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
 		require("everything.ways.font").new(require("everything.opening_fonts")({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), sys.font_folder and require("everything.installing_fonts").new({ files = sys.files, home = home, folder = sys.font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
-		require("everything.ways.film")({ stage = stage, display = sound_display, show = show_sound, open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
+		require("everything.ways.film")({ peaks = sound_peaks.wave, peaks_of = sound_peaks.of, stage = stage, display = sound_display, show = show_sound, open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),
 		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
@@ -163,5 +166,5 @@ return function(o)
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
-	return { list = ways, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
+	return { list = ways, peaks_of = sound_peaks.of, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
 end

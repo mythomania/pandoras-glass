@@ -47,6 +47,7 @@ local text_colors_carried = require("everything.text_colors_carried")
 local text_helping_carried = require("everything.text_helping_carried")
 local thing = require("everything.thing")
 local tiles_carried = require("picture.tiles_carried")
+local waveforms_carried = require("sound.waveforms_carried")
 local unknown = require("everything.ways.unknown")
 local way = require("everything.way")
 local files = require("files.file")
@@ -127,7 +128,7 @@ function M.new(o, told)
 		local palette = {} --: is(palette, List(color_choosers.Named))
 		for _, one in ipairs(shipped.palette) do palette[#palette + 1] = { label = one.label, color = one.color } end
 		local all_pictures = pictures.new({ browser = o.browser, tiles = found.value, bytes = parts.bytes, side = side })
-		ways[#ways + 1] = folder({ blank = o.blank }, playing_here.new(o.browser, o.types, o.sound), one_playing.new())
+		ways[#ways + 1] = folder({ blank = o.blank }, playing_here.new(o.browser, o.types, o.sound, { waveforms = coming("waveforms", waveforms_carried.Waveforms(side), side, log), file_of = file_of }), one_playing.new())
 		-- Before pictures, for which the computer is asked about every file that isn't a text.
 		ways[#ways + 1] = font_way.new(opening_fonts({ fonts = coming("fonts", font_views_carried.FontViews(side), side, log), file_of = file_of, address_of = function(part) return contents.address(o.browser, part, "font/sfnt") end, specimen = parts.font_specimen, picture_of = parts.picture_of,
 			ink = function() return seen(nil, nil, nil).document.ink end }), nil)

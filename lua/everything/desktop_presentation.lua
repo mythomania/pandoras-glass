@@ -61,6 +61,8 @@ local HINT_MS = 500
 local HINTED = { handle = true, name = true, copy_path = true, info = true } --: is(HINTED, Set(String))
 -- The minimum width of a toolbar (logical pixels), and how long the pointer rests on the content before the controls disappear, if the toolbar asks for that (ms).
 local TOOLBAR, IDLE = 300, 2500
+-- For how long the controls are kept without anything that they note being written (ms).
+local CONTROLS_MS = 50
 -- How long the pointer rests on an item before its preview is shown (ms), how much of a text (bytes, lines), and how far from the pointer it is (logical pixels).
 local HOVER_MS, HOVER_BYTES, HOVER_LINES, HOVER_GAP = 500, 700, 14, 14
 
@@ -169,9 +171,26 @@ local function open_window(o, options)
 	local places, had_edges = nil, false --: is(places, Optional(List(popups.Rect)))
 	local function colors_now() return options.seen().colors end
 	--: is_function(colors_now, {}, { markings.Colors })
+	-- The controls as they are now. Making them takes a while (every toolbar's parts, every row of buttons), and each showing of the window asks for them several times,
+	-- so they're kept until something that they were made of is written, and for at most CONTROLS_MS for what nobody notes.
+	local controls_kept, controls_until = nil, 0 --: is(controls_kept, Optional(List(presentations.Control)))
+	local controls_reader = changes.reader(function()
+		controls_kept = nil
+		noted:wrote("controls")
+	end)
+	local function controls_now()
+		noted:read("controls")
+		local kept, now = controls_kept, o.now_ms()
+		if kept and now < controls_until then return kept end
+		local made = changes.reading(controls_reader, options.controls)
+		if not made then return options.controls() end
+		controls_kept, controls_until = made, now + CONTROLS_MS
+		return made
+	end
+	--: is_function(controls_now, {}, { List(presentations.Control) })
 	local function control(id)
 		--: is(id, String)
-		for _, one in ipairs(options.controls()) do if one.id == id then return one end end
+		for _, one in ipairs(controls_now()) do if one.id == id then return one end end
 		return nil
 	end
 	--: is_function(control, { String }, { Optional(presentations.Control) })
@@ -439,7 +458,7 @@ local function open_window(o, options)
 		local is_covered = open_side:find("^top") ~= nil
 		local place = {} --: is(place, Map(String, Number))
 		for i, one in ipairs(o.beside) do place[one.id] = i end
-		for _, one in ipairs(options.controls()) do
+		for _, one in ipairs(controls_now()) do
 			local how, side = STANDS[one.id], one.at and ((one.buttons or one.id == "said") and "below" or "over_bottom") or sides[one.id]
 			if side and not (is_covered and side:find("^bottom")) then out[#out + 1] = { key = one.id, side = side, at = one.at, make = how and how.make or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), raw = how ~= nil and how.raw, is_kept = one.is_kept or one.id == open_id } end
 		end
@@ -525,7 +544,7 @@ local function open_window(o, options)
 		local tip, tip_x, moved_at = nil, 0, 0 --: is(tip, Optional(nears.Near))
 		local tip_id = nil --: is(tip_id, Optional(String))
 		local function bar_now()
-			for _, one in ipairs(options.controls()) do if one.toolbar then return one.id, one.toolbar end end
+			for _, one in ipairs(controls_now()) do if one.toolbar then return one.id, one.toolbar end end
 			return nil, nil
 		end
 		--: is_function(bar_now, {}, { Optional(String), Optional(toolbars.Toolbar) })

@@ -4,7 +4,8 @@
 --   moving_levels.new({ timers, now_ms, display, look, sounds, changed }) -> Moving
 --     display() -> Display: the settings. look() -> Look or nil: the sound that is heard now. sounds(): whether something plays. changed(): values() gives something else
 --   Moving.values(): what is drawn now, for ui.toolbar's `levels`: the bars and then the marks of their peaks, or the samples of the line. Whoever draws calls it each time:
---     it's made anew only if it was drawn since the last time, so nothing is measured for what nobody sees, and none while nothing sounds and no bar is left to fall.
+--     it's made then, of the sound at that moment, and changed() follows a few milliseconds later while something sounds or a bar is left to fall. A surface draws again
+--     when its screen has shown the last frame, so it moves at the screen's refresh rate, and nothing is measured for what nobody draws.
 local sound_bars = require("sound.bars")
 local timers = require("ui.timer")
 
@@ -38,8 +39,8 @@ local floor, max = math.floor, math.max
 --:   values = Function({}, { List(Number) }),
 --: }
 
--- How often it is made anew (ms): 30 times a second, as each time a window draws something again, which took 4 ms in a trial. How many points an oscilloscope's line has.
-local FRAME, POINTS = 33, 96
+-- How long after it was drawn it says that it's different (ms): the screen's next frame is later than that, up to 250 a second. How many points an oscilloscope's line has.
+local FRAME, POINTS = 4, 96
 M.KINDS = { "spectrum", "oscilloscope", "none" }
 
 -- The kind after this one, for something that goes through them.
@@ -53,14 +54,10 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	local falling, moving, is_seen, is_ticking, ticked_ms = sound_bars.falling(), {}, false, false, 0 --: is(moving, List(Number))
-	local tick = nil --: is(tick, Optional(Function({}, {})))
-	tick = function()
-		is_ticking = false
-		local again = tick
-		if not is_seen or not again then return end
-		is_seen = false
+	local falling, moving, is_ticking, made_ms, goes_on = sound_bars.falling(), {}, false, nil, false --: is(moving, List(Number)); is(made_ms, Optional(Number))
+	local function make()
 		local display, time = o.display(), o.now_ms()
+		local ticked_ms = made_ms or time
 		local look = display.kind ~= "none" and o.look() or nil
 		local out, moves = {}, false --: is(out, List(Number))
 		if display.kind == "spectrum" then
@@ -83,19 +80,25 @@ function M.new(o)
 			local step = max(1, floor(half / POINTS))
 			for i = 1, POINTS do out[#out + 1] = wave[from + (i - 1) * step] or 0 end
 		end
-		ticked_ms, moving = time, out
+		made_ms, moving, goes_on = time, out, look ~= nil or moves
+	end
+	local function tick()
+		is_ticking = false
 		o.changed()
-		if look or moves then
-			is_ticking = true
-			o.timers:after(FRAME, again)
-		end
 	end
 	local own = { values = function()
-		is_seen = true
-		local again = tick
-		if not is_ticking and again and o.sounds() then
-			is_ticking, ticked_ms = true, o.now_ms()
-			o.timers:after(FRAME, again)
+		local last = made_ms
+		-- Not twice for one frame, when two things draw it.
+		if not last or o.now_ms() - last >= FRAME then
+			if not goes_on and not o.sounds() then
+				made_ms = nil
+				return moving
+			end
+			make()
+		end
+		if goes_on and not is_ticking then
+			is_ticking = true
+			o.timers:after(FRAME, tick)
 		end
 		return moving
 	end } --: is(own, Moving)

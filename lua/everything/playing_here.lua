@@ -13,7 +13,7 @@
 --     toolbars(), actions(), label(id): as way.View has them, for as long as something plays, is paused, or has ended without anything following it: the bar then
 --       has the file at its start until another one plays or the bar is closed
 --     close(): the view is gone
---   Voice: look(): the sound that is heard now (Look), or nil while there is none. times in seconds. go(at, is_dragged): as film.player's. length(): 0 until it's known. problem(): why it can't go on, as a reason for people; nil: it can
+--   Voice: about(): what the file says of itself, as film.film's; nil: nothing is known. look(): the sound that is heard now (Look), or nil while there is none. peaks(): the waveform of the whole file as far as it's known, for the timeline; hear() when there is more. times in seconds. go(at, is_dragged): as film.player's. length(): 0 until it's known. problem(): why it can't go on, as a reason for people; nil: it can
 --
 -- Where a file stands and how loud it is are kept as its own window keeps them (everything.ways.film's Kept), so the window goes on from there.
 local changes = require("things.changes")
@@ -45,6 +45,8 @@ local M = {}
 --:   length = Function({}, { Number }),
 --:   problem = Function({}, { Optional(String) }),
 --:   look = Function({}, { Optional(Look) }),
+--:   peaks = Function({}, { Optional(toolbars.Wave) }),
+--:   about = Optional(Function({}, { Map(String, String) })),
 --: }
 --: Wanted = {
 --:   at = Number,
@@ -91,6 +93,7 @@ local M = {}
 --:   said = String,
 --:   kept_ms = Number,
 --:   holder = Optional(one_playing.Holder),
+--:   told = Optional(one_playing.Told),
 --: }
 
 -- The position is kept this often while a file plays (ms), as everything.ways.film does.
@@ -136,13 +139,22 @@ function M.new(around, voices, host, stage)
 		write(now.at, { is = "object", fields = fields })
 	end
 	--: is_function(keep, { Current }, {})
+	-- Tells the controls outside the app's windows (the stage's Remote) that something about the file is different.
+	local function tell(now, is_seek)
+		--: is(now, Current); is(is_seek, Boolean)
+		local told = now.told
+		if told then told.changed(is_seek) end
+	end
+	--: is_function(tell, { Current, Boolean }, {})
+	local remote_of = nil --: is(remote_of, Optional(Function({ Current, one_playing.Holder }, { one_playing.Remote })))
 	local function stop()
 		local now = current
 		if not now then return end
 		keep(now)
 		current = nil
-		local voice, holder = now.voice, now.holder
+		local voice, holder, told = now.voice, now.holder, now.told
 		if holder then stage.leave(holder) end
+		if told then told.leave() end
 		if voice then voice.close() end
 		noted:wrote("now")
 		host.redraw(now.key)
@@ -165,6 +177,7 @@ function M.new(around, voices, host, stage)
 		now.said = said
 		noted:wrote("now")
 		host.redraw(now.key)
+		tell(now, false)
 		if is_over and not was_over then
 			local after = voices.after()
 			if after == "repeat" then return voice.play() end
@@ -193,7 +206,7 @@ function M.new(around, voices, host, stage)
 		end
 		--: is_function(number, { String, Number, Number, Number }, { Number })
 		local now = { key = key, at = one.at, name = one.name, fields = fields, position = number("at", 0, math.huge, 0), volume = number("volume", 0, 1, voices.first_volume()), is_muted = fields.is_muted == true,
-			speed = number("speed", 0.25, 4, 1), voice = nil, dragged = nil, is_wanted = true, is_ended = false, said = "", kept_ms = around.now_ms(), holder = nil } --: is(now, Current)
+			speed = number("speed", 0.25, 4, 1), voice = nil, dragged = nil, is_wanted = true, is_ended = false, said = "", kept_ms = around.now_ms(), holder = nil, told = nil } --: is(now, Current)
 		local holder = { at = one.at, state = function()
 			local voice = now.voice
 			local position, is_playing = now.position, now.is_wanted
@@ -203,6 +216,8 @@ function M.new(around, voices, host, stage)
 		now.holder = holder
 		current = now
 		stage.begin(holder)
+		local remote = remote_of
+		now.told = remote and stage.announce(remote(now, holder)) or nil
 		noted:wrote("now")
 		host.redraw(key)
 		voices.open(one, { at = now.position, volume = now.is_muted and 0 or now.volume, speed = now.speed }, hear, function(voice, why)
@@ -212,6 +227,8 @@ function M.new(around, voices, host, stage)
 			end
 			if not voice then
 				current = nil
+				local told = now.told
+				if told then told.leave() end
 				noted:wrote("now")
 				host.redraw(key)
 				return around.say("Can't play “" .. now.name .. "”: " .. why .. ".")
@@ -238,6 +255,7 @@ function M.new(around, voices, host, stage)
 		end
 		noted:wrote("now")
 		host.redraw(key)
+		tell(now, false)
 	end
 	--: is_function(toggle, { String }, {})
 	-- The next audio file in the shown order, or the one before: by rows, so as far as other files are between them.
@@ -275,6 +293,7 @@ function M.new(around, voices, host, stage)
 		local voice = now.voice
 		if voice then voice.set_volume(now.volume) end
 		noted:wrote("now")
+		tell(now, false)
 		if is_final then keep(now) end
 	end
 	--: is_function(set_volume, { Current, Number, Boolean }, {})
@@ -285,6 +304,7 @@ function M.new(around, voices, host, stage)
 		local voice = now.voice
 		if voice then voice.set_volume(now.is_muted and 0 or now.volume) end
 		noted:wrote("now")
+		tell(now, false)
 		keep(now)
 	end
 
@@ -346,9 +366,32 @@ function M.new(around, voices, host, stage)
 		end
 		noted:wrote("now")
 		host.redraw(now.key)
-		if not is_dragged then keep(now) end
+		if not is_dragged then
+			keep(now)
+			tell(now, true)
+		end
 	end
 	--: is_function(seek, { Current, Number, Boolean }, {})
+	remote_of = function(now, holder)
+		local function set_playing(is_on)
+			--: is(is_on, Boolean)
+			if current == now and is_playing(now) ~= is_on then toggle(now.key) end
+		end
+		--: is_function(set_playing, { Boolean }, {})
+		local new = { at = now.at, name = now.name, state = holder.state, length = function() return length(now) end, about = function()
+			local voice = now.voice
+			local about = voice and voice.about
+			return about and about() or {}
+		end, play = function() set_playing(true) end, pause = function() set_playing(false) end, go = function(at)
+			local whole = length(now)
+			if current == now and whole > 0 then seek(now, at / whole, false) end
+		end, set_volume = function(volume) if current == now then set_volume(now, volume, true) end end, stop = function() if current == now then stop() end end,
+			step = function(by)
+				local go = step
+				return current == now and go ~= nil and go(by)
+			end } --: is(new, one_playing.Remote)
+		return new
+	end
 	local timeline = { is = "slider", id = "timeline", label = "Position", value = function()
 		local now = current
 		return now and length(now) > 0 and min(1, position(now) / length(now)) or 0
@@ -361,6 +404,9 @@ function M.new(around, voices, host, stage)
 	end, tip = function(value)
 		local now = current
 		return { text = clock(value * (now and length(now) or 0)), picture = nil }
+	end, peaks = function()
+		local voice = current and current.voice
+		return voice and voice.peaks() or nil
 	end } --: is(timeline, toolbars.Slider)
 	local volume = { is = "slider", id = "volume", label = "Volume", wide = 72, value = function()
 		local now = current
@@ -372,9 +418,15 @@ function M.new(around, voices, host, stage)
 		local now = current
 		if now then set_volume(now, value, not is_dragged) end
 	end, tip = function(value) return { text = percent(value), picture = nil } end, least = 330 } --: is(volume, toolbars.Slider)
-	local bar = { id = "player", label = "Player", is_idle_hidden = function() return false end, parts = function()
+	-- Only what draws them reads "levels" (ui.toolbar's `levels`), so nothing else is made anew with them.
+	local function levels_now()
+		-- "now": after a pause nothing moves, until it plays again.
 		noted:read("now")
 		noted:read("levels")
+		return moving.values()
+	end
+	local bar = { id = "player", label = "Player", is_idle_hidden = function() return false end, parts = function()
+		noted:read("now")
 		local now = current
 		if not now then return {} end
 		local whole = clock(length(now))
@@ -383,10 +435,12 @@ function M.new(around, voices, host, stage)
 			{ is = "text", id = "time", text = clock(position(now)) .. " / " .. whole, widest = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") },
 			button("mute", (now.is_muted or now.volume == 0) and "no_sound" or "sound", now.is_muted and "Unmute" or around.label("mute"), nil), volume,
 			{ is = "text", id = "name", text = now.name, widest = now.name, least = 640 }, button("close_player", "close", around.label("close_player"), nil) } --: is(out, List(toolbars.Part))
+		-- A click on what moves plays or pauses, as in the file's own window; the button beside it goes to the next kind, also from none.
 		local kind = voices.display().kind
 		if kind ~= "none" then
-			table.insert(out, #out - 1, { is = "levels", id = "next_visualization", label = around.label("next_visualization"), kind = kind, wide = WIDE, values = moving.values, least = 760 })
+			table.insert(out, #out - 1, { is = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", kind = kind, wide = WIDE, values = levels_now, least = 760 })
 		end
+		table.insert(out, #out - 1, button("next_visualization", "levels", around.label("next_visualization"), 560))
 		return out
 	end } --: is(bar, toolbars.Toolbar)
 	local function actions()
@@ -423,7 +477,8 @@ function M.new(around, voices, host, stage)
 		local now = current
 		if not now or now.key ~= key or now.is_ended then return nil end
 		local whole = length(now)
-		return { share = whole > 0 and min(1, position(now) / whole) or 0, seek = function(share, is_dragged) seek(now, share, is_dragged) end }
+		local voice = now.voice
+		return { share = whole > 0 and min(1, position(now) / whole) or 0, seek = function(share, is_dragged) seek(now, share, is_dragged) end, wave = voice and voice.peaks() or nil }
 	end, toolbars = function()
 		noted:read("now")
 		return current and { bar } or {}

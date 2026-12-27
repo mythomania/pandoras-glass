@@ -394,8 +394,10 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 		} --: is(rules, looks.Sheet)
 		if wides and head_lay then
 			rules.icon = { of = "cell", least_h = ICON, most_h = ICON }
-			rules.icon_middle = { of = "group", least_h = ICON, lay = { kind = "places", columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "icon_seen", "." } } } }
+			rules.icon_middle = { of = "group", least_h = ICON, lay = { kind = "places", columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "icon_seen", "." } }, over = { icon_over = "icon_seen" } } }
 			rules.icon_seen = { of = "picture", most_h = ICON, most_w = ICON }
+			-- A row's control over its picture. Its plate is this opaque whatever the look says of surfaces, as any picture can be under the sign.
+			rules.icon_over = { of = "button", size = 0.75, across = 0.375, down = 0.0625, round = INNER * round, fill = color("plate", thin(paper, 0.8)), solid = 0, when = { { within = "row", hovered = true, solid = 1 }, { within = "row", chosen = true, solid = 1 }, { state = "on", solid = 1 }, { hovered = true, fill = color("plate-over", thin(mixed(ink, paper, OVER), 0.9)) }, { active = true, ring = accented } } }
 			rules.icon_place = { of = "group", fill = color("place", thin(accent, 0.2 * tint)), line = color("place-line", thin(accent, 0.5 * edge)), round = INNER * round, least_h = ICON }
 			rules.icon_control = { of = "group", fill = color("other", thin(ink, OVER * tint)), line = lined, round = INNER * round, least_h = ICON, lay = { kind = "places", columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "control", "." } } } }
 			rules.icon_other = { of = "group", fill = color("other", thin(ink, OVER * tint)), line = lined, round = INNER * round, least_h = ICON }
