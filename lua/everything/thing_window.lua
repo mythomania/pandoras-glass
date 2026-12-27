@@ -1575,11 +1575,18 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return person and person.shows_danger
 	end
 	--: is_function(is_destructive, { String }, { Optional(Boolean) })
-	local function label_of(id)
+	-- An action's label as this window words it: the view's own wording where it has one (way.View's label), else the usual one. Until the view is shown there is only the
+	-- usual one: a view gets its own wording for what it builds when it is used (a chooser's choices), not for what it asks while it opens.
+	local function word_action(id)
 		--: is(id, String)
 		local person = people[id]
 		local own_label = view and view.label
-		local label = own_label and own_label(id) or person and person.label or id
+		return own_label and own_label(id) or person and person.label or id
+	end
+	--: is_function(word_action, { String }, { String })
+	local function label_of(id)
+		--: is(id, String)
+		local label = word_action(id)
 		-- What is taken back has to be seen before it is.
 		local what = id == "undo" and step_of(false) or id == "redo" and step_of(true) or id == "give_up_step" and failed and "“" .. failed.text .. "”" or nil
 		local last_closed = id == "reopen_closed" and program.reopen_closed and program.reopen_closed()
@@ -2842,10 +2849,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			replace_parts = part.can.replace_in_pieces and part.value.is_size_needed_first ~= true and replace_parts or nil, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, sign = function(id)
 				local one = people[id]
 				return one and one.sign
-			end, label = function(id)
-				local one = people[id]
-				return one and one.label or id
-			end, at = function() return mine.at end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes, said) program.add(name, bytes, (thing.place_of(mine.at)), own, said) end,
+			end, label = word_action, at = function() return mine.at end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes, said) program.add(name, bytes, (thing.place_of(mine.at)), own, said) end,
 			add_to = program.places and function(name, bytes, folder_at, opens, told) if program.places then program.places.add(name, bytes, folder_at, own, opens, told) end end or nil, save_as = program.save_as and own_save_as or nil,
 			put_in_trash = function(bytes, hear) program.doing.put_in_trash(mine.at, bytes, function(why) hear(why) end) end,
 			small = program.small, small_again = program.small_again, run = function(id, what) run(id, what, { via = "key", at = nil }, nil) end, begins = function(hear)
