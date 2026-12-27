@@ -190,6 +190,7 @@ local M = {}
 --:   reach = reaching.Reach,
 --:   types = described.Types,
 --:   ways = List(way.Way),
+--:   formats_of = Optional(Function({ Thing, Function({}, {}) }, { Optional(Set(String)) })),
 --:   people = Map(String, shipped.Person),
 --:   bindings = bindings.Bound,
 --:   follow = following.Follow,

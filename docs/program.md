@@ -19,6 +19,12 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 
 **A Way** (`everything/way.lua`) shows one kind of thing. `start.lua` has the list, and the first one that supports a thing is used. A Way provides its own actions (`actions`), editing tools (`tools`) and the things it contains (`things`). It doesn't define shortcuts, gestures, menus or anything around the thing. Things without a Way are shown by name.
 
+**Formats that a name doesn't tell** are in one list, `everything/recognized.lua`: an id and a check on the first 4,096 bytes of the file, which the Ways ask ("picture", "film", "png", "character_card", "sillytavern_chat"). Another format is one more entry.
+
+- **What is inside a file beyond its beginning** is said by its read properties, the ones that the index and the folder columns have (`files.finding`'s ReadProperties), as a text property `contains`: a character card in a PNG's text chunk by the metadata reader, which reads the chunk table and not the pixels; a card or a chat in a `.json`, `.jsonl` or `.ndjson` file by one read of its first 4 KB (`recognized.found_by`). So such files are also found by `contains` in the search.
+- **An action that depends on the content** ("Show as card") gets these ids as the fourth argument of its Way's `fits`; `formats_of` of the program reads them for a thing and keeps them (`files.read_values`). Not called by the windows yet.
+- **Still by name:** data files (`data/languages.lua`), documents (`everything/formatted.lua`), boards and archives.
+
 **Documents open formatted** (`everything/ways/document.lua`): Markdown, HTML, Org, EPUB, Word (docx) and OpenDocument (odt), by their names (`everything/formatted.lua`) and read by `lua/documents`. In a window, `lua/pages` draws it (`everything/drawn_document.lua`); in a web page the computer sends HTML made from the same tree (`everything/rendering_texts.lua`) and the browser lays it out (`page/everything/drawing_documents.js`).
 
 - **"Edit"** (Ctrl+E) shows the text at the place that was read, "Show formatted" goes back. Both show the same open text, so undo, saving and what isn't saved are those of the text. `markdown` under `default_view` in the settings is `formatted` (default) or `text`, and what was chosen for a file stays with its window. Files over 1 MB open as text and offer to format them.

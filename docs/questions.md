@@ -225,6 +225,8 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **A card field with the escapes `\r\n` as text** (a card that was escaped twice) shows them as text. Taken: left, as that is what the file says.
 - **A long text unfolded in the metadata window** is at most 320 pixels high and scrolls inside its row, as every document that isn't a window's main part. Taken: that. Open: whether it should be as high as its text, so that only the window scrolls.
 - **Which texts fold there:** those of more than 80 bytes or more than one line; shorter ones are shown as before, with `{{char}}` as written. Taken: that.
+- **A version 1 card as JSON whose description is longer than 4 KB** isn't recognized by its beginning, as only `name` and `description` are seen there and many other files have both. Taken: left; "Show as card" by the name still opens it until the windows offer it by content.
+- **The index reads every file again once,** as the properties reader has a new version (the property `contains`). Taken: that.
 - **Cards in the web page.** Taken: not there. A page can't read the bytes of a PNG, so the computer has to read the card for it.
 
 ## Checking scripts, and running them

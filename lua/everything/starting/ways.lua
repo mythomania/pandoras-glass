@@ -38,7 +38,26 @@ return function(o)
 	local properties = require("everything.recognized").found_by(require("film.facts").found_by(metadata.properties))
 	-- What the columns of folders say of what is inside files: of folders on the disk, a few files at a time.
 	local read_values = require("files.read_values")
-	local values = read_values.named(read_values.new({ reader = properties, at_once = 4, most_kept = 100000 }), function(at, name, give)
+	local value_store = read_values.new({ reader = properties, at_once = 4, most_kept = 100000 })
+	-- The formats that a file's read properties name (everything.recognized), for Ways that are offered by content. nil: not known yet, or it's no file of the
+	-- disk; then known() is called once they are, if they're read.
+	local function formats_of(one, known)
+		local path = on_disk.path_of(one.at)
+		local folder, name = (path or ""):match("^(.*)/([^/]+)$")
+		local size = one.value.size_bytes
+		if not folder or not name or type(size) ~= "number" then return nil end
+		local id = value_store.id(folder == "" and "/" or folder, name, size .. " " .. tostring(one.value.changed_at_unix_seconds))
+		local found = value_store.known(id)
+		if found then return require("everything.recognized").of_properties(found) end
+		value_store.want(id, function(give)
+			disk.at(folder == "" and "/" or folder).find_one(name, function(got)
+				local entry = got.is == "done" and got.value or nil
+				give(entry and entry.is == "file" and entry.file or nil)
+			end)
+		end, name, known, true)
+		return nil
+	end
+	local values = read_values.named(value_store, function(at, name, give)
 		local path = on_disk.path_of(at)
 		if not path then return give(nil) end
 		disk.at(path).find_one(name, function(found)
@@ -138,5 +157,5 @@ return function(o)
 			break
 		end
 	end
-	return { list = ways, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
+	return { list = ways, formats_of = formats_of, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
 end
