@@ -243,6 +243,12 @@ M.people = {
 	pause = { label = "Pause", slot_group = "pausing", words = "stop suspend freeze", of_interface = true },
 	go_on = { label = "Continue", slot_group = "pausing", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", words = "quit terminate close stop", of_interface = true },
+	services = { label = "Services", words = "systemd runit units daemons background init system manager", is_here = true },
+	start_service = { label = "Start service", words = "run launch", of_interface = true },
+	stop_service = { label = "Stop service…", question = { "Stop ", "?" }, about = "It ends now, and what uses it stops working until it's started again.", words = "end quit", is_destructive = true, of_interface = true },
+	restart_service = { label = "Restart service…", question = { "Restart ", "?" }, about = "It ends now and starts again. What uses it is interrupted.", words = "stop start again reload", is_destructive = true, of_interface = true },
+	enable_service = { label = "Enable service", words = "autostart startup boot login start with computer", of_interface = true },
+	disable_service = { label = "Disable service…", question = { "Disable ", "?" }, about = "It no longer starts with the computer or the login. It keeps running now.", words = "autostart startup boot login start with computer", is_destructive = true, of_interface = true },
 	end_now = { label = "End now…", question = { "End ", " now?" }, question_counts = { property = "started_count", one = " and the program it started", many = { " and the ", " programs it started" } }, about = "Unsaved work there is lost.", words = "kill force quit terminate stop", is_destructive = true, is_last = true, of_interface = true },
 	-- Worded by the Way that has it (everything.ways.row).
 	open_parent = { label = "Open the row above it", is_here = true },
@@ -353,6 +359,7 @@ end
 -- them as they are for folders.
 M.list_labels = {
 	programs = { layout_for_all = "Always use this view for running programs", sort_for_all = "Always use this order for running programs", filter_always = "Always open running programs with this filter" },
+	services = { layout_for_all = "Always use this view for services", sort_for_all = "Always use this order for services", filter_always = "Always open services with this filter" },
 }
 --: is(M.list_labels, Map(String, Map(String, String)))
 
@@ -631,6 +638,7 @@ M.slots = {
 	-- A row of a list that isn't a folder, by the type of its rows.
 	["running.program_rows.Row"] = { "copy_path", "rename", "pause", "close", "open", "end_now", "ask_to_end", "find" },
 	program = { "copy_path", "copy_value", "pause", "close", "open_parent", "end_now", "ask_to_end", "find" },
+	["schedules.service_rows.Row"] = { "start_service", "enable_service", "restart_service", "close", "open", "disable_service", "stop_service", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 

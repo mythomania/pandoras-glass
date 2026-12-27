@@ -4,6 +4,8 @@
 -- runit starts whatever ends anew a second later, for ever: nothing ever is "failed", and one that breaks all the time is "running" or "waits to try again". Nobody counts how often it ended or says why,
 -- and a state says so. runsv(8) hands both to a program `finish` in the folder of the service, if there is one: whoever wants to know has it write them down. at_start is a file `down` in the
 -- folder of the service. A service whose runsv doesn't run, or that isn't there yet, can't be asked.
+-- follow: runsv(8) writes how the service is into `supervise/status` in the folder of the service whenever that changes, and the service is asked again then. It's
+-- interrupted where that folder isn't there or can't be followed, and doesn't begin by itself again.
 local commands = require("commands.running")
 local folders = require("folders.folder")
 local places = require("commands.places")
@@ -16,6 +18,9 @@ local sv = require("commands.made.sv")
 --: Options = { tools = Tools, program = commands.Program, place = places.Place, folder = folders.Folder }
 
 local DOWN = "down"
+local SUPERVISE = "supervise"
+-- runsv writes it as another file and gives that this name.
+local STATUS = "status"
 -- How long sv waits for what it was asked to do before it says how things are.
 local PATIENCE_SECONDS = 60
 -- runsv waits a second before it starts something again.
@@ -145,7 +150,60 @@ return function(options)
 				steps.now(remove(told))
 			end)
 			return steps.running
-		end }, follow = nil }
+		end }, follow = function(follower)
+			--: is(follower, results.Follower(schedules.ServiceState))
+			local steady, steps = results.steady(follower), results.steps()
+			local is_stopped, is_looking, is_wanted = false, false, false
+			local last = nil --: is(last, Optional(schedules.Phase))
+			local ask = function() end
+			-- One program at a time, however often the folder changes.
+			ask = function()
+				if is_stopped then return end
+				if is_looking then
+					is_wanted = true
+					return
+				end
+				is_looking = true
+				look(steps, name, function(trouble)
+					is_looking, last = false, nil
+					if is_stopped then return end
+					steady.interrupted(results.why(trouble))
+					if is_wanted then
+						is_wanted = false
+						ask()
+					end
+				end, function(state)
+					is_looking = false
+					if is_stopped then return end
+					steady.started({ can_have_missed_some = false })
+					if state.is_now ~= last then
+						last = state.is_now
+						steady.heard(state)
+					end
+					if is_wanted then
+						is_wanted = false
+						ask()
+					end
+				end)
+			end
+			local following = nil --: is(following, Optional(results.Running))
+			steps.now(own_folder.find_one(SUPERVISE, function(found)
+				if is_stopped then return end
+				local entry = found.is == "done" and found.value or nil
+				local follow_changes = entry and entry.is == "folder" and entry.follow_changes or nil
+				if not follow_changes then return steady.interrupted("runsv doesn't look after it") end
+				following = follow_changes({ started = function() ask() end, interrupted = function(why) steady.interrupted(why) end, heard = function(changed)
+					-- Asking opens files there too, which must not make it ask again.
+					if changed == STATUS then ask() end
+				end })
+			end))
+			return { stop = function()
+				is_stopped = true
+				steps.running.stop()
+				local own_following = following
+				if own_following then own_following.stop() end
+			end }
+		end }
 		--: is(own, schedules.Service)
 		return own
 	end

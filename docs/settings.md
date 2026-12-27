@@ -59,7 +59,7 @@ So `by_type.picture.opacity.default` counts more than `default.opacity.window`: 
 
 ## Lists
 
-Each kind of list has one table in every layer of `appearance`, `lists.<kind>`: `folder` for folders, `programs` for the running programs. It holds the sort order, the filter and the view:
+Each kind of list has one table in every layer of `appearance`, `lists.<kind>`: `folder` for folders, `programs` for the running programs, `services` for the services. It holds the sort order, the filter and the view:
 
 ```toml
 [appearance.default.lists.folder]
@@ -84,7 +84,7 @@ sort_by = "memory_bytes"
 | `hover_previews` | whether resting on an item in list view shows its preview |
 | `side_preview`, `side_preview_width_pixels` | the preview of the selected item beside the list |
 | `filter_words` | words that an item must contain: in its name for folders, in any property for other lists |
-| `filter_<group>` | one line per filter group of the kind, with the choices that are on: `filter_kinds`, `filter_modified`, `filter_size` for folders; `filter_state`, `filter_memory` for programs. `[]` lets everything through |
+| `filter_<group>` | one line per filter group of the kind, with the choices that are on: `filter_kinds`, `filter_modified`, `filter_size` for folders; `filter_state`, `filter_memory` for programs; `filter_state`, `filter_scope` for services. `[]` lets everything through |
 
 - **The kind's data decides what is valid:** its columns, filter groups and choices, and what counts where nothing is set (`arranging.FOLDER` in `lua/everything/arranging.lua`, the others in `lua/everything/list_kinds.lua`). A column or sort order that the kind doesn't have is reported like any other wrong value. A new kind gets its table by being in `list_kinds.every`; nothing is declared for it by hand.
 - **Lines mix across layers** like everywhere else: a place that only says `direction` takes `sort_by` from the layers below. That is why a filter group can be `[]` and `filter_words` can be `""`: a place that opens without a filter says so over a layer below that has one.
