@@ -20,12 +20,11 @@ local text_files = require("everything.text_files")
 local texts = require("unicode.texts")
 local way = require("everything.way")
 
--- The entry of the setting `default_view` that says whether files of a kind open in an Other's view. id: the entry's. value: what it has if they do. back: what it has if they
--- open as `inner` shows them. label: the kind, as in "Always open SVG files as…"
+-- The entry of the setting `default_view` that says whether files of a kind open in an Other's view. id: the entry's. value: what it has if they do; if they
+-- open as `inner` shows them, the entry is taken out. label: the kind, as in "Always open SVG files as…"
 --: Kind = {
 --:   id = String,
 --:   value = String,
---:   back = String,
 --:   label = String,
 --: }
 --: Other = {
@@ -211,7 +210,7 @@ function M.new(inner, o)
 				for _, own in ipairs(kinds) do
 					if own.other.action == id then
 						local out = { label = own.kind.label, is_now = usual == own.other, set = function()
-							for _, each in ipairs(kinds) do each.setting.set(each == own and each.kind.value or each.kind.back) end
+							for _, each in ipairs(kinds) do each.setting.set(each == own and each.kind.value or nil) end
 						end } --: is(out, way.Default)
 						return out
 					end
@@ -222,7 +221,7 @@ function M.new(inner, o)
 				local inner, specific = inner_of and inner_of(id), kinds[1]
 				if not inner and (id ~= o.back or not specific) then return nil end
 				local out = { label = inner and inner.label or specific and specific.kind.label or "", is_now = usual == nil and (inner == nil or inner.is_now), set = function()
-					for _, each in ipairs(kinds) do each.setting.set(each.kind.back) end
+					for _, each in ipairs(kinds) do each.setting.set(nil) end
 					if inner then inner.set() end
 				end } --: is(out, way.Default)
 				return out

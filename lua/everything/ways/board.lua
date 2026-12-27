@@ -617,7 +617,7 @@ function M.new(o)
 				local value, setting_of = id == "as_board" and "board" or id == "as_text" and "text" or nil, around.view_setting
 				local setting = setting_of and setting_of("board")
 				if not value or not setting then return nil end
-				local out = { label = "board", is_now = (setting.value or "board") == value, set = function() setting.set(value) end } --: is(out, way.Default)
+				local out = { label = "board", is_now = (setting.value or "board") == value, set = function() setting.set(value ~= "board" and value or nil) end } --: is(out, way.Default)
 				return out
 			end } --: is(view, way.View)
 			shown_view = view

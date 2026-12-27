@@ -591,3 +591,16 @@ The view of undo steps ([history.md](history.md)), after "btw no undo history vi
 - **Not in the list:** a table's cell edits and typing in a board's text (Undo works, the steps can't be listed yet), and what never was a step: "Delete permanently", "End", "Stop service", "Disconnect from everything", closing a window, copying. Open: whether those should be rows that say "can't be undone", which is the uniform log (program.md, "Planned") rather than this list.
 - **Nothing is written down beyond what Undo already kept** ("preserved history doesnt mean write everything all the time"): the list reads the windows. A window's steps now keep their time across restarts.
 - **Not in the page.**
+## The trash as a place (December 27, 2026)
+"Trash" (lists.md, "As built: the trash") was ordered by the coordinator from another session's words that the user passed on, not designed with the user. Taken without asking:
+
+- **Its names:** "Trash" for the place, "Put back" for moving an item to where it was (found by "restore", "undelete", "recover" too), "Empty trash…", "Original location", "Date trashed".
+- **A name that is taken:** the question has "Keep both" (the item comes back with a number), a red "Replace" (the coordinator's pick) and "Cancel", which is the button that Return presses. Taken: "Replace" moves what is there to the trash first, as a step of its own before the putting back, so Undo twice brings it back; it doesn't delete it. With several items, one question for all of them.
+- **Buttons:** "Put back" and the red "Empty trash…" are among the buttons beside the trash's window; "Delete permanently…" keeps its place. Open: whether "Empty trash…" should be that near.
+- **Undo:** putting back, trashing and dragging out of the trash are undone; an item that goes back into the trash keeps where it was and when it was trashed, but may get another name inside the trash. Deleting permanently and emptying aren't, and say so.
+- **Opening:** from a folder's window the trash shows in that window; from anywhere else it opens as any list does. Items open as files do, though they're in the trash; other file managers refuse that.
+- **Original location** shows the folder with `~` for the home folder (the coordinator's pick), as paths are written elsewhere.
+- **Several items that were at the same place under the same name,** put back at once, get numbers without a question.
+- **The trash of a shared folder on another disk** (`.Trash/$uid`) is shown and emptied, but "Move to trash" still makes `.Trash-$uid` there, as before.
+- **Not handled:** notes without an item and items without a note in a trash's folders (they aren't shown and "Empty trash…" leaves them), the `directorysizes` file of the specification, a search source for what is in the trash, the page, Windows.
+- **Cost:** each row is carried as any list row (about a third of a millisecond), then its folder is listed; a trash with tens of thousands of items wasn't tried.

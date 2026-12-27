@@ -32,8 +32,8 @@ return function(o)
 	--: is(o, Options)
 	local reach, trash = o.reach, o.trash
 
-	local function put_in_trash(one, told)
-		--: is(one, thing.Thing); is(told, doing.Put)
+	local function put_in_trash(one, told, as)
+		--: is(one, thing.Thing); is(told, doing.Put); is(as, Optional(trashes.Noted))
 		local path = disk.path_of(one.at)
 		local far = not path and disk.place_of(one.at)
 		local server = far and addresses.read(far.address, true)
@@ -43,9 +43,9 @@ return function(o)
 			local place, name = (now or ""):match("^(.*)/([^/]+)$")
 			if not place or not name then return told(nil, why) end
 			told(thing.in_folder(reach, disk.folder_at(reach, place), name), "")
-		end)
+		end, as)
 	end
-	--: is_function(put_in_trash, { thing.Thing, doing.Put }, {})
+	--: is_function(put_in_trash, { thing.Thing, doing.Put, Optional(trashes.Noted) }, {})
 
 	-- What is at these names below a folder: next_(the entry), or next_(nil) for the folder itself.
 	local function find_below(steps, folder, names, fail, next_)
@@ -267,6 +267,9 @@ return function(o)
 	local files = { inside_at = function(at) return disk.inside_at_of(reach, at) end, key = function(at) return disk.path_of(at) or at end, is_in_trash = function(at)
 		local path = disk.path_of(at)
 		return path ~= nil and trash.is_in(path)
+	end, trashed = function(at)
+		local path, noted = disk.path_of(at), trash.noted
+		return path and noted and trash.is_in(path) and noted(path) or nil
 	end, put_in_trash = put_in_trash, put_back = function(one, folder_at, name, told)
 		local from, to = disk.path_of(one.at), disk.path_of(thing.place(folder_at))
 		if not from or not to then return told(NOT_HERE) end

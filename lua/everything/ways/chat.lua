@@ -31,7 +31,7 @@ local function grouped(count)
 end
 --: is_function(grouped, { Number }, { String })
 
-local CHAT = { id = "sillytavern_chat", value = "chat", back = "file", label = "SillyTavern chat" } --: is(CHAT, also.Kind)
+local CHAT = { id = "sillytavern_chat", value = "chat", label = "SillyTavern chat" } --: is(CHAT, also.Kind)
 
 return function(o)
 	--: is(o, Options)

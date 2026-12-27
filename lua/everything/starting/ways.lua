@@ -193,10 +193,10 @@ return function(o)
 	local archive_way = require("everything.ways.archive")({ folder = folder_way })
 	-- An image with layers is an archive as well, and opens as its flattened image.
 	local flattened = require("picture.flattened")
-	local LAYERED = { id = "layered_image", value = "archive", back = "image", label = "layered image" }
+	local LAYERED = { id = "layered_image", value = "archive", label = "layered image" }
 	local contents = archive_way.other(function(begins) return flattened.recognize(begins) ~= nil end, function() return LAYERED end, function() return view_of("layered_image") == "archive" end)
 	-- An image that is a text has more formats than SVG, which is the one with a setting.
-	local SVG = { id = "svg", value = "text", back = "image", label = "SVG" }
+	local SVG = { id = "svg", value = "text", label = "SVG" }
 	local function svg_of(around) return require("files.kinds").ending(around.thing.name) == "svg" and SVG or nil end
 	local ways = {
 		folder_way,
@@ -233,6 +233,10 @@ return function(o)
 			local _, key = require("everything.thing").place_of(at)
 			return key and require("everything.listed_sounds").thing_key(key) or nil
 		end }),
+		-- The trash: its items are files and folders, so they open by the Ways above.
+		require("everything.ways.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "trash", shows = "files.trashed.Listing", kind = require("everything.list_kinds").trash, labels = shipped.list_labels.trash or {},
+			-- As paths are written elsewhere: the home folder as "~".
+			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
 		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "history", shows = "everything.history_rows.Listing", row = "everything.history_rows.Row", kind = require("everything.list_kinds").history, labels = shipped.list_labels.history or {} }),
 		require("everything.ways.row")({ id = "history_step", shows = "everything.history_rows.Row", kind = require("everything.list_kinds").history, gone = "no longer in the history", data = data_way, leaves_out = { "title", "order" }, parent = nil }),
 		require("everything.ways.unknown")(),

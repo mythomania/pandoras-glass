@@ -10,6 +10,8 @@
 --     steps_of: makes the stepping of a place that was left again, from what it wrote. is_alone(own): its window has no other tab
 --   The window of a folder that another folder is gone to from stays as large as it is. Anything else gets its own size, as in a window of its own, and Back and Forward bring back
 --   the size and the place that the window had there. A window with several tabs stays as it is.
+--     is_place(at): what is at this address can be a place though it isn't a folder of a disk or in an archive, as the trash, if its view is one (Own.is_place). nil: nothing is
+--     above(at) -> the address and the name of such a place, if it has what is at this address directly in it; nil: the folder above it on the disk does
 --   A place that is gone to has the selection and scroll position that it was left with: by Back and Forward the ones of that visit, else those of its last window.
 local described = require("web.described")
 local addresses = require("folders.remote_address")
@@ -41,6 +43,8 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 --:   quietly = Function({ Own, Boolean }, {}),
 --:   steps_of = stepping.Make,
 --:   is_alone = Function({ Own }, { Boolean }),
+--:   is_place = Optional(Function({ String }, { Boolean })),
+--:   above = Optional(Function({ String }, { Optional(String), String })),
 --: }
 
 local function fields_of(state)
@@ -60,8 +64,8 @@ function M.new(o)
 	--: is(o, Options)
 	local function is_place(own)
 		--: is(own, Own)
-		local at = own.thing.at
-		return own.is_place() and (disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil or disk.place_of(at) ~= nil)
+		local at, is_other = own.thing.at, o.is_place
+		return own.is_place() and (disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil or disk.place_of(at) ~= nil or is_other ~= nil and is_other(at))
 	end
 	--: is_function(is_place, { Own }, { Boolean })
 
@@ -132,7 +136,10 @@ function M.new(o)
 	-- The folder that contains what is shown, and the name that this has there.
 	local function parent_of(at)
 		--: is(at, String)
-		local path, inside = disk.path_of(at), disk.inside_of(at)
+		local path, inside, above = disk.path_of(at), disk.inside_of(at), o.above
+		local place, called = nil, "" --: is(place, Optional(String))
+		if above then place, called = above(at) end
+		if place and path then return place, called, name_of(path) end
 		if path then
 			if path == "/" then return nil, "", "" end
 			local up = path:match("^(.+)/[^/]+$") or "/"
@@ -214,6 +221,9 @@ function M.new(o)
 		local is_folder = thing.part(o.types, one, KIND) ~= nil
 		local is_sure = is_any or is_folder
 		return go(own, one.at, one.name, nil, steps, is_folder or not is_any, left_by, view, not is_sure and (as_tab and "tab" or "window") or nil)
+	end, to = function(at, name, own)
+		if not is_place(own) or own.thing.at == at then return nil end
+		return function() if not waiting[own.id] then go(own, at, name, nil, nil, true, left_by, nil, nil) end end
 	end, back = function(own) return revisit(own, false) end, forward = function(own) return revisit(own, true) end, up = function(own)
 		if not is_place(own) then return nil end
 		if not (parent_of(own.thing.at)) then return nil end

@@ -199,10 +199,10 @@ M.STOPPED = "It was stopped."
 --:   close = Function({}, {}),
 --: }
 --: Against = { name = String, follow = Function({ Function({ Optional(String), String }, {}) }, { Function({}, {}) }) }
--- An entry of the setting `default_view`. value: what it has; nil: nothing was set. set(value): changes it
+-- An entry of the setting `default_view`. value: what it has; nil: nothing was set. set(value): changes it; nil: takes the entry out of the settings, so that the usual view counts, also when that becomes another one
 --: ViewSetting = {
 --:   value = Optional(String),
---:   set = Function({ String }, {}),
+--:   set = Function({ Optional(String) }, {}),
 --: }
 --: Default = {
 --:   label = String,
@@ -236,7 +236,7 @@ M.STOPPED = "It was stopped."
 --:   render = Optional(Function({ List(String), String }, { Optional(Rendered) })),
 --:   timers = timers.Timers,
 --:   files = Optional(Files),
---:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
+--:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {})),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   is_cut = Optional(Function({ String }, { Boolean })),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(thing.Thing) })),
