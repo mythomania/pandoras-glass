@@ -502,7 +502,7 @@ function M.new(browser, bridge, shared)
 				local out, slots = {}, {} --: is(out, List(things.Item)); is(slots, List(Number))
 				local function add(one, slot)
 					--: is(one, markings.Item); is(slot, Number)
-					out[#out + 1] = { key = one.id, text = one.label, press = function() chosen("run", one.id, slot) end }
+					out[#out + 1] = { states = one.is_destructive and { "destructive" } or nil, key = one.id, text = one.label, press = function() chosen("run", one.id, slot) end }
 				end
 				for slot in pairs(in_slots) do slots[#slots + 1] = slot end
 				table.sort(slots)

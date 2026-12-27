@@ -1,6 +1,7 @@
 -- The app's defaults, as data, and the only place that states them: the actions a person can run and their labels, their keys and pointer gestures, their slots in the marking menu, and
 -- what is around a thing. A person can change all of it: their changes are stored separately and override these.
 local bindings = require("ui.bindings")
+local color_choosers = require("ui.color_chooser")
 local declared = require("data.declared")
 local json = require("web.json")
 local values = require("web.values")
@@ -11,8 +12,10 @@ local M = {}
 --   label: the action's label. begins_with: the field of the thing that the typed text starts as. asks: the prompt for the text to type. only_chosen: by a key it applies only to what is
 --   selected in something, never to all of it. is_here: by a key or the wheel it applies to the window, whatever is selected in it. of_interface: it's a function of the interfaces, as they have it
 --   is_apart: it never gets a slot in the marking menu or a button of its own, and comes after everything else in the search
+--   about: what it does, for a label that doesn't tell it from another one: shown while the pointer is over its button, and beside it in the search
 --   words: more search words that find it in the search window, such as earlier labels. They aren't shown
---: Person = { label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), words = Optional(String) }
+--   is_destructive: what it takes away can't be had back afterwards, by undoing or from the trash, or is work that isn't saved. It's shown in the color `danger` wherever it's offered
+--: Person = { about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
@@ -20,7 +23,7 @@ M.people = {
 	move_to = { label = "Move to folder…", of_interface = true },
 	add_folder = { label = "New folder", asks = "Folder name", is_here = true, of_interface = true },
 	remove = { label = "Move to trash", only_chosen = true },
-	delete_permanently = { label = "Delete permanently…", words = "delete remove erase destroy trash", only_chosen = true, is_last = true, is_apart = true },
+	delete_permanently = { label = "Delete permanently…", words = "delete remove erase destroy trash", is_destructive = true, only_chosen = true, is_last = true, is_apart = true },
 	copy = { label = "Copy" },
 	take = { label = "Cut", only_chosen = true },
 	put = { label = "Paste", is_here = true },
@@ -49,7 +52,7 @@ M.people = {
 	no_stay = { label = "Quit when all windows are closed", words = "stop running background launcher stay tray", is_here = true },
 	clipboard_on = { label = "Turn on clipboard history", words = "clipboard manager remember copies", is_here = true },
 	clipboard_off = { label = "Turn off clipboard history", words = "clipboard manager stop disable remember copies", is_here = true },
-	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", is_here = true },
+	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", is_destructive = true, is_here = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
 	unpack = { label = "Extract here", words = "unpack unzip untar decompress archive zip tar" },
@@ -126,15 +129,15 @@ M.people = {
 	stroke_color = { label = "Color", words = "drawing stroke line", is_here = true },
 	fill_color = { label = "Fill", words = "drawing background color", is_here = true },
 	stroke_size = { label = "Size", words = "drawing width thickness line font", is_here = true },
-	discard = { label = "Discard changes", is_here = true },
+	discard = { label = "Discard changes", is_destructive = true, is_here = true },
 	save = { label = "Save", is_here = true },
 	show_changes_since_commit = { label = "Show changes since last commit", words = "compare diff difference git version", is_here = true },
 	show_changes = { label = "Show changes", words = "compare diff difference unsaved", is_here = true },
 	hide_changes = { label = "Hide changes", words = "compare diff difference unsaved", is_here = true },
 	copy_changes = { label = "Copy changes as JSON", is_here = true },
-	save_copy = { label = "Save a copy", is_here = true },
-	save_as = { label = "Save as…", asks = "Save as", is_here = true },
-	save_copy_as = { label = "Save a copy as…", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”", is_here = true },
+	save_copy = { label = "Save a copy", about = "New file in the same folder. This window keeps the original.", is_here = true },
+	save_as = { label = "Save as…", about = "New file, with the name and folder you choose. This window keeps the original.", asks = "Save as", is_here = true },
+	convert = { label = "Convert…", about = "New file in another format or size. This window keeps the original.", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”", is_here = true },
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
@@ -193,8 +196,8 @@ M.people = {
 	next_table = { label = "Next table", is_here = true },
 	previous_table = { label = "Previous table", is_here = true },
 	show_tables = { label = "Show all tables", is_here = true },
-	keep_mine = { label = "Keep my version" },
-	take_theirs = { label = "Load the version on disk" },
+	keep_mine = { label = "Keep my version", is_destructive = true },
+	take_theirs = { label = "Load the version on disk", is_destructive = true },
 	reload = { label = "Reload", is_here = true },
 	go_to_symbol = { label = "Go to symbol…", words = "functions classes methods headings outline table of contents definitions list", is_here = true },
 	show_line_numbers = { label = "Show line numbers", is_here = true },
@@ -232,9 +235,10 @@ M.people = {
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
 	paste_as = { label = "Paste as…", words = "plain text without formatting special", is_here = true },
 	delete_copy = { label = "Delete item", words = "remove clipboard copy", only_chosen = true },
-	erase_copy = { label = "Delete item permanently…", words = "erase remove clipboard history copy", only_chosen = true },
+	erase_copy = { label = "Delete item permanently…", words = "erase remove clipboard history copy", is_destructive = true, only_chosen = true },
 	leave_out_program = { label = "Don't remember clipboard items from this app…", words = "exclude ignore block application program clipboard history copies copy", only_chosen = true },
 	look_desktop = { label = "Use system theme", is_here = true },
+	background_color = { label = "Background color…", words = "behind transparent transparency solid fill picture image", is_here = true },
 	behind_nothing = { label = "Show image without background", is_here = true },
 	behind_color = { label = "Show image on solid color", is_here = true },
 	behind_checkerboard = { label = "Show image on checkerboard", is_here = true },
@@ -334,7 +338,7 @@ local WORDS = {
 	discard = "go back to what is in the file revert",
 	save_copy = "save as a new file duplicate",
 	save_as = "save to another folder place name export",
-	save_copy_as = "convert format export png jpeg jpg picture image",
+	convert = "save a copy as format export png jpeg jpg webp smaller picture image",
 	as_formatted = "preview rendered markdown document read",
 	as_structure = "structure",
 	as_table = "grid rows columns",
@@ -430,7 +434,7 @@ M.bindings = {
 	{ id = "show_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "hide_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "save_copy", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
-	{ id = "save_copy_as", scope = "thing" },
+	{ id = "convert", scope = "thing" },
 	{ id = "save_as", scope = "thing" },
 	{ id = "next_table", scope = "thing", keys = { "ctrl+page_down" }, in_text = true },
 	{ id = "previous_table", scope = "thing", keys = { "ctrl+page_up" }, in_text = true },
@@ -589,7 +593,7 @@ M.slots = {
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
 -- "changes" and "tools" come first on their sides: the others there come and go, and would move another button under the pointer. "ask" (what another app asks, docs/asking.md) is
 -- before them: it's there from the beginning, and its buttons are to be in reach where the window is narrow.
-M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" } }
+M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
 --: is(M.beside, List({ id = String, side = String }))
 
 -- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
@@ -613,7 +617,7 @@ M.signs = {
 --: is(M.signs, Map(String, List(List(Number))))
 -- The colors that the drawing tools offer. The first is the one they begin with.
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
---: is(M.palette, List({ label = String, color = Number }))
+--: is(M.palette, List(color_choosers.Named))
 -- The key that is proposed to the desktop for an action that somebody wants a shortcut from anywhere for (desktop.global_shortcuts). The person or the desktop decides.
 -- Each has two actions that turn it on and off: its id with "_key", and with "no_" before that.
 M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false } }
@@ -683,7 +687,7 @@ M.groups = {
 		save_all
 		save_as
 		save_copy
-		save_copy_as
+		convert
 		save_without_metadata
 		discard
 		keep_mine
@@ -854,6 +858,7 @@ M.groups = {
 		behind_nothing
 		behind_color
 		behind_checkerboard
+		background_color
 		behind_picture
 		click_through
 		not_click_through
@@ -887,7 +892,7 @@ M.groups = {
 -- The appearance that is usual for a color scheme or a type of file, as in the table `appearance` of settings.toml. What is usual otherwise is in everything.declared_settings. In a folder, a click on empty space ends the selection, and things are dropped there.
 M.look = values.fields(json.read_any([[
 {
-	"dark": { "colors": { "background": "#15171c", "text": "#e6e9ef", "secondary_text": "#b4bcc9", "border": "#3a404b", "accent": "#5b93f5" } },
+	"dark": { "colors": { "background": "#15171c", "text": "#e6e9ef", "secondary_text": "#b4bcc9", "border": "#3a404b", "accent": "#5b93f5", "danger": "#ff8a85" } },
 	"by_type": {
 		"picture": { "transparent_picture_background": "nothing", "click_through_empty_space": true },
 		"film": { "transparent_picture_background": "nothing", "click_through_empty_space": true },

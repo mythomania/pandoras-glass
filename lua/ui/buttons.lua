@@ -2,7 +2,7 @@
 --
 --   buttons.row(options) -> an element. Options: label, buttons, person, colors (ui.marking's), run(id): one was pressed. over(hint): the pointer is over one with this hint (also its label, if only a sign is seen), or no longer over one (nil)
 --     room: how wide the row can be (logical pixels), and fits(count): called while it's laid out if only the first `count` buttons have room, so that the caller can leave the others out; nil: any width
---   Button: id, label. hint: its keys, nil: none. is_on: whether it's the current one of several; nil: it isn't one of several
+--   Button: id, label. hint: its keys, nil: none. about: what it does, if the label doesn't say it. is_on: whether it's the current one of several; nil: it isn't one of several. is_destructive: in the colors' `danger`
 --     sign: shown instead of the label: lines, each a list of x, y, x, y, … in a square of 14 logical pixels. It's always the same for an id
 local arranges = require("ui.arrange")
 local behaviors = require("ui.behaviors")
@@ -14,7 +14,7 @@ local M = {}
 
 local max = math.max
 
---: Button = { id = String, label = String, hint = Optional(String), is_on = Optional(Boolean), sign = Optional(List(List(Number))) }
+--: Button = { about = Optional(String), is_destructive = Optional(Boolean), id = String, label = String, hint = Optional(String), is_on = Optional(Boolean), sign = Optional(List(List(Number))) }
 --: Options = { label = String, buttons = List(Button), person = elements.Person, colors = markings.Colors, run = Function({ String }, {}), over = Function({ Optional(String) }, {}), room = Optional(Number), fits = Optional(Function({ Number }, {})) }
 
 -- Logical pixels: the size of the letters, and the space around them; the size of a sign, and the space around it.
@@ -93,6 +93,7 @@ function M.row(o)
 	for i, one in ipairs(o.buttons) do
 		local id, hint, is_on, sign = one.id, one.hint, one.is_on, one.sign
 		if sign then hint = one.label .. (hint and " · " .. hint or "") end
+		if one.about then hint = (hint and hint .. "\n" or "") .. one.about end
 		local is = behaviors.button({ name = one.label, press = function() o.run(id) end }) --: is(is, controls.Is)
 		is.cursor = "pointer"
 		if is_on ~= nil then is.role, is.checked = "radio", tostring(is_on) end
@@ -100,9 +101,11 @@ function M.row(o)
 			is.entered = function() o.over(hint) end
 			is.left = function() o.over(nil) end
 		end
+		local ink, halo = colors.ink, colors.halo
+		if one.is_destructive then ink, halo = colors.danger, colors.danger_halo end
 		children[i] = { kind = "group", key = id, is = is, arrange = sign and WITH_SIGN or PADDED, children = {
 			{ kind = "drawing", w = 0, h = 0, draw = plate, args = { is_on and colors.active or colors.fill, is_on and (colors.active_line or colors.ink) or colors.line, colors.round, colors.active, colors.ink }, ground = colors.round },
-			sign and { kind = "drawing", w = SIGN, h = SIGN, draw = sign_of(id, sign), args = { colors.ink, colors.halo and colors.halo.color or 0 } } or { kind = "text", text = one.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.halo, whole = true } } }
+			sign and { kind = "drawing", w = SIGN, h = SIGN, draw = sign_of(id, sign), args = { ink, halo and halo.color or 0 } } or { kind = "text", text = one.label, style = o.person.style(LETTERS), color = ink, halo = colors.halo, whole = true } } }
 	end
 	local room, fits = o.room, o.fits
 	return { kind = "group", key = o.label, is = { role = "toolbar", name = o.label }, arrange = room and fits and limited(room, fits) or ROW, children = children }

@@ -91,7 +91,7 @@ function M.new(around, id, fill_behind)
 		look_behind(behind == "picture" and around.seen(id, around.thing).background or nil)
 		-- One unit, so that there's never anything to scroll.
 		if filled then w, h = 1, 1 end
-		return { title = name, look = around.seen(id, around.thing).picture(behind), top = {}, main = { kind = "plane", key = "picture", label = name, w = w, h = h, picture = not filled and "picture" or nil, fills = fills_of(filled), plane = plane, over = over, marks = marks, press = around.click } }
+		return { title = name, look = around.seen(id, around.thing).picture(behind, around.tried_background()), top = {}, main = { kind = "plane", key = "picture", label = name, w = w, h = h, picture = not filled and "picture" or nil, fills = fills_of(filled), plane = plane, over = over, marks = marks, press = around.click } }
 	end }
 end
 --: is_function(M.new, { way.Around, String, Optional(FillBehind) }, { OnPlane })
