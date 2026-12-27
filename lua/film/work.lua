@@ -13,7 +13,7 @@
 --   "pictures" track, "sound" track: what this process is for from now on
 --   "at", "after", "key" tick, width, height, takes_planes -> tick, length, what it is: 0: opaque, 1: alpha, 2: none, 3: planes, format, size; see film.pictures. Written: the picture
 --   "samples" from, count -> ends_at; see film.samples. Written: the samples
---   "peaks" expected -> count, per, is_complete, rate; see film.peaks. After "sound". It answers with what it has every quarter of a second, and the same question goes on. Written: the pairs
+--   "peaks" expected -> count, per, how far it is (0, 1: complete, or 2: the whole track coarsely), rate, how many stretches were decoded; see film.peaks. After "sound". It answers with what it has every quarter of a second, and the same question goes on. Written: the pairs
 --   "lines" track: this process is for its subtitles; "between" from, to -> size, how much of it is text; see film.lines. Written: the lines
 --   "index" track -> count. Written: when each picture is seen, in ticks, as doubles, in their order
 local ffmpeg = require("c.ffmpeg")
@@ -382,8 +382,8 @@ return function(sys)
 			local it = measurer or peaks.new(sys, begin(nil), start_of(opened()), numbers[1] or 0, write, open_track.words)
 			measurer = it
 			go = function(is_late)
-				local count, per, is_complete = it.go_on(is_late)
-				return count and { count, per or 1, is_complete and 1 or 0, it.rate }
+				local count, per, how_far, decoded = it.go_on(is_late)
+				return count and { count, per or 1, how_far or 0, it.rate, decoded or 0 }
 			end
 			return nil
 		end

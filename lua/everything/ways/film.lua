@@ -894,17 +894,21 @@ return function(o)
 		local function got(image) told(image and { picture = image } or nil) end
 		--: is_function(got, { Optional(raster.Image) }, {})
 		local path = o.path_of(of.at)
-		-- An audio file without a cover is seen as its waveform, once all of it is known.
+		-- An audio file without a cover is seen as its waveform, once it covers the whole file: of a long file coarsely at first, and then again each time more of it is known.
 		local function wave()
 			local peaks_of = o.peaks_of
 			if not path or not peaks_of or kinds.of(of.name) ~= "audio" then return told(nil) end
-			local is_told = false
+			local shown, is_told = nil, false --: is(shown, Optional(films.Peaks))
 			local function look(hear)
 				--: is(hear, Optional(Function({}, {})))
 				local peaks, is_settled = peaks_of(path, hear)
-				if is_told or not is_settled then return end
-				is_told = true
-				told(peaks and { picture = sound_peaks.picture(o.memory, peaks, side, side, o.wave_color and o.wave_color() or WAVE), is_shaped = true } or nil)
+				if peaks and peaks.is_whole and peaks ~= shown then
+					shown, is_told = peaks, true
+					told({ picture = sound_peaks.picture(o.memory, peaks, side, side, o.wave_color and o.wave_color() or WAVE), is_shaped = true })
+				elseif is_settled and not is_told then
+					is_told = true
+					told(nil)
+				end
 			end
 			look(function() look(nil) end)
 		end
