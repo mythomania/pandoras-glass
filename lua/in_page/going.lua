@@ -6,7 +6,7 @@
 --     quietly(own, is_quiet): its view closes without the person closing a window. is_removed(at): it's in the trash, which has no folder above
 --     name_of(at): what the thing there is called. link_to(at): the page's address for it. wanted(): the address of what the page's address names now
 --     shows(at): whether a window shows it. is_open(own): whether that is still a window. own_of(id): the window with that id, if it's open
---     find(own, got): asks the person what to open; got(address). opens_in(thing, as_place): everything.tabs'. changed(): something is different that is to be there after a reload
+--     count(): how many windows and tabs are open. find(own, got): asks the person what to open; got(address). opens_in(thing, as_place): everything.tabs'. changed(): something is different that is to be there after a reload
 --   Going: travel, tabs: thing_window's
 --     left(own): it's closed. state(own, out) -> out with what says which window's tab it is (everything.tabs)
 --     open_kept(state, open): for a window of before the reload, or one that was closed: open(into, done) is called once it's known whether the window that it was a tab of is there (then `into` shows it there);
@@ -54,6 +54,7 @@ local M = {}
 --:   shows = Function({ String }, { Boolean }),
 --:   is_open = Function({ Own }, { Boolean }),
 --:   own_of = Function({ Number }, { Optional(Own) }),
+--:   count = Function({}, { Number }),
 --:   find = Function({ Own, Function({ String }, {}) }, {}),
 --:   opens_in = Function({ thing.Thing, Optional(Boolean) }, { String }),
 --:   changed = Function({}, {}),
@@ -100,8 +101,12 @@ function M.new(o)
 
 	local groups = nil --: is(groups, Optional(tabs.Tabs))
 	local all = tabs.new({ open = function(at, _, state, into, told, wanted)
+		local many = o.count()
 		-- A tab that becomes a window gets one, whatever else shows its thing.
-		o.open(at, told, { state = state, into = into, wanted = wanted, is_again = into == nil })
+		o.open(at, function(new, why)
+			-- A file has one window in a page: if it has one, that came forward, and is no tab of this window.
+			if new and into and o.count() == many then told(nil, "") else told(new, why) end
+		end, { state = state, into = into, wanted = wanted, is_again = into == nil })
 	end,
 		-- A page isn't told where the pointer is outside of it, and nothing drops a tab or a file on a strip here.
 		stands = function() return nil end, takes = function() return nil end, take = function(given) given.done() end, find = function(own)

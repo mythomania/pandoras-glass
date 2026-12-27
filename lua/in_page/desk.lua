@@ -28,7 +28,8 @@ local LEAST_PART, BETWEEN = 120, 8
 --: At = { x = Number, y = Number, is_filling = Boolean }
 --: Held = { pointer = Number, x = Number, y = Number, by = Function({ Number, Number }, {}), done = Function({}, {}) }
 --: Edge = { id = String, at = stacks.Placed, across = Number, down = Number }
---: Dock = { root = Optional(browsers.Element), inside = browsers.Element, width = Function({}, { Number }), resized = Function({ Number }, {}), dragged = Optional(Number) }
+-- grows: it makes the window wider. grown: how wide the window became for it, while it has that; before: how wide it was.
+--: Dock = { grows = Boolean, grown = Optional(Number), before = Number, root = Optional(browsers.Element), inside = browsers.Element, width = Function({}, { Number }), resized = Function({ Number }, {}), dragged = Optional(Number) }
 --: Desk = { show = Function({ String, browsers.Element }, { Optional(Entry) }), dock = Function({ String, browsers.Element, Function({}, { Number }), Function({ Number }, {}), Boolean }, { Function({}, {}) }), add = Function({ String, browsers.Element, Number, Number, Optional(At) }, { Entry }), remove = Function({ String }, { Boolean }), activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), stands = Function({ String }, { Optional(stacks.One) }), fill = Function({ String }, {}), move = Function({ String, browsers.PointerEvent }, { Boolean }), drag = Function({ browsers.PointerEvent }, {}), place = Function({}, {}), focus = Function({}, {}) }
 
 function M.new(browser, activated)
@@ -37,7 +38,6 @@ function M.new(browser, activated)
 	local page, node = document.documentElement, document.createElement("main")
 	node.className = "desk"
 	document.body.replaceChildren(node)
-	local stack = stacks.new(browser.innerWidth, browser.innerHeight)
 	local all = {} --: is(all, Map(String, Entry))
 	-- By the id of the window: one for each of its tabs that has something docked.
 	local docks = {} --: is(docks, Map(String, List(Dock)))
@@ -49,6 +49,25 @@ function M.new(browser, activated)
 		return nil
 	end
 	--: is_function(dock_of, { String }, { Optional(Dock) })
+	local stack = stacks.new(browser.innerWidth, browser.innerHeight)
+	-- The window is wider by what is docked to what it shows, as far as the desk has room.
+	local function grow(id, dock)
+		--: is(id, String); is(dock, Dock)
+		local one = stack:find(id)
+		if not one or not dock.grows or dock.grown or one.is_filling then return end
+		local w = math.max(one.w, math.min(one.w + dock.width() + BETWEEN, page.clientWidth))
+		dock.before, dock.grown = one.w, w
+		stack:resize(id, math.max(0, math.min(one.x, page.clientWidth - w)), one.y, w, one.h)
+	end
+	--: is_function(grow, { String, Dock }, {})
+	-- It gives that back, if nobody has resized the window since.
+	local function shrink(id, dock)
+		--: is(id, String); is(dock, Dock)
+		local now, grown = stack:find(id), dock.grown
+		dock.grown = nil
+		if now and grown and now.w == grown then stack:resize(id, now.x, now.y, dock.before, now.h) end
+	end
+	--: is_function(shrink, { String, Dock }, {})
 	local held = nil --: is(held, Optional(Held))
 
 	local function docked_width(dock, w)
@@ -198,22 +217,15 @@ function M.new(browser, activated)
 
 	return { dock = function(id, inside, width, resized, grows)
 		local shows = all[id]
-		local own = { root = shows and shows.root, inside = inside, width = width, resized = resized, dragged = nil } --: is(own, Dock)
+		local own = { grows = grows, grown = nil, before = 0, root = shows and shows.root, inside = inside, width = width, resized = resized, dragged = nil } --: is(own, Dock)
 		local beside = docks[id] or {}
 		beside[#beside + 1] = own
 		docks[id] = beside
 		node.append(inside)
-		local one, before_w, grown_w = stack:find(id), 0, nil --: is(grown_w, Optional(Number))
-		if one and grows and not one.is_filling then
-			before_w = one.w
-			local w = math.max(before_w, math.min(before_w + width() + BETWEEN, page.clientWidth))
-			stack:resize(id, math.max(0, math.min(one.x, page.clientWidth - w)), one.y, w, one.h)
-			grown_w = w
-		end
+		if dock_of(id) == own then grow(id, own) end
 		place()
 		return function()
-			local now = stack:find(id)
-			if now and grown_w and now.w == grown_w then stack:resize(id, now.x, now.y, before_w, now.h) end
+			shrink(id, own)
 			for i, one in ipairs(beside) do
 				if one == own then
 					table.remove(beside, i)
@@ -241,11 +253,15 @@ function M.new(browser, activated)
 		if not own then return nil end
 		local before = own.root
 		if before ~= root then
+			local had = dock_of(id)
+			if had then shrink(id, had) end
 			if not root.isConnected then node.insertBefore(root, before) end
 			-- Where the page scrolls a window that fills it, the new element begins at its top.
 			own.root, own.is_shown, own.y = root, false, 0
 			before.hidden = true
 			before.classList.toggle("active", false)
+			local has = dock_of(id)
+			if has then grow(id, has) end
 		end
 		place()
 		return own

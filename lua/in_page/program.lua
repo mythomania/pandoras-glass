@@ -807,7 +807,7 @@ return function(browser, parts)
 		is_open = function(own) return id_of(own) ~= nil end, own_of = function(id)
 			for _, one in ipairs(windows) do if one.own.id == id then return one.own end end
 			return nil
-		end, find = function(own, got) find(own, nil, nil, got) end, opens_in = function(one, as_place)
+		end, count = function() return #windows end, find = function(own, got) find(own, nil, nil, got) end, opens_in = function(one, as_place)
 			local now = settings.tabs
 			return (as_place or thing.part(types, one, "folders.folder.Folder")) and now.open_folder_in.value or now.open_file_in.value
 		end, changed = save })
