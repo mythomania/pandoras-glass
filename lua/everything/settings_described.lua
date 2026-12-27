@@ -110,7 +110,7 @@ function M.type(ids, cards, commands)
 		field("path", TEXT, "The beginning of the path, up to a “/” or all of it, such as /badges."),
 		field("kind", { is = "text", choices = { "picture", "schema" } }, "What is loaded."),
 	})
-	views[#views + 1] = field("markdown", { is = "text", choices = { "formatted", "text" } }, "Markdown files. Not set: formatted, or as text if the file is very large.")
+	for _, one in ipairs({ { "markdown", "Markdown" }, { "html", "HTML" }, { "org", "Org" } }) do views[#views + 1] = field(one[1], { is = "text", choices = { "formatted", "text" } }, one[2] .. " files. Not set: formatted, or as text if the file is very large.") end
 	for _, id in ipairs({ "csv", "tsv" }) do views[#views + 1] = field(id, { is = "text", choices = { "table", "text" } }, id:upper() .. " files. Not set: as a table.") end
 	local formats = {} --: is(formats, List(types.Field))
 	for i, one in ipairs(languages.formats) do formats[i] = field(one.id, { is = "boolean" }, "Use schemas for " .. one.label .. " files.") end

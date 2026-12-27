@@ -1,9 +1,10 @@
 // Shows Markdown files for lua/everything/ways/document.lua in a page: the computer reads them (lua/everything/rendered_texts.lua), and the browser lays them out, scrolls, searches and copies.
 // lua/everything/drawn_document.lua is the one for windows.
 //
-//   drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) -> draw(around, offer) -> a Drawn. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/in_page/parts.lua
+//   drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) -> { draw(around, offer) -> a Drawn, reads }. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/in_page/parts.lua
 import { ColoredTexts, places_in, SHEET } from "../colored.js";
 import { pictures } from "../web/pictures.js";
+import { PACKED } from "./formatted.js";
 import * as links from "./links.js";
 import * as looks from "../ui/looks.js";
 /** @import { DocumentOptions } from "../in_page/parts.js" */
@@ -34,7 +35,7 @@ const css = (color) => `${looks.hex(0xff000000 + color % 2 ** 24)}${Math.floor(c
 export default function drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) {
 	const all = pictures(tiles);
 	/** @param {Around} around @param {(address: string) => void} offer @returns {Drawn} */
-	return (around, offer) => {
+	const draw = (around, offer) => {
 		const host = document.createElement("div"), inside = document.createElement("div"), looked = new CSSStyleSheet();
 		/** What is stopped when another text is shown. @type {(() => void)[]} */
 		let stops = [];
@@ -42,7 +43,8 @@ export default function drawing_documents({ documents, color, language_of, tiles
 		let running;
 		/** @type {HTMLElement | undefined} */
 		let node;
-		let asks = false, is_closed = false, css_now = "", down = 0, text_now = "", is_once = false;
+		let asks = false, is_closed = false, css_now = "", down = 0, text_now = "", format_now = "", is_once = false;
+		let shown_count = 0;
 		/** The one that is shown, for its own rules about pictures. @type {File | undefined} */
 		let own_file;
 		const colored = new ColoredTexts();
@@ -84,10 +86,10 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			const address = image.dataset.src ?? "";
 			/** @param {(file: File | undefined) => void} told */
 			const find = (told) => {
-				if (!/^(https?:)?\/\//i.test(address)) return picture_at(around.at(), address, told);
+				if (!/^(https?:)?\/\//i.test(address) && !PACKED[format_now]) return picture_at(around.at(), address, told);
 				documents((there) => {
 					if (is_over) return;
-					const loading = there.load_picture({ file: own_file, address, is_once }, (result) => {
+					const loading = there.load_picture({ format: format_now, file: own_file, address, is_once }, (result) => {
 						if (result.is === "failed" && !is_over) failed(image, address, result.why);
 						told(result.is === "done" ? result.value : undefined);
 					});
@@ -136,18 +138,18 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			for (const one of inside.querySelectorAll("img[data-src], pre > code")) seen.observe(one);
 			if (node) node.scrollTop = down;
 		}
-		/** @param {() => void} ready */
+		/** @param {(why?: string) => void} ready */
 		function read(ready) {
 			running?.stop();
 			documents((there) => {
 				if (is_closed) return;
-				running = there.read({ text: text_now, file: own_file, is_once }, (result) => {
+				running = there.read({ format: format_now, text: text_now, file: own_file, is_once }, (result) => {
 					if (is_closed || result.is === "stopped") return;
 					if (result.is === "done") {
 						if (result.value.css !== css_now) looked.replaceSync(css_now = result.value.css);
 						put(result.value.html);
-					} else around.say(result.why);
-					ready();
+					}
+					ready(result.is === "done" ? undefined : result.why);
 				});
 			});
 		}
@@ -164,6 +166,8 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			} else if (link?.getAttribute("href") === "#") {
 				e.preventDefault();
 				if (to.startsWith("?load=")) offer(to.slice("?load=".length));
+				// To another chapter, which is a part of the same page here.
+				else if (PACKED[format_now]) { if (!go(to.split("#")[1] ?? "")) around.say("This place isn't in the document."); }
 				else around.follow_link?.(to);
 			}
 			// Everything else is the browser's.
@@ -186,10 +190,12 @@ export default function drawing_documents({ documents, color, language_of, tiles
 		return {
 			/** @type {any} In a page, a document is a Surface. */
 			shown: surface,
-			show(text, ready) {
+			show(text, format, ready) {
 				text_now = text;
+				format_now = format;
+				const number = ++shown_count;
 				file_at(around.at(), (file) => {
-					if (is_closed || text !== text_now) return;
+					if (is_closed || number !== shown_count) return;
 					own_file = file;
 					read(ready);
 				});
@@ -206,7 +212,7 @@ export default function drawing_documents({ documents, color, language_of, tiles
 				const body = inside.firstElementChild, top = node?.getBoundingClientRect().top ?? 0, all_blocks = [...body?.children ?? []];
 				const number = all_blocks.findIndex((one) => one.getBoundingClientRect().bottom > top) + 1, text = text_now;
 				if (number === 0) return;
-				documents((there) => void there.find_block({ text, number }, (result) => {
+				documents((there) => void there.find_block({ format: format_now, text, number }, (result) => {
 					if (result.is !== "done" || result.value === undefined) return;
 					const at = places_in(text)(result.value);
 					told({ from_byte: at, to_byte: at, text: "" });
@@ -215,7 +221,7 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			load(once) {
 				is_once ||= once;
 				down = node?.scrollTop ?? down;
-				read(() => {});
+				read((why) => { if (why) around.say(why); });
 			},
 			close() {
 				is_closed = true;
@@ -225,4 +231,5 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			},
 		};
 	};
+	return { draw, reads: true };
 }

@@ -653,13 +653,13 @@ local ways = {
 	data_way,
 	require("everything.ways.metadata")({ reading = metadata, data = data_way }),
 	require("everything.ways.link")(),
-	require("everything.ways.document").new({ text = text_way, view_of = look.view, web = loading and loading.way or nil, draw = require("everything.drawn_document")({ tools = { now_ms = sys.now_ms, wake = sys.wake }, colorer = coloring.colorer, languages = function() return sys.languages end,
+	require("everything.ways.document").new({ text = text_way, view_of = look.view, web = loading and loading.way or nil, drawing = require("everything.drawn_document")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, colorer = coloring.colorer, languages = function() return sys.languages end,
 		path_of = on_disk.path_of, screen = function() return { w = 1920, h = 1080, density = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
 			-- Never a device or a pipe, which a document from somebody else could name.
 			local about = sys.files.status(path)
 			if not about or about.kind ~= "file" then return done(nil, "It isn't there.") end
 			sys.read_picture({ path = path }, { fit = fit }, done)
-		end }) }),
+		end, picture_of = function(bytes, fit, done) sys.read_picture({ bytes = bytes }, { fit = fit }, done) end }) }),
 	text_way,
 	require("everything.ways.unknown")(),
 }
@@ -703,7 +703,7 @@ local function begin_shared(now, gives, device, is_private)
 			set_of = function(path) return look.seen("model", path).model end, opens = require("everything.ways.model").opens })
 	end
 	local function documents_of(shared)
-		return require("everything.rendering_texts")({ tools = { now_ms = sys.now_ms, wake = sys.wake }, path_of = shared.path_of, can_change = change ~= nil,
+		return require("everything.rendering_texts")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, path_of = shared.path_of, can_change = change ~= nil,
 			web = loading and { may = loading.drawn.may, get = loading.get, allow = function(path, done) loading.access.allow(path, "file", "", done) end } or nil })
 	end
 	local function limited(folder, path, only_saves)

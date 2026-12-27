@@ -59,6 +59,7 @@ local texts_at = require("everything.texts_at")
 local timers = require("ui.timer")
 local described = require("web.described")
 local descriptions = require("data.description")
+
 local elements = require("ui.elements")
 local invoking = require("actions.invoking")
 local json = require("web.json")
@@ -87,9 +88,10 @@ local M = {}
 --: Brought = { folder_at = String, name = String }
 --: Change = { text = String, brought = Optional(Function({ Boolean }, { List(Brought) })), kept = Optional(Function({}, { Json })), back = Function({ Function({ Optional(String) }, {}) }, {}), forth = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- is_shaped: it has transparent parts, and so its own shape. way: the Way that made it, once known.
--- table: the first rows, for ui.grid_shown.
+-- table: the first rows, for ui.grid_shown. drawn(options): draws it itself; text has the same without its look. size: of usual text, high: of all of it, logical pixels. seen(): how its Way looks.
+--: Drawing = { person = elements.Person, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
 -- count: of a folder, how many items it has that aren't hidden.
---: Small = { count = Optional(Number), table = Optional(tables.Table), picture = Optional(paints.Image), text = Optional(String), is_shaped = Optional(Boolean), way = Optional(String) }
+--: Small = { count = Optional(Number), table = Optional(tables.Table), drawn = Optional(Function({ Drawing }, { shown.Shown })), picture = Optional(paints.Image), text = Optional(String), is_shaped = Optional(Boolean), way = Optional(String) }
 --: SmallOf = { at = String, name = String, reach = reaching.Reach, types = described.Types, part = thing.Thing }
 -- What is dragged over a view, before it's there.
 --: Held = { name = String, small = Small }

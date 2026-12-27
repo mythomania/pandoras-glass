@@ -61,6 +61,9 @@ end
 
 function M.names(address)
 	--: is(address, String)
+	-- Org writes "file:" before a path.
+	local after = texts.after(address, "file:")
+	if after and not texts.starts(after, "//") then address = after end
 	local path, out = address:match("^[^?#]*") or "", {} --: is(out, List(String))
 	if path == "" or address:find("^%a[%w+.-]*:") or texts.starts(address, "//") then return nil, false end
 	for one in path:gmatch("[^/]+") do

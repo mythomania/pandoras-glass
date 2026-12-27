@@ -331,7 +331,7 @@ local function read_layers(fields, faults)
 	local as = look.color_scheme
 	if type(as) == "string" and (as == "dark" or as == "light") then out.as = as elseif as ~= nil then wrong("appearance.color_scheme must be \"dark\" or \"light\"") end
 	for name, one in pairs(inside(fields, "default_view", "")) do
-		local usual = (name == "csv" or name == "tsv") and "table" or name == "markdown" and "formatted" or "tree"
+		local usual = (name == "csv" or name == "tsv") and "table" or (name == "markdown" or name == "html" or name == "org") and "formatted" or "tree"
 		if type(one) == "string" and (one == usual or one == "text") then out.views[name] = one else wrong(("default_view.%s must be \"%s\" or \"text\""):format(name, usual)) end
 	end
 	local at = "json_schemas."

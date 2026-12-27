@@ -5,6 +5,7 @@ local file_types = require("files.file_types")
 local own = {
 	["everything.rendered_texts.What"] = { is = "record",
 		fields = {
+			{ name = "format", kind = { is = "text", holds = "nothing private" } },
 			{ name = "text", kind = { is = "text", holds = "content" } },
 			{ name = "file", kind = { is = "optional", of = { is = "type", name = "files.file.File" } } },
 			{ name = "is_once", kind = { is = "yes or no" } },
@@ -20,6 +21,7 @@ local own = {
 		key = nil, counts_as = {  } },
 	["everything.rendered_texts.Block"] = { is = "record",
 		fields = {
+			{ name = "format", kind = { is = "text", holds = "nothing private" } },
 			{ name = "text", kind = { is = "text", holds = "content" } },
 			{ name = "number", kind = { is = "number" } },
 		},
@@ -27,6 +29,7 @@ local own = {
 		key = nil, counts_as = {  } },
 	["everything.rendered_texts.Picture"] = { is = "record",
 		fields = {
+			{ name = "format", kind = { is = "text", holds = "nothing private" } },
 			{ name = "file", kind = { is = "optional", of = { is = "type", name = "files.file.File" } } },
 			{ name = "address", kind = { is = "text", holds = "content" } },
 			{ name = "is_once", kind = { is = "yes or no" } },
