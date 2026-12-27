@@ -6,7 +6,7 @@
 import * as thing from "./thing.js";
 import { text_of } from "../web/bytes.js";
 /** @import { Doing } from "./doing.js" */
-/** @import { Reach } from "./reach.js" */
+/** @import { Reach } from "../in_page/reach.js" */
 /** @import { Own } from "./thing_window.js" */
 /** @import { Json } from "../web/json.js" */
 /** @import { Came } from "../window/transfer.js" */

@@ -309,6 +309,14 @@ return function(options)
 						if now then told(results.done(changed(now))) end
 					end)
 					return { stop = function() end }
+				end,
+				set_changed_at = function(seconds, told)
+					local whole = math.floor(seconds)
+					ask("set_changed_at", { full, disk_work.to_value(status), whole, math.floor((seconds - whole) * 1e9) }, true, told, function(values)
+						local now = disk_work.to_status(values[1])
+						if now then told(results.done(changed(now))) end
+					end)
+					return { stop = function() end }
 				end } --: is(own, files.File)
 			own.list_properties = function(told)
 				return looking(function(tell)

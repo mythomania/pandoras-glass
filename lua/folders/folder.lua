@@ -120,17 +120,27 @@ local function add_what_is_known(steps, from, to, next_)
 		--: is(what, String); is(why, String)
 		losses[#losses + 1] = { what = what, why = why }
 	end
+	-- Last, as the changes before it are changes too.
+	local function add_time()
+		local at, set = from.changed_at_unix_seconds, to.set_changed_at
+		if not at or not set then return next_(losses) end
+		steps.now(set(at, function(changed)
+			if changed.is == "done" then return next_(losses) end
+			lose("the time of the last change", results.why(changed))
+			next_(losses)
+		end))
+	end
 	local function add_program()
-		if not from.is_program or to.is_program then return next_(losses) end
+		if not from.is_program or to.is_program then return add_time() end
 		local set = to.set_is_program
 		if not set then
 			lose("the executable permission", "files there can't have it")
-			return next_(losses)
+			return add_time()
 		end
 		steps.now(set(true, function(changed)
-			if changed.is == "done" then return next_(losses) end
+			if changed.is == "done" then return add_time() end
 			lose("the executable permission", results.why(changed))
-			next_(losses)
+			add_time()
 		end))
 	end
 	local list_properties = from.list_properties
@@ -250,7 +260,7 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 			end)
 		end
 		-- Files of unknown size are read in pieces.
-		local own = { is_same_as = file.is_same_as, size_bytes = nil, is_program = file.is_program, loses_if_changed = {}, list_properties = file.list_properties, read_part = read_part, read = file.read } --: is(own, files.File)
+		local own = { is_same_as = file.is_same_as, size_bytes = nil, changed_at_unix_seconds = file.changed_at_unix_seconds, is_program = file.is_program, loses_if_changed = {}, list_properties = file.list_properties, read_part = read_part, read = file.read } --: is(own, files.File)
 		own.read = function(content_told) return files.read_whole(own, content_told) end
 		return own
 	end
@@ -278,6 +288,8 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 					end))
 				elseif entry.is == "file" then
 					steps.now(M.add_copy(limited(entry.file), { folder = to, name = name }, function(copied)
+						-- Of thousands of files, which one it was.
+						if copied.is == "failed" then return told(results.failed(path .. name .. ": " .. copied.why)) end
 						if copied.is ~= "done" then return told(copied) end
 						count = count + 1
 						bytes = bytes + (copied.value.value.file.size_bytes or 0)

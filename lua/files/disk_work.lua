@@ -11,7 +11,7 @@
 --     remove(path, STATUS): anything but a folder. delete(path, STATUS): the same, but fails if the file has other places. remove_folder(path, STATUS)
 --     add_folder(FOLDER, name) -> Status. add_link(FOLDER, name, leads_to) -> Status
 --     add_name(from, STATUS, FOLDER, name): a hard link -> Status. rename(from, STATUS, FOLDER, name) -> Status
---     set_is_program(path, STATUS, whether) -> Status
+--     set_is_program(path, STATUS, whether) -> Status. set_changed_at(path, STATUS, seconds, nanoseconds) -> Status
 --     begin_copy(path, STATUS, FOLDER, name) -> id: of a file, or of a folder with everything in it, with its permissions, times, attributes and links. go_on_copying(id) -> done or not, files, bytes, and
 --       when it's done Status, Items of Fields: what, why: what couldn't be read or kept. Each call does a part. Until all of it is on the disk, it's called NAME.part, also if the program is killed.
 --       stop_copying(id): what was copied so far stays, for a folder
@@ -591,6 +591,18 @@ local function work(disk, memory, random, now_ms)
 			local ok, why = disk.set_rights(held.path, with_program(before.rights, given[3] == true))
 			if not ok then return nil, why end
 			ok, why = disk.sync_dir(paths.dirname(path))
+			local now = held.status()
+			if not ok or not now then return nil, why end
+			return { to_value(now) }, nil
+		end)
+	end
+
+	function does.set_changed_at(given)
+		local path, before = text(given[1]), status_of(given[2])
+		return with_file(path, before, function(held)
+			local set = disk.set_changed
+			if not set then return nil, "times can't be set here" end
+			local ok, why = set(held.path, number(given[3]), number(given[4]))
 			local now = held.status()
 			if not ok or not now then return nil, why end
 			return { to_value(now) }, nil

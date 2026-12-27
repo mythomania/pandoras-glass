@@ -151,7 +151,15 @@ local journal = require("everything.journal").new({
 -- Each thing that is there from the start is a line in `begins`: what it's called in addresses, and what writes it. Only `open` is: nothing is there that nobody has opened.
 local disk = sys.disk_folders()
 local trash = sys.trash(disk.at)
-local opener = require("everything.opening")({ at = disk.at, kind = function(path) return sys.files.kind(path) end, home = home, tools = { now_ms = sys.now_ms, wake = sys.wake } })
+-- What reads files that have files in them (docs/archives.md), in the order in which they're tried. Those that the system's libarchive reads are only there where the system gives one.
+local packed_tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }
+local inside_formats = { require("files.formats.zip")(packed_tools), require("files.formats.tar")(packed_tools), require("files.formats.gzip")(packed_tools), require("files.formats.asar")(packed_tools) }
+if sys.libarchive then
+	local with_library = { tools = packed_tools, libarchive = sys.libarchive }
+	for _, name in ipairs({ "7z", "RAR" }) do inside_formats[#inside_formats + 1] = require("files.formats.solid")(with_library, name) end
+	for _, name in ipairs({ "xz", "zstd", "bzip2" }) do inside_formats[#inside_formats + 1] = require("files.formats.packed")(with_library, name) end
+end
+local opener = require("everything.opening")({ at = disk.at, kind = function(path) return sys.files.kind(path) end, home = home, tools = { now_ms = sys.now_ms, wake = sys.wake }, formats = inside_formats })
 local notations = require("colors.notation")
 local copying = require("everything.copies")
 local stores_at = state .. "/stores"
@@ -207,13 +215,19 @@ local lists = require("everything.listed_here")({ disk = disk, reached = reached
 -- Pictures that are only seen in part have no file, and other programs want one. By their content, so that the same one is there once. After a week nobody needs one any more (seconds).
 local given, KEPT_FOR = sys.own_directory("cache"), 7 * 86400
 given = given and made(given .. "/given")
+-- With all in it, as what was unpacked for another program can be a folder (docs/archives.md). Links aren't followed.
+local function remove_given(path)
+	for _, each in ipairs(sys.files.list(path) or {}) do
+		local own = path .. "/" .. each.name
+		local there = sys.files.status(own)
+		if there and there.kind == "dir" then remove_given(own) else sys.files.remove(own) end
+	end
+	sys.files.remove_dir(path)
+end
 for _, one in ipairs(given and sys.files.list(given) or {}) do
 	local own = given .. "/" .. one.name
 	local there = sys.files.status(own)
-	if there and there.kind == "dir" and there.mtime < sys.unix_time() - KEPT_FOR then
-		for _, each in ipairs(sys.files.list(own) or {}) do sys.files.remove(own .. "/" .. each.name) end
-		sys.files.remove_dir(own)
-	end
+	if there and there.kind == "dir" and there.mtime < sys.unix_time() - KEPT_FOR then remove_given(own) end
 end
 local function file_with(name, content)
 	local place = given and made(given .. "/" .. hash.hex(hash.sha256(content)):sub(1, 24))
@@ -397,29 +411,18 @@ local function own_partials()
 	for _, all in ipairs({ layers.types, layers.things }) do for _, one in pairs(all) do partials[#partials + 1] = one end end
 	return partials
 end
--- The background pictures of the settings, by path: "reading", "shown" or "told", which is that somebody knows why it can't be read.
-local backgrounds_known = {} --: is(backgrounds_known, Map(String, String))
-local function check_background(file)
-	--: is(file, String)
-	if backgrounds_known[file] == "reading" then return end
-	local before = backgrounds_known[file]
-	backgrounds_known[file] = "reading"
-	sys.read_picture({ path = file:sub(1, 2) == "~/" and home .. file:sub(2) or file }, { fit = { width = 16, height = 16 } }, function(image, why)
-		backgrounds_known[file] = image and "shown" or "told"
-		if image or before == "told" then return end
-		local text = "Can't read the background picture “" .. file .. "”."
-		log(text .. (why and " " .. why or ""))
-		if program then program.say(text) end
-	end)
-end
---: is_function(check_background, { String }, {})
+local backgrounds = require("everything.checking_backgrounds").new({ read = sys.read_picture, home = home, told = function(text, why)
+	log(text .. " " .. why)
+	if program then program.say(text) end
+end })
 -- Which fonts and background pictures of the settings can't be used is told once they have stayed the same for a moment, as a name may still be typed.
 local NAMES_SETTLED_MS = 1500
 local fonts_told, names_changed_at = {}, 0
-local function check_fonts()
+local function check_names()
 	if sys.now_ms() < names_changed_at + NAMES_SETTLED_MS - 5 then return end
-	local wrong, new = {}, {}
-	for _, one in ipairs(own_partials()) do
+	local wrong, new, partials = {}, {}, own_partials()
+	backgrounds.check_all(partials)
+	for _, one in ipairs(partials) do
 		for _, choice in pairs({ font = one.font, fixed = one.code_font }) do
 			local _, faults = sys.fonts.chosen(choice, choice == one.code_font and "fixed" or nil, shipped_face)
 			for _, why in ipairs(faults) do
@@ -436,20 +439,9 @@ local function check_fonts()
 		if program then program.say(text) end
 	end
 end
-local function check_backgrounds()
-	if sys.now_ms() < names_changed_at + NAMES_SETTLED_MS - 5 then return end
-	local named = {} --: is(named, Set(String))
-	for _, one in ipairs(own_partials()) do
-		local file = one.background.path
-		if file and file ~= "" then named[file] = true end
-	end
-	for file, known in pairs(backgrounds_known) do if not named[file] and known ~= "reading" then backgrounds_known[file] = nil end end
-	for file in pairs(named) do if backgrounds_known[file] ~= "shown" then check_background(file) end end
-end
 local function names_changed()
 	names_changed_at = sys.now_ms()
-	sys.wake(check_fonts, names_changed_at + NAMES_SETTLED_MS)
-	sys.wake(check_backgrounds, names_changed_at + NAMES_SETTLED_MS)
+	sys.wake(check_names, names_changed_at + NAMES_SETTLED_MS)
 end
 look.follow(names_changed)
 names_changed()
@@ -647,7 +639,7 @@ local ways = {
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 	end }),
-	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = check_background }), draw = function(wanted)
+	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = function(wanted)
 		return require("drawings.tools").new({ plane = wanted.plane, origin = wanted.origin, shapes = wanted.shapes, edit = wanted.edit, size = wanted.size, say = wanted.say, ask = wanted.ask, pick_color = wanted.pick_color, saved = wanted.saved, style = letters, palette = shipped.palette })
 	end }),
 	require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
@@ -667,6 +659,8 @@ local ways = {
 	text_way,
 	require("everything.ways.unknown")(),
 }
+-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
+table.insert(ways, #ways, require("everything.ways.archive")({ folder = ways[1] }))
 -- Before the Way for tables and data, which would show a .gltf as JSON.
 if model_way then table.insert(ways, 4, model_way) end
 
@@ -701,7 +695,7 @@ local function begin_shared(now, gives, device, is_private)
 		local drawing_models, tools = require("everything.drawing_models"), { now_ms = sys.now_ms, wake = sys.wake }
 		open_models[device] = open_models[device] or drawing_models.kept()
 		model_writer = model_writer or require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) })
-		return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device],
+		return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device], most_bytes = function() return model_limit("max_geometry_mebibytes", 256) * 2 ^ 20 end,
 			set_of = function(path) return look.seen("model", path).model end, opens = require("everything.ways.model").opens })
 	end
 	local function limited(folder, path, only_saves)
@@ -976,6 +970,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		return there and there.device
 	end,
 	trash = trash, shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
+	open_inside = opener.open_inside, given_place = function(key) return given and made(given .. "/" .. key) or nil end, room = function(path) return sys.room and sys.room(path) or nil end,
 	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end, names = names }) end })
 
 local page

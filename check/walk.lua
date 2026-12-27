@@ -1931,7 +1931,7 @@ return function(state, types, annotations, library)
 			local node = statement.type == "CallStatement" and statement.call
 			local name, args = node and node.callee and node.callee.name, node and node.args
 			local before = mistakes
-			if not (name == "is_function" and #args == 3 or name == "is" and #args == 2) then
+			if not (name == "is_function" and #args == 3 or (name == "is" or name == "is_whole") and #args == 2) then
 				return nil
 			elseif not resolved[node] then
 				local outer = letters
@@ -1939,7 +1939,7 @@ return function(state, types, annotations, library)
 					letters = { names = {}, outer = letters, level = state.level + 1 }
 					letters_of[node] = letters
 				end
-				resolved[node] = name == "is" and resolve(args[2]) or function_type(args[2], args[3])
+				resolved[node] = name ~= "is_function" and resolve(args[2]) or function_type(args[2], args[3])
 				letters = outer
 			end
 			if func then
@@ -2054,6 +2054,28 @@ return function(state, types, annotations, library)
 			end
 		end
 
+		-- is_whole(x, T): is(x, T), and the literal names all fields, also those that can be nil.
+		local function state_whole(node, wanted)
+			local info = node.type == "Name" and locals[declarations[node]]
+			local value = info and info.value
+			if wanted.is_wrong then
+				return
+			elseif not value or value.type ~= "Table" or wanted.kind ~= "table" or not wanted.order then
+				report(node, messages.whole_target())
+				return
+			end
+			local named = {}
+			for _, item in ipairs(value.items) do
+				if item.key and item.key.type == "String" then named[item.key.value] = true end
+			end
+			-- A required one that is missing is an error of `is` already.
+			local unsaid = {}
+			for _, key in ipairs(wanted.order) do
+				if not named[key] and wanted.fields[key].get and wanted.fields[key].get.base then unsaid[#unsaid + 1] = key end
+			end
+			if #unsaid > 0 then report(value, messages.unsaid_fields(unsaid, show(wanted))) end
+		end
+
 		-- extends(A, B)
 		local function state_extends(node)
 			local before = mistakes
@@ -2133,7 +2155,7 @@ return function(state, types, annotations, library)
 				local call_node = kind == "CallStatement" and statement.call
 				local name = call_node and call_node.callee and call_node.callee.name
 				-- Where there is no function yet, that is the mistake, and not its letters.
-				letters.refused = (name == "is_function" or name == "is") and call_node.args[1] and not is_there(call_node.args[1]) and ALL
+				letters.refused = (name == "is_function" or name == "is" or name == "is_whole") and call_node.args[1] and not is_there(call_node.args[1]) and ALL
 					or nil
 				local of, type = stated_type(statement)
 				if of then
@@ -2141,6 +2163,7 @@ return function(state, types, annotations, library)
 						kept.says[#kept.says + 1] = { statement = statement, of = of, type = type }
 					end
 					state_type(of, type, call_node)
+					if name == "is_whole" then state_whole(of, type) end
 				elseif name == "extends" and #call_node.args == 2 then
 					state_extends(call_node)
 				elseif kind == "Assign" and found.declared_types[statement.targets[1]] or found.declared_types[statement.target] then
