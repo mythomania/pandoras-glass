@@ -9,6 +9,7 @@
 --       read_in(bytes) -> the content in UTF-8. packed(content) -> what to write, and in which form it is then, for ended; or nil, that, and why it can't be written. ended(form): it was written so; nil: it wasn't
 --       is_plain(): the file is UTF-8 as it is, and so is what is written next
 --       reads_otherwise(): the file turned out to be something else
+--     use(around): what reads and writes the file from now on, as the window of the one before can be closed
 --     earlier(bytes) -> the content in UTF-8 of an earlier version of the file, or nil if it was no text
 --     on(changed, is_unsaved): changed(): the same file reads otherwise now. is_unsaved(): whether there is something that isn't in the file, so that this can't be
 --     top(rule) -> what is to be said and asked about it, as things of a page. rule: what texts look like
@@ -31,7 +32,7 @@ local way = require("everything.way")
 local M = {}
 
 --: Options = { around = way.Around, language = Optional(String), saved = Map(String, json.Json) }
---: Encoded = { earlier = Function({ String }, { Optional(String) }), read = Function({ Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {}), replace = Function({ pieces.Pieces, text_files.Form, Function({ results.Result(Boolean), Boolean }, {}) }, {}), add = Function({ String, String }, {}), is_known = Function({}, { Boolean }), begins = Function({ String }, { Boolean, Boolean }), read_in = Function({ String }, { String }), packed = Function({ String }, { Optional(String), encodings.Own, String }), ended = Function({ Optional(encodings.Own) }, {}), is_plain = Function({}, { Boolean }), reads_otherwise = Function({}, {}), on = Function({ Function({}, {}), Function({}, { Boolean }) }, {}), top = Function({ Optional(looks.Rule) }, { List(things.Thing) }), is_other = Function({}, { Boolean }), to_utf8 = Function({}, {}), actions = Function({ Function({ String, Function({}, {}) }, {}) }, {}), out = Function({ Map(String, json.Json) }, {}) }
+--: Encoded = { use = Function({ way.Around }, {}), earlier = Function({ String }, { Optional(String) }), read = Function({ Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {}), replace = Function({ pieces.Pieces, text_files.Form, Function({ results.Result(Boolean), Boolean }, {}) }, {}), add = Function({ String, String }, {}), is_known = Function({}, { Boolean }), begins = Function({ String }, { Boolean, Boolean }), read_in = Function({ String }, { String }), packed = Function({ String }, { Optional(String), encodings.Own, String }), ended = Function({ Optional(encodings.Own) }, {}), is_plain = Function({}, { Boolean }), reads_otherwise = Function({}, {}), on = Function({ Function({}, {}), Function({}, { Boolean }) }, {}), top = Function({ Optional(looks.Rule) }, { List(things.Thing) }), is_other = Function({}, { Boolean }), to_utf8 = Function({}, {}), actions = Function({ Function({ String, Function({}, {}) }, {}) }, {}), out = Function({ Map(String, json.Json) }, {}) }
 
 local EXCERPT = 40
 
@@ -172,7 +173,7 @@ function M.new(o)
 		return 1, false
 	end, name = name_of } --: is(source, controls.Source)
 
-	return { read = read_text, replace = function(content, ends, told)
+	return { use = function(now) around = now end, read = read_text, replace = function(content, ends, told)
 			local replace_parts = around.replace_parts
 			if replace_parts and text_files.is_long(content) then
 				local to = next_written or written

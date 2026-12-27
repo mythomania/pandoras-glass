@@ -209,7 +209,7 @@ return function(browser, parts)
 	-- These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {} })
 	-- What isn't there in a page yet, and what this device isn't allowed to do.
-	local without = { quit = true, edit_look = true, behind_picture = true } --: is(without, Set(String))
+	local without = { quit = true, edit_look = true, behind_picture = true, click_through = true, not_click_through = true } --: is(without, Set(String))
 	for _, id in ipairs(first.can_change and {} or { "save", "edit", "crop" }) do without[id] = true end
 	for _, id in ipairs(first.can_arrange and {} or { "take", "put", "upload", "save_copy", "save_without_metadata" }) do without[id] = true end
 	local people = {} --: is(people, Map(String, shipped.Person))
@@ -473,6 +473,8 @@ return function(browser, parts)
 		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
 		-- The things of a folder are all there anyway (everything.many).
 		many = nil, sample = nil,
+		-- A page's fields can't show the text of another one yet.
+		open_again = nil,
 		-- What is shared can only be moved to the trash from another device.
 		delete = nil,
 		-- What a page doesn't have yet: where a file is from on the web, search in files, picking a color, the next file in the same window.

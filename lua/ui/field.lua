@@ -1,6 +1,8 @@
 -- An editable text and its state. Get one from ui.kept. It's drawn by ui.typing.
 --
 --   field.on: the text (text.edit). Call field:touched() after changing it directly
+--   fields.new(options, saved, beside): beside: another field, whose text this one shows, too: what is done in one is in the other at once, and can be undone in both. Selection, scrolling, folding and colors are its own.
+--     field:leave(): this one isn't shown any more
 --   field:adopt(options): takes over changed, and can_change if it's set
 --   field:can_change(), field:let_change(so): whether the user can edit it. If not, it can still be read, selected and copied, the caret can be moved, and
 --     keys that would change the text are passed to the elements around it
@@ -72,7 +74,8 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 local Field = {}
 Field.__index = Field
 
-function M.new(o, saved)
+function M.new(o, saved, beside)
+	--: is(beside, Optional(Field))
 	--: is(o, Options)
 	--: is(saved, Optional(Saved))
 	local before = nil
@@ -80,7 +83,9 @@ function M.new(o, saved)
 	if saved then
 		before = { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
 	end
-	local on = edits.new({ text = o.text, content = o.content, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved = before })
+	local other = beside
+	local on = other and other.on:twin() or edits.new({ text = o.text, content = o.content, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved = before })
+	local together = other and other.together or {} --: is(together, List(Field))
 	local coloring = nil
 	--: is(coloring, Optional(colorings.Coloring))
 	local code = nil
@@ -97,8 +102,18 @@ function M.new(o, saved)
 	--: is(help, Optional(field_help.Help))
 	local outline = nil
 	--: is(outline, Optional(Outline))
-	return setmetatable({ on = on, outline = outline, help = help, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
+	local new = setmetatable({ on = on, together = together, outline = outline, help = help, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false, sought = false, worn = worn, finds = finds, begins = begins }, Field)
+	if other and #together == 0 then together[1] = other end
+	if other then together[#together + 1] = new end
+	return new
+end
+
+function Field:leave()
+	self.on:leave()
+	for i, one in ipairs(self.together) do if one == self then table.remove(self.together, i) break end end
+	local alone = {} --: is(alone, List(Field))
+	self.together = alone
 end
 
 -- nil for a password, which must never be exposed.
@@ -300,7 +315,9 @@ end
 function Field:share(version)
 	--: is(version, Version)
 	local shared = pieces.sharing(self.on.content, version)
-	self.on.content, self.before = shared, shared
+	self.on:hold(shared)
+	self.before = shared
+	for _, one in ipairs(self.together) do one.before = shared end
 	self:know(version)
 end
 
@@ -371,7 +388,8 @@ function Field:help_with(help)
 	self:touched()
 end
 
-function Field:touched()
+local function touched(self)
+	--: is(self, Field)
 	self.stamp = self.stamp + 1
 	self.changes:wrote("")
 	local help = self.help
@@ -382,6 +400,14 @@ function Field:touched()
 		self.before = content
 		if is_other and changed then changed(function() return self.on:text() end) end
 	end
+end
+--: is_function(touched, { Field }, {})
+
+function Field:touched()
+	touched(self)
+	local others = {} --: is(others, List(Field))
+	for _, one in ipairs(self.together) do if one ~= self and one.on.content ~= one.before then others[#others + 1] = one end end
+	for _, one in ipairs(others) do touched(one) end
 end
 
 function Field:color(colored)
