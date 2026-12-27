@@ -15,6 +15,7 @@
 --       cursor_image(shape, scale) -> image or nil (wayland.cursor_theme)
 --       hyprland: wayland.hyprland, or nil on other compositors
 --       desktop: for other desktops that provide window positions (wayland.placing); or nil
+--       attaches() -> whether what is beside a window is to be a part of it where the desktop allows that, and no popup (wayland.popup's attach)
 --       input_method(callbacks) -> an input method (input.input_method)
 --         for a compositor without text-input-v3
 --       app_id: the program's id, which also names the shared memory in /proc/<pid>/fd
@@ -78,7 +79,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Keyboard = keyboards.Kb
 --: local InputMethod = input_methods.IM
 
---: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), desktop = Optional(placing.Desktop), reads_tags = Optional(Function({}, { Boolean })), conn = Connection, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
+--: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), desktop = Optional(placing.Desktop), attaches = Function({}, { Boolean }), reads_tags = Optional(Function({}, { Boolean })), conn = Connection, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
 --: local Options = windows.Options
 --: local Icon = windows.Icon
 --: local Event = windows.Event
@@ -107,6 +108,8 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 
 -- The delay between events that can mean that the window was moved and requesting its position (ms), and the maximum time that tell_place() waits for the answer.
 local PLACE_MS, TELL_MS = 400, 250
+-- The delay between such events and asking for the room around the window (ms): short, as what comes beside the window on hover waits for the answer.
+local AROUND_MS = 20
 -- Mutter ignores a move that began with a press on a popup, and nothing says so: the pointer's moves just keep coming, here for so long after the request.
 local REFUSED_MS = 300
 -- How often the position of the pointer is checked while it's passed to a window behind this one (ms).
@@ -231,6 +234,8 @@ local function setup(conn, system, opts, where)
 		-- shaped_at: when to end a zoom if there are no further steps.
 		shaped_at = nil,
 		place = place, place_at = nil, to_place = false,
+		-- around_at: when to ask for the room around it again. extent: the window geometry that was sent last, as "w h"; nil: none was, so the compositor takes all of its surfaces for it.
+		around_at = nil, extent = nil,
 		-- shifting: the gaps for the next frame. committed: those of the last one. origin: those that pointer positions are relative to.
 		tag = nil, shifting = nil, committed = nil, origin = nil,
 		-- placer: reads and sets its position; mark: appended to its title until the placer has found it.
@@ -246,6 +251,9 @@ local function setup(conn, system, opts, where)
 		pointer = nil, pointer_x = 0, pointer_y = 0, scrolling = no_scrolling(), input_serial = 0, button_serial = nil, key_time = 0,
 		keyboard = nil, kb = nil, mods = nil, focused = nil, held = nil, down = {}, repeat_rate = 0, repeat_delay = 0, im = nil }, Window)
 
+	local subcompositor = conn:global("wl_subcompositor")
+	if subcompositor then above.subcompositor = (conn:bind(subcompositor, 1)) end
+	above.look = function() self:look_around() end
 	local sessions = opts.session and conn:global("xdg_session_manager_v1")
 	if sessions then
 		local remembered = { manager = conn:bind(sessions, 1), id = nil, of_window = nil, name = opts.session and opts.session.id, is_restored = false } --: is(remembered, Remembered)
@@ -350,7 +358,10 @@ function Window:hear_surface()
 	local surface = self.surface
 	surface:adopt(function(what)
 		self.w, self.h, self.scale = surface.w, surface.h, surface.scale
-		if what == "showing" then self:shift_now() end
+		if what == "showing" then
+			self:shift_now()
+			if self.extent then self:tell_extent() end
+		end
 		if what == "scale" then
 			push(self.queue, { type = "scale", scale = surface.scale })
 			self.cursor:set_scale(surface.scale)
@@ -361,6 +372,7 @@ function Window:hear_surface()
 		elseif what == "showing" then
 			-- Already handled above.
 		elseif what == "shown" then
+			if not self.is_shown and self.placer and self.system.attaches() then self.around_at = self.system.now_ms() end
 			self.is_shown = true
 			local shown = ("%d %d"):format(surface.shown_w or 0, surface.shown_h or 0)
 			self.popups:shown(shown ~= self.shown_size)
@@ -446,7 +458,34 @@ end
 -- For compositors that don't remember positions but can report them. None of them reports every move, so it's requested after events that a move causes: the pointer or the keyboard focus enters or leaves, or the size changes.
 function Window:may_have_moved()
 	self.popups:may_be_misplaced()
+	if self.placer and self.system.attaches() then self.around_at = self.around_at or self.system.now_ms() + AROUND_MS end
 	if self.placer and self.opts.session and not self.remembered and not self.to_place then self.place_at = self.system.now_ms() + PLACE_MS end
+end
+
+-- Says that the window is its own surface only. Without that, a compositor takes the parts beside it (wayland.popup's attach) for the window as well, and sway resizes a floating window to that.
+function Window:tell_extent()
+	local surface, xdg_surface = self.surface, self.xdg_surface
+	local extent = ("%d %d"):format(surface.logical_w, surface.logical_h)
+	if not xdg_surface or extent == self.extent then return end
+	self.extent = extent
+	self.conn:send(xdg_surface, 3, u32(0) .. u32(0) .. u32(surface.logical_w) .. u32(surface.logical_h)) -- set_window_geometry
+end
+
+-- Asks the desktop whether what is beside the window can be a part of it now, and for the room of the screen, which that needs. Only for a window that draws its own frame: sway cuts
+-- the parts of a window that it frames, and of a tiled one, off at the window's edge (1.12, view_center_and_clip_surface in sway/tree/view.c).
+function Window:look_around()
+	local own, wants = self.placer, self.system.attaches
+	self.around_at = nil
+	if not own or not self.is_shown then return end
+	if not wants() or not self.csd or self.where.is ~= "ordinary" then return self.popups:attach(nil) end
+	own.around(function(room)
+		--: is(room, Optional(placed.Box))
+		if own ~= self.placer or not self.xdg_surface then return end
+		local around = nil --: is(around, Optional(window_popups.Rect))
+		if room and wants() and self.csd then around = { x = room.x, y = room.y, w = room.w, h = room.h } end
+		if around then self:tell_extent() end
+		self.popups:attach(around)
+	end)
 end
 
 -- told(): the position is up to date now.
@@ -556,7 +595,7 @@ function Window:be_toplevel(where)
 			end
 		end
 	end
-	if other and not (tags and desktop) and not where and self.opts.session then
+	if other and not (tags and desktop) and not where and (self.opts.session or self.system.attaches()) then
 		local place, mark = self.place, self.mark
 		if not mark then
 			count = count + 1
@@ -650,6 +689,8 @@ end
 function Window:leave_place(w, h)
 	--: is(w, Number); is(h, Number)
 	self.popups:close(true)
+	self.popups:attach(nil)
+	self.extent = nil
 	if self.blurred then self.blurred:leave() end
 	if self:pointed() then push(self.queue, { type = "pointer_leave" }) end
 	self.on = nil
@@ -1540,6 +1581,8 @@ function Window:deadline()
 	if self.through then at = math.min(at or self.through_at, self.through_at) end
 	local place_at = self.place_at
 	if place_at then at = math.min(at or place_at, place_at) end
+	local around_at = self.around_at
+	if around_at then at = math.min(at or around_at, around_at) end
 	local shaped_at = self.shaped_at
 	if shaped_at then at = math.min(at or shaped_at, shaped_at) end
 	local popups_at = self.popups:next_ms()
@@ -1554,6 +1597,8 @@ function Window:run_timers()
 	if self.im then self.im:tick(now) end
 	local place_at = self.place_at
 	if place_at and now >= place_at then self:look_at_place(nobody) end
+	local around_at = self.around_at
+	if around_at and now >= around_at then self:look_around() end
 	local shaped_at, own = self.shaped_at, self.placer
 	if shaped_at and now >= shaped_at then
 		self.shaped_at = nil

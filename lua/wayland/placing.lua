@@ -9,6 +9,7 @@
 --     placer.prepare(place): sets the target before the window is shown
 --     placer.put(done, told): moves the window there once it's shown. told(workspace): it's on a workspace that isn't visible; nil: it's visible
 --     placer.reshape(within, cannot): as in window.window; rest(): the zoom has ended
+--     placer.around(told): told(room): the room of the window's screen from the window's top left corner, if the window floats and isn't fullscreen; told(nil) otherwise, or if it can't be read
 --     placer.go_to(): switches to the window's workspace and focuses it
 --
 -- put() never changes which workspace is visible.
@@ -29,17 +30,27 @@ local M = {}
 -- box: nil: the desktop decides. workspace: nil: unchanged. is_new: it doesn't exist yet, and should be on screen `on`. floats, is_sticky: nil: unchanged
 --: To = { box = Optional(Box), workspace = Optional(String), is_new = Boolean, on = Optional(Screen), floats = Optional(Boolean), is_sticky = Optional(Boolean) }
 -- name: identifies the desktop. keeps_press, popups_above, set_hidden: as in window.stands.
+-- popups_over_windows: a window's popups are drawn above all windows, also when the window is behind another one. What belongs beside such a window is made a part of it instead (wayland.popup's attach).
 --: Desktop = {
 --:   name = String,
 --:   keeps_press = Boolean,
 --:   popups_above = Boolean,
+--:   popups_over_windows = Boolean,
 --:   look = Function({ Function({ Optional(Seen) }, {}) }, {}),
 --:   put = Function({ Shown, To, Function({}, {}) }, {}),
 --:   focus = Function({ String }, {}),
 --:   in_front = Optional(Function({ Function({ Optional(String) }, {}) }, {})),
 --:   set_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})),
 --: }
---: Placer = { place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}) }
+--: Placer = {
+--:   place = Function({ Function({ Optional(Place) }, {}) }, {}),
+--:   prepare = Function({ Place }, {}),
+--:   put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}),
+--:   reshape = Function({ windows.Within, Function({}, {}) }, {}),
+--:   rest = Function({}, {}),
+--:   go_to = Function({}, {}),
+--:   around = Function({ Function({ Optional(Box) }, {}) }, {}),
+--: }
 
 -- Zero width space and zero width non-joiner.
 local NONE, ONE = "\226\128\139", "\226\128\140"
@@ -172,6 +183,16 @@ function M.window(desktop, mark, found)
 		look(function(own)
 			--: is(own, Optional(Shown))
 			if own then desktop.focus(own.id) end
+		end)
+	end, around = function(told)
+		look(function(own, seen)
+			--: is(own, Optional(Shown)); is(seen, Optional(Seen))
+			if not own or not seen or not own.floats or own.is_full then return told(nil) end
+			for _, s in ipairs(seen.screens) do
+				local work = s.work
+				if is_on(own, s) then return told({ x = work.x - own.x, y = work.y - own.y, w = work.w, h = work.h }) end
+			end
+			told(nil)
 		end)
 	end }
 end

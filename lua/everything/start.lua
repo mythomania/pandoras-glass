@@ -334,6 +334,7 @@ if sys.graphics then
 	card_changed()
 end
 clipboard.follow(settings)
+require("everything.starting.popups")({ sys = sys, settings = settings })
 -- It can be a link, or be in a linked folder, and it doesn't have to be there yet.
 require("everything.following_files").new({ files = sys.files, follow = follow, at_of = function(path) return on_disk.folder_at(reach, path) end })(settings_path, settings.again)
 sys.hear_shade(look.by_desktop)

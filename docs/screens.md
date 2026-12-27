@@ -582,6 +582,30 @@ draws today").
 
 **What it can't do:** X11, Windows and macOS each have ways of their own.
 
+### Part of the window
+
+**Where a compositor draws a window's popups above all windows, what is beside a window is a part of it instead** (a `wl_subsurface`),
+so that it is behind whatever the window is behind. The popup is the same object for whoever opened it (`wayland/popup.lua`, `attach`).
+
+- **Which compositor, says its adapter:** `popups_over_windows` in `wayland/placing.lua`'s `Desktop`. Sway has it: all popups of
+  toplevels are in one layer above every window (1.12, `handle_new_popup` in `sway/desktop/xdg_shell.c`), and hovering a floating
+  window gives it the keyboard without raising it. Hyprland draws a floating window with its popups (0.57.2, `renderWorkspaceWindows`),
+  and gives the pointer outside of a window only to its popups, so it keeps popups. KWin and GNOME keep popups; neither was tried here.
+- **Only a floating window that draws its own frame.** Sway cuts the parts of a tiled window, and of one that it frames, off at the
+  window's edge (`view_center_and_clip_surface` in `sway/tree/view.c`), so those keep popups, which are over a floating window that
+  lies on them. Nothing that reaches beyond a tiled window stacks with it on sway.
+- **Only without a grab and without a margin:** menus stay popups, as only a popup can have a grab.
+- **The window fits them to the screen**, as no compositor does that for parts of a window: it asks the desktop where the window is
+  (`around` of the placer), and applies the place's flips and slides itself, to the room that panels leave. It asks when the window is
+  shown and after the events that a move causes, and once a second while one of them isn't where its place asks.
+  Whether the window floats is the desktop's answer, too; until the first one, and after a change, what is open is closed and comes again
+  in the other kind.
+- **The window says its extent** (`xdg_surface.set_window_geometry`), else sway takes the parts for the window and resizes it to them.
+- **`desktop.controls_beside_windows`** overrides the adapter: `popups` everywhere, or `part_of_window` wherever a desktop says where
+  windows are (untried anywhere but sway).
+
+**Tried** in a hidden sway 1.12 and Hyprland 0.57.2 (program.md, "Controls next to the thing").
+
 ### Pinned to the screen
 
 What can be shown in a window can lie at an edge of the screen instead, above or behind the windows. **Where it is belongs to the spot**: it is data

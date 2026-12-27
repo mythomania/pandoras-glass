@@ -465,7 +465,7 @@ function M.new(o)
 	end
 	--: is_function(set_hidden, { Boolean, Function({ Boolean }, {}) }, {})
 
-	return { name = "sway", keeps_press = true, popups_above = true, set_hidden = set_hidden, look = look, put = put, focus = function(id)
+	return { name = "sway", keeps_press = true, popups_above = true, popups_over_windows = true, set_hidden = set_hidden, look = look, put = put, focus = function(id)
 		read(RUN, "[con_id=" .. id .. "] focus", function() end)
 	end }
 end
