@@ -2,7 +2,8 @@
 --
 -- scan(chunk, declarations) -> { locals, assigned, declared_types, later, annotations, functions }
 --   declarations: those of check/names.lua
---   locals: { [declaration] = { is_ref, is_late, count } }
+--   locals: { [declaration] = { is_ref, is_late, count, value } }
+--     value: the expression that it's declared with, or nil
 --     is_ref: a function inside captures it, and it is assigned after its declaration. Such a local has one type
 --     is_late: `local f` without a value, and a function is assigned to it further down in the same block and nowhere else
 --     count: of assignments after the declaration; assigned_at: where the first of them is, or nil
@@ -111,6 +112,7 @@ return function(chunk, declarations)
 			walk_list(node.values)
 			for index = 1, #node.names do
 				declare(node.names[index])
+				locals[node.names[index]].value = node.values[index]
 				locals[node.names[index]].home = #node.values == 0 and block or nil
 			end
 			return

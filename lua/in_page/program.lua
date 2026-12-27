@@ -8,100 +8,52 @@ local arranging = require("everything.arranging")
 local bindings = require("ui.bindings")
 local browsers = require("web.browser")
 local carried = require("web.carried")
-local colorers = require("writing.colorer")
 local described = require("web.described")
 local doing = require("everything.doing")
-local drawing_tools = require("drawings.tools")
-local drawn = require("drawings.drawn")
-local elements = require("ui.elements")
-local everything_looks = require("everything.look")
 local fields = require("ui.field")
 local file_carried = require("files.file_carried")
 local file_types = require("files.file_types")
 local files = require("files.file")
 local files_there = require("everything.files_there")
-local finders = require("everything.finder")
-local folder = require("everything.ways.folder")
-local folder_carried = require("folders.folder_carried")
 local folder_types = require("folders.folder_types")
-local folders = require("folders.folder")
 local following = require("everything.following")
 local dropping = require("everything.dropping")
 local handed = require("everything.handed")
+local in_page = require("in_page.parts")
 local json = require("web.json")
-local languages = require("writing.languages")
 local links = require("everything.links")
+local look_here = require("in_page.look_here")
 local looking = require("everything.look_layers")
 local looks = require("ui.looks")
-local markings = require("ui.marking")
-local model_views = require("everything.model_views")
-local values = require("web.values")
-local model_views_carried = require("everything.model_views_carried")
-local model_way = require("everything.ways.model")
+local offering = require("in_page.offering")
 local offered = require("everything.offered")
-local outlines = require("writing.outlines")
-local paints = require("draw.paint")
 local palettes = require("ui.palette")
+local page_presentations = require("in_page.presentation")
+local page_reach = require("in_page.reach")
 local pasting = require("everything.pasting")
-local picture = require("everything.ways.picture")
-local picture_edits = require("everything.picture_edits")
-local picture_edits_carried = require("everything.picture_edits_carried")
-local presentations = require("everything.presentation")
-local reaching = require("everything.reach")
 local results = require("results")
+local search = require("in_page.search")
 local search_carried = require("everything.search_carried")
-local searches = require("everything.search")
-local seens = require("everything.seen")
 local selections = require("window.selections")
 local shipped = require("everything.shipped")
 local slots = require("actions.slots")
 local smalls_of = require("everything.smalls")
-local sources = require("everything.sources")
 local symbols = require("everything.symbols")
 local text = require("everything.ways.text")
-local document_way = require("everything.ways.document")
-local rendered_texts = require("everything.rendered_texts")
-local rendered_texts_carried = require("everything.rendered_texts_carried")
-local text_colors = require("everything.text_colors")
-local text_colors_carried = require("everything.text_colors_carried")
-local text_helping = require("everything.text_helping")
-local text_helping_carried = require("everything.text_helping_carried")
 local texts = require("unicode.texts")
 local thing = require("everything.thing")
 local thing_windows = require("everything.thing_window")
-local tiles = require("picture.tiles")
-local tiles_carried = require("picture.tiles_carried")
-local unknown = require("everything.ways.unknown")
+local unsaved_texts = require("in_page.unsaved")
 local usages = require("actions.usage")
+local views = require("in_page.views")
+local values = require("web.values")
 local way = require("everything.way")
 
 --: local Json = json.Json
 --: local Own = thing_windows.Own
 --: local Thing = thing.Thing
--- What page/ has in JavaScript.
---: Above = { name = String, to = String }
---: Named = { id = String, above = Function({}, { List(Above) }), takes_files = Boolean }
---: Shared = { activated = Function({ Optional(String) }, {}), log = Function({ String }, {}), bindings = bindings.Bound }
---: Shown = { own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}) }
---: Look = { seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), is_dark = Function({}, { Boolean }), by = Function({ Optional(String) }, { Optional(everything_looks.Step), String }), again_from = Function({ Json }, { Optional(everything_looks.Step) }), clearer = Function({ String, String, Number }, { Optional(everything_looks.Step), String }), set_editor = Optional(Function({ String, String, String, Boolean }, { Optional(everything_looks.Step), String })), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ looking.Partial }, {}) }, { Optional(everything_looks.Step), String }), change_all = Function({ Function({ looking.Partial }, {}) }, { Optional(everything_looks.Step), String }), for_type = Function({ String, String }, { Optional(everything_looks.Step), String }), for_all = Function({ String }, { Optional(everything_looks.Step), String }), usual = Function({ String }, { Optional(everything_looks.Step), String }), for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(everything_looks.Step), String }),
---:   moved = Function({ Function({ String }, { Optional(String) }) }, {}), reset = Function({}, {}), has_any = Function({}, { Boolean }) }
---: extends(Look, thing_windows.Look)
---: LookOptions = { look = looking.Look, computer = looking.Layers, share = String, changed = Function({}, {}) }
---: Kept = { out = Json, texts = Map(String, fields.Saved) }
---: Unsaved = { keep = Function({ String, Json, Map(String, fields.Field) }, { Boolean }), drop = Function({ String }, {}), move = Function({ String, String }, {}), find = Function({ String }, { Optional(Kept) }) }
---: Downloads = { add = Function({ List(Thing), Own }, {}), stop = Function({ Own }, { Boolean }) }
---: DownloadOptions = { types = described.Types, file_of = Function({ Thing }, { files.File }), now_ms = Function({}, { Number }) }
---: Uploads = { add_from = Function({ selections.Given, String, Own }, { Boolean }), stop = Function({ Own }, { Boolean }) }
---: UploadOptions = { reach = reaching.Reach, doing = doing.Doing, now_ms = Function({}, { Number }) }
---: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Side }
--- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil
---: DocumentOptions = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), color = Color, language_of = Function({ String }, { Optional(String) }), tiles = tiles.Tiles, picture_at = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}) }
---: ModelOptions = { models = Function({ Function({ model_views.ModelViews }, {}) }, {}), file_of = Function({ Thing }, { files.File }) }
---: Helping = { name = String, wants = Function({}, { seens.Help }), colors = Function({}, { markings.Colors }), ask = Function({ Function({ text_helping.TextHelping }, { results.Running }) }, { results.Running }) }
--- begin: of page/web/asking.js. FILES: the type of files that come from outside.
---: Color = Function({ text_colors.What, results.Told(text_colors.Colors) }, { results.Running })
---: Parts = { person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), letters = drawn.Style, colorer = Function({ Color }, { colorers.Colorer }), FILES = String, picture_of = Function({ String, Number, Number }, { paints.Image }), side = Function({}, { carried.Side }), reach = Function({ described.Types }, { reaching.Reach }), presentation = Function({ Shared }, { Shown }), look_here = Function({ LookOptions }, { Look }), unsaved = Function({ String }, { Unsaved }),
---:   downloading = Function({ DownloadOptions }, { Downloads }), uploading = Function({ UploadOptions }, { Uploads }), offer = Function({ List(Thing), String, described.Types }, { selections.Offered }), opening_pictures = Function({ PictureOptions }, { picture.Opener }), opening_models = Function({ ModelOptions }, { model_way.Opener }), drawing_documents = Function({ DocumentOptions }, { Function({ way.Around }, { document_way.Drawn }) }), help_with = Function({ fields.Field, Helping }, {}) }
+--: local Above = in_page.Above
+--: local Parts = in_page.Parts
 
 -- How large thumbnails are (device pixels), and how many windows there are at most where only one is seen at a time.
 local SMALL, MOST_HIDDEN = 320, 8
@@ -117,7 +69,6 @@ local SHARED, REMOTE_FILES, REMOVED = "shared", "files", "removed"
 --: First = { look = Optional(String), begins = String, name = String, can_change = Boolean, can_arrange = Boolean, has_models = Boolean }
 
 --: Open = { id = String, own = Own }
---: Found = { at = String, name = String, is_folder = Boolean, note = String }
 
 local function field_of(value, name)
 	--: is(value, Optional(Json))
@@ -164,21 +115,6 @@ local function waking(browser)
 end
 --: is_function(waking, { browsers.Window }, { Function({ Function({}, {}), Optional(Number) }, {}) })
 
--- What the computer has under this name, for all who ask for it, once it's there.
-local function coming(name, kind, side, log)
-	--: is(side, carried.Side); is(log, Function({ String }, {}))
-	local there, waiting = nil, {} --: is(there, Optional(T)); is(waiting, List(Function({ T }, {})))
-	carried.ask(side, name, "", "reads", nil, kind, function(found)
-		if found.is ~= "done" then return log(name .. ": " .. results.why(found)) end
-		there = found.value
-		for _, told in ipairs(waiting) do told(found.value) end
-	end)
-	return function(told)
-		if there then told(there) else waiting[#waiting + 1] = told end
-	end
-end
---: is_function(coming, { String, carried.Carried(T), carried.Side, Function({ String }, {}) }, { Function({ Function({ T }, {}) }, {}) })
-
 -- As words.of in lua/everything/words.lua, in the browser's language.
 local function writing(browser)
 	--: is(browser, browsers.Window)
@@ -217,7 +153,7 @@ return function(browser, parts)
 	local wake = waking(browser)
 
 	local types = described.with({}, { folder_types, file_types })
-	local reach = parts.reach(types)
+	local reach = page_reach.new(side, types)
 	local follow = following.new({ reach = reach, path_of = function() return nil end, now_ms = now_ms, wake = wake })
 
 	local blank = parts.picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', 1, 1)
@@ -268,7 +204,7 @@ return function(browser, parts)
 		look.by_desktop(is_dark.matches)
 		dress()
 	end)
-	local here = parts.look_here({ look = look, computer = computer, share = first.name, changed = dress })
+	local here = look_here.new({ browser = browser, log = log, look = look, computer = computer, share = first.name, changed = dress })
 
 	-- These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {} })
@@ -321,22 +257,29 @@ return function(browser, parts)
 			order[#order + 1] = at
 		end
 	end
-	local not_saved = parts.unsaved(first.name)
+	local not_saved = unsaved_texts.new({ storage = browser.localStorage, share = first.name, log = log })
 	-- The fields that somebody has typed in, by their names.
 	local typed_in = {} --: is(typed_in, Map(Own, Map(String, fields.Field)))
+	-- Those that had something to save.
+	local had_unsaved = {} --: is(had_unsaved, Set(Own))
 	local is_told = false
 	local function keep(own)
 		--: is(own, Own)
 		local at, out, typed = own.thing.at, own.out(), typed_in[own]
 		if kept[at] == nil then order[#order + 1] = at end
 		kept[at] = out
-		if not typed then return end
+		-- It stays unsaved until the computer has confirmed that the file has it. If it isn't when the window opens, what is kept may belong to something that isn't shown, such as a table.
 		if not own.is_unsaved() then
-			typed_in[own] = nil
+			if not typed and not had_unsaved[own] then return end
+			typed_in[own], had_unsaved[own] = nil, nil
 			not_saved.drop(at)
 			return
 		end
-		if not_saved.keep(at, out, typed) or is_told then return end
+		had_unsaved[own] = true
+		if not typed then return end
+		local now = {} --: is(now, Map(String, String))
+		for name, field in pairs(typed) do now[name] = field:text() end
+		if not_saved.keep(at, out, now) or is_told then return end
 		is_told = true
 		own.say("This browser can't keep unsaved changes. Save them before you close the page.")
 	end
@@ -390,7 +333,7 @@ return function(browser, parts)
 		open(at, nil)
 	end
 
-	local shown = parts.presentation({ log = log, bindings = bound, activated = function(id)
+	local shown = page_presentations.new(browser, parts.bridge, { log = log, bindings = bound, activated = function(id)
 		dress()
 		if not id then
 			go(first.begins)
@@ -499,175 +442,43 @@ return function(browser, parts)
 
 	-- Search -------------------------------------------------------------------------------------------------------------
 
-	local search, finder = nil, nil --: is(search, Optional(searches.Search)); is(finder, Optional(finders.Finder))
-	-- As everything.looking does on the computer. ended(whether there are contents that "all" would search besides)
-	local function look_for(words, add, ended, reads)
-		--: is(words, String); is(add, Function({ List(searches.Match) }, {})); is(ended, Function({ Boolean }, {})); is(reads, String)
-		local steps = results.steps()
-		local function hear(result)
-			--: is(result, results.Result(results.Part(searches.Match)))
-			if result.is ~= "done" then return ended(false) end
-			local is_left_out, list_more = false, result.value.list_more
-			add(result.value.items)
-			if list_more then return steps.now(list_more(hear)) end
-			for _, loss in ipairs(result.value.losses) do is_left_out = is_left_out or loss.what == "contents" end
-			ended(is_left_out)
-		end
-		--: is(hear, results.Told(results.Part(searches.Match)))
-		if search then steps.now(search.find({ words = words, reads = reads }, hear)) else ended(false) end
-		return steps.running
+	local function known(at)
+		--: is(at, String)
+		local there, names = window_at(at), {} --: is(names, List(String))
+		for _, one in ipairs(above(at)) do names[#names + 1] = one.name end
+		return { at = at, name = name_of(at), is_folder = at == SHARED or there ~= nil and there.own.folder() ~= nil, note = table.concat(names, " / ") }
 	end
-	--: is_function(look_for, { String, Function({ List(searches.Match) }, {}), Function({ Boolean }, {}), String }, { results.Running })
-
-	-- Asks a source of the search window that only the computer has.
-	local function ask_there(source, words, copy, add, ended)
-		--: is(source, String); is(words, String); is(copy, Function({ String }, {})); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
-		local there = search
-		if not there or not words:find("%S") then
-			ended(nil)
-			return nil
+	--: is_function(known, { String }, { search.Found })
+	local searching = search.new({ windows = function()
+		local out = {} --: is(out, List(Own))
+		for i, one in ipairs(windows) do out[i] = one.own end
+		return out
+	end, recent = function()
+		local out = {} --: is(out, List(String))
+		for i = #windows, 1, -1 do
+			local one = windows[i]
+			if one and kept[one.own.thing.at] == nil then out[#out + 1] = one.own.thing.at end
 		end
-		local steps = results.steps()
-		local function hear(result)
-			--: is(result, results.Result(results.Part(searches.Row)))
-			if result.is ~= "done" then return ended(results.why(result)) end
-			local rows, list_more = {}, result.value.list_more --: is(rows, List(sources.Entry))
-			for _, row in ipairs(result.value.items) do
-				local opens, copies, small = row.opens, row.copies, nil --: is(small, Optional(Function({}, { Optional(palettes.Small) })))
-				if opens then small = function() return small_of(opens) end end
-				-- A note is the file it opens, so it and that file among the files are one row: here a file is known by its address.
-				rows[#rows + 1] = { fit = row.fit, item = { key = source == "notes" and opens or row.key, label = row.label, note = row.note, is_first = row.is_first or nil, small = small, run = function()
-					if opens then go(opens) elseif copies then copy(copies) end
-				end } }
-			end
-			if #rows > 0 then add(rows) end
-			if list_more then steps.now(list_more(hear)) else ended(nil) end
-		end
-		--: is(hear, results.Told(results.Part(searches.Row)))
-		steps.now(there.ask({ source = source, words = words }, hear))
-		return steps.running
-	end
-	--: is_function(ask_there, { String, String, Function({ String }, {}), Function({ List(sources.Entry) }, {}), Function({ Optional(String) }, {}) }, { Optional(results.Running) })
-
-	-- got(address): a folder is wanted. list: only what is in it.
-	local function find(from, got, list)
-		--: is(from, Optional(Own)); is(got, Optional(Function({ Optional(String) }, {}))); is(list, Optional(finders.Listed))
-		if finder then finder.close() end
-		local function known(at)
-			--: is(at, String)
-			local there, names = window_at(at), {} --: is(names, List(String))
-			for _, one in ipairs(above(at)) do names[#names + 1] = one.name end
-			return { at = at, name = name_of(at), is_folder = at == SHARED or there ~= nil and there.own.folder() ~= nil, note = table.concat(names, " / ") }
-		end
-		--: is_function(known, { String }, { Found })
-		local function item_of(one, is_first)
-			--: is(one, Found); is(is_first, Boolean)
-			return { is_first = is_first, key = one.at, label = one.name, note = one.note, small = function() return small_of(one.at) end, run = function()
-				if got then got(one.at) else go(one.at) end
-			end }
-		end
-		--: is_function(item_of, { Found, Boolean }, { palettes.Item })
-		-- As everything.program has them on the computer.
-		local searched = {} --: is(searched, List(sources.Source))
-		local function add_source(id, is_at_once, begin)
-			--: is(id, String); is(is_at_once, Boolean); is(begin, Function({ sources.Tools }, { sources.Ask }))
-			local said = shipped.sources[id]
-			searched[#searched + 1] = { id = id, label = said and said.label or id, scope = said and said.scope or {}, asked = "always", is_at_once = is_at_once, open = function(tools) return { ask = begin(tools) }, nil end }
-		end
-		if not got then
-			add_source("actions", true, function() return function(typed, add, ended)
-				local out = {} --: is(out, List(sources.Entry))
-				local function offer(one)
-					--: is(one, palettes.Item)
-					if not finders.begins(one.label .. " " .. (one.words or ""), typed) then return end
-					if typed == "" then one.is_first = not one.is_last else one.is_last = nil end
-					out[#out + 1] = { item = one }
-				end
-				for _, one in ipairs(from and from.actions() or {}) do offer(one) end
-				if here.has_any() then offer({ key = "do reset_look", label = "Reset the appearance in this browser", words = "look colors dark light opacity sort default", note = "", run = here.reset }) end
-				add(out)
-				ended(nil)
-				return nil
-			end end)
-			add_source("windows", true, function() return function(typed, add, ended)
-				local out = {} --: is(out, List(sources.Entry))
-				for i = #windows, 1, -1 do
-					local one = windows[i]
-					local own = one and one.own
-					if own and typed:find("%S") and own ~= from and finders.matches(own.thing.name, typed) then
-						local at, name = own.thing.at, own.thing.name
-						local note = known(at).note
-						out[#out + 1] = { item = { key = at, label = name, note = (note ~= "" and note .. " · " or "") .. "Open window" .. (own.is_unsaved() and " · Unsaved" or ""), run = function() go(at) end } }
-					end
-				end
-				add(out)
-				ended(nil)
-				return nil
-			end end)
-		end
-		add_source("recent", true, function() return function(typed, add, ended)
-			local out, is_in = {}, {} --: is(out, List(sources.Entry)); is(is_in, Set(String))
-			local function offer(at)
-				--: is(at, String)
-				local one = known(at)
-				if is_in[at] or not finders.matches(one.name, typed) or got and not one.is_folder then return end
-				is_in[at] = true
-				out[#out + 1] = { item = item_of(one, typed == "") }
-			end
-			for i = #windows, 1, -1 do
-				local one = windows[i]
-				if one and kept[one.own.thing.at] == nil then offer(one.own.thing.at) end
-			end
-			for i = #order, 1, -1 do
-				local at = order[i]
-				if at then offer(at) end
-			end
-			local home = known(first.begins)
-			if finders.begins(home.name, typed) then out[#out + 1] = { item = item_of(home, typed == "") } end
-			add(out)
-			ended(nil)
-			return nil
-		end end)
-		-- Once somebody has asked for contents, all searches until this closes include them.
-		local reads_all = false
-		add_source("files", false, function() return function(typed, add, ended, again)
-			if not typed:find("%S") then
-				ended(nil)
-				return nil
-			end
-			return look_for(typed, function(found)
-				local out = {} --: is(out, List(sources.Entry))
-				for _, one in ipairs(found) do
-					if one.is_folder or not got then
-						out[#out + 1] = { item = item_of({ at = one.at, name = one.name, is_folder = one.is_folder, note = one.line or table.concat(one.places, " / ") }, false), fit = one.rank >= 4 and one.rank or nil }
-					end
-				end
-				add(out)
-			end, function(is_left_out)
-				if is_left_out and not got then
-					add({ { item = { is_offer = true, stays = true, key = "contents", label = "Search file contents for “" .. (typed:match("^%s*(.-)%s*$") or typed) .. "”", note = "", run = function()
-						reads_all = true
-						again()
-					end } } })
-				end
-				ended(nil)
-			end, got and "names" or reads_all and "all" or "indexed")
-		end end)
-		for _, id in ipairs(search and not got and search.sources or {}) do
-			add_source(id, false, function(tools) return function(typed, add, ended) return ask_there(id, typed, tools.copy, add, ended) end end)
-		end
-		local mine, why = finders.open({ list = list, show = shown.own.open_palette, wants = got and "folder" or "all", words = "", sources = searched, open = function(at) go(at) end, picked = function(at) if got then got(at) end end, small = small_of,
-			seen = function() return seen(nil, nil) end, blank = blank, now_ms = now_ms, wake = wake, takes = function() return nil end, take = function() end, closed = function() finder = nil end })
-		if not mine then log(why or "") end
-		finder = mine
-	end
-	--: is_function(find, { Optional(Own), Optional(Function({ Optional(String) }, {})), Optional(finders.Listed) }, {})
+		for i = #order, 1, -1 do out[#out + 1] = order[i] end
+		return out
+	end, begins = first.begins, known = known, small_of = small_of, go = go, look = here, show = shown.own.open_palette, seen = function() return seen(nil, nil) end, blank = blank, now_ms = now_ms, wake = wake, log = log })
+	local find = searching.find
 
 	-- What windows can ask for -------------------------------------------------------------------------------------------
 
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
 	local program = { reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
+		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
+		restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
+		-- The things of a folder are all there anyway (everything.many).
+		many = nil, sample = nil,
+		-- What is shared can only be moved to the trash from another device.
+		delete = nil,
+		-- What a page doesn't have yet: where a file is from on the web, search in files, picking a color, the next file in the same window.
+		origin_of = nil, open_link = nil, download_from = nil, find_around = nil, pick_color = nil, switch = nil,
+		-- Folders are listed with what the computer sends about each thing (listed.list). Reading only their names has to be on the computer that has them.
+		list = nil,
 		look = { seen = seen, is_dark = look.is_dark, by = here.by, again_from = function() return nil end, clearer = here.clearer, set_editor = here.set_editor, has_own = here.has_own, said = here.said, change = here.change, change_all = here.change_all, for_type = here.for_type, for_all = here.for_all, usual = here.usual, for_folders = here.for_folders },
 		follow_link = function(from, address, say)
 			if links.is_web(address) then
@@ -677,7 +488,7 @@ return function(browser, parts)
 			local at = linked(from, address)
 			if at then go(at) else say("This link can't be opened: " .. address) end
 		end,
-		link_to = function(one) return link_to(one.at) end, applied = function() return nil end, path_of = function() return nil end, says_of = function(at) return is_removed(at) and "In the trash" or nil end, file_with = function() return nil end, files_at = function() return nil end, indexing_of = function() return nil end,
+		link_to = function(one) return link_to(one.at) end, applied = function() return nil end, path_of = function() return nil end, says_of = function(at) return is_removed(at) and "In the trash" or nil end, files_at = function() return nil end, indexing_of = function() return nil end,
 		confirm = function(asked)
 			local about = asked.about
 			local more = type(about) == "string" and about or type(about) == "function" and about() or ""
@@ -693,8 +504,9 @@ return function(browser, parts)
 			typed_in[own] = typed
 			wake(save, now_ms() + KEEP_MS)
 		end, texts = function(at)
-			local one = not_saved.find(at)
-			return one and one.texts or {}
+			local one, out = not_saved.find(at), {} --: is(out, Map(String, fields.Saved))
+			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.version(content), anchor = 0, caret = 0, affinity = "down", done = {}, undone = {} } end
+			return out
 		end, adopt = function() end, open_look = function() end, open_as = function() end, buttons = { signs = shipped.signs, most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
 		doing = work, small = smalls.small, small_again = smalls.again, usage = usage, slots = slots.new({ is_apart = function(id)
 			local one = people[id]
@@ -708,15 +520,15 @@ return function(browser, parts)
 			local many = 0
 			for _, one in ipairs(windows) do if one.own.folder() then many = many + 1 end end
 			return many
-		end, asked = nil, download = downloads.add, take = take, many = nil, sample = nil, drops = drops, offer = function(things, verb)
+		end, asked = nil, download = downloads.add, take = take, drops = drops, offer = function(things, verb)
 			if verb == "carry" then drops.carry(things, "move") end
-			return parts.offer(things, verb, types)
+			return offering.offer(things, verb, parts.dragged(types, things))
 		end, takes = function(given)
 			if not first.can_arrange then return nil end
 			return given.types[handed.OWN] and handed.OWN or given.types[parts.FILES] and parts.FILES or selections.text_type(given.types)
 		end, gone = function(own)
 			keep(own)
-			typed_in[own] = nil
+			typed_in[own], had_unsaved[own] = nil, nil
 			for i, one in ipairs(windows) do
 				if one.own == own then
 					table.remove(windows, i)
@@ -725,7 +537,7 @@ return function(browser, parts)
 			end
 			save()
 			return true
-		end, quit = function() end, left = function() end, restored = function() end, came_forward = function() end } --: is(program, thing_windows.Program)
+		end, quit = function() end, left = function() end, restored = function() end, came_forward = function() end } --: is_whole(program, thing_windows.Program)
 
 	-- Opening ------------------------------------------------------------------------------------------------------------
 
@@ -800,92 +612,15 @@ return function(browser, parts)
 
 	-- What the computer does for the views -------------------------------------------------------------------------------
 
-	local colors, helping = coming("colors", text_colors_carried.TextColors(side), side, log), coming("helping", text_helping_carried.TextHelping(side), side, log)
-	local function color(what, told)
-		local steps = results.steps()
-		colors(function(there)
-			--: is(there, text_colors.TextColors)
-			if not steps.is_stopped() then steps.now(there.read(what, told)) end
-		end)
-		return steps.running
-	end
-	--: is(color, Color)
-	-- For writing.outlines, which only asks for all of a text once.
-	local outliner = { open = function(language, read)
-		local steps = results.steps()
-		return { change = function() end, ask = function(_, _, told)
-			colors(function(there)
-				if steps.is_stopped() then return end
-				--: is(there, text_colors.TextColors)
-				steps.now(there.outline({ language = language, around = nil, text = read(math.huge) or "" }, function(result)
-					if result.is ~= "done" then
-						log(results.why(result))
-						return
-					end
-					local names, places, marks = result.value.names, result.value.places, {} --: is(marks, List(colorers.Mark))
-					for i = 1, #places - 2, 3 do marks[#marks + 1] = { from_byte = places[i] or 0, to_byte = places[i + 1] or 0, name = names[places[i + 2] or 0] or "" } end
-					told(marks, false)
-				end))
-			end)
-		end, close = function() steps.running.stop() end }
-	end } --: is(outliner, colorers.Colorer)
-	local known_languages = languages.shipped("", "", "")
-	local outlined = outlines.languages(known_languages)
-	local function help(around, field)
-		--: is(around, way.Around); is(field, fields.Field)
-		local function now() return seen("data", around.at()) end
-		parts.help_with(field, { name = around.thing.name, wants = function() return now().help end, colors = function() return now().panel end, ask = function(act)
-			local steps = results.steps()
-			helping(function(there) if not steps.is_stopped() then steps.now(act(there)) end end)
-			return steps.running
-		end })
-	end
-
-	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.is == "done" then search = found.value else log(results.why(found)) end end)
-	carried.ask(side, "tiles", "", "reads", nil, tiles_carried.Tiles(side), function(found)
-		if found.is ~= "done" then
+	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.is == "done" then searching.set_there(found.value) else log(results.why(found)) end end)
+	views.new({ browser = browser, parts = parts, side = side, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, view_of = function(format) return computer.views[format] end, types = types, now_ms = now_ms, log = log }, function(all_ways, why)
+		if not all_ways then
 			local node = document.createElement("p")
-			node.textContent = results.why(found)
+			node.textContent = why
 			document.body.append(node)
 			return
 		end
-		local folder_kind, checkers = folder_carried.Folder(side), {} --: is(checkers, Map(String, paints.Image))
-		local palette = {} --: is(palette, List(drawing_tools.Named))
-		for _, one in ipairs(shipped.palette) do palette[#palette + 1] = { label = one.label, color = one.color } end
-		ways[#ways + 1] = folder({ blank = blank })
-		ways[#ways + 1] = picture({ draw = first.can_change and function(wanted_by)
-			--: is(wanted_by, picture.Drawn)
-			return drawing_tools.new({ plane = wanted_by.plane, origin = wanted_by.origin, shapes = wanted_by.shapes, edit = wanted_by.edit, style = parts.letters, size = wanted_by.size, say = wanted_by.say, palette = palette, ask = wanted_by.ask, pick_color = wanted_by.pick_color, saved = wanted_by.saved })
-		end or nil, opener = parts.opening_pictures({ side = side, tiles = found.value, file_of = file_of, edits = first.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
-			reach.find(at, function(there)
-				if there.is == "done" then told(folder_kind.read(there.value.value), "") else told(nil, results.why(there)) end
-			end)
-		end }), checkers = function(one, other)
-			local key = one .. " " .. other
-			local known = checkers[key]
-			if not known then
-				local square = '<path d="M0 0h32v32H0zM32 32h32v32H32z" fill="' .. looks.hex(one) .. '"/>'
-				known = parts.picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path fill="' .. looks.hex(other) .. '" d="M0 0h64v64H0z"/>' .. square .. "</svg>", 64, 64)
-				checkers[key] = known
-			end
-			return known
-		end })
-		if first.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = parts.opening_models({ file_of = file_of, models = coming("models", model_views_carried.ModelViews(side), side, log) }) }) end
-		local text_way = text({ language = browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
-		ways[#ways + 1] = document_way.new({ text = text_way, view_of = function(format) return computer.views[format] end, draw = parts.drawing_documents({ documents = coming("documents", rendered_texts_carried.RenderedTexts(side), side, log), color = color, tiles = found.value, language_of = function(name)
-			local one = languages.called(known_languages, name)
-			return one and one.name or nil
-		end, picture_at = function(from, address, told)
-			local at = not links.is_web(address) and linked(from, address) or nil
-			if not at then return told(nil) end
-			reach.find(at, function(there)
-				local one = there.is == "done" and thing.read(types, there.value.type, there.value.value) or nil
-				local part = one and thing.part(types, one, "files.file.File")
-				told(part and file_of(part) or nil)
-			end)
-		end }) })
-		ways[#ways + 1] = text_way
-		ways[#ways + 1] = unknown()
+		for _, one in ipairs(all_ways) do ways[#ways + 1] = one end
 		-- One after the other, so that they lie as they did. Opening the others changes the address.
 		local active, all = wanted(), {} --: is(all, List(String))
 		for _, at in ipairs(shown.is_single() and {} or were_open) do if at ~= active then all[#all + 1] = at end end

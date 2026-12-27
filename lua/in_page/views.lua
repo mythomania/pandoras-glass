@@ -1,0 +1,149 @@
+-- The views (everything.way) that a page has, with what the computer does for them.
+--
+--   views.new(o, told): told(ways), or told(nil, why), once the computer has said what they need
+--     seen, reach: as in in_page.program. file_of(part) -> the files.File of a thing's part. blank: a picture that shows nothing. can_change: this device can change files. has_models: the computer can read 3D models. linked(from, address): where an address leads that is written in the thing at `from`, or nil. view_of(format): the computer's setting for how files of that format open, or nil
+local browsers = require("web.browser")
+local carried = require("web.carried")
+local colorers = require("writing.colorer")
+local described = require("web.described")
+local document_way = require("everything.ways.document")
+local drawing_tools = require("drawings.tools")
+local fields = require("ui.field")
+local folder = require("everything.ways.folder")
+local opening_models = require("in_page.opening_models")
+local folder_carried = require("folders.folder_carried")
+local languages = require("writing.languages")
+local looks = require("ui.looks")
+local model_views_carried = require("everything.model_views_carried")
+local model_way = require("everything.ways.model")
+local links = require("everything.links")
+local outlines = require("writing.outlines")
+local paints = require("draw.paint")
+local picture = require("everything.ways.picture")
+local picture_edits_carried = require("everything.picture_edits_carried")
+local rendered_texts_carried = require("everything.rendered_texts_carried")
+local results = require("results")
+local shipped = require("everything.shipped")
+local text = require("everything.ways.text")
+local text_colors = require("everything.text_colors")
+local text_colors_carried = require("everything.text_colors_carried")
+local text_helping_carried = require("everything.text_helping_carried")
+local thing = require("everything.thing")
+local tiles_carried = require("picture.tiles_carried")
+local unknown = require("everything.ways.unknown")
+local way = require("everything.way")
+local files = require("files.file")
+local in_page = require("in_page.parts")
+local reaching = require("everything.reach")
+local seens = require("everything.seen")
+
+local M = {}
+
+--: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Side, reach = reaching.Reach, file_of = Function({ thing.Thing }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), blank = paints.Image, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.Types, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+
+-- What the computer has under this name, for all who ask for it, once it's there.
+local function coming(name, kind, side, log)
+	--: is(side, carried.Side); is(log, Function({ String }, {}))
+	local there, waiting = nil, {} --: is(there, Optional(T)); is(waiting, List(Function({ T }, {})))
+	carried.ask(side, name, "", "reads", nil, kind, function(found)
+		if found.is ~= "done" then return log(name .. ": " .. results.why(found)) end
+		there = found.value
+		for _, told in ipairs(waiting) do told(found.value) end
+	end)
+	return function(told)
+		if there then told(there) else waiting[#waiting + 1] = told end
+	end
+end
+--: is_function(coming, { String, carried.Carried(T), carried.Side, Function({ String }, {}) }, { Function({ Function({ T }, {}) }, {}) })
+
+function M.new(o, told)
+	--: is(o, Options); is(told, Function({ Optional(List(way.Way)), String }, {}))
+	local parts, side, reach, file_of, seen, log, now_ms = o.parts, o.side, o.reach, o.file_of, o.seen, o.log, o.now_ms
+	local colors, helping = coming("colors", text_colors_carried.TextColors(side), side, log), coming("helping", text_helping_carried.TextHelping(side), side, log)
+	local function color(what, told)
+		local steps = results.steps()
+		colors(function(there)
+			--: is(there, text_colors.TextColors)
+			if not steps.is_stopped() then steps.now(there.read(what, told)) end
+		end)
+		return steps.running
+	end
+	--: is(color, in_page.Color)
+	-- For writing.outlines, which only asks for all of a text once.
+	local outliner = { open = function(language, read)
+		local steps = results.steps()
+		return { change = function() end, ask = function(_, _, told)
+			colors(function(there)
+				if steps.is_stopped() then return end
+				--: is(there, text_colors.TextColors)
+				steps.now(there.outline({ language = language, around = nil, text = read(math.huge) or "" }, function(result)
+					if result.is ~= "done" then
+						log(results.why(result))
+						return
+					end
+					local names, places, marks = result.value.names, result.value.places, {} --: is(marks, List(colorers.Mark))
+					for i = 1, #places - 2, 3 do marks[#marks + 1] = { from_byte = places[i] or 0, to_byte = places[i + 1] or 0, name = names[places[i + 2] or 0] or "" } end
+					told(marks, false)
+				end))
+			end)
+		end, close = function() steps.running.stop() end }
+	end } --: is(outliner, colorers.Colorer)
+	local known_languages = languages.shipped("", "", "")
+	local outlined = outlines.languages(known_languages)
+	local function help(around, field)
+		--: is(around, way.Around); is(field, fields.Field)
+		local function now() return seen("data", around.at()) end
+		parts.help_with(field, { name = around.thing.name, wants = function() return now().help end, colors = function() return now().panel end, ask = function(act)
+			local steps = results.steps()
+			helping(function(there) if not steps.is_stopped() then steps.now(act(there)) end end)
+			return steps.running
+		end })
+	end
+
+	carried.ask(side, "tiles", "", "reads", nil, tiles_carried.Tiles(side), function(found)
+		if found.is ~= "done" then return told(nil, results.why(found)) end
+		local ways = {} --: is(ways, List(way.Way))
+		local folder_kind, checkers = folder_carried.Folder(side), {} --: is(checkers, Map(String, paints.Image))
+		local palette = {} --: is(palette, List(drawing_tools.Named))
+		for _, one in ipairs(shipped.palette) do palette[#palette + 1] = { label = one.label, color = one.color } end
+		ways[#ways + 1] = folder({ blank = o.blank })
+		ways[#ways + 1] = picture({ draw = o.can_change and function(wanted_by)
+			--: is(wanted_by, picture.Drawn)
+			return drawing_tools.new({ plane = wanted_by.plane, origin = wanted_by.origin, shapes = wanted_by.shapes, edit = wanted_by.edit, style = parts.letters, size = wanted_by.size, say = wanted_by.say, palette = palette, ask = wanted_by.ask, pick_color = wanted_by.pick_color, saved = wanted_by.saved })
+		end or nil, opener = parts.opening_pictures({ tiles = found.value, file_of = file_of, edits = o.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
+			reach.find(at, function(there)
+				if there.is == "done" then told(folder_kind.read(there.value.value), "") else told(nil, results.why(there)) end
+			end)
+		end }), checkers = function(one, other)
+			local key = one .. " " .. other
+			local known = checkers[key]
+			if not known then
+				local square = '<path d="M0 0h32v32H0zM32 32h32v32H32z" fill="' .. looks.hex(one) .. '"/>'
+				known = parts.picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path fill="' .. looks.hex(other) .. '" d="M0 0h64v64H0z"/>' .. square .. "</svg>", 64, 64)
+				checkers[key] = known
+			end
+			return known
+		end })
+		local model_buffers = parts.buffers()
+		if o.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = opening_models({ browser = o.browser, buffers = model_buffers, file_of = file_of, canvas_shown = parts.canvas_shown, picture_at = parts.picture_at, models = coming("models", model_views_carried.ModelViews(model_buffers.side), model_buffers.side, log) }) }) end
+		local text_way = text({ language = o.browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
+		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, draw = parts.drawing_documents({ documents = coming("documents", rendered_texts_carried.RenderedTexts(side), side, log), color = color, tiles = found.value, language_of = function(name)
+			local one = languages.called(known_languages, name)
+			return one and one.name or nil
+		end, picture_at = function(from, address, told)
+			local at = not links.is_web(address) and o.linked(from, address) or nil
+			if not at then return told(nil) end
+			reach.find(at, function(there)
+				local one = there.is == "done" and thing.read(o.types, there.value.type, there.value.value) or nil
+				local part = one and thing.part(o.types, one, "files.file.File")
+				told(part and file_of(part) or nil)
+			end)
+		end }) })
+		ways[#ways + 1] = text_way
+		ways[#ways + 1] = unknown()
+		told(ways, "")
+	end)
+end
+--: is_function(M.new, { Options, Function({ Optional(List(way.Way)), String }, {}) }, {})
+
+return M

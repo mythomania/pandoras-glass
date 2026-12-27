@@ -418,6 +418,15 @@ end
 function messages.missing_field(key, type)
 	return "missing field " .. quoted(key) .. " in " .. type
 end
+-- keys: a list of them
+function messages.unsaid_fields(keys, type)
+	local list = {}
+	for index, key in ipairs(keys) do list[index] = quoted(key) end
+	return "optional fields of " .. type .. " aren't mentioned: " .. table.concat(list, ", "), "set each, or write " .. keys[1] .. " = nil, with a comment on why it's left out"
+end
+function messages.whole_target()
+	return "'is_whole' needs a local with a table literal, and a declared type with fields", "as in local song = { name = \"One\", year = nil } --: is_whole(song, Song)"
+end
 function messages.needs_class(type, method)
 	return "cannot use this table as " .. a(type) .. ": only a class can have the method " .. quoted(method),
 		"make it with setmetatable({ ... }, C), where C has function C:" .. method .. "()"
