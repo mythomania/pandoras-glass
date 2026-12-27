@@ -444,6 +444,13 @@ The user went through docs/questions.md. Their words, by entry:
   more or less important than each other. but like... yeah without being able to do the things then... there's nothing to
   do...". On usefulness and exercising the interfaces as the measures for picking work: "not sure :) up to u tbh"
 
+- "'tags' are a subset of arbitrary metadata no?"
+- Bookmarks: "well bookmarks are things to be annotated right? or i guess whatever the bookmark refers to". Asked whether
+  bookmarking is marking the thing or keeping a pointer to it: "the latter, i dont see how they're different though. 'bookmarks'
+  are just... a flag. if they were more than a flag i'd understand if people would treat it some other way. but bookmarks are...
+  like they're not moveable now are they. they can be named which... well, i think a lot of the time it's a bad version of
+  metadata as a string. perhaps seldom the name indicates something that's not associated with the pointed item itself"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
