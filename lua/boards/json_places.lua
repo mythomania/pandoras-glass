@@ -2,8 +2,11 @@
 --
 --   json_places.read(text, pause) -> the Place of all of it, or nil and why. An empty text is an empty object, as some programs begin a file so. pause: nil, or called between values, as in_pieces has it
 --     Place: from_byte to to_byte: the first and the last, counted from 1. value: as web.json has it
---       fields: the Place of the value of each field. items: of each item of a list
---   json_places.changes(text) -> Changes, all of them about places in that text:
+--       fields: the Place of the value of each field. items: of each item of a list. is_open: whether these two are known
+--   json_places.outline(text, each, pause) -> the same for a large text: only the places of the fields of the outermost object are there, and those of the items in the lists that `each` has by name. The others aren't open
+--     each[name](number, value): each item of that list. Its value isn't kept: 20,000 items with all their places would be 500 MB. That of the outermost object and of these lists isn't kept either
+--   json_places.open(text, place) -> the same Place, with all in it
+--   json_places.changes(text) -> Changes, all of them about places in that text, open or not:
 --     set(object, name, value): also if there is no such field yet; nil: it goes. add(list, value): at its end. remove(list, number)
 --     text() -> the new text
 local json = require("web.json")
@@ -11,21 +14,20 @@ local json = require("web.json")
 local M = {}
 
 --: local Json = json.Json
---: Place = { from_byte = Number, to_byte = Number, value = Json, fields = Map(String, Place), items = List(Place), names = List(String), name_places = List(Place) }
+--: Place = { from_byte = Number, to_byte = Number, value = Json, is_open = Boolean, fields = Map(String, Place), items = List(Place), names = List(String), name_places = List(Place) }
 --: Splice = { from_byte = Number, to_byte = Number, text = String, order = Number }
 --: Changes = { set = Function({ Place, String, Optional(Json) }, {}), add = Function({ Place, Json }, {}), remove = Function({ Place, Number }, {}), text = Function({}, { String }) }
 
 local DEEPEST = 64
+local NOTHING = { is = "null" } --: is(NOTHING, Json)
 -- Of all that is neither an object nor a list. Nothing is ever put in.
 local NO_FIELDS, NO_PLACES, NO_NAMES = {}, {}, {} --: is(NO_FIELDS, Map(String, Place)); is(NO_PLACES, List(Place)); is(NO_NAMES, List(String))
 
-function M.read(text, pause)
-	--: is(text, String); is(pause, Optional(Function({}, {})))
-	if not text:find("%S") then text = "{}" end
-	local value = json.read(text, DEEPEST, pause)
-	if value == nil then return nil, "it isn't valid JSON" end
-	-- From here on it's known to be right.
-	local at = 1
+local INVALID = "it isn't valid JSON"
+
+-- The Place of the value that begins at this byte. `own` is that value, so that it's known to be right.
+local function placed(text, at, own, pause)
+	--: is(text, String); is(at, Number); is(own, Json); is(pause, Optional(Function({}, {})))
 	local function space() at = text:match("^[ \t\r\n]*()", at) or at end
 	--: is_function(space, {}, {})
 	local function take(own)
@@ -35,7 +37,7 @@ function M.read(text, pause)
 		local is_object, is_list = false, false
 		if type(own) == "table" then is_object, is_list = own.is == "object", own.is == "list" end
 		-- Most values have nothing in them, and share the empty ones.
-		local place = { from_byte = at, to_byte = at, value = own, fields = is_object and {} or NO_FIELDS, items = is_list and {} or NO_PLACES, names = is_object and {} or NO_NAMES, name_places = is_object and {} or NO_PLACES } --: is(place, Place)
+		local place = { from_byte = at, to_byte = at, value = own, is_open = true, fields = is_object and {} or NO_FIELDS, items = is_list and {} or NO_PLACES, names = is_object and {} or NO_NAMES, name_places = is_object and {} or NO_PLACES } --: is(place, Place)
 		local first = text:sub(at, at)
 		if first == '"' then
 			at = at + 1
@@ -75,9 +77,93 @@ function M.read(text, pause)
 		return place
 	end
 	--: is_function(take, { Json }, { Place })
-	return take(value), nil
+	return take(own)
+end
+--: is_function(placed, { String, Number, Json, Optional(Function({}, {})) }, { Place })
+
+function M.read(text, pause)
+	--: is(text, String); is(pause, Optional(Function({}, {})))
+	if not text:find("%S") then text = "{}" end
+	local value = json.read(text, DEEPEST, pause)
+	if value == nil then return nil, INVALID end
+	return placed(text, 1, value, pause), nil
 end
 --: is_function(M.read, { String, Optional(Function({}, {})) }, { Optional(Place), Optional(String) })
+
+function M.open(text, place)
+	--: is(text, String); is(place, Place)
+	if place.is_open then return place end
+	local value = json.read_at(text, place.from_byte, DEEPEST)
+	if value == nil then error("another text", 0) end
+	return placed(text, place.from_byte, value, nil)
+end
+--: is_function(M.open, { String, Place }, { Place })
+
+local function closed(from_byte, to_byte, value)
+	--: is(from_byte, Number); is(to_byte, Number); is(value, Json)
+	return { from_byte = from_byte, to_byte = to_byte, value = value, is_open = false, fields = NO_FIELDS, items = NO_PLACES, names = NO_NAMES, name_places = NO_PLACES }
+end
+--: is_function(closed, { Number, Number, Json }, { Place })
+
+function M.outline(text, each, pause)
+	--: is(text, String); is(each, Map(String, Function({ Number, Json }, {}))); is(pause, Optional(Function({}, {})))
+	if not text:find("%S") then text = "{}" end
+	local at = 1
+	-- Whether this sign comes next; then it's behind that.
+	local function comes(sign)
+		--: is(sign, String)
+		at = text:match("^[ \t\r\n]*()", at) or at
+		if text:sub(at, at) ~= sign then return false end
+		at = at + 1
+		return true
+	end
+	--: is_function(comes, { String }, { Boolean })
+	local function value_here()
+		at = text:match("^[ \t\r\n]*()", at) or at
+		if pause then pause() end
+		local from_byte = at
+		local value, after = json.read_at(text, at, DEEPEST)
+		at = after
+		return value, from_byte
+	end
+	--: is_function(value_here, {}, { Optional(Json), Number })
+	if not comes("{") then return nil, json.read(text, DEEPEST, pause) ~= nil and "it isn't an object" or INVALID end
+	local root = { from_byte = at - 1, to_byte = at, value = NOTHING, is_open = true, fields = {}, items = NO_PLACES, names = {}, name_places = {} } --: is(root, Place)
+	local is_over = comes("}")
+	while not is_over do
+		local name, name_from = value_here()
+		if type(name) ~= "string" or root.fields[name] then return nil, INVALID end
+		local name_place = closed(name_from, at - 1, name)
+		if not comes(":") then return nil, INVALID end
+		local hear, place = each[name], nil --: is(place, Optional(Place))
+		if hear and comes("[") then
+			local items = {} --: is(items, List(Place))
+			local own = { from_byte = at - 1, to_byte = at, value = NOTHING, is_open = true, fields = NO_FIELDS, items = items, names = NO_NAMES, name_places = NO_PLACES } --: is(own, Place)
+			local is_end = comes("]")
+			while not is_end do
+				local item, from_byte = value_here()
+				if item == nil then return nil, INVALID end
+				items[#items + 1] = closed(from_byte, at - 1, NOTHING)
+				hear(#items, item)
+				is_end = comes("]")
+				if not is_end and not comes(",") then return nil, INVALID end
+			end
+			own.to_byte = at - 1
+			place = own
+		else
+			local value, from_byte = value_here()
+			if value == nil then return nil, INVALID end
+			place = closed(from_byte, at - 1, value)
+		end
+		root.fields[name], root.names[#root.names + 1], root.name_places[#root.name_places + 1] = place, name, name_place
+		is_over = comes("}")
+		if not is_over and not comes(",") then return nil, INVALID end
+	end
+	root.to_byte = at - 1
+	if text:find("[^ \t\r\n]", at) then return nil, INVALID end
+	return root, nil
+end
+--: is_function(M.outline, { String, Map(String, Function({ Number, Json }, {})), Optional(Function({}, {})) }, { Optional(Place), Optional(String) })
 
 function M.changes(text)
 	--: is(text, String)
@@ -89,7 +175,7 @@ function M.changes(text)
 		--: is(place, Place)
 		local own = by_place[place.from_byte]
 		if own then return own end
-		local new = { place = place, values = {}, gone = {}, new = {}, removed = {}, added = {} } --: is(new, Pending)
+		local new = { place = M.open(text, place), values = {}, gone = {}, new = {}, removed = {}, added = {} } --: is(new, Pending)
 		all[#all + 1], by_place[place.from_byte] = new, new
 		return new
 	end
@@ -99,6 +185,7 @@ function M.changes(text)
 
 	return { set = function(object, name, value)
 		local own = of(object)
+		object = own.place
 		if value == nil then own.gone[name], own.values[name] = true, nil return end
 		if own.values[name] == nil and not object.fields[name] then own.new[#own.new + 1] = name end
 		own.gone[name], own.values[name] = nil, value

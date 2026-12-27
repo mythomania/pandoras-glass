@@ -1,6 +1,6 @@
 -- Writes the items of a board into the list of a text of JSON that has them, so that only what is different changes.
 --
---   json_items.write(text, root, name, wanted, dropped) -> the new text, or nil and why. root: the Place of all of it (boards.json_places). name: of the list in the outermost object; it's added if necessary
+--   json_items.write(text, root, name, wanted, dropped, pause) -> the new text, or nil and why. pause: as in boards.reader. root: the Place of all of it (boards.json_places), in which the places of the items don't have to be open. name: of the list in the outermost object; it's added if necessary
 --     wanted: all items in their order. dropped: the numbers of those in the list that go. All others stay where they are
 --     Wanted: number: which one in the list it is; nil: a new one. set: its fields that change; for a new one, all it has. gone: names of fields that go
 --   json_items.different(was, now) -> set, gone: what changes the fields `was` into `now`
@@ -25,8 +25,8 @@ function M.different(was, now)
 end
 --: is_function(M.different, { Fields, Fields }, { Fields, Set(String) })
 
-function M.write(text, root, name, wanted, dropped)
-	--: is(text, String); is(root, json_places.Place); is(name, String); is(wanted, List(Wanted)); is(dropped, List(Number))
+function M.write(text, root, name, wanted, dropped, pause)
+	--: is(pause, Optional(Function({}, {}))); is(text, String); is(root, json_places.Place); is(name, String); is(wanted, List(Wanted)); is(dropped, List(Number))
 	local changes, list, new, by_number, is_gone = json_places.changes(text), root.fields[name], {}, {}, {}
 	--: is(new, List(Json)); is(by_number, Map(Number, Number)); is(is_gone, Set(Number))
 	for _, number in ipairs(dropped) do
@@ -36,6 +36,7 @@ function M.write(text, root, name, wanted, dropped)
 	-- Which of `wanted` will be where, before they are put in order.
 	local now, added = {}, {} --: is(now, List(Number)); is(added, List(Number))
 	for i, one in ipairs(wanted) do
+		if pause then pause() end
 		local place = list and one.number and list.items[one.number]
 		if place and one.number then
 			by_number[one.number] = i
@@ -71,7 +72,7 @@ function M.write(text, root, name, wanted, dropped)
 		end
 	end
 	if is_ordered then return out, nil end
-	local again, why = json_places.read(out)
+	local again, why = json_places.outline(out, { [name] = function() end }, pause)
 	list = again and again.fields[name]
 	if not list then return nil, why end
 	local moved = {} --: is(moved, Map(Number, Number))
@@ -83,6 +84,6 @@ function M.write(text, root, name, wanted, dropped)
 	end
 	return table.concat(parts) .. out:sub(at), nil
 end
---: is_function(M.write, { String, json_places.Place, String, List(Wanted), List(Number) }, { Optional(String), Optional(String) })
+--: is_function(M.write, { String, json_places.Place, String, List(Wanted), List(Number), Optional(Function({}, {})) }, { Optional(String), Optional(String) })
 
 return M

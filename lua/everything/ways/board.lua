@@ -36,6 +36,8 @@ local M = {}
 local FORMATS = { excalidraw = "excalidraw", canvas = "canvas" } --: is(FORMATS, Map(String, String))
 -- In units of the board: around everything, and beyond that.
 local EDGE, SPACE = 40, 4000
+-- While a large board is drawn for the first time.
+local SHOWN_EACH_MS = 250
 -- Logical pixels.
 local LEAST_WIDE, LEAST_HIGH, WIDE, HIGH = 320, 240, 1200, 800
 
@@ -85,15 +87,25 @@ function M.new(o)
 			version = version + 1
 			noted:wrote("")
 		end
-		local plane, painter = around.kept:plane("board"), drawn.new(function(size) return around.person.style(size) end)
+		local plane, painter = around.kept:plane("board"), drawn.new(function(size) return around.person.style(size) end, around.now_ms)
 		local pictures, there = o.opener.pictures(changed), board_files.new(around, o.above, changed)
-		local look, worn = nil, nil --: is(look, Optional(drawn.Look)); is(worn, Optional(seens.Document))
+		-- worn, on: what `look` was made for: the look of the window, and the background of the board.
+		local look, worn, on = nil, nil, nil --: is(look, Optional(drawn.Look)); is(worn, Optional(seens.Document)); is(on, Optional(String))
 		local function look_now()
 			local document, known = around.seen("board", around.thing).document, look
 			local halo = document.halo and { color = document.halo.color, wide = document.halo.wide } or nil --: is(halo, Optional(display.Halo))
-			if known and worn == document then return known end
-			local new = { colors = { ink = document.ink, pale = document.pale, line = document.line, raised = document.raised, is_dark = is_dark(document) }, halo = halo, sources = { picture = pictures.picture, file = there.file } } --: is(new, drawn.Look)
-			look, worn, version = new, document, version + 1
+			local background = board and board.background
+			if known and worn == document and on == background then return known end
+			local colors = { ink = document.ink, pale = document.pale, line = document.line, raised = document.raised, is_dark = is_dark(document) } --: is(colors, painting.Colors)
+			local back = painting.color(background, colors)
+			if back then
+				local alpha = floor(floor(back / 2 ^ 24) * document.own_paper + 0.5)
+				back = alpha * 2 ^ 24 + back % 2 ^ 24
+				-- Nothing behind it shines through that letters would have to stand out from.
+				if alpha >= seens.READABLE * 255 then halo = nil end
+			end
+			local new = { back = back, colors = colors, halo = halo, sources = { picture = pictures.picture, file = there.file } } --: is(new, drawn.Look)
+			look, worn, on, version = new, document, background, version + 1
 			return new
 		end
 		--: is_function(look_now, {}, { drawn.Look })
@@ -123,11 +135,24 @@ function M.new(o)
 			end)
 		end
 		--: is_function(read, { Optional(String), Function({ Optional(String) }, {}) }, {})
+		local is_going_on, goes_on_since_ms = false, 0
+		-- Makes the rest between frames: drawing all that is there already each time would take longer than making it.
+		local function go_on()
+			if is_closed then return end
+			local is_whole = painter.go_on()
+			if not is_whole and around.now_ms() - goes_on_since_ms < SHOWN_EACH_MS then return around.timers:after(0, go_on) end
+			is_going_on = false
+			changed()
+		end
+		--: is_function(go_on, {}, {})
 		local over = { version = 0, parted = true, draw = function(list, w, _, _, status)
 			local now, shown_at, seen = board, frame, status.seen
 			if not now or not shown_at or not seen then return end
 			local scale = w / shown_at.w
-			painter.draw(list, now, shown_at.x, shown_at.y, scale, { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.w / scale, h = seen.h / scale }, look_now())
+			local is_whole = painter.draw(list, now, shown_at.x, shown_at.y, scale, { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.w / scale, h = seen.h / scale }, look_now())
+			if is_whole or is_going_on then return end
+			is_going_on, goes_on_since_ms = true, around.now_ms()
+			around.timers:after(0, go_on)
 		end } --: is(over, planes.Over)
 
 		-- What is seen in front at a point of the view.

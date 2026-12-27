@@ -2,6 +2,7 @@
 --
 --   Board: items: what is behind first. All lengths are pixels at the usual size; x goes to the right, y goes down, and both can be negative
 --     holds: what this kind of board can have: the names of What; "turned"; "free ends": lines that don't hold on to something; "shape text", "frames", "groups", "links", "locked", "order"
+--     background: the color behind everything, as the board says it; nil: nothing is said about it. No edit changes it yet
 --       And of a Look: "color", "fill", "line_width", "opacity", "text_size", "dash", "align", "is_rounded"
 --   Item: id: unique on its board. place: turned_radians: around its middle, clockwise. For a "line" and a "stroke" it's the box around the points
 --   Look: nil: nothing is said about it. color: of lines and letters; fill: "red" or "#rrggbb", as it's said there. opacity: 0 to 1. text_size: height of the letters
@@ -57,7 +58,7 @@ local M = {}
 --: NewBelongs = { is = "belongs", id = String, belongs = Belongs }
 --: NewOrder = { is = "order", id = String, above = Optional(String) }
 --: Edit = OneOf(Add, Remove, NewPlace, NewWhat, NewLook, NewBelongs, NewOrder)
---: Board = { items = List(Item), holds = List(String) }
+--: Board = { items = List(Item), holds = List(String), background = Optional(String) }
 --: Changed = { board = Board, back = List(Edit), unfit = List(Edit) }
 --: File = { format = String, content = results.Content(String), board = Board }
 
@@ -170,7 +171,7 @@ function M.change(board, edits)
 		local one = undone[i]
 		if one then back[#back + 1] = one end
 	end
-	return { board = { items = items, holds = board.holds }, back = back, unfit = unfit }
+	return { board = { items = items, holds = board.holds, background = board.background }, back = back, unfit = unfit }
 end
 --: is_function(M.change, { Board, List(Edit) }, { Changed })
 

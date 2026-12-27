@@ -53,7 +53,8 @@ return function(o)
 				end
 				local holds = {} --: is(holds, List(String))
 				for i, one in ipairs(file.board.holds) do holds[i] = json.any_text(one) end
-				written = '{"items":[' .. table.concat(items, ",") .. '],"holds":[' .. table.concat(holds, ",") .. "]}"
+				local background = file.board.background
+				written = '{"items":[' .. table.concat(items, ",") .. '],"holds":[' .. table.concat(holds, ",") .. "]" .. (background and ',"background":' .. json.any_text(background) or "") .. "}"
 			end, function() if written then finish(results.done(written)) else finish(results.failed(trouble or "This board can't be read.")) end end)
 		end
 		--: is_function(read, { String }, {})

@@ -5,7 +5,7 @@ local json = require("web.json")
 local values = require("web.values")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "3529bb6e"
+local VERSION = "90dffbdf"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 
@@ -621,13 +621,13 @@ function M.Board(side)
 	local function write(value, way)
 		--: is(value, board.Board)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("items", carried.list(M.Item(side), side).write(value.items, way .. "/items")), carried.field("holds", carried.list(carried.text, side).write(value.holds, way .. "/holds")) }) .. "}"
+		return "{" .. carried.join({ carried.field("items", carried.list(M.Item(side), side).write(value.items, way .. "/items")), carried.field("holds", carried.list(carried.text, side).write(value.holds, way .. "/holds")), carried.field("background", carried.optional(carried.text).write(value.background, way .. "/background")) }) .. "}"
 	end
 	--: is_function(write, { board.Board, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { items = carried.list(M.Item(side), side).read(f.items), holds = carried.list(carried.text, side).read(f.holds) }
+		return { items = carried.list(M.Item(side), side).read(f.items), holds = carried.list(carried.text, side).read(f.holds), background = carried.optional(carried.text).read(f.background) }
 	end
 	--: is_function(read, { Optional(json.Json) }, { board.Board })
 	local function key() return nil end

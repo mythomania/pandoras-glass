@@ -476,17 +476,18 @@ function M.new(first)
 		local at = (type_name or "") .. "\0" .. (key and own.things[key] and key or "") .. (least and "\0" .. least or "")
 		local before = known[at]
 		if before then return before end
-		local all, shade = none(), is_dark()
+		local all, shade, is_opacity_set = none(), is_dark(), false
 		for _, layers in ipairs({ first, own }) do
 			lay(all, layers.all)
 			lay(all, shade and layers.dark or layers.light)
 			lay(all, layers.types[type_name or "interface"])
 			lay(all, layers.things[key or ""])
 		end
+		for _, one in ipairs({ own.all, shade and own.dark or own.light, own.types[type_name or "interface"] or own.all, own.things[key or ""] or own.all }) do if one.opacity.window then is_opacity_set = true end end
 		if least and (all.opacity.window or 1) < least then all.opacity.window = least end
 		local path = all.background.path
 		local background = path and path ~= "" and { file = path, mode = all.background.mode or "cover", scale = all.sizes.background_picture or 1, insets = all.edges.background } or nil --: is(background, Optional(seens.Background))
-		local new = seens.new({ background = background, picture_mode = all.picture.mode or "fit", insets = all.edges.picture, colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", backdrop = all.backdrop, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font, editor = all.editor, controls = all.controls, crop = all.crop, model = all.model }, is_blurred)
+		local new = seens.new({ background = background, picture_mode = all.picture.mode or "fit", insets = all.edges.picture, colors = all.colors, opacity = all.opacity, is_opacity_set = is_opacity_set, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", backdrop = all.backdrop, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font, editor = all.editor, controls = all.controls, crop = all.crop, model = all.model }, is_blurred)
 		known[at] = new
 		return new
 	end

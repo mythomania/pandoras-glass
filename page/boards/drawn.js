@@ -6,7 +6,7 @@ import { family } from "../drawings/drawn.js";
 
 /** @typedef {painting.Box} Box */
 /** @typedef {{ color: number, wide: number }} Halo wide: as a part of the size of the letters */
-/** @typedef {{ colors: painting.Colors, halo: Halo | undefined, sources: painting.Sources }} Look */
+/** @typedef {{ back: number | undefined, colors: painting.Colors, halo: Halo | undefined, sources: painting.Sources }} Look */
 /** @typedef {{ node: SVGGElement, is_far: boolean, colors: painting.Colors, halo: Halo | undefined, there: painting.There | undefined, image: unknown, why: string }} Kept */
 /** @typedef {{ lines: string[], width: number, height: number, ascent: number, high: number }} Laid */
 
@@ -111,37 +111,69 @@ function pen_on(into, halo) {
 	});
 }
 
-/** As lua/boards/drawn.lua has it. The font is that of the page. */
-function create() {
+/** For what is new in one drawing (ms), as in lua/boards/drawn.lua. */
+const MOST_MS = 6;
+
+/**
+ * As lua/boards/drawn.lua has it. The font is that of the page.
+ * @param {unknown} _
+ * @param {() => number} now_ms
+ */
+function create(_, now_ms) {
 	/** @type {WeakMap<Item, Kept>} */
 	const known = new WeakMap();
 	const all = document.createElementNS(SVG, "g");
+	const back = document.createElementNS(SVG, "rect");
+	/** What was left out. @type {(() => void)[]} */
+	let left = [];
+	/** Its node, and what makes it anew, if it has to be. @param {Item} item @param {Look} look @param {number} scale @returns {[Kept | undefined, (() => Kept) | undefined]} */
+	function made(item, { colors, halo, sources }, scale) {
+		const [there, image, why] = painting.needs(item, sources), is_far = painting.is_far(item, scale), one = known.get(item);
+		if (one && one.is_far === is_far && one.colors === colors && one.halo === halo && one.there === there && one.image === image && one.why === why) return [one, undefined];
+		return [one, () => {
+			const { place, look: { opacity } } = item, node = document.createElementNS(SVG, "g"), kept = { node, is_far, colors, halo, there, image, why };
+			if (place.turned_radians !== 0) node.setAttribute("transform", `rotate(${at(place.turned_radians * 180 / Math.PI)} ${at(place.x + place.width / 2)} ${at(place.y + place.height / 2)})`);
+			if (opacity !== undefined) node.setAttribute("opacity", at(opacity));
+			painting.item(pen_on(node, halo), item, colors, sources, is_far);
+			known.set(item, kept);
+			return kept;
+		}];
+	}
 	return {
+		go_on() {
+			const until = now_ms() + MOST_MS;
+			let done = 0;
+			while (done < left.length && now_ms() < until) left[done++]?.();
+			left = left.slice(done);
+			return left.length === 0;
+		},
 		/**
 		 * @param {Over} list
 		 * @param {Board} board
 		 * @param {number} x @param {number} y @param {number} scale
 		 * @param {Box} area
 		 * @param {Look} look
+		 * @returns {boolean}
 		 */
-		draw(list, board, x, y, scale, area, { colors, halo, sources }) {
-			const nodes = painting.visible(board, area, scale).map((item) => {
-				const [there, image, why] = painting.needs(item, sources), is_far = painting.is_far(item, scale);
-				let one = known.get(item);
-				if (!one || one.is_far !== is_far || one.colors !== colors || one.halo !== halo || one.there !== there || one.image !== image || one.why !== why) {
-					const { place, look: { opacity } } = item, node = document.createElementNS(SVG, "g");
-					if (place.turned_radians !== 0) node.setAttribute("transform", `rotate(${at(place.turned_radians * 180 / Math.PI)} ${at(place.x + place.width / 2)} ${at(place.y + place.height / 2)})`);
-					if (opacity !== undefined) node.setAttribute("opacity", at(opacity));
-					painting.item(pen_on(node, halo), item, colors, sources, is_far);
-					known.set(item, one = { node, is_far, colors, halo, there, image, why });
-				}
-				return one.node;
+		draw(list, board, x, y, scale, area, look) {
+			const until = now_ms() + MOST_MS;
+			left = [];
+			const nodes = painting.visible(board, area, scale).flatMap((item) => {
+				const [one, make] = made(item, look, scale);
+				if (make && now_ms() > until) left.push(make); else if (make) return [make().node];
+				return one ? [one.node] : [];
 			});
+			const { back: under } = look;
+			if (under !== undefined) {
+				for (const [name, value] of Object.entries({ x: at(area.x), y: at(area.y), width: at(area.w), height: at(area.h), fill: paint(under) })) back.setAttribute(name, value);
+				nodes.unshift(/** @type {any} */ (back));
+			}
 			const wanted = new Set(/** @type {Element[]} */ (nodes));
 			for (const node of [...all.children]) if (!wanted.has(node)) node.remove();
 			nodes.forEach((node, i) => { if (all.children[i] !== node) all.insertBefore(node, all.children[i] ?? null); });
 			all.setAttribute("transform", `matrix(${scale} 0 0 ${scale} ${at(-x * scale)} ${at(-y * scale)})`);
 			list.node(all);
+			return left.length === 0;
 		},
 	};
 }

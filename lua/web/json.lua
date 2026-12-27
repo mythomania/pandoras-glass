@@ -7,6 +7,7 @@
 --     { is = "object", fields }. text has to be valid UTF-8 already.
 --     json.read(text, deepest, pause): deepest: how deep it may be instead of DEEPEST, for what isn't from strangers alone. pause: called between values, as in_pieces has it
 --   json.read_in_order(text, deepest): the same, where each object also has `order`: the names of its fields as they come in the text
+--   json.read_at(text, at, deepest): the value that begins at this byte, and the first byte after it, for who goes through a long text themselves. The third is why there's no value
 --   json.text(s), json.number(n): as JSON; an error if it can't be
 --   json.any_text(s): also of what isn't UTF-8, such as the name of a file: each byte that isn't is half of a pair, U+DC00 and the byte, as Python does it (PEP 383)
 --   json.read_any(text): json.read, which also reads that
@@ -218,6 +219,18 @@ function M.read(text, deepest, pause)
 	return read(text, deepest, pause and { is_any = false, keeps_order = false, pause = pause } or USUAL)
 end
 --: is_function(M.read, { String, Optional(Number), Optional(Function({}, {})) }, { Optional(Json), Optional(String) })
+function M.read_at(text, at, deepest)
+	--: is(text, String); is(at, Number); is(deepest, Optional(Number))
+	local after = at
+	local value, why = attempt(function()
+		local own, stop = read_value(text, at, DEEPEST - (deepest or DEEPEST), USUAL)
+		after = stop
+		return own
+	end)
+	if value == nil then return nil, after, why end
+	return value, after, nil
+end
+--: is_function(M.read_at, { String, Number, Optional(Number) }, { Optional(Json), Number, Optional(String) })
 function M.read_any(text) return read(text, nil, ANY) end
 --: is_function(M.read_any, { String }, { Optional(Json), Optional(String) })
 function M.read_in_order(text, deepest)

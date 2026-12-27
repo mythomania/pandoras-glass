@@ -112,14 +112,24 @@ function M.new(o)
 			local x, y, w, h = box.x - beside, box.y - beside, box.w + 2 * beside, box.h + 2 * beside
 			local scale = math.min(1, side / math.max(w, h))
 			local wide, high, list = math.max(1, math.floor(w * scale + 0.5)), math.max(1, math.floor(h * scale + 0.5)), display.new()
-			list:shape({ x = 0, y = 0, w = wide, h = high }, 0xffffffff)
-			-- On white, as nobody knows where it's shown. Files and pictures on it are only named.
-			local look = { colors = { ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, raised = 0xfff1f3f6, is_dark = false }, halo = nil, sources = { picture = function() return nil, "" end, file = function(path)
+			local colors = { ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, raised = 0xfff1f3f6, is_dark = false } --: is(colors, painting.Colors)
+			-- Without a background of its own on white, as nobody knows where it's shown. Files and pictures on it are only named.
+			local look = { back = painting.color(board.background, colors), colors = colors, halo = nil, sources = { picture = function() return nil, "" end, file = function(path)
 				--: is(path, String)
 				return { name = path:match("[^/]+$") or path, image = nil, text = nil, why = nil }
 			end } } --: is(look, drawn.Look)
-			drawn.new(o.font).draw(list, board, x, y, scale, { x = x, y = y, w = w, h = h }, look)
-			told({ picture = o.picture_of(list, wide, high) })
+			local painter = drawn.new(o.font, o.tools.now_ms)
+			M.sliced(o.tools, function(pause)
+				local function draw()
+					list = display.new()
+					list:shape({ x = 0, y = 0, w = wide, h = high }, 0xffffffff)
+					return painter.draw(list, board, x, y, scale, { x = x, y = y, w = w, h = h }, look)
+				end
+				--: is_function(draw, {}, { Boolean })
+				if draw() then return end
+				repeat pause() until painter.go_on()
+				draw()
+			end, function() told({ picture = o.picture_of(list, wide, high) }) end)
 		end)
 	end } --: is(opener, board_way.Opener)
 	return opener

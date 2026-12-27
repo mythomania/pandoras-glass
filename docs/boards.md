@@ -24,19 +24,21 @@ Both formats open as boards today, in windows and in the page. They can't be cha
 
 | Elements of Excalidraw | a change, before | a change | memory, before | memory | reading | saving |
 |---|---|---|---|---|---|---|
-| 5,000 | 243 ms | 0.4 ms | 145 MB | 5 MB | 270 ms | 250 ms |
-| 20,000 | 881 ms | 1.7 ms | 581 MB | 21 MB | 1.1 s | 1.3 s |
+| 5,000 | 243 ms | 0.5 ms | 145 MB | 5 MB | 64 ms | 87 ms |
+| 20,000 | 881 ms | 2.7 ms | 581 MB | 21 MB | 290 ms | 380 ms |
 
-Known limits: how large a text is depends on the font, so the writer estimates it for a text in a shape or on a line. Saving a very large file will stop the window for as long as the table says; stage 3 has to divide it. Reading is divided already.
+Known limits: how large a text is depends on the font, so the writer estimates it for a text in a shape or on a line. `write` takes a `pause` like `read`, so that saving can be divided too.
+
+**Memory.** The readers go through a file element by element (`json_places.outline`) and keep only where each one is, not its parsed fields; writing opens the few that change. The app with a drawing of 20,000 elements (9.5 MB) takes 273 MB when all of them are drawn, instead of 730 MB. Of that, the board is about 21 MB, the places in the file and its text about 22 MB, and the display lists of all items about 37 MB.
 
 ## The view
 
 The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel (Ctrl+wheel zooms), zoom keys, pinching and dragging work as in pictures. With stage 3, dragging selects instead. A double-click opens a file or an address in its own window.
 
-- **Reading** never takes the window's turn for long: 20,000 elements take 1.2 s in 299 slices, the longest 11 ms (measured outside of the app). `opening_boards.lua` does it for windows. For the page, the computer reads (`reading_boards.lua`) and sends the board as JSON,
+- **Reading** never takes the window's turn for long: 20,000 elements take 350 ms in 86 slices, the longest 4 ms (measured outside of the app). `opening_boards.lua` does it for windows. For the page, the computer reads (`reading_boards.lua`) and sends the board as JSON,
   since the readers work with positions in bytes, which JavaScript's strings don't have.
-- **Drawing:** `boards/painting.lua` decides what an item looks like, for both. `boards/drawn.lua` makes display lists of it, `page/boards/drawn.js` SVG elements. Each item is kept until it changes. The first time that all 20,000 are drawn takes 116 ms at once, then 12 to 15 ms.
-- **Colors:** on a dark background, Excalidraw's colors are turned around as in its dark mode. The background color in the file isn't used.
+- **Drawing:** `boards/painting.lua` decides what an item looks like, for both. `boards/drawn.lua` makes display lists of it, `page/boards/drawn.js` SVG elements. Each item is kept until it changes. What is new is made for at most 6 ms per drawing; the rest follows between frames, and is shown every 250 ms until all is there. Drawing all 20,000 again takes 15 ms.
+- **Colors:** on a dark background, Excalidraw's colors are turned around as in its dark mode. The background color in the file lies under the whole board as a layer of its own, turned around as well. It's opaque, unless the settings say how opaque windows are (for all, for boards or for this file): then it's as opaque as that. Without a color in the file, and in JSON Canvas, the window's own background is seen.
 - **Files on it** are previews (`everything/board_files.lua`) and follow changes on the disk. In the page, a board in a folder or on a board has its text as its preview.
 
 - **No edge:** around everything on the board is as much space as that takes itself, and at least 4,000 units. Fitting it into the window goes by what is on it. When it grows to the left or top, the position moves along, so nothing jumps. During a drag it must not shrink (stage 3).
