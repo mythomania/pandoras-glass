@@ -7,7 +7,7 @@
 --   Opened: cameras: those of the file that one can stand at, with the matrix and the field of view. lacks: what isn't shown of it
 --     show(done): done(shown), or done(nil, why); once. close()
 --     surface(is, wants) -> a document (ui.shown) that shows the last frame. is(): what it is and does. wants(w, h): called when it gets this size, in device pixels
---   Shown: least, most: the corners of the box around it. draw(projection, w, h, done): done(whether there's a new frame, why not). changed(hear): hear() when the same call would give another frame
+--   Shown: load: nil, or it's only a picture of the model, as loading it is much for this device, and load() loads it anyway. least, most: the corners of the box around it. draw(projection, w, h, done): done(whether there's a new frame, why not). changed(hear): hear() when the same call would give another frame
 --
 -- A frame is asked for when the view or the size changes, never while one is on its way, so the window doesn't wait
 -- for the drawer: until the new frame is there, the last one is shown at the new size.
@@ -27,7 +27,7 @@ local M = {}
 
 --: local Json = json.Json
 --: Lack = { text = String, is_minor = Boolean }
---: Shown = { least = List(Number), most = List(Number), lacks = List(Lack), draw = Function({ cameras.Projection, Number, Number, Function({ Boolean, Optional(String) }, {}) }, {}), changed = Function({ Function({}, {}) }, {}) }
+--: Shown = { least = List(Number), most = List(Number), lacks = List(Lack), draw = Function({ cameras.Projection, Number, Number, Function({ Boolean, Optional(String) }, {}) }, {}), changed = Function({ Function({}, {}) }, {}), load = Optional(Function({}, {})) }
 --: Opened = { cameras = List(cameras.Standing), lacks = List(Lack), show = Function({ Function({ Optional(Shown), Optional(String) }, {}) }, {}),
 --:     surface = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}) }, { shown.Shown }), close = Function({}, {}) }
 --: Opener = { open = Function({ way.Around, Function({ Optional(Opened), Optional(String) }, {}) }, {}), small = Function({ Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}) }
@@ -356,6 +356,9 @@ function M.new(o)
 				if not view then return {} end
 				local all = { action("reset_view", reset), action("turn_left", function() turn(-STEP, 0) end), action("turn_right", function() turn(STEP, 0) end),
 					action("turn_up", function() turn(0, STEP) end), action("turn_down", function() turn(0, -STEP) end) }
+				local now = showing
+				local load = now and now.load
+				if load then all[#all + 1] = action("model_load_anyway", load) end
 				local set_model = around.set_model
 				if not set_model then return all end
 				-- Each changes what the settings say of this model, from what counts for it now.

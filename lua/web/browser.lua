@@ -87,9 +87,14 @@
 --: WebGLShader = {}
 --: WebGLProgram = {}
 --: WebGLUniformLocation = {}
+--: WebGLFramebuffer = {}
+--: WebGLRenderbuffer = {}
+-- What getExtension gives. Each has only the fields of the extension that was asked for by name: EXT_clip_control (LOWER_LEFT_EXT, ZERO_TO_ONE_EXT, clipControlEXT(origin, depth))
+-- and WEBGL_lose_context (loseContext, restoreContext). Their interfaces have no name in a page, so one can't be told from the other there.
+--: WebGLExtension = { LOWER_LEFT_EXT = Number, ZERO_TO_ONE_EXT = Number, clipControlEXT = Function({ Number, Number }, {}), loseContext = Function({}, {}), restoreContext = Function({}, {}) }
 --: WebGL2RenderingContext = { ARRAY_BUFFER = Number, ELEMENT_ARRAY_BUFFER = Number, STATIC_DRAW = Number, BYTE = Number, UNSIGNED_BYTE = Number, SHORT = Number, UNSIGNED_SHORT = Number, UNSIGNED_INT = Number, FLOAT = Number,
 --:   TRIANGLES = Number, TRIANGLE_STRIP = Number, TRIANGLE_FAN = Number, DEPTH_TEST = Number, BLEND = Number, ONE = Number, ONE_MINUS_SRC_ALPHA = Number, LESS = Number, COLOR_BUFFER_BIT = Number, DEPTH_BUFFER_BIT = Number,
---:   VERTEX_SHADER = Number, FRAGMENT_SHADER = Number, COMPILE_STATUS = Number, LINK_STATUS = Number, TEXTURE_2D = Number, TEXTURE0 = Number, RGBA = Number, SRGB8_ALPHA8 = Number,
+--:   VERTEX_SHADER = Number, FRAGMENT_SHADER = Number, COMPILE_STATUS = Number, LINK_STATUS = Number, TEXTURE_2D = Number, TEXTURE0 = Number, RGBA = Number, RGBA8 = Number, SRGB8_ALPHA8 = Number,
 --:   TEXTURE_WRAP_S = Number, TEXTURE_WRAP_T = Number, TEXTURE_MIN_FILTER = Number, TEXTURE_MAG_FILTER = Number, REPEAT = Number, MIRRORED_REPEAT = Number, CLAMP_TO_EDGE = Number,
 --:   NEAREST = Number, LINEAR = Number, NEAREST_MIPMAP_NEAREST = Number, LINEAR_MIPMAP_NEAREST = Number, NEAREST_MIPMAP_LINEAR = Number, LINEAR_MIPMAP_LINEAR = Number, MAX_TEXTURE_SIZE = Number,
 --:   UNPACK_PREMULTIPLY_ALPHA_WEBGL = Number, UNPACK_COLORSPACE_CONVERSION_WEBGL = Number, NONE = Number,
@@ -101,18 +106,30 @@
 --:   getProgramParameter = Function({ WebGLProgram, Number }, { Boolean }), getProgramInfoLog = Function({ WebGLProgram }, { Optional(String) }), useProgram = Function({ Optional(WebGLProgram) }, {}),
 --:   getUniformLocation = Function({ WebGLProgram, String }, { Optional(WebGLUniformLocation) }), uniformMatrix4fv = Function({ Optional(WebGLUniformLocation), Boolean, List(Number) }, {}),
 --:   uniform1f = Function({ Optional(WebGLUniformLocation), Number }, {}), uniform1i = Function({ Optional(WebGLUniformLocation), Number }, {}),
---:   uniform3f = Function({ Optional(WebGLUniformLocation), Number, Number, Number }, {}), uniform4f = Function({ Optional(WebGLUniformLocation), Number, Number, Number, Number }, {}),
+--:   uniform2f = Function({ Optional(WebGLUniformLocation), Number, Number }, {}), uniform3f = Function({ Optional(WebGLUniformLocation), Number, Number, Number }, {}), uniform4f = Function({ Optional(WebGLUniformLocation), Number, Number, Number, Number }, {}),
 --:   enableVertexAttribArray = Function({ Number }, {}), disableVertexAttribArray = Function({ Number }, {}), vertexAttribPointer = Function({ Number, Number, Number, Boolean, Number, Number }, {}),
 --:   vertexAttrib4f = Function({ Number, Number, Number, Number, Number }, {}), drawElements = Function({ Number, Number, Number, Number }, {}), drawArrays = Function({ Number, Number, Number }, {}),
 --:   viewport = Function({ Number, Number, Number, Number }, {}), clearColor = Function({ Number, Number, Number, Number }, {}), clear = Function({ Number }, {}), enable = Function({ Number }, {}), disable = Function({ Number }, {}),
 --:   blendFunc = Function({ Number, Number }, {}), depthFunc = Function({ Number }, {}), depthMask = Function({ Boolean }, {}),
 --:   createTexture = Function({}, { Optional(WebGLTexture) }), bindTexture = Function({ Number, Optional(WebGLTexture) }, {}), deleteTexture = Function({ Optional(WebGLTexture) }, {}), activeTexture = Function({ Number }, {}),
 --:   texImage2D = Function({ Number, Number, Number, Number, Number, ImageBitmap }, {}), texParameteri = Function({ Number, Number, Number }, {}), generateMipmap = Function({ Number }, {}),
---:   pixelStorei = Function({ Number, Number }, {}), getParameter = Function({ Number }, { Number }), isContextLost = Function({}, { Boolean }) }
+--:   pixelStorei = Function({ Number, Number }, {}), getParameter = Function({ Number }, { Number }), isContextLost = Function({}, { Boolean }),
+--:   FRAMEBUFFER = Number, READ_FRAMEBUFFER = Number, DRAW_FRAMEBUFFER = Number, RENDERBUFFER = Number, COLOR_ATTACHMENT0 = Number, DEPTH_ATTACHMENT = Number, DEPTH_COMPONENT24 = Number, DEPTH_COMPONENT32F = Number,
+--:   FRAMEBUFFER_COMPLETE = Number, MAX_SAMPLES = Number, GREATER = Number,
+--:   createFramebuffer = Function({}, { Optional(WebGLFramebuffer) }), bindFramebuffer = Function({ Number, Optional(WebGLFramebuffer) }, {}), deleteFramebuffer = Function({ Optional(WebGLFramebuffer) }, {}),
+--:   createRenderbuffer = Function({}, { Optional(WebGLRenderbuffer) }), bindRenderbuffer = Function({ Number, Optional(WebGLRenderbuffer) }, {}), deleteRenderbuffer = Function({ Optional(WebGLRenderbuffer) }, {}),
+--:   renderbufferStorageMultisample = Function({ Number, Number, Number, Number, Number }, {}), framebufferRenderbuffer = Function({ Number, Number, Number, Optional(WebGLRenderbuffer) }, {}),
+--:   checkFramebufferStatus = Function({ Number }, { Number }), blitFramebuffer = Function({ Number, Number, Number, Number, Number, Number, Number, Number, Number, Number }, {}), clearDepth = Function({ Number }, {}),
+--:   getExtension = Function({ String }, { Optional(WebGLExtension) }) }
 --: WebGLOptions = { alpha = Optional(Boolean), antialias = Optional(Boolean), depth = Optional(Boolean), premultipliedAlpha = Optional(Boolean) }
 --: CanvasEvents = { webglcontextlost = Function({ Function({ Event }, {}), Optional(Listening) }, {}), webglcontextrestored = Function({ Function({ Event }, {}), Optional(Listening) }, {}) }
 -- getContext("webgl2", options): nil where there is none.
 --: HTMLCanvasElement = { width = Number, height = Number, getContext = Function({ String, Optional(WebGLOptions) }, { Optional(WebGL2RenderingContext) }), listen = CanvasEvents }
+
+-- Tells when an element begins and ends to be seen in the page. new(hear): hear(entries), of which the last one is how it is now.
+--: IntersectionEntry = { isIntersecting = Boolean }
+--: IntersectionObserver = { observe = Function({ HTMLCanvasElement }, {}), disconnect = Function({}, {}) }
+--: IntersectionObservers = { new = Function({ Function({ List(IntersectionEntry) }, {}) }, { IntersectionObserver }) }
 
 -- Months count from 0.
 --: Date = { getTime = Function({}, { Number }), getFullYear = Function({}, { Number }), getMonth = Function({}, { Number }), getDate = Function({}, { Number }), getHours = Function({}, { Number }), getMinutes = Function({}, { Number }), getSeconds = Function({}, { Number }) }
@@ -135,7 +152,7 @@
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,
 --:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),
---:   Element = Elements, Blob = Blobs, TextEncoder = TextEncoders, URL = Urls, Date = Dates, Intl = Intl,
+--:   Element = Elements, IntersectionObserver = IntersectionObservers, Blob = Blobs, TextEncoder = TextEncoders, URL = Urls, Date = Dates, Intl = Intl,
 --:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
 --:   setTimeout = Function({ Function({}, {}), Number }, { Timer }), clearTimeout = Function({ Optional(Timer) }, {}) }
 
