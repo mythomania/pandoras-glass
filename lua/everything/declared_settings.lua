@@ -142,6 +142,29 @@ function TypingHelp.read(at)
 	}, TypingHelp)
 end
 
+-- The checkers that there are (lua/writing/checkers), by the names of the languages (writing.languages) whose texts they read. Each language is one line.
+local CHECKERS = list(choice({ "shellcheck" })) --: is(CHECKERS, declared.Kind(List(String)))
+--: Checkers = Map(String, declared.Setting(List(String)))
+local function read_checkers(at)
+	--: is(at, At)
+	local out = {} --: is(out, Checkers)
+	out.bash = setting(at, "bash", CHECKERS, { "shellcheck" }, "Shell scripts. shellcheck: ShellCheck, for sh, bash, dash and ksh.")
+	return out
+end
+--: is_function(read_checkers, { At }, { Checkers })
+
+local TextChecking = {}
+TextChecking.__index = TextChecking
+function TextChecking.read(at)
+	--: is(at, At)
+	return setmetatable({
+		confine_checkers = setting(at, "confine_checkers", SWITCH, true, "Run checkers in bubblewrap: read-only access to the file's folder, no network. Off: they run with your full access. Without bubblewrap, checkers only run when this is off."),
+		max_check_seconds = setting(at, "max_check_seconds", number(1, 600), 10, "Time limit for one check."),
+		max_output_mebibytes = setting(at, "max_output_mebibytes", number(1, 1024), 16, "Output limit for one check."),
+		checkers = read_checkers(section(at, "checkers", "Checkers by language, in the order they run. A checker that isn't installed is skipped.")),
+	}, TextChecking)
+end
+
 local TextEditor = {}
 TextEditor.__index = TextEditor
 function TextEditor.read(at)
@@ -497,6 +520,7 @@ function Settings.read(at)
 		default_view = read_views(section(at, "default_view", "How files open, by format.")),
 		json_schemas = JsonSchemas.read(section(at, "json_schemas", "JSON Schemas of data files (JSON, YAML, TOML and similar).")),
 		web_access = WebAccess.read(section(at, "web_access", "Loading from the web. A server that is asked learns when a file is opened and this computer's IP address.")),
+		text_checking = TextChecking.read(section(at, "text_checking", "Installed programs that check a text while it's open, such as ShellCheck.")),
 		clipboard_history = ClipboardHistory.read(section(at, "clipboard_history", "Clipboard history.")),
 		sharing = Sharing.read(section(at, "sharing", "Sharing with other devices.")),
 		search_index = SearchIndex.read(section(at, "search_index", "Search in file contents.")),
