@@ -509,6 +509,22 @@ return function(o)
 					end,
 					actions = function()
 						-- Into a place that somebody chose: the name says the format, unless one was asked for before. moves: it's a draft that is this file from now on.
+						-- While something is drawn, how wide its lines are: for the wheel, as in other programs that draw.
+						local function with_sizes(list)
+							--: is(list, List(invoking.Action))
+							local now = drawing
+							if not now or not now.is_drawing() then return list end
+							list[#list + 1] = { id = "thicker", needs = {}, run = function(_, context)
+								now.resize(1)
+								context.finish()
+							end }
+							list[#list + 1] = { id = "thinner", needs = {}, run = function(_, context)
+								now.resize(-1)
+								context.finish()
+							end }
+							return list
+						end
+						--: is_function(with_sizes, { List(invoking.Action) }, { List(invoking.Action) })
 						local add_to, leave = around.add_to, around.leave
 						local place = { name = "to", wants = places.WANTS, label = "Save as", begins = function(given)
 							local how, name = picture_formats.read(given.format), around.thing.name
@@ -547,7 +563,7 @@ return function(o)
 								only[#only + 1] = { id = "save", needs = { place }, run = function(given, context) save_to(given, context, true) end }
 								only[#only + 1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()), place }, run = function(given, context) save_to(given, context, false) end }
 							end
-							return only
+							return with_sizes(only)
 						end
 						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
 						rest[1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()) }, run = function(given, context)
@@ -571,7 +587,7 @@ return function(o)
 							end)
 						end } end
 						if add_to then rest[#rest + 1] = { id = "save_as", needs = { place }, run = function(given, context) save_to(given, context, false) end } end
-						if not is_changed() then return rest end
+						if not is_changed() then return with_sizes(rest) end
 						local out = { { id = "discard", needs = {}, run = function(_, context)
 							discard()
 							context.finish()
@@ -588,7 +604,7 @@ return function(o)
 							save()
 							context.finish()
 						end } end
-						return out
+						return with_sizes(out)
 					end, tools = tools, again = again, looked = function() look_again(false, way.nothing) end, reload = function(done) look_again(true, done) end })
 		end)
 	end

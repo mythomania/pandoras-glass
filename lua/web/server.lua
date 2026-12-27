@@ -19,6 +19,8 @@
 --       status: 200 if it isn't said; 204 for an address that only tells us something, and leaves the browser where it is.
 --       A body can't contain scripts that a browser would run: only files are allowed as such.
 --     reached(device) -> what the device begins at, for web.reaching; or nil: it reaches nothing. All that they give out can be reached from there, at "to/…"
+--       The content of a file is also at "content/{at}?type=video/mp4", or "content/{at}?save=NAME" for a download, for elements and links that load it themselves. It's read as it's sent, and a part
+--       of it can be asked for (Range). Only types that a browser runs nothing of are allowed there; anything else is a download
 --     only_reads(device): whether the functions that change something are missing for it; nil: none are
 --     things(device), stamp, records, is_going(): web.line's. devices, keep(list): what web.devices has as `saved` and `keep`
 --   server.origin(text) -> an address as a browser writes it, small and without the usual port, or nil if it isn't one of a whole name
@@ -43,6 +45,7 @@ local lines = require("web.line")
 local memories = require("bind.memory")
 local json = require("web.json")
 local reaching = require("web.reaching")
+local results = require("results")
 local telling = require("web.telling")
 
 --: extends(lines.Connection, telling.Listening)
@@ -62,6 +65,8 @@ local MOST_CONNECTIONS = 128
 local MOST_SENT = 32 * 1024 * 1024
 -- How long a request may take to come, an answer without any progress, and the other side to close (ms).
 local REQUEST_MS, STUCK_MS, CLOSE_MS = 10000, 30000, 2000
+-- Of a content that is sent as it's read: read at once (bytes), and how long the other side may take nothing of it, as a player that is paused does (ms).
+local PIECE, PAUSED_MS = 2 ^ 18, 10 * 60 * 1000
 -- How long something may take that was asked for, such as a folder of a far machine (ms).
 local ASKED_MS = 10 * 60 * 1000
 -- RFC 6455, section 1.3
@@ -83,7 +88,7 @@ local KEPT = "private, no-cache"
 --: What = { name = String, port = Number, places = Optional(List(String)), origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), reached = Optional(Function({ String }, { Optional(reaching.Beginnings) })), only_reads = Optional(Function({ String }, { Boolean })), things = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), keep = Optional(Function({ devices_of.Saved }, {})) }
 
 local SAFE = {
-	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
+	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self' blob:" },
 	{ "X-Content-Type-Options", "nosniff" }, { "Referrer-Policy", "no-referrer" }, { "Cross-Origin-Resource-Policy", "same-origin" },
 	{ "Cross-Origin-Opener-Policy", "same-origin" },
 }
@@ -129,6 +134,8 @@ else if (kept && here === base) location.replace(kept);
 else if (kept && here.startsWith(kept)) keep(null);
 ]]
 
+-- to: the byte after the last one; nil: as many as there are.
+--: Giving = { read = Function({ Number, Number, results.Told(String) }, { results.Running }), at = Number, to = Optional(Number), is_reading = Boolean }
 --: Coming = { request = http.Request, parts = List(String), missing = Number }
 
 local function is_here(link)
@@ -141,14 +148,15 @@ M.is_here = is_here
 local Handing = {}
 Handing.__index = Handing
 
--- One connection. As a request comes; "asked", while what it asked for is on its way; as "line", a WebSocket; or "ending": what is still to be sent goes out, and then
+-- One connection. As a request comes; "asked", while what it asked for is on its way; "giving", while a content is read and sent; as "line", a WebSocket; or "ending": what is still to be sent goes out, and then
 -- the other side closes.
 local Visitor = {}
 Visitor.__index = Visitor
 
 local function mode_of(self)
 	--: is(self, Visitor)
-	local writes, reads = #self.out > 0, not self.is_full
+	local giving = self.giving
+	local writes, reads = #self.out > 0 or giving ~= nil and not giving.is_reading, not self.is_full
 	return writes and (reads and "both" or "write") or reads and "read" or nil
 end
 --: is_function(mode_of, { Visitor }, { Optional(String) })
@@ -158,7 +166,7 @@ local function close(self, is_cut)
 	--: is(self, Visitor)
 	--: is(is_cut, Optional(Boolean))
 	local line, leave = self.line, self.leave
-	self.out, self.unsent = {}, 0
+	self.out, self.unsent, self.giving = {}, 0, nil
 	self.state = "over"
 	if leave then
 		self.leave = nil
@@ -361,6 +369,85 @@ local function address_of(self, request)
 end
 --: is_function(address_of, { Handing, http.Request }, { Optional(Address) })
 
+-- Reads the next piece of a content once the one before has left. Called at most once in a turn of the program, so that a large file doesn't keep everything else waiting.
+local function pour(self)
+	--: is(self, Visitor)
+	local giving = self.giving
+	if not giving or giving.is_reading or #self.out > 0 then return end
+	local to = giving.to
+	local count = to and min(PIECE, to - giving.at) or PIECE
+	giving.is_reading = true
+	local running = giving.read(giving.at, count, function(part)
+		--: is(part, results.Result(String))
+		if self.giving ~= giving then return end
+		self.leave = nil
+		giving.is_reading = false
+		-- The browser sees that it's incomplete, as the size was said before, or the end of the last part is missing.
+		if part.is ~= "done" or to and #part.value < count then
+			self.log("a file couldn't be sent to its end: " .. (part.is ~= "done" and part.is ~= "stopped" and part.why or "it's shorter than expected"))
+			return close(self, true)
+		end
+		local bytes = part.value
+		giving.at = giving.at + #bytes
+		local is_last = to and giving.at >= to or not to and #bytes < count
+		if is_last then self.giving = nil end
+		send(self, to and bytes or http.chunk(bytes) .. (is_last and http.LAST_CHUNK or ""))
+		if is_last then finish(self) end
+	end)
+	if self.giving == giving and giving.is_reading then
+		self.leave = running.stop
+		watch(self)
+	end
+end
+
+-- Whether a browser may be told that it's of this type. Of others, such as HTML and SVG, it could run scripts, which would have all that the page has.
+local function is_shown(kind)
+	--: is(kind, String)
+	return kind:find("^video/[%w.+-]+$") ~= nil or kind:find("^audio/[%w.+-]+$") ~= nil or kind:find("^image/[%w.+-]+$") ~= nil and not kind:find("svg", 1, true) and not kind:find("xml", 1, true)
+end
+--: is_function(is_shown, { String }, { Boolean })
+
+-- A content, or the part of it that was asked for.
+local function give_content(self, request, stream)
+	--: is(self, Visitor); is(request, http.Request); is(stream, reaching.Stream)
+	local query, size, tag = "&" .. request.query, stream.size_bytes, stream.tag and '"' .. stream.tag .. '"'
+	local kind, name = percent.decoded(query:match("&type=([^&]*)") or ""):lower(), percent.decoded(query:match("&save=([^&]*)") or "")
+	local headers = { { "Cache-Control", KEPT }, { "Content-Type", is_shown(kind) and kind or "application/octet-stream" }, { "Content-Security-Policy", "default-src 'none'; sandbox" } } --: is(headers, List(Header))
+	for _, header in ipairs(SAFE_DATA) do headers[#headers + 1] = header end
+	if name ~= "" or not is_shown(kind) then
+		-- RFC 6266, section 4.3
+		headers[#headers + 1] = { "Content-Disposition", "attachment" .. (name ~= "" and "; filename*=UTF-8''" .. name:gsub("[^%w._-]", function(c) return ("%%%02X"):format(c:byte() or 0) end) or "") }
+	end
+	if tag then headers[#headers + 1] = { "ETag", tag } end
+	local status, from, to = 200, 0, size
+	if size then
+		headers[#headers + 1] = { "Accept-Ranges", "bytes" }
+		local first, last = http.range(request, size, tag)
+		if last == true then
+			headers[#headers + 1] = { "Content-Range", ("bytes */%.0f"):format(size) }
+			send(self, http.answer(416, headers, ""))
+			return finish(self)
+		end
+		if first and type(last) == "number" then
+			status, from, to = 206, first, last
+			headers[#headers + 1] = { "Content-Range", ("bytes %.0f-%.0f/%.0f"):format(from, last - 1, size) }
+		end
+	end
+	if tag and status == 200 and request.headers["if-none-match"] == tag then
+		send(self, http.answer(304, headers, ""))
+		return finish(self)
+	end
+	self.state, self.is_content, self.moved = "giving", true, self.now_ms()
+	local is_empty = request.method == "HEAD" or to ~= nil and from >= to
+	if not is_empty then
+		local giving = { read = stream.read, at = from, to = to, is_reading = false } --: is(giving, Giving)
+		self.giving = giving
+	end
+	send(self, http.head(status, headers, to and to - from))
+	if is_empty and self.state ~= "over" then finish(self) end
+end
+--: is_function(give_content, { Visitor, http.Request, reaching.Stream }, {})
+
 -- The path without what comes before all of ours, which a proxy may have left there.
 local function path_of(self, request)
 	--: is(self, Handing)
@@ -460,6 +547,21 @@ local function reach(self, request, device, path)
 	if self.state == "asked" then self.leave = leave end
 end
 
+-- What is at "content/{at}". It's found again for each request, by the same way as all that the device asks for.
+local function reach_content(self, request, device, path)
+	--: is(self, Visitor); is(request, http.Request); is(device, String); is(path, String)
+	local calls, at = calls_of(self.handing, device), path:match("^/content/([^/]+)$")
+	if not calls or not at then return plain(self, 404, "Not found.") end
+	self.state, self.ends = "asked", self.now_ms() + ASKED_MS
+	local running = calls:content(percent.decoded(at), function(found)
+		self.leave = nil
+		if self.state ~= "asked" then return end
+		if found.is ~= "done" then return plain(self, found.is == "not now" and 503 or 404, found.is ~= "stopped" and found.why or "It was stopped.") end
+		give_content(self, request, found.value)
+	end)
+	if self.state == "asked" then self.leave = running.stop end
+end
+
 -- The device that a request comes from, or nil; its own path; and the rest of the address, which is all of it if it has none.
 local function device_of(self, request)
 	--: is(self, Visitor)
@@ -513,6 +615,7 @@ local function respond(self, request)
 		return answer(self, 200, more, way)
 	end
 	if device and (path:find("^/to/") or path:find("^/calls/")) and (request.method == "GET" or request.method == "POST" and is_own) then return reach(self, request, device, path) end
+	if device and path:find("^/content/") and (request.method == "GET" or request.method == "HEAD") then return reach_content(self, request, device, path) end
 	if request.method ~= "GET" and request.method ~= "HEAD" then return plain(self, 405, "Only GET and HEAD are allowed.") end
 	local without_body = request.method == "HEAD"
 	local function give(status, kind, body, keep, own)
@@ -571,13 +674,14 @@ function Visitor:ready()
 	push(self)
 	-- The line may have held back until there is room.
 	if self.state == "line" and self.unsent < before then self.handing:soon() end
+	pour(self)
 	if self.state == "over" or self.is_full then return end
 	local got = self.connection:read(READ)
 	-- Closed, or lost on the way, as happens with each phone. Its page tries again.
 	if not got then return close(self) end
 	if got == "" then return end
 	-- One request for each connection, so what comes after it isn't one.
-	if self.state == "asked" then return end
+	if self.state == "asked" or self.state == "giving" then return end
 	if self.state == "line" then
 		self.reader:add(got)
 		-- Nothing more is read until the line has taken what is here.
@@ -632,12 +736,12 @@ local function accept(self, connection)
 	if #self.visitors >= MOST_CONNECTIONS then return connection:close() end
 	local now, out = self.now_ms(), {}
 	--: is(out, List(String))
-	local one = setmetatable({ handing = self, connection = connection, state = "request", text = "", reader = frames.new(self.memory, MOST), line = nil, leave = nil, coming = nil,
+	local one = setmetatable({ handing = self, connection = connection, state = "request", text = "", reader = frames.new(self.memory, MOST), line = nil, leave = nil, coming = nil, giving = nil, is_content = false,
 		device = nil, out = out, at = 0, unsent = 0, moved = now, is_line = false, is_full = false, ends = now + REQUEST_MS, mode = nil,
 		now_ms = self.now_ms, log = self.log }, Visitor)
 	--: is(one.line, Optional(telling.Listening))
 	--: is(one.leave, Optional(Function({}, {})))
-	--: is(one.coming, Optional(Coming))
+	--: is(one.coming, Optional(Coming)); is(one.giving, Optional(Giving))
 	--: is(one.device, Optional(String))
 	--: is(one.mode, Optional(String))
 	self.visitors[#self.visitors + 1] = one
@@ -679,7 +783,8 @@ local function turn(self)
 		local ends = nil
 		--: is(ends, Optional(Number))
 		if one.state ~= "line" then ends = one.ends end
-		if #one.out > 0 then ends = one.state == "line" and one.moved + STUCK_MS or max(one.ends, one.moved + STUCK_MS) end
+		if one.is_content and (one.giving or #one.out > 0) then ends = one.moved + PAUSED_MS
+		elseif #one.out > 0 then ends = one.state == "line" and one.moved + STUCK_MS or max(one.ends, one.moved + STUCK_MS) end
 		if ends then
 			if ends <= now then close(one) else next_time = next_time and min(next_time, ends) or ends end
 		end

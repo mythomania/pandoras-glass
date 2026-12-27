@@ -13,7 +13,7 @@ menu = [{ kind = "blur", radius = 12 }, { kind = "color", saturation = 1.4 }, { 
 - **An empty list** means no effect. If nothing is set, windows and the command palette are blurred where the desktop can do that, unless their opacity is 0, and menus have no effect.
 - **Behind an opaque surface** nothing is calculated.
 - **Tint** isn't an effect of its own: that's the surface's color with its `opacity`.
-- **`backdrop_blur`** is the short form: `false` is an empty list for all surfaces, `true` a blur with the usual values. If both are in the same layer, `backdrop_effects` counts more.
+- **For all surfaces at once** there is `default`, as in the other tables of this kind ([settings.md](settings.md)): `backdrop_effects = { default = [] }` turns off all effects.
 
 | Kind | Values | |
 |---|---|---|

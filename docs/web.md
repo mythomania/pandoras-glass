@@ -39,7 +39,15 @@ A look refers to pictures by name, never by address, so a look from someone else
 
 ## Large tables in pages
 
-The browser scrolls the page. Rows are grouped in `tbody` elements of 100. Groups near the visible area contain real rows. The others contain only the names with `hidden="until-found"`, so the browser's search finds them. For 100,000 songs this took 228 MB in Chromium instead of 1.7 GB for all rows.
+The browser scrolls the page. Up to 30,000 rows, all of them are real elements, so that the browser's search, printing and screen readers have the whole table. They are grouped in `tbody` elements of 100: the groups near the visible area are made at once, the others while the browser has nothing else to do, and `content-visibility: auto` keeps it from laying out what isn't near. Rows that nobody can see yet are made without previews (`is_unseen` in `ui.things`' Table), so nothing is fetched for them.
+
+| 30,000 files in Chromium | memory of the tab | one step of fast scrolling |
+|---|---|---|
+| rows near the visible area only | 252 MB | 16 ms |
+| all rows, in groups of 100 | 380 to 460 MB | 20 ms (at most 63 ms) |
+| all rows in one group, `content-visibility` for each row | 1.7 GB | 115 ms |
+
+Making them all takes 0.5 s of work, spread over about 2 s. In larger tables, the groups that aren't near contain only the names with `hidden="until-found"`, which the browser's search finds. For 100,000 songs this took 228 MB instead of 1.7 GB for all rows.
 
 - When the data comes over the network, only names near the visible area are known, so the browser's search doesn't find the rest.
 - Safari supports `until-found` only partly.
@@ -90,8 +98,15 @@ If the address is `localhost`, no QR code is shown, because it would lead a phon
 
 "this is about webui not phone. partly the webui should 'just' be another projection", and "we're supposed to be a compositor ish". So the page runs the same program as the desktop: the same windows, views, actions and looks, shown by the browser. Files, thumbnails, image decoding and search stay on the computer.
 
-What works: folders, pictures, texts and 3D models (models.md), and downloading files, in windows of their own; sorting, filtering and layout of folders; and appearance settings. If the device may change things, also editing texts, showing what was changed in them, "Save a copy", cropping pictures, drawing on them, saving them without their metadata, creating, renaming, moving, copying, removing, undo, pasting, dragging and uploading files.
-**To other programs,** a file can be dragged in browsers based on Chromium, which download it where it's dropped (`DownloadURL`): one file at a time, of up to 256 MiB. Firefox and Safari have nothing like it, so there, and for several or larger files, "Download" saves them (`page/everything/downloading.js`). The browser only gets a file once all of it is there, so stopping with Esc leaves nothing behind.
+What works: folders, pictures, films and sound, texts and 3D models (models.md), and downloading files, in windows of their own; sorting, filtering and layout of folders; and appearance settings. If the device may change things, also editing texts, showing what was changed in them, "Save a copy", cropping pictures, drawing on them, saving them without their metadata, creating, renaming, moving, copying, removing, undo, pasting, dragging and uploading files.
+**To other programs,** a file can be dragged in browsers based on Chromium, which download it where it's dropped (`DownloadURL`): one file at a time. Firefox and Safari have nothing like it, so there, and for several files, "Download" saves them. It's the browser's own download (`lua/in_page/contents.lua`), so its progress and stopping it are where the browser has them, and it goes on if the page is closed.
+
+**Contents that the browser loads itself:** `content/{address}` in `lua/web/server.lua` sends a file as it reads it, a quarter of a MiB at a time, and reads the next piece when the one before has left. So its size doesn't matter for memory, and other windows and requests aren't kept waiting. A part can be asked for (`Range`), which is how `<video>` seeks and how a download goes on after an interruption. The address is resolved anew for each request, by the same way as everything else a device asks for, so it gives nothing more, and links that lead out of the shared folder are refused.
+Only sound, films and pictures without scripts are sent with their own type; HTML, SVG and all others only as downloads, because they would run with the rights of the page. A paused film may leave its connection waiting for 10 minutes; after that the browser asks again.
+Measured with a film of 2.3 GB, 20 Mbit/s and 15 minutes in Chrome with the size of a phone, on the same computer: the program took 64 to 97 MB while it played, 117 MB at most, and 75 MB before; seeking took 0.3 to 0.45 s (0.4 s in Firefox); other requests took 1 to 3 ms while it played, and up to 12 ms while the file was downloaded at about 100 MB/s.
+Browsers open at most six connections to a server that has no HTTP/2, so more than five downloads at once keep the page waiting until one is complete.
+
+**Films and sound** are played by the browser's own `<video>` with its controls (`lua/in_page/playing.lua`). What it can't decode isn't converted; the page says so and offers the download. They're recognized by the ending of their names.
 
 **Links in a shared folder** open what they lead to if that is shared as well. The computer never follows them; it only says where one inside leads, and the page opens that by its own address. For any other link the page says that it leads to something that isn't shared.
 
@@ -127,7 +142,7 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 - **`page/show.js` shows a page in any element.** `prefix` begins the IDs of each window, `page/port.js` says what is scrolled (the document or the window), and `styles.css(page, pictures, within)` limits a style sheet to one window with CSS nesting.
   Width conditions of looks still refer to the browser's window, not to the window in the page (`@container`); no view of the app uses them yet.
   An `iframe` per window would have needed none of this, but menus would be cut off at the window's edge, and every window would load the program again.
-- **Transparency:** what is behind a window shows through it, as opaque as the settings say. Effects on it (`backdrop-filter`) only apply if `backdrop_blur` or `backdrop_effects` is set: without these it's up to the desktop, which a page doesn't know. A window with opacity 0 has no border and no shadow either. Clicking through the transparent parts of a picture isn't there yet.
+- **Transparency:** what is behind a window shows through it, as opaque as the settings say. Effects on it (`backdrop-filter`) only apply if `backdrop_effects` is set: without these it's up to the desktop, which a page doesn't know. A window with opacity 0 has no border and no shadow either. Clicking through the transparent parts of a picture isn't there yet.
 
 ### Appearance settings
 

@@ -8,6 +8,7 @@ local described = require("web.described")
 local doing = require("everything.doing")
 local documents = require("ui.shown")
 local document_way = require("everything.ways.document")
+local pdf = require("in_page.pdf")
 local drawn = require("drawings.drawn")
 local elements = require("ui.elements")
 local fields = require("ui.field")
@@ -48,8 +49,6 @@ local ways = require("everything.way")
 --: ToShow = { root = browsers.Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Function({ String }, { Optional(paints.Image) }), view = Optional(ways.View), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})) }
 --: Bridge = { FILES = String, picture_of = Function({ String, Number, Number }, { paints.Image }), show = Function({ ToShow }, { Showing }), sheets = Function({ Function({ String }, { Optional(paints.Image) }), browsers.Element }, { Function({ things.Page }, { Boolean }) }), key_of = Function({ browsers.KeyboardEvent }, { controls.Key }), put_backdrop = Function({ browsers.Style, String, List(kinds.Effect), Number }, {}),
 --:   given_of = Function({ browsers.DataTransfer, Optional(browsers.DragEvent) }, { selections.Given }), pick_files = Function({ Function({ selections.Given }, {}) }, {}), difference = Function({ fields.Field }, { Optional(Difference) }), read_only = Function({ things.Field }, { things.Text }), is_text = Function({ Optional(browsers.EventTarget) }, { Boolean }), show_line = Function({ browsers.Element, Number }, {}) }
---: Downloads = { add = Function({ List(Thing), Own }, {}), stop = Function({ Own }, { Boolean }) }
---: DownloadOptions = { types = described.Types, file_of = Function({ Thing }, { files.File }), now_ms = Function({}, { Number }) }
 -- add_from(given, folder_at, from, picture_name): picture_name: without an ending, for a picture that isn't a file.
 --: Uploads = { add_from = Function({ selections.Given, String, Own, String }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 --: UploadOptions = { reach = reaching.Reach, doing = doing.Doing, now_ms = Function({}, { Number }) }
@@ -60,10 +59,10 @@ local ways = require("everything.way")
 --: Helping = { name = String, wants = Function({}, { seens.Help }), colors = Function({}, { markings.Colors }), ask = Function({ Function({ text_helping.TextHelping }, { results.Running }) }, { results.Running }) }
 -- A Side whose contents stay the bytes that came: where a function gives a results.Content, a name comes instead, and take(name) gives the bytes, only while it's being told. For what is large and no text.
 --: Buffers = { side = carried.Side, take = Function({ String }, { Optional(browsers.ArrayBuffer) }) }
--- canvas_shown(is, wants, put): a document that is a canvas, which page/drawn.js puts there: put(canvas) then, and wants(w, h) when it has this size in device pixels. picture_at(address, w, h): a picture as the page has them.
+-- canvas_shown(is, wants, put): a document that is a canvas, which page/drawn.js puts there: put(canvas) then, and wants(w, h) when it has this size in device pixels. put_there(put): a document that is a <div>, for elements: put(node) then. picture_at(address, w, h): a picture as the page has them. image_of(address, told): told(that of a data: URL, later), or told(nil) if the browser can't show it. let_go(picture): nobody shows it any more.
 -- side: of page/web/asking.js. FILES: the type of files that come from outside.
 --: Color = Function({ text_colors.What, results.Told(text_colors.Colors) }, { results.Running })
 --: Parts = { person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), letters = drawn.Style, colorer = Function({ Color }, { colorers.Colorer }), FILES = String, picture_of = Function({ String, Number, Number }, { paints.Image }), side = Function({}, { carried.Side }), buffers = Function({}, { Buffers }), bridge = Bridge,
---:   downloading = Function({ DownloadOptions }, { Downloads }), uploading = Function({ UploadOptions }, { Uploads }), dragged = Function({ described.Types, List(Thing) }, { Optional(String) }), opening_pictures = Function({ PictureOptions }, { picture.Opener }), canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.Shown }), picture_at = Function({ String, Number, Number }, { paints.Image }), drawing_documents = Function({ DocumentOptions }, { Function({ ways.Around }, { document_way.Drawn }) }), help_with = Function({ fields.Field, Helping }, {}) }
+--:   uploading = Function({ UploadOptions }, { Uploads }), put_there = Function({ Function({ browsers.Element }, {}) }, { documents.Shown }), opening_pictures = Function({ PictureOptions }, { picture.Opener }), canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.Shown }), picture_at = Function({ String, Number, Number }, { paints.Image }), image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), framed_pdf = Optional(pdf.NewFramed), help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}

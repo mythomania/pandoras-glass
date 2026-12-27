@@ -1,7 +1,7 @@
 -- What the program loads from the web by itself, as its rules (everything.web_access) have it, for its parts.
 --
 --   web_loading.new(options) -> Loading
---     network: linux.network's. settings(), change(f): the rules for everything, as everything.web_access has them. files, saving, unix_time, log: as elsewhere in the program. state, cache: folders; cache nil: nothing is kept
+--     network: linux.network's. settings(), allow(rule): the rules for everything, as everything.web_access has them. files, saving, unix_time, log: as elsewhere in the program. state, cache: folders; cache nil: nothing is kept
 --     path_of(at): the path of a thing on the disk, or nil. place_of: finding.indexed's PlaceOf. read_picture: picture.picture's read
 --   Loading:
 --     access: an everything.web_access. may_schema(address), allow_schema(host) -> why not, or nil; host nil: everything
@@ -23,7 +23,7 @@ local web_access = require("everything.web_access")
 --: Network = { to = Function({ String, Number, remote_pictures.Allowed }, { streams.Reach }), secure = Function({ String, Number, remote_pictures.Allowed }, { Optional(streams.Reach), Optional(String) }), tools = visiting.Tools }
 --: local Fit = drawn_document.Fit
 --: ReadPicture = Function({ { bytes = String }, { fit = Fit }, Function({ Optional(paints.Image), Optional(String) }, {}) }, {})
---: Options = { network = Network, settings = Function({}, { rules.Settings }), change = Function({ Function({ rules.Settings }, {}) }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, unix_time = Function({}, { Number }), log = Function({ String }, {}), state = String, cache = Optional(String),
+--: Options = { network = Network, settings = Function({}, { rules.Settings }), allow = Function({ rules.Rule }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, unix_time = Function({}, { Number }), log = Function({ String }, {}), state = String, cache = Optional(String),
 --:     path_of = Function({ String }, { Optional(String) }), place_of = indexed.PlaceOf, read_picture = ReadPicture }
 --: Loading = { access = web_access.Access, may_schema = Function({ String }, { Boolean }), allow_schema = Function({ Optional(String) }, { Optional(String) }), get = Function({ String, Optional(String), Boolean, remote_pictures.Heard }, { results.Running }), way = document_way.Web, drawn = drawn_document.Web }
 
@@ -34,7 +34,7 @@ local function anything(_) return true end
 
 function M.new(o)
 	--: is(o, Options)
-	local access = web_access.new({ settings = o.settings, change = o.change, files = o.files, saving = o.saving, path = o.state .. "/web_access.json", log = o.log })
+	local access = web_access.new({ settings = o.settings, allow = o.allow, files = o.files, saving = o.saving, path = o.state .. "/web_access.json", log = o.log })
 	local pictures = remote_pictures.new({ to = o.network.to, secure = o.network.secure, tools = o.network.tools, files = o.files, saving = o.saving, folder = o.cache and o.cache .. "/web_pictures" or nil, unix_time = o.unix_time, log = o.log })
 	local function get(address, path, is_once, told)
 		--: is(address, String); is(path, Optional(String)); is(is_once, Boolean); is(told, remote_pictures.Heard)
@@ -50,7 +50,7 @@ function M.new(o)
 	local own = { access = access, get = get, may_schema = function(address) return access.may(nil, address, "schema") end, allow_schema = function(host)
 		local rule = {} --: is(rule, rules.Rule)
 		if host then rule.host, rule.kind = host, "schema" end
-		return o.change(function(settings) settings.allow[#settings.allow + 1] = rule end)
+		return o.allow(rule)
 	end, way = { is_general = true, has_file = function(at) return o.path_of(at) ~= nil end, allow = function(at, scope, address, done) access.allow(o.path_of(at), scope, address, done) end, has_own = function(at)
 		local path = o.path_of(at)
 		return path ~= nil and access.has_own(path)

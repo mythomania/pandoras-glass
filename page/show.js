@@ -85,6 +85,7 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 	const is_rtl = document.dir === "rtl";
 	/** @type {markup.Options} */
 	const options = { prefix, pictures, documents, is_stepped: (name) => stepped?.(name) !== undefined, is_drawn: (name) => drawn?.(name) !== undefined, is_written: (name) => drawn?.(name)?.is().role === "document", rows: () => [1, 0] };
+	const unseen = { ...options, is_unseen: true };
 	/** @type {Map<string, Shown>} */
 	const tables = new Map();
 	/** @type {Map<string, { menu: menus.Menu, owner: Thing }>} */
@@ -261,8 +262,8 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 	function update_table(node, el, before, place) {
 		let table = tables.get(node.id);
 		if (!table) {
-			const rows = new Rows(node, port, el, (id, index) => {
-				const wanted = markup.row(now, tables.get(node.id)?.el ?? el, id, index, options, before);
+			const rows = new Rows(node, port, el, (id, index, is_unseen) => {
+				const wanted = markup.row(now, tables.get(node.id)?.el ?? el, id, index, is_unseen ? unseen : options, before);
 				if (wanted.kind === "words") throw new Error("a line is an element");
 				return wanted;
 			}, soon);

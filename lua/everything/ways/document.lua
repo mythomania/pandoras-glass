@@ -1,12 +1,14 @@
--- Shows a Markdown file as the document that it is, or as its text. The text, its undo steps and saving are those of the Way for texts, whose View this one wraps.
+-- Shows a document formatted (Markdown, HTML, Org, DOCX and EPUB), and those that are written as text also as that. The text, its undo steps and saving are those of the Way for texts, whose View this one wraps.
 --
---   document({ text, draw, view_of, web }) -> a Way.
+--   document({ text, drawing, view_of, web }) -> a Way. drawing: { draw, glance, reads }
 --     web: what may be loaded from the web (everything.web_access), by the thing at an address; nil: nothing is. has_file(at): whether something can be remembered for it alone. is_general: whether also for all files.
---       allow(at, scope, address, done), forget(at, done): done(why). has_own(at) text: everything.ways.text's Way. view_of("markdown"): "formatted" or "text", as set by the user; nil: formatted, unless the file is large. What was selected for a
+--       allow(at, scope, address, done), forget(at, done): done(why). has_own(at) text: everything.ways.text's Way. view_of("markdown"), or another format: "formatted" or "text", as set by the user; nil: formatted, unless the file is large. What was selected for a
 --     file is stored with its window
 --     draw(around, offer) -> a Drawn: everything.drawn_document in windows, page/everything/drawing_documents.js in a page. offer(address): somebody pressed what stands instead of a picture on the web
+--     reads: it reads files that aren't text itself, and gets "" as their content
+--     glance(content, format, told): told(a preview of a document of which this is the beginning, or all for those that aren't text), or told(nil) if there's nothing to see; nil: previews show the text
 --   Drawn:
---     shown: the content of the `document` element. show(text, ready): this is the document now. What is read and what is selected stay where they are. ready() runs later, once it can be seen or has failed, unless another one is shown first
+--     shown: the content of the `document` element. show(content, format, ready): this is the document now, in the format with this id. What is read and what is selected stay where they are. ready(nil) runs later, once it can be seen, or ready(why) if it can't be read, unless another one is shown first
 --     wear(document, scale): how it looks (everything.seen). ask(): it wants the keyboard
 --     high(wide): about how high the document is, at most `most`, in logical pixels; nil: not known
 --     headings(), go(id). place(told): told(the part of the text that is read now), or never
@@ -14,12 +16,16 @@
 --     close()
 local seens = require("everything.seen")
 local shown = require("ui.shown")
+local texts = require("unicode.texts")
+
 local fields = require("ui.field")
+local formatted = require("everything.formatted")
 local invoking = require("actions.invoking")
 local json = require("web.json")
 local pieces = require("text.pieces")
+local results = require("results")
 local things = require("ui.things")
-local texts = require("unicode.texts")
+
 local typing = require("ui.typing")
 local changes = require("things.changes")
 local way = require("everything.way")
@@ -28,12 +34,18 @@ local scopes = require("everything.web_scopes")
 
 local M = {}
 
+--: Ready = Function({ Optional(String) }, {})
+--: extends(scopes.Done, Ready)
 --: Heading = { level = Number, name = String, id = String }
---: Drawn = { shown = shown.Shown, show = Function({ String, Function({}, {}) }, {}), wear = Function({ seens.Document, Number }, {}), ask = Function({}, {}), high = Function({ Number, Number }, { Optional(Number) }), headings = Function({}, { List(Heading) }), go = Function({ String }, {}), place = Function({ Function({ fields.Place }, {}) }, {}), load = Function({ Boolean }, {}), close = Function({}, {}) }
+--: Drawn = { shown = shown.Shown, show = Function({ String, String, Ready }, {}), wear = Function({ seens.Document, Number }, {}), ask = Function({}, {}), high = Function({ Number, Number }, { Optional(Number) }), headings = Function({}, { List(Heading) }), go = Function({ String }, {}), place = Function({ Function({ fields.Place }, {}) }, {}), load = Function({ Boolean }, {}), close = Function({}, {}) }
 --: Web = { has_file = Function({ String }, { Boolean }), is_general = Boolean, allow = Function({ String, scopes.Scope, String, scopes.Done }, {}), has_own = Function({ String }, { Boolean }), forget = Function({ String, scopes.Done }, {}) }
---: Options = { text = way.Way, draw = Function({ way.Around, Function({ String }, {}) }, { Drawn }), view_of = Function({ String }, { Optional(String) }), web = Optional(Web) }
+-- version(): another number once another content was read.
+--: Packed = { view = way.View, content = Function({}, { String }), version = Function({}, { Number }) }
+--: Glance = Function({ String, String, Function({ Optional(way.Small) }, {}) }, {})
+--: Drawing = { draw = Function({ way.Around, Function({ String }, {}) }, { Drawn }), glance = Optional(Glance), reads = Optional(Boolean) }
+--: Options = { text = way.Way, drawing = Drawing, view_of = Function({ String }, { Optional(String) }), web = Optional(Web) }
 
-local ENDINGS = { md = true, markdown = true, mdown = true, mkd = true, mkdn = true } --: is(ENDINGS, Set(String))
+
 -- In bytes. Up to here it's shown within about half a second, which grows with the length.
 local LARGE = 2 ^ 20
 -- Logical pixels.
@@ -41,26 +53,62 @@ local WIDE, LEAST_HIGH, MOST_HIGH = 720, 160, 800
 -- They show something in the text.
 local IN_TEXT = { show_changes = true, show_changes_since_commit = true } --: is(IN_TEXT, Set(String))
 
+-- A file that isn't text, as the View that the formatted one wraps. content(): what was read last. nil: it isn't read here.
+local function packed(around, content)
+	--: is(around, way.Around); is(content, Optional(String))
+	local now, noted, version = content, changes.new(), 1
+	local name = around.thing.name
+	local view = { page = function()
+		return { title = name, look = around.seen("text", around.thing).document.sheet, top = {}, main = { kind = "group", key = "nothing", children = {} } }
+	end, size = function() return WIDE, MOST_HIGH end, close = function(tell) tell() end, out = function() return { is = "object", fields = {} } end, actions = function() return {} end, looked = way.nothing, reload = function(tell)
+		if not now then
+			version = version + 1
+			noted:wrote("content")
+			return tell(nil)
+		end
+		around.read_again(function(result)
+			if result.is ~= "done" then return tell(results.why(result)) end
+			if result.value ~= now then
+				now, version = result.value, version + 1
+				noted:wrote("content")
+			end
+			tell(nil)
+		end)
+	end, is_paper = true } --: is(view, way.View)
+	return { view = view, content = function() return now or "" end, version = function()
+		noted:read("content")
+		return version
+	end }
+end
+--: is_function(packed, { way.Around, Optional(String) }, { Packed })
+
 function M.new(o)
 	--: is(o, Options)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
-		local ending = around.thing.name:match("%.([^.]+)$")
-		if not ending or not ENDINGS[texts.fold(ending)] then return told(nil) end
-		o.text.open(around, function(view)
+		local format = formatted.of(around.thing.name)
+		if not format then return told(nil) end
+		local function wrap(view, bytes)
+			--: is(view, Optional(way.View)); is(bytes, Optional(Packed))
 			local get_text = view and view.text
-			local field = get_text and get_text()
-			if not view or not field then return told(view) end
+			local field = get_text and get_text() or nil
+			if not view or not field and not bytes then return told(view) end
 			local text, noted, saved, scale = view, changes.new(), around.saved, 1
 			local before = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(before, Map(String, json.Json))
 			local chosen, kept_scale = nil, before.scale --: is(chosen, Optional(String))
 			if before.as == "formatted" or before.as == "text" then chosen = before.as == "text" and "text" or "formatted" end
 			if type(kept_scale) == "number" then scale = kept_scale end
-			local wanted = chosen or o.view_of("markdown")
-			local is_large = wanted == nil and field:size() > LARGE
-			local is_text = wanted == "text" or is_large
+			local wanted = chosen or o.view_of(format)
+			local is_large = wanted == nil and field ~= nil and field:size() > LARGE
+			local is_text = field ~= nil and (wanted == "text" or is_large)
 			-- version: what is drawn; worn: how. is_due: it's drawn anew as soon as the page has been described.
 			local drawn, version, worn, worn_scale, is_due = nil, nil, nil, 1, false
+			local drawn_bytes = 0
+			local function is_drawn()
+				if field then return version ~= nil and field:is_at(version) end
+				return bytes ~= nil and drawn_bytes == bytes.version()
+			end
+			--: is_function(is_drawn, {}, { Boolean })
 			--: is(drawn, Optional(Drawn)); is(version, Optional(pieces.Pieces)); is(worn, Optional(seens.Document)); is(worn_scale, Number); is(is_due, Boolean)
 			-- The address of the picture that is asked about.
 			local asked, web = nil, o.web --: is(asked, Optional(String))
@@ -112,33 +160,40 @@ function M.new(o)
 			--: is_function(asking, { looks.Sheet }, { List(things.Thing) })
 			local function is_current(document)
 				--: is(document, seens.Document)
-				return version ~= nil and field:is_at(version) and worn == document and worn_scale == scale
+				return is_drawn() and worn == document and worn_scale == scale
 			end
 			local function draw(document, ready)
-				--: is(document, seens.Document); is(ready, Optional(Function({}, {})))
-				local one = drawn or o.draw(around, ask_about)
+				--: is(document, seens.Document); is(ready, Optional(Ready))
+				local one = drawn or o.drawing.draw(around, ask_about)
 				drawn = one
 				if worn ~= document or worn_scale ~= scale then
 					worn, worn_scale = document, scale
 					one.wear(document, scale)
 				end
-				if not version or not field:is_at(version) then
-					version = field:version()
-					one.show(field:text(), ready or way.nothing)
+				if not is_drawn() then
+					local content = ""
+					if field then
+						version = field:version()
+						content = field:text()
+					elseif bytes then
+						drawn_bytes = bytes.version()
+						content = bytes.content()
+					else end
+					one.show(content, format, ready or said)
 				end
 				return one
 			end
-			--: is_function(draw, { seens.Document, Optional(Function({}, {})) }, { Drawn })
+			--: is_function(draw, { seens.Document, Optional(Ready) }, { Drawn })
 			local function look() return around.seen("text", around.thing).document end
 			--: is_function(look, {}, { seens.Document })
 			local function show(as)
 				--: is(as, String)
 				local place, is_edit = drawn, as == "text" and not is_text
 				chosen, is_text, is_large = as, as == "text", false
-				if is_text then field:ask() else draw(look()).ask() end
+				if is_text and field then field:ask() else draw(look()).ask() end
 				noted:wrote("as")
 				around.keep()
-				if place and is_edit then place.place(function(found) if is_text then field:show_place(found) end end) end
+				if place and is_edit then place.place(function(found) if is_text and field then field:show_place(found) end end) end
 			end
 			--: is_function(show, { String }, {})
 			local zoom = text.zoom
@@ -184,10 +239,10 @@ function M.new(o)
 			end, text = function()
 				noted:read("as")
 				return is_text and field or nil
-			end, go_to_text = function()
+			end, go_to_text = field and function()
 				if not is_text then show("text") end
 				return field
-			end, out = function()
+			end or nil, out = function()
 				local out = text.out()
 				if type(out) ~= "table" or out.is ~= "object" then return out end
 				local all = {} --: is(all, Map(String, json.Json))
@@ -214,7 +269,7 @@ function M.new(o)
 						context.finish()
 					end }
 				end
-				if is_text then add("as_formatted", "formatted") else
+				if is_text then add("as_formatted", "formatted") elseif field then
 					add(field:can_change() and "edit" or "as_text", "text")
 					for _, one in ipairs(typing.actions(field)) do of_text[one.id] = true end
 				end
@@ -237,10 +292,53 @@ function M.new(o)
 				if zoom then zoom(by) end
 			end, is_paper = true, looked = text.looked, reload = text.reload } --: is(made, way.View)
 			if is_text then return told(made) end
-			draw(look(), function() told(made) end).ask()
+			draw(look(), function(why)
+				if why and field then around.say(why) end
+				if not why or field then return told(made) end
+				if drawn then drawn.close() end
+				around.refuse(why)
+				told(nil)
+			end).ask()
+		end
+		--: is_function(wrap, { Optional(way.View), Optional(Packed) }, {})
+		if not formatted.PACKED[format] then return o.text.open(around, function(view) wrap(view, nil) end) end
+		if o.drawing.reads then
+			local own = packed(around, nil)
+			return wrap(own.view, own)
+		end
+		around.read(function(content)
+			if content.is ~= "done" then return told(nil) end
+			local own = packed(around, content.value)
+			wrap(own.view, own)
 		end)
 	end
-	local own = { id = "document", shows = "files.file.File", open = open, small = o.text.small } --: is(own, way.Way)
+	local function small(begins, read, side, told, of)
+		--: is(begins, String); is(read, Function({ results.Told(String) }, {})); is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		local format, glance, of_text = formatted.of(of.name), o.drawing.glance, o.text.small
+		if not format or not of_text then return told(nil) end
+		local function look(content, otherwise)
+			--: is(content, String); is(otherwise, Function({}, {}))
+			if not glance then return otherwise() end
+			glance(content, format, function(found) if found then told(found) else otherwise() end end)
+		end
+		--: is_function(look, { String, Function({}, {}) }, {})
+		local function look_at_all(otherwise)
+			--: is(otherwise, Function({}, {}))
+			read(function(content) if content.is == "done" then look(content.value, otherwise) else otherwise() end end)
+		end
+		--: is_function(look_at_all, { Function({}, {}) }, {})
+		if formatted.PACKED[format] then return look_at_all(function() told(nil) end) end
+		of_text(begins, read, side, function(found)
+			if not found or not found.text or o.view_of(format) == "text" then return told(found) end
+			look(begins, function()
+				-- Such as a page with a long head.
+				if texts.size(begins) < way.BEGINS then return told(found) end
+				look_at_all(function() told(found) end)
+			end)
+		end, of)
+	end
+	--: is_function(small, { String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})
+	local own = { id = "document", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
 	return own
 end
 --: is_function(M.new, { Options }, { way.Way })

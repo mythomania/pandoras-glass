@@ -1,6 +1,7 @@
 // What is drawn over a plane (ui/plane.lua's Over), as the elements of an SVG: a display list as far as drawings use one.
 /** @typedef {{ x: number, y: number, w: number, h: number, corners?: number[] | undefined, border?: number }} Box */
-/** @typedef {{ tag: string, all: Record<string, string>, lines?: { lines: string[], x: number, high: number } }} Piece */
+/** node: made and kept by whoever draws it. */
+/** @typedef {{ tag: string, all: Record<string, string>, lines?: { lines: string[], x: number, high: number }, node?: Element }} Piece */
 import { family } from "./drawn.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -43,10 +44,19 @@ export class Over {
 		this.#pieces.push({ tag: "text", all: { y: at(y + ascent), fill: paint(color), "font-size": at(size), "font-family": family(), "font-weight": "400" }, lines: { lines, x, high } });
 	}
 
+	/** @param {Element} node whose attributes and content stay as they are */
+	node(node) {
+		this.#pieces.push({ tag: node.localName, all: {}, node });
+	}
+
 	/** Has the SVG show what is in it, with the elements that it has already. @param {Element} svg */
 	put(svg) {
-		this.#pieces.forEach(({ tag, all, lines }, i) => {
+		this.#pieces.forEach(({ tag, all, lines, node: own }, i) => {
 			let node = svg.children[i];
+			if (own) {
+				if (node !== own) if (node) node.replaceWith(own); else svg.append(own);
+				return;
+			}
 			if (node?.localName !== tag) {
 				const old = node;
 				node = document.createElementNS(SVG, tag);

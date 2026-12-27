@@ -119,9 +119,9 @@ local function fields_of(item, by_id)
 end
 --: is_function(fields_of, { Item, Map(String, Item) }, { Optional(schema.Fields), Optional(String) })
 
-local function read_all(content)
-	--: is(content, String)
-	local root, why = json_places.read(content)
+local function read_all(content, pause)
+	--: is(content, String); is(pause, Optional(Function({}, {})))
+	local root, why = json_places.read(content, pause)
 	if not root then return nil, why end
 	if not schema.fields(root.value) then return nil, "this isn't a canvas" end
 	local nodes, lines, by_id, numbers, edges = {}, {}, {}, {}, {}
@@ -133,6 +133,7 @@ local function read_all(content)
 	end
 	--: is_function(id_of, { JsonPlace, String, Number }, { String })
 	for number, place in ipairs(root.fields.nodes and root.fields.nodes.items or {}) do
+		if pause then pause() end
 		if not schema.fields(place.value) then return nil, "a node isn't an object" end
 		local id = id_of(place, "", number)
 		local at = { x = number_in(place, "x"), y = number_in(place, "y"), width = number_in(place, "width"), height = number_in(place, "height"), turned_radians = 0 } --: is(at, Place)
@@ -140,6 +141,7 @@ local function read_all(content)
 		nodes[#nodes + 1], by_id[id], numbers[id] = own, own, number
 	end
 	for number, place in ipairs(root.fields.edges and root.fields.edges.items or {}) do
+		if pause then pause() end
 		local from, to = by_id[text_in(place, "fromNode") or ""], by_id[text_in(place, "toNode") or ""]
 		-- One that leads nowhere is seen by nobody.
 		if not from or not to then continue end
@@ -157,18 +159,18 @@ local function read_all(content)
 	local board = { items = lines, holds = HOLDS } --: is(board, boards.Board)
 	return { root = root, file = { format = M.FORMAT, content = content, board = board }, numbers = numbers, edges = edges, by_id = by_id }, nil
 end
---: is_function(read_all, { String }, { Optional(Read), Optional(String) })
+--: is_function(read_all, { String, Optional(Function({}, {})) }, { Optional(Read), Optional(String) })
 
-local function read(content)
-	--: is(content, String)
-	local all, why = read_all(content)
+local function read(content, pause)
+	--: is(content, String); is(pause, Optional(Function({}, {})))
+	local all, why = read_all(content, pause)
 	return all and all.file, why
 end
---: is_function(read, { String }, { Optional(boards.File), Optional(String) })
+--: is_function(read, { String, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
 
 local function write(content, board)
 	--: is(content, String); is(board, boards.Board)
-	local was, why = read_all(content)
+	local was, why = read_all(content, nil)
 	if not was then return nil, why end
 	local by_id, nodes, edges, no_nodes, no_edges = {}, {}, {}, {}, {}
 	--: is(by_id, Map(String, Item)); is(nodes, List(json_items.Wanted)); is(edges, List(json_items.Wanted)); is(no_nodes, List(Number)); is(no_edges, List(Number))

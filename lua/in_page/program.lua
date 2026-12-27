@@ -9,6 +9,9 @@ local bindings = require("ui.bindings")
 local browsers = require("web.browser")
 local carried = require("web.carried")
 local described = require("web.described")
+local declared = require("data.declared")
+local declared_settings = require("everything.declared_settings")
+local contents = require("in_page.contents")
 local doing = require("everything.doing")
 local fields = require("ui.field")
 local file_carried = require("files.file_carried")
@@ -181,15 +184,13 @@ return function(browser, parts)
 	-- Look ---------------------------------------------------------------------------------------------------------------
 
 	-- On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if the settings say so.
-	shipped.look.all.blur = false
-	local look, computer = looking.new(shipped.look), looking.empty()
+	local no_effects = {} --: is(no_effects, List(json.Json))
+	local look = looking.new(declared.applied(shipped.look, { { names = { "default", "backdrop_effects", "default" }, value = { is = "list", items = no_effects } } }))
 	local own_look = first.look
-	if own_look then
-		local faults = {} --: is(faults, List(String))
-		local read, why = attempt(function() return looking.read(values.fields(json.read(own_look)), faults) end)
-		if read then computer = read else log("Can't read the settings, so the usual appearance is shown. " .. (why or "")) end
-		if #faults > 0 then log("Ignored in the settings: " .. table.concat(faults, "; ")) end
-	end
+	local read, why = attempt(function() return own_look and values.fields(json.read(own_look)) or {} end)
+	if not read then log("Can't read the settings, so the usual appearance is shown. " .. (why or "")) end
+	local computer = read or {} --: is(computer, declared.Fields)
+	local settings = declared.read(declared_settings.read, { computer }, {}, nil, nil) --: is(settings, declared_settings.Settings)
 	-- All browsers can.
 	look.blurs(true)
 	local seen = look.seen
@@ -205,7 +206,7 @@ return function(browser, parts)
 		look.by_desktop(is_dark.matches)
 		dress()
 	end)
-	local here = look_here.new({ browser = browser, log = log, look = look, computer = computer, share = first.name, changed = dress })
+	local here = look_here.new({ browser = browser, log = log, look = look, computer = declared.fields_at(computer, { "appearance" }), share = first.name, changed = dress })
 
 	-- These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {} })
@@ -396,7 +397,7 @@ return function(browser, parts)
 			end
 		end
 		order = new_order
-		here.moved(after)
+		here.changes.moved(after)
 		local from_folder, old = thing.place_of(from)
 		local to_folder = thing.place_of(to)
 		for _, one in ipairs(windows) do
@@ -420,7 +421,6 @@ return function(browser, parts)
 	local pasted = pasting.new({ reach = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function() end, log = log, wake = wake, now_ms = now_ms,
 		own_folder = function(told) told(SHARED, "") end, open = function(at, _, told) open(at, told) end })
 	local uploads = parts.uploading({ reach = reach, doing = work, now_ms = now_ms })
-	local downloads = parts.downloading({ types = types, file_of = file_of, now_ms = now_ms })
 	local drops = dropping.new({ keys = shipped.drops, can_link = false })
 	local function stamp()
 		local now = browser.Date.new()
@@ -492,7 +492,7 @@ return function(browser, parts)
 		unpack = nil,
 		-- A place for something new is asked in folder windows of the desktop (actions.places).
 		places = nil,
-		look = { seen = seen, is_dark = look.is_dark, by = here.by, again_from = function() return nil end, clearer = here.clearer, set_editor = here.set_editor, has_own = here.has_own, said = here.said, change = here.change, change_all = here.change_all, for_type = here.for_type, for_all = here.for_all, usual = here.usual, for_folders = here.for_folders },
+		look = { seen = seen, is_dark = look.is_dark, changes = here.changes },
 		follow_link = function(from, address, say)
 			if links.is_web(address) then
 				browser.open(address, "_blank", "noopener,noreferrer")
@@ -510,7 +510,7 @@ return function(browser, parts)
 			-- In seconds since 1970, with the midnight of this device.
 			local now = browser.Date.new()
 			return { now = now.getTime() / 1000, midnight = browser.Date.new(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000 }
-		end, written = writing(browser), cut = pasted.cut, move = pasted.move, stop_copying = function(own) return uploads.stop(own) or downloads.stop(own) or pasted.stop_copying(own) end,
+		end, written = writing(browser), cut = pasted.cut, move = pasted.move, stop_copying = function(own) return uploads.stop(own) or pasted.stop_copying(own) end,
 		add = function(name, content, folder_at, own, said) pasted.add(name, content, folder_at, own, nil, said) end, kept_at_once = keep, edited = function(own, name, _, _, field)
 			local typed = typed_in[own] or {} --: is(typed, Map(String, fields.Field))
 			typed[name] = field
@@ -520,7 +520,7 @@ return function(browser, parts)
 			local one, out = not_saved.find(at), {} --: is(out, Map(String, fields.Saved))
 			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.version(content), anchor = 0, caret = 0, affinity = "down", done = {}, undone = {} } end
 			return out
-		end, adopt = function() end, open_look = function() end, open_as = function() end, buttons = { signs = shipped.signs, most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
+		end, adopt = function() end, open_look = function() end, open_licenses = nil, open_as = function() end, buttons = { signs = shipped.signs, most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
 		doing = work, small = smalls.small, small_again = smalls.again, usage = usage, slots = slots.new({ is_apart = function(id)
 			local one = people[id]
 			return one ~= nil and one.is_apart == true
@@ -533,9 +533,9 @@ return function(browser, parts)
 			local many = 0
 			for _, one in ipairs(windows) do if one.own.folder() then many = many + 1 end end
 			return many
-		end, asked = nil, download = downloads.add, take = take, drops = drops, offer = function(things, verb)
+		end, asked = nil, download = function(things) contents.download(browser, types, things) end, take = take, drops = drops, offer = function(things, verb)
 			if verb == "carry" then drops.carry(things, "move", true) end
-			return offering.offer(things, verb, parts.dragged(types, things))
+			return offering.offer(things, verb, contents.dragged(browser, types, things))
 		end, takes = function(given)
 			if not first.can_arrange then return nil end
 			return given.types[handed.OWN] and handed.OWN or given.types[parts.FILES] and parts.FILES or selections.text_type(given.types)
@@ -626,7 +626,10 @@ return function(browser, parts)
 	-- What the computer does for the views -------------------------------------------------------------------------------
 
 	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.is == "done" then searching.set_there(found.value) else log(results.why(found)) end end)
-	views.new({ browser = browser, parts = parts, side = side, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, view_of = function(format) return computer.views[format] end, types = types, now_ms = now_ms, log = log }, function(all_ways, why)
+	views.new({ browser = browser, parts = parts, side = side, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, view_of = function(format)
+		local one = settings.default_view[format]
+		return one and one.value or nil
+	end, types = types, now_ms = now_ms, log = log }, function(all_ways, why)
 		if not all_ways then
 			local node = document.createElement("p")
 			node.textContent = why

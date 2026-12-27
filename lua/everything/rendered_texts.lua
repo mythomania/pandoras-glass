@@ -1,8 +1,8 @@
 -- Texts as the documents that they are, for who can't read them itself, such as a web page.
 --
---   RenderedTexts: read(what, told). what: Markdown. The text comes along, as it may not be saved yet. file: which one it is, as far as it's known; is_once: links to pictures on the web are left out, as all are loaded
---     find_block({ text, number }, told): the byte of the text where a block begins. number: of the elements directly in the <div>, from 1
---     load_picture({ file, address, is_once }, told): a picture on the web that the document has. is_once: the person wants it now, whatever the rules say (everything.web_access)
+--   RenderedTexts: read(what, told). format: one of everything.document_formats. The text comes along, as it may not be saved yet; for formats that aren't text it's "", and the file is read. file: which one it is, as far as it's known; is_once: links to pictures on the web are left out, as all are loaded
+--     find_block({ text, format, number }, told): the byte of the text where a block begins. number: of the elements directly in the <div>, from 1
+--     load_picture({ file, format, address, is_once }, told): a picture that the document has on the web, or in itself. is_once: the person wants it now, whatever the rules say (everything.web_access)
 --     allow_pictures(file, told): from now on, all pictures of this file may be loaded. nil: this device can't decide that
 --   Rendered: html: one <div class="body">, without anything that runs or loads something. Links lead where the text says, but only to http:, https:, mailto: or addresses without a scheme. Pictures have their address in data-src.
 --       Where one on the web may not be loaded, there's a link as everything.links has it (`offer`)
@@ -13,10 +13,10 @@ local results = require("results")
 
 --: local File = files.File
 --: local Running = results.Running
---: What = { text = results.Content(String), file = Optional(File), is_once = Boolean }
+--: What = { format = String, text = results.Content(String), file = Optional(File), is_once = Boolean }
 --: Rendered = { html = results.Content(String), css = String }
---: Block = { text = results.Content(String), number = Number }
---: Picture = { file = Optional(File), address = results.Content(String), is_once = Boolean }
+--: Block = { format = String, text = results.Content(String), number = Number }
+--: Picture = { format = String, file = Optional(File), address = results.Content(String), is_once = Boolean }
 --: RenderedTexts = { read = results.ReadOnly(Function({ What, results.Told(Rendered) }, { Running })), find_block = results.ReadOnly(Function({ Block, results.Told(Optional(Number)) }, { Running })),
 --:   load_picture = results.Lasting(Function({ Picture, results.Told(File) }, { Running })), allow_pictures = Optional(results.Idempotent(Function({ File, results.Told(results.Nothing) }, { Running }))) }
 

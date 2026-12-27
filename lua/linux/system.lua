@@ -47,6 +47,7 @@
 --     limit_models(most_memory, most_ms): the memory (bytes) and the time that reading a 3D model may take from now on
 --     read_model(from, done) -> { cancel }: the 3D model of a file, read in a locked process (model.reading's read). from: { path } or
 --       { bytes }. done(model, why) is called while the program waits for something. Whoever gets a model closes it
+--     pdf: PDF files, and the library for them, which has to be downloaded once (pdf.opening)
 --     problem_with_films(): why there can't be any, for people, or nil; sound alone can always be played
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
@@ -84,6 +85,7 @@
 --     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
 --     disk_folders(is_low) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
+--     answering(path, came): linux.answering's serve, at which others wait for an answer
 --     random(n) -> n random bytes
 --     launch_token() -> what the program that started this one gave it, so that its window may come to the front (xdg_activation_v1); nil if nothing
 --     passing(directory): files.passing's, for files that other programs are to have
@@ -513,6 +515,7 @@ return function(opts)
 		},
 		staying = staying.new,
 		sound = output,
+		pdf = require("pdf.opening")({ start = start, files = on_disk, memory = memory, root = opts.root, wake = socket.wake, now_ms = process.now_ms, platform = "linux-" .. opts.architecture, folder = own_data and own_data .. "/libraries" }),
 		open_film = media.open_film,
 		problem_with_films = media.problem_with_films,
 		open_picture = media.open_picture,
@@ -601,6 +604,7 @@ return function(opts)
 			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low)
 		end,
 		only_one = only_one(opts.c, memory, socket, log),
+		answering = require("linux.answering").answering(opts.c, memory, socket, log),
 		random = random,
 		launch_token = function() return env("XDG_ACTIVATION_TOKEN") end,
 		passing = function(directory) return passing.new({ files = on_disk, unix_time = process.unix_time, directory = directory }) end,

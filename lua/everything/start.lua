@@ -4,7 +4,9 @@
 --   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
 --   bin/everything drop=FILE opens what was dropped on another program, such as the shell that draws the desktop, as everything.handed_over describes it; drop=- reads it from the input. If the program doesn't run yet, that
 --                            starts it as a program of its own and ends at once, so that it doesn't end with whoever called it
---   bin/everything show=shelf  opens the shelf (docs/shelf.md): something for a key of the desktop
+--   bin/everything do ACTION [ARGUMENTS]  does an action that needs no window, such as shelf or capture_screen: something for a key of the desktop. ARGUMENTS: a JSON object
+--                            It waits for the action and prints its result (docs/asking.md). It ends with 0: done, or the person accepted; 1: they gave up;
+--                            2: they closed the window without answering; 3: the program ended first or couldn't be started; 4: the command was wrong
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
 --   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
 --   bin/everything change=PATH  the same, and it can be changed there
@@ -21,7 +23,6 @@ end
 local state, on_web, on_web_changes
 local dropped, is_handed = nil, false --: is(dropped, Optional(String))
 local named, is_path = {}, false
-local shows --: is(shows, Optional(String))
 -- `do ID [ARGUMENTS]` is an action for the running program, or for this one.
 local action, action_args, arguments = require("everything.asked").action_in(arg)
 for _, one in ipairs(arguments) do
@@ -29,14 +30,7 @@ for _, one in ipairs(arguments) do
 	local shares = not is_path and one:match("^web=(.+)$")
 	local changes = not is_path and one:match("^change=(.+)$")
 	local from = not is_path and one:match("^drop=(.+)$")
-	local show = not is_path and one:match("^show=(.*)$")
 	if where then state = where
-	elseif show then
-		if show ~= "shelf" then
-			log("Can't show " .. show .. ". There is only show=shelf.")
-			os.exit(1)
-		end
-		shows = show
 	elseif from then
 		local file, trouble = io.stdin, nil
 		is_handed = from == "-"
@@ -49,13 +43,13 @@ for _, one in ipairs(arguments) do
 	elseif shares or changes then on_web, on_web_changes = shares or changes, changes ~= nil
 	elseif one == "--" and not is_path then is_path = true
 	elseif one:sub(1, 1) == "-" and not is_path then
-		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [show=shelf] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...], or everything do ACTION [ARGUMENTS as a JSON object]")
+		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...], or everything do ACTION [ARGUMENTS as a JSON object]")
 		os.exit(1)
 	else named[#named + 1] = one end
 end
 if action and not action:find("^[%w_.]+$") then
-	log("Usage: everything do ACTION [ARGUMENTS as a JSON object]. A file that is called “do” is opened with: everything -- do")
-	os.exit(1)
+	log("Usage: everything do ACTION [ARGUMENTS as a JSON object]. A file that is called “do” is opened with: everything -- do\nIt ends with 0: done, or you accepted; 1: you gave up; 2: you closed the window without answering; 3: the program ended first or couldn't be started; 4: the command was wrong")
+	os.exit(require("everything.asked").EXIT.wrong)
 end
 -- If the program runs already, a start only passes on what to open, or calls up finding. That is done with the C library alone: loading all that a program with windows needs
 -- takes about six times as long. In the same order as below: what to open is written before the other is told. The folder is the one that the system has for the state.
@@ -69,13 +63,34 @@ if jit.os == "Linux" and not state and not on_web then
 	if token == "" then token = nil end
 	local directory = join(state_home, "everything")
 	local asks = require("everything.asked")
+	-- An action is handed over with a ticket, and this waits for its result at the program's socket. If no instance runs, one is started that doesn't end with this.
+	if action then
+		local ticket = (files.random(8):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
+		local ok, trouble = on_disk.make_private(directory)
+		if ok then ok, trouble = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random }).put_action(action, action_args, token, ticket) end
+		if ok and not require("linux.calling")(few.c, few.memory, "everything " .. directory) then
+			local file = io.open(root .. "/source", "rb")
+			local from = file and file:read("*a") or root
+			if file then file:close() end
+			if os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((from .. "/bin/everything"):gsub("'", "'\\''"))) ~= 0 then ok, trouble = nil, "the program can't be started" end
+		end
+		local answer = nil
+		if ok then answer, trouble = require("linux.answering").awaiting(few.c, few.memory, require("linux.sockets")(few.c, few.memory, log))(directory .. "/asked/answer.socket", ticket, 20000) end
+		local status, text = (answer or ""):match("^(%d+)\n(.*)$")
+		if not status then
+			log("No answer: " .. tostring(trouble or "it wasn't one"))
+			os.exit(asks.EXIT.unreachable)
+		end
+		-- What went wrong is for people; a result is for whoever called.
+		if tonumber(status) == asks.EXIT.wrong then log(text) else io.stdout:write(text) end
+		os.exit(tonumber(status))
+	end
 	local wanted, not_there = asks.files_in(named, on_disk)
 	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
 		local asking = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random })
-		if action then is_passed = asking.put_action(action, action_args, token) == true
-		elseif #wanted > 0 or token and not dropped and not shows then is_passed = asking.put(wanted, token) == true end
+		if action then is_passed = asking.put_action(action, action_args, token, "") == true
+		elseif #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
 		if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
-		if shows and asking.put_shown(shows, token) then shows, is_passed = nil, true end
 		if (is_passed or #wanted == 0 and not token and not dropped and not action) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
 			for _, one in ipairs(not_there) do log(one) end
 			os.exit(#not_there == 0 and 0 or 1)
@@ -110,44 +125,43 @@ if dropped then
 	local ok, trouble = asked.put_given(dropped, token)
 	if not ok then log("Can't pass on what was dropped: " .. tostring(trouble)) end
 end
-if shows then
-	local ok, trouble = asked.put_shown(shows, token)
-	if not ok then log("Can't pass on what to show: " .. tostring(trouble)) end
-end
 -- Here no instance runs: it would have been told above.
 if is_handed and jit.os == "Linux" and #named == 0 and not own_state and not on_web and os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((sys.files.realpath(source .. "/bin/everything") or source .. "/bin/everything"):gsub("'", "'\\''"))) == 0 then os.exit(0) end
 if action and not is_passed then
-	local ok, trouble = asked.put_action(action, action_args, token)
+	local ok, trouble = asked.put_action(action, action_args, token, "")
 	if not ok then log("Can't pass on what to do: " .. tostring(trouble)) end
-elseif (#wanted > 0 or token and not shows) and not is_passed then
+elseif (#wanted > 0 or token) and not is_passed then
 	local ok, trouble = asked.put(wanted, token)
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
 
 local program, sharing, indexes, windows
+-- Where a start with `do` waits for its action's result: there once this is the one instance. nil where no system gives such a place.
+local answers
 -- done: called when the actions that were asked for allow other windows to open.
 local function hear_asked(is_start, done)
 	-- The same can have been asked for twice, such as by a start that failed.
-	local paths, by, is_given, is_in, is_shown, acts = {}, nil, false, {}, false, {}
+	local paths, by, is_given, is_in, acts = {}, nil, false, {}, {}
 	for _, one in ipairs(asked.take()) do
 		acts[#acts + 1] = one.action
 		for _, path in ipairs(one.paths) do
 			if not is_in[path] then paths[#paths + 1], is_in[path] = path, true end
 		end
 		by = one.token or by
-		if one.shown then is_shown = true end
 		if one.given then
 			is_given = true
 			local it, trouble = require("everything.handed_over").read(one.given, function(fn) sys.wake(fn, sys.now_ms()) end)
 			if it then program.dropped(it.given, it.spot) else program.say("Can't open what was dropped: " .. tostring(trouble)) end
 		end
 	end
-	if is_shown then program.show_shelf(by) end
-	if #paths > 0 or not is_start and not is_given and not is_shown and #acts == 0 then program.asked(paths, by) end
+	if #paths > 0 or not is_start and not is_given and #acts == 0 then program.asked(paths, by) end
 	local function go(i)
 		local one = acts[i]
 		if not one then return done() end
-		program.act(one.id, one.args, function() go(i + 1) end)
+		local waited = one.ticket and answers and answers.expect(one.ticket)
+		program.act(one.id, one.args, by, function(status, text)
+			if waited then waited.finish(status, text) elseif status == asks.EXIT.wrong then program.say(text) end
+		end, function() go(i + 1) end)
 	end
 	go(1)
 end
@@ -156,6 +170,10 @@ local free, why = sys.only_one("everything " .. state, function() if program the
 if not free then
 	if why ~= "it runs already" then log(why) end
 	os.exit(why == "it runs already" and #not_there == 0 and 0 or 1)
+end
+if sys.answering then
+	assert(sys.files.make_private(state .. "/asked"))
+	answers = require("everything.starting.answers")({ serve = sys.answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log })
 end
 
 local described = require("web.described")
@@ -193,7 +211,7 @@ local clock = sys.zone()
 local zone = clock and zones.read("here", clock) or zones.utc
 -- Beside a window, once there is one.
 local function say(text) if program then program.say(text) end end
-local clipboard = require("everything.starting.clipboard")({ sys = sys, log = log, state = state, shipped = shipped.clipboard, zone = zone, say = say, file_name = require("everything.settings").NAME })
+local clipboard = require("everything.starting.clipboard")({ sys = sys, log = log, state = state, zone = zone, say = say, file_name = require("everything.settings").NAME })
 local history = clipboard.history
 local begins = { open = function(side) return require("everything.opener_carried").Opener(side).write(opener, "open") end,
 	[copying.PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(require("clipboard.history_folder").folder(history, tools_), copying.PLACE) end }
@@ -243,12 +261,14 @@ windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Ev
 -- The settings ---------------------------------------------------------------------------------------
 --
 -- One file for the person to read and change (docs/settings.md). It's made when they first change something, or open it. Only this part opens it.
-local own_settings, settings_before, settings_described = require("everything.settings"), require("everything.settings_before"), require("everything.settings_described")
+local own_settings, declared_settings = require("everything.settings"), require("everything.declared_settings")
 local settings_at = assert(sys.own_path("settings"))
 local settings_path = settings_at .. "/" .. own_settings.NAME
+-- early: what was wrong with the file before there were windows to say it in.
+local early
 local function tell(why)
 	log(why)
-	if program then program.say(why) end
+	if program then program.say(why) else early = why end
 end
 -- Where it's written: what a link leads to, if that can be; not one that Home Manager has put there, where what is changed would be gone with the next switch. Nor a file that somebody has made read-only, which could be replaced.
 local function settings_target()
@@ -258,67 +278,30 @@ local function settings_target()
 	if target and sys.files.can_write(target) and sys.files.can_write((target:match("^(.*)/"))) then return target, nil end
 	return nil, own_settings.NAME .. (is_link and " is a link to " .. tostring(target or sys.files.read_link(settings_path)) .. ", which is read-only" or " is read-only") .. ". Changes apply and are kept, but not in this file."
 end
--- What was in several files before is taken over once. They stay as they are.
-local taken_over
-if not sys.files.kind(settings_path) and not sys.files.is_link(settings_path) then
-	local files, faults = {}, {}
-	for _, name in ipairs({ "look", "clipboard", "sharing", "indexing", "notebooks" }) do
-		local path = settings_at .. "/" .. name .. ".json"
-		local text = saving.read(sys.files.realpath(path) or path)
-		if text and text:find("%S") then
-			files[name] = json.read_any(text)
-			if not files[name] then faults[#faults + 1] = name .. ".json, which isn't valid JSON" end
-		end
-	end
-	files.open = json.read_any(saving.read(state .. "/open.json") or "")
-	-- A change of look.json that wasn't written yet.
-	local held = files.open and files.open.is == "object" and files.open.fields.look
-	held = type(held) == "table" and held.is == "object" and held.fields.held
-	if type(held) == "string" and json.read_any(held) then files.look = json.read_any(held) end
-	local fields = settings_before.all(files, json.read_any(shipped.clipboard).fields.rules, settings_described.holds, faults)
-	table.sort(faults)
-	local missing = #faults > 0 and "Not taken over: " .. table.concat(faults, "; ") .. "." or ""
-	if next(fields) then
-		local text, why = own_settings.text_of(fields)
-		if not text then log("The settings of earlier versions can't be taken over: " .. tostring(why))
-		else
-			local ok, trouble = sys.files.make_private(settings_at)
-			if ok then ok, trouble = sys.replace_file(settings_path, text) end
-			-- Then it's tried again with the first change.
-			if not ok then log("Can't save " .. settings_path .. ": " .. tostring(trouble)) end
-			taken_over = text
-		end
-	end
-	if taken_over then missing = "All settings are in " .. own_settings.NAME .. " now. The previous settings files are unchanged, but no longer used. " .. missing end
-	if missing ~= "" then
-		log(missing)
-		-- Beside a window, once there is one.
-		sys.wake(function() if program then program.say(missing) end end, sys.now_ms() + 3000)
-	end
-end
-local card_ids, command_ids = {}, {}
-for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then card_ids[#card_ids + 1] = card.id end end
+-- The names that the settings window offers where a declaration can't have them.
+local known_names = { commands = {}, types = {}, graphics_cards = {} }
+for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then table.insert(known_names.graphics_cards, { name = card.id }) end end
+for i, name in ipairs({ "folder", "picture", "film", "model", "data", "text", "unknown" }) do known_names.types[i] = { name = name } end
 do
-	local known = {}
+	local seen = {}
 	for _, list in ipairs({ shipped.bindings, require("ui.text_commands").bindings }) do for _, one in ipairs(list) do
-		if not known[one.id] then command_ids[#command_ids + 1] = one.id end
-		known[one.id] = true
+		if not seen[one.id] then table.insert(known_names.commands, { name = one.id }) end
+		seen[one.id] = true
 	end end
-	table.sort(command_ids)
+	table.sort(known_names.commands, function(a, b) return a.name < b.name end)
 end
-local settings = own_settings.new({ others = { appearance = true, default_view = true, json_schemas = true, web_access = true, model_limits = true }, now = settings_before.now, problem = function()
+local settings = own_settings.new({ problem = function()
 	local _, why = settings_target()
 	return why
-end, description = { type = settings_described.type({ "folder", "picture", "film", "model", "data", "text", "unknown" }, card_ids, command_ids), names = {}, opens = { "appearance", "appearance/default" }, has_all = true, holds = function(names)
-	return look and look.holds(names) or settings_described.holds(names)
+end, description = { type = require("data.declared").type(declared_settings.read, known_names), names = {}, opens = { "appearance", "appearance/default" }, has_all = true, holds = function(names)
+	return look and look.holds(names)
 end, note = function(names, said) return look and look.note(names, said) end },
-	now_ms = sys.now_ms, wake = sys.wake, told = tell, read = function() return saving.read(sys.files.realpath(settings_path) or settings_path) or taken_over end, write = function(bytes, done)
+	now_ms = sys.now_ms, wake = sys.wake, told = tell, read = function() return saving.read(sys.files.realpath(settings_path) or settings_path) end, write = function(bytes, done)
 		local target, no = settings_target()
 		if not target then return done(false, no) end
 		local there, why = sys.files.make_private(settings_at)
 		if not there then return done(false, "Can't create " .. settings_at .. ": " .. tostring(why)) end
 		saving.replace(target, bytes, function(ok, trouble)
-			if ok then taken_over = nil end
 			done(ok, trouble and "Can't save " .. own_settings.NAME .. ": " .. trouble or "")
 		end)
 	end })
@@ -327,7 +310,7 @@ local function settings_file()
 	settings.flush()
 	if not sys.files.kind(settings_path) then
 		local ok, why = sys.files.make_private(settings_at)
-		if ok then ok, why = sys.replace_file(settings_path, taken_over or "", true) end
+		if ok then ok, why = sys.replace_file(settings_path, "", true) end
 		if not ok then return nil, "Can't save " .. own_settings.NAME .. ": " .. tostring(why) end
 		settings.again()
 	end
@@ -337,11 +320,19 @@ local function open_settings()
 	local path, why = settings_file()
 	if path then program.asked({ path }) else program.say(why) end
 end
-look = require("everything.look").new({ first = shipped.look, settings = settings, usual_font = fonts.usual, told = tell })
-local backgrounds = require("everything.starting.checking_names")({ sys = sys, log = log, look = look, home = home, shipped_face = fonts.shipped_face, say = say })
+look = require("everything.look").new({ first = shipped.look, settings = settings, usual_font = fonts.usual })
+-- For other editors, which know settings.toml from this file (docs/settings.md). After the start, as nobody waits for it.
+sys.wake(function()
+	local folder = sys.own_path("cache")
+	if not folder or not sys.files.make_private(folder) then return end
+	local path, type_ = folder .. "/settings.schema.json", require("data.declared").type(declared_settings.read, known_names)
+	local text = require("web.json").write_any(require("data.schema_of")(type_, "Settings of Everything"))
+	if saving.read(path) ~= text then saving.replace(path, text, function(_, trouble) if trouble then log("Can't save " .. path .. ": " .. trouble) end end) end
+end, sys.now_ms() + 3000)
+local backgrounds = require("everything.starting.checking_names")({ sys = sys, log = log, look = look, settings = settings, home = home, shipped_face = fonts.shipped_face, say = say })
 if sys.graphics then
 	local function card_changed()
-		sys.graphics.choose(look.own().graphics_card or "none", function(why)
+		sys.graphics.choose(settings.now().graphics_card.value, function(why)
 			log(why)
 			if program then program.say(why) end
 		end)
@@ -371,7 +362,7 @@ if sys.last_commit then
 		return path and since.follow(path, told)
 	end, later = function(f) sys.wake(f, 0) end }
 end
-local schemas = require("everything.starting.schemas")({ sys = sys, root = root, log = log, state = state, look = look, saving = saving, home = home, path_of = on_disk.path_of })
+local schemas = require("everything.starting.schemas")({ sys = sys, root = root, log = log, state = state, look = look, settings = settings, saving = saving, home = home, path_of = on_disk.path_of })
 local function target_of(at)
 	local path = on_disk.path_of(at)
 	local real = path and sys.files.realpath(path)
@@ -382,9 +373,13 @@ local function picture_of(list, w, h, scale)
 	list:replay(surface, 0, 0, scale, sys.glyphs)
 	return surface
 end
-local models = require("everything.starting.models")({ sys = sys, look = look, path_of = on_disk.path_of })
-local ways = require("everything.starting.ways")({ sys = sys, look = look, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
-	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped })
+local models = require("everything.starting.models")({ sys = sys, look = look, settings = settings, path_of = on_disk.path_of })
+local ways = require("everything.starting.ways")({ sys = sys, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
+	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped,
+	above = function(at)
+		local place = (on_disk.path_of(at) or "/"):match("^(.*)/[^/]+$")
+		return place and on_disk.folder_at(reach, place == "" and "/" or place)
+	end, picture_of = function(list, w, h) return picture_of(list, w, h, 1) end })
 
 -- What is searched, and what is shared -----------------------------------------------------------------
 
@@ -443,14 +438,14 @@ tools[#tools + 1] = { id = "shelf", run = function() program.show_shelf(nil) end
 for _, one in ipairs(copies.tools) do tools[#tools + 1] = one end
 tools[#tools + 1] = require("everything.font_shown")({ confirm = function(asked) program.confirm(asked) end, say = function(text) program.say(text) end, name_of = sys.fonts.name, shown = sys.files.shown })
 local pick = require("everything.eyedropper").new({ windows = windows, person = person, stands = sys.stands, take_screens = sys.take_screens, pick_elsewhere = sys.pick_color, picture_of = picture_of, style = ways.letters,
-	colors = function() return look.seen(nil, nil).panel end, write = function(color) return notations.by_id(look.own().color_notation).write(color) end,
+	colors = function() return look.seen(nil, nil).panel end, write = function(color) return notations.by_id(settings.now().color_notation.value).write(color) end,
 	now_ms = sys.now_ms, wake = sys.wake, log = log, say = function(text) program.say(text) end })
 -- inside: the window that it was called from, or nil
 local function copy_color(inside)
 	pick(function(color, at)
 		local own = at or inside
 		if not color then return end
-		local text = notations.by_id(look.own().color_notation).write(color)
+		local text = notations.by_id(settings.now().color_notation.value).write(color)
 		if own then own.copy_text("clipboard", text) end
 		program.say((own and "Copied " or "") .. text)
 	end)
@@ -525,7 +520,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		layout = around.all[shipped.around],
 		blank = ways.blank,
 	},
-	look = look, settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
+	look = look, licenses = source .. "/licenses", settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
 	file_system_of = function(path)
 		local there = sys.files.status(path)
 		return there and there.device
@@ -557,6 +552,7 @@ repeat
 			-- Before the start, so that the search window isn't opened beside it.
 			-- An action that was asked for with the start is done before the windows of the last run come back: a picture of the screen is of what was there.
 			hear_asked(true, function() program.start() end)
+			if early then sys.wake(function() program.say(early) end, sys.now_ms() + 1000) end
 		end
 		-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 		repeat
@@ -589,6 +585,7 @@ indexes.close()
 if page then page:stop() end
 disk.close()
 saving.finish()
+if answers then answers.stop() end
 free()
 if versions then versions.finish() end
 if not ok and was_shown ~= INTERRUPTED then error(was_shown, 0) end

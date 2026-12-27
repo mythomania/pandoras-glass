@@ -1,28 +1,29 @@
 -- The person's settings: one file, settings.toml, which nothing else reads or writes. docs/settings.md says what is in it. It's read again whenever it changes. Changes made in the program apply immediately. They're written after a pause
 -- (SAVE_MS), or when the window with the settings is saved or closed. Only the affected lines are edited.
 --
---   settings.new({ description, now, others, read, write, problem, told, now_ms, wake }) -> Settings
---     description: what can be in it. now(where, name) -> what an old name in that table is called now, or nil, for messages. others: outermost names whose insides somebody else checks for unknown names
+--   settings.new({ description, read, write, problem, told, now_ms, wake }) -> Settings
+--     description: what can be in it, for the window that shows it
 --     read() -> the file's bytes, or nil. write(bytes, done): done(ok, why); from then on, read() gives these bytes, unless it failed. Before: not
 --     problem() -> why the file can't be written, or nil. told(why): the file can't be read, so the previous settings stay, or it contains invalid values, which are ignored
 --   Settings:
---     add(f) -> stop: f(fields) takes what it needs of the settings, now and after any change. It gives back what it ignores, for the person. A name that isn't there isn't set
---     fields(): the same
---     change(before, after) -> why it isn't possible, or nil. Both are fields: what is different between them is changed in the file
---     set(names, value) -> the same. names: from the outside in. value nil: it isn't set any more
+--     now() -> everything.declared_settings' Settings: the same table until they change
+--     follow(f) -> stop: f(now()), now and after any change. It gives back what it can't use, for the person
+--     fields(): as they are in the file
+--     change(changes) -> why it isn't possible, or nil. They're made with those of now(), such as { now().desktop.accept_drops_on_desktop.to(true) }
 --     again(): the file may have changed
 --     applied: for the window that shows the file (everything.way)
 --     flush(): writes pending changes
 --     out(), restore(kept), changed(f): keep pending changes in the program's state. f() is called when they change
---   settings.differences(before, after) -> what change does, as List(Change)
---   settings.text_of(fields) -> a file with them
+
+local declared = require("data.declared")
+local declared_settings = require("everything.declared_settings")
 local descriptions = require("data.description")
 local json = require("web.json")
 local languages = require("data.languages")
 local parts = require("data.parts")
 local selections = require("window.selections")
 local setting = require("data.setting")
-local types = require("net.types")
+
 local data_value = require("data.value")
 local values = require("web.values")
 local way = require("everything.way")
@@ -31,9 +32,9 @@ local M = {}
 
 --: local Json = json.Json
 --: Fields = Map(String, Json)
---: Take = Function({ Fields }, { List(String) })
---: Options = { description = descriptions.Description, now = Function({ String, String }, { Optional(String) }), others = Set(String), read = Function({}, { Optional(String) }), write = Function({ String, Function({ Boolean, String }, {}) }, {}), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
---: Settings = { add = Function({ Take }, { Function({}, {}) }), fields = Function({}, { Fields }), change = Function({ Fields, Fields }, { Optional(String) }), set = Function({ List(String), Optional(Json) }, { Optional(String) }), again = Function({}, {}), applied = way.Applied, flush = Function({}, {}), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
+--: Take = Function({ declared_settings.Settings }, { List(String) })
+--: Options = { description = descriptions.Description, read = Function({}, { Optional(String) }), write = Function({ String, Function({ Boolean, String }, {}) }, {}), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Settings = { now = Function({}, { declared_settings.Settings }), follow = Function({ Take }, { Function({}, {}) }), fields = Function({}, { Fields }), change = Function({ List(declared.Change) }, { Optional(String) }), again = Function({}, {}), applied = way.Applied, flush = Function({}, {}), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
 -- added: the value is what was there with these at the end, so the list keeps its comments.
 --: Change = { names = List(String), value = Optional(Json), added = Optional(List(Json)) }
 
@@ -92,33 +93,6 @@ local function added(before, after)
 end
 --: is_function(added, { Optional(Json), Optional(Json) }, { Optional(List(Json)) })
 
--- Removed objects are emptied instead, so that unknown fields in them are preserved.
-local function between(before, after, names, out)
-	--: is(before, Fields); is(after, Fields); is(names, List(String)); is(out, List(Change))
-	local all = {} --: is(all, List(String))
-	for name in pairs(before) do all[#all + 1] = name end
-	for name in pairs(after) do if before[name] == nil then all[#all + 1] = name end end
-	table.sort(all)
-	for _, name in ipairs(all) do
-		local own, one, other = { unpack(names) }, before[name], after[name] --: is(own, List(String))
-		own[#own + 1] = name
-		local from = type(one) == "table" and one.is == "object" and one.fields or nil
-		local to = type(other) == "table" and other.is == "object" and other.fields or nil
-		if from and next(from) and to and not next(to) then out[#out + 1] = { names = own, value = other }
-		elseif from and (to or other == nil and next(from)) then between(from, to or {}, own, out)
-		elseif one ~= other and not (type(one) == "table" and type(other) == "table" and in_a_line(one) == in_a_line(other)) then out[#out + 1] = { names = own, value = other, added = added(one, other) } end
-	end
-end
---: is_function(between, { Fields, Fields, List(String), List(Change) }, {})
-
-function M.differences(before, after)
-	--: is(before, Fields); is(after, Fields)
-	local out = {} --: is(out, List(Change))
-	between(before, after, {}, out)
-	return out
-end
---: is_function(M.differences, { Fields, Fields }, { List(Change) })
-
 local function changed_text(text, all)
 	--: is(text, String); is(all, List(Change))
 	for _, one in ipairs(all) do
@@ -146,40 +120,18 @@ local function changed_text(text, all)
 end
 --: is_function(changed_text, { String, List(Change) }, { Optional(String), Optional(String) })
 
-function M.text_of(fields)
-	--: is(fields, Fields)
-	return changed_text("", M.differences({}, fields))
-end
---: is_function(M.text_of, { Fields }, { Optional(String), Optional(String) })
 
 function M.new(o)
 	--: is(o, Options)
 	-- given: the file's content, "" if there is none. held: the newer content that isn't written yet. shown: the window that shows the file, whose text applies while it's open.
 	local given, held, shown, changed = nil, nil, nil, nil
 	--: is(given, Optional(String)); is(held, Optional(String)); is(shown, Optional(way.Shown)); is(changed, Optional(Function({}, {})))
-	local takers, fields = {}, {} --: is(takers, List(Take)); is(fields, Fields)
-	local function find_unknown(type_, own, where, faults)
-		--: is(type_, types.Type); is(own, Fields); is(where, String); is(faults, List(String))
-		if type_.is ~= "record" then return end
-		local known = {} --: is(known, Map(String, types.Type))
-		for _, one in ipairs(type_.fields) do known[one.name] = one.type end
-		for name, value in pairs(own) do
-			local at, inner = where == "" and name or where .. "." .. name, known[name] or type_.others
-			if not inner then
-				local now = o.now(where, name)
-				faults[#faults + 1] = at .. (now and " is now called " .. now or " is unknown")
-				continue
-			end
-			local inside = type(value) == "table" and value.is == "object" and value.fields
-			if inside and not o.others[at] then find_unknown(inner, inside, at, faults) end
-		end
-	end
-	--: is_function(find_unknown, { types.Type, Fields, String, List(String) }, {})
+	local takers, fields, now = {}, {}, declared_settings.NONE --: is(takers, List(Take)); is(fields, Fields)
 	local function text_now() return shown and shown.text() or held or given or "" end
 	--: is_function(text_now, {}, { String })
 	local function tell_ignored(faults)
 		--: is(faults, List(String))
-		if #faults > 0 then o.told("Ignored in " .. M.NAME .. ": " .. table.concat(faults, "; ") .. ".") end
+		if #faults > 0 then o.told("Mistake in " .. M.NAME .. ": " .. table.concat(faults, "; ") .. ".") end
 	end
 	-- is_told: whether to tell the user about problems.
 	local function apply(is_told)
@@ -189,11 +141,10 @@ function M.new(o)
 			if is_told then o.told("Can't read " .. M.NAME .. ", so the settings are unchanged: " .. tostring(why)) end
 			return
 		end
-		fields = new
 		local faults = {} --: is(faults, List(String))
-		find_unknown(o.description.type, new, "", faults)
+		fields, now = new, declared.read(declared_settings.read, { new }, {}, function(fault) faults[#faults + 1] = fault end, nil)
 		table.sort(faults)
-		for _, take in ipairs({ unpack(takers) }) do for _, one in ipairs(take(new)) do faults[#faults + 1] = one end end
+		for _, take in ipairs({ unpack(takers) }) do for _, one in ipairs(take(now)) do faults[#faults + 1] = one end end
 		if is_told then tell_ignored(faults) end
 	end
 	--: is_function(apply, { Boolean }, {})
@@ -305,16 +256,24 @@ function M.new(o)
 		local a, b = data_value.read(spoken, from), data_value.read(spoken, to)
 		if not a or not b then return nil, {} end
 		local new, gone = {}, {} --: is(new, List(Change)); is(gone, List(String))
-		for _, one in ipairs(M.differences(a, b)) do if one.value == nil then gone[#gone + 1] = table.concat(one.names, ".") else new[#new + 1] = one end end
+		for _, one in ipairs(declared.differences(a, b)) do if one.value == nil then gone[#gone + 1] = table.concat(one.names, ".") else new[#new + 1] = { names = one.names, value = one.value, added = nil } end end
 		local text = changed_text("", new)
 		return text and selections.text(text) or nil, gone
 	end } --: is(applied, way.Applied)
 	again()
-	return { add = function(take)
+	return { now = function() return now end, follow = function(take)
 		takers[#takers + 1] = take
-		tell_ignored(take(fields))
+		tell_ignored(take(now))
 		return function() for i, one in ipairs(takers) do if one == take then table.remove(takers, i) break end end end
-	end, fields = function() return fields end, change = function(before, after) return write(M.differences(before, after)) end, set = function(names, value) return write({ { names = names, value = value } }) end,
+	end, fields = function() return fields end, change = function(changes)
+		local all = {} --: is(all, List(Change))
+		for _, one in ipairs(changes) do
+			local before = declared.at(fields, one.names)
+			-- What isn't there can't be taken out.
+			if one.value ~= nil or before ~= nil then all[#all + 1] = { names = one.names, value = one.value, added = added(before, one.value) } end
+		end
+		return write(all)
+	end,
 		again = again, applied = applied, flush = flush, changed = function(f) changed = f end, out = function()
 			return held and object({ held = held, base = base }) or nil
 		end, restore = function(kept)

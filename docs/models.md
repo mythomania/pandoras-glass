@@ -266,8 +266,9 @@ where a file brings no lights, or go.
   a drag (WCAG 2.5.7). "Reset view" is an action and a visible button. All bindings are data in `shipped.lua`, like the others.
 - **Dragging a picture moves its window or drags the file** when all of it is visible [R]. On a model the drag turns it, and the file is dragged by its
   name beside the window. That differs from pictures, and the user hasn't seen it.
-- **Background:** none, as for pictures ("i prefer transparent background"), and `transparent_picture_background` applies. In step 1 the whole window takes the
-  pointer. Passing clicks through where the frame is transparent, as pictures do, is possible from the frame's alpha.
+- **Background:** none, as for pictures ("i prefer transparent background"), and `transparent_picture_background` applies. Where nothing of the
+  model is drawn, the pointer goes to what is behind the window, as for pictures (`click_through_empty_space`, on for models unless the settings say otherwise). With that
+  off, the whole window is the model's, and a drag that turns it can begin on the empty space beside it. In a web page there is nothing behind, so it always can.
 - **After a restart** the window has the same view: `out()` holds the camera, the scene and, later, the animation and its time.
 - **If the file changes,** it's read again and the view stays (`View.looked`, `reload`).
 - **If the card's process is lost,** the last frame stays, the window says so, and the next view starts a new one and sends the buffers again from
@@ -306,8 +307,8 @@ the page is a thin client that is "not fucking vnc". So in a page the browser dr
 design. **Built:** `lua/model/sent.lua` (the two runs of bytes and the description), `lua/everything/drawing_models.lua` (the computer's answers, by the
 file), `lua/in_page/opening_models.lua` (the page's side, WebGL 2, Lua compiled for the page) and `lua/model/shading.lua` (the shading text that the
 card's `solid.frag` and the browser's shader share). Seen in headless Chrome and Firefox with made-up models: a textured scene with a translucent
-part, and a torus of a million triangles (24 MB in six pieces). A model with more geometry than `max_web_page_geometry_mebibytes` isn't loaded by itself: the page shows the computer's picture of it, says so, and
-the menu has "Load anyway". The textures of one model stay under `max_web_page_texture_memory_mebibytes`; the largest are asked for smaller. The page asks
+part, and a torus of a million triangles (24 MB in six pieces). A model with more geometry than `max_web_page_geometry_mebibytes` isn't loaded by itself: the page shows the computer's picture of it, says so above the picture, and
+has the button "Load anyway" there; the menu has it too. The textures of one model stay under `max_web_page_texture_memory_mebibytes`; the largest are asked for smaller. The page asks
 the computer for both (`limits` of `everything.model_views`). A picture is drawn into a frame of the module's own (multisampled where
 `supersampling_per_axis` is above 1) and copied to the canvas. Where the browser has `EXT_clip_control`, the depth is the card's: 32-bit floats, turned
 around, no far end. Elsewhere it is WebGL's usual depth between a near and a far distance around the scene, and the nearest thousandth of the far
@@ -498,7 +499,7 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    The card is measured once, and may be clocked down or hot later. Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
    (`MOST_PIXELS` in `lua/model/card_drawer.lua`); a larger texture is left out, and the window says so.
 
-   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Settings of its own are in the settings under `model` (the light, the camera's field of view, opening at the file's camera, supersampling; `lua/everything/look_settings.lua` lists them, and only `opens` in `lua/everything/ways/model.lua` reads their names). The limits on memory and time are `model_limits` of the settings. Each setting under `model` has actions (`model_light_stronger` and the like in `lua/everything/shipped.lua`). Not there yet: turning freely, smoothing; a message
+   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Settings of its own are in the settings under `model` (the light, the camera's field of view, opening at the file's camera, supersampling; `Model` in `lua/everything/declared_settings.lua` has them, with their defaults). The limits on memory and time are `model_limits` of the settings. Each setting under `model` has actions (`model_light_stronger` and the like in `lua/everything/shipped.lua`). Not there yet: turning freely, smoothing; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
    - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
    - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;

@@ -341,7 +341,10 @@ function M.new(browser, bridge, shared)
 			local offered = passing.lifted(at(x, y))
 			if not offered then return end
 			data.effectAllowed = "all"
-			-- Beside the address, which the browser gives other programs.
+			-- The browser gives other programs the address only of a link that is dragged itself.
+			local row = browser.Element.of(e.target)
+			local link = row and browser.HTMLAnchorElement.of(row.querySelector("a[href]"))
+			if link then data.setData("text/uri-list", link.href) end
 			for _, mime in ipairs(offered.types) do
 				if mime:find("/x-", 1, true) or mime == offering.DOWNLOAD then offered.write(mime, function(text) if text then data.setData(mime, text) end end) end
 			end

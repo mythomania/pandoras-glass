@@ -5,7 +5,7 @@
 --     reach; ways: the first one that supports a thing is used; windows: ui.window's; person; smalls: everything.smalls
 --     open_with: nil: the system doesn't support it, or it isn't ready yet
 --     share(path, bindings): opens the window for sharing what is there with other devices -> nil, or why it can't
---     shipped: the defaults: people, bindings, slots, layout. look: everything.look's. settings: everything.settings'. settings_file(): the path of its file, which is created if necessary, or nil and why. applied(path): if the program uses the file as a setting, its everything.way description
+--     shipped: the defaults: people, bindings, slots, layout. look: everything.look's. settings: everything.settings'. licenses: the folder with the licenses of what this program has from others. settings_file(): the path of its file, which is created if necessary, or nil and why. applied(path): if the program uses the file as a setting, its everything.way description
 --     present(bindings) -> the everything.presentation for the windows of things
 --     copies: everything.copies' Copies. places: addresses that aren't on the disk, such as the clipboard history: their names, and what is shown there when they're empty. shelf: everything.shelf's OnShelf
 --     trash: files.trash' Trash. date_text(): the current local time, such as "2026-12-26T21:15:00". shown(path): the path as displayed to users. file_with(name, content): the path of a file with this content for another program, or nil. home: the path of the user's home folder. own(): the path of the folder for things that are pasted without a target, which is created if necessary, or nil and why
@@ -31,7 +31,9 @@ local changes = require("things.changes")
 local confirms = require("everything.confirm")
 local copying = require("everything.copies")
 local shelves = require("everything.shelf")
+local starts = require("everything.asked")
 local described = require("web.described")
+local declared = require("data.declared")
 local deleting = require("everything.deleting")
 local disk = require("everything.disk")
 local doing = require("everything.doing")
@@ -117,11 +119,12 @@ local M = {}
 --: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.Bound, Optional(String) }, { Optional(String) }) }
 -- has(path): whether that folder is one. set(path, is_one) -> nil, or why it couldn't be kept has_texts(path): whether the texts of its files are found, too, as it has an index
 --: Notebooks = { has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }), has_texts = Function({ String }, { Boolean }) }
--- hint, shelf_hint: how the person sets the key for search and for the shelf where the desktop gives none
---: Anywhere = { keys = Optional(Function({}, { global_keys.Keys })), hint = String, shelf_hint = String }
+-- hint(what, action, preferred): how the person sets a key where the desktop gives none. what: what it does, for people; action: the id of the one that it starts, nil for search
+--: Anywhere = { keys = Optional(Function({}, { global_keys.Keys })), hint = Function({ String, Optional(String), Optional(global_keys.Preferred) }, { String }) }
 --: Place = { name = String, empty = Optional(String) }
 -- first: the same as run, and it tells when what must be over before other windows open is over.
---: General = { id = String, run = Function({}, {}), first = Optional(Function({ Function({}, {}) }, {})) }
+-- by: the same as run, with what lets its window come to the front (window.window's ask_to_show)
+--: General = { id = String, run = Function({}, {}), first = Optional(Function({ Function({}, {}) }, {})), by = Optional(Function({ Optional(String) }, {})) }
 -- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
 -- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window
 -- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
@@ -131,6 +134,7 @@ local M = {}
 -- versions: check(told): told() once the program's files are newer than what runs. restart(): it's to start again once it has ended. nil: neither is possible
 --: Versions = { check = Function({ Function({}, {}) }, {}), restart = Function({}, {}) }
 --: Options = {
+--:   licenses = Optional(String),
 --:   drop_draft = Function({ String }, {}),
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String) }, {}) }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
@@ -196,7 +200,7 @@ local M = {}
 --: }
 --: extends(thing_windows.Own, deleting.From)
 --: Program = {
---:   act = Function({ String, String, Function({}, {}) }, {}),
+--:   act = Function({ String, String, Optional(String), Function({ Number, String }, {}), Function({}, {}) }, {}),
 --:   capture_screen = Function({}, {}),
 --:   dropped = Function({ selections.Given, Optional(presentations.Spot) }, {}),
 --:   stays = Function({}, { Boolean }),
@@ -222,8 +226,6 @@ local KEEP_MS = 1000
 
 local function nothing() end
 local MOST_RECENT = 30
--- How large a dragged picture may be to be previewed before it's dropped, unless the settings say otherwise.
-local PREVIEW_DROPS_MB = 16
 -- When the program starts, how long each window waits for the previous one (ms).
 local PATIENCE_MS = 300
 -- How often, and after how long, a new window is asked again for its place.
@@ -266,7 +268,7 @@ function M.new(o)
 	local use_state, slot_state = {}, {}
 	-- As in the table `desktop` of the settings: whether a key of the desktop calls up the search window, and whether the program stays when its last window closes. Both are off until the person turns them on.
 	-- drops: whether what is dropped where no window is opens here (everything.drop_surface). Off as well, as it takes clicks.
-	local has_key, has_shelf_key, stays, drops = false, false, false, false --: is(has_key, Boolean); is(has_shelf_key, Boolean); is(stays, Boolean); is(drops, Boolean)
+	local has_key, stays, drops = false, false, false --: is(has_key, Boolean); is(stays, Boolean); is(drops, Boolean)
 	-- Whether they have been told that what they copy is remembered.
 	local knows_copies, introduction = false, nil --: is(knows_copies, Boolean); is(introduction, Optional(String))
 	-- What was picked in the search window, by the text that was typed for it.
@@ -419,27 +421,12 @@ function M.new(o)
 	end, count = markings.SLOTS, usage = usage, state = slot_state, changed = save })
 	-- Those who have this table look into it each time, so it stays the same one when the settings change.
 	local bound = bindings.bind(o.shipped.bindings, {}, nil)
-	o.settings.add(function(fields)
-		local faults = {} --: is(faults, List(String))
-		local function presses_of(name)
-			--: is(name, String)
-			local out, given = {}, fields[name] --: is(out, Map(String, List(String)))
-			for id, presses in pairs(type(given) == "table" and given.is == "object" and given.fields or {}) do
-				local own = {} --: is(own, List(String))
-				local is_right = attempt(function()
-					for i, press in ipairs(values.items(presses)) do own[i] = values.text(press) end
-					return true
-				end)
-				if is_right then out[id] = own else faults[#faults + 1] = name .. "." .. id .. " must be a list of texts" end
-			end
-			return out
-		end
-		--: is_function(presses_of, { String }, { Map(String, List(String)) })
-		local own_keys = presses_of("key_bindings")
-		local new = bindings.bind(o.shipped.bindings, own_keys, presses_of("pointer_bindings"))
+	o.settings.follow(function(settings)
+		local own_keys = settings.key_bindings.value
+		local new = bindings.bind(o.shipped.bindings, own_keys, settings.pointer_bindings.value)
 		bound.by_press, bound.by_id, bound.in_text = new.by_press, new.by_id, new.in_text
 		typing.bind(own_keys)
-		return faults
+		return {}
 	end)
 	local windows = o.present(bound)
 
@@ -516,7 +503,8 @@ function M.new(o)
 		for _, one in ipairs(recent) do one.path = after(one.path, from, to) or one.path end
 		o.shelf.moved(from, to, after)
 		done_in.moved(function(key) return after(key, from, to) end)
-		o.look.moved(function(path) return after(path, from, to) end)
+		local trouble = o.look.changes.moved(function(path) return after(path, from, to) end)
+		if trouble then o.log("The settings of " .. from .. " can't be changed: " .. trouble) end
 		save()
 	end, changed = function(folder_at)
 		local path = disk.path_of(folder_at)
@@ -800,7 +788,7 @@ function M.new(o)
 		end
 	end
 	--: is_function(small_of, { String, Function({ way.Small }, {}) }, { Function({}, {}) })
-	local held = helds.new({ small_at = small_of, small = o.smalls.of_bytes, most_bytes = function() return (o.look.own().preview_drops_mb or PREVIEW_DROPS_MB) * 1000000 end, now_ms = o.now_ms, wake = o.wake })
+	local held = helds.new({ small_at = small_of, small = o.smalls.of_bytes, most_bytes = function() return o.settings.now().max_drag_preview_megabytes.value * 1000000 end, now_ms = o.now_ms, wake = o.wake })
 	-- is_read: called once `given` isn't needed any more.
 	-- spot: where what is opened should be.
 	local function take(given, folder, from, is_read, spot)
@@ -995,98 +983,88 @@ function M.new(o)
 		if o.versions then o.versions.restart() end
 		quit()
 	end
-	-- A key that the desktop gives: followed while the person wants one. is_new: they asked for it just now ("shelf": for the one of the shelf), so they're told how it's pressed, or what to do if the desktop gives none.
+	-- Keys that the desktop gives: followed while the person wants any. is_new: the wish that they asked for just now ("find", or the id of an action), so they're told how it's pressed, or what to do if the desktop gives none.
 	local key_running, find_anywhere = nil, nil --: is(key_running, Optional(results.Running)); is(find_anywhere, Optional(Function({}, {})))
 	-- The actions that the person wants a key from anywhere for, besides search (desktop.global_shortcuts).
 	local shortcuts = {} --: is(shortcuts, List(String))
-	-- Does an action that needs no window: set below, where they are.
-	local act = function(id, args, done) done() end --: is(act, Function({ String, String, Function({}, {}) }, {}))
+	-- Does an action that needs no window. token: lets its window come to the front. Set below, where they are.
+	-- finish(status, text): its result, as `everything do` ends with it and prints it (everything.asked's EXIT). done(): other windows may open now.
+	local act = function(id, args, token, finish, done) done() end --: is(act, Function({ String, String, Optional(String), Function({ Number, String }, {}), Function({}, {}) }, {}))
+	local FIND = { name = "find", what = "Search files and actions", preferred = { key = "space", shift = false, ctrl = false, alt = false, super = true } } --: is(FIND, global_keys.Wish)
 	local function follow_key(is_new)
-		--: is(is_new, OneOf(Boolean, "shelf"))
+		--: is(is_new, Optional(String))
 		local anywhere, before = o.anywhere, key_running
 		key_running = nil
 		if before then before.stop() end
-		if not anywhere or not (has_key or has_shelf_key or #shortcuts > 0) then return end
-		local keys = anywhere.keys
-		local function hint()
-			if is_new then notice(is_new == "shelf" and anywhere.shelf_hint or anywhere.hint, nil) end
-			is_new = false
-		end
-		if not keys then
-			if has_key or has_shelf_key then hint() end
-			return
-		end
-		local wish = { name = "find", what = "Search files and actions", preferred = { key = "space", shift = false, ctrl = false, alt = false, super = true } } --: is(wish, global_keys.Wish)
-		local shelf_wish = { name = "shelf", what = "Open the shelf", preferred = { key = "s", shift = false, ctrl = true, alt = true, super = false } } --: is(shelf_wish, global_keys.Wish)
+		if not anywhere or not has_key and #shortcuts == 0 then return end
+		-- All at once: a desktop asks the person about them together.
 		local wishes = {} --: is(wishes, List(global_keys.Wish))
-		if has_key then wishes[1] = wish end
-		if has_shelf_key then wishes[#wishes + 1] = shelf_wish end
+		if has_key then wishes[1] = FIND end
 		for _, id in ipairs(shortcuts) do
 			local person = o.shipped.people[id]
 			if person then wishes[#wishes + 1] = { name = id, what = person.label, preferred = o.shipped.anywhere[id] } else o.log("desktop.global_shortcuts: there is no action " .. id) end
 		end
+		local function hint()
+			for _, wish in ipairs(wishes) do
+				if wish.name == is_new then notice(anywhere.hint(wish.what, wish.name ~= FIND.name and wish.name or nil, wish.preferred), nil) end
+			end
+			is_new = nil
+		end
+		local keys = anywhere.keys
+		if not keys then return hint() end
 		if #wishes == 0 then return end
 		key_running = keys().follow(wishes, { started = function() end, interrupted = function(why)
 			--: is(why, String)
 			o.log("No key from anywhere: " .. why)
-			if has_key then hint() end
+			hint()
 		end, heard = function(heard)
-			local is_shelf, is_find = heard.wish.name == "shelf", heard.wish.name == "find"
+			local name = heard.wish.name
 			if heard.is == "pressed" then
-				if is_shelf then show_shelf(nil) elseif not is_find then act(heard.wish.name, "", nothing) elseif find_anywhere then find_anywhere() end
-			-- Only the keys that somebody turns on here are told.
-			elseif not is_shelf and not is_find or is_shelf ~= (is_new == "shelf") then return
+				if name ~= FIND.name then act(name, "", nil, function(_, why) if why ~= "" then notice(why, nil) end end, nothing) elseif find_anywhere then find_anywhere() end
+			-- Only the key that somebody turned on just now is told.
+			elseif name ~= is_new then return
 			elseif heard.how then
-				if is_new then notice((is_shelf and "The shelf" or "Search") .. " opens with " .. heard.how .. " from anywhere.", nil) end
-				is_new = false
+				notice("“" .. heard.wish.what .. "”: " .. heard.how .. " from anywhere.", nil)
+				is_new = nil
 			else hint() end
 		end })
 	end
-	--: is_function(follow_key, { OneOf(Boolean, "shelf") }, {})
-	local function set_switch(name, is_on)
-		--: is(name, String); is(is_on, Boolean)
-		local why = o.settings.set({ "desktop", name }, is_on)
+	--: is_function(follow_key, { Optional(String) }, {})
+	local function change(one)
+		--: is(one, declared.Change)
+		local why = o.settings.change({ one })
 		if why then notice(why, nil) end
 		return why == nil
 	end
-	--: is_function(set_switch, { String, Boolean }, { Boolean })
-	-- wants_key: they asked for it here just now.
-	local is_started, wants_key = false, false --: is(wants_key, OneOf(Boolean, "shelf"))
+	--: is_function(change, { declared.Change }, { Boolean })
+	-- wants_key: the wish that they asked for here just now.
+	local is_started, wants_key = false, nil --: is(wants_key, Optional(String))
 	local function set_key(is_on)
 		--: is(is_on, Boolean)
-		wants_key = is_on
-		set_switch("global_search_shortcut", is_on)
-		wants_key = false
+		wants_key = is_on and FIND.name or nil
+		change(o.settings.now().desktop.global_search_shortcut.to(is_on))
+		wants_key = nil
 	end
 	--: is_function(set_key, { Boolean }, {})
-	local function set_shelf_key(is_on)
-		--: is(is_on, Boolean)
-		wants_key = is_on and "shelf"
-		set_switch("global_shelf_shortcut", is_on)
-		wants_key = false
+	-- Whether the desktop is asked for a key for this action.
+	local function set_shortcut(id, is_on)
+		--: is(id, String); is(is_on, Boolean)
+		local ids = {} --: is(ids, List(String))
+		for _, one in ipairs(shortcuts) do if one ~= id then ids[#ids + 1] = one end end
+		if is_on then ids[#ids + 1] = id end
+		wants_key = is_on and id or nil
+		change(o.settings.now().desktop.global_shortcuts.to(ids))
+		wants_key = nil
 	end
-	--: is_function(set_shelf_key, { Boolean }, {})
-	o.settings.add(function(fields)
-		local faults, own = {}, fields.desktop --: is(faults, List(String))
-		local function switch(name)
-			--: is(name, String)
-			local one = type(own) == "table" and own.is == "object" and own.fields[name] or nil
-			if one ~= nil and type(one) ~= "boolean" then faults[#faults + 1] = "desktop." .. name .. " must be true or false" end
-			return one == true
-		end
-		--: is_function(switch, { String }, { Boolean })
-		local key, shelf_key, dropped = switch("global_search_shortcut"), switch("global_shelf_shortcut"), switch("accept_drops_on_desktop")
-		local is_other_key, is_other_drops = key ~= has_key or shelf_key ~= has_shelf_key, dropped ~= drops
-		has_key, has_shelf_key, drops, stays = key, shelf_key, dropped, switch("keep_running_without_windows")
-		local wanted, list = {}, type(own) == "table" and own.is == "object" and own.fields.global_shortcuts or nil --: is(wanted, List(String))
-		if type(list) == "table" and list.is == "list" then
-			for _, id in ipairs(list.items) do if type(id) == "string" then wanted[#wanted + 1] = id else faults[#faults + 1] = "desktop.global_shortcuts must be a list of the ids of actions" end end
-		elseif list ~= nil then faults[#faults + 1] = "desktop.global_shortcuts must be a list of the ids of actions" end
-		is_other_key = is_other_key or table.concat(wanted, "\n") ~= table.concat(shortcuts, "\n")
-		shortcuts = wanted
+	--: is_function(set_shortcut, { String, Boolean }, {})
+	o.settings.follow(function(settings)
+		local own = settings.desktop
+		local key, dropped, wanted = own.global_search_shortcut.value, own.accept_drops_on_desktop.value, own.global_shortcuts.value
+		local is_other_key, is_other_drops = key ~= has_key or table.concat(wanted, "\n") ~= table.concat(shortcuts, "\n"), dropped ~= drops
+		has_key, drops, stays, shortcuts = key, dropped, own.keep_running_without_windows.value, wanted
 		if is_started and is_other_key then follow_key(wants_key) end
 		if is_started and is_other_drops then follow_drops() end
-		return faults
+		return {}
 	end)
 	-- A picture of all screens, as a draft in a window of its own (docs/capture.md).
 	local is_capturing = false
@@ -1150,7 +1128,8 @@ function M.new(o)
 			notice(text, nil)
 		end
 		--: is_function(say, { String }, {})
-		add("shelf", function() show_shelf(nil) end)
+		-- Asked for with a start, it opens after the windows of the last run, in front of them.
+		out[#out + 1] = { id = "shelf", run = function() show_shelf(nil) end, by = function(token) if is_starting then shows_shelf, shelf_token = true, token else show_shelf(token) end end }
 		add("clipboard_history", o.copies.show)
 		if o.copy_color then add("pick_color", o.copy_color) end
 		if o.capture_screen then out[#out + 1] = { id = "capture_screen", run = function() capture_screen(nothing) end, first = capture_screen } end
@@ -1163,8 +1142,10 @@ function M.new(o)
 			local path, why = o.settings_file()
 			if path then open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then say(trouble) end end) else say(why) end
 		end)
-		if look.is_dark() then add("look_light", function() look.by("light") end) else add("look_dark", function() look.by("dark") end) end
-		if look.said() then add("look_desktop", function() look.by(nil) end) end
+		local licenses = o.licenses
+		if licenses then add("licenses", function() open_at(disk.at_of(reach, licenses), name_of(licenses), nil, function(_, trouble) if trouble ~= "" then say(trouble) end end) end) end
+		if look.is_dark() then add("look_light", function() look.changes.by("light") end) else add("look_dark", function() look.changes.by("dark") end) end
+		if look.changes.said() then add("look_desktop", function() look.changes.by(nil) end) end
 		if with then
 			local is_on = with.is_on()
 			add(is_on and "not_open_with" or "open_with", function()
@@ -1178,32 +1159,28 @@ function M.new(o)
 	--: is_function(general_actions, {}, { List(General) })
 	-- So many actions that were asked for from outside haven't told yet that windows may open.
 	local acting = 0
-	act = function(id, args, done)
-		local function tell(text)
-			--: is(text, String)
-			local own = all[#all]
-			if own then own.say(text) else notice(text, nil) end
-		end
-		--: is_function(tell, { String }, {})
+	act = function(id, args, token, finish, done)
 		for _, one in ipairs(general_actions()) do
 			if one.id == id then
 				if args:gsub("%s", "") ~= "" and args:gsub("%s", "") ~= "{}" then
-					tell("“" .. id .. "” takes no arguments.")
+					finish(starts.EXIT.wrong, "“" .. id .. "” takes no arguments.")
 					return done()
 				end
-				local first = one.first
+				local first, by = one.first, one.by
 				if not first then
-					one.run()
+					if by then by(token) else one.run() end
+					finish(starts.EXIT.accepted, "")
 					return done()
 				end
 				acting = acting + 1
 				return first(function()
 					acting = acting - 1
+					finish(starts.EXIT.accepted, "")
 					done()
 				end)
 			end
 		end
-		tell("There is no action “" .. id .. "” that works without a window.")
+		finish(starts.EXIT.wrong, "There is no action “" .. id .. "” that works without a window.")
 		done()
 	end
 	local function open_finder(from, wants, words, picked, list)
@@ -1309,17 +1286,26 @@ function M.new(o)
 				end
 				--: is_function(offer, { String, Function({}, {}) }, {})
 				if o.anywhere then offer(has_key and "no_key_anywhere" or "key_anywhere", function() set_key(not has_key) end) end
-				if o.anywhere then offer(has_shelf_key and "no_shelf_key" or "shelf_key", function() set_shelf_key(not has_shelf_key) end) end
+				-- A key from anywhere for each action that proposes one. The ids of these two are the action's with "_key", and "no_" before it.
+				if o.anywhere then
+					local ids = {} --: is(ids, List(String))
+					for _, one in ipairs(general_actions()) do if o.shipped.anywhere[one.id] then ids[#ids + 1] = one.id end end
+					for _, id in ipairs(ids) do
+						local is_on = false
+						for _, one in ipairs(shortcuts) do is_on = is_on or one == id end
+						offer(is_on and "no_" .. id .. "_key" or id .. "_key", function() set_shortcut(id, not is_on) end)
+					end
+				end
 				if has_newer then offer("restart", restart) end
 				offer(stays and "no_stay" or "stay", function()
 					local is_on = not stays
-					if set_switch("keep_running_without_windows", is_on) then notice(is_on and "Everything stays open without windows. “Quit” ends it." or "Everything ends with its last window.", nil) end
+					if change(o.settings.now().desktop.keep_running_without_windows.to(is_on)) then notice(is_on and "Everything stays open without windows. “Quit” ends it." or "Everything ends with its last window.", nil) end
 				end)
 				offer(o.copies.is_on() and "clipboard_off" or "clipboard_on", function() o.copies.set_on(not o.copies.is_on()) end)
 				if typed ~= "" then offer("clear_clipboard", o.copies.clear) end
 				offer(drops and "no_drops" or "drops", function()
 					local is_on = not drops
-					if set_switch("accept_drops_on_desktop", is_on) and is_on then notice("What you drop on empty space now opens here. Meanwhile, clicks there don't reach your wallpaper or desktop shell.\nTo turn it off, search for “Stop accepting drops on the desktop”.", nil) end
+					if change(o.settings.now().desktop.accept_drops_on_desktop.to(is_on)) and is_on then notice("What you drop on empty space now opens here. Meanwhile, clicks there don't reach your wallpaper or desktop shell.\nTo turn it off, search for “Stop accepting drops on the desktop”.", nil) end
 				end)
 				-- A folder of notes is named where it is shown.
 				local notebooks, front = o.notebooks, all[#all]
@@ -1593,7 +1579,10 @@ function M.new(o)
 		end, clock = o.clock, written = o.written, share = share and function(path, own)
 			local why = share(path, bound)
 			if why then own.say(why) end
-		end or nil, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { signs = o.shipped.signs, most = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
+		end or nil, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { signs = o.shipped.signs, most = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_licenses = o.licenses and function(own)
+			local path = o.licenses or ""
+			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
+		end or nil, open_look = function(own)
 			local path, why = o.settings_file()
 			if not path then return own.say(why) end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
@@ -1770,7 +1759,7 @@ function M.new(o)
 			if not one then
 				is_starting = false
 				is_started = true
-				follow_key(false)
+				follow_key(nil)
 				follow_drops()
 				if shows_shelf then show_shelf(shelf_token) end
 				open_asked()
@@ -1814,7 +1803,7 @@ function M.new(o)
 		local words = finding
 		finding = nil
 		if words then open_finder(nil, "all", words, function() end, nil) else look_for_one() end
-	end, act = function(id, args, done) act(id, args, done) end, capture_screen = function() capture_screen(nothing) end, quit = quit, is_ending = function() return is_ending end, say = function(text)
+	end, act = function(id, args, token, finish, done) act(id, args, token, finish, done) end, capture_screen = function() capture_screen(nothing) end, quit = quit, is_ending = function() return is_ending end, say = function(text)
 		local own = all[#all]
 		if own then own.say(text) else notice(text, nil) end
 	end, asked = function(paths, token)

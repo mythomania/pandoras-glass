@@ -6,24 +6,29 @@
 --   asked.new({ files, directory, unix_time, random }) -> { put, take }; files: files.on_disk's Files; random(n) -> n random bytes
 --   put(paths, token) -> true, or nil and why. token: allows the new windows to come to the front (window.window's ask_to_show), or nil
 --   put_given(text, token): the same for something that was dropped on another program, as everything.handed_over reads it
---   put_shown(name, token): asks for something of the program itself to be shown: "shelf"
 --   asked.action_in(args) -> id, arguments, the other args: reads `do ID [ARGUMENTS]`
---   put_action(id, args, token): the same for an action that needs no window (`everything do ID [ARGUMENTS]`). args: a JSON object as text, or ""
+--   put_action(id, args, token, ticket): the same for an action that needs no window (`everything do ID [ARGUMENTS]`). args: a JSON object as text, or ""
+--     ticket: by which whoever asks waits for the action's result (everything.starting.answers); "" if nobody waits
+--   asked.EXIT: how `everything do` ends, by what became of its action (docs/asking.md)
 --   take() -> all requests since the last call, oldest first, and removes them
 local on_disk = require("files.on_disk")
 local taking = require("loose.taking")
 
--- given: the text that put_given got; shown: the name that put_shown got. Then there are no paths.
---: Action = { id = String, args = String }
---: Asked = { paths = List(String), action = Optional(Action), shown = Optional(String), given = Optional(String), token = Optional(String) }
+-- given: the text that put_given got. Then there are no paths.
+--: Action = { id = String, args = String, ticket = Optional(String) }
+--: Asked = { paths = List(String), action = Optional(Action), given = Optional(String), token = Optional(String) }
 --: Options = { files = on_disk.Files, directory = String, unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
 --: Tools = { written = Function({ String }, { Optional(String) }), kind = Function({ String }, { Optional(String) }) }
---: Asking = { put_action = Function({ String, String, Optional(String) }, { Optional(Boolean), Optional(String) }), put_shown = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({}, { List(Asked) }) }
+--: Asking = { put_action = Function({ String, String, Optional(String), String }, { Optional(Boolean), Optional(String) }), put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({}, { List(Asked) }) }
 
 local M = {}
 
 -- Incomplete files have a different extension. Paths can contain any byte except NUL.
-local ENDING, GIVEN, SHOWN, ACTION, UNFINISHED = ".asked", ".given", ".shown", ".do", ".new"
+-- accepted: also of an action that asks nothing. closed: the person closed the window without answering. unreachable: the program ended first, or couldn't be started.
+-- wrong: there is no such action, or it doesn't take these arguments.
+M.EXIT = { accepted = 0, given_up = 1, closed = 2, unreachable = 3, wrong = 4 }
+
+local ENDING, GIVEN, ACTION, UNFINISHED = ".asked", ".given", ".do", ".new"
 
 function M.files_in(args, tools)
 	--: is(args, List(String)); is(tools, Tools)
@@ -72,10 +77,10 @@ function M.new(o)
 		return ok, why
 	end
 	--: is_function(write, { String, String }, { Optional(Boolean), Optional(String) })
-	return { put = function(paths, token) return write((token or "") .. "\0" .. table.concat(paths, "\0"), ENDING) end, put_given = function(text, token) return write((token or "") .. "\0" .. text, GIVEN) end, put_shown = function(name, token) return write((token or "") .. "\0" .. name, SHOWN) end, put_action = function(id, args, token) return write((token or "") .. "\0" .. id .. "\0" .. args, ACTION) end, take = function()
+	return { put = function(paths, token) return write((token or "") .. "\0" .. table.concat(paths, "\0"), ENDING) end, put_given = function(text, token) return write((token or "") .. "\0" .. text, GIVEN) end, put_action = function(id, args, token, ticket) return write((token or "") .. "\0" .. id .. "\0" .. ticket .. "\0" .. args, ACTION) end, take = function()
 		local out = {} --: is(out, List(Asked))
 		local names = {} --: is(names, List(String))
-		for _, one in ipairs(files.list(directory) or {}) do if one.name:sub(-#ENDING) == ENDING or one.name:sub(-#GIVEN) == GIVEN or one.name:sub(-#SHOWN) == SHOWN or one.name:sub(-#ACTION) == ACTION then names[#names + 1] = one.name end end
+		for _, one in ipairs(files.list(directory) or {}) do if one.name:sub(-#ENDING) == ENDING or one.name:sub(-#GIVEN) == GIVEN or one.name:sub(-#ACTION) == ACTION then names[#names + 1] = one.name end end
 		table.sort(names)
 		for _, name in ipairs(names) do
 			local path = directory .. "/" .. name
@@ -85,11 +90,11 @@ function M.new(o)
 			if token and rest then
 				local paths = {} --: is(paths, List(String))
 				local given = name:sub(-#GIVEN) == GIVEN and rest or nil
-				local shown = name:sub(-#SHOWN) == SHOWN and rest or nil
 				local id, args = nil, nil --: is(id, Optional(String)); is(args, Optional(String))
-				if name:sub(-#ACTION) == ACTION then id, args = rest:match("^(%Z+)%z(.*)$") end
-				if not given and not shown and name:sub(-#ACTION) ~= ACTION then for one in rest:gmatch("%Z+") do paths[#paths + 1] = one end end
-				out[#out + 1] = { paths = paths, action = id and { id = id, args = args or "" } or nil, shown = shown, given = given, token = token ~= "" and token or nil }
+				local ticket = nil --: is(ticket, Optional(String))
+				if name:sub(-#ACTION) == ACTION then id, ticket, args = rest:match("^(%Z+)%z(%Z*)%z(.*)$") end
+				if not given and name:sub(-#ACTION) ~= ACTION then for one in rest:gmatch("%Z+") do paths[#paths + 1] = one end end
+				out[#out + 1] = { paths = paths, action = id and { id = id, args = args or "", ticket = ticket ~= "" and ticket or nil } or nil, given = given, token = token ~= "" and token or nil }
 			end
 		end
 		return out

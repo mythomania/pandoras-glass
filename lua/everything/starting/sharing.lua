@@ -6,7 +6,7 @@
 return function(o)
 	local sys, log, state, source, home, saving, settings, look = o.sys, o.log, o.state, o.source, o.home, o.saving, o.settings, o.look
 	local reach, types, disk, trash, coloring, notebook_folders = o.reach, o.types, o.disk, o.trash, o.coloring, o.notebook_folders
-	local model_opening, model_limit, loading = o.models.opening, o.models.limit, o.schemas.loading
+	local model_opening, model_limits, loading = o.models.opening, o.models.limits, o.schemas.loading
 	local metadata, cropping, pixels_of = o.ways.metadata, o.ways.cropping, o.ways.pixels_of
 	local listed_schemas, read_kept_schema, reading_sources, note_sources = o.schemas.list, o.schemas.kept, o.sources.readings, o.sources.notes
 	local sharings, looking, hash = require("everything.sharing"), require("everything.looking"), require("web.hash")
@@ -38,12 +38,12 @@ return function(o)
 			local drawing_models, tools = require("everything.drawing_models"), { now_ms = sys.now_ms, wake = sys.wake }
 			open_models[device] = open_models[device] or drawing_models.kept()
 			model_writer = model_writer or require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) })
-			return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device], most_bytes = function() return model_limit("max_geometry_mebibytes", 256) * 2 ^ 20 end,
-				page_limits = function() return { geometry_bytes = model_limit("max_web_page_geometry_mebibytes", 64) * 2 ^ 20, texture_bytes = model_limit("max_web_page_texture_memory_mebibytes", 64) * 2 ^ 20 } end,
+			return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device], most_bytes = function() return model_limits().max_geometry_mebibytes.value * 2 ^ 20 end,
+				page_limits = function() return { geometry_bytes = model_limits().max_web_page_geometry_mebibytes.value * 2 ^ 20, texture_bytes = model_limits().max_web_page_texture_memory_mebibytes.value * 2 ^ 20 } end,
 				set_of = function(path) return look.seen("model", path).model end, opens = require("everything.ways.model").opens })
 		end
 		local function documents_of(shared)
-			return require("everything.rendering_texts")({ tools = { now_ms = sys.now_ms, wake = sys.wake }, path_of = shared.path_of, can_change = change ~= nil,
+			return require("everything.rendering_texts")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, path_of = shared.path_of, can_change = change ~= nil,
 				web = loading and { may = loading.drawn.may, get = loading.get, allow = function(path, done) loading.access.allow(path, "file", "", done) end } or nil })
 		end
 		local function limited(folder, path, only_saves)
@@ -92,7 +92,8 @@ return function(o)
 			end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
 			return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
 		end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools),
-			helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
+			boards = function(side) return require("everything.reading_boards")({ tools = tools, side = side, readers = require("everything.opening_boards").readers({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, random = sys.random }) }) end,
+			helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = o.schemas.settings, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 			look = settings.fields, background = function(path)
 				if path:sub(1, 2) == "~/" then path = home .. path:sub(2) end
 				local place, name = path:match("^(.*)/([^/]+)$")
