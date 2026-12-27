@@ -6,7 +6,8 @@
 --     origin: the name of the rows' property that says where an item was (files.trashed's ORIGIN). nil: the rows only say where the items are (everything.search_rows): an
 --       item is called as it is there, and the part "folder" is the path of the folder that it's in
 --     elsewhere: for rows that say an address instead of a path (everything.search_rows' AT), of things that are in no folder; nil: there are no such rows.
---       things: everything.things_at's, which says what is at each address. where(at) -> what the part "folder" says of the thing there
+--       things: everything.things_at's, which says what is at each address. where(at) -> what the part "folder" says of where a thing is, for every row: its folder,
+--       the trash, a list, a web address
 --
 -- A row with an address is shown as what is there now, with all that can be done with it; a web address, and what isn't there any more, as a link to the address under the
 -- name that the row has, which the list view marks as missing if it leads nowhere. Such a row has no size and no date. It's looked for each time the rows are read.
@@ -136,7 +137,7 @@ return function(o, of)
 			end
 			if not item or not all then return nil end
 			if part == "size" then return all.size(i) elseif part == "date" then return all.changed_at(i) elseif part == "type" then return all.is_folder(i) and "Folder" or kinds.type_text(item.called)
-			elseif part == "origin" then return of.shown((split(item.origin)) or "") elseif part == "folder" then return of.shown(item.folder) elseif part == "trashed" then return item.trashed end
+			elseif part == "origin" then return of.shown((split(item.origin)) or "") elseif part == "folder" then return elsewhere and elsewhere.where(item.at) or of.shown(item.folder) elseif part == "trashed" then return item.trashed end
 			return nil
 		end
 		--: is_function(value, { String, String }, { Optional(OneOf(String, Number)) })
