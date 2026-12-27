@@ -604,8 +604,9 @@ function M.new(o)
 	-- How many windows were opened so far, including those that are closed.
 	local opened_count = 0
 	-- The desktop knows a new window only after a moment. If it decides the sizes itself, as for tiled windows, nothing is changed.
-	local function put_next_to(by, new)
-		--: is(by, Own); is(new, Own)
+	-- takes_place: the new one gets the place and size of the other, which closes, as when a window goes to another folder.
+	local function put_next_to(by, new, takes_place)
+		--: is(by, Own); is(new, Own); is(takes_place, Optional(Boolean))
 		local tries = 0
 		local go = function() end --: is(go, Function({}, {}))
 		local function again()
@@ -618,6 +619,11 @@ function M.new(o)
 					local wide, high = by.size()
 					local w, h = new.size()
 					-- Without the positions, both rooms begin at 0. A new window is usually placed in the middle, over the other one.
+					if takes_place then
+						by.close()
+						if from.x == 0 and from.y == 0 and room.x == 0 and room.y == 0 then return nil end
+						return { x = room.x - from.x, y = room.y - from.y, w = wide, h = high }
+					end
 					if from.x == 0 and from.y == 0 and room.x == 0 and room.y == 0 then
 						new.is_over()
 						return nil
@@ -631,7 +637,7 @@ function M.new(o)
 		end
 		go()
 	end
-	--: is_function(put_next_to, { Own, Own }, {})
+	--: is_function(put_next_to, { Own, Own, Optional(Boolean) }, {})
 	local function through_of(saved)
 		--: is(saved, Json)
 		local path = attempt(function() return values.text(values.fields(saved).through) end)
@@ -1411,7 +1417,15 @@ function M.new(o)
 		local wants_folder = wants == "folder"
 		-- The names in the folders are listed while the person still types.
 		warm_look()
-		local function open_found(at, name) open_at(at, name, nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end) end
+		local function open_found(at, name)
+			local count = opened_count
+			open_at(at, name, nil, function(new, trouble)
+				if trouble ~= "" and from then from.say(trouble) end
+				-- "Go to location": a folder that was gone to takes the window's place. One that had a window already comes forward, and a file opens beside the folder.
+				local path = new and disk.path_of(new.thing.at)
+				if selects and from and new and new ~= from and opened_count > count and path and o.kind(path) == "dir" then put_next_to(from, new, true) end
+			end)
+		end
 		--: is_function(open_found, { String, String }, {})
 		local function item_of(one, is_first)
 			--: is(one, finders.Known); is(is_first, Boolean)
