@@ -207,4 +207,4 @@ The current behavior is given first.
 5. **Log:** until the program ends, without content and without calls that only read.
 6. **Passwords:** requested after each start. Or stored, for example in the desktop's keyring?
 7. **Confirmation dialogs:** none, since everything can be undone.
-8. **`lua/loose`, `bin/loose`, `examples/` and `lua/example`:** may they be deleted once the program replaces them?
+8. **`lua/loose`, `bin/loose`, `examples/` and `lua/example`:** answered "yes", with the tests that only cover them. `bin/loose` is deleted. What is left of the others is listed at the end of docs/everything.md.

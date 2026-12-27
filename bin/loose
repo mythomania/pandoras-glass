@@ -1,4 +1,0 @@
-#!/bin/sh
-# Things that are simply there: paste or drop a picture, a text or a sound into its window, and it's shown by itself.
-DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-exec "$DIR/luajit" "$DIR/../lua/loose/start.lua" "$@"

@@ -1,17 +1,13 @@
 -- Starts one of the examples and hands it what it uses of the system:
 --
---   bin/luajit examples/run.lua [window]
 --   bin/luajit examples/run.lua songs [scale=1.5] [rtl] [state=FILE]
 --   bin/luajit examples/run.lua songs browser[=PORT] [address=ADDRESS] [window] [rtl]
 --   bin/luajit examples/run.lua songs page=DIR [rtl]
 --   bin/luajit examples/run.lua controls [the same]
---   bin/luajit examples/run.lua falling     plays sounds
 --   bin/luajit examples/run.lua film FILE   plays a film or a sound; examples/film.lua has the keys
 --   bin/luajit examples/run.lua pictures FILE...   shows a picture, or those of a folder with FOLDER/*; examples/pictures.lua has the keys
---   bin/luajit examples/run.lua scans [state=FILE] PICTURE...   scanned pages, with who is on them and what is said there. FILE is as
---     below, and the pictures are copied to FILE-contents beside it
 --     scale: how much larger the text is; rtl: from right to left; FILE: the store (docs/store.md) with what was done and where one was,
---     else songs, controls or scans in $XDG_STATE_HOME/everything/stores. Whoever deletes it, with those beside it that are called the same and
+--     else songs or controls in $XDG_STATE_HOME/everything/stores. Whoever deletes it, with those beside it that are called the same and
 --     end in -wal and -shm, starts anew. DIR: where it writes what its
 --     first window shows as a page instead of opening it: controls.html, or list.html and tiles.html, and their style sheets.
 --     browser: hands the page out to browsers on this machine, until it's stopped with Ctrl+C, and prints a link to it. All of them show
@@ -42,7 +38,7 @@ local function log(message)
 end
 local sys = dofile(root .. "/lua/computer.lua")({
 	root = root, app_id = "org.example.Window",
-	name = "example-window", log = log, libraries = arg[1] == "falling" and { "box2d" } or (arg[1] == "songs" or arg[1] == "controls" or arg[1] == "scans") and { "rows" } or {},
+	name = "example-window", log = log, libraries = (arg[1] == "songs" or arg[1] == "controls") and { "rows" } or {},
 })
 local font = root .. "/data/fonts/MPLUS1p-Regular.ttf"
 
@@ -380,8 +376,6 @@ if arg[1] == "songs" then
 	songs(options)
 elseif arg[1] == "controls" then
 	controls(options)
-elseif arg[1] == "falling" then
-	library.load(root .. "/examples/falling.lua")()(sys, require("c.box2d")(sys.libraries.box2d), log)
 elseif arg[1] == "film" and arg[2] then
 	library.load(root .. "/examples/film.lua")()(sys, sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), arg[2], log)
 	if sys.sound.problem then log("nothing was heard: " .. sys.sound.problem) end
@@ -394,30 +388,7 @@ elseif arg[1] == "pictures" and arg[2] then
 		frame = require("example.frame")(person, "Pictures"), log = log })
 	if not ok then log(why) end
 	until_ended(function() windows:run() end, function() end)
-elseif arg[1] == "scans" and #arg > 1 then
-	-- A page is known by where its picture is.
-	local directory, paths = assert(io.popen("pwd")), {}
-	local here = directory:read("*l")
-	directory:close()
-	for i = 2, #arg do
-		if not arg[i]:find("^state=") then paths[#paths + 1] = arg[i]:sub(1, 1) == "/" and arg[i] or here .. "/" .. arg[i] end
-	end
-	local own, close, _, keeper = own_store(options, "scans")
-	-- There is nothing to do with a page without one.
-	if not own then os.exit(1) end
-	local person, windows = person_and_windows({}, "Scans")
-	local program = library.load(root .. "/examples/scans.lua")()({ person = person, keeper = keeper, own = own, paths = paths, now_ms = sys.now_ms, open = sys.open_picture })
-	local ok, why = windows:open({ title = "Scans", person = person, kept = program.kept, root = program.root, paused = program.keep, used = now_and_then(program.keep), closed = program.keep,
-		frame = require("example.frame")(person, "Scans"), log = log })
-	if not ok then log(why) end
-	until_ended(function() windows:run() end, function()
-		program.keep()
-		program.close()
-		close()
-	end)
-elseif not arg[1] or arg[1] == "window" then
-	library.load(root .. "/examples/window.lua")()(sys, sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), log)
 else
-	log("There is no example " .. arg[1] .. ", only window, songs, controls, falling, film FILE, pictures FILE... and scans PICTURE...")
+	log("There is no example " .. (arg[1] or "") .. ", only songs, controls, film FILE and pictures FILE...")
 	os.exit(1)
 end

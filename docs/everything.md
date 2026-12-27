@@ -227,5 +227,13 @@ the compositor. Open questions that work didn't wait for are in docs/questions.m
 Defaults that Claude chose and the user was told about, but hasn't answered. All of them are to be adjustable: devices can only change files over encrypted connections; a folder is
 only indexed for search after a click; a cropped image keeps its location.
 
-examples/, lua/example and bin/loose are left over from the separate programs. General code has been moved out of them, and nothing new may
-use them. Whether to delete them is up to the user, and still open.
+The demos are being deleted. Gone: `bin/loose` and its program (`lua/loose/start.lua`, `loose.lua`, `card_view.lua`, `finding.lua`, `smalls.lua`), the falling, scans and
+window examples, and the tests that only covered demos. Nothing new may use what is left; it stays only because these tests of other things run through it:
+
+- `examples/songs.lua`, `examples/controls.lua`, `page/example/` and most of `lua/example`: `tests/page_test.lua`, `tests/used_test.lua` (with `tests/page/late.mjs`), `tests/controls_test.lua`, and `tests/history_test.lua` (`example.songs`).
+- `examples/run.lua` and the stored songs (`example.own`, `stored_songs`, `line_records`, `song_opened`, `song_pages`, `connecting_look`): `tests/apart_test.lua`, `tests/page/command.mjs`, and `tests/stored.lua` with `tests/page/songs_computer.lua` and `songs_random.mjs`.
+- `examples/songs_page.js` and `example.song_handed`: `check/javascript/tests/all`.
+- `examples/film.lua`: `tests/player_test.lua`. `examples/pictures.lua`: `tests/pictures_test.lua`.
+- `lua/loose/holding.lua`, `telling.lua`, `look.lua`, `view.lua` and the picture, sound and text views: `tests/loose_test.lua`. The program itself uses `loose/handing.lua`, `naming.lua` and `taking.lua`.
+
+Whether those tests are deleted too or get their own data is up to the user, and still open.
