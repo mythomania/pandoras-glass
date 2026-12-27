@@ -9,10 +9,18 @@ local own = {
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
+	["everything.opener.Inside"] = { is = "record",
+		fields = {
+			{ name = "path", kind = { is = "text", holds = "nothing private" } },
+			{ name = "within", kind = { is = "list", of = { is = "text", holds = "nothing private" } } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
 	["everything.opener.Opener"] = { is = "record",
 		fields = {},
 		functions = {
 			{ name = "open_folder", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.opener.Where" }, gives = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
+			{ name = "open_inside", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.opener.Inside" }, gives = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)

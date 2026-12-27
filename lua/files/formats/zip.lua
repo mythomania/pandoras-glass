@@ -68,13 +68,15 @@ local function eight(value)
 	--: is(value, Number)
 	return four(value % 2 ^ 32) .. four(math.floor(value / 2 ^ 32))
 end
--- 4.5 and extrafld.txt of Info-ZIP, "UT": the first bit says that there is a time.
+-- 4.5 and extrafld.txt of Info-ZIP, "UT": the first bit says that there is a time. 4.5.5, NTFS (0x000a): after 4 reserved bytes, the attribute 1 with 24 bytes begins with the time in
+-- steps of 100 ns since 1601. The time of 4.4.6 isn't taken, because it's in the time zone of whoever packed it, which the archive doesn't say.
 local function changed_at(extra)
 	--: is(extra, String)
 	local at = 1
 	while at + 4 <= #extra do
 		local size = number(extra, at + 2, 2)
 		if extra:sub(at, at + 1) == "UT" and size >= 5 and number(extra, at + 4, 1) % 2 == 1 then return number(extra, at + 5, 4) end
+		if number(extra, at, 2) == 10 and size >= 16 and number(extra, at + 8, 2) == 1 and number(extra, at + 10, 2) >= 8 then return number(extra, at + 12, 8) / 1e7 - 11644473600 end
 		at = at + 4 + size
 	end
 	return nil

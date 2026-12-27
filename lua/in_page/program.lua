@@ -418,7 +418,7 @@ return function(browser, parts)
 		local folder_at = thing.place_of(at)
 		if folder_at then looked(folder_at) end
 	end })
-	local pasted = pasting.new({ reach = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function() end, log = log, wake = wake, now_ms = now_ms,
+	local pasted = pasting.new({ is_inside = function() return false end, reach = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function() end, log = log, wake = wake, now_ms = now_ms,
 		own_folder = function(told) told(SHARED, "") end, open = function(at, _, told) open(at, told) end })
 	local uploads = parts.uploading({ reach = reach, doing = work, now_ms = now_ms })
 	local downloads = parts.downloading({ types = types, file_of = file_of, now_ms = now_ms })
@@ -619,6 +619,8 @@ return function(browser, parts)
 		origin_of = nil, open_link = nil, download_from = nil, find_around = nil, pick_color = nil, switch = nil,
 		-- Folders are listed with what the computer sends about each thing (listed.list). Reading only their names has to be on the computer that has them.
 		list = nil,
+		-- Copying out of an archive is only built for the computer that has the files (docs/archives.md).
+		unpack = nil,
 		look = { seen = seen, is_dark = look.is_dark, by = here.by, again_from = function() return nil end, clearer = here.clearer, set_editor = here.set_editor, has_own = here.has_own, said = here.said, change = here.change, change_all = here.change_all, for_type = here.for_type, for_all = here.for_all, usual = here.usual, for_folders = here.for_folders },
 		follow_link = function(from, address, say)
 			if links.is_web(address) then
