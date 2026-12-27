@@ -294,7 +294,7 @@ return function(opts)
 		end,
 		zone = zone,
 		small_looks = function(o)
-			--: is(o, { staying = staying.Staying, most_bytes = Function({}, { Number }) })
+			--: is(o, { staying = Optional(staying.Staying), most_bytes = Function({}, { Number }) })
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
 			return thumbnails.new({ files = disk, place_of = place_of, staying = o.staying, memory = memory, tools = { now_ms = now_ms, wake = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", own = own .. "/small looks",

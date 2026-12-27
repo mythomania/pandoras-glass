@@ -306,7 +306,7 @@ return function(options)
 			end
 			--: is_function(changed, { Status }, { files.File })
 			local known = { path = full, identity = identities.of(full), status = status } --: is(known, Known)
-			local own = { is_same_as = function(other) return is_same(known, known_files[other]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, version = ("%.0f %.0f.%09.0f"):format(status.number, status.ctime, status.ctime_ns), is_program = status.rights % 128 >= 64,
+			local own = { is_same_as = function(other) return is_same(known, known_files[other]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, version = disk_work.version_of(status), is_program = status.rights % 128 >= 64,
 				unpacks_before_bytes = nil, loses_if_changed = {},
 				read = function(told) return read(full, nil, 0, nil, told) end,
 				read_part = function(range, told) return read(full, status, range.from_byte, range.count_bytes, told) end,

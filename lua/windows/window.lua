@@ -124,7 +124,7 @@ function M.open(sys, opts, where)
 	local hear = function() end --: is(hear, Function({ String, Popup }, {}))
 	local above = popups_of(sys, fingers, function(what, popup) hear(what, popup) end, later)
 	local self = setmetatable({ sys = sys, opts = opts, queue = queue, later = later, fingers = fingers, shapes = shapes_of(sys.c), where = there, title = opts.title, pane = nil, popups = above,
-		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, own_edges = false, constrained = false, can_blur = false, maximized = false, place = opts.session and opts.session.place, to_desktop = nil, look_at_place = nil, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
+		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, own_edges = false, no_key_up = true, constrained = false, can_blur = false, maximized = false, place = opts.session and opts.session.place, to_desktop = nil, look_at_place = nil, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
 		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, taking = nil, is_sized = false, keeps_shape = false, is_closed = false, tag = nil, shifting = nil, origin = nil }, Window)
 	--: is(self.tag, Optional(String)); is(self.shifting, Optional(windows.Origin)); is(self.origin, Optional(windows.Origin))
 	--: is(self.pane, Optional(Pane)); is(self.keyboard_on, Optional(Number)); is(self.field, Optional(Field)); is(self.icon, Optional(Pane)); is(self.dead, Optional(String))
@@ -572,8 +572,9 @@ function Window:begin_resize(edge, shape)
 end
 
 function Window:maximize(whether)
-	--: is(whether, Boolean)
+	--: is(whether, Optional(Boolean))
 	local pane = self.pane
+	if whether == nil then whether = not self.maximized end
 	if not pane or self.where.is ~= "ordinary" then return end
 	self.sys.c.win_window_fill(pane.window, whether and 1 or 0)
 	self:measure(false)

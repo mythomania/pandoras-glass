@@ -36,6 +36,7 @@ local palettes = require("ui.palette")
 local page_presentations = require("in_page.presentation")
 local page_reach = require("in_page.reach")
 local pasting = require("everything.pasting")
+local presentations = require("everything.presentation")
 local results = require("results")
 local search = require("in_page.search")
 local recently_closed = require("everything.recently_closed")
@@ -387,7 +388,7 @@ return function(browser, parts)
 
 	local ways = {} --: is(ways, List(way.Way))
 	local usage = usages.new({}, function() end)
-	local smalls = smalls_of({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = 0,
+	local smalls = smalls_of({ kept = nil, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = 0,
 		-- Where a link leads isn't known here, so it has no thumbnail of that.
 		target_of = function(at) return at end,
 		-- The computer draws a model's preview with its own settings; a change there isn't heard of here.
@@ -545,11 +546,41 @@ return function(browser, parts)
 	end, begins = first.begins, known = known, small_of = small_of, go = go, look = here, show = shown.own.open_palette, seen = function() return seen(nil, nil) end, blank = blank, now_ms = now_ms, wake = wake, log = log })
 	local find = searching.find
 
+	-- The functions of a thing without those that change something: a page has one window for each file, which alone keeps what is typed.
+	local function only_read(value)
+		--: is(value, Json)
+		if type(value) ~= "table" or value.is ~= "object" then return value end
+		local out = {} --: is(out, Map(String, Json))
+		for name, one in pairs(value.fields) do
+			if name == "can" and type(one) == "table" and one.is == "list" then
+				local items = {} --: is(items, List(Json))
+				for _, each in ipairs(one.items) do if type(each) == "string" and texts.starts(each, "read") then items[#items + 1] = each end end
+				out[name] = { is = "list", items = items }
+			else out[name] = only_read(one) end
+		end
+		return { is = "object", fields = out }
+	end
+	--: is_function(only_read, { Json }, { Json })
+	local for_inside = nil --: is(for_inside, Optional(thing_windows.Program))
+	local function open_inside(one, place, told)
+		--: is(one, Thing); is(place, presentations.Presentation); is(told, Function({ Optional(Own), String }, {}))
+		reach.find(one.at, function(found)
+			local now = for_inside
+			if found.is ~= "done" then return told(nil, results.why(found)) end
+			local new = thing.read(types, found.value.type, only_read(found.value.value))
+			if not new or not now then return told(nil, "unsupported type.") end
+			if new.type == thing.LINK then return told(nil, "Open the link to see its target.") end
+			thing_windows.open(now, { at = one.at, seen = found.value.at, type = new.type, name = new.name ~= "" and new.name or one.name, value = new.value, can = new.can }, nil, told, nil, nil,
+				{ is_read_only = true, windows = place, gone = function() return true end, left = function() end, restored = function() end, came_forward = function() end })
+		end)
+	end
+	--: is_function(open_inside, { Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})
+
 	-- What windows can ask for -------------------------------------------------------------------------------------------
 
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
-	local program = { change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
+	local program = { is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
 		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, save_as = save_as, open_with = nil, share = nil, held = nil, file_with = nil,
 		-- Other programs ask through the program on the desktop (docs/asking.md).
@@ -559,7 +590,7 @@ return function(browser, parts)
 		-- A page's fields can't show the text of another one yet.
 		compare = nil, -- A file has one window in a page.
 		open_again = nil,
-		open_inside = nil,
+		open_inside = open_inside,
 		-- What is shared can only be moved to the trash from another device.
 		delete = nil,
 		-- What a page doesn't have yet: where a file is from on the web, search in files, the next file in the same window.
@@ -624,6 +655,7 @@ return function(browser, parts)
 			if not first.can_arrange then return nil end
 			return given.types[handed.OWN] and handed.OWN or given.types[transfer.FILES] and transfer.FILES or selections.text_type(given.types)
 		end, gone = ended, quit = function() end, left = function() end, restored = function() end, came_forward = function() end } --: is_whole(program, thing_windows.Program)
+	for_inside = program
 
 	-- Opening ------------------------------------------------------------------------------------------------------------
 

@@ -972,6 +972,10 @@ local function open_window(o, options)
 		end, open_chooser = function(id)
 			local new = open_id ~= id and id or nil
 			open_chooser(new)
+		end, pan = function(is_on)
+			-- Without the release, what the key does otherwise would never come.
+			if not inside or is_on and inside.win.no_key_up then return false end
+			return inside.input:pans(is_on)
 		end, hide_controls = function()
 			local now = beside
 			if not now or not now.are_shown then return false end
@@ -981,7 +985,7 @@ local function open_window(o, options)
 			local win = inside and inside.win
 			stays_here = win ~= nil and not win:begin_move()
 			return win ~= nil
-		end, drag = function(offered, on)
+		end, maximize = function() if inside then inside.win:maximize(nil) end end, drag = function(offered, on)
 			local near = on and beside and beside:near(on)
 			return inside ~= nil and inside.drag(offered, near and near.popup or nil)
 		end, tools = tools }, nil

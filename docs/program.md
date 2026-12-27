@@ -103,7 +103,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 
 `everything/nested.lua` shows a thing by its Way in a part of another window: with its own page, state, focus and actions, but without a window. Its toolbar, buttons and messages are around its part. The part is a *guest* of the window's UI ([ui.md](ui.md)).
 
-**The side preview** (Alt+P, `everything/side_preview.lua`) shows the selected file beside a folder that way. It's off by default, and whether it's shown and how wide it is are kept as settings of that folder (`lists.folder.side_preview`, `side_preview_width_pixels`). It follows the selection after 120 ms, so that moving through many files opens only the last one. Films don't start by themselves in it. What is typed in it is kept like in a window. It doesn't exist in the web page yet.
+**The side preview** (Alt+P, `everything/side_preview.lua`) shows the selected file beside a folder that way. It's off by default, and whether it's shown and how wide it is are kept as settings of that folder (`lists.folder.side_preview`, `side_preview_width_pixels`). It follows the selection after 120 ms, so that moving through many files opens only the last one. Films don't start by themselves in it. What is typed in it is kept like in a window. It doesn't exist in the web page yet. In a web page (`in_page/side_preview.lua`) it's docked in the right part of the folder's window (`desk.dock`), which grows by its width where there's room. It's read-only there (`Place.is_read_only`), as a file has one window in a page, which alone keeps what is typed. Where only one window is shown at a time, such as on a phone, it's hidden.
 
 ### Common actions
 
@@ -115,6 +115,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |
 | Show changes since last commit | | the same for the last commit of the Git repository. Lines that differ are also marked beside the text (documents.md) |
 | Show as text, tree, table, graph, board or image, Show formatted | Ctrl+T: the next of them | in the order of `M.offers` in `shipped.lua`, then from the beginning; for data files, CSV, boards, SVG, documents, character cards, chats and layered images |
+| pan | Space+drag | whatever is larger than its window: images, boards, models, folders, texts (“pan view” in `pointer_bindings`). `Is.pan` of `ui/control.lua` for what isn't a scrolled view |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Next picture mode, or a mode by name | S | how a picture fills its window, see below |
 | Rename, Move to trash | F2, Delete | |
@@ -133,6 +134,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 ### Links
 
 A link opens what it leads to, with that path, so saving never replaces a link by a file. The folder's own functions never follow links (`lua/folders/folder.lua`); only the program does, for what the user opens and for previews.
+- **Selecting with a frame.** A drag from the space between the items of a list draws a frame, which selects what it touches; with Ctrl or Shift, what is selected already stays selected. Beyond the edge the list scrolls. It is the binding of `select area` ("content:drag"), as on boards and images. The frame begins only where no item is: a drag on an item carries it. A finger scrolls instead, and the page doesn't have it.
 
 ## Appearance
 
@@ -247,6 +249,8 @@ PanelWindow { // one per screen, such as an existing background window
 **Undo** is separate for each window, continues after a restart, and says what was undone. If a step can't be undone, the window says why, and "Skip step" removes it. A text's own undo comes first.
 
 ## Windows and starting
+
+**Maximizing.** "Maximize or restore" (Alt+F10) fills the screen with a window. The size and position it had before are what is kept for the next start. Hyprland tells every window that it is maximized, so whether it really is comes from its answer about the window's position there. In the page and in a side preview the action isn't offered.
 
 There is one process. "Quit" ends it, and the next start restores the windows, with the last used one in front. Starting it again opens the search window (`only_one`), so a system shortcut can be assigned to that.
 

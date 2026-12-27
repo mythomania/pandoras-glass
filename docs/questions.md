@@ -208,7 +208,8 @@ Taken by the app's agent for the design in [boards](boards.md), not settled by t
   - Space alone does nothing on a board today. If a key is bound to it (`key_bindings`), that runs when Space is let go, and not if a drag began while it was held. A click without a movement while Space is held counts as a drag here. Or should only a real movement count?
   - Letting Space go during the drag doesn't end the pan; the button does.
   - The pointer becomes a hand only once it moves after Space went down.
-  - Only boards and the drawing over a picture take the hold. A 3D model, a picture that isn't drawn on and a folder don't pan with Space; on a film Space still plays and pauses at the press. Should Space+drag pan everything that can be panned?
+  - Everything that can be moved in its window pans with it (the coordinator's word): images larger than their window, also while they're cropped, 3D models, folders, texts, PDFs. Where Space also does something, such as playing a sound in a folder, that happens when Space is let go, and not after a drag. On a video Space still acts at the press. Not in the page, except for boards, and not on Windows, which doesn't tell the app when a key is let go.
+  - In a table or tree that has the keyboard, Space selects, and in a text that is edited it types, so neither pans with it.
 - **Clicking a file on a board** selects it; a double-click or Enter goes into it, so that the wheel scrolls its text. Otherwise the wheel moves the board.
 - **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel, the middle button, or a drag with Space held.
 - **A finger** that drags from empty space pans, as a finger has no wheel. Taken: an area is only selected with a mouse or pen.
@@ -343,3 +344,10 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **What is typed in the older file and not saved** isn't compared; what is on the disk is.
 - **One file with one from elsewhere** can't be chosen yet: both have to be selected in the same list. "Compare with…" could ask for the second.
 - **Images** aren't compared. **In a web page** there is no "Compare", as a file has one window there.
+
+## Thumbnails on the disk
+
+- **Where.** Taken: in the app's own cache folder. The desktop's standard folder (`~/.cache/thumbnails`) would share them with other file managers, both ways: theirs appear here at once, ours there. It would also mean that permanently deleting a file here deletes other apps' thumbnails of it, as the standard asks. Should they be shared?
+- **How much.** Taken: up to 500 MB (`max_thumbnails_megabytes`; 0 keeps none).
+- **Nothing is kept** of files on an encrypted or removable disk, unless the cache is on the same disk.
+- Permanently deleting a folder doesn't delete the thumbnails of the files in it yet; they go once the limit is reached.

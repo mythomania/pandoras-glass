@@ -14,6 +14,7 @@
 --     take_out: runs immediately, before other waiting questions, and overwrites the deleted data. delete(told): deletes the whole file
 --     ask(question, is_urgent, told): is_urgent: someone is waiting for the answer. The process may have been restarted, which closes everything it had open; the result is then "not now"
 --     list_left(count, told): as list_unread, for somebody who waits
+--     look_up(keys, names, told): finding.filed's, asked of the process that searches
 --     count(names, told): Counts: count: of all things; so: how many have the yes or no of that name with yes. count_unread, count_failed: of texts
 --     search(conditions, below, told): below: only things whose keys begin with this. looked_at_unix_seconds: when the last complete pass was, nil if there was none. go_on: nil after the last part
 local c_rows = require("c.rows")
@@ -40,7 +41,8 @@ local M = {}
 --: Filed = { kept = Function({ String, List(String), results.Told(List(String)) }, { Running }), heard = Function({ Optional(Function({ List(String) }, {})) }, {}), begin_pass = Function({ results.Told(Begun) }, { Running }), stamps = Function({ List(String), results.Told(List(String)) }, { Running }), put = Function({ List(filed.Thing), results.Told(Nothing) }, { Running }),
 --:     keep = Function({ List(String), results.Told(Nothing) }, { Running }), keep_below = Function({ List(String), results.Told(Nothing) }, { Running }), take_out = Function({ List(String), Boolean, results.Told(Nothing) }, { Running }),
 --:     end_pass = Function({ String, Boolean, Number, results.Told(Nothing) }, { Running }), list_unread = Function({ Number, results.Told(List(String)) }, { Running }), list_left = Function({ Number, results.Told(List(String)) }, { Running }), give_up = Function({ String, results.Told(Nothing) }, { Running }),
---:     search = Function({ List(property.Condition), String, results.Told(Answer) }, { Running }), count = Function({ List(String), results.Told(Counts) }, { Running }), close = Function({}, {}), delete = Function({ results.Told(Nothing) }, { Running }) }
+--:     search = Function({ List(property.Condition), String, results.Told(Answer) }, { Running }), count = Function({ List(String), results.Told(Counts) }, { Running }), close = Function({}, {}), delete = Function({ results.Told(Nothing) }, { Running }),
+--:     look_up = Function({ List(String), List(String), results.Told(List(filed.Known)) }, { Running }) }
 
 -- An answer is sent once it has this many things, or after this time with whatever has been found.
 local COUNT, MOST, MS = 16, 256, 30
@@ -150,6 +152,16 @@ function M.serve(options)
 			return out
 		elseif what == "unread" then
 			for _, one in ipairs(file:list_unread(tonumber(question[3]) or 1)) do out[#out + 1] = one end
+			return out
+		elseif what == "look up" then
+			-- How many keys, the keys, then the names.
+			local count, keys = tonumber(question[3]) or 0, {} --: is(keys, List(String))
+			for i = 1, count do keys[i] = question[3 + i] or "" end
+			for i = 4 + count, #question do rest[#rest + 1] = question[i] end
+			for _, one in ipairs(file:look_up(keys, rest)) do
+				out[#out + 1] = one.stamp
+				telling.put_properties(out, one.properties)
+			end
 			return out
 		elseif what == "count" then
 			for i = 3, #question do rest[#rest + 1] = question[i] end
@@ -339,6 +351,20 @@ function M.file(ask, path, ask_to_search, listen)
 			for i, key in ipairs(keys) do rest[i + 1] = key end
 			return send("take out", rest, true, function(answer) if answer.is == "done" then told(results.nothing) else told(answer) end end)
 		end, end_pass = function(token, is_all, looked_at, told) return nothing("end", { token, is_all and "all" or "", ("%.0f"):format(looked_at) }, told) end,
+		look_up = function(keys, names, told)
+			local rest = { tostring(#keys) } --: is(rest, List(String))
+			for _, key in ipairs(keys) do rest[#rest + 1] = key end
+			for _, name in ipairs(names) do rest[#rest + 1] = name end
+			return send_to(ask_to_search, "look up", rest, true, function(answer)
+				if answer.is ~= "done" then return told(answer) end
+				local taker, all = telling.taker(answer.value, 2), {} --: is(all, List(filed.Known))
+				for i = 1, #keys do
+					local stamp = taker.text()
+					all[i] = { stamp = stamp, properties = taker.properties() }
+				end
+				told(results.done(all))
+			end)
+		end,
 		list_unread = function(count, told) return send("unread", { tostring(count) }, false, list(told)) end, list_left = function(count, told) return send_to(ask_to_search, "unread", { tostring(count) }, true, list(told)) end, give_up = function(key, told) return nothing("give up", { key }, told) end,
 		count = function(names, told)
 			return send_to(ask_to_search, "count", names, true, function(answer)

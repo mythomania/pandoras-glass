@@ -218,10 +218,7 @@ function M.new(o)
 		local out = { (all.unknown > 0 and "At least " or "") .. size .. " in " .. count_text(all.files, "file", "files") } --: is(out, List(String))
 		if first.state == "stopped" then out[#out + 1] = "stopped early" end
 		if all.unknown > 0 then out[#out + 1] = count_text(all.unknown, "folder", "folders") .. " unreadable" end
-		out[#out + 1] = "apparent sizes"
-		out[#out + 1] = "hard links counted per name"
-		out[#out + 1] = "symlinks not followed"
-		out[#out + 1] = "one file system"
+		-- What holds for every measuring is in the hover texts of the actions that start one (everything.shipped), as this line is beside the name.
 		return table.concat(out, " · ")
 	end, use = use, children = function(key) return children_now()[key] or NO_KEYS end, parent = parent_of, name = function(key) return key:match("[^/]*$") or key end, enter = function(key)
 		local pass, own_use = pass_of(key), use(key)

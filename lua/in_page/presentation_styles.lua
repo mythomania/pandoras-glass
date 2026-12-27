@@ -15,6 +15,22 @@ article > main > textarea:focus, article > section > textarea:focus { outline: n
 @media (pointer: coarse) {
 	.bar_above, .bar_press, .bar_button { min-height: 44px; min-width: 44px; align-content: center; }
 }
+.docked[hidden] { display: none !important; }
+.docked {
+	position: absolute;
+	overflow: hidden;
+	> p { margin: 1rem; color: var(--ink, inherit); }
+	> article {
+		height: 100%;
+		box-sizing: border-box;
+		overflow: auto;
+		backdrop-filter: var(--backdrop, none);
+		background-image: var(--backdrop-noise, none);
+		background-size: var(--noise-size);
+		border: 1px solid var(--edge);
+		border-radius: var(--round);
+	}
+}
 .desk > article { min-height: 100dvh; align-content: start; }
 .desk.overlaps {
 	position: fixed;

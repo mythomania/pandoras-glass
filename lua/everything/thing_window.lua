@@ -147,8 +147,9 @@ local M = {}
 --: }
 --: extends(everything_look.Looks, Look)
 --: extends(Program, Place)
--- Where a thing is shown, and who is told what becomes of that: the program itself has one for windows of their own.
+-- Where a thing is shown, and who is told what becomes of that. is_read_only: nothing can be edited there: the program itself has one for windows of their own.
 --: Place = {
+--:   is_read_only = Optional(Boolean),
 --:   windows = presentations.Presentation,
 --:   gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }),
 --:   left = Function({ Own }, {}),
@@ -159,6 +160,7 @@ local M = {}
 -- asking(at): what another program asks about the thing there; nil: nothing, or nobody can ask here
 -- closing(own, is_lost, go_on): its window is gone, and go_on() is to be called once its view isn't needed for an answer any more
 --: Program = {
+--:   is_read_only = Optional(Boolean),
 --:   asking = Optional(Function({ String }, { Optional(Asking) })),
 --:   closing = Optional(Function({ Own, Boolean, Function({}, {}) }, {})),
 --:   open_inside = Optional(Function({ Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})),
@@ -947,12 +949,18 @@ function M.open(program, first, saved, told, as, spot, inside)
 	end
 	--: is_function(look_actions, { Function({ String, Function({ invoking.Context }, {}) }, {}) }, {})
 
+	-- What it can be edited with here, or nil.
+	local function tools_here()
+		if inside and inside.is_read_only then return nil end
+		return view and view.tools
+	end
+	--: is_function(tools_here, {}, { Optional(List(way.Tool)) })
 	-- The tool in the hand, while the thing is edited.
 	local editing = nil --: is(editing, Optional(way.Tool))
 	-- which: nil: the first tool.
 	local function edit(is_begun, which)
 		--: is(is_begun, Boolean); is(which, Optional(way.Tool))
-		local before, tools = editing, view and view.tools
+		local before, tools = editing, tools_here()
 		editing = nil
 		if before then before.finish() end
 		local first_tool = is_begun and (which or tools and tools[1]) or nil
@@ -1143,10 +1151,10 @@ function M.open(program, first, saved, told, as, spot, inside)
 			add(ask.is_new and "send_ask" or "accept_ask", now(function() ask.accept(asked_in) end))
 			add(ask.is_new and "not_send_ask" or "give_up_ask", now(function() ask.give_up(asked_in) end))
 		end
-		if is_self and view and view.tools then
+		if is_self and tools_here() then
 			if editing then add("apply", now(function() edit(false, nil) end)) else add("edit", now(function() edit(true, nil) end)) end
-			for _, tool in ipairs(view and view.tools or {}) do if people[tool.id] and tool ~= editing then add(tool.id, now(function() edit(true, tool) end)) end end
-			local in_hand, all_tools = editing, view and view.tools or {}
+			for _, tool in ipairs(tools_here() or {}) do if people[tool.id] and tool ~= editing then add(tool.id, now(function() edit(true, tool) end)) end end
+			local in_hand, all_tools = editing, tools_here() or {}
 			if in_hand and #all_tools > 1 then
 				local function step(by)
 					--: is(by, Number)
@@ -1194,6 +1202,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 		local last_closed = program.reopen_closed and program.reopen_closed()
 		if last_closed then add("reopen_closed", now(last_closed.run)) end
 		add("quit", now(program.quit))
+		local fills = opened and opened.maximize
+		if fills then add("maximize", now(fills)) end
 		add("close", now(function()
 			local now_open = opened
 			if now_open then now_open.close() end
@@ -1480,7 +1490,14 @@ function M.open(program, first, saved, told, as, spot, inside)
 		-- What a key does while it's held is the view's, as what a drag does (Around.drag_of).
 		for id in pairs(program.bindings.held) do
 			out[id] = { run = function(event)
-				local hold, is_down = view and view.hold, event.is_down
+				local hold, is_down, input = view and view.hold, event.is_down, event.input
+				-- Whatever can be moved in the window pans with this key, unless the view has its own way.
+				if id == "pan view" and is_down ~= nil and not typed then
+					local is_used = hold ~= nil and hold(id, is_down, input)
+					local pan = opened and opened.pan
+					if pan and not (is_down and is_used) then is_used = pan(is_down) or is_used end
+					return is_used
+				end
 				-- The key of a pointer input also counts while a tool is in the hand, which had the key before the bindings.
 				if not hold or is_down == nil or is_down and (typed or editing and not event.input) then return false end
 				return hold(id, is_down, event.input)
@@ -1560,7 +1577,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			return true
 		end }
 		out["say how to edit"] = { run = function()
-			local tools, get = view and view.tools, view and view.text
+			local tools, get = tools_here(), view and view.text
 			local field = get and get()
 			if not field or field:can_change() then return false end
 			local key = key_of("edit")
@@ -1814,6 +1831,12 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end)
 	end
 
+	local function begin_editing(new)
+		--: is(new, way.View)
+		local tools = tools_here() or {}
+		if saved ~= nil then for _, tool in ipairs(tools) do if tool.id == own_fields.editing then edit(true, tool) end end
+		elseif new.begins_editing or tools[1] and seen_now().edit_on_open then edit(true, nil) end
+	end
 	local function show(new, by)
 		--: is(new, way.View)
 		--: is(by, way.Way)
@@ -2072,9 +2095,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		opened = window
 		if not as then kept:hear(function(name, how, edit, field) program.edited(now_own, name, how, edit, field) end) end
 		follow()
-		local tools = new.tools or {}
-		if saved ~= nil then for _, tool in ipairs(tools) do if tool.id == own_fields.editing then edit(true, tool) end end
-		elseif new.begins_editing or tools[1] and seen_now().edit_on_open then edit(true, nil) end
+		begin_editing(new)
 		told(now_own, "")
 	end
 	--: is_function(show, { way.View, way.Way }, {})
