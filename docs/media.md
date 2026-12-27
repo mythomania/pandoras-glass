@@ -1,7 +1,6 @@
 # Sound, pictures and film
 
 Playback and decoding: `lua/sound/`, `lua/sounds/`, `lua/film/`, `lua/picture/` and the sandboxed process in `lua/locked/`. Editing and saving are in making.md, the choice of sound output in computer.md.
-Try it with `bin/luajit examples/run.lua film FILE` and `bin/luajit examples/run.lua pictures FOLDER/*`.
 
 Unless a source is given, times and sizes were measured on a Ryzen 9 9900X with FFmpeg 9.1, while other work kept the machine at a load of 28 to 50. Statements marked [M] are from memory and weren't looked up.
 

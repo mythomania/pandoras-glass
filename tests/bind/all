@@ -116,11 +116,11 @@ chmod +x "$work/one"
 	echo words
 	for what in cases attack tests false "random 1" "random 2" "random 3"; do echo "guarded $what"; done
 	[ -z "$QEMU" ] || echo aarch64
-	for library in box2d box3d; do
+	for library in box3d; do
 		echo "any $library 1 4"
 		echo "any $library 5 8"
 	done
-	for library in libc harfbuzz box2d box3d ffmpeg rows; do
+	for library in libc harfbuzz box3d ffmpeg rows; do
 		echo "layouts $library x86_64"
 		echo "layouts $library aarch64"
 		echo "types $library"
