@@ -10,7 +10,7 @@ The first step: one list of what is installed, from every source, and (below) wh
 
 `lua/software/source.lua` is the interface: a table with functions, one implementation per source, none special.
 
-- `list(told)`: the installed packages. Each has a key, a name, and as far as the source says: version, a description, size, when installed, whether a person asked for it (`true`), it was pulled in (`false`) or the source doesn't say (`nil`), where it came from, its folders, its settings folder, the keys of what it needs.
+- `list(told)`: the installed packages. Each has a key, a name, and as far as the source says: version, a description, size, when installed, whether a person asked for it (`true`), it was pulled in (`false`) or the source doesn't say (`nil`), whether that is a guess, where it came from, its folders, its settings folder, the keys of what it needs.
 - `find_owner(path)`: the package a file belongs to. The join below rests on it.
 - `list_updates`: what can be updated. No source has it yet: none can say without its tool or the network, and both are outside this step.
 - `install`, `remove`, `update`: `nil` when the source can't, or what it needs: administrator rights, a declaration to edit, a restart (of the app, the session, the computer). These are only stated and shown; nothing acts on them.
@@ -39,12 +39,42 @@ On this computer, read-only and without privileges, the list has about 2,800 row
 
 ### What each source knows, and where it guesses
 
-- **Nix.** A row is a store path of the closure of the system (or profile) that is a folder; single files (units, scripts, patches) are left out. The name and version are split as Nix's `parseDrvName` does: the version begins at the first `-` followed by a digit. The outputs of one package (`-man`, `-dev`, `-lib`, …) are folded into the row of the path without the ending when there is exactly one such path. **Asked for** is a guess from links: what the environment `sw` (or the profile) links into directly, through nested environments four deep, counts as asked for; everything else in the closure as pulled in. That is nearly `environment.systemPackages` plus what NixOS modules add; it can't tell a package the person wrote down from one a module they enabled brought, since that is only in the configuration, which isn't read. **Installed** is the path's registration time in the database: when it came into the store, which is earlier than when it came into the system if something else needed it first. **Size** is the path's own, not its closure's. Needs come from `Refs`.
+- **Nix.** A row is a store path of the closure of the system (or profile) that is a folder; single files (units, scripts, patches) are left out. The name and version are split as Nix's `parseDrvName` does: the version begins at the first `-` followed by a digit. The outputs of one package (`-man`, `-dev`, `-lib`, …) are folded into the row of the path without the ending when there is exactly one such path. **Asked for** is certain for what a profile's manifest lists and for a package that the NixOS configuration names (next section). Otherwise it is a guess from links, and the row says so ("Requested (a guess)", and "Yes" in the column "Guessed"): what the environment `sw` (or the profile) links into directly, through nested environments four deep, counts as asked for; everything else in the closure as pulled in. That is nearly `environment.systemPackages` plus what NixOS modules add. **Installed** is the path's registration time in the database: when it came into the store, which is earlier than when it came into the system if something else needed it first. **Size** is the path's own, not its closure's. Needs come from `Refs`.
 - **Flatpak.** An app is asked for; a runtime or extension is pulled in if an installed app or runtime names it, and has no mark otherwise (it is left over, or was installed by hand: Flatpak doesn't keep which). The name, summary and version come from the `deploy` file, a GVariant of type `(ssasta{sv})`: the layout is from memory of Flatpak's source and was checked only by what it gives on this computer's installation (every origin and version plausible; 2 of 12 sizes outside 100 kB to 100 GB, which small extensions can be). It was not compared with `flatpak list`.
 - **dpkg.** Packages whose status is `install ok installed`. Pulled in when `extended_states` says `Auto-Installed: 1`. Installed is the changed time of the package's `.list` file, which a later upgrade also sets. Needs are the first alternative of `Pre-Depends` and `Depends` that is installed, through `Provides`.
 - **pacman.** `%REASON%` 1 is pulled in. Needs through `%PROVIDES%`.
 - **apk.** Asked for is being in `world`. The database has no install time. The letters of the database's lines are from memory.
 - **Files only.** Asked for, always. Installed is the file's changed time. The folder of an unpacked program is a guess: the folder above `bin`, or the program's own folder, unless it is one that many share.
+
+### The NixOS configuration
+
+The user, asked whether the app may read the NixOS configuration to know what was asked for: "sure". `lua/software/nixos_configuration.lua` reads it as text, for the NixOS sources only; the list and the other sources know nothing of it beyond "this is a guess". Nix is a language and the app has no evaluator, so this is what a file reader can know and no more.
+
+**Where it looks.** Nothing on a running NixOS system records where it was built from. So, in this order:
+
+1. `/run/current-system/configuration.nix`: the copy NixOS keeps of the file the system was built from, where `system.copySystemConfiguration` is on (memory). Only that one file is copied; what it imports is taken from `/etc/nixos`.
+2. `/etc/nixos/flake.nix`, else `/etc/nixos/configuration.nix`: what `nixos-rebuild` builds from unless told otherwise (memory).
+
+From there it follows files written as paths: the entries of `imports = [ … ]`, of a flake's `modules = [ … ]`, and `import ./file.nix`; a folder is its `default.nix`. If any file read under `/etc/nixos` was changed after the running system came into the store, the whole configuration is set aside: the system that runs was built from something else. A configuration elsewhere (a flake in a home folder handed to `nixos-rebuild --flake`) is not found.
+
+**What it takes from the files.** The lists written out for `environment.systemPackages` (the system's source), and `users.users.NAME.packages` and `home-manager.users.NAME.home.packages` (the source of that user's packages), also inside nested sets, `with pkgs;`, `++`, `lib.optionals c [ … ]`, `lib.mkIf c { … }`. Comments and strings are skipped. Of each list, the entries that are plain names: `firefox`, `pkgs.firefox`, `pkgs.kdePackages.kate` give "firefox", "firefox", "kate".
+
+**How a name becomes a row.** A package of the system's closure whose name (the store path's, without version) equals a name from the configuration is asked for, and that is no guess. This also finds a named package that nothing links to.
+
+**What stays a guess.** A package the system links to directly that no name from the configuration matches is still shown as requested, marked as a guess. That is the case for:
+
+- an entry that isn't a plain name: `(pkgs.foo.override { … })`, a call, `inputs.x.packages.${system}.default`, a variable holding a list;
+- a name that differs from the store's: `python3Packages.requests` is `python3.12-requests` in the store, `nodejs_22` is `nodejs`;
+- a package a module brings: `programs.firefox.enable = true`, `services.…`, a desktop. Which package an option installs is in nixpkgs' modules, which would have to be evaluated;
+- NixOS' own defaults, which nobody typed;
+- in a profile, the packages of an environment that the manifest lists (home-manager's), as the manifest names only the environment;
+- every package, when no configuration is found or it is newer than the system.
+
+So on a configuration that mostly lists packages by name it settles most rows; on one that is mostly modules and flake inputs it settles few. It can be wrong in one way: a name in the configuration that also is the name of a package pulled in by something else, while the named one was not built (a list under a condition that is false), shows that package as asked for.
+
+**Not read:** a standalone home-manager configuration (`~/.config/home-manager`), and anything of the profile's (its manifest already records what was asked for). Not done: running `nix`, `nixos-rebuild` or `nix eval`, and the network; whether the app may is open.
+
+Tried only against a made-up configuration (`tools/software/trial_root.js`). In the box, with a plain configuration that imports a second file: a package named plainly is requested; one named only in the imported file, which nothing links to, is requested; one written as an override and one that a module brings are requested with "Yes" under "Guessed" and "Requested (a guess)" in the opened row; text in comments and strings is not taken. In the box without a configuration: requested and dependency as before, every requested NixOS row marked as a guess. Without a window: the same behind a `flake.nix`, and a configuration newer than the system (set aside). Not tried: this computer's configuration (it was not read); the copy in `/run/current-system`; `users.users.NAME.packages` and home-manager's lists (they are read, but the made-up system has no per-user packages to show them on); real configurations in their variety.
 
 ### One thing, known from several sides
 

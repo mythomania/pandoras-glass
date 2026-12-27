@@ -1,8 +1,12 @@
 // Makes a made-up system to try the sources of installed software against (lua/software/, docs/software.md): a root with the records of Nix, Flatpak, dpkg, pacman
 // and apk, and a home with a Nix profile, programs that are only files, and settings. Nothing in it is real software; every name begins with "trial".
 //
-//   bun tools/software/trial_root.js ROOT HOME DATA_HOME CONFIG_HOME
+//   bun tools/software/trial_root.js ROOT HOME DATA_HOME CONFIG_HOME [CONFIGURATION]
 //
+// CONFIGURATION: which NixOS configuration ROOT/etc/nixos has (lua/software/nixos_configuration.lua): "plain" (the default): configuration.nix with an import,
+//   older than the system. "flake": the same behind a flake.nix. "newer": as plain, but changed after the system was built. "none": no configuration.
+//   The configuration names trial-editor (plainly), trial-tool (as an override, which can't be read), trial-zlib (in an imported file; nothing links to it),
+//   and turns on a module for trial-browser.
 // ROOT: stands before the system's folders (EVERYTHING_SYSTEM_ROOT). HOME, DATA_HOME, CONFIG_HOME: the person's folders ($HOME, $XDG_DATA_HOME, $XDG_CONFIG_HOME).
 // All four are made, and must not exist yet. For the desktop's menu: XDG_DATA_DIRS=ROOT/run/current-system/sw/share:ROOT/usr/share
 // It prints the programs that can be started to have running processes: PROGRAMS=path path ...
@@ -13,7 +17,7 @@ import { dirname } from "node:path"
 import { deflateSync, crc32 } from "node:zlib"
 import { spawnSync } from "node:child_process"
 
-const [ROOT, HOME, DATA, CONFIG] = process.argv.slice(2)
+const [ROOT, HOME, DATA, CONFIG, CONFIGURATION = "plain"] = process.argv.slice(2)
 if (!CONFIG) throw new Error("usage: trial_root.js ROOT HOME DATA_HOME CONFIG_HOME")
 for (const one of [ROOT, HOME, DATA, CONFIG]) if (existsSync(one)) throw new Error(one + " exists")
 
@@ -132,6 +136,63 @@ const DAY = 86400, NOW = 1798000000
 for (const one of paths) add.run(one.id, one.path, "sha256:0", NOW - one.id * 9 * DAY, one.size)
 for (const one of paths) for (const to of one.refs) refer.run(one.id, to.id)
 db.close()
+
+// The configuration that the system was made-up to be built from.
+if (CONFIGURATION !== "none") {
+	const nixos = ROOT + "/etc/nixos"
+	const written = [nixos + "/configuration.nix", nixos + "/packages.nix", nixos + "/hardware-configuration.nix"]
+	put(written[0], `# Made up. Not this: environment.systemPackages = [ pkgs.trial-libc ];
+{ config, pkgs, lib, ... }:
+
+{
+  imports = [
+    ./hardware-configuration.nix
+    ./packages.nix
+  ];
+
+  networking.hostName = "trial"; /* environment.systemPackages = [ pkgs.trial-libc ]; */
+  boot.loader.note = ''
+    environment.systemPackages = [ pkgs.trial-libc ];
+  '';
+
+  environment.systemPackages = with pkgs; [
+    trial-editor
+    (trial-tool.override { withTrial = true; })
+  ];
+
+  programs.trial-browser.enable = true;
+
+  users.users.trial = {
+    isNormalUser = true;
+    packages = [ pkgs.trial-term ];
+  };
+}
+`)
+	put(written[1], `{ pkgs, lib, ... }:
+{
+  environment = {
+    systemPackages = [ pkgs.trialPackages.trial-zlib ] ++ lib.optionals (1 >= 0) [ pkgs.trial-absent ];
+  };
+}
+`)
+	put(written[2], "{ ... }: { fileSystems.\"/\".device = \"/dev/trial\"; }\n")
+	if (CONFIGURATION === "flake") {
+		written.push(nixos + "/flake.nix")
+		put(nixos + "/flake.nix", `{
+  inputs.trialpkgs.url = "path:/nowhere";
+  outputs = { self, trialpkgs }: {
+    nixosConfigurations.trial = trialpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [ ./configuration.nix ];
+    };
+  };
+}
+`)
+	}
+	// Older than every store path, or newer than all of them.
+	const when = CONFIGURATION === "newer" ? NOW + DAY : NOW - 400 * DAY
+	for (const one of written) utimesSync(one, when, when)
+}
 
 // --- Flatpak: the system's installation ------------------------------------------------------------------------------
 // `deploy`, a GVariant of type (ssasta{sv}) (lua/software/flatpak.lua says what is in it).

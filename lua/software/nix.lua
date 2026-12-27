@@ -1,10 +1,12 @@
 -- What one Nix root has installed: a NixOS system or a profile, read from the store and the store's database without running nix and without evaluating anything.
 --
---   nix({ tools, disk, ask, id, name, root, store, top, environment, origin, install, remove, update }) -> a source.Source
+--   nix({ tools, disk, ask, id, name, root, store, top, environment, named, origin, install, remove, update }) -> a source.Source
 --     ask: the store's database, usually "/nix/var/nix/db/db.sqlite", as a tables.sqlite Asking that only reads. root: "" or a path that stands before all others
 --     store: usually "/nix/store". top: what is installed is this path's closure: "/run/current-system", or a profile's link such as "~/.nix-profile"
 --     environment: the path under which the packages lie that were asked for, such as "/run/current-system/sw"; nil: `top` is a profile, whose manifest names them
 --     top and environment are paths of this computer as they are, so with the root before them where they are the system's
+--     named(built_unix_seconds) -> the names of the packages that were asked for where that is written down (software.nixos_configuration), in lower case,
+--       given when `top` came into the store; nil, or it gives nil: nothing says
 --     origin: where its packages come from, for people. install, remove, update: as source.Source has them, as they differ between a system and a profile
 --
 -- Read:
@@ -15,9 +17,12 @@
 --   folders of the store, to tell an environment from a package and a folder from a single file
 -- A path's name is what follows the hash and "-". Its version begins at the first "-" that a digit follows (the rule of Nix's builtins.parseDrvName).
 --
--- Guesses, as the store doesn't record these:
---   Asked for: what the environment links to directly. An environment (buildEnv: every entry a link into other store paths, or a folder of such) that is linked to
---     counts as its members, so a profile that home-manager fills gives its packages. NixOS modules and defaults put packages there that nobody typed; they count too.
+-- Asked for (is_requested), from the most certain:
+--   what a profile's manifest lists, and a package whose name `named` has: not a guess
+--   what the environment links to directly, otherwise: a guess (is_request_guessed). An environment (buildEnv: every entry a link into other store paths, or a
+--     folder of such) that is linked to counts as its members, so a profile that home-manager fills gives its packages. NixOS modules and defaults put packages
+--     there that nobody typed; they count too
+-- Other guesses, as the store doesn't record these:
 --   Outputs: a path named as another with "-" and an output's usual name ("-man", "-dev", "-lib") after it belongs to that one package, if exactly one such path is
 --     in the closure.
 --   Not software: paths that are single files (units, scripts, patches) are left out.
@@ -36,6 +41,7 @@ local sqlite = require("tables.sqlite")
 --:   store = String,
 --:   top = String,
 --:   environment = Optional(String),
+--:   named = Optional(Function({ Optional(Number) }, { Optional(Set(String)) })),
 --:   origin = String,
 --:   install = Optional(sources.Need),
 --:   remove = Optional(sources.Need),
@@ -143,6 +149,10 @@ return function(o)
 	local function packages_of(top, paths, by_path)
 		--: is(top, String); is(paths, Map(Number, Path)); is(by_path, Map(String, Number))
 		local asked, environments, from = {}, { [top] = true }, {} --: is(asked, Set(String)); is(environments, Set(String)); is(from, Map(String, String))
+		-- What a manifest lists itself, not through an environment.
+		local recorded = {} --: is(recorded, Set(String))
+		local top_path = paths[by_path[top] or -1]
+		local named_now = o.named and o.named(top_path and top_path.registered or nil) or nil
 		local expand = function(_, _) end --: is(expand, Function({ String, Number }, {}))
 		expand = function(path, depth)
 			local own = paths[by_path[path] or -1]
@@ -162,7 +172,10 @@ return function(o)
 		else
 			local listed, origins = elements_of(top)
 			from = origins
-			for _, path in ipairs(listed) do expand(path, 1) end
+			for _, path in ipairs(listed) do
+				expand(path, 1)
+				if asked[path] then recorded[path] = true end
+			end
 		end
 
 		-- Members by the name without an output; a path with an output's name joins the one base path that there is.
@@ -200,6 +213,7 @@ return function(o)
 			local name, version = named(rests[main] or "")
 			local key = main:sub(#store + 2)
 			local size, registered, is_requested, origin = 0, nil, false, nil --: is(registered, Optional(Number)); is(origin, Optional(String))
+			local is_certain = named_now ~= nil and named_now[name:lower()] == true
 			local folders, needs, has = {}, {}, { [main] = true } --: is(folders, List(String)); is(needs, List(String)); is(has, Set(String))
 			for _, path in ipairs(group) do
 				local own = paths[by_path[path] or -1]
@@ -209,6 +223,7 @@ return function(o)
 				local time = own.registered
 				if time and (not registered or time > registered) then registered = time end
 				if asked[path] then is_requested = true end
+				if recorded[path] then is_certain = true end
 				origin = origin or from[path]
 				for _, number in ipairs(own.refs) do
 					local other = paths[number]
@@ -216,8 +231,8 @@ return function(o)
 					if needed and not has[needed] then needs[#needs + 1], has[needed] = needed:sub(#store + 2), true end
 				end
 			end
-			packages[#packages + 1] = { key = key, name = name, version = version, about = nil, size_bytes = size > 0 and size or nil, installed_unix_seconds = registered, is_requested = is_requested,
-				origin = origin or o.origin, folders = folders, settings = nil, needs = needs, program = nil, entry = nil }
+			packages[#packages + 1] = { key = key, name = name, version = version, about = nil, size_bytes = size > 0 and size or nil, installed_unix_seconds = registered, is_requested = is_requested or is_certain,
+				is_request_guessed = is_requested and not is_certain or nil, origin = origin or o.origin, folders = folders, settings = nil, needs = needs, program = nil, entry = nil }
 		end
 		return packages
 	end

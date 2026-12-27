@@ -138,7 +138,7 @@ return function(o)
 						local is_requested = nil --: is(is_requested, Optional(Boolean))
 						if kind == "app" then is_requested = true end
 						local new = { key = key, name = id, version = data.named["appdata-version"] or branch, about = data.named["appdata-summary"] or data.named["appdata-name"], size_bytes = data.size_bytes,
-							installed_unix_seconds = disk.changed(folder), is_requested = is_requested, origin = origin and (address and origin .. " (" .. address .. ")" or origin) or nil,
+							installed_unix_seconds = disk.changed(folder), is_requested = is_requested, is_request_guessed = nil, origin = origin and (address and origin .. " (" .. address .. ")" or origin) or nil,
 							folders = { folder }, settings = settings and disk.kind(settings) == "dir" and settings or nil, needs = {}, program = nil, entry = nil } --: is(new, sources.Package)
 						all[#all + 1], has[key], owners[folder] = new, new, key
 						needed[#all] = "runtime/" .. (said["Application.runtime"] or said["Runtime.runtime"] or "")

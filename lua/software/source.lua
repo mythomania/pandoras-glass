@@ -12,6 +12,7 @@
 --     key: the same one for the same package in every `list`, and never that of another of this source. name: as the source calls it
 --     version. about: what it is, as the source describes it. size_bytes: what it takes on the disk when installed. installed_unix_seconds: since when it's there
 --     is_requested: true: a person asked for it. false: something else needs it. nil: the source keeps no record of that
+--     is_request_guessed: true: `is_requested` isn't recorded anywhere that the source reads, and it says what is likely
 --     origin: where it came from: a repository, a remote, an address
 --     folders: where its files are, each a folder or a file that is only its own. {}: they lie among those of others
 --     settings: where it keeps its settings for this person, where the source knows that
@@ -33,6 +34,7 @@ local results = require("results")
 --:   size_bytes = Optional(Number),
 --:   installed_unix_seconds = Optional(Number),
 --:   is_requested = Optional(Boolean),
+--:   is_request_guessed = Optional(Boolean),
 --:   origin = Optional(String),
 --:   folders = List(String),
 --:   settings = Optional(String),
