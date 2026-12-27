@@ -4,6 +4,7 @@
 --   code_colors.light, code_colors.dark: for light and dark backgrounds
 --   code_colors.on(ink) -> the set that fits text of this color
 --   code_colors.changed(ink) -> the colors behind added and removed text
+--   code_colors.marks(ink) -> the colors of the marks beside added and changed lines, and where some were removed
 --   code_colors.problems(ink) -> the colors that mark problems, by their kind (writing.helper)
 --   code_colors.emphasis: which names are "bold" or "italic"; only for texts where these are markup, such as Markdown
 local M = {}
@@ -61,6 +62,15 @@ function M.changed(ink)
 	return is_light(ink) and on_dark or on_light
 end
 --: is_function(M.changed, { Number }, { Changed })
+
+--: Marks = { added = Number, changed = Number, removed = Number }
+local MARKS_ON_LIGHT = { added = 0xff1f8a3c, changed = 0xff1f5fc4, removed = 0xffc62828 } --: is(MARKS_ON_LIGHT, Marks)
+local MARKS_ON_DARK = { added = 0xff6fcf7f, changed = 0xff6fa8ff, removed = 0xffff8a80 } --: is(MARKS_ON_DARK, Marks)
+function M.marks(ink)
+	--: is(ink, Number)
+	return is_light(ink) and MARKS_ON_DARK or MARKS_ON_LIGHT
+end
+--: is_function(M.marks, { Number }, { Marks })
 
 -- Behind what a search has found.
 function M.found(ink)

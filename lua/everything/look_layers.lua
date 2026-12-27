@@ -26,7 +26,7 @@
 --     "field": the angle of view of the free camera, in degrees. "file_camera": true (usual): a model opens at the first camera of its file, false: at the free one.
 --     "smooth": how many times as large it is drawn in each direction, so that edges are smooth: 1 (not at all), 2 (usual) or 3
 --   "crop": { "outside": how much what is left out is covered with the color "mask", 0 to 1; "outline": the width of the line around what is kept, relative to a normal one }
---   "editor": { "line_numbers", "wrap", "indent_guides", "whitespace", "same_word", "position", "position_always" }: true or false. One that isn't set depends on the text (everything.open_text)
+--   "editor": { "line_numbers", "wrap", "changed_lines", "indent_guides", "whitespace", "same_word", "position", "position_always" }: true or false. One that isn't set depends on the text (everything.open_text)
 --   "behind": "nothing", "color" or "checkerboard"
 --   "font", "code_font": { "family": a name or a path, "fallback": [the same, …], "size": 0.5 to 4, "weight": 1 to 1000, "features": { "ss01": 1 }, "axes": { "opsz": 20 } }. docs/fonts.md
 -- What doesn't belong to a thing, such as search and menus, has the type "interface".
@@ -62,7 +62,7 @@ local SURE = { plain = true, blurred = true } --: is(SURE, Set(String))
 -- The allowed ranges.
 local SIZES = { letters = { 0.5, 4 }, round = { 0, 4 }, space = { 0, 4 }, outline = { 0, 4 } } --: is(SIZES, Map(String, List(Number)))
 local HELP = { problems = true, completion = true, explanations = true } --: is(HELP, Set(String))
-local EDITOR = { line_numbers = true, wrap = true, indent_guides = true, whitespace = true, same_word = true, position = true, position_always = true } --: is(EDITOR, Set(String))
+local EDITOR = { line_numbers = true, wrap = true, changed_lines = true, indent_guides = true, whitespace = true, same_word = true, position = true, position_always = true } --: is(EDITOR, Set(String))
 local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHIND, Set(String))
 
 -- What can stand beside a window (everything.shipped has where), except for what is said and typed there.

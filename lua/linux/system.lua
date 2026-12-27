@@ -51,6 +51,7 @@
 --       { bytes }. done(film, why) is called while the program waits for something
 --     play_film(film, options): film.player's play, with the sound above
 --     languages: those of texts that come with it (writing.languages). colorer(list) -> a writing.colorer for these texts, whose grammars run in processes of their own. list(): the languages by now
+--     last_commit(at) -> a files.earlier Earlier: what files had in the last commit of their Git repository. at: as disk_folders has it
 --     listen(port, on_connection) -> linux.listeners' Listener, which takes connections from this machine
 --       only, or nil and why
 --     wait(timeout_ms) -> whether something happened: for a program without a window. Until then, or up to
@@ -504,6 +505,10 @@ return function(opts)
 		limit_models = of_models.limit,
 		model_card = of_models.drawing,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
+		last_commit = function(at)
+			--: is(at, Function({ String }, { folder.Folder }))
+			return require("repositories.git_commit")({ start = start, files = on_disk, memory = memory, root = opts.root, at = at, wake = socket.wake, now_ms = process.now_ms, log = log })
+		end,
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
 			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, wake = socket.wake, now_ms = process.now_ms, languages = list, log = log })
