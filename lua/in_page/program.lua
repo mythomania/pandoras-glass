@@ -477,6 +477,8 @@ return function(browser, parts)
 	local program = { is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
 		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
+		-- Other programs ask through the program on the desktop (docs/asking.md).
+		asking = nil, closing = nil,
 		-- The things of a folder are all there anyway (everything.many).
 		many = nil, sample = nil,
 		-- A page's fields can't show the text of another one yet.
