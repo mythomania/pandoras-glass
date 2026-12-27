@@ -31,6 +31,8 @@ local function grouped(count)
 end
 --: is_function(grouped, { Number }, { String })
 
+local CHAT = { id = "sillytavern_chat", value = "chat", back = "file", label = "SillyTavern chat" } --: is(CHAT, also.Kind)
+
 return function(o)
 	--: is(o, Options)
 	local function open_for()
@@ -227,6 +229,6 @@ return function(o)
 	end
 	--: is_function(open_for, {}, { Function({ way.Around, Function({ Optional(way.View) }, {}) }, {}) })
 	local own = { as = "chat", action = "as_chat", open = open_for(), offers = function(_, begins, hear) hear(recognized.is(begins, "sillytavern_chat")) end, shares = false, blocked = "",
-		cant = "Can't show the file as a chat: it can't be read.", first = function() return o.view_of("sillytavern_chat") == "chat" end } --: is(own, also.Other)
+		cant = "Can't show the file as a chat: it can't be read.", first = function() return o.view_of("sillytavern_chat") == "chat" end, kind = function() return CHAT end } --: is(own, also.Other)
 	return own
 end

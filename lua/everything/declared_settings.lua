@@ -399,6 +399,9 @@ local function read_views(at)
 	out.character_card = optional(at, "character_card", choice({ "card", "file" }), "Character cards, in a PNG or as JSON. card: formatted. Default: as the picture or the JSON.", { unset = "file" })
 	out.sillytavern_chat = optional(at, "sillytavern_chat", choice({ "chat", "file" }), "SillyTavern chats (JSON Lines). chat: formatted. Default: as JSON Lines.", { unset = "file" })
 	for _, one in ipairs({ { id = "csv", label = "CSV" }, { id = "tsv", label = "TSV" } }) do out[one.id] = optional(at, one.id, choice({ "table", "text" }), one.label .. " files. Default: table.", { unset = "table" }) end
+	out.layered_image = optional(at, "layered_image", choice({ "image", "archive" }), "Krita and OpenRaster files. archive: the files in it, as a folder. Default: image.", { unset = "image" })
+	out.svg = optional(at, "svg", choice({ "image", "text" }), "SVG files. Default: image.", { unset = "image" })
+	out.audio = optional(at, "audio", choice({ "player", "spectrogram" }), "Audio files. Default: player.", { unset = "player" })
 	return out
 end
 --: is_function(read_views, { At }, { Views })

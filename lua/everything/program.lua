@@ -2113,17 +2113,24 @@ function M.new(o)
 			local front = all[#all]
 			if trouble ~= "" and front then front.say(trouble) end
 		end, nil, nil, nil, nil, nil, view and { view = view } or nil) end, views_of = function(one, hear)
-			--: is(one, Thing); is(hear, Function({ List(String), String }, {}))
+			--: is(one, Thing); is(hear, Function({ List(String), String, Map(String, way.Default) }, {}))
 			local at, now = o.target_of(o.shelf.real_at(one.at)), program
 			find_thing(at, one.name, function(found, why)
-				if not found or not now or is_ending then return hear({}, why) end
+				if not found or not now or is_ending then return hear({}, why, {}) end
 				local is_heard = false
 				-- With what its window was closed with, as that is what it opens with.
-				thing_windows.open(now, found, done_in.before(key_of(at)), function(_, trouble) if not is_heard then hear({}, trouble) end end, nil, nil, nil, nil, { views = function(ids)
+				thing_windows.open(now, found, done_in.before(key_of(at)), function(_, trouble) if not is_heard then hear({}, trouble, {}) end end, nil, nil, nil, nil, { views = function(ids, defaults)
 					is_heard = true
-					hear(ids, "")
+					hear(ids, "", defaults)
 				end })
 			end)
+		end, view_setting = function(id)
+			local one = o.settings.now().default_view[id]
+			if not one then return nil end
+			return { value = one.value, set = function(value)
+				local now = o.settings.now().default_view[id]
+				if now then o.settings.change({ now.to(value) }) end
+			end }
 		end, compare = function(a, b, by)
 			-- The older one is the base.
 			local first, second = a.value.changed_at_unix_seconds, b.value.changed_at_unix_seconds

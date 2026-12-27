@@ -12,6 +12,8 @@ local way = require("everything.way")
 
 --: Options = { document = way.Way, view_of = Function({ String }, { Optional(String) }) }
 
+local CARD = { id = "character_card", value = "card", back = "file", label = "character card" } --: is(CARD, also.Kind)
+
 return function(o)
 	--: is(o, Options)
 	local function open(around, told)
@@ -52,6 +54,6 @@ return function(o)
 		if not recognized.is(begins, "png") then return hear(false) end
 		-- The card is behind the pixels. The image's view has read the file already.
 		around.read(function(content) hear(content.is == "done" and cards.json_in_png(content.value) ~= nil) end)
-	end, shares = false, blocked = "", cant = "Can't show the file as a card: no character card.", first = function() return o.view_of("character_card") == "card" end } --: is(own, also.Other)
+	end, shares = false, blocked = "", cant = "Can't show the file as a card: no character card.", first = function() return o.view_of("character_card") == "card" end, kind = function() return CARD end } --: is(own, also.Other)
 	return own
 end

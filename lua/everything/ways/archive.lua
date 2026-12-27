@@ -2,7 +2,7 @@
 --
 --   archive({ folder }) -> { way, other }. folder: everything.ways.folder's Way
 --     way: for what is opened as an archive
---     other(fits) -> the Other (everything.ways.also) of a file that opens as something else. fits(begins): whether it has this view, by its first way.BEGINS bytes
+--     other(fits, kind, first) -> the Other (everything.ways.also) of a file that opens as something else. fits(begins): whether it has this view, by its first way.BEGINS bytes. kind, first: as the Other has them
 local also = require("everything.ways.also")
 local disk = require("everything.disk")
 local kinds = require("files.kinds")
@@ -11,7 +11,7 @@ local thing = require("everything.thing")
 local way = require("everything.way")
 
 --: Options = { folder = way.Way }
---: Archive = { way = way.Way, other = Function({ Function({ String }, { Boolean }) }, { also.Other }) }
+--: Archive = { way = way.Way, other = Function({ Function({ String }, { Boolean }), Optional(Function({ way.Around }, { Optional(also.Kind) })), Optional(Function({ way.Around }, { Boolean })) }, { also.Other }) }
 
 local KIND = "folders.folder.Folder"
 
@@ -48,8 +48,8 @@ return function(o)
 	end
 	--: is_function(open, { way.Around, Function({ Optional(way.View) }, {}) }, {})
 	local own = { id = "archive", shows = "files.file.File", open = open } --: is(own, way.Way)
-	local function other(fits)
-		--: is(fits, Function({ String }, { Boolean }))
+	local function other(fits, kind, first)
+		--: is(fits, Function({ String }, { Boolean })); is(kind, Optional(Function({ way.Around }, { Optional(also.Kind) }))); is(first, Optional(Function({ way.Around }, { Boolean })))
 		local out = { as = "archive", action = "as_archive", open = function(around, told)
 			look(around, function(folder)
 				if not folder then return told(nil) end
@@ -62,9 +62,9 @@ return function(o)
 					copy = around.copy, copied = around.copied, edited = around.edited, run = around.run } --: is(derived, way.Around)
 				o.folder.open(derived, told)
 			end)
-		end, offers = function(_, begins, hear) hear(fits(begins)) end, shares = false, blocked = "", cant = "Can't show the file as an archive: it can't be read.", first = nil } --: is(out, also.Other)
+		end, offers = function(_, begins, hear) hear(fits(begins)) end, shares = false, blocked = "", cant = "Can't show the file as an archive: it can't be read.", first = first, kind = kind } --: is(out, also.Other)
 		return out
 	end
-	--: is_function(other, { Function({ String }, { Boolean }) }, { also.Other })
+	--: is_function(other, { Function({ String }, { Boolean }), Optional(Function({ way.Around }, { Optional(also.Kind) })), Optional(Function({ way.Around }, { Boolean })) }, { also.Other })
 	return { way = own, other = other }
 end
