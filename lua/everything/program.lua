@@ -341,7 +341,7 @@ function M.new(o)
 	local save_soon = nil --: is(save_soon, Optional(Function({}, {})))
 	local done_in = written.new({ journal = o.journal, saved = type(saved) == "table" and saved.is == "object" and saved.fields.written or nil, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake, changed = function() if save_soon then save_soon() end end, trouble = function(why)
 		o.log("Unsaved changes can't be backed up: " .. why)
-		for _, one in ipairs(all) do one.say("Unsaved changes can't be backed up: " .. why .. ". Save the file to keep them.") end
+		for _, one in ipairs(all) do one.say("Can't back up unsaved changes: " .. why .. ". Save the file to keep them.") end
 	end })
 	-- Those that are shown in a part of another window (open_inside); whether their state is in done_in.
 	local insides = {} --: is(insides, Map(Own, Boolean))
@@ -622,7 +622,7 @@ function M.new(o)
 		reach.find(at, function(found)
 			if found.is ~= "done" then return told(nil, name .. ": " .. results.why(found)) end
 			local one = thing.read(o.types, found.value.type, found.value.value)
-			if not one then return told(nil, name .. " can't be shown.") end
+			if not one then return told(nil, "Can't open “" .. name .. "”.") end
 			if one.type == thing.LINK then return told(nil, "Can't open “" .. name .. "”: the link's target “" .. values.text(one.value.leads_to) .. "” doesn't exist.") end
 			-- The result includes the available functions, but its address or name can be missing.
 			local own = { at = thing.place(at), seen = found.value.at, type = one.type, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
@@ -860,7 +860,7 @@ function M.new(o)
 					local source = one.from
 					local name = naming.of_bytes(one.name, source, one.type) or "Picture " .. stamp .. naming.ending(one.type)
 					-- Without network access there's nothing to offer.
-					local said = source and o.download and one.is_converted and "The browser gave a converted copy of the picture. “Download original” gets the file itself." or nil
+					local said = source and o.download and one.is_converted and "Pasted the browser's converted copy. “Download original” gets the original file." or nil
 					add(name, bytes, folder_at, from, nil, said, source and origins.properties(source, one.is_converted == true) or nil, spot)
 				elseif link then add(link_files.name(link, one.title), link_files.content(link), folder_at, from, nil, nil, nil, spot)
 				elseif text then add("Text " .. stamp .. (one.type == "text/html" and ".html" or ".txt"), text, folder_at, from, nil, nil, nil, spot) end
@@ -1299,13 +1299,13 @@ function M.new(o)
 				if has_newer then offer("restart", restart) end
 				offer(stays and "no_stay" or "stay", function()
 					local is_on = not stays
-					if change(o.settings.now().desktop.keep_running_without_windows.to(is_on)) then notice(is_on and "Everything stays open without windows. “Quit” ends it." or "Everything ends with its last window.", nil) end
+					if change(o.settings.now().desktop.keep_running_without_windows.to(is_on)) then notice(is_on and "Everything keeps running without windows. “Quit” stops it." or "Everything quits when its last window closes.", nil) end
 				end)
 				offer(o.copies.is_on() and "clipboard_off" or "clipboard_on", function() o.copies.set_on(not o.copies.is_on()) end)
 				if typed ~= "" then offer("clear_clipboard", o.copies.clear) end
 				offer(drops and "no_drops" or "drops", function()
 					local is_on = not drops
-					if change(o.settings.now().desktop.accept_drops_on_desktop.to(is_on)) and is_on then notice("What you drop on empty space now opens here. Meanwhile, clicks there don't reach your wallpaper or desktop shell.\nTo turn it off, search for “Stop accepting drops on the desktop”.", nil) end
+					if change(o.settings.now().desktop.accept_drops_on_desktop.to(is_on)) and is_on then notice("Files dropped on the desktop now open in Everything. Clicks on the desktop don't reach the wallpaper or desktop shell.\nTo turn off: “Stop accepting drops on the desktop”.", nil) end
 				end)
 				-- A folder of notes is named where it is shown.
 				local notebooks, front = o.notebooks, all[#all]
@@ -1314,7 +1314,7 @@ function M.new(o)
 					local is_one = notebooks.has(folder)
 					offer(is_one and "no_notes_here" or "notes_here", function()
 						local why = notebooks.set(folder, not is_one)
-						notice(why or (is_one and "Notes in “" .. short(folder) .. "” are no longer searched." or "Notes in “" .. short(folder) .. "” are searched from now on." .. (notebooks.has_texts(folder) and "" or "\nBy their names. Choose “Index this folder” to search their text, too.")), nil)
+						notice(why or (is_one and "Notes in “" .. short(folder) .. "” are no longer searched." or "Notes in “" .. short(folder) .. "” are now searched." .. (notebooks.has_texts(folder) and "" or "\nNames only. “Index this folder” adds their text.")), nil)
 					end)
 				end
 				add(out)
@@ -1496,15 +1496,15 @@ function M.new(o)
 		--: is_function(open, { Optional(String) }, {})
 		local own = { can_add = function() return folders.can_add(path) end, add = function()
 			local offer = folders.offer(path)
-			if not offer then return say("This folder can't be indexed.") end
+			if not offer then return say("Can't index this folder.") end
 			if offer.why then return open(path) end
 			local why = folders.add(path, true)
-			say(why or "Indexing this folder in the background")
+			say(why or "Indexing this folder…")
 		end, searched = function()
 			if not folders.is_automatic() then return end
 			local offer = folders.offer(path)
 			if not offer or offer.why then return end
-			say(folders.add(path, false) or "Indexing this folder in the background, so that the next search is faster")
+			say(folders.add(path, false) or "Indexing this folder…")
 		end, info = function()
 			local info = folders.info(path)
 			return info and { said = info.said, is_done = info.is_done } or nil
@@ -1563,7 +1563,7 @@ function M.new(o)
 			end
 			local here = disk.path_of(from)
 			local path = here and links.path(here, address)
-			if not path then return say("This link can't be opened: " .. address) end
+			if not path then return say("Can't open link: " .. address) end
 			if not o.kind(path) then return say("“" .. name_of(path) .. "” doesn't exist.") end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then say(trouble) end end)
 		end, download_from = pasted.download, stop_copying = function(own)

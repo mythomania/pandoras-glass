@@ -43,12 +43,12 @@ for _, one in ipairs(arguments) do
 	elseif shares or changes then on_web, on_web_changes = shares or changes, changes ~= nil
 	elseif one == "--" and not is_path then is_path = true
 	elseif one:sub(1, 1) == "-" and not is_path then
-		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...], or everything do ACTION [ARGUMENTS as a JSON object]")
+		log("Unknown option " .. one .. "\nUsage: everything [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]\n       everything do ACTION [JSON-OBJECT]")
 		os.exit(1)
 	else named[#named + 1] = one end
 end
 if action and not action:find("^[%w_.]+$") then
-	log("Usage: everything do ACTION [ARGUMENTS as a JSON object]. A file that is called “do” is opened with: everything -- do\nIt ends with 0: done, or you accepted; 1: you gave up; 2: you closed the window without answering; 3: the program ended first or couldn't be started; 4: the command was wrong")
+	log("Usage: everything do ACTION [JSON-OBJECT]\nTo open a file named “do”: everything -- do\nExit status: 0 done or accepted, 1 canceled, 2 window closed without an answer, 3 the app ended first or couldn't be started, 4 invalid command")
 	os.exit(require("everything.asked").EXIT.wrong)
 end
 -- If the program runs already, a start only passes on what to open, or calls up finding. That is done with the C library alone: loading all that a program with windows needs
@@ -72,7 +72,7 @@ if jit.os == "Linux" and not state and not on_web then
 			local file = io.open(root .. "/source", "rb")
 			local from = file and file:read("*a") or root
 			if file then file:close() end
-			if os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((from .. "/bin/everything"):gsub("'", "'\\''"))) ~= 0 then ok, trouble = nil, "the program can't be started" end
+			if os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((from .. "/bin/everything"):gsub("'", "'\\''"))) ~= 0 then ok, trouble = nil, "the app can't be started" end
 		end
 		local answer = nil
 		if ok then answer, trouble = require("linux.answering").awaiting(few.c, few.memory, require("linux.sockets")(few.c, few.memory, log))(directory .. "/asked/answer.socket", ticket, 20000) end
@@ -151,7 +151,7 @@ local function hear_asked(is_start, done)
 		if one.given then
 			is_given = true
 			local it, trouble = require("everything.handed_over").read(one.given, function(fn) sys.wake(fn, sys.now_ms()) end)
-			if it then program.dropped(it.given, it.spot) else program.say("Can't open what was dropped: " .. tostring(trouble)) end
+			if it then program.dropped(it.given, it.spot) else program.say("Can't open the dropped item: " .. tostring(trouble)) end
 		end
 	end
 	if #paths > 0 or not is_start and not is_given and #acts == 0 then program.asked(paths, by) end
@@ -326,7 +326,7 @@ sys.wake(function()
 	local folder = sys.own_path("cache")
 	if not folder or not sys.files.make_private(folder) then return end
 	local path, type_ = folder .. "/settings.schema.json", require("data.declared").type(declared_settings.read, known_names)
-	local text = require("web.json").write_any(require("data.schema_of")(type_, "Settings of Everything"))
+	local text = require("web.json").write_any(require("data.schema_of")(type_, "Everything settings"))
 	if saving.read(path) ~= text then saving.replace(path, text, function(_, trouble) if trouble then log("Can't save " .. path .. ": " .. trouble) end end) end
 end, sys.now_ms() + 3000)
 local backgrounds = require("everything.starting.checking_names")({ sys = sys, log = log, look = look, settings = settings, home = home, shipped_face = fonts.shipped_face, say = say })
@@ -460,7 +460,7 @@ for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = ending
 
 local versions = require("everything.versions").new({ source = source, root = root, id_path = state .. "/newest", files = sys.files, execute = function(line) os.execute(line) end, wake = sys.wake, now_ms = sys.now_ms, own_state = own_state })
 program = require("everything.program").new({ versions = versions, stands = sys.stands, origin_of = require("everything.origins").new(sys.files), open_link = sys.open_address and function(address, told) sys.open_address(address, function(why) if why then told(why) end end) end,
-	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, pick_color = function(got) pick(function(color) if color then got(color) end end) end, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = { name = "Clipboard history", empty = nil }, [require("everything.shelf").PLACE] = { name = require("everything.shelf").TITLE, empty = "Drag files, images or text here" } }, shelf = shelf, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways.list, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, pick_color = function(got) pick(function(color) if color then got(color) end end) end, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = { name = "Clipboard history", empty = nil }, [require("everything.shelf").PLACE] = { name = require("everything.shelf").TITLE, empty = "Drag files, pictures or text here" } }, shelf = shelf, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways.list, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
 		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = picture_of })
 	end,
