@@ -403,7 +403,14 @@ Whoever gives the walk a new way to learn about another file has to record it in
 
 The *identity* of a file is a hash of all its units and everything reachable from them. If the identities of all required files are unchanged, nothing the
 file could have used has changed, so its result is found by one lookup (`way` in `kept.lua`) without reading any units. Only when an identity changed are the
-units compared. A file whose result is reused this way keeps its identity, so files that require it are found by the one lookup again.
+units compared.
+
+"A unit and everything reachable from it" is one hash, `reach_of` in `kept.lua`: of the units of the same file that it leads to, each with its key and the
+hash of its stream, and of what the units of other files that those name reach. It is worked out once per unit in a run, so a key costs the edges of its own
+units and not a walk over all that they reach. Two units have the same hash exactly if they reach the same units with the same streams: a stream names the
+units it leads to, so equal streams have equal edges.
+
+The hash of a stream is made while `divide` writes it (`stream`, `add` and `key_of` in `cache.lua`), so there is no list of its values. A file whose result is reused this way keeps its identity, so files that require it are found by the one lookup again.
 
 ## Implementation and tests
 

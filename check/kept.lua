@@ -66,35 +66,68 @@ return function(cache, resolve, results, renew)
 		return list
 	end
 
-	-- Adds to `parts` what the units `roots` = { file, key }, flat, and all that they lead to are now.
-	local function describe(parts, roots)
-		local seen, found = {}, {}
-		local function reach(file, key)
-			local name = #file .. " " .. file .. key
-			if not seen[name] then
-				seen[name] = true
-				roots[#roots + 1], roots[#roots + 2] = file, key
-			end
+	-- reaches[file][key]: what a unit and all that it leads to are now, as one hash: of the units of its file that it
+	-- leads to, each with its key and the hash of its stream, and of what the units of other files that those name
+	-- reach. A stream names the units that it leads to, so two that reach the same have the same edges. It is "none" for
+	-- a file without units and "absent" for a unit that its file doesn't have. A file only names units of files that
+	-- were finished before it, so this ends. It is worked out once in a run: the units of a file don't change in it.
+	local reaches = {}
+	local function reach_of(file, key)
+		local known = reaches[file]
+		if not known then
+			known = {}
+			reaches[file] = known
 		end
-		local count = #roots
-		for at = 1, count, 2 do
-			seen[#roots[at] .. " " .. roots[at] .. roots[at + 1]] = true
+		if known[key] then
+			return known[key]
 		end
+		local units = units_of(file)
+		local unit = units and units[key]
+		if not unit then
+			known[key] = units and "absent" or "none"
+			return known[key]
+		end
+		local own, seen, others, seen_others = { key }, { [key] = true }, {}, {}
 		local at = 0
-		while at < #roots do
-			local file, key = roots[at + 1], roots[at + 2]
-			at = at + 2
-			local units = units_of(file)
-			local unit = units and units[key]
-			found[#found + 1] = join({ file, key, not units and "none" or unit and unit[1] or "absent" })
-			for edge = 2, unit and #unit or 0, 2 do
-				reach(unit[edge] == "" and file or unit[edge], unit[edge + 1])
+		while at < #own do
+			at = at + 1
+			local one = units[own[at]]
+			for edge = 2, one and #one or 0, 2 do
+				local other, name = one[edge], one[edge + 1]
+				if other == "" then
+					if not seen[name] then
+						seen[name] = true
+						own[#own + 1] = name
+					end
+				else
+					local names = seen_others[other]
+					if not names then
+						names = {}
+						seen_others[other] = names
+					end
+					if not names[name] then
+						names[name] = true
+						others[#others + 1] = { other, name }
+					end
+				end
 			end
 		end
-		table.sort(found)
-		for _, one in ipairs(found) do
-			parts[#parts + 1] = one
+		table.sort(own)
+		table.sort(others, function(a, b)
+			if a[1] ~= b[1] then
+				return a[1] < b[1]
+			end
+			return a[2] < b[2]
+		end)
+		local parts = { #own }
+		for _, name in ipairs(own) do
+			parts[#parts + 1], parts[#parts + 2] = name, units[name] and units[name][1] or "absent"
 		end
+		for _, one in ipairs(others) do
+			parts[#parts + 1], parts[#parts + 2], parts[#parts + 3] = one[1], one[2], reach_of(one[1], one[2])
+		end
+		known[key] = cache.key("reach", join(parts))
+		return known[key]
 	end
 
 	-- What the result of a file is kept by: all that it took of those it requires.
@@ -126,10 +159,9 @@ return function(cache, resolve, results, renew)
 		end
 		-- The roots say which fields and names they are.
 		parts[#parts + 1] = #roots
-		for index = 1, #roots do
-			parts[#parts + 1] = roots[index]
+		for at = 1, #roots, 2 do
+			parts[#parts + 1], parts[#parts + 2], parts[#parts + 3] = roots[at], roots[at + 1], reach_of(roots[at], roots[at + 1])
 		end
-		describe(parts, roots)
 		return cache.key("result", join(parts))
 	end
 
@@ -185,7 +217,7 @@ return function(cache, resolve, results, renew)
 		-- list: of each unit its key, the number of values in its edges, its hash and the edges
 		local packed, units, list = result.packed, {}, {}
 		for _, unit in ipairs(packed.units) do
-			local one = { cache.key("unit", cache.encode(unit.stream)) }
+			local one = { unit.hash }
 			for index, value in ipairs(unit.edges) do
 				one[index + 1] = value
 			end
@@ -199,12 +231,11 @@ return function(cache, resolve, results, renew)
 		-- An identity while its own is made, so that it counts as one that has units.
 		result.units, result.identity = units, ""
 		local known = known_of(result)
-		local parts, roots = { #known }, { path, "*" }
+		reaches[path] = nil
+		local parts = { reach_of(path, "*"), #known }
 		for _, other in ipairs(known) do
-			parts[#parts + 1] = other
-			roots[#roots + 1], roots[#roots + 2] = other, "+"
+			parts[#parts + 1], parts[#parts + 2] = other, reach_of(other, "+")
 		end
-		describe(parts, roots)
 		result.identity = cache.key("identity", join(parts))
 		if keep then
 			local at = place_of(keep.key, keep.requires, keep.uses)

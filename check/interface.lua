@@ -15,7 +15,8 @@
 --     unit_keys, firsts: the units that own objects, and for each the number before that of its first object: those of a
 --       unit follow each other
 --     root: the number of the table that the file returns, if its fields are units of their own, or false
---     units: { key, stream, edges }[], only after `pack`. kept.lua makes of them what a file that requires this one
+--     units: { key, hash, edges }[], only after `pack`; hash: of its stream, if the interface was given `hashes`, which
+--     are `stream`, `add`, `text_of` and `key_of` of cache.lua. kept.lua makes of them what a file that requires this one
 --       depends on; docs/types.md, "Checking only what changed", says why that is enough
 --
 -- Each object that is shared, or that something is known of by its identity, has a number: 1, 2, ... in the order in which
@@ -83,7 +84,9 @@ local FIELDS = {
 -- What a variable that isn't of a finished file is only asked for while its own file is checked.
 local ONLY_CLOSED = { file = true, of = true, found_in = true, origin = true, is_settled = true }
 
-return function(state, types, library)
+return function(state, types, library, hashes)
+	-- Without `hashes`, nothing is kept, and no unit needs a hash.
+	local add = hashes and hashes.add or function() end
 	-- numbers[path], paths[number]; home[object] = number * MANY + id
 	-- objects[number] = { [id] = object }
 	-- addresses[number] = { unit_keys, firsts, root, before = { [unit key] = the id before its first } }. The library is
@@ -157,10 +160,11 @@ return function(state, types, library)
 			is_split = is_split and type(list[at]) == "string"
 		end
 
-		-- units[index] = { key, stream, edges, has = { [edge] = true }, queue, count }
+		-- units[index] = { key, stream, edges, has = { [file] = { [key] = true } }, queue, count }
 		local units, by_key, owner, number = {}, {}, {}, {}
 		local function add_unit(key)
-			local unit = { key = key, stream = {}, edges = {}, has = {}, queue = {}, count = 0, index = #units + 1 }
+			local unit = { key = key, stream = hashes and hashes.stream(), edges = {}, has = {}, queue = {}, count = 0,
+				index = #units + 1 }
 			units[#units + 1], by_key[key] = unit, unit
 			return unit
 		end
@@ -169,9 +173,13 @@ return function(state, types, library)
 			owner[id], number[id], unit.queue[unit.count] = unit, unit.count, id
 		end
 		local function add_edge(unit, file, key)
-			local name = #file .. " " .. file .. key
-			if not unit.has[name] and not (file == "" and key == unit.key) then
-				unit.has[name] = true
+			local has = unit.has[file]
+			if not has then
+				has = {}
+				unit.has[file] = has
+			end
+			if not has[key] and not (file == "" and key == unit.key) then
+				has[key] = true
 				unit.edges[#unit.edges + 1], unit.edges[#unit.edges + 2] = file, key
 			end
 		end
@@ -179,26 +187,35 @@ return function(state, types, library)
 		-- file; 4 one of the library. What follows each is of a fixed length, so two streams are only equal if their names are.
 		local function name(unit, out, id)
 			if id == 0 then
-				out[#out + 1] = 0
+				add(out, 0)
 			elseif id < 0 then
 				local file, key, index = files[others[-3 * id - 2]], others[-3 * id - 1], others[-3 * id]
 				if file == "" then
-					out[#out + 1], out[#out + 2] = 4, index
+					add(out, 4)
+					add(out, index)
 				else
-					out[#out + 1], out[#out + 2], out[#out + 3], out[#out + 4] = 3, file, key, index
+					add(out, 3)
+					add(out, file)
+					add(out, key)
+					add(out, index)
 					add_edge(unit, file, key)
 				end
 			elseif is_split and id == root_id then
-				out[#out + 1], out[#out + 2], out[#out + 3] = 2, "=*", 1
+				add(out, 2)
+				add(out, "=*")
+				add(out, 1)
 				add_edge(unit, "", "=*")
 			else
 				if not owner[id] then
 					own(unit, id)
 				end
 				if owner[id] == unit then
-					out[#out + 1], out[#out + 2] = 1, number[id]
+					add(out, 1)
+					add(out, number[id])
 				else
-					out[#out + 1], out[#out + 2], out[#out + 3] = 2, owner[id].key, number[id]
+					add(out, 2)
+					add(out, owner[id].key)
+					add(out, number[id])
 					add_edge(unit, "", owner[id].key)
 				end
 			end
@@ -211,7 +228,7 @@ return function(state, types, library)
 				elseif value_marks[at] then
 					name(unit, out, values[at])
 				else
-					out[#out + 1] = values[at]
+					add(out, values[at])
 				end
 			end
 		end
@@ -253,15 +270,16 @@ return function(state, types, library)
 				copy(unit, list, marks, found.extended_at, found.extended_to)
 			elseif unit == all then
 				-- All names, also a second one of the same name, which nothing finds by it.
-				out[1] = is_split
+				add(out, is_split)
 				copy(unit, list, marks, found.names_at, found.extended_at - 1)
 			elseif unit == returned and is_split then
-				out[1], out[2] = 1, 1
+				add(out, 1)
+				add(out, 1)
 			else
 				name(unit, out, list[roots[unit]])
 				if unit ~= returned and unit.key:sub(1, 1) == ":" then
 					-- is_listed
-					out[#out + 1] = list[roots[unit] + 1]
+					add(out, list[roots[unit] + 1])
 				end
 			end
 			local done, schemes, schemes_done = 0, {}, 0
@@ -271,7 +289,7 @@ return function(state, types, library)
 					local id = unit.queue[done]
 					local in_special = found.special_at[id]
 					if in_special then
-						out[#out + 1] = special[in_special[1]]
+						add(out, special[in_special[1]])
 						copy(unit, special, found.special_marks, in_special[1] + 2, in_special[2])
 					end
 					if found.starts[id] then
@@ -285,18 +303,16 @@ return function(state, types, library)
 					schemes_done = schemes_done + 1
 					local parts = {}
 					for index, part in ipairs(found.generic[schemes[schemes_done]]) do
-						local one = {}
+						local one = hashes and hashes.stream()
 						name(unit, one, part)
-						for position, value in ipairs(one) do
-							one[position] = #tostring(value) .. " " .. tostring(value)
-						end
-						parts[index] = table.concat(one)
+						parts[index] = one and hashes.text_of(one) or ""
 					end
 					table.sort(parts)
-					out[#out + 1], out[#out + 2] = "generic", number[schemes[schemes_done]]
-					out[#out + 1] = #parts
+					add(out, "generic")
+					add(out, number[schemes[schemes_done]])
+					add(out, #parts)
 					for _, part in ipairs(parts) do
-						out[#out + 1] = part
+						add(out, part)
 					end
 				end
 			until done == unit.count and schemes_done == #schemes
@@ -316,14 +332,14 @@ return function(state, types, library)
 		if is_split then
 			local all_fields = add_unit("=*")
 			for at = fields_at[1] + 1, fields_at[2], 2 do
-				all_fields.stream[#all_fields.stream + 1] = list[at]
+				add(all_fields.stream, list[at])
 				add_edge(all_fields, "", "." .. list[at])
 			end
 			add_edge(all_fields, "", "=")
 		end
 		for index, unit in ipairs(units) do
 			add_edge(all, "", unit.key)
-			units[index] = { key = unit.key, stream = unit.stream, edges = unit.edges }
+			units[index] = { key = unit.key, hash = hashes and hashes.key_of(unit.stream), edges = unit.edges }
 		end
 		return { unit_keys = unit_keys, firsts = firsts, root = is_split and renamed[root_id], units = units }, renamed
 	end

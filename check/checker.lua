@@ -110,7 +110,7 @@ return function(repository, inside, files, read, has_facts, cache)
 	state.string_library = { kind = "table", declared = true, name = "String", fields = library.globals.string.fields,
 		order = {} }
 
-	local interface = new_interface(state, types, library.globals)
+	local interface = new_interface(state, types, library.globals, cache)
 
 	-- state.reports: how many errors there were, also those that aren't shown
 	state.reports = 0
