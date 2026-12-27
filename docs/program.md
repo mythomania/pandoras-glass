@@ -77,6 +77,14 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **Pages** are drawn as they're seen, in tiles of 1024 pixels at exactly the size on the screen, so they're sharp at any zoom. Until a tile is there, the page is white. Without a zoom of its own, each page is as wide as the window.
 - **Text** can be selected, copied and searched; words that are divided at the end of a line are whole then. Search reads the text of all pages, about 1 ms each. Scans have no text.
 - **Going somewhere:** links, the outline (in the search window, as headings of other documents) "Go to page…" (Ctrl+L in a PDF) and "Go to location…" (Ctrl+L in a folder: its path in the search window, where a typed or pasted path is completed and Enter goes there).
+- **From folder to folder in one window** (`everything/travel.lua`, `everything/visits.lua`). Opening a folder from a window that shows a folder or an archive shows it in the same window. So does "Go to location…". Files open in windows of their own, and so do folders opened from anything else, such as the shelf.
+  - "Back" (Alt+Left, the mouse's back button), "Forward" (Alt+Right, forward button), "Go to parent folder" (Alt+Up, Backspace). From the top of an archive the parent is the archive, and from there its folder.
+  - Back and Forward bring back each visit's selection and scroll position. After going to the parent, the folder that one came from is selected.
+  - "Open in new window" (Ctrl+Enter, Shift+Enter, middle click) opens a folder beside this window.
+  - Steps asked for while a folder is still loading are done one after the other.
+  - The history is a `Visits`, which knows nothing of windows: a window's `Own` has one, and hands it on to what is shown there next. It's part of the window's state, so that it's there after a restart and in a reopened window. At most 50 folders in each direction. Leaving a folder isn't closing a window, so "Reopen closed window" doesn't list it.
+  - Below, `replace` (`ui/window.lua`, `Opened`) puts another content into a native window: position, size, session and focus stay, everything else is made anew.
+  - The page opens each folder in a window of its own. Windows doesn't report the mouse's side buttons yet.
 - **The file** is read as PDFium asks for it, not all at once: 5000 pages (23 MB) open in about 16 ms.
 - **In a web page** the browser's own viewer shows the file (`page/everything/framed_pdf.js`), so nothing has to be downloaded on the computer. The viewer gets the file's address and asks for the parts it needs, if the browser does that. When a file opens, the app keeps the keyboard. After a click into the viewer, all keys go to it, and the app's shortcuts don't work (Firefox and Chrome) until a click outside of it, or Shift+Tab until its toolbar is behind. A page can't change that. In a browser without a viewer, such as Chrome on Android, the window says so and has a "Download" button.
 - **Not there yet:** forms, comments, signatures, printing, changes. Fonts that aren't in the file are replaced: by the app's font for Chinese, Japanese and Korean text, and otherwise by PDFium's own, which have no Arabic, Hebrew or Thai, among others. Windows has the code, but it wasn't tried there.
@@ -171,7 +179,7 @@ transparent_picture_background = "checkerboard"
 
 ## Files and changes
 
-**A file in several windows.** Opening a file that has a window brings that window to the front. "Open in new window" (Shift+Enter in a folder) shows it once more.
+**A file in several windows.** Opening a file that has a window brings that window to the front. "Open in new window" (Ctrl+Enter or Shift+Enter in a folder) shows it once more.
 
 - **Texts** (also Markdown and structured data): all windows show the same text, with one undo history, one encoding and one saved state (`File` in `everything/open_text.lua`). Selection, folding and comparison belong to each window. In memory, `text/edit.lua` has twins of a text, and `ui/field.lua` a field for each.
 - **Tables and pictures:** each window has its own unsaved changes. When one is saved, the others read the file again. Changed cells stay; a crop is dropped, because it was of another picture.

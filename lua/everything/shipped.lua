@@ -27,6 +27,9 @@ local M = {}
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
+	go_back = { label = "Back", words = "previous folder history go", is_here = true },
+	go_forward = { label = "Forward", words = "next folder history go", is_here = true },
+	go_to_parent = { label = "Go to parent folder", words = "up out enclosing containing directory", is_here = true },
 	rename = { label = "Rename", begins_with = "name", asks = "New name", of_interface = true },
 	move_to = { label = "Move to folder…", of_interface = true },
 	add_folder = { label = "New folder", asks = "Folder name", is_here = true, of_interface = true },
@@ -484,6 +487,9 @@ M.bindings = {
 	-- In the squares view of a folder. The wheel goes one folder toward the target per step (everything.squares).
 	{ id = "go_into", scope = "thing", keys = { "alt+down" }, pointer = { "wheel:up" } },
 	{ id = "go_out", scope = "thing", keys = { "alt+up" }, pointer = { "wheel:down" } },
+	{ id = "go_back", scope = "thing", keys = { "alt+left" }, pointer = { "button:back" } },
+	{ id = "go_forward", scope = "thing", keys = { "alt+right" }, pointer = { "button:forward" } },
+	{ id = "go_to_parent", scope = "thing", keys = { "alt+up", "backspace" } },
 	{ id = "side_preview", scope = "thing", keys = { "alt+p" }, in_text = true },
 	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	-- In a table, Ctrl+F searches. These keys are those of Excel.
@@ -520,7 +526,7 @@ M.bindings = {
 	{ id = "go_to_symbol", scope = "thing", keys = { "ctrl+shift+o" }, in_text = true },
 	{ id = "switch_window", scope = "thing", keys = { "ctrl+shift+a" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
-	{ id = "open_again", scope = "thing", keys = { "shift+enter" } },
+	{ id = "open_again", scope = "thing", keys = { "ctrl+enter", "shift+enter" }, pointer = { "item:middle" } },
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
 	-- While the name of what was just added is offered to be changed (docs/program.md), typing changes it. Any other key does what it always does.
@@ -681,7 +687,7 @@ M.changes = { "save", "save_as", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
 -- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
 -- so what goes back is where the one was that led there. "next view" goes through those that show it otherwise in this order.
-M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_archive" }
+M.offers = { "restart", "go_back", "go_forward", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_archive" }
 --: is(M.offers, List(String))
 -- What is shown instead of the label on the button of a tool, as in ui.buttons.
 M.signs = {
@@ -874,6 +880,9 @@ M.groups = {
 		layout_squares
 		go_into
 		go_out
+		go_back
+		go_forward
+		go_to_parent
 		side_preview
 		maximize
 		layout_for_all

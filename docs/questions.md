@@ -351,3 +351,9 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **How much.** Taken: up to 500 MB (`max_thumbnails_megabytes`; 0 keeps none).
 - **Nothing is kept** of files on an encrypted or removable disk, unless the cache is on the same disk.
 - Permanently deleting a folder doesn't delete the thumbnails of the files in it yet; they go once the limit is reached.
+
+## Folders in one window (December 27, 2026)
+
+- **Settings of a folder, such as its side preview,** stay the folder's: going from one with a preview to one without hides it, and the window keeps its width. Taken: that.
+- **Backspace** goes to the parent folder, as on Windows. Moving to the trash is Delete only, as before.
+- **A folder that is open in another window already** is shown in both when it's gone to; that other window doesn't come forward.
