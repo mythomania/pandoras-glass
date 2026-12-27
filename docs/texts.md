@@ -64,7 +64,8 @@ The app's term is on the left. Use it for that thing and for nothing else.
 | audio track, subtitles | a video's streams | sound track, captions |
 | resolution | an image's or texture's size in pixels | sharpness, size (alone) |
 | file, folder, item | "item" for a file or folder when it can be either | thing, entry, object, directory |
-| window | each open file has one | tab, view |
+| window | what is on the screen by itself; each file that is opened gets one unless it's opened as a tab | view, frame |
+| tab | one of several things in the same window, of which one is shown | page, pane, view |
 | search window | the window that searches files and actions | palette, launcher |
 | marking menu | the radial menu on the right button | context menu, pie menu |
 | shelf | the place that holds files between drags | tray, basket |

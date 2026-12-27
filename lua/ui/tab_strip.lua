@@ -1,0 +1,108 @@
+-- A row of tabs, as the ARIA Authoring Practices have them: one of them is selected, a press selects another. It doesn't know what they show.
+--
+--   tab_strip.row(options) -> an element. Options: label, tabs, person, colors (ui.marking's). show(index): that one was pressed. close(index): its close button, or the middle button on it
+--     hovered: the index of the tab under the pointer, which alone has a close button besides the selected one; over(index): it's another one now, nil: none
+--   Tab: label. is_shown: it's the selected one. is_unsaved: it has changes that aren't saved, marked with a dot before its label
+local behaviors = require("ui.behaviors")
+local controls = require("ui.control")
+local elements = require("ui.elements")
+local markings = require("ui.marking")
+local arranges = require("ui.arrange")
+
+local M = {}
+
+local max = math.max
+
+--: Tab = { label = String, is_shown = Boolean, is_unsaved = Boolean }
+--: Options = {
+--:   label = String,
+--:   tabs = List(Tab),
+--:   person = elements.Person,
+--:   colors = markings.Colors,
+--:   show = Function({ Number }, {}),
+--:   close = Function({ Number }, {}),
+--:   hovered = Optional(Number),
+--:   over = Function({ Optional(Number) }, {}),
+--: }
+
+-- Logical pixels: the size of the letters and the space around them, the size of the close button, and the space between two tabs. LONGEST: bytes of a label that are shown.
+local LETTERS, ACROSS, DOWN, CLOSE, GAP, LONGEST = 14, 10, 5, 16, 3, 40
+
+-- args: the fill, the line, the roundness, the fill under the pointer, the color of the focus.
+local function plate(list, w, h, args, status)
+	list:round_rect(0, 0, w, h, args[3] or 0, status.hovered and args[4] or args[1], 1, args[2])
+	if status.focused and status.by_key then list:round_rect(2, 2, w - 4, h - 4, max(0, (args[3] or 0) - 2), nil, 1.5, args[5]) end
+end
+--: is(plate, elements.Draw)
+
+-- args: the color of the cross, of its outline (0: none), the fill under the pointer, the roundness.
+local function cross(list, w, h, args, status)
+	if status.hovered then list:round_rect(0, 0, w, h, args[4] or 0, args[3]) end
+	local x, y, color, outline = w / 2, h / 2, args[1] or 0, args[2] or 0
+	local one, other = { x - 3.5, y - 3.5, x + 3.5, y + 3.5 }, { x + 3.5, y - 3.5, x - 3.5, y + 3.5 }
+	if outline ~= 0 then
+		list:stroke(one, 4, outline)
+		list:stroke(other, 4, outline)
+	end
+	list:stroke(one, 1.5, color)
+	list:stroke(other, 1.5, color)
+end
+--: is(cross, elements.Draw)
+
+-- The plate, the label, and the close button, for which there is room also while it isn't there, so that no tab moves under the pointer.
+local TAB = { widths = function(children)
+	local _, wide = children.at(2):widths()
+	return wide + 2 * ACROSS + CLOSE, wide + 2 * ACROSS + CLOSE
+end, place = function(children)
+	local text = children.at(2)
+	local _, wide = text:widths()
+	local _, h = text:measure(wide, nil)
+	text:put(ACROSS, DOWN)
+	if children.count > 2 then
+		children.at(3):measure(CLOSE, CLOSE)
+		children.at(3):put(ACROSS + wide + ACROSS / 2, DOWN + (h - CLOSE) / 2)
+	end
+	children.at(1):measure(wide + 2 * ACROSS + CLOSE, h + 2 * DOWN)
+	children.at(1):put(0, 0)
+	return wide + 2 * ACROSS + CLOSE, h + 2 * DOWN
+end } --: is(TAB, elements.Arrange)
+local ROW = arranges.row(GAP)
+
+local function short(label)
+	--: is(label, String)
+	if #label <= LONGEST then return label end
+	-- Not within a character.
+	return (label:sub(1, LONGEST):gsub("[\192-\255]?[\128-\191]*$", "")) .. "…"
+end
+--: is_function(short, { String }, { String })
+
+function M.row(o)
+	--: is(o, Options)
+	local colors, children = o.colors, {} --: is(children, List(elements.Element))
+	for i, one in ipairs(o.tabs) do
+		local name = (one.is_unsaved and "• " or "") .. one.label
+		local is = behaviors.button({ name = name, press = function() o.show(i) end, stays = true }) --: is(is, controls.Is)
+		is.role, is.selected, is.cursor = "tab", one.is_shown, "pointer"
+		is.entered = function() o.over(i) end
+		is.left = function() o.over(nil) end
+		is.point = function(p)
+			if p.is ~= "press" or p.button ~= "middle" then return false end
+			o.close(i)
+			return true
+		end
+		local parts = {
+			{ kind = "drawing", w = 0, h = 0, draw = plate, args = { one.is_shown and colors.active or colors.fill, one.is_shown and (colors.active_line or colors.ink) or colors.line, colors.round, colors.active, colors.ink }, ground = colors.round },
+			{ kind = "text", text = (one.is_unsaved and "• " or "") .. short(one.label), style = o.person.style(LETTERS), color = one.is_shown and colors.ink or colors.pale, halo = colors.halo, whole = true },
+		} --: is(parts, List(elements.Element))
+		if one.is_shown or o.hovered == i then
+			local closes = behaviors.button({ name = "Close tab", press = function() o.close(i) end, stays = true }) --: is(closes, controls.Is)
+			closes.cursor = "pointer"
+			parts[3] = { kind = "drawing", key = "close", w = CLOSE, h = CLOSE, draw = cross, args = { colors.ink, colors.halo and colors.halo.color or 0, colors.active, colors.round }, is = closes }
+		end
+		children[i] = { kind = "group", key = "tab " .. i, is = is, arrange = TAB, children = parts }
+	end
+	return { kind = "group", key = o.label, is = { role = "tablist", name = o.label }, arrange = ROW, children = children }
+end
+--: is_function(M.row, { Options }, { elements.Element })
+
+return M

@@ -285,6 +285,18 @@ If the monitors have changed, the window is placed inside the available area (`w
 - It reports every window as maximized, which is ignored.
 - It draws decorations and rounded corners itself, so windows are rectangular there. Shaped pictures have no border and keep their aspect ratio when resized with Hyprland's shortcuts.
 
+### Tabs
+
+A window holds one or more tabs, and a tab is what a window is otherwise: one thing with its view, its state, its undo steps and its own Back and Forward. A window with one tab looks and behaves as before.
+
+- **Where things are:** `everything/tabs.lua` knows which windows of things share a window, in which order, and what is kept of that. The window itself is the presentation's: `Window.add(options)` shows something else in the same window as another tab, `come()` shows a tab, `is_front()` says whether it's the one shown (`everything/presentation.lua`). On the desktop, `ui/window.lua` keeps the contents that aren't shown (`behind`): they get no events, run no timers and draw nothing, and their controls beside the window are closed. What a thing does by itself goes on: sound plays, and a folder still hears of changes.
+- **The strip** (`ui/tab_strip.lua`) is one of the controls beside the window (`tabs`), in a row of its own between the window and the controls above it; `strip_position = "above_controls"` under `tabs` in the settings puts it above those. It's there while the window has more than one tab, also without the pointer. A tab shows the name, with a dot before it for unsaved changes; the shown one and the one under the pointer have a close button, and the middle button closes too.
+- **The size and the place are the window's:** with several tabs, no tab resizes the window or keeps its shape. Zoom, scroll position and selection are each tab's.
+- **Opening:** "Open in new tab" (Ctrl+Enter, middle click) on anything that can be opened; "Open in new window" (Shift+Enter) as before. Where a plain open leads is `open_folder_in` and `open_file_in` under `tabs`: `same_tab` (the default for folders), `new_tab` or `new_window` (the default for files). A file in `same_tab` takes the folder's place, and Back leads to the folder.
+- **Actions,** all in the search, with keys that can be changed: "New tab…" (Ctrl+N: the search window, and what is chosen there opens as a tab), "Next tab" and "Previous tab" (Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+Page Down, Ctrl+Page Up), "Go to tab 1" to "Go to tab 9" (Alt+1 to Alt+9), "Move tab to new window", "Close" (Ctrl+W: the tab, and the window with its last one), "Close window" (all its tabs).
+- **Kept:** each tab is one of `windows` in `open.json`, with `tabs = { group, index, is_shown }`: which window, where in it, and whether it's the one shown. The place and session of the window are written into all its tabs, as only the shown one hears of them. A start opens the first tab of a window as a window and the others into it. "Reopen closed window" brings a closed tab back into its window if that is still open, and as a window otherwise.
+- **A desktop's own tabs** (Hyprland's groups) are a second presentation behind the same three functions: each tab is a window of the desktop, `add` opens one and has the desktop group it with the first, `come` asks the desktop to show it, and no strip is drawn. Not built yet.
+
 ## Planned: the log, and undo everywhere
 
 **The log is a thing** with `list_entries` and `follow_entries`. It gets what the watching wrappers report: the function, its object, its parameters and the Result. Things in an entry can be opened. Finished calls that only read are removed.
