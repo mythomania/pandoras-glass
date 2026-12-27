@@ -27,7 +27,8 @@ local M = {}
 --: local Kind = rules.Kind
 --: local Scope = scopes.Scope
 --: local Done = scopes.Done
---: Entry = { is_folder = Boolean, path = String, device = Number, number = Number, born = String, allow = List(Rule), block = List(Rule) }
+-- written_block: what `block` was in the file, which is written back, as it can have mistakes and nothing here changes it.
+--: Entry = { is_folder = Boolean, path = String, device = Number, number = Number, born = String, allow = List(Rule), block = List(Rule), written_block = Optional(Json) }
 --: Access = { may = Function({ Optional(String), String, Kind }, { Boolean }), allow = Function({ Optional(String), Scope, String, Done }, {}), has_own = Function({ String }, { Boolean }), forget = Function({ String, Done }, {}), changes = changes.Changes }
 --: Options = { settings = Function({}, { Settings }), change = Function({ Function({ Settings }, {}) }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, path = String, log = Function({ String }, {}) }
 
@@ -85,9 +86,9 @@ function M.new(o)
 			if type(one) ~= "table" or one.is ~= "object" then continue end
 			local f = one.fields
 			local path, device, number, born = text_of(f.path), number_of(f.device), number_of(f.number), text_of(f.born)
-			local function wrong(why) o.log("web_access: " .. why) end
+			local function wrong(why) o.log("web_access: " .. (path or "?") .. ": " .. why) end
 			--: is_function(wrong, { String }, {})
-			if path and device and number and born then entries[#entries + 1] = { is_folder = f.is_folder == true, path = path, device = device, number = number, born = born, allow = rules.read_rules(f.allow, wrong), block = rules.read_rules(f.block, wrong) } end
+			if path and device and number and born then entries[#entries + 1] = { is_folder = f.is_folder == true, path = path, device = device, number = number, born = born, allow = rules.read_rules(f.allow, wrong), block = rules.read_blocks(f.block, wrong), written_block = f.block } end
 		end
 	elseif text then o.log("can't read " .. o.path) else end
 
@@ -95,7 +96,7 @@ function M.new(o)
 		--: is(done, Done)
 		local items = {} --: is(items, List(Json))
 		for i, one in ipairs(entries) do
-			items[i] = { is = "object", fields = { is_folder = one.is_folder, path = one.path, device = one.device, number = one.number, born = one.born, allow = rules.rules_json(one.allow), block = rules.rules_json(one.block) } }
+			items[i] = { is = "object", fields = { is_folder = one.is_folder, path = one.path, device = one.device, number = one.number, born = one.born, allow = rules.rules_json(one.allow), block = one.written_block or rules.rules_json(one.block) } }
 		end
 		local all = { is = "list", items = items } --: is(all, Json)
 		o.saving.replace(o.path, json.write_any(all), function(ok, why) done(not ok and (why or "it can't be written") or nil) end)

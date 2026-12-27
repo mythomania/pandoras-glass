@@ -1,5 +1,7 @@
 -- The text of a file while it's open, whichever Way shows it: what is typed is in the file once the person says so, and never over what somebody else has written there meanwhile. Until then it's kept with
 -- all that can be undone (everything.written).
+-- A file has one text, however many windows show it, and in whichever Ways: with one history of what was typed, one encoding, and one state of being saved (File). Each window has its own selection, folding and comparison
+-- (View_). The exceptions are texts with an encoding of others, and those that are derived from something.
 --
 --   open_text.open(around, coloring, join, told, encoding): told(text), or told(nil) if it isn't a text, or is too long. coloring: which languages (writing.languages) can be highlighted, and what does that;
 --     since: what the lines are compared with that are marked as changed (Since); nil: none are
@@ -40,16 +42,502 @@ local M = {}
 -- of(at): of the file at this address, as files.earlier has it. later(f): runs f soon.
 --: Since = { of = Function({ String, earlier.Told }, { Optional(Function({}, {})) }), later = Function({ Function({}, {}) }, {}) }
 --: Coloring = { since = Optional(Since), outliner = Optional(colorers.Colorer), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
---: Text = { field = fields.Field, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
+-- is_shared: other windows of the file show the same text, with the same changes.
+--: Text = { is_shared = Boolean, field = fields.Field, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
+
+-- show: what differs from the file is another now. mark: the text of the last commit reads otherwise. closed: nothing is written any more.
+--: View_ = { around = way.Around, field = fields.Field, show = Function({}, {}), mark = Function({}, {}), is_changed = Function({}, { Boolean }), recoded = Function({}, {}), look_again = Function({ Optional(String), Boolean, Optional(Boolean) }, {}) }
+-- given: what is in the file, as far as is known here. coming: what is being written into it. theirs: what somebody else has put there while something was typed here. Until the person says which of the two stays, nothing is
+-- written. All three as versions, which share the text with what is typed as far as possible: comparing them is cheap, and a long text is in memory only once.
+-- trouble: why what was to be saved isn't in the file. is_unwritable: it's about a character that this encoding doesn't have. version: which version of the file `given` is.
+-- starts_over: it reads otherwise now, so nothing that was done to it can be undone. is_recoded: the earlier version may read otherwise, too. is_again: it's to be read once it's written.
+-- hearers: of the next reading. closers: hear once nothing more is going to be written.
+--: File = { at = String, waiting = List(Function({}, {})), views = List(View_), state = Optional(State) }
+--: State = { given = Version, form = text_files.Form, coming = Optional(Version), theirs = Optional(Version), trouble = Optional(String), is_again = Boolean, is_unwritable = Boolean, starts_over = Boolean, version = Optional(String), hearers = List(Function({ Optional(String) }, {})), closers = List(Function({}, {})), is_recoded = Boolean, encoding = encoded.Encoded, noted = changes.Changes, applying = Optional(way.Applying) }
 
 -- It's in memory once, with an index of about 13 %, and a second and third time only for a moment, such as while it's read, saved or compared. It isn't mapped: if another program
 -- shortened the file, reading the missing part would end this program, and if it changed the file, what is typed would belong to another text.
+-- The files that are open. view: the first of the windows; while a file is still read, there are none, and `waiting` go on once it's known whether it's a text.
+local open_files = {} --: is(open_files, List(File))
+
 local MOST_BYTES = 100 * 2 ^ 20
 -- Languages for prose, which keep the usual font. TAB: in spaces.
 local PROSE = { asciidoc = true, markdown = true, typst = true } --: is(PROSE, Map(String, Boolean))
 local TAB = 4
 
-local function open(around, coloring, join, told, given_encoding)
+local open
+-- As `open`, once it's known that it's a text. is_first: no other window shows it.
+local function show(around, coloring, join, told, file, s, is_first, own, begins)
+	--: is(around, way.Around); is(coloring, Coloring); is(join, Optional(Join)); is(told, Function({ Optional(Text) }, {}))
+	--: is(file, File); is(s, State); is(is_first, Boolean); is(own, Map(String, json.Json)); is(begins, String)
+	local kept, noted = around.kept, s.noted
+	-- is_said: that it's saved is still to be read.
+	local is_said = false --: is(is_said, Boolean)
+	local field = nil --: is(field, Optional(fields.Field))
+	local function typed() return field and field:version() or s.given end
+	--: is_function(typed, {}, { Version })
+	-- since_commit: with that instead of the file.
+	local is_comparing, since_commit = false, false --: is(is_comparing, Boolean); is(since_commit, Boolean)
+	-- What the file had in the last commit, and followed_at: at which address that is followed; "": not.
+	local since, committed, commit_bytes, followed_at, unfollow, is_closed = coloring.since, nil, nil, "", nil, false
+	--: is(since, Optional(Since)); is(committed, Optional(Version)); is(commit_bytes, Optional(String)); is(unfollow, Optional(Function({}, {}))); is(is_closed, Boolean)
+	-- The colors of an earlier version of the text; nil: it has none.
+	local colors_of = nil --: is(colors_of, Optional(Function({ Version }, { Optional(colorers.Colored) })))
+	local function show_difference()
+		local on = field
+		if not on then return end
+		-- Until the person has decided, theirs is what the file has.
+		local content = since_commit and committed or s.theirs or s.given
+		on:compare(content, nil, colors_of and colors_of(content) or nil)
+	end
+	local function now_given(content)
+		--: is(content, Version)
+		s.given = content
+		for i, one in ipairs(file.views) do
+			if i == 1 then one.field:know(content) end
+			one.show()
+		end
+	end
+	--: is_function(now_given, { Version }, {})
+	-- Marks what has changed since the last commit, or nothing.
+	local function mark()
+		local now, on, bytes = since, field, commit_bytes
+		if not now or not on then return end
+		local text = bytes and s.encoding.earlier(bytes)
+		local content = text and fields.sharing(fields.version(text_files.read_as(text, s.form)), s.given) or nil
+		committed = content
+		on:mark_changes(content, now.later)
+		if since_commit then
+			if content then show_difference() else
+				is_comparing, since_commit = false, false
+				on:compare(nil)
+			end
+		end
+		noted:wrote("unsaved")
+	end
+	local function follow_commit(at)
+		--: is(at, String)
+		local now = since
+		if not now or at == followed_at then return end
+		local is_begun = followed_at ~= ""
+		followed_at = at
+		-- Not while the page is described that asks for it.
+		now.later(function()
+			if at ~= followed_at or is_closed then return end
+			local stop = unfollow
+			if stop then stop() end
+			unfollow = nil
+			if is_begun and commit_bytes then
+				commit_bytes = nil
+				mark()
+			end
+			if at == "" then return end
+			unfollow = now.of(at, function(bytes)
+				if is_closed or at ~= followed_at then return end
+				commit_bytes = bytes
+				mark()
+			end)
+		end)
+	end
+	--: is_function(follow_commit, { String }, {})
+	local function is_changed() return field ~= nil and not field:is_at(s.given) end
+	--: is_function(is_changed, {}, { Boolean })
+	local function wrong(why)
+		--: is(why, Optional(String))
+		s.trouble, s.is_unwritable = why, false
+		noted:wrote("trouble")
+	end
+	-- Whoever closed it hears once nothing more is going to be written.
+	local function settled()
+		if s.coming then return end
+		local all = s.closers
+		s.closers = {}
+		for _, tell in ipairs(all) do tell() end
+	end
+	local function conflict(content, said)
+		--: is(content, Version); is(said, Optional(String))
+		s.theirs = content
+		wrong(said or "Another program changed this file. Your changes aren't saved.")
+		for _, one in ipairs(file.views) do one.show() end
+	end
+	--: is_function(conflict, { Version, Optional(String) }, {})
+	local look_again
+	-- is_once_more: it failed before.
+	local function write(is_once_more)
+		--: is(is_once_more, Boolean)
+		local content, applying, known, knows = typed(), s.applying, s.version, around.knows
+		if s.coming then return end
+		-- Another window can have read or written the file since.
+		if known and knows then knows(known) end
+		s.encoding.use(around)
+		if applying then
+			s.coming = content
+			return applying.save(text_files.write(fields.text_of(content), s.form), function(ok, why)
+				s.coming = nil
+				if ok then
+					now_given(content)
+					wrong(nil)
+					around.note()
+					if not is_closed then around.say("Saved") end
+					is_said = true
+				else wrong(why) end
+				if s.is_again then
+					s.is_again = false
+					look_again(nil, false)
+				end
+				settled()
+			end)
+		end
+		s.coming, s.version = content, nil
+		-- If this ends in the middle, the file is as it was, or as it is said here, and both were this program.
+		around.note()
+		s.encoding.replace(content, s.form, function(result, lacks_some)
+			s.coming = nil
+			-- Whatever the file is by now, this content can't be written.
+			if result.is ~= "done" and lacks_some then
+				wrong("Not saved: " .. results.why(result))
+				s.is_unwritable = true
+				if s.is_again then
+					s.is_again = false
+					look_again(nil, false)
+				end
+				return settled()
+			end
+			-- Perhaps because it isn't any more what it was: then it depends on what is in it now.
+			if result.is ~= "done" then return look_again(results.why(result), is_once_more) end
+			now_given(content)
+			s.version = around.version and around.version()
+			wrong(nil)
+			around.note()
+			if not is_closed then around.say("Saved") end
+			is_said = true
+			if s.is_again then
+				s.is_again = false
+				look_again(nil, false)
+			end
+			settled()
+		end)
+	end
+	--: is_function(write, { Boolean }, {})
+	-- why: writing has just failed.
+	-- is_read: it's another version by now.
+	look_again = function(why, is_once_more, is_read)
+		--: is(why, Optional(String)); is(is_once_more, Boolean); is(is_read, Optional(Boolean))
+		local other = file.views[1]
+		if is_closed and other then return other.look_again(why, is_once_more, is_read) end
+		if s.coming then
+			s.is_again = true
+			return
+		end
+		local before, is_still = s.version, around.is_still
+		-- Most often it's this program that has changed it, or another file beside it was changed.
+		if before and is_still and not why and not s.theirs and not s.trouble and not s.starts_over and not is_read then
+			return is_still(before, function(so)
+				if not so then return look_again(why, is_once_more, true) end
+				local heard = s.hearers
+				s.hearers = {}
+				for _, hear in ipairs(heard) do hear(nil) end
+				settled()
+			end)
+		end
+		s.encoding.use(around)
+		s.encoding.read(true, function(result, now)
+			local still = file.views[1]
+			if is_closed and still then return still.look_again(why, is_once_more, true) end
+			if s.coming then
+				s.is_again = true
+				return
+			end
+			local heard = s.hearers
+			s.hearers = {}
+			for _, hear in ipairs(heard) do hear(result.is ~= "done" and "Can't read the file." or nil) end
+			if result.is ~= "done" then wrong("Can't read the file: " .. results.why(result))
+			elseif not now then
+				s.theirs = s.theirs or fields.version("")
+				wrong("Another program changed this file, and it's no longer text.")
+			else
+				s.version = around.version and around.version()
+				local mine, on, content, new_form = typed(), field, now.content, now.form
+				if fields.is_same(content, mine) or fields.is_same(mine, s.given) then
+					-- Nothing is here that isn't in the file.
+					s.form, s.theirs = new_form, nil
+					wrong(nil)
+					if on and s.starts_over then
+						on.on:start_over(fields.text_of(content))
+						on:touched()
+					elseif on then on:become(content) end
+					s.starts_over = false
+					now_given(on and on:version() or content)
+					if s.is_recoded then
+						s.is_recoded = false
+						for _, one in ipairs(file.views) do one.mark() end
+					end
+				elseif not fields.is_same(content, s.given) then
+					local both, said = nil, nil --: is(both, Optional(String)); is(said, Optional(String))
+					if join then both, said = join(fields.text_of(s.given), fields.text_of(mine), fields.text_of(content)) end
+					if both and on then
+						s.form, s.theirs = new_form, nil
+						now_given(content)
+						wrong(nil)
+						on:replace_with(both)
+						around.say("Merged with changes made by another program")
+					else
+						conflict(fields.sharing(content, s.given), said)
+					end
+				elseif why then
+					-- What it had is there under another address, such as after it was moved.
+					if not is_once_more then return write(true) end
+					wrong("Not saved: " .. why)
+				else
+					s.theirs = nil
+					wrong(nil)
+					for _, one in ipairs(file.views) do one.show() end
+				end
+			end
+			settled()
+		end)
+	end
+	--: is_function(look_again, { Optional(String), Boolean, Optional(Boolean) }, {})
+	local on = kept:field("text", { content = s.given, multiline = true, can_change = around.part.can.replace == true, now_ms = around.now_ms, changed = function()
+		noted:wrote("unsaved")
+		local applying, first = s.applying, file.views[1]
+		if applying and first and first.field == field then applying.changed() end
+		if s.is_unwritable and not is_changed() then wrong(nil) end
+		if is_said then
+			is_said = false
+			around.say("")
+		end
+	end }, not is_first and file.views[1] and file.views[1].field or nil)
+	field = on
+	on.on.stuck = function(is_forth) around.say((is_forth and "Can't redo: typing. The file with the text" or "Can't undo: typing. The file with the removed text") .. " can't be read.") end
+	-- What was read from the journal is another string.
+	if is_first then on:share(s.given) end
+	-- Whether that was what the file had when it was here the last time.
+	local function was(said, content)
+		--: is(said, Optional(json.Json)); is(content, Version)
+		return type(said) == "string" and text_files.is_of(said, content)
+	end
+	--: is_function(was, { Optional(json.Json), Version }, { Boolean })
+	if is_first and is_changed() and not was(own.given, s.given) and not was(own.coming, s.given) then
+		if was(own.given, typed()) then on:become(s.given) else conflict(s.given, nil) end
+	end
+	local function recoded()
+		s.starts_over, s.is_recoded = true, true
+		look_again(nil, false)
+	end
+	local own_view = { around = around, field = on, show = function() if is_comparing and not since_commit then show_difference() end end, mark = mark, is_changed = is_changed, recoded = recoded, look_again = look_again } --: is(own_view, View_)
+	file.views[#file.views + 1] = own_view
+		local language, outer = languages.of(coloring.languages, around.thing.name, begins)
+	if language then
+		local name, around_it = language.name, outer and outer.name
+		on:color(coloring.colorer.open(name, function(most) return fields.text_within(on:version(), most) end, around_it))
+		colors_of = function(content)
+			--: is(content, Version)
+			return coloring.colorer.open(name, function(most) return fields.text_within(content, most) end, around_it)
+		end
+	end
+	local is_code = language ~= nil and not PROSE[language.name]
+	if language and is_code then
+		local code = { line = language.line, around = language.around, indent = nil, blocks = language.blocks } --: is(code, fields.Code)
+		on:write_as(code)
+	end
+	local outliner, outlined, name_here = coloring.outliner, coloring.outlined, language and language.name
+	if outliner and outlined and name_here and languages.called(outlined(), name_here) then
+		local reader = outliner --: is(reader, colorers.Colorer)
+		on:outlines_by(function(told) return outlines.read(reader, name_here, on:text(), on:size(), told) end)
+	end
+	local folding, folds = on.folding, own.folds
+	-- Only where the text is what it was then.
+	if folding and type(folds) == "table" and folds.is == "list" and own.shown == text_files.digest_of(typed()) then
+		local these = {} --: is(these, List(Number))
+		for _, at in ipairs(folds.items) do if type(at) == "number" then these[#these + 1] = at end end
+		folding:back(these)
+	else end
+	local anchor, caret = own.anchor, own.caret
+	if not (type(anchor) == "number" and type(caret) == "number" and on:select(anchor, caret)) and own.given == nil then on:select(0, 0) end
+	local top, over = own.top, own.top_over
+	if type(top) == "number" and type(over) == "number" and top > 0 then
+		local begins = { at = top, over = over } --: is(begins, long.Top)
+		on.begins = begins
+	end
+	-- What differs from the file, shown in the text itself.
+	local function compare(so, is_since)
+		--: is(so, Boolean); is(is_since, Boolean)
+		is_comparing, since_commit = so, is_since
+		if so then show_difference() else on:compare(nil) end
+		-- What has the caret is never folded.
+		if so then on:go_to_change() end
+		noted:wrote("unsaved")
+	end
+	--: is_function(compare, { Boolean, Boolean }, {})
+	if own.compares == true and is_changed() then
+		is_comparing = true
+		show_difference()
+	end
+	local applied = around.applied
+	if applied and is_first then
+		local function live() return file.views[1] and file.views[1].field or on end
+		--: is_function(live, {}, { fields.Field })
+		local now = applied.open({ text = function() return live():text() end, set = function(text) live():replace_with(text) end })
+		s.applying = now
+		local held = now.held
+		if held and not is_changed() then on:replace_with(held) end
+		now.changed()
+	end
+	local shows = nil --: is(shows, Optional(elements.Shows))
+	local function top(sheet)
+		--: is(sheet, looks.Sheet)
+		noted:read("trouble")
+		local out, now = s.encoding.top(sheet.trouble), s.trouble --: is(out, List(things.Thing))
+		local why = applied and applied.problem()
+		if why then out[#out + 1] = { kind = "text", key = "problem", look = sheet.trouble, text = why } end
+		if now then out[#out + 1] = { kind = "text", key = "trouble", look = sheet.trouble, text = now, live = "alert" } end
+		local choices = {} --: is(choices, List(String))
+		if s.theirs then
+			noted:read("unsaved")
+			choices[1], choices[2], choices[3] = "keep_mine", "take_theirs", is_comparing and "hide_changes" or "show_changes"
+		end
+		if now and s.encoding.is_other() and is_changed() then choices[#choices + 1] = "save_as_utf8" end
+		if #choices > 0 then
+			local buttons = {} --: is(buttons, List(things.Thing))
+			for i, id in ipairs(choices) do buttons[i] = { kind = "button", key = id, look = sheet.choice, text = around.label(id), press = function() around.run(id, { around.thing }) end } end
+			out[#out + 1] = { kind = "group", key = "choices", look = sheet.both, children = buttons }
+		end
+		return out
+	end
+	--: is_function(top, { looks.Sheet }, { List(things.Thing) })
+	told({ is_shared = file.at ~= "", field = on, saved = own, top = top, page = function(sheet, more)
+		--: is(sheet, looks.Sheet); is(more, List(things.Thing))
+		local above, set = top(sheet), around.seen("text", around.thing).editor
+		for _, one in ipairs(more) do above[#above + 1] = one end
+		local numbers, guides = set.line_numbers, set.indent_guides
+		if numbers == nil then numbers = is_code end
+		if guides == nil then guides = is_code end
+		follow_commit(set.changed_lines ~= false and not around.is_derived and around.at() or "")
+		-- The same table as long as nothing in it changes: elements.Shows is compared by identity.
+		local now = { wraps = set.wrap ~= false, guides = guides, spaces = set.whitespace == true, same = set.same_word ~= false, place = set.position ~= false and (set.position or is_code), place_stays = set.position_always == true } --: is(now, elements.Shows)
+		local old = shows
+		if not old or old.wraps ~= now.wraps or old.guides ~= now.guides or old.spaces ~= now.spaces or old.same ~= now.same or old.place ~= now.place or old.place_stays ~= now.place_stays then shows = now end
+		return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, hangs = is_code, numbers = numbers, shows = shows } }
+	end, is_troubled = function()
+		noted:read("trouble")
+		return s.trouble ~= nil or #s.encoding.top(nil) > 0
+	end, bytes = function() return text_files.write(on:text(), s.form) end, file_bytes = function() return text_files.write(fields.text_of(s.given), s.form) end, now = function(file, mine)
+		--: is(file, String); is(mine, String)
+		s.theirs = nil
+		local in_it, new_form = text_files.read(file)
+		s.form = new_form
+		now_given(fields.version(in_it))
+		local text = text_files.read_as(mine, s.form)
+		wrong(nil)
+		on:replace_with(text)
+		on:share(s.given)
+		noted:wrote("unsaved")
+	end, is_settled = function() return s.theirs == nil and s.coming == nil end, recoded = recoded, closing = function()
+		if #file.views > 1 then return end
+		local applying = s.applying
+		if applying and applying.close(s.theirs == nil) then now_given(on:version()) end
+		s.applying = nil
+	end, close = function(tell)
+		is_closed = true
+		s.closers[#s.closers + 1] = tell
+		on:color(nil)
+		local stop, now = unfollow, since
+		unfollow = nil
+		if stop then stop() end
+		if now then on:mark_changes(nil, now.later) end
+		for i, one in ipairs(file.views) do if one == own_view then table.remove(file.views, i) break end end
+		if #file.views > 0 then on:leave() else
+			for i, one in ipairs(open_files) do if one == file then table.remove(open_files, i) break end end
+		end
+		settled()
+	end, unsaved = function()
+		noted:read("unsaved")
+		noted:read("trouble")
+		return is_changed()
+	end, out = function(out)
+		--: is(out, Map(String, json.Json))
+		out.given = text_files.digest_of(s.given)
+		out.anchor, out.caret = on:selection()
+		local top = on:top()
+		if top then out.top, out.top_over = top.at, top.over end
+		if is_comparing and not since_commit then out.compares = true end
+		local folding = on.folding
+		if folding and #folding.folded > 0 then
+			local folds = {} --: is(folds, List(json.Json))
+			for i, at in ipairs(folding:out()) do folds[i] = at end
+			out.folds, out.shown = { is = "list", items = folds }, text_files.digest_of(typed())
+		end
+		s.encoding.out(out)
+		local now = s.coming
+		if now then out.coming = text_files.digest_of(now) end
+		return { is = "object", fields = out }
+	end, actions = function()
+		noted:read("unsaved")
+		local other, out, is_unsaved = s.theirs, {}, is_changed()
+		--: is(out, List(invoking.Action))
+		local function add(id, run)
+			--: is(id, String); is(run, Function({}, {}))
+			out[#out + 1] = { id = id, needs = {}, run = function(_, context)
+				run()
+				context.finish()
+			end }
+		end
+		if other then
+			-- What isn't chosen is one step back.
+			local function choose(is_mine)
+				--: is(is_mine, Boolean)
+				local mine = on:version()
+				s.theirs = nil
+				on:become(other)
+				now_given(on:version())
+				if is_mine then on:become(mine) end
+				wrong(nil)
+				around.note()
+				if is_mine then write(false) end
+			end
+			add("save", function() around.say("Not saved. Choose a version first.") end)
+			add("keep_mine", function() choose(true) end)
+			add("take_theirs", function() choose(false) end)
+		elseif is_unsaved then
+			add("save", function() write(false) end)
+			add("discard", function()
+				on:become(s.given)
+				around.note()
+			end)
+		end
+		if is_comparing then add("hide_changes", function() compare(false, false) end)
+		else
+			if is_unsaved then add("show_changes", function() compare(true, false) end) end
+			local marks = on.marks
+			if committed and marks and #marks.regions > 0 then add("show_changes_since_commit", function() compare(true, true) end) end
+		end
+		if not applied and not around.is_derived then s.encoding.actions(add) end
+		if not other and s.encoding.is_other() and around.part.can.replace then add("save_as_utf8", function()
+			s.encoding.to_utf8()
+			write(false)
+		end) end
+		for _, one in ipairs(typing.actions(on)) do add(one.id, one.run) end
+		if applied and is_unsaved and applied.problem() then
+			add("copy_changes", function()
+				local offered, gone = applied.copied(fields.text_of(s.given), on:text())
+				if not offered then return around.say("Can't copy the changes: the text has an error.") end
+				around.copy(offered)
+				around.say(#gone == 0 and "Copied the changes" or "Copied the changes. Also delete there: " .. table.concat(gone, ", "))
+			end)
+		end
+		if is_unsaved then add("save_copy", function() s.encoding.add(around.thing.name, text_files.write(on:text(), s.form)) end) end
+		return out
+	end, history = { text = "typing", can = function(is_forth)
+		return on:can_step(is_forth)
+	end, step = function(is_forth) return on:step(is_forth) end }, looked = function() look_again(nil, false) end, reload = function(done)
+		s.hearers[#s.hearers + 1] = done
+		look_again(nil, false)
+	end })
+end
+--: is_function(show, { way.Around, Coloring, Optional(Join), Function({ Optional(Text) }, {}), File, State, Boolean, Map(String, json.Json), String }, {})
+
+function open(around, coloring, join, told, given_encoding)
 	--: is(given_encoding, Optional(encoded.Encoded))
 	--: is(around, way.Around); is(coloring, Coloring)
 	--: is(join, Optional(Join)); is(told, Function({ Optional(Text) }, {}))
@@ -58,466 +546,48 @@ local function open(around, coloring, join, told, given_encoding)
 	around.begins(function(begins) if begins.is ~= "done" or not text_files.recognized(begins.value, coloring.language, way.BEGINS) then return told(nil) end
 		local saved = around.saved
 		local own = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(own, Map(String, json.Json))
+		local at = around.at()
+		local shares, there = not given_encoding and not around.is_derived, nil --: is(shares, Boolean); is(there, Optional(File))
+		for _, one in ipairs(shares and open_files or {}) do
+			local first = one.views[1]
+			if (first and first.around.at() or one.at) == at then there = one break end
+		end
+		local file_state = there and there.state
+		if there and file_state then
+			local version, knows = file_state.version, around.knows
+			if version and knows then knows(version) end
+			return show(around, coloring, join, told, there, file_state, false, own, begins.value)
+		elseif there then
+			there.waiting[#there.waiting + 1] = function() open(around, coloring, join, told, nil) end
+			return
+		end
+		if shares then
+			there = { at = at, waiting = {}, views = {}, state = nil }
+			open_files[#open_files + 1] = there
+		end
+		local begun = there
+		local function forget()
+			for i, one in ipairs(open_files) do if one == begun then table.remove(open_files, i) break end end
+		end
+		local function go_on()
+			local waiting = begun and begun.waiting or {} --: is(waiting, List(Function({}, {})))
+			if begun then begun.waiting = {} end
+			for _, each in ipairs(waiting) do each() end
+		end
 		local encoding = given_encoding or encoded.new({ around = around, language = coloring.language, saved = own }) encoding.read(false, function(_, read)
-		if not read then return told(nil) end
-		local kept, noted = around.kept, changes.new()
-		-- given: what is in the file, as far as is known here. coming: what is being written into it. theirs: what somebody else has put there while something was typed here. Until the
-		-- person says which of the two stays, nothing is written. trouble: why what was to be saved isn't in the file.
-		-- All three as versions, which share the text with what is typed as far as possible: comparing them is cheap, and a long text is in memory only once.
-		local given, form = read.content, read.form
-		local coming, theirs, trouble = nil, nil, nil
-		--: is(coming, Optional(Version)); is(theirs, Optional(Version)); is(trouble, Optional(String))
-		-- is_said: that it's saved is still to be read.
-		-- starts_over: it reads otherwise now, so nothing that was done to it can be undone.
-		-- is_unwritable: trouble is about a character that this encoding doesn't have.
-		local is_again, is_said, is_unwritable, starts_over, told_closed = false, false, false, false, nil
-		-- Which version of the file `given` is.
-		local version = around.version and around.version() --: is(version, Optional(String))
-		--: is(is_again, Boolean); is(is_said, Boolean); is(is_unwritable, Boolean); is(starts_over, Boolean); is(told_closed, Optional(Function({}, {})))
-		local field = nil --: is(field, Optional(fields.Field))
-		local applying = nil --: is(applying, Optional(way.Applying))
-		local function typed() return field and field:version() or given end
-		--: is_function(typed, {}, { Version })
-		-- since_commit: with that instead of the file.
-		local is_comparing, since_commit = false, false --: is(is_comparing, Boolean); is(since_commit, Boolean)
-		-- What the file had in the last commit, and followed_at: at which address that is followed; "": not.
-		local since, committed, commit_bytes, followed_at, unfollow, is_closed = coloring.since, nil, nil, "", nil, false
-		--: is(since, Optional(Since)); is(committed, Optional(Version)); is(commit_bytes, Optional(String)); is(unfollow, Optional(Function({}, {}))); is(is_closed, Boolean)
-		-- The colors of an earlier version of the text; nil: it has none.
-		local colors_of = nil --: is(colors_of, Optional(Function({ Version }, { Optional(colorers.Colored) })))
-		local function show_difference()
-			local on = field
-			if not on then return end
-			-- Until the person has decided, theirs is what the file has.
-			local content = since_commit and committed or theirs or given
-			on:compare(content, nil, colors_of and colors_of(content) or nil)
+		if not read then
+			forget()
+			told(nil)
+			return go_on()
 		end
-		local function now_given(content)
-			--: is(content, Version)
-			given = content
-			if field then field:know(content) end
-			if is_comparing and not since_commit then show_difference() end
+		local file = begun or { at = shares and at or "", waiting = {}, views = {}, state = nil } --: is(file, File)
+		local state = { given = read.content, form = read.form, coming = nil, theirs = nil, trouble = nil, is_again = false, is_unwritable = false, starts_over = false, version = around.version and around.version() or nil, hearers = {}, closers = {}, is_recoded = false, encoding = encoding, noted = changes.new(), applying = nil } --: is(state, State)
+		file.state = state
+		if not given_encoding then
+			encoding.on(function() if file.views[1] then file.views[1].recoded() end end, function() return file.views[1] ~= nil and file.views[1].is_changed() end)
 		end
-		--: is_function(now_given, { Version }, {})
-		-- Marks what has changed since the last commit, or nothing.
-		local function mark()
-			local now, on, bytes = since, field, commit_bytes
-			if not now or not on then return end
-			local text = bytes and encoding.earlier(bytes)
-			local content = text and fields.sharing(fields.version(text_files.read_as(text, form)), given) or nil
-			committed = content
-			on:mark_changes(content, now.later)
-			if since_commit then
-				if content then show_difference() else
-					is_comparing, since_commit = false, false
-					on:compare(nil)
-				end
-			end
-			noted:wrote("unsaved")
-		end
-		local function follow_commit(at)
-			--: is(at, String)
-			local now = since
-			if not now or at == followed_at then return end
-			local is_begun = followed_at ~= ""
-			followed_at = at
-			-- Not while the page is described that asks for it.
-			now.later(function()
-				if at ~= followed_at or is_closed then return end
-				local stop = unfollow
-				if stop then stop() end
-				unfollow = nil
-				if is_begun and commit_bytes then
-					commit_bytes = nil
-					mark()
-				end
-				if at == "" then return end
-				unfollow = now.of(at, function(bytes)
-					if is_closed or at ~= followed_at then return end
-					commit_bytes = bytes
-					mark()
-				end)
-			end)
-		end
-		--: is_function(follow_commit, { String }, {})
-		local function is_changed() return field ~= nil and not field:is_at(given) end
-		--: is_function(is_changed, {}, { Boolean })
-		local function wrong(why)
-			--: is(why, Optional(String))
-			trouble, is_unwritable = why, false
-			noted:wrote("trouble")
-		end
-		-- Whoever closed it hears once nothing more is going to be written.
-		local function settled()
-			local tell = told_closed
-			if not tell or coming then return end
-			told_closed = nil
-			tell()
-		end
-		local function conflict(content, said)
-			--: is(content, Version); is(said, Optional(String))
-			theirs = content
-			wrong(said or "Another program changed this file. Your changes aren't saved.")
-			if is_comparing and not since_commit then show_difference() end
-		end
-		--: is_function(conflict, { Version, Optional(String) }, {})
-		local look_again
-		-- The earlier version may read otherwise, too.
-		local is_recoded = false
-		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
-		-- is_once_more: it failed before.
-		local function write(is_once_more)
-			--: is(is_once_more, Boolean)
-			local content = typed()
-			if coming then return end
-			if applying then
-				coming = content
-				return applying.save(text_files.write(fields.text_of(content), form), function(ok, why)
-					coming = nil
-					if ok then
-						now_given(content)
-						wrong(nil)
-						around.note()
-						if not told_closed then around.say("Saved") end
-						is_said = true
-					else wrong(why) end
-					if is_again then
-						is_again = false
-						look_again(nil, false)
-					end
-					settled()
-				end)
-			end
-			coming, version = content, nil
-			-- If this ends in the middle, the file is as it was, or as it is said here, and both were this program.
-			around.note()
-			encoding.replace(content, form, function(result, lacks_some)
-				coming = nil
-				-- Whatever the file is by now, this content can't be written.
-				if result.is ~= "done" and lacks_some then
-					wrong("Not saved: " .. results.why(result))
-					is_unwritable = true
-					if is_again then
-						is_again = false
-						look_again(nil, false)
-					end
-					return settled()
-				end
-				-- Perhaps because it isn't any more what it was: then it depends on what is in it now.
-				if result.is ~= "done" then return look_again(results.why(result), is_once_more) end
-				now_given(content)
-				version = around.version and around.version()
-				wrong(nil)
-				around.note()
-				if not told_closed then around.say("Saved") end
-				is_said = true
-				if is_again then
-					is_again = false
-					look_again(nil, false)
-				end
-				settled()
-			end)
-		end
-		--: is_function(write, { Boolean }, {})
-		-- why: writing has just failed.
-		-- is_read: it's another version by now.
-		look_again = function(why, is_once_more, is_read)
-			--: is(why, Optional(String)); is(is_once_more, Boolean); is(is_read, Optional(Boolean))
-			if coming then
-				is_again = true
-				return
-			end
-			local before, is_still = version, around.is_still
-			-- Most often it's this program that has changed it, or another file beside it was changed.
-			if before and is_still and not why and not theirs and not trouble and not starts_over and not is_read then
-				return is_still(before, function(so)
-					if not so then return look_again(why, is_once_more, true) end
-					local heard = hearers
-					hearers = {}
-					for _, hear in ipairs(heard) do hear(nil) end
-					settled()
-				end)
-			end
-			encoding.read(true, function(result, now)
-				if coming then
-					is_again = true
-					return
-				end
-				local heard = hearers
-				hearers = {}
-				for _, hear in ipairs(heard) do hear(result.is ~= "done" and "Can't read the file." or nil) end
-				if result.is ~= "done" then wrong("Can't read the file: " .. results.why(result))
-				elseif not now then
-					theirs = theirs or fields.version("")
-					wrong("Another program changed this file, and it's no longer text.")
-				else
-					version = around.version and around.version()
-					local mine, on, content, new_form = typed(), field, now.content, now.form
-					if fields.is_same(content, mine) or fields.is_same(mine, given) then
-						-- Nothing is here that isn't in the file.
-						form, theirs = new_form, nil
-						wrong(nil)
-						if on and starts_over then
-							on.on:start_over(fields.text_of(content))
-							on:touched()
-						elseif on then on:become(content) end
-						starts_over = false
-						now_given(on and on:version() or content)
-						if is_recoded then
-							is_recoded = false
-							mark()
-						end
-					elseif not fields.is_same(content, given) then
-						local both, said = nil, nil --: is(both, Optional(String)); is(said, Optional(String))
-						if join then both, said = join(fields.text_of(given), fields.text_of(mine), fields.text_of(content)) end
-						if both and on then
-							form, theirs = new_form, nil
-							now_given(content)
-							wrong(nil)
-							on:replace_with(both)
-							around.say("Merged with changes made by another program")
-						else
-							conflict(fields.sharing(content, given), said)
-						end
-					elseif why then
-						-- What it had is there under another address, such as after it was moved.
-						if not is_once_more then return write(true) end
-						wrong("Not saved: " .. why)
-					else
-						theirs = nil
-						wrong(nil)
-						if is_comparing and not since_commit then show_difference() end
-					end
-				end
-				settled()
-			end)
-		end
-		--: is_function(look_again, { Optional(String), Boolean, Optional(Boolean) }, {})
-		local on = kept:field("text", { content = given, multiline = true, can_change = around.part.can.replace == true, now_ms = around.now_ms, changed = function()
-			noted:wrote("unsaved")
-			if applying then applying.changed() end
-			if is_unwritable and not is_changed() then wrong(nil) end
-			if is_said then
-				is_said = false
-				around.say("")
-			end
-		end })
-		field = on
-		on.on.stuck = function(is_forth) around.say((is_forth and "Can't redo: typing. The file with the text" or "Can't undo: typing. The file with the removed text") .. " can't be read.") end
-		-- What was read from the journal is another string.
-		on:share(given)
-		-- Whether that was what the file had when it was here the last time.
-		local function was(said, content)
-			--: is(said, Optional(json.Json)); is(content, Version)
-			return type(said) == "string" and text_files.is_of(said, content)
-		end
-		--: is_function(was, { Optional(json.Json), Version }, { Boolean })
-		if is_changed() and not was(own.given, given) and not was(own.coming, given) then
-			if was(own.given, typed()) then on:become(given) else conflict(given, nil) end
-		end
-		local language, outer = languages.of(coloring.languages, around.thing.name, begins.value)
-		if language then
-			local name, around_it = language.name, outer and outer.name
-			on:color(coloring.colorer.open(name, function(most) return fields.text_within(on:version(), most) end, around_it))
-			colors_of = function(content)
-				--: is(content, Version)
-				return coloring.colorer.open(name, function(most) return fields.text_within(content, most) end, around_it)
-			end
-		end
-		local is_code = language ~= nil and not PROSE[language.name]
-		if language and is_code then
-			local code = { line = language.line, around = language.around, indent = nil, blocks = language.blocks } --: is(code, fields.Code)
-			on:write_as(code)
-		end
-		local outliner, outlined, name_here = coloring.outliner, coloring.outlined, language and language.name
-		if outliner and outlined and name_here and languages.called(outlined(), name_here) then
-			local reader = outliner --: is(reader, colorers.Colorer)
-			on:outlines_by(function(told) return outlines.read(reader, name_here, on:text(), on:size(), told) end)
-		end
-		local folding, folds = on.folding, own.folds
-		-- Only where the text is what it was then.
-		if folding and type(folds) == "table" and folds.is == "list" and own.shown == text_files.digest_of(typed()) then
-			local these = {} --: is(these, List(Number))
-			for _, at in ipairs(folds.items) do if type(at) == "number" then these[#these + 1] = at end end
-			folding:back(these)
-		else end
-		local anchor, caret = own.anchor, own.caret
-		if not (type(anchor) == "number" and type(caret) == "number" and on:select(anchor, caret)) and own.given == nil then on:select(0, 0) end
-		local top, over = own.top, own.top_over
-		if type(top) == "number" and type(over) == "number" and top > 0 then
-			local begins = { at = top, over = over } --: is(begins, long.Top)
-			on.begins = begins
-		end
-		-- What differs from the file, shown in the text itself.
-		local function compare(so, is_since)
-			--: is(so, Boolean); is(is_since, Boolean)
-			is_comparing, since_commit = so, is_since
-			if so then show_difference() else on:compare(nil) end
-			-- What has the caret is never folded.
-			if so then on:go_to_change() end
-			noted:wrote("unsaved")
-		end
-		--: is_function(compare, { Boolean, Boolean }, {})
-		if own.compares == true and is_changed() then
-			is_comparing = true
-			show_difference()
-		end
-		local function recoded()
-			starts_over, is_recoded = true, true
-			look_again(nil, false)
-		end
-		if not given_encoding then encoding.on(recoded, is_changed) end
-		local applied = around.applied
-		if applied then
-			local now = applied.open({ text = function() return on:text() end, set = function(text) on:replace_with(text) end })
-			applying = now
-			local held = now.held
-			if held and not is_changed() then on:replace_with(held) end
-			now.changed()
-		end
-		local shows = nil --: is(shows, Optional(elements.Shows))
-		local function top(sheet)
-			--: is(sheet, looks.Sheet)
-			noted:read("trouble")
-			local out, now = encoding.top(sheet.trouble), trouble --: is(out, List(things.Thing))
-			local why = applied and applied.problem()
-			if why then out[#out + 1] = { kind = "text", key = "problem", look = sheet.trouble, text = why } end
-			if now then out[#out + 1] = { kind = "text", key = "trouble", look = sheet.trouble, text = now, live = "alert" } end
-			local choices = {} --: is(choices, List(String))
-			if theirs then
-				noted:read("unsaved")
-				choices[1], choices[2], choices[3] = "keep_mine", "take_theirs", is_comparing and "hide_changes" or "show_changes"
-			end
-			if now and encoding.is_other() and is_changed() then choices[#choices + 1] = "save_as_utf8" end
-			if #choices > 0 then
-				local buttons = {} --: is(buttons, List(things.Thing))
-				for i, id in ipairs(choices) do buttons[i] = { kind = "button", key = id, look = sheet.choice, text = around.label(id), press = function() around.run(id, { around.thing }) end } end
-				out[#out + 1] = { kind = "group", key = "choices", look = sheet.both, children = buttons }
-			end
-			return out
-		end
-		--: is_function(top, { looks.Sheet }, { List(things.Thing) })
-		told({ field = on, saved = own, top = top, page = function(sheet, more)
-			--: is(sheet, looks.Sheet); is(more, List(things.Thing))
-			local above, set = top(sheet), around.seen("text", around.thing).editor
-			for _, one in ipairs(more) do above[#above + 1] = one end
-			local numbers, guides = set.line_numbers, set.indent_guides
-			if numbers == nil then numbers = is_code end
-			if guides == nil then guides = is_code end
-			follow_commit(set.changed_lines ~= false and not around.is_derived and around.at() or "")
-			-- The same table as long as nothing in it changes: elements.Shows is compared by identity.
-			local now = { wraps = set.wrap ~= false, guides = guides, spaces = set.whitespace == true, same = set.same_word ~= false, place = set.position ~= false and (set.position or is_code), place_stays = set.position_always == true } --: is(now, elements.Shows)
-			local old = shows
-			if not old or old.wraps ~= now.wraps or old.guides ~= now.guides or old.spaces ~= now.spaces or old.same ~= now.same or old.place ~= now.place or old.place_stays ~= now.place_stays then shows = now end
-			return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, hangs = is_code, numbers = numbers, shows = shows } }
-		end, is_troubled = function()
-			noted:read("trouble")
-			return trouble ~= nil or #encoding.top(nil) > 0
-		end, bytes = function() return text_files.write(on:text(), form) end, file_bytes = function() return text_files.write(fields.text_of(given), form) end, now = function(file, mine)
-			--: is(file, String); is(mine, String)
-			theirs = nil
-			local in_it, new_form = text_files.read(file)
-			form = new_form
-			now_given(fields.version(in_it))
-			local text = text_files.read_as(mine, form)
-			wrong(nil)
-			on:replace_with(text)
-			on:share(given)
-			noted:wrote("unsaved")
-		end, is_settled = function() return theirs == nil and coming == nil end, recoded = recoded, closing = function()
-			if applying and applying.close(theirs == nil) then now_given(on:version()) end
-			applying = nil
-		end, close = function(tell)
-			told_closed, is_closed = tell, true
-			on:color(nil)
-			local stop, now = unfollow, since
-			unfollow = nil
-			if stop then stop() end
-			if now then on:mark_changes(nil, now.later) end
-			settled()
-		end, unsaved = function()
-			noted:read("unsaved")
-			noted:read("trouble")
-			return is_changed()
-		end, out = function(out)
-			--: is(out, Map(String, json.Json))
-			out.given = text_files.digest_of(given)
-			out.anchor, out.caret = on:selection()
-			local top = on:top()
-			if top then out.top, out.top_over = top.at, top.over end
-			if is_comparing and not since_commit then out.compares = true end
-			local folding = on.folding
-			if folding and #folding.folded > 0 then
-				local folds = {} --: is(folds, List(json.Json))
-				for i, at in ipairs(folding:out()) do folds[i] = at end
-				out.folds, out.shown = { is = "list", items = folds }, text_files.digest_of(typed())
-			end
-			encoding.out(out)
-			local now = coming
-			if now then out.coming = text_files.digest_of(now) end
-			return { is = "object", fields = out }
-		end, actions = function()
-			noted:read("unsaved")
-			local other, out, is_unsaved = theirs, {}, is_changed()
-			--: is(out, List(invoking.Action))
-			local function add(id, run)
-				--: is(id, String); is(run, Function({}, {}))
-				out[#out + 1] = { id = id, needs = {}, run = function(_, context)
-					run()
-					context.finish()
-				end }
-			end
-			if other then
-				-- What isn't chosen is one step back.
-				local function choose(is_mine)
-					--: is(is_mine, Boolean)
-					local mine = on:version()
-					theirs = nil
-					on:become(other)
-					now_given(on:version())
-					if is_mine then on:become(mine) end
-					wrong(nil)
-					around.note()
-					if is_mine then write(false) end
-				end
-				add("save", function() around.say("Not saved. Choose a version first.") end)
-				add("keep_mine", function() choose(true) end)
-				add("take_theirs", function() choose(false) end)
-			elseif is_unsaved then
-				add("save", function() write(false) end)
-				add("discard", function()
-					on:become(given)
-					around.note()
-				end)
-			end
-			if is_comparing then add("hide_changes", function() compare(false, false) end)
-			else
-				if is_unsaved then add("show_changes", function() compare(true, false) end) end
-				local marks = on.marks
-				if committed and marks and #marks.regions > 0 then add("show_changes_since_commit", function() compare(true, true) end) end
-			end
-			if not applied and not around.is_derived then encoding.actions(add) end
-			if not other and encoding.is_other() and around.part.can.replace then add("save_as_utf8", function()
-				encoding.to_utf8()
-				write(false)
-			end) end
-			for _, one in ipairs(typing.actions(on)) do add(one.id, one.run) end
-			if applied and is_unsaved and applied.problem() then
-				add("copy_changes", function()
-					local offered, gone = applied.copied(fields.text_of(given), on:text())
-					if not offered then return around.say("Can't copy the changes: the text has an error.") end
-					around.copy(offered)
-					around.say(#gone == 0 and "Copied the changes" or "Copied the changes. Also delete there: " .. table.concat(gone, ", "))
-				end)
-			end
-			if is_unsaved then add("save_copy", function() encoding.add(around.thing.name, text_files.write(on:text(), form)) end) end
-			return out
-		end, history = { text = "typing", can = function(is_forth)
-			return on:can_step(is_forth)
-		end, step = function(is_forth) return on:step(is_forth) end }, looked = function() look_again(nil, false) end, reload = function(done)
-			hearers[#hearers + 1] = done
-			look_again(nil, false)
-		end })
+		show(around, coloring, join, told, file, state, true, own, begins.value)
+		go_on()
 	end) end)
 end
 --: is_function(open, { way.Around, Coloring, Optional(Join), Function({ Optional(Text) }, {}), Optional(encoded.Encoded) }, {})

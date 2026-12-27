@@ -146,6 +146,16 @@ function M.page(document, options)
 	-- A text with its marks. They can cross each other; elements can't, so one that does is there more than once.
 	local function add_text(into, text, marks)
 		--: is(into, Element); is(text, String); is(marks, List(Mark))
+		-- A line break in the text of a paragraph is one that is to be seen.
+		local function add(to, some)
+			--: is(to, Element); is(some, String)
+			if into.name == "code" then return tree.add(to, tree.text(some)) end
+			for line, ends in some:gmatch("([^\n]*)(\n?)") do
+				if line ~= "" then tree.add(to, tree.text(line)) end
+				if ends ~= "" then tree.add(to, new("br")) end
+			end
+		end
+		--: is_function(add, { Element, String }, {})
 		local cuts, seen = {}, {}
 		--: is(cuts, List(Number)); is(seen, Set(Number))
 		local function cut(at)
@@ -200,7 +210,7 @@ function M.page(document, options)
 			end
 			if to > from and from >= replaced_to then
 				local last = open[#open]
-				tree.add(last and last.element or into, tree.text(text:sub(from + 1, to)))
+				add(last and last.element or into, text:sub(from + 1, to))
 			end
 		end
 	end

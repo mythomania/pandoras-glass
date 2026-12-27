@@ -30,7 +30,7 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 -- What the tools for drawing are for whoever has something to draw on (drawings.tools).
 --: Tool = { press = Optional(Function({ String }, { Boolean })), stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
 --: Ask = Function({ String, String, Optional(planes.Area), Function({ String }, {}) }, {})
---: Drawing = { tools = List(Tool), over = Function({ Number, Number }, { planes.Over }), choosers = Function({}, { List(choosers.Chooser) }), out = Function({}, { Json }), is_drawing = Function({}, { Boolean }), boxes = Function({}, { List(planes.Area) }) }
+--: Drawing = { resize = Function({ Number }, {}), tools = List(Tool), over = Function({ Number, Number }, { planes.Over }), choosers = Function({}, { List(choosers.Chooser) }), out = Function({}, { Json }), is_drawing = Function({}, { Boolean }), boxes = Function({}, { List(planes.Area) }) }
 --: Measure = Function({ String, Number }, { Number, Number })
 
 local LETTERS = 6

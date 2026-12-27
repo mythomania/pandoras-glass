@@ -1,0 +1,188 @@
+-- Made by tools/claims/keep.lua from the headers and claims of pdfium 8230: the types of all that can be
+-- called, and of its constants, for the type checker. Why another function can't be called says
+--   bin/luajit tools/claims/keep.lua why pdfium <function>...
+--
+-- types(library) -> library, as a Library. library: what bind.all gives
+local memory = require("bind.memory")
+
+--: local View = memory.View
+--: local Bytes = memory.Bytes
+--: local Int16s = memory.Int16s
+--: local UInt16s = memory.UInt16s
+--: local Int32s = memory.Int32s
+--: local UInt32s = memory.UInt32s
+--: local Int64s = memory.Int64s
+--: local UInt64s = memory.UInt64s
+--: local Floats = memory.Floats
+--: local Doubles = memory.Doubles
+--: FPDF_ACTION = { is_open = Method({}, { Boolean }) }
+--: FPDF_BITMAP = { is_open = Method({}, { Boolean }) }
+--: FPDF_BOOKMARK = { is_open = Method({}, { Boolean }) }
+--: FPDF_DEST = { is_open = Method({}, { Boolean }) }
+--: FPDF_DOCUMENT = { is_open = Method({}, { Boolean }) }
+--: FPDF_FILEACCESS = { size = Method({}, { Number }),
+--: 	get_m_FileLen = Method({ Number }, { Number }),
+--: 	set_m_FileLen = Method({ Number, Number }, {}),
+--: 	get_m_GetBlock = Method({ Number }, { Optional(Function({ Number, Bytes }, { Number })) }),
+--: 	set_m_GetBlock = Method({ Number, Optional(Function({ Number, Bytes }, { Number })) }, {}) }
+--: FPDF_LINK = { is_open = Method({}, { Boolean }) }
+--: FPDF_PAGE = { is_open = Method({}, { Boolean }) }
+--: FPDF_TEXTPAGE = { is_open = Method({}, { Boolean }) }
+--: FS_MATRIX = { size = Method({}, { Number }),
+--: 	get_a = Method({ Number }, { Number }),
+--: 	set_a = Method({ Number, Number }, {}),
+--: 	get_b = Method({ Number }, { Number }),
+--: 	set_b = Method({ Number, Number }, {}),
+--: 	get_c = Method({ Number }, { Number }),
+--: 	set_c = Method({ Number, Number }, {}),
+--: 	get_d = Method({ Number }, { Number }),
+--: 	set_d = Method({ Number, Number }, {}),
+--: 	get_e = Method({ Number }, { Number }),
+--: 	set_e = Method({ Number, Number }, {}),
+--: 	get_f = Method({ Number }, { Number }),
+--: 	set_f = Method({ Number, Number }, {}),
+--: 	part = Method({ Number, Number }, { FS_MATRIX }),
+--: 	copy = Method({ Number, FS_MATRIX, Number, Number }, {}) }
+--: FS_RECTF = { size = Method({}, { Number }),
+--: 	get_left = Method({ Number }, { Number }),
+--: 	set_left = Method({ Number, Number }, {}),
+--: 	get_top = Method({ Number }, { Number }),
+--: 	set_top = Method({ Number, Number }, {}),
+--: 	get_right = Method({ Number }, { Number }),
+--: 	set_right = Method({ Number, Number }, {}),
+--: 	get_bottom = Method({ Number }, { Number }),
+--: 	set_bottom = Method({ Number, Number }, {}),
+--: 	part = Method({ Number, Number }, { FS_RECTF }),
+--: 	copy = Method({ Number, FS_RECTF, Number, Number }, {}) }
+--: FS_SIZEF = { size = Method({}, { Number }),
+--: 	get_width = Method({ Number }, { Number }),
+--: 	set_width = Method({ Number, Number }, {}),
+--: 	get_height = Method({ Number }, { Number }),
+--: 	set_height = Method({ Number, Number }, {}),
+--: 	part = Method({ Number, Number }, { FS_SIZEF }),
+--: 	copy = Method({ Number, FS_SIZEF, Number, Number }, {}) }
+--: New = { FPDF_FILEACCESS = Function({ Number }, { FPDF_FILEACCESS }),
+--: 	FS_MATRIX = Function({ Number }, { FS_MATRIX }),
+--: 	FS_RECTF = Function({ Number }, { FS_RECTF }),
+--: 	FS_SIZEF = Function({ Number }, { FS_SIZEF }) }
+--: Library = { FPDFAction_GetType = Function({ FPDF_ACTION }, { Number }),
+--: 	FPDFAction_GetURIPath = Function({ FPDF_DOCUMENT, FPDF_ACTION, Bytes }, { Number }),
+--: 	FPDFBitmap_Create = Function({ Number, Number, Boolean }, { Optional(FPDF_BITMAP) }),
+--: 	FPDFBitmap_Destroy = Function({ FPDF_BITMAP }, {}),
+--: 	FPDFBitmap_FillRect = Function({ FPDF_BITMAP, Number, Number, Number, Number, Number }, { Optional(Number) }),
+--: 	FPDFBitmap_GetBuffer = Function({ FPDF_BITMAP }, { Optional(View) }),
+--: 	FPDFBitmap_GetHeight = Function({ FPDF_BITMAP }, { Number }),
+--: 	FPDFBitmap_GetStride = Function({ FPDF_BITMAP }, { Number }),
+--: 	FPDFBookmark_GetAction = Function({ FPDF_BOOKMARK }, { Optional(FPDF_ACTION) }),
+--: 	FPDFBookmark_GetDest = Function({ FPDF_DOCUMENT, FPDF_BOOKMARK }, { Optional(FPDF_DEST) }),
+--: 	FPDFBookmark_GetFirstChild = Function({ FPDF_DOCUMENT, Optional(FPDF_BOOKMARK) }, { Optional(FPDF_BOOKMARK) }),
+--: 	FPDFBookmark_GetNextSibling = Function({ FPDF_DOCUMENT, FPDF_BOOKMARK }, { Optional(FPDF_BOOKMARK) }),
+--: 	FPDFBookmark_GetTitle = Function({ FPDF_BOOKMARK, Bytes }, { Number }),
+--: 	FPDFDest_GetDestPageIndex = Function({ FPDF_DOCUMENT, FPDF_DEST }, { Optional(Number), Optional(Number) }),
+--: 	FPDFDest_GetLocationInPage = Function({ FPDF_DEST }, { Optional(Number), Optional(Number), Optional(Number), Optional(Number), Optional(Number), Optional(Number), Optional(Number) }),
+--: 	FPDFLink_Enumerate = Function({ FPDF_PAGE, Number }, { Optional(Number), Optional(Number), Optional(FPDF_LINK) }),
+--: 	FPDFLink_GetAction = Function({ FPDF_LINK }, { Optional(FPDF_ACTION) }),
+--: 	FPDFLink_GetAnnotRect = Function({ FPDF_LINK, FS_RECTF }, { Optional(Number) }),
+--: 	FPDFLink_GetDest = Function({ FPDF_DOCUMENT, FPDF_LINK }, { Optional(FPDF_DEST) }),
+--: 	FPDFText_ClosePage = Function({ FPDF_TEXTPAGE }, {}),
+--: 	FPDFText_CountChars = Function({ FPDF_TEXTPAGE }, { Optional(Number), Optional(Number) }),
+--: 	FPDFText_GetBoundedText = Function({ FPDF_TEXTPAGE, Number, Number, Number, Number, UInt16s }, { Number }),
+--: 	FPDFText_GetLooseCharBox = Function({ FPDF_TEXTPAGE, Number, FS_RECTF }, { Optional(Number) }),
+--: 	FPDFText_GetUnicode = Function({ FPDF_TEXTPAGE, Number }, { Number }),
+--: 	FPDFText_IsGenerated = Function({ FPDF_TEXTPAGE, Number }, { Optional(Number), Optional(Number) }),
+--: 	FPDFText_IsHyphen = Function({ FPDF_TEXTPAGE, Number }, { Optional(Number), Optional(Number) }),
+--: 	FPDFText_LoadPage = Function({ FPDF_PAGE }, { Optional(FPDF_TEXTPAGE) }),
+--: 	FPDF_CloseDocument = Function({ FPDF_DOCUMENT }, {}),
+--: 	FPDF_ClosePage = Function({ FPDF_PAGE }, {}),
+--: 	FPDF_GetLastError = Function({}, { Number }),
+--: 	FPDF_GetPageBoundingBox = Function({ FPDF_PAGE, FS_RECTF }, { Optional(Number) }),
+--: 	FPDF_GetPageCount = Function({ FPDF_DOCUMENT }, { Number }),
+--: 	FPDF_GetPageHeightF = Function({ FPDF_PAGE }, { Number }),
+--: 	FPDF_GetPageSizeByIndexF = Function({ FPDF_DOCUMENT, Number, FS_SIZEF }, { Optional(Number) }),
+--: 	FPDF_GetPageWidthF = Function({ FPDF_PAGE }, { Number }),
+--: 	FPDF_LoadCustomDocument = Function({ FPDF_FILEACCESS, Optional(String) }, { Optional(FPDF_DOCUMENT) }),
+--: 	FPDF_LoadPage = Function({ FPDF_DOCUMENT, Number }, { Optional(FPDF_PAGE) }),
+--: 	FPDF_PageToDevice = Function({ FPDF_PAGE, Number, Number, Number, Number, Number, Number, Number }, { Optional(Number), Optional(Number), Optional(Number) }),
+--: 	FPDF_RenderPageBitmapWithMatrix = Function({ FPDF_BITMAP, FPDF_PAGE, FS_MATRIX, FS_RECTF, Number }, {}),
+--: 	DuplexFlipLongEdge = Number,
+--: 	DuplexFlipShortEdge = Number,
+--: 	DuplexUndefined = Number,
+--: 	FILEIDTYPE_CHANGING = Number,
+--: 	FILEIDTYPE_PERMANENT = Number,
+--: 	FPDFBitmap_BGR = Number,
+--: 	FPDFBitmap_BGRA = Number,
+--: 	FPDFBitmap_BGRA_Premul = Number,
+--: 	FPDFBitmap_BGRx = Number,
+--: 	FPDFBitmap_Gray = Number,
+--: 	FPDFBitmap_Unknown = Number,
+--: 	FPDF_ANNOT = Number,
+--: 	FPDF_CONSECUTIVE = Number,
+--: 	FPDF_CONVERT_FILL_TO_STROKE = Number,
+--: 	FPDF_DEBUG_INFO = Number,
+--: 	FPDF_ERR_FILE = Number,
+--: 	FPDF_ERR_FORMAT = Number,
+--: 	FPDF_ERR_PAGE = Number,
+--: 	FPDF_ERR_PASSWORD = Number,
+--: 	FPDF_ERR_SECURITY = Number,
+--: 	FPDF_ERR_SUCCESS = Number,
+--: 	FPDF_ERR_UNKNOWN = Number,
+--: 	FPDF_FONTBACKENDTYPE_FONTATIONS = Number,
+--: 	FPDF_FONTBACKENDTYPE_FREETYPE = Number,
+--: 	FPDF_GRAYSCALE = Number,
+--: 	FPDF_LCD_TEXT = Number,
+--: 	FPDF_MATCHCASE = Number,
+--: 	FPDF_MATCHWHOLEWORD = Number,
+--: 	FPDF_NO_CATCH = Number,
+--: 	FPDF_NO_NATIVETEXT = Number,
+--: 	FPDF_OBJECT_ARRAY = Number,
+--: 	FPDF_OBJECT_BOOLEAN = Number,
+--: 	FPDF_OBJECT_DICTIONARY = Number,
+--: 	FPDF_OBJECT_NAME = Number,
+--: 	FPDF_OBJECT_NULLOBJ = Number,
+--: 	FPDF_OBJECT_NUMBER = Number,
+--: 	FPDF_OBJECT_REFERENCE = Number,
+--: 	FPDF_OBJECT_STREAM = Number,
+--: 	FPDF_OBJECT_STRING = Number,
+--: 	FPDF_OBJECT_UNKNOWN = Number,
+--: 	FPDF_POLICY_MACHINETIME_ACCESS = Number,
+--: 	FPDF_PRINTING = Number,
+--: 	FPDF_RENDERERTYPE_AGG = Number,
+--: 	FPDF_RENDERERTYPE_SKIA = Number,
+--: 	FPDF_RENDER_FORCEHALFTONE = Number,
+--: 	FPDF_RENDER_LIMITEDIMAGECACHE = Number,
+--: 	FPDF_RENDER_NO_SMOOTHIMAGE = Number,
+--: 	FPDF_RENDER_NO_SMOOTHPATH = Number,
+--: 	FPDF_RENDER_NO_SMOOTHTEXT = Number,
+--: 	FPDF_REVERSE_BYTE_ORDER = Number,
+--: 	FPDF_TEXTRENDERMODE_CLIP = Number,
+--: 	FPDF_TEXTRENDERMODE_FILL = Number,
+--: 	FPDF_TEXTRENDERMODE_FILL_CLIP = Number,
+--: 	FPDF_TEXTRENDERMODE_FILL_STROKE = Number,
+--: 	FPDF_TEXTRENDERMODE_FILL_STROKE_CLIP = Number,
+--: 	FPDF_TEXTRENDERMODE_INVISIBLE = Number,
+--: 	FPDF_TEXTRENDERMODE_LAST = Number,
+--: 	FPDF_TEXTRENDERMODE_STROKE = Number,
+--: 	FPDF_TEXTRENDERMODE_STROKE_CLIP = Number,
+--: 	FPDF_TEXTRENDERMODE_UNKNOWN = Number,
+--: 	PDFACTION_EMBEDDEDGOTO = Number,
+--: 	PDFACTION_GOTO = Number,
+--: 	PDFACTION_LAUNCH = Number,
+--: 	PDFACTION_REMOTEGOTO = Number,
+--: 	PDFACTION_UNSUPPORTED = Number,
+--: 	PDFACTION_URI = Number,
+--: 	PDFDEST_VIEW_FIT = Number,
+--: 	PDFDEST_VIEW_FITB = Number,
+--: 	PDFDEST_VIEW_FITBH = Number,
+--: 	PDFDEST_VIEW_FITBV = Number,
+--: 	PDFDEST_VIEW_FITH = Number,
+--: 	PDFDEST_VIEW_FITR = Number,
+--: 	PDFDEST_VIEW_FITV = Number,
+--: 	PDFDEST_VIEW_UNKNOWN_MODE = Number,
+--: 	PDFDEST_VIEW_XYZ = Number,
+--: 	Simplex = Number,
+--: 	new = New }
+
+return function(library)
+	--: is(library, Library)
+	return library
+end

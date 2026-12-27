@@ -254,6 +254,7 @@ return function(opts)
 			--: is(list, Function({}, { List(languages.Language) }))
 			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, wake = turns.wake, now_ms = now_ms, languages = list, log = log, places = unpack_languages })
 		end,
+		pdf = require("pdf.opening")({ start = start_locked, files = disk, memory = memory, root = opts.root, wake = turns.wake, now_ms = now_ms, platform = "windows-x86_64", folder = (own_path("data")) and (own_path("data") or "") .. "/libraries" }),
 		open_picture = picture.open,
 		read_picture = picture.read,
 		play_film = players({ memory = memory, sound = output, wake = turns.wake, now_ms = now_ms }),

@@ -188,7 +188,7 @@ return function(browser, parts)
 		local faults = {} --: is(faults, List(String))
 		local read, why = attempt(function() return looking.read(values.fields(json.read(own_look)), faults) end)
 		if read then computer = read else log("Can't read the settings, so the usual appearance is shown. " .. (why or "")) end
-		if #faults > 0 then log("Ignored in the settings: " .. table.concat(faults, "; ")) end
+		if #faults > 0 then log("Mistake in the settings: " .. table.concat(faults, "; ")) end
 	end
 	-- All browsers can.
 	look.blurs(true)
@@ -210,7 +210,7 @@ return function(browser, parts)
 	-- These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {} })
 	-- What isn't there in a page yet, and what this device isn't allowed to do.
-	local without = { quit = true, edit_look = true, behind_picture = true } --: is(without, Set(String))
+	local without = { quit = true, edit_look = true, behind_picture = true, click_through = true, not_click_through = true } --: is(without, Set(String))
 	for _, id in ipairs(first.can_change and {} or { "save", "edit", "crop" }) do without[id] = true end
 	for _, id in ipairs(first.can_arrange and {} or { "take", "put", "upload", "save_copy", "save_without_metadata" }) do without[id] = true end
 	local people = {} --: is(people, Map(String, shipped.Person))
@@ -473,6 +473,8 @@ return function(browser, parts)
 		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
 		-- The things of a folder are all there anyway (everything.many).
 		many = nil, sample = nil,
+		-- A page's fields can't show the text of another one yet.
+		open_again = nil,
 		-- What is shared can only be moved to the trash from another device.
 		delete = nil,
 		-- What a page doesn't have yet: where a file is from on the web, search in files, picking a color, the next file in the same window.
@@ -511,7 +513,7 @@ return function(browser, parts)
 			local one, out = not_saved.find(at), {} --: is(out, Map(String, fields.Saved))
 			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.version(content), anchor = 0, caret = 0, affinity = "down", done = {}, undone = {} } end
 			return out
-		end, adopt = function() end, open_look = function() end, open_as = function() end, buttons = { signs = shipped.signs, most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
+		end, adopt = function() end, open_look = function() end, open_licenses = nil, open_as = function() end, buttons = { signs = shipped.signs, most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
 		doing = work, small = smalls.small, small_again = smalls.again, usage = usage, slots = slots.new({ is_apart = function(id)
 			local one = people[id]
 			return one ~= nil and one.is_apart == true

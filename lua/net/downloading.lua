@@ -51,7 +51,7 @@ function M.new(o)
 			if result.is == "done" then return told(result.value, nil) end
 			if result.is == "stopped" then return else told(nil, no or results.why(result)) end
 		end
-		--: is_function(ended, { results.Result(visiting.Fetched) }, {})
+		--: is(ended, results.Told(visiting.Fetched))
 		return visitor.fetch(goal, o.most_bytes, ended)
 	end
 	--: is_function(fetch, { String, Told }, { results.Running })

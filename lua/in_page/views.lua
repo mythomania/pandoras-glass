@@ -7,6 +7,7 @@ local carried = require("web.carried")
 local colorers = require("writing.colorer")
 local described = require("web.described")
 local document_way = require("everything.ways.document")
+local pdf = require("in_page.pdf")
 local drawing_tools = require("drawings.tools")
 local fields = require("ui.field")
 local folder = require("everything.ways.folder")
@@ -154,13 +155,14 @@ function M.new(o, told)
 				end)
 			end)
 		end } --: is(web, document_way.Web)
-		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, web = o.can_change and web or nil, draw = parts.drawing_documents({ documents = documents, file_at = file_at, color = color, tiles = found.value, language_of = function(name)
+		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, web = o.can_change and web or nil, drawing = parts.drawing_documents({ documents = documents, file_at = file_at, color = color, tiles = found.value, language_of = function(name)
 			local one = languages.called(known_languages, name)
 			return one and one.name or nil
 		end, picture_at = function(from, address, told)
 			local at = not links.is_web(address) and o.linked(from, address) or nil
 			if at then file_at(at, told) else told(nil) end
 		end }) })
+		ways[#ways + 1] = pdf.new(parts.framed_pdf)
 		ways[#ways + 1] = text_way
 		ways[#ways + 1] = unknown()
 		told(ways, "")

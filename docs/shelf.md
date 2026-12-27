@@ -5,7 +5,7 @@ A place to put things during a drag, and to drag them out of later. Built on Dec
 ## As built
 
 - **Files:** `everything/shelf.lua` has what can be done with the shelf: putting things there, taking them from it, and following files that are moved. `everything/shelf_folder.lua` lists it as a folder. Neither knows about windows, so something else could show the shelf too.
-- **Keys:** "Shelf" (Ctrl+Alt+S) in every window and in the search window. "Open the shelf with a key from anywhere" in the search window asks the desktop for the same key (`desktop.global_shelf_shortcut`), or says what to write into its configuration.
+- **Keys:** "Shelf" (Ctrl+Alt+S) in every window and in the search window. "Open the shelf with a key from anywhere" in the search window asks the desktop for the same key (`"shelf"` in `desktop.global_shortcuts`), or says what to write into its configuration.
 - **It opens on the current workspace.** If it's open already, it's closed and opened again there.
 - **Actions:** "Put on shelf" for files, folders and copies in the history, "Remove from shelf" (Delete) and "Clear shelf", all with Undo. Pasting into the shelf works as well.
 - **Without dragging:** "Cut" on the shelf and "Paste" in a folder moves, "Copy" and "Paste" copies. The design had "Move here" and "Copy here" instead; these are the usual commands for the same.
@@ -49,7 +49,7 @@ Things can be put there in three ways:
 - **Before a drag:** open it like any other folder and leave it open.
 - **Without dragging:** "Put on shelf" is an action on every thing and copy. Cut or copy on the shelf and paste in a folder. Dragging must not be the only way (WCAG 2.5.7), and a touchscreen has no key to press.
 
-The key is a system-wide shortcut where the desktop offers them to programs (KDE, GNOME 48 and later, Hyprland, Windows). Elsewhere, for example in Sway, a shortcut of the desktop runs `bin/everything show=shelf`.
+The key is a system-wide shortcut where the desktop offers them to programs (KDE, GNOME 48 and later, Hyprland, Windows). Elsewhere, for example in Sway, a shortcut of the desktop runs `bin/everything do shelf`.
 
 | Desktop | A key during a drag |
 |---|---|
