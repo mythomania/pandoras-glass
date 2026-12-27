@@ -143,13 +143,13 @@ return function(ids, cards)
 			field("outline", size, "Width of the line around what is kept, relative to normal. 0: none."),
 		}), "Cropping pictures."),
 		field("model", record({
-			field("light", { is = "number", is_whole = false, least = 0, most = 10 }, "How strong the light is. 1: as usual, 0: none."),
-			field("around", { is = "number", is_whole = false, least = 0, most = 10 }, "How strong the light from all around is. 1: as usual."),
-			field("light_side", { is = "number", is_whole = false, least = -180, most = 180 }, "Where the light comes from, in degrees to the right of the front of the scene (its +z axis), seen from above. Negative: from the left."),
-			field("light_height", { is = "number", is_whole = false, least = -90, most = 90 }, "How high the light stands, in degrees above the ground."),
-			field("field", { is = "number", is_whole = false, least = 1, most = 170 }, "Angle of view of the free camera, in degrees."),
-			field("file_camera", { is = "boolean" }, "Open a model at the first camera of its file."),
-			field("smooth", { is = "number", is_whole = true, least = 1, most = 3 }, "How smooth edges are. 1: as they are drawn. 2: as usual. 3: smoothest, and slowest."),
+			field("directional_light_intensity", { is = "number", is_whole = false, least = 0, most = 10 }, "How strong the light from one direction is. 1: as usual, 0: none."),
+			field("ambient_light_intensity", { is = "number", is_whole = false, least = 0, most = 10 }, "How strong the light from all around is. 1: as usual."),
+			field("directional_light_azimuth_degrees", { is = "number", is_whole = false, least = -180, most = 180 }, "Where the light comes from, seen from above. 0: from the front of the scene (its +z axis). Positive: from the right. Negative: from the left."),
+			field("directional_light_elevation_degrees", { is = "number", is_whole = false, least = -90, most = 90 }, "How far above the ground the light comes from."),
+			field("camera_vertical_field_of_view_degrees", { is = "number", is_whole = false, least = 1, most = 170 }, "Vertical field of view of the viewer's own camera."),
+			field("open_at_first_file_camera", { is = "boolean" }, "Open a model at the first camera of its file."),
+			field("supersampling_per_axis", { is = "number", is_whole = true, least = 1, most = 3 }, "How smooth edges are: the model is drawn this many times as large in each direction. 1: none. 2: as usual, 4 samples a pixel. 3: 9 samples, and slowest."),
 		}), "3D models."),
 		field("layout", record({
 			field("as", { is = "text", choices = { "tiles", "list" } }, "Whether folders are shown as tiles or as a list."),
@@ -176,6 +176,7 @@ return function(ids, cards)
 	local views = {} --: is(views, List(types.Field))
 	for i, one in ipairs(languages.formats) do views[i] = field(one.id, { is = "text", choices = { "tree", "text" } }, one.label .. " files. Not set: as a tree, or as text if the file is so large that the tree is slow.") end
 	for _, id in ipairs({ "csv", "tsv" }) do views[#views + 1] = field(id, { is = "text", choices = { "table", "text" } }, id:upper() .. " files. Not set: as a table.") end
+	views[#views + 1] = field("markdown", { is = "text", choices = { "formatted", "text" } }, "Markdown files. Not set: formatted, or as text if the file is very large.")
 	local formats = {} --: is(formats, List(types.Field))
 	for i, one in ipairs(languages.formats) do formats[i] = field(one.id, { is = "boolean" }, "Use schemas for " .. one.label .. " files.") end
 	local graphics = { "none", "auto" }
@@ -187,12 +188,12 @@ return function(ids, cards)
 		field("graphics_card", { is = "text", choices = graphics }, "Graphics card that draws windows. none: the processor draws them. auto: the card that the desktop uses. Or the PCI ID of a card."),
 		field("color_notation", { is = "text", choices = written }, "How picked colors are written: " .. table.concat(shown, ", ") .. "."),
 		field("model_limits", record({
-			field("memory_mb", { is = "number", is_whole = false, least = 16, most = 16384 }, "Memory, in MB, that the process may take that reads a 3D model. Usually 512."),
-			field("read_seconds", { is = "number", is_whole = false, least = 1, most = 3600 }, "How long reading a 3D model may take. Usually 20."),
-			field("geometry_mb", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most geometry of a 3D model, in MB, that is drawn. Usually 256."),
-			field("draw_seconds", { is = "number", is_whole = false, least = 1, most = 600 }, "How long one picture of a 3D model may take before it's given up. Usually 10."),
-			field("texture_side", { is = "number", is_whole = true, least = 1, most = 8192 }, "The most pixels along the longer side of a picture on a 3D model. A larger one is shown less sharp. Usually 2048."),
-			field("textures_mb", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most that all pictures on a 3D model take, in MB. Above it the largest are shown less sharp. Usually 256."),
+			field("max_reader_memory_mebibytes", { is = "number", is_whole = false, least = 16, most = 16384 }, "Memory that the process may take that reads a 3D model. Usually 512."),
+			field("max_read_seconds", { is = "number", is_whole = false, least = 1, most = 3600 }, "How long reading a 3D model may take, by the clock. Usually 20."),
+			field("max_geometry_mebibytes", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most geometry of a 3D model that is drawn. Usually 256."),
+			field("max_draw_seconds_per_frame", { is = "number", is_whole = false, least = 1, most = 600 }, "How long one picture of a 3D model may take before it's given up. Usually 10."),
+			field("max_texture_size_pixels", { is = "number", is_whole = true, least = 1, most = 8192 }, "The longer side of a texture of a 3D model. A larger one is shown less sharp. Usually 2048."),
+			field("max_texture_memory_mebibytes", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most that all textures of a 3D model take. Above it the largest are shown less sharp. Usually 256."),
 		}), "Limits for 3D models."),
 		field("preview_drops_mb", { is = "number", is_whole = false, least = 0, most = 512 }, "Largest picture, in MB, that is previewed in a folder while it's dragged from another application. 0: never."),
 		field("jpeg_quality", { is = "number", is_whole = true, least = 1, most = 100 }, "Quality of an edited JPEG picture that has to be encoded again as a whole, as when its left or top edge was cropped. 100: best, and largest. Not set: as the file was."),
@@ -202,7 +203,7 @@ return function(ids, cards)
 		field("dark", partial, "Only with the dark theme."),
 		field("types", { is = "record", fields = of_types, others = partial }, "By type of file."),
 		field("things", { is = "record", fields = {}, others = partial }, "By file or folder, with its path as the name."),
-		field("views", record(views), "How data files open, by format."),
+		field("views", record(views), "How files open, by format."),
 		field("schemas", record({
 			field("on", { is = "boolean" }, "Use schemas, which say what can be in a data file."),
 			field("formats", record(formats), "By format."),

@@ -224,7 +224,7 @@ process into the same picture with a border of one texel, and chooses the level 
 adds objects, a layout for each level and their rules; the card agent prefers it this way round, and so do I.
 
 **Edges** are smoothed by drawing at twice the size and scaling down on the card with its `shrink` step, which writes the mean of each 2 × 2
-(or 3 × 3) pixels. The factor is the setting `smooth` under `model` in look.json (1, 2 or 3; 2 is usual), with the actions "Smoother edges" and
+(or 3 × 3) pixels. The factor is the setting `supersampling_per_axis` under `model` in look.json (1, 2 or 3; 2 is usual), with the actions "Smoother edges" and
 "Rougher edges". The larger picture's pixels are in the count of each order as before, and the step has a count of its own
 (`gpu.solid.shrink_cost`): it goes into the last order if it fits there, otherwise into orders of its own, in strips of as many rows as the card's
 longest allows. The mean is taken of the stored values, which are sRGB colors multiplied with alpha over a picture emptied to nothing, so an edge
@@ -232,6 +232,12 @@ against nothing is the color times how much of the pixel is covered, and has no 
 turning isn't drawn larger for its edges. A view from the page is as smooth as the computer's setting says.
 
 ### Light and materials
+
+**One light from one direction is a placeholder.** The user: "things like single point source e.g. seem arbitrary". Not built, and what would be less arbitrary:
+the file's own lights (`KHR_lights_punctual`: directional, point and spot, with color, intensity and range, placed by nodes), used when a file has them;
+and for a file without lights an environment, meaning light from a sky all around that also shows in reflections, which is what viewers of glTF agree on
+(three.js's and Blender's default previews, the glTF sample viewer) and what step 2's materials need anyway. The settings for the one light would then apply only
+where a file brings no lights, or go.
 
 | Step 1 | Step 2 | Step 3 |
 |---|---|---|
@@ -291,6 +297,60 @@ In look.json, for all, per type (`types.model`), or per file (`things`), like th
 | whether one side of faces is left out where the file allows it | yes |
 | the limits above | as listed |
 | whether an animation plays at opening (step 3) | no |
+
+## In a web page: the browser draws the model (design, not built)
+
+The first version drew every view on the computer and sent a picture for each turn. That went in as a taken default, and the user overturned it when
+they saw it: "bandwidth AND latency????????", then "consider downscaling textures + progressive streaming idk". They had settled long before that
+the page is a thin client that is "not fucking vnc". So in a page the browser draws the model, and turning it costs no round trip. What follows is the
+design; `lua/everything/drawing_models.lua` and `page/everything/opening_models.js` still do it the old way until it's built.
+
+**What the device gets.** "What a device may see it may keep" is settled, so the model's data is sent. Three kinds of answer, all reads, addressed
+by the file and its hash so that a browser keeps them and nothing stays open on the computer:
+
+- *The description* (JSON, small): the box around the scene, the cameras, what is lacking, the materials as the drawer understands them, the node
+  matrices (folded as `on_card.fold` does), and for each draw where its attributes and indices lie in the pieces, with their kind, stride and count.
+- *Geometry in pieces* of a few MiB: the ranges of the file's buffers that the shown primitives use, as they are stored. glTF's views are what
+  `vertexAttribPointer` and `drawElements` take (kind, parts, normalized, stride, offset; 8-, 16- and 32-bit indices), so the computer converts
+  nothing and the page reads no single number. What the reader's check found damaged is left out, as on the card. Not sent: what no shown primitive
+  uses, and anything else in the file.
+- *Textures*, decoded and scaled down on the computer and encoded again (JPEG, or PNG where there is alpha) so the browser decodes them itself: first
+  all of them at 64 pixels in one answer, then each at the size this device can show, which is the least of `max_texture_size_pixels`, the device's
+  `MAX_TEXTURE_SIZE` and twice the longer side of its view, under a total as `max_texture_memory_mebibytes` gives one on the computer.
+
+**In which order it arrives.** The tile's picture of the model (the small preview, which the page has) stands in the window at once. Then the
+description, then the pieces of the draws that are largest in the opening view first, and the model is turnable as soon as the first draw is
+whole; then the small textures, then the larger ones. A coarse stand-in for a single huge mesh (made by merging vertices on a grid) is not in
+this design: it is a second thing to build and keep right, and is only worth it if large models turn out to feel slow. That is the user's to say.
+
+**What the computer holds, and what preparing costs.** After reading, the computer has the Scene (tables from the file's description) and which
+primitives are sound; the buffers stay in the file and are read by range. The description and the check are kept by the file's hash. Pieces cost a
+read of the file. Textures cost a decode and an encode each, in the locked process that decodes pictures today, and are kept like small previews.
+
+**One drawer or two.** Two ways to the pixels, one of everything else. Shared: reading and checking the file, the Scene, the bounds and the fold,
+the camera (`model/camera.lua`) and the Way with its pointer handling and settings (`ways/model.lua`), both of which already run in the page, and
+how a material is understood. The shading (light, colors, alpha) is one piece of GLSL that both fragment shaders include. Unavoidably twice: the
+calls (Vulkan orders, WebGL calls) and how a vertex is fetched (the card's shader pulls it from a storage buffer, which WebGL 2 doesn't have; the
+browser uses attributes). Not needed in the browser: the count that keeps an order short on the user's card, since a browser guards its own
+graphics process. Different in the browser: textures are sampled with the browser's own samplers and smaller levels; edges are smoothed by its
+multisampling (4 samples where `supersampling_per_axis` is above 1); and depth is turned around only where the browser offers
+`EXT_clip_control`, otherwise near and far are fitted to the scene as the card did before.
+
+**WebGL 2 is the floor.** 32-bit indices, textures of any size with smaller levels, sRGB textures, multisampling and the shader language's
+derivatives are all part of it, and every current browser has it. Where there is none, or the context can't be made, the page shows a picture.
+
+**A weak device.** Next to nothing is known about a device beforehand, so the page measures: it begins with what arrives first and times its
+frames. While a frame takes long it draws smaller during turning, as the Way already does. Limits of its own, lower than the computer's: geometry
+above a limit isn't loaded, and the window shows a still picture from the computer and says so ("This model is too large to turn on this device.
+This is a picture of it.") with a way to load it anyway. Contexts are few (a browser drops the oldest beyond about 16, and a phone drops them in
+the background): a hidden window lets go of its context, and a lost one is filled again from what the browser kept of the answers.
+
+**Small previews and tiles** in a page stay still pictures from the computer.
+
+**Not in this design:** moving parts. The matrices are sent folded, so an animation would need them sent differently.
+
+**Who builds what:** the page gets typed arrays and fetching an answer as bytes from the page's side first (they are missing in the Lua that is
+compiled for the page); the WebGL part is then a Lua module of the page with its GLSL as a text, and no JavaScript file is added.
 
 ## What a model with a million triangles costs
 
@@ -399,8 +459,15 @@ make a frame depend on what is seen; each primitive has its box for that, and it
      At the ends of a 32-bit number's range the card may make a number 0 (below 2^-126) or infinite (above 2^127) that is neither here: where a product can be
      above 2^100, only the whole picture's rectangle counts, and 2^-119 of the largest product is added to how far a corner can be off.
      A file made for it (20,000 such triangles) is drawn in 527 to 541 orders on the built-in graphics, 214 to 467 ms per picture, the longest order 36 ms.
-   - A scene that is nearer than 2^-100 to its origin everywhere, or has a draw that reaches beyond 2^100, isn't drawn (`pieces.check`): the window says that it's too small
-     or too large for a graphics card to draw.
+   - Before a node's matrix gets 32 bits it's moved to the scene's middle and scaled by a power of two to a size between 1 and 2 (`on_card.fold`), and to_screen and the
+     eye are converted to match in 64 bits. A node that is 2^26 from the origin then draws like the same scene at the origin; before, its corners landed on steps of 8.
+   - A scene smaller than 2^-100, or with a draw that reaches beyond 2^100, isn't drawn (`pieces.check`): the window says that it's too small or too large for a graphics
+     card to draw. There the file's own 32-bit numbers are at their end, and the fold can't help.
+   - **Depth** is a 32-bit float and turned around: 1 at the nearest that is drawn, toward 0 far away, with no far end (`cameras.project` writes clip z as the constant
+     `near`, the card compares with GREATER and empties to 0). It tells distances apart by about 6e-8 of themselves everywhere. The usual way round lost that once the
+     viewer was inside the scene's sphere (near / far was 1e-5, so the far end could tell apart only 0.6 % of its distance), and when zoomed out the 32-bit matrix lost
+     bits to a subtraction. Seen with pairs of surfaces 1e-3 to 1e-7 of the scene's size apart, zoomed in: before, the nearer one was lost in the other; after, not.
+     Two surfaces that a file puts at exactly the same place still fight, and the card interpolates depth over a triangle, so a very long one near the viewer is less exact.
 
    With the rectangles alone, a torus with a million triangles was counted as 2.8 s, since its runs of 128 are long and thin, and took 237 to 293 ms per picture in 43 to 45 orders on the built-in graphics.
    Now it takes 5 to 6 ms (median; 90 % within 9) in 2 to 5 orders, the longest 2.8 ms, and a scene with 20 draws 2.5 ms in 1 to 3 orders (800x600, while turning, two runs of 30 pictures; one picture took 57 ms). A triangle that alone is above the limit is drawn once for each part of its rectangle.
@@ -417,7 +484,7 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    The card is measured once, and may be clocked down or hot later. Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
    (`MOST_PIXELS` in `lua/model/card_drawer.lua`); a larger texture is left out, and the window says so.
 
-   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Settings of its own are in look.json under `model` (light, the free camera's angle, opening at the file's camera; `lua/everything/look_layers.lua` lists them). The limits on memory and time are `model_limits` at the top of look.json. Each setting under `model` has actions (`model_light_stronger` and the like in `lua/everything/shipped.lua`). Not there yet: turning freely, smoothing; a message
+   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Settings of its own are in look.json under `model` (the light, the camera's field of view, opening at the file's camera, supersampling; `lua/everything/look_layers.lua` lists them, and only `opens` in `lua/everything/ways/model.lua` reads their names). The limits on memory and time are `model_limits` at the top of look.json. Each setting under `model` has actions (`model_light_stronger` and the like in `lua/everything/shipped.lua`). Not there yet: turning freely, smoothing; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
    - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
    - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;

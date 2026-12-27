@@ -205,6 +205,8 @@ The user went through docs/questions.md. Their words, by entry:
 - On the design for converting (docs/converting.md): "what about e.g. batch naming etc etc. keep in mind i'm not a fan of string formatting in general, as an underlying most general form"; "proprietary formats we should eventually support if theres external software that users could run for it right"; and on "No resizing inside a conversion, since resizing is an edit and doing it over many files is automation": "isnt batch anything technically automation. hmm i guess automation stays deferred then, up to u, definitely sketchy to just do it".
 - Later answers: on converting starting with PNG and JPEG: "damn only those two? quality settings, most major formats?". ☰ on a phone only or the desktop too: "up to u". A shelf to drag files onto: "probably". On the settings files: "explain why we need multiple settings files" (we don't). `~/git/rhizone/settings` may be read: "yes". Names of the model settings: "idk standard". Tiling, fit modes and 9-patch for a picture's window or the background: "both probably". Deleting the demos and the tests that only cover them: "yes". "we should probably do some things in terms of usefulness soon".
 - On "In a web page, the computer draws a model" and sends pictures (a default taken in docs/questions.md): "bandwidth AND latency????????", then "consider downscaling textures + progressive streaming idk". So the browser draws the model.
+- On "Behind a model": "clickthrough?", then "oh god maybe videos should be clickthrough too (although clickthrough should be able to be turned off for any format)". Settings in JSON or TOML: "idk :) evaluate tradeoffs? the idea behind toml is partly clean diffs" (taken: one `settings.toml`). On unpacking archives: "and drag out of archives! also alt+drag (whatever windows does with alt) for anything thats missing it". On usefulness: "i mean general usefulness"; to default handler, a document view, unpacking archives, trying GNOME, KDE and Windows: "sure but also things like playing media and conversion right? and the markdown thing unless thats being handled :)".
+- On editor completion from a schema: ";) eventually we should have our own editor". Deleting the remaining demo files, the tests that depend on them, and `lua/c/box2d.lua` and `lua/things/reading.lua`: "sure". "ooh maybe if we get parity enough we can replace the existing qti screenshot editor".
 
 ## Status, December 27, 2026
 
@@ -226,5 +228,13 @@ the compositor. Open questions that work didn't wait for are in docs/questions.m
 Defaults that Claude chose and the user was told about, but hasn't answered. All of them are to be adjustable: devices can only change files over encrypted connections; a folder is
 only indexed for search after a click; a cropped image keeps its location.
 
-examples/, lua/example and bin/loose are left over from the separate programs. General code has been moved out of them, and nothing new may
-use them. Whether to delete them is up to the user, and still open.
+The demos are being deleted. Gone: `bin/loose` and its program (`lua/loose/start.lua`, `loose.lua`, `card_view.lua`, `finding.lua`, `smalls.lua`), the falling, scans and
+window examples, and the tests that only covered demos. Nothing new may use what is left; it stays only because these tests of other things run through it:
+
+- `examples/songs.lua`, `examples/controls.lua`, `page/example/` and most of `lua/example`: `tests/page_test.lua`, `tests/used_test.lua` (with `tests/page/late.mjs`), `tests/controls_test.lua`, and `tests/history_test.lua` (`example.songs`).
+- `examples/run.lua` and the stored songs (`example.own`, `stored_songs`, `line_records`, `song_opened`, `song_pages`, `connecting_look`): `tests/apart_test.lua`, `tests/page/command.mjs`, and `tests/stored.lua` with `tests/page/songs_computer.lua` and `songs_random.mjs`.
+- `examples/songs_page.js` and `example.song_handed`: `check/javascript/tests/all`.
+- `examples/film.lua`: `tests/player_test.lua`. `examples/pictures.lua`: `tests/pictures_test.lua`.
+- `lua/loose/holding.lua`, `telling.lua`, `look.lua`, `view.lua` and the picture, sound and text views: `tests/loose_test.lua`. The program itself uses `loose/handing.lua`, `naming.lua` and `taking.lua`.
+
+Whether those tests are deleted too or get their own data is up to the user, and still open.
