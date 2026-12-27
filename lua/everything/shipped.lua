@@ -188,6 +188,7 @@ M.people = {
 	copy_value = { label = "Copy value", is_here = true },
 	save_without_metadata = { label = "Save a copy without metadata", is_here = true },
 	show_metadata = { label = "Show metadata" },
+	compare = { label = "Compare" },
 	run_script = { label = "Run…", words = "execute start script program shebang" },
 	run_again = { label = "Run again", is_here = true },
 	stop_program = { label = "Stop", is_here = true },
@@ -400,6 +401,7 @@ local WORDS = {
 	make_number = "make the value a number",
 	copy_value = "copy text without quotes",
 	save_without_metadata = "remove strip clean exif location camera prompt privacy",
+	compare = "diff difference two files side",
 	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
 	as_card = "character card description scenario greeting first message sillytavern tavern chub",
 	as_chat = "chat log conversation messages swipes sillytavern tavern jsonl",
@@ -732,6 +734,7 @@ M.groups = {
 	{ label = "File", ids = [[
 		open
 		open_again
+		compare
 		rename
 		move_to
 		add_folder

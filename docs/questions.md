@@ -336,3 +336,10 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **A new shortcut replaces all that the action had.** Several for one action are still possible in `settings.toml`.
 - **A shortcut that was taken from another action** doesn't go back by itself when the taker gives it up; Delete on the other action restores it. Taken: this, as in other programs.
 - **In a web page** the search window shows shortcuts but can't set them.
+
+## Comparing two files
+
+- **Which one is the base.** Taken: the older one, by when it was changed. There is no action to swap them.
+- **What is typed in the older file and not saved** isn't compared; what is on the disk is.
+- **One file with one from elsewhere** can't be chosen yet: both have to be selected in the same list. "Compare with…" could ask for the second.
+- **Images** aren't compared. **In a web page** there is no "Compare", as a file has one window there.

@@ -92,7 +92,9 @@ local M = {}
 -- write_out(told): writes what isn't saved into the thing itself, without asking where. told(why) if it can't; told(nil, true) once it's all there;
 --   told(nil, false) if the view saves by itself now, and is_unsaved() says when it has
 -- ask_changed(): what Program.asking says of its thing is different
+-- against: the address of the file that its text is compared with
 --: Own = {
+--:   against = Optional(String),
 --:   write_out = Function({ Function({ Optional(String), Boolean }, {}) }, {}),
 --:   begin_typing = Function({}, {}),
 --:   ask_changed = Function({}, {}),
@@ -161,6 +163,7 @@ local M = {}
 --:   closing = Optional(Function({ Own, Boolean, Function({}, {}) }, {})),
 --:   open_inside = Optional(Function({ Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})),
 --:   open_licenses = Optional(Function({ Own }, {})),
+--:   compare = Optional(Function({ Thing, Thing, Optional(Own) }, {})),
 --:   open_again = Optional(Function({ Thing, Optional(Own) }, {})),
 --:   places = Optional(Places),
 --:   save_as = Optional(Function({ Own, String, way.Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})),
@@ -269,6 +272,17 @@ local PATH = 80
 local COPIED_MS = 1500
 -- So many are opened at once.
 local MOST_WINDOWS = 50
+-- A longer file isn't read to compare another one with it.
+local MOST_COMPARED = 100 * 2 ^ 20
+-- Kinds of files (files.kinds) that aren't text, apart from the formats that are.
+local NO_TEXT = { image = true, video = true, audio = true, archive = true, model = true, font = true } --: is(NO_TEXT, Set(String))
+local TEXT_AFTER_ALL = { svg = true, gltf = true, obj = true, ply = true, step = true, stp = true, usda = true, dae = true } --: is(TEXT_AFTER_ALL, Set(String))
+-- By the name, as nobody wants each file read for a menu.
+local function may_be_text(types, one)
+	--: is(types, described.Types); is(one, Thing)
+	return thing.part(types, one, "files.file.File") ~= nil and (not NO_TEXT[kinds.of(one.name)] or TEXT_AFTER_ALL[kinds.ending(one.name)] == true)
+end
+--: is_function(may_be_text, { described.Types, Thing }, { Boolean })
 M.MOST_WINDOWS = MOST_WINDOWS
 -- After this time, undoing is said to be going on.
 local STEPPING_MS = 500
@@ -307,8 +321,16 @@ function M.open(program, first, saved, told, as, spot, inside)
 	--: is(mine, Thing); is(own_fields, Map(String, Json))
 	-- Unsaved text is stored by address, so only the window of the thing itself restores it.
 	local typed_before, given = as and {} or program.texts(first.at), own_fields.kept --: is(typed_before, Map(String, fields.Saved))
+	-- The file that this one is compared with, by a window that only does that.
+	local against_at, against_name = nil, "" --: is(against_at, Optional(String))
+	local said_against = own_fields.against
+	if type(said_against) == "table" and said_against.is == "object" then
+		local at, name = said_against.fields.at, said_against.fields.name
+		if type(at) == "string" and type(name) == "string" then against_at, against_name = at, name end
+	else end
 	local function title_of(name)
 		--: is(name, String)
+		if against_at then return name .. " compared with " .. against_name end
 		for _, one in ipairs(program.ways) do if one.id == as and one.asked then return one.asked.title(name) end end
 		return name
 	end
@@ -977,6 +999,10 @@ function M.open(program, first, saved, told, as, spot, inside)
 		if not is_self then add("open", now(function() each(program.open) end)) end
 		local open_again = program.open_again
 		if open_again then add("open_again", now(function() each(function(one) open_again(one, own) end) end)) end
+		local compare, one_file, other_file = program.compare, what[1], what[2]
+		if compare and #what == 2 and one_file and other_file and may_be_text(types, one_file) and may_be_text(types, other_file) then
+			add("compare", now(function() compare(one_file, other_file, own) end))
+		end
 		local can_move = #what > 0
 		for _, one in ipairs(what) do can_move = can_move and one.can.move_to == true and thing.place_of(one.at) ~= nil end
 		local function offer(verb)
@@ -1855,7 +1881,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end, is_over = function()
 			least_opacity = declared_settings.READABLE
 			noted:wrote("over")
-		end, as = as, text = function() return not as and new.text and new.text() or nil end, go_to_text = function()
+		end, as = as, against = against_at, text = function() return not as and new.text and new.text() or nil end, go_to_text = function()
 			if as then return nil end
 			local now, shows = new.text and new.text() or nil, new.go_to_text
 			return now or shows and shows() or nil
@@ -1878,6 +1904,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local fields_out = { at = mine.at, kept = kept_json.write(spots) } --: is(fields_out, Map(String, Json))
 			if out ~= nil then fields_out.view = out end
 			if as then fields_out.as = as end
+			if against_at then fields_out.against = own_fields.against end
 			if editing then fields_out.editing = editing.id end
 			if own and own.through then fields_out.through = own.through end
 			fields_out.done, fields_out.undone = told_of(done), told_of(undone)
@@ -2051,6 +2078,37 @@ function M.open(program, first, saved, told, as, spot, inside)
 		told(now_own, "")
 	end
 	--: is_function(show, { way.View, way.Way }, {})
+	-- The content of another file, now and whenever it changes.
+	local function follow_text(at, name, hear)
+		--: is(at, String); is(name, String); is(hear, Function({ Optional(String), String }, {}))
+		local is_over = false
+		local function read()
+			reach.find(at, function(found)
+				if is_over then return end
+				local one = found.is == "done" and thing.read(types, found.value.type, found.value.value) or nil
+				local file = one and thing.part(types, one, "files.file.File")
+				local file_at, size = file and file.value.at, file and file.value.size_bytes
+				if found.is ~= "done" then return hear(nil, results.why(found)) end
+				if type(file_at) ~= "string" then return hear(nil, "it isn't a file.") end
+				if type(size) == "number" and size > MOST_COMPARED then return hear(nil, "it's larger than 100 MB.") end
+				reach.call(file_at, "read", nil, function(got)
+					if is_over then return end
+					if got.is ~= "done" then return hear(nil, results.why(got)) end
+					local bytes = got.value.value
+					if type(bytes) == "string" then hear(bytes, "") else hear(nil, "it has no readable content.") end
+				end)
+			end)
+		end
+		--: is(read, following.Hear)
+		local folder_at = thing.place_of(at)
+		local stop = folder_at and program.follow(folder_at, name, read) or nil
+		read()
+		return function()
+			is_over = true
+			if stop then stop() end
+		end
+	end
+	--: is_function(follow_text, { String, String, Function({ Optional(String), String }, {}) }, { Function({}, {}) })
 
 	local content, readers = nil, {}
 	--: is(content, Optional(results.Result(String))); is(readers, List(results.Told(String)))
@@ -2059,7 +2117,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		local by = program.ways[i]
 		if not by then return told(nil, refused or "Can't open “" .. mine.name .. "”: unsupported file type.") end
 		local part = thing.part(types, mine, by.shows)
-		if not part or (by.asked and by.id or nil) ~= as then
+		if not part or (by.asked and by.id or nil) ~= as or against_at and by.id ~= "text" then
 			ask_way(i + 1)
 			return
 		end
@@ -2252,7 +2310,9 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end
 		--: is_function(click, { pressing.Press }, {})
 		local follow_link = program.follow_link
-		by.open({ is_draft = program.is_draft(mine.at), follow_link = follow_link and function(address) follow_link(mine.at, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, press = function(input) return press(input, false, { x = nil, y = nil, is_held = false, on = nil }) end, refuse = function(why)
+		local compared_at, against = against_at, nil --: is(against, Optional(way.Against))
+		if compared_at then against = { name = against_name, follow = function(hear) return follow_text(compared_at, against_name, hear) end } end
+		by.open({ against = against, is_draft = program.is_draft(mine.at), follow_link = follow_link and function(address) follow_link(mine.at, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, press = function(input) return press(input, false, { x = nil, y = nil, is_held = false, on = nil }) end, refuse = function(why)
 			refused = why
 			noted:wrote("refused")
 		end, drag_of = function(input, among)

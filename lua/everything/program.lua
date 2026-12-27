@@ -684,6 +684,12 @@ function M.new(o)
 		--: is(own, Own); is(out, Json); is(is_unsaved, Boolean); is(is_wanted, Boolean)
 		local key, is_elsewhere = key_of(own.thing.at), false
 		for _, one in ipairs(all) do is_elsewhere = is_elsewhere or one ~= own and one.is_shared() and key_of(one.thing.at) == key end
+		-- The next window of the file isn't for comparing.
+		if own.against then
+			local rest = {} --: is(rest, Map(String, Json))
+			for name, one in pairs(values.fields(out)) do if name ~= "against" then rest[name] = one end end
+			out = object(rest)
+		end
 		if own.as or is_deleted[own.id] then -- Nothing of it is kept.
 		elseif not own.is_shared() then done_in.left(key, out, is_unsaved, is_wanted)
 		-- What isn't saved is still in the other window.
@@ -745,7 +751,7 @@ function M.new(o)
 		local path = disk.path_of(at)
 		local through = asked_path ~= path and asked_path or nil
 		for _, one in ipairs(all) do
-			if path and not is_again and not before and one.as == as and disk.path_of(one.thing.at) == path then
+			if path and not is_again and not before and one.as == as and not one.against and disk.path_of(one.thing.at) == path then
 				one.through = through
 				one.come_forward()
 				-- Hyprland and sway only mark it as urgent then.
@@ -767,7 +773,7 @@ function M.new(o)
 		if was == nil then
 			for _, one in ipairs(not_shown) do
 				local there = attempt(function() return values.text(values.fields(one).at) end)
-				if path and there and values.fields(one).as == as and disk.path_of(there) == path then was = one break end
+				if path and there and values.fields(one).as == as and values.fields(one).against == nil and disk.path_of(there) == path then was = one break end
 			end
 			if was == nil and not as then
 				was = done_in.before(key_of(at))
@@ -2017,7 +2023,19 @@ function M.new(o)
 		open = function(one) open_at(one.at, one.name, nil, function(_, trouble)
 			local front = all[#all]
 			if trouble ~= "" and front then front.say(trouble) end
-		end) end, reopen_closed = reopen_last, open_again = function(one, by)
+		end) end, compare = function(a, b, by)
+			-- The older one is the base.
+			local first, second = a.value.changed_at_unix_seconds, b.value.changed_at_unix_seconds
+			if type(first) == "number" and type(second) == "number" and first > second then a, b = b, a end
+			for _, one in ipairs(all) do if one.against == a.at and key_of(one.thing.at) == key_of(b.at) or one.against == b.at and key_of(one.thing.at) == key_of(a.at) then
+				one.come_forward()
+				return one.go_to()
+			end end
+			open_at(b.at, b.name, object({ against = object({ at = a.at, name = a.name }) }), function(new, trouble)
+				if trouble ~= "" and by then by.say(trouble) end
+				if new and by then put_next_to(by, new) end
+			end, nil, nil, true)
+		end, reopen_closed = reopen_last, open_again = function(one, by)
 			open_at(one.at, one.name, nil, function(new, trouble)
 				if trouble ~= "" and by then by.say(trouble) end
 				if new and by and by.thing.at == new.thing.at then put_next_to(by, new) end
