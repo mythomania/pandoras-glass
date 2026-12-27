@@ -124,6 +124,8 @@ M.STOPPED = "It was stopped."
 --   is_draft: the thing has no place yet: it's kept with the program's state until somebody saves it somewhere (docs/capture.md)
 --   is_derived: the content was made from the thing by a Way that passes it to this one. So it can't be edited, and the thing's address and name say nothing about it
 --   format: of derived content, the id of its format (everything.document_formats) where its name doesn't say it
+--   render(names, text): of derived data, a text in it as a document: names lead to it (data.structure's names), text is its value. nil: it is shown as it is written
+--     Rendered: content in the format with the id `format` (everything.document_formats); summary: what stands for it while it is folded, such as "3,000 words"
 --   follow(folder_at, name, hear): like everything.following, until the window closes
 --   add(name, content, said): creates a file next to this one. content: as in everything.doing. said: a message for the user about it, or nil. put_in_trash(content, told): as if the file had been deleted with this content; told(nil), or told(why)
 --   small: a preview, nil until it's ready; whoever asks while drawing is notified. small_again: discards these previews
@@ -154,6 +156,11 @@ M.STOPPED = "It was stopped."
 --     close(is_handed): the window closes. is_handed: unsaved changes are to be written, now or later. -> whether that is taken care of
 --: Shown = { text = Function({}, { String }), set = Function({ String }, {}) }
 --: Applying = { held = Optional(String), changed = Function({}, {}), save = Function({ String, Function({ Boolean, String }, {}) }, {}), close = Function({ Boolean }, { Boolean }) }
+--: Rendered = {
+--:   content = String,
+--:   format = String,
+--:   summary = String,
+--: }
 --: Applied = { description = descriptions.Description, problem = Function({}, { Optional(String) }), copied = Function({ String, String }, { Optional(selections.Offered), List(String) }), open = Function({ Shown }, { Applying }) }
 -- is_cut(thing): it was cut and hasn't been pasted yet. sample(names, listed, folder_at): a list that stands for many things (Many); nil: things are there anyway
 --: Content = OneOf(String, Function({ String, String, Function({ Optional(String) }, {}) }, {}))
@@ -182,6 +189,7 @@ M.STOPPED = "It was stopped."
 --:   refuse = Function({ String }, {}),
 --:   is_derived = Optional(Boolean),
 --:   format = Optional(String),
+--:   render = Optional(Function({ List(String), String }, { Optional(Rendered) })),
 --:   timers = timers.Timers,
 --:   files = Optional(Files),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),

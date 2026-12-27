@@ -5,7 +5,9 @@
 --   card.read(bytes) -> a Card, or nil and why not. bytes: a PNG, or the JSON itself
 --   card.json_in_png(bytes) -> the JSON of the card in a PNG, or nil and why not. `ccv3` comes before `chara`, as version 3 has it
 --   card.of_json(text) -> a Card, or nil and why not
---   card.is_png(begins), card.may_be_json(begins): what the beginning of a file says, before it's read
+--   card.is_png(begins): whether a file that begins so is a PNG, which can hold a card behind its pixels
+--   card.begins_json(begins): whether a file that begins so is a card as JSON: an object that names `spec` as "chara_card_v…", or, for version 1, `name` and one
+--     of `personality`, `scenario`, `first_mes` and `mes_example`, among what the beginning shows. So a version 1 card whose description fills the beginning isn't told
 --   card.exchanges(text) -> what `mes_example` holds: the conversations that <START> separates, each a list of messages. speaker: "char", "user", or nil for
 --     what stands before the first "{{char}}:" or "{{user}}:" at the beginning of a line
 --   card.words(text) -> how many words it has
@@ -45,11 +47,16 @@ function M.is_png(begins)
 end
 --: is_function(M.is_png, { String }, { Boolean })
 
-function M.may_be_json(begins)
+function M.begins_json(begins)
 	--: is(begins, String)
-	return begins:find("^\239?\187?\191?%s*{") ~= nil
+	if not begins:find("^\239?\187?\191?%s*{") then return false end
+	if begins:find('"spec"%s*:%s*"chara_card_v%d"') then return true end
+	if not begins:find('"name"%s*:%s*"') then return false end
+	-- Not `description`, which many other files have beside a name.
+	for i = 3, #V1 do if begins:find('"' .. (V1[i] or "") .. '"%s*:%s*"') then return true end end
+	return false
 end
---: is_function(M.may_be_json, { String }, { Boolean })
+--: is_function(M.begins_json, { String }, { Boolean })
 
 function M.words(text)
 	--: is(text, String)

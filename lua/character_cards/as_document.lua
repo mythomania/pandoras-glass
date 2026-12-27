@@ -3,7 +3,9 @@
 --   as_document.markdown(card) -> the text. {{char}} is the card's nickname or name, {{user}} is as_document.USER
 --   as_document.counted(count, one, several) -> "1 word", "3,000 words"
 --   as_document.summary(label, text) -> "Description · 3,000 words", as a line of Markdown
---   as_document.front(card) -> the front matter alone, for a single text of the card
+--   as_document.front(card) -> the front matter alone, for a single text of the card. as_document.front_for(char): the same, of the name that {{char}} stands for
+--   as_document.examples(text) -> `mes_example` as Markdown, and how many exchanges it has
+--   as_document.is_long(text) -> whether it's more than a line, so worth folding
 local cards = require("character_cards.card")
 local chat_markdown = require("documents.chat_markdown")
 
@@ -38,6 +40,36 @@ function M.front(card)
 end
 --: is_function(M.front, { cards.Card }, { String })
 
+function M.front_for(char)
+	--: is(char, String)
+	return chat_markdown.front({ names = { "title", "char", "user" }, by_name = { title = char, char = char, user = M.USER } })
+end
+--: is_function(M.front_for, { String }, { String })
+
+-- Bytes: about what a row of a window holds.
+local LINE = 80
+function M.is_long(text)
+	--: is(text, String)
+	return #text > LINE or text:find("\n", 1, true) ~= nil
+end
+--: is_function(M.is_long, { String }, { Boolean })
+
+function M.examples(text)
+	--: is(text, String)
+	local exchanges, said = cards.exchanges(text), {} --: is(said, List(String))
+	for i, messages in ipairs(exchanges) do
+		-- Not "---", which makes a heading of the line before it.
+		if i > 1 then said[#said + 1] = "***" end
+		for _, message in ipairs(messages) do
+			local speaker = message.speaker
+			if speaker then said[#said + 1] = "**{{" .. speaker .. "}}**" end
+			if message.text ~= "" then said[#said + 1] = message.text end
+		end
+	end
+	return table.concat(said, "\n\n"), #exchanges
+end
+--: is_function(M.examples, { String }, { String, Number })
+
 function M.markdown(card)
 	--: is(card, cards.Card)
 	local out = { M.front(card), "# " .. chat_markdown.escaped(card.name ~= "" and card.name or "Character card") } --: is(out, List(String))
@@ -63,20 +95,8 @@ function M.markdown(card)
 	end
 	add_greetings("Alternate greeting", card.greetings)
 	add_greetings("Group-only greeting", card.group_greetings)
-	local exchanges = cards.exchanges(card.examples)
-	if #exchanges > 0 then
-		local said = {} --: is(said, List(String))
-		for i, messages in ipairs(exchanges) do
-			-- Not "---", which makes a heading of the line before it.
-			if i > 1 then said[#said + 1] = "***" end
-			for _, message in ipairs(messages) do
-				local speaker = message.speaker
-				if speaker then said[#said + 1] = "**{{" .. speaker .. "}}**" end
-				if message.text ~= "" then said[#said + 1] = message.text end
-			end
-		end
-		out[#out + 1] = chat_markdown.folded("Example messages · " .. M.counted(#exchanges, "exchange", "exchanges"), table.concat(said, "\n\n"))
-	end
+	local said, count = M.examples(card.examples)
+	if count > 0 then out[#out + 1] = chat_markdown.folded("Example messages · " .. M.counted(count, "exchange", "exchanges"), said) end
 	for _, one in ipairs(card.texts) do
 		if LATER[one.id] then out[#out + 1] = chat_markdown.folded(M.summary(one.label, one.text), one.text) end
 	end

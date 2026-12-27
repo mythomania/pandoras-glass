@@ -28,7 +28,7 @@ local M = {}
 --: Reading = { properties = file_finding.ReadProperties, read = Function({ String, Function({ Read }, {}) }, {}) }
 
 -- Has to change when `properties` returns something else for the same file.
-local VERSION = "image metadata 2"
+local VERSION = "image metadata 3"
 
 function M.json(read)
 	--: is(read, Read)

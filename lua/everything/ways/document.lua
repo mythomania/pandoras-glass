@@ -4,7 +4,7 @@
 --     web: what may be loaded from the web (everything.web_access), by the thing at an address; nil: nothing is. has_file(at): whether something can be remembered for it alone. is_general: whether also for all files.
 --       allow(at, scope, address, done), forget(at, done): done(why). has_own(at) text: everything.ways.text's Way. view_of("markdown"), or another format: "formatted" or "text", as set by the user; nil: formatted, unless the file is large. What was selected for a
 --     file is stored with its window
---     draw(around, offer) -> a Drawn: everything.drawn_document in windows, page/everything/drawing_documents.js in a page. offer(address): somebody pressed what stands instead of a picture on the web
+--     draw(around, offer, place) -> a Drawn: everything.drawn_document in windows, page/everything/drawing_documents.js in a page. offer(address): somebody pressed what stands instead of a picture on the web. place: for one that is a part of a window, as a cell: the name under which it keeps where it is scrolled to, and it has no space around it; nil: it is the window's
 --     reads: it reads files that aren't text itself, and gets "" as their content
 --     glance(content, format, told, of): of: whose content it is. told(a preview of a document of which this is the beginning, or all for those that aren't text), or told(nil) if there's nothing to see; nil: previews show the text
 --   Drawn:
@@ -42,7 +42,7 @@ local M = {}
 -- version(): another number once another content was read.
 --: Packed = { view = way.View, content = Function({}, { String }), version = Function({}, { Number }) }
 --: Glance = Function({ String, String, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})
---: Drawing = { draw = Function({ way.Around, Function({ String }, {}) }, { Drawn }), glance = Optional(Glance), reads = Optional(Boolean) }
+--: Drawing = { draw = Function({ way.Around, Function({ String }, {}), Optional(String) }, { Drawn }), glance = Optional(Glance), reads = Optional(Boolean) }
 --: Options = { text = way.Way, drawing = Drawing, view_of = Function({ String }, { Optional(String) }), web = Optional(Web) }
 
 

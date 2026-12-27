@@ -18,7 +18,7 @@ local planes = require("ui.plane")
 local filled = require("picture.filled")
 local nine_patch = require("picture.nine_patch")
 local readings = require("picture.metadata.reading")
-local recognizing = require("media.recognizing")
+local recognized = require("everything.recognized")
 local removing = require("picture.metadata.removing")
 local results = require("results")
 local seens = require("everything.seen")
@@ -151,7 +151,7 @@ return function(o)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(views.Opened) }, {}))
 		around.begins(function(begins)
-			if begins.is ~= "done" or not recognizing.picture(begins.value) then return told(nil) end
+			if begins.is ~= "done" or not recognized.is(begins.value, "picture") then return told(nil) end
 			around.read(function(content)
 				if content.is ~= "done" or content.value == "" then return told(nil) end
 				of_content(content.value, function(opened, why)
@@ -167,7 +167,7 @@ return function(o)
 		--: is(side, Number)
 		--: is(told, Function({ Optional(way.Small) }, {}))
 		-- FFmpeg finds a picture in many files that aren't one, such as a texture in a model.
-		if not recognizing.picture(begins) then return told(nil) end
+		if not recognized.is(begins, "picture") then return told(nil) end
 		read(function(content)
 			if content.is ~= "done" or content.value == "" then return told(nil) end
 			o.read({ bytes = content.value }, { fit = { width = side, height = side } }, function(image) told(image and { picture = image, is_shaped = is_shaped(image) } or nil) end)
