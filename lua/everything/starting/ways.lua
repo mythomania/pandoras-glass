@@ -1,6 +1,7 @@
 -- The Ways in which things are shown, in the order in which they're asked. This and everything.start are the places that know which there are.
 --
---   ways({ sys, character_names, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
+--   ways({ sys, character_names, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped, wave_color }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
+--     wave_color(): the color of an audio file's waveform on a tile, as the look has it now (0xAARRGGBB); everything.start makes those tiles again when it changes
 --     saving: a files.saving. letters(size): how text in a picture is written
 --     text_help: of everything.starting.checkers, or nil. run_way: of everything.starting.running, or nil. schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as everything.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil. shipped: everything.shipped
 return function(o)
@@ -85,7 +86,7 @@ return function(o)
 	end
 	local function show_sound(kind) settings.change({ sound_now().visualization.to(kind) }) end
 	local cache = sys.own_path("cache")
-	local sound_peaks = require("everything.sound_peaks").new({ open = sys.open_film, files = sys.files, memory = sys.memory, place_of = sys.place_of, cache = cache, log = o.log })
+	local sound_peaks = require("everything.sound_peaks").new({ open = sys.open_film, files = sys.files, memory = sys.memory, place_of = sys.place_of, cache = cache, most_bytes = function() return sound_now().max_waveform_cache_mebibytes.value * 1048576 end, unix_time = sys.unix_time, log = o.log })
 	local sound_voices = require("everything.sound_voices")({ peaks = sound_peaks.wave, open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end, display = sound_display, show = show_sound })
 	local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return settings.now().edited_jpeg_quality.value end, write = sys.write_pictures })
 	-- Without the size of the interface: a picture has its own.
@@ -129,7 +130,7 @@ return function(o)
 		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
 		require("everything.ways.font").new(require("everything.opening_fonts")({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), sys.font_folder and require("everything.installing_fonts").new({ files = sys.files, home = home, folder = sys.font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
-		require("everything.ways.film")({ peaks = sound_peaks.wave, peaks_of = sound_peaks.of, stage = stage, display = sound_display, show = show_sound, open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
+		require("everything.ways.film")({ peaks = sound_peaks.wave, peaks_of = sound_peaks.of, wave_color = o.wave_color, stage = stage, display = sound_display, show = show_sound, open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),
 		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
