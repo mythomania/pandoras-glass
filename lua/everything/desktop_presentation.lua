@@ -582,7 +582,12 @@ local function open_window(o, options, over, is_added)
 			return open_near(root, { rect = { x = x * win.scale, y = y * win.scale, w = 1, h = 1 }, anchor = "center", gravity = "center", adjust = { "slide_x", "slide_y" } }, pointer, function(all) return all.marking end)
 		end })
 		menu = marks
-		local shown_now = besides.new({ gap = GAP, controls = stand, now_ms = given.now_ms, is_open = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end, place = function(control, before, above, no_room)
+		local shown_now = besides.new({ gap = GAP, controls = stand, now_ms = given.now_ms, is_open = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end, inside = function(control)
+			-- The tab strip and the controls above the window are two rows.
+			if control.at then return nil end
+			if control.side == "tabs" then return o.tabs_above() and "top_left" or nil end
+			return control.side == "top_left" and not o.tabs_above() and "tabs" or nil
+		end, place = function(control, before, above, no_room, past, is_back)
 			local at, box, scale = SIDES[control.side] or {}, control.at, win.scale
 			local anchor, gravity, dx, dy = at[1] or "bottom", at[2] or "bottom", 0, 0
 			if before and box then
@@ -591,28 +596,40 @@ local function open_window(o, options, over, is_added)
 			elseif before then
 				-- An offset from the same corner of the window that the one before has.
 				local gap = GAP * scale
+				-- In a row that went to the other side of the rows between it and the window, the edges that are toward those are in a line.
+				if above and no_room then gravity = gravity:find("top") and gravity:gsub("top", "bottom") or gravity:gsub("bottom", "top") end
 				if gravity:find("left") then dx = before.x - gap - (anchor:find("right") and win.w or 0) else dx = before.x + before.w + gap - (anchor:find("right") and win.w or 0) end
 				dy = gravity:find("top") and before.y + before.h - (anchor:find("top") and 0 or win.h) or before.y - (anchor:find("top") and 0 or win.h)
 			end
 			-- The tab strip and the controls above the window are two rows: the outer one begins above the inner one.
 			local inner = nil --: is(inner, Optional(popups.Rect))
-			if not before and not box and control.side == "tabs" and o.tabs_above() then
+			if not before and not box and not past and control.side == "tabs" and o.tabs_above() then
 				for _, other in ipairs(controls_now()) do
 					local near = sides[other.id] == "top_left" and beside and beside:near(other.id)
 					local its = near and near:box()
 					if its and (not inner or its.y < inner.y) then inner = its end
 				end
-			elseif not before and not box and control.side == "top_left" and not o.tabs_above() then
+			elseif not before and not box and not past and control.side == "top_left" and not o.tabs_above() then
 				local near = beside and beside:near("tabs")
 				inner = near and near:box()
 			end
 			if inner then dy = inner.y - GAP * scale end
+			-- A line of its own begins where its row does, beyond what the row has: away from the window, which for a row that had no room below the window is upward.
+			if past and not box and (gravity:find("top") or gravity:find("bottom")) then
+				local from, gap = anchor:find("top") and 0 or anchor:find("bottom") and win.h or win.h / 2, GAP * scale
+				dx = 0
+				if ((gravity:find("top") ~= nil) ~= (above ~= nil and no_room)) ~= is_back then gravity, dy = gravity:gsub("bottom", "top"), past.y - gap - from
+				else gravity, dy = gravity:gsub("top", "bottom"), past.y + past.h + gap - from end
+			end
 			local from = anchor:find("left") and dx / scale or 0
 			if begins[control.key] ~= from then
 				begins[control.key] = from
 				noted:wrote("fits")
 			end
-			if above and not before then
+			if above and not before and not past and gravity:find("top") then
+				-- Above the window: with no room beyond the row between, it goes over the content below that.
+				if no_room then gravity, dy = gravity:gsub("top", "bottom"), above.y + above.h + GAP * scale end
+			elseif above and not before and not past then
 				local gap = GAP * scale
 				-- At the edge of the screen, the one above it lies over the content, and then this one goes above that.
 				if no_room or above.y + above.h <= win.h + 1 then gravity, dy = gravity:gsub("^bottom", "top"), above.y - win.h - gap

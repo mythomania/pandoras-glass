@@ -112,6 +112,9 @@ function Popup:position()
 end
 
 function Popup:ready() return self.is_told and self.pane:ready() end
+-- A move takes effect at once here.
+function Popup:is_placed() return self.is_told end
+--: is_function(Popup.is_placed, { Popup }, { Boolean })
 function Popup:show(list, changed)
 	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
 	if self.is_told then self.pane:show(list, changed) end

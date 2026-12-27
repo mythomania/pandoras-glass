@@ -11,7 +11,9 @@
 --   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:give_up(): as ui.input's. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
 --     backdrop(): what is done to what lies behind its backgrounds (elements' ground). near:backs(out): adds where they lie over the window, as backdrop.behind has it
 --   near:box() -> where it is, in device pixels from the window's top left corner; nil: the compositor hasn't said yet
---   near:lead(by): this much after its end belongs to it when it's fitted to the screen, but is empty and lets the pointer through (logical pixels): for what follows it
+--   near:lead(by): this much after its end belongs to it when it's fitted to the screen, but is empty and lets the pointer through (logical pixels): for what follows it.
+--     With it, it's never wider than room(): what follows and has no room there is fitted to the screen by itself
+--   near:is_placed() -> whether box() answers the place it has now: not while the compositor still has to say where a moved one is
 --   near:put(place): moves it. near:show(): draws if something changed. near:is_drawn(). near:next_ms(). near:close()
 --   near:hold(is_held): while held it keeps the width it has, whatever its content would take: wider content is cut off at its end, and narrower content leaves the rest empty
 --   near.gone: whether the compositor has closed it
@@ -36,6 +38,8 @@ local ROOM = 4000
 -- What a step of a wheel scrolls, in logical pixels.
 local STEP = 60
 local BUTTONS = { "left", "middle", "right" }
+-- A compositor that hasn't said for this long where a moved one is, is taken not to say it (ms).
+local UNANSWERED_MS = 300
 --: is(BUTTONS, List(String))
 
 --: Place = { rect = popups.Rect, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)), passes = Optional(Boolean) }
@@ -108,7 +112,7 @@ function M.open(o)
 	end
 	local input = inputs.new(ui, o.now_ms, { set = o.copy_text, get = function(which, fn) win:get_clipboard(which, fn) end })
 	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
-	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, after = 0, gone = false, is_inside = false, held = held }, Near)
+	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, after = 0, put_ms = o.now_ms(), gone = false, is_inside = false, held = held }, Near)
 end
 --: is_function(M.open, { Options }, { Optional(Near), Optional(String) })
 
@@ -191,9 +195,17 @@ end
 
 function Near:put(place)
 	--: is(place, Place)
-	self.place = place
-	self.popup:move(whole_place(place, self.w * self.win.scale, self.h * self.win.scale, self.after * self.win.scale))
+	self.place, self.put_ms = place, self.o.now_ms()
+	local after, most = self.after, self.win:room()
+	if most then after = max(0, min(after, most - self.w)) end
+	self.popup:move(whole_place(place, self.w * self.win.scale, self.h * self.win.scale, after * self.win.scale))
 end
+
+function Near:is_placed()
+	if self.gone or not self.popup:ready() then return false end
+	return self.popup:is_placed() or self.o.now_ms() - self.put_ms >= UNANSWERED_MS
+end
+--: is_function(Near.is_placed, { Near }, { Boolean })
 
 function Near:hold(is_held)
 	--: is(is_held, Boolean)
