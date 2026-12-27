@@ -38,7 +38,7 @@ local NAMES = { mime_type = "format", encrypted_disk = "encrypted", removable_di
 local function condition_of(said, value)
 	--: is(said, String); is(value, Json)
 	local name = NAMES[said] or said
-	if name == said then for now, before in pairs(NAMES) do if before == said then error("“" .. said .. "” is now called " .. now, 0) end end end
+	if name == said and (said == "format" or said == "encrypted" or said == "removable") then error("a rule can't depend on “" .. said .. "”", 0) end
 	if type(value) == "table" and value.is == "list" then
 		local all = {} --: is(all, List(property.Condition))
 		for i, one in ipairs(value.items) do all[i] = condition_of(said, one) end

@@ -329,7 +329,7 @@ end
 -- The settings ---------------------------------------------------------------------------------------
 --
 -- One file for the person to read and change (docs/settings.md). It's made when they first change something, or open it. Only this part opens it.
-local own_settings, settings_before, settings_described = require("everything.settings"), require("everything.settings_before"), require("everything.settings_described")
+local own_settings, settings_described = require("everything.settings"), require("everything.settings_described")
 local settings_at = assert(sys.own_path("settings"))
 local settings_path = settings_at .. "/" .. own_settings.NAME
 local function tell(why)
@@ -344,44 +344,6 @@ local function settings_target()
 	if target and sys.files.can_write(target) and sys.files.can_write((target:match("^(.*)/"))) then return target, nil end
 	return nil, own_settings.NAME .. (is_link and " is a link to " .. tostring(target or sys.files.read_link(settings_path)) .. ", which is read-only" or " is read-only") .. ". Changes apply and are kept, but not in this file."
 end
--- What was in several files before is taken over once. They stay as they are.
-local taken_over
-if not sys.files.kind(settings_path) and not sys.files.is_link(settings_path) then
-	local files, faults = {}, {}
-	for _, name in ipairs({ "look", "clipboard", "sharing", "indexing", "notebooks" }) do
-		local path = settings_at .. "/" .. name .. ".json"
-		local text = saving.read(sys.files.realpath(path) or path)
-		if text and text:find("%S") then
-			files[name] = json.read_any(text)
-			if not files[name] then faults[#faults + 1] = name .. ".json, which isn't valid JSON" end
-		end
-	end
-	files.open = json.read_any(saving.read(state .. "/open.json") or "")
-	-- A change of look.json that wasn't written yet.
-	local held = files.open and files.open.is == "object" and files.open.fields.look
-	held = type(held) == "table" and held.is == "object" and held.fields.held
-	if type(held) == "string" and json.read_any(held) then files.look = json.read_any(held) end
-	local fields = settings_before.all(files, json.read_any(shipped.clipboard).fields.rules, settings_described.holds, faults)
-	table.sort(faults)
-	local missing = #faults > 0 and "Not taken over: " .. table.concat(faults, "; ") .. "." or ""
-	if next(fields) then
-		local text, why = own_settings.text_of(fields)
-		if not text then log("The settings of earlier versions can't be taken over: " .. tostring(why))
-		else
-			local ok, trouble = sys.files.make_private(settings_at)
-			if ok then ok, trouble = sys.replace_file(settings_path, text) end
-			-- Then it's tried again with the first change.
-			if not ok then log("Can't save " .. settings_path .. ": " .. tostring(trouble)) end
-			taken_over = text
-		end
-	end
-	if taken_over then missing = "All settings are in " .. own_settings.NAME .. " now. The previous settings files are unchanged, but no longer used. " .. missing end
-	if missing ~= "" then
-		log(missing)
-		-- Beside a window, once there is one.
-		sys.wake(function() if program then program.say(missing) end end, sys.now_ms() + 3000)
-	end
-end
 local card_ids, command_ids = {}, {}
 for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then card_ids[#card_ids + 1] = card.id end end
 do
@@ -392,19 +354,18 @@ do
 	end end
 	table.sort(command_ids)
 end
-local settings = own_settings.new({ others = { appearance = true, default_view = true, json_schemas = true, web_access = true, model_limits = true }, now = settings_before.now, problem = function()
+local settings = own_settings.new({ others = { appearance = true, default_view = true, json_schemas = true, web_access = true, model_limits = true }, problem = function()
 	local _, why = settings_target()
 	return why
 end, description = { type = settings_described.type({ "folder", "picture", "film", "model", "data", "text", "unknown" }, card_ids, command_ids), names = {}, opens = { "appearance", "appearance/default" }, has_all = true, holds = function(names)
 	return look and look.holds(names) or settings_described.holds(names)
 end, note = function(names, said) return look and look.note(names, said) end },
-	now_ms = sys.now_ms, wake = sys.wake, told = tell, read = function() return saving.read(sys.files.realpath(settings_path) or settings_path) or taken_over end, write = function(bytes, done)
+	now_ms = sys.now_ms, wake = sys.wake, told = tell, read = function() return saving.read(sys.files.realpath(settings_path) or settings_path) end, write = function(bytes, done)
 		local target, no = settings_target()
 		if not target then return done(false, no) end
 		local there, why = sys.files.make_private(settings_at)
 		if not there then return done(false, "Can't create " .. settings_at .. ": " .. tostring(why)) end
 		saving.replace(target, bytes, function(ok, trouble)
-			if ok then taken_over = nil end
 			done(ok, trouble and "Can't save " .. own_settings.NAME .. ": " .. trouble or "")
 		end)
 	end })
@@ -413,7 +374,7 @@ local function settings_file()
 	settings.flush()
 	if not sys.files.kind(settings_path) then
 		local ok, why = sys.files.make_private(settings_at)
-		if ok then ok, why = sys.replace_file(settings_path, taken_over or "", true) end
+		if ok then ok, why = sys.replace_file(settings_path, "", true) end
 		if not ok then return nil, "Can't save " .. own_settings.NAME .. ": " .. tostring(why) end
 		settings.again()
 	end

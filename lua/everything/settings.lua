@@ -1,8 +1,8 @@
 -- The person's settings: one file, settings.toml, which nothing else reads or writes. docs/settings.md says what is in it. It's read again whenever it changes. Changes made in the program apply immediately. They're written after a pause
 -- (SAVE_MS), or when the window with the settings is saved or closed. Only the affected lines are edited.
 --
---   settings.new({ description, now, others, read, write, problem, told, now_ms, wake }) -> Settings
---     description: what can be in it. now(where, name) -> what an old name in that table is called now, or nil, for messages. others: outermost names whose insides somebody else checks for unknown names
+--   settings.new({ description, others, read, write, problem, told, now_ms, wake }) -> Settings
+--     description: what can be in it. others: outermost names whose insides somebody else checks for unknown names
 --     read() -> the file's bytes, or nil. write(bytes, done): done(ok, why); from then on, read() gives these bytes, unless it failed. Before: not
 --     problem() -> why the file can't be written, or nil. told(why): the file can't be read, so the previous settings stay, or it contains invalid values, which are ignored
 --   Settings:
@@ -32,7 +32,7 @@ local M = {}
 --: local Json = json.Json
 --: Fields = Map(String, Json)
 --: Take = Function({ Fields }, { List(String) })
---: Options = { description = descriptions.Description, now = Function({ String, String }, { Optional(String) }), others = Set(String), read = Function({}, { Optional(String) }), write = Function({ String, Function({ Boolean, String }, {}) }, {}), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Options = { description = descriptions.Description, others = Set(String), read = Function({}, { Optional(String) }), write = Function({ String, Function({ Boolean, String }, {}) }, {}), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: Settings = { add = Function({ Take }, { Function({}, {}) }), fields = Function({}, { Fields }), change = Function({ Fields, Fields }, { Optional(String) }), set = Function({ List(String), Optional(Json) }, { Optional(String) }), again = Function({}, {}), applied = way.Applied, flush = Function({}, {}), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
 -- added: the value is what was there with these at the end, so the list keeps its comments.
 --: Change = { names = List(String), value = Optional(Json), added = Optional(List(Json)) }
@@ -166,8 +166,7 @@ function M.new(o)
 		for name, value in pairs(own) do
 			local at, inner = where == "" and name or where .. "." .. name, known[name] or type_.others
 			if not inner then
-				local now = o.now(where, name)
-				faults[#faults + 1] = at .. (now and " is now called " .. now or " is unknown")
+				faults[#faults + 1] = at .. " is unknown"
 				continue
 			end
 			local inside = type(value) == "table" and value.is == "object" and value.fields

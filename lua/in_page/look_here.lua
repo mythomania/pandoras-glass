@@ -7,7 +7,6 @@ local browsers = require("web.browser")
 local everything_looks = require("everything.look")
 local json = require("web.json")
 local layered = require("everything.look_layers")
-local settings_before = require("everything.settings_before")
 
 local M = {}
 
@@ -23,8 +22,6 @@ local M = {}
 
 -- What is about single things is kept as this and the name of the share.
 local ALL = "settings"
--- As it was called while the computer had look.json, in whose form it was.
-local ALL_BEFORE = "look"
 local EVERYTHING = { which = "all", name = "" } --: is(EVERYTHING, Place)
 
 local function object(fields)
@@ -103,11 +100,9 @@ function M.new(o)
 	local function read_from(of)
 		--: is(of, String)
 		local text = storage.getItem(ALL .. of)
-		local old = text or storage.getItem(ALL_BEFORE .. of)
-		local value = old and json.read(old)
+		local value = text and json.read(text)
 		if type(value) ~= "table" or value.is ~= "object" then return nil, nil end
 		local all = value.fields
-		if not text then all = settings_before.look(all, {}) end
 		local own = all.appearance
 		local as = nil --: is(as, Optional(Json))
 		if type(own) == "table" and own.is == "object" then

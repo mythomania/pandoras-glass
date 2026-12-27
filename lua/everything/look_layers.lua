@@ -32,10 +32,6 @@ local MOST_PREVIEW_MB = 512
 local MODEL_LIMITS = { max_reader_memory_mebibytes = { 16, 16384 }, max_read_seconds = { 1, 3600 }, max_geometry_mebibytes = { 1, 16384 }, max_draw_seconds_per_frame = { 1, 600 }, max_texture_size_pixels = { 1, 8192 }, max_texture_memory_mebibytes = { 1, 16384 },
 	max_web_page_geometry_mebibytes = { 1, 16384 }, max_web_page_texture_memory_mebibytes = { 1, 16384 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
 
--- What these were called before they got the usual terms.
-local LIMITS_BEFORE = { memory_mb = "max_reader_memory_mebibytes", read_seconds = "max_read_seconds", geometry_mb = "max_geometry_mebibytes", draw_seconds = "max_draw_seconds_per_frame", texture_side = "max_texture_size_pixels", textures_mb = "max_texture_memory_mebibytes" } --: is(LIMITS_BEFORE, Map(String, String))
-M.LIMITS_BEFORE = LIMITS_BEFORE
-
 --: local Json = json.Json
 -- model: open_at_first_file_camera is 1 or 0 here.
 -- backdrop: by surface
@@ -201,10 +197,7 @@ local function read_font(value, where, faults)
 	elseif fallback ~= nil then wrong("fallback_families", "a list of names or paths") end
 	out.size, out.weight = number("size_scale", own.size_scale, 0.5, 4), number("weight", own.weight, 1, 1000)
 	out.features, out.axes = tagged("opentype_features", 0, 65535), tagged("variation_axes", -32768, 32767)
-	for name in pairs(own) do if not known[name] then
-		local now = look_settings.now("font", name)
-		faults[#faults + 1] = where .. "." .. name .. (now and " is now called " .. now or " is unknown")
-	end end
+	for name in pairs(own) do if not known[name] then faults[#faults + 1] = where .. "." .. name .. " is unknown" end end
 	return not choices.is_none(out) and out or nil
 end
 --: is_function(read_font, { Json, String, List(String) }, { Optional(choices.Choice) })
@@ -218,8 +211,7 @@ local function read_partial(value, where, faults)
 		--: is(section, String); is(name, String); is(one, Json)
 		local at, setting = where .. "." .. (section ~= "" and section .. "." or "") .. name, look_settings.of(section, name)
 		if not setting then
-			local now = look_settings.now(section, name)
-			faults[#faults + 1] = at .. (now and " is now called " .. now or " is unknown")
+			faults[#faults + 1] = at .. " is unknown"
 			return
 		end
 		local must = set(out, setting, one)
@@ -243,9 +235,9 @@ local function read_partial(value, where, faults)
 				if list ~= nil then out.backdrop[surface] = effects.read(list, function(why) faults[#faults + 1] = inside .. "." .. said .. ": " .. why end) end
 			end
 			for each in pairs(own) do
-				local is_known, now = false, look_settings.now(name, each)
+				local is_known = false
 				for _, said in pairs(look_settings.SURFACES) do is_known = is_known or said == each end
-				if not is_known then faults[#faults + 1] = inside .. "." .. each .. (now and " is now called " .. now or " is unknown") end
+				if not is_known then faults[#faults + 1] = inside .. "." .. each .. " is unknown" end
 			end
 		else
 			if name == "folder_sort" then out.sort = {} elseif name == "folder_filter" then out.filter = {} elseif name == "folder_layout" then out.layout = {} end
@@ -316,16 +308,13 @@ local function read_layers(fields, faults)
 		return one ~= nil and fields_of(one, where .. name, faults) or {}
 	end
 	--: is_function(inside, { Map(String, Json), String, String }, { Map(String, Json) })
-	local function only(from, where, known, before)
-		--: is(from, Map(String, Json)); is(where, String); is(known, Set(String)); is(before, Map(String, String))
-		for name in pairs(from) do
-			local now = before[name]
-			if not known[name] then wrong(where .. name .. (now and " is now called " .. now or " is unknown")) end
-		end
+	local function only(from, where, known)
+		--: is(from, Map(String, Json)); is(where, String); is(known, Set(String))
+		for name in pairs(from) do if not known[name] then wrong(where .. name .. " is unknown") end end
 	end
-	--: is_function(only, { Map(String, Json), String, Set(String), Map(String, String) }, {})
+	--: is_function(only, { Map(String, Json), String, Set(String) }, {})
 	local look = inside(fields, "appearance", "")
-	only(look, "appearance.", { color_scheme = true, default = true, light = true, dark = true, by_type = true, by_path = true }, { as = "color_scheme", all = "default", types = "by_type", things = "by_path" })
+	only(look, "appearance.", { color_scheme = true, default = true, light = true, dark = true, by_type = true, by_path = true })
 	local out = { views = {}, web_access = web_rules.none(), schemas = schema_settings.none(), graphics_card = nil, color_notation = nil, as = nil, all = read_partial(look.default, "appearance.default", faults), light = read_partial(look.light, "appearance.light", faults), dark = read_partial(look.dark, "appearance.dark", faults), types = {}, things = {} } --: is(out, Layers)
 	for name, one in pairs(inside(look, "by_type", "appearance.")) do out.types[name] = read_partial(one, "appearance.by_type." .. name, faults) end
 	for path, one in pairs(inside(look, "by_path", "appearance.")) do out.things[path] = read_partial(one, "appearance.by_path.\"" .. path .. "\"", faults) end
@@ -337,14 +326,14 @@ local function read_layers(fields, faults)
 	end
 	local at = "json_schemas."
 	local given = inside(fields, "json_schemas", "")
-	only(given, at, { enabled = true, enabled_by_format = true, by_file_name = true }, { on = "enabled", formats = "enabled_by_format", files = "by_file_name", sites = "web_access.allow", allowed_hosts = "web_access.allow" })
+	only(given, at, { enabled = true, enabled_by_format = true, by_file_name = true })
 	local is_on = given.enabled
 	if type(is_on) == "boolean" then out.schemas.is_on = is_on elseif is_on ~= nil then wrong(at .. "enabled must be true or false") end
 	for key, so in pairs(inside(given, "enabled_by_format", at)) do
 		if type(so) ~= "boolean" then wrong(("%senabled_by_format.%s must be true or false"):format(at, key)) else out.schemas.off[key] = not so or nil end
 	end
 	local web = inside(fields, "web_access", "")
-	only(web, "web_access.", { allow = true, block = true }, {})
+	only(web, "web_access.", { allow = true, block = true })
 	out.web_access.allow = web_rules.read_rules(web.allow, function(why) wrong("web_access.allow: " .. why) end)
 	out.web_access.block = web_rules.read_rules(web.block, function(why) wrong("web_access.block: " .. why) end)
 	for pattern, address in pairs(inside(given, "by_file_name", at)) do
@@ -361,9 +350,9 @@ local function read_layers(fields, faults)
 	end
 	local limits = {} --: is(limits, Map(String, Number))
 	for key, one in pairs(inside(fields, "model_limits", "")) do
-		local size, now = MODEL_LIMITS[key], LIMITS_BEFORE[key]
+		local size = MODEL_LIMITS[key]
 		local least, largest = size and size[1] or 0, size and size[2] or 0
-		if not size then wrong("model_limits." .. key .. (now and " is now called " .. now or " is unknown"))
+		if not size then wrong("model_limits." .. key .. " is unknown")
 		elseif type(one) == "number" and one >= least and one <= largest then limits[key] = one
 		else wrong(("model_limits.%s must be a number from %d to %d"):format(key, least, largest)) end
 	end

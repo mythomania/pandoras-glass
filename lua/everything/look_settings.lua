@@ -1,50 +1,48 @@
 -- The appearance settings that everywhere, a theme, a type or a path can have, each with its name in settings.toml and where it is in a Partial (everything.look_layers).
--- Reading, writing, describing them and taking them over from look.json all go by this list, so another setting is another line here. Fonts and backdrop effects have a form of their own, which look_layers reads.
+-- Reading, writing and describing them all go by this list, so another setting is another line here. Fonts and backdrop effects have a form of their own, which look_layers reads.
 --
 --   look_settings.all: List(Setting). look_settings.SECTIONS: what each section is about. look_settings.SURFACES: the names of what can have backdrop effects, by those of backdrop.effects
 --   look_settings.FONT: the names of the settings of a font, by those in a Choice (text.font_choice)
 --   look_settings.of(section, name) -> the Setting, or nil. section: "" for those that aren't in one
---   look_settings.now(section, name) -> what that was called in look.json is called now, or nil
 local arranging = require("everything.arranging")
 local filling = require("ui.filling")
 
 local M = {}
 
--- section, name: in settings.toml. was: the same in look.json. into, key: the field of a Partial, and the name in it; "" for a field that is the value itself.
+-- section, name: in settings.toml. into, key: the field of a Partial, and the name in it; "" for a field that is the value itself.
 -- kind: "color": #1d2127. "number", "whole": from least to most. "switch": true or false; "bit": the same, 1 or 0 in the Partial. "choice": one of choices. "text". "words": a list, whose items are separated by spaces in the Partial. "edges": a list of four whole numbers: top, right, bottom, left.
---: Setting = { section = String, name = String, was_section = String, was = String, into = String, key = String, kind = String, least = Number, most = Number, choices = List(String), about = String }
+--: Setting = { section = String, name = String, into = String, key = String, kind = String, least = Number, most = Number, choices = List(String), about = String }
 
 -- The largest width of an edge of a nine-patch (pixels).
 M.MOST_EDGE = 65535
 
 M.SECTIONS = {
-	{ name = "font", was = "font", about = "Font of text." },
-	{ name = "code_font", was = "code_font", about = "Font of code. It doesn't have to be fixed-width." },
-	{ name = "opacity", was = "opacity", about = "0: fully transparent, 1: opaque." },
-	{ name = "backdrop_effects", was = "backdrop", about = "Effects on what is behind translucent windows and menus, such as blur, applied in order." },
-	{ name = "folder_sort", was = "sort", about = "How folders are sorted." },
-	{ name = "folder_filter", was = "filter", about = "What folders show at first." },
-	{ name = "folder_layout", was = "layout", about = "How folders are laid out." },
-	{ name = "typing_help", was = "help", about = "Help while editing text." },
-	{ name = "text_editor", was = "editor", about = "Text and code." },
-	{ name = "window_controls", was = "controls", about = "What is shown beside windows. What is hidden can still be done with the marking menu, by key and in the search window." },
-	{ name = "picture", was = "picture", about = "Pictures in their own windows." },
-	{ name = "background_picture", was = "background", about = "The picture behind transparent pictures, if transparent_picture_background is \"picture\"." },
-	{ name = "crop_tool", was = "crop", about = "Cropping pictures." },
-	{ name = "model", was = "model", about = "3D models." },
-	{ name = "colors", was = "colors", about = "Colors such as #1d2127." },
-	{ name = "minimum_text_contrast", was = "contrast", about = "Text with less contrast than this gets an outline to stay readable." },
-} --: is(M.SECTIONS, List({ name = String, was = String, about = String }))
+	{ name = "font", about = "Font of text." },
+	{ name = "code_font", about = "Font of code. It doesn't have to be fixed-width." },
+	{ name = "opacity", about = "0: fully transparent, 1: opaque." },
+	{ name = "backdrop_effects", about = "Effects on what is behind translucent windows and menus, such as blur, applied in order." },
+	{ name = "folder_sort", about = "How folders are sorted." },
+	{ name = "folder_filter", about = "What folders show at first." },
+	{ name = "folder_layout", about = "How folders are laid out." },
+	{ name = "typing_help", about = "Help while editing text." },
+	{ name = "text_editor", about = "Text and code." },
+	{ name = "window_controls", about = "What is shown beside windows. What is hidden can still be done with the marking menu, by key and in the search window." },
+	{ name = "picture", about = "Pictures in their own windows." },
+	{ name = "background_picture", about = "The picture behind transparent pictures, if transparent_picture_background is \"picture\"." },
+	{ name = "crop_tool", about = "Cropping pictures." },
+	{ name = "model", about = "3D models." },
+	{ name = "colors", about = "Colors such as #1d2127." },
+	{ name = "minimum_text_contrast", about = "Text with less contrast than this gets an outline to stay readable." },
+} --: is(M.SECTIONS, List({ name = String, about = String }))
 
 M.SURFACES = { window = "window", finder = "search_window", menu = "menu", marking = "marking_menu", panel = "panel" } --: is(M.SURFACES, Map(String, String))
 M.FONT = { family = "family", fallback = "fallback_families", size = "size_scale", weight = "weight", features = "opentype_features", axes = "variation_axes" } --: is(M.FONT, Map(String, String))
 
 local all = {} --: is(all, List(Setting))
 M.all = all
--- In look.json a section had the name of the field it's read into, except for "sizes" and what isn't in a section.
 local function add(section, into, name, key, kind, about)
 	--: is(section, String); is(into, String); is(name, String); is(key, String); is(kind, String); is(about, String)
-	local one = { section = section, name = name, was_section = section == "" and "" or into, was = key ~= "" and key or into, into = into, key = key, kind = kind, least = 0, most = 0, choices = {}, about = about } --: is(one, Setting)
+	local one = { section = section, name = name, into = into, key = key, kind = kind, least = 0, most = 0, choices = {}, about = about } --: is(one, Setting)
 	all[#all + 1] = one
 	return one
 end
@@ -162,19 +160,5 @@ function M.of(section, name)
 	return nil
 end
 --: is_function(M.of, { String, String }, { Optional(Setting) })
-
--- What the settings of 3D models were called in look.json before they got the usual terms.
-local MODEL_BEFORE = { light = "directional_light_intensity", around = "ambient_light_intensity", light_side = "directional_light_azimuth_degrees", light_height = "directional_light_elevation_degrees", field = "camera_vertical_field_of_view_degrees", file_camera = "open_at_first_file_camera", smooth = "supersampling_per_axis" } --: is(MODEL_BEFORE, Map(String, String))
-
-function M.now(section, name)
-	--: is(section, String); is(name, String)
-	if section == "" then for _, one in ipairs(M.SECTIONS) do if one.was == name then return one.name end end end
-	if section == "model" then return MODEL_BEFORE[name] end
-	if section == "font" or section == "code_font" then return M.FONT[name] end
-	if section == "backdrop_effects" then return M.SURFACES[name] end
-	for _, one in ipairs(M.all) do if one.section == section and one.was == name then return one.name end end
-	return nil
-end
---: is_function(M.now, { String, String }, { Optional(String) })
 
 return M

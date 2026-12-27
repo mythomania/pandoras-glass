@@ -27,7 +27,6 @@ local schema_settings = require("data.schema_settings")
 local web_rules = require("everything.web_rules")
 local json = require("web.json")
 local seens = require("everything.seen")
-local settings_before = require("everything.settings_before")
 local values = require("web.values")
 
 local M = {}
@@ -271,11 +270,9 @@ function M.new(o)
 			end
 			--: is_function(shade, { Optional(Json) }, { Optional(String) })
 			if kind == "shade" then return shaded(shade(f.before), shade(f.after)) end
-			-- "look": as steps were kept while the settings were in look.json.
-			if kind ~= "appearance" and kind ~= "look" then return nil end
+			if kind ~= "appearance" then return nil end
 			local function partial(value)
 				--: is(value, Optional(Json))
-				if kind == "look" and value ~= nil then value = settings_before.partial(value, {}, "") end
 				return read_partial(value, "", {})
 			end
 			--: is_function(partial, { Optional(Json) }, { Partial })
