@@ -1,7 +1,9 @@
 -- What a film's container says about it: length, dimensions, frame rate, codecs. Read from Matroska and WebM (RFC 9559) and from MP4 and QuickTime
 -- (ISO/IEC 14496-12) without a decoder, from a few parts of the file.
+-- Of files with sound alone, the length and the codec: MP3, FLAC, Ogg with Vorbis or Opus, and WAV, from at most 256 KiB at the beginning, 64 KiB behind a tag
+-- and 64 KiB at the end.
 --
---   Facts: container: "WebM", "Matroska", "MP4" or "QuickTime". The rest is nil where the file doesn't say it. width_px, height_px: as shown, so turned and with the pixels' shape.
+--   Facts: container: "WebM", "Matroska", "MP4", "QuickTime", "MP3", "FLAC", "Ogg" or "WAV". The rest is nil where the file doesn't say it. width_px, height_px: as shown, so turned and with the pixels' shape.
 --     frames_per_second: of the video track; video_codec, audio_codec: of the first track of each, as people call them ("H.264")
 --   Need: need(at, count, give): give(the bytes from `at`, fewer at the end of the file, "" if they can't be read). It may give at once
 --   facts.read(size, need, told): told(Facts), or told(nil) for another format or a damaged file. size: of the file, in bytes
@@ -424,6 +426,187 @@ local function mp4(size, need, first, told)
 end
 --: is_function(mp4, { Number, Need, String, Function({ Optional(Facts) }, {}) }, {})
 
+-- Sound alone ----------------------------------------------------------------------------------------------------------------
+
+-- Bytes. SOUND_HEAD: what is read where the sound begins, behind a tag. SOUND_TAIL: where an Ogg file's last page is looked for. MOST_CHUNKS: of a WAV file.
+local SOUND_HEAD, SOUND_TAIL, MOST_CHUNKS = 2 ^ 16, 2 ^ 16, 64
+
+-- Little-endian, of `count` bytes from `at` (1-based). nil if they aren't there.
+local function little(s, at, count)
+	--: is(s, String); is(at, Number); is(count, Number)
+	if at < 1 or at + count - 1 > #s then return nil end
+	local n = 0
+	for i = at + count - 1, at, -1 do n = n * 256 + (s:byte(i) or 0) end
+	return n
+end
+--: is_function(little, { String, Number, Number }, { Optional(Number) })
+
+-- How many bytes an ID3v2 tag at the beginning of `s` has (id3.org, ID3v2.4 "ID3v2 header"); 0 without one.
+local function id3_bytes(s)
+	--: is(s, String)
+	if s:sub(1, 3) ~= "ID3" or #s < 10 then return 0 end
+	local size = 0
+	for i = 7, 10 do
+		local one = s:byte(i) or 128
+		if one >= 128 then return 0 end
+		size = size * 128 + one
+	end
+	local has_footer = floor((s:byte(6) or 0) / 16) % 2 == 1
+	return 10 + size + (has_footer and 10 or 0)
+end
+--: is_function(id3_bytes, { String }, { Number })
+
+-- FLAC (RFC 9639): the STREAMINFO block comes first and has the sample rate and the number of samples.
+local function flac(s)
+	--: is(s, String)
+	local kind, rate_high, rate_low, mixed, rest = s:byte(5), whole(s, 19, 2), s:byte(21), s:byte(22), whole(s, 23, 4)
+	if s:sub(1, 4) ~= "fLaC" or not kind or kind % 128 ~= 0 or not rate_high or not rate_low or not mixed or not rest then return nil end
+	local out = { container = "FLAC", audio_codec = "FLAC" } --: is(out, Facts)
+	local rate, samples = rate_high * 16 + floor(rate_low / 16), mixed % 16 * 2 ^ 32 + rest
+	-- 0 samples: the encoder didn't know how many.
+	if rate > 0 and samples > 0 then out.length_seconds = samples / rate end
+	return out
+end
+--: is_function(flac, { String }, { Optional(Facts) })
+
+-- WAV (RIFF): the bytes of "data" by the bytes per second of "fmt ". RF64, for files over 4 GB, isn't read.
+local function wav(size, need, told)
+	--: is(size, Number); is(need, Need); is(told, Function({ Optional(Facts) }, {}))
+	local per_second, format, count = nil, nil, 0 --: is(per_second, Optional(Number)); is(format, Optional(Number))
+	local function go(at)
+		--: is(at, Number)
+		count = count + 1
+		if at + 8 > size or count > MOST_CHUNKS then return told(nil) end
+		need(at, 24, function(start)
+			local id, bytes = start:sub(1, 4), little(start, 5, 4)
+			if not bytes then return told(nil) end
+			if id == "fmt " then format, per_second = little(start, 9, 2), little(start, 17, 4)
+			elseif id == "data" then
+				-- 1: whole numbers, 3: floating point, 0xFFFE: said further on, which is nearly always one of those two.
+				local out = { container = "WAV", audio_codec = (format == 1 or format == 3 or format == 0xFFFE) and "PCM" or nil } --: is(out, Facts)
+				-- A recorder that was stopped leaves 0 or all bits set: then the sound is the rest of the file.
+				if bytes == 0 or at + 8 + bytes > size then bytes = size - at - 8 end
+				if per_second and per_second > 0 then out.length_seconds = bytes / per_second end
+				return told(out)
+			end
+			go(at + 8 + bytes + bytes % 2)
+		end)
+	end
+	--: is_function(go, { Number }, {})
+	go(12)
+end
+--: is_function(wav, { Number, Need, Function({ Optional(Facts) }, {}) }, {})
+
+-- Ogg (RFC 3533) with Vorbis or Opus (RFC 7845): the first page says which and at what rate, and the last page of that stream how many samples there are up to
+-- its end. Of several streams one after the other, as an internet radio's recording has them, the first one's pages aren't at the end, and no length is told.
+local function ogg(size, need, first, told)
+	--: is(size, Number); is(need, Need); is(first, String); is(told, Function({ Optional(Facts) }, {}))
+	local segments, serial = first:byte(27), first:sub(15, 18)
+	if not segments then return told(nil) end
+	local packet = first:sub(28 + segments, 28 + segments + 31)
+	local out, rate, skipped = { container = "Ogg" }, nil, 0 --: is(out, Facts); is(rate, Optional(Number)); is(skipped, Number)
+	if packet:sub(1, 7) == "\1vorbis" then out.audio_codec, rate = "Vorbis", little(packet, 13, 4)
+	-- Its samples are counted at 48 kHz whatever was recorded, and the first ones aren't played.
+	elseif packet:sub(1, 8) == "OpusHead" then out.audio_codec, rate, skipped = "Opus", 48000, little(packet, 11, 2) or 0
+	else return told(nil) end
+	local known = rate
+	if not known or known <= 0 then return told(out) end
+	local from = max(0, size - SOUND_TAIL)
+	need(from, size - from, function(tail)
+		local at, last = 1, nil --: is(last, Optional(Number))
+		while true do
+			local there = tail:find("OggS", at, true)
+			if not there then break end
+			local samples = little(tail, there + 6, 8)
+			-- All bits set: no packet ends on this page.
+			if samples and tail:sub(there + 14, there + 17) == serial and tail:sub(there + 6, there + 13) ~= ("\255"):rep(8) then last = samples end
+			at = there + 4
+		end
+		if last and last > skipped then out.length_seconds = (last - skipped) / known end
+		told(out)
+	end)
+end
+--: is_function(ogg, { Number, Need, String, Function({ Optional(Facts) }, {}) }, {})
+
+-- MP3 (ISO/IEC 11172-3 and 13818-3). Kilobits per second by the index in a frame's header: MPEG-1 layers 1, 2, 3, then MPEG-2 and 2.5 layer 1, and layers 2 and 3.
+local BIT_RATES = { { 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448 }, { 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384 }, { 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320 },
+	{ 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256 }, { 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160 } } --: is(BIT_RATES, List(List(Number)))
+local SAMPLE_RATES = { 44100, 48000, 32000 } --: is(SAMPLE_RATES, List(Number))
+-- bytes: of the whole frame. samples: in it. tag_at: where a Xing header would be, from the frame's first byte (0-based).
+--: Frame = { bytes = Number, samples = Number, rate = Number, layer = Number, tag_at = Number }
+
+-- The frame whose header is at s[at]; nil if that isn't one.
+local function frame(s, at)
+	--: is(s, String); is(at, Number)
+	local a, b, c, d = s:byte(at), s:byte(at + 1), s:byte(at + 2), s:byte(at + 3)
+	if not a or not b or not c or not d or a ~= 255 or b < 224 then return nil end
+	-- 3: MPEG-1, 2: MPEG-2, 0: MPEG-2.5.
+	local version, layer = floor(b / 8) % 4, 4 - floor(b / 2) % 4
+	local bit_index, rate_index, padding = floor(c / 16), floor(c / 4) % 4, floor(c / 2) % 2
+	if version == 1 or layer == 4 or bit_index == 0 or bit_index == 15 or rate_index == 3 then return nil end
+	local is_first = version == 3
+	local kilobits = (BIT_RATES[is_first and layer or layer == 1 and 4 or 5] or {})[bit_index]
+	local rate = (SAMPLE_RATES[rate_index + 1] or 0) / (is_first and 1 or version == 2 and 2 or 4)
+	if not kilobits or rate <= 0 then return nil end
+	local samples = layer == 1 and 384 or (layer == 2 or is_first) and 1152 or 576
+	local bytes = layer == 1 and (floor(12000 * kilobits / rate) + padding) * 4 or floor(samples / 8 * 1000 * kilobits / rate) + padding
+	local is_mono = floor(d / 64) == 3
+	local out = { bytes = bytes, samples = samples, rate = rate, layer = layer, tag_at = 4 + (is_first and (is_mono and 17 or 32) or is_mono and 9 or 17) } --: is(out, Frame)
+	return out
+end
+--: is_function(frame, { String, Number }, { Optional(Frame) })
+
+-- from: where `part` is in the file. Its length is the number of frames in a Xing, Info or VBRI header, which is exact. Without one, as in most files of one
+-- bit rate, it's the file's bytes by the bytes per second of the frames in `part`: exact to a frame if all frames have one bit rate, and otherwise as far off as
+-- the bit rate of these first frames differs from that of the whole file.
+local function mp3(size, need, from, part, told)
+	--: is(size, Number); is(need, Need); is(from, Number); is(part, String); is(told, Function({ Optional(Facts) }, {}))
+	local at, first = 1, nil --: is(first, Optional(Frame))
+	while at + 3 <= #part do
+		local one = frame(part, at)
+		-- What is encoded can look like a header, so the next one has to be where this one ends, unless the file ends there.
+		if one and (frame(part, at + one.bytes) or from + at - 1 + one.bytes >= size) then first = one break end
+		at = part:find("\255", at + 1, true) or #part
+	end
+	local begins = first
+	if not begins then return told(nil) end
+	local out = { container = "MP3", audio_codec = begins.layer == 3 and "MP3" or begins.layer == 2 and "MP2" or "MP1" } --: is(out, Facts)
+	local tag_at = at + begins.tag_at
+	local tag, frames = part:sub(tag_at, tag_at + 3), nil --: is(frames, Optional(Number))
+	if (tag == "Xing" or tag == "Info") and (whole(part, tag_at + 4, 4) or 0) % 2 == 1 then frames = whole(part, tag_at + 8, 4)
+	elseif part:sub(at + 36, at + 39) == "VBRI" then frames = whole(part, at + 50, 4) end
+	if frames and frames > 0 then
+		out.length_seconds = frames * begins.samples / begins.rate
+		return told(out)
+	end
+	local bytes, seconds, now = 0, 0, at
+	while true do
+		local one = frame(part, now)
+		if not one or now + one.bytes - 1 > #part then break end
+		bytes, seconds, now = bytes + one.bytes, seconds + one.samples / one.rate, now + one.bytes
+	end
+	if bytes == 0 then bytes, seconds = begins.bytes, begins.samples / begins.rate end
+	need(max(0, size - 128), 128, function(tail)
+		-- An ID3v1 tag.
+		local sound = size - from - at + 1 - (tail:sub(1, 3) == "TAG" and 128 or 0)
+		if sound > 0 then out.length_seconds = sound * seconds / bytes end
+		told(out)
+	end)
+end
+--: is_function(mp3, { Number, Need, Number, String, Function({ Optional(Facts) }, {}) }, {})
+
+-- A file that begins with an ID3v2 tag, which can have a cover of any size: what comes behind it is read.
+local function tagged(size, need, first, told)
+	--: is(size, Number); is(need, Need); is(first, String); is(told, Function({ Optional(Facts) }, {}))
+	local from = id3_bytes(first)
+	if from == 0 or from >= size then return told(nil) end
+	need(from, math.min(SOUND_HEAD, size - from), function(part)
+		if part:sub(1, 4) == "fLaC" then return told(flac(part)) end
+		mp3(size, need, from, part, told)
+	end)
+end
+--: is_function(tagged, { Number, Need, String, Function({ Optional(Facts) }, {}) }, {})
+
 -- Any --------------------------------------------------------------------------------------------------------------------
 
 function M.read(size, need, told)
@@ -432,6 +615,11 @@ function M.read(size, need, told)
 	need(0, math.min(size, HEAD), function(first)
 		if first:sub(1, 4) == "\26\69\223\163" then return matroska(size, need, first, told) end
 		if IS_AT_TOP[first:sub(5, 8)] then return mp4(size, need, first, told) end
+		if first:sub(1, 4) == "fLaC" then return told(flac(first)) end
+		if first:sub(1, 4) == "RIFF" and first:sub(9, 12) == "WAVE" then return wav(size, need, told) end
+		if first:sub(1, 4) == "OggS" then return ogg(size, need, first, told) end
+		if first:sub(1, 3) == "ID3" then return tagged(size, need, first, told) end
+		if first:byte(1) == 255 then return mp3(size, need, 0, first:sub(1, SOUND_HEAD), told) end
 		told(nil)
 	end)
 end
@@ -512,7 +700,7 @@ function M.found_by(others)
 	end
 	--: is(read, file_finding.ReadPropertiesOf)
 	-- Has to change when `read` returns something else for the same film.
-	local own = { version = others.version .. ", film 1", read = read } --: is(own, file_finding.ReadProperties)
+	local own = { version = others.version .. ", film 2", read = read } --: is(own, file_finding.ReadProperties)
 	return own
 end
 --: is_function(M.found_by, { file_finding.ReadProperties }, { file_finding.ReadProperties })
