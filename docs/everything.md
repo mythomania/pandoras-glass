@@ -234,6 +234,7 @@ The user went through docs/questions.md. Their words, by entry:
 - On the name field not opening by itself after a paste, because the next key press would go into the name: "would it not depend on whether the next keypress has modifier key held". On arrows keeping their folder meaning then: "idk about left/right arrows tbf"; "idrc up to u. ideally everything eventually fully configurable but no hacky ad hoc config".
 - From using it: "hmm sometimes window control positions get out of sync with the window itself". On a model's notice: "'4 pictures on it are shown less sharp, as the pictures of a model may take 256 MB together' wtf is this slop"; when told the same roundabout style is all over the app's messages and offered a fix for what they point at: "dies. i shouldnt need to point". "should wasd on model browser work".
 - From using it: "no svg preview? D:"; "crop video?"; "show webm length?". On SVG: "hmm. svg? it's sort of like format conversion right? kind of. or related to imates as fields".
+- "ooo can we colorpick a color to show transparent as background". On an agent having fetched trial files from GitHub, which had been called a break of a no-network rule for agents: "network for agent is fine". On LuaJIT's compiler staying on in the locked SVG process, which means allowing executable memory there: "sure".
 
 ## Status, December 27, 2026
 
