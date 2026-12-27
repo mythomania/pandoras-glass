@@ -444,6 +444,23 @@ What the first version of the view took (docs/sound_connections.md); the user ha
 - **Keys.** Before, no key chose anything in the view: a plane gives keys to its tool only. Taken: Right and Left follow the sound (tile, its line, the tile at the other end), Up and Down stay within a column or among the lines; Enter on a tile, the arrows and Enter again connect, as a drag's two ends chosen one after the other (ARIA has no pattern for connecting two things; its listbox keys are what moving and selecting follow). A ring or halo shows where the keys are only after a key was used, as browsers do. Is "Right goes onto the line" what a person expects, or should Right go to the next tile and lines be reached another way?
 - **The page** doesn't have the view: devices aren't handed the computer's sound.
 
+## Windows in a state: unfocused, over another window (December 27, 2026)
+
+The user: "is it possible to make stacked windows non transparent", "not opaque just more opaque (configurable)", "also potentially configurable transparency or other effect(s) for unfocused windows", "also considering clipping windows below", "only if image counts as ui that would make things unreadable!", "every possible interpretation should be possible, and a lot of what we're implementing would be stepping stones to full generality". Built: [settings.md](settings.md), "Windows in a state".
+
+- **Defaults.** Taken: a window that shows text (a folder, a text, a table, a document) and lies over another window is halfway more opaque (0.75 becomes 0.875), and a window of the app under it is half as strong there. An image, video or model on top changes nothing. Nothing changes for unfocused windows unless the settings say so. Open: whether half and half is the right "mild".
+- **"Over" is any overlap,** even of a few pixels, with a window of any app that is lower in the desktop's order. Taken: that, without a setting for a least share. With a tiled window behind every floating one, each of the app's floating windows is always over one, so a folder there is always the more opaque one.
+- **Where the app knows it:** Hyprland and Sway. On KDE and GNOME the app can only ask where one of its own windows is by a script for each question, which is too slow to follow a move. Taken: no window is ever "over" there.
+- **How it follows.** Hyprland tells when windows open, close, change order or workspace, not when one is moved. Taken: the app looks then, when one of its windows gets or loses the keyboard, is resized or the pointer enters it, and about 30 times a second while one of its own windows is being moved, until all have been still for a second. A window of another app that is dragged with the desktop's own binding is only seen at the next of those. On Sway only the app's own events lead to a look; its `window` events (which do tell moves) aren't listened to yet.
+- **Not built, the further steps:**
+  - Regions. A view can say where in its window the text is (`readable(w, h)` of a View, which the states already take), so that only those parts count and only what is under them fades; no view says it yet, so it's the whole window. The gain in opacity is still for the whole window, as opacity is one number per window.
+  - Shapes. What fades under a window is its rectangle, also under a window with round corners or a shape of its own.
+  - Other states: the pointer over the window, hidden behind another, on a workspace that isn't shown, fullscreen, tiled or floating.
+  - Other effects for a state than the appearance settings: a transition instead of a jump, a tint, less color.
+  - The search window, menus and the controls beside a window are in no state.
+  - Several things in one window (a preview beside a list, nested parts): only the window's own thing takes the states.
+  - A web page has no states.
+
 ## Painting a value (December 27, 2026)
 
 The user asked: "should e.g. drag on a list of checkbox controls toggle them all to whatever value the first one was? too ad-hoc?". Built on the coordinator's design (docs/ui.md, "Painting a value"); the user has said nothing on these.
