@@ -5,8 +5,9 @@
 --     expected: how many samples the track has, as the file says, or 0; write(bytes): puts them where the app reads them
 --   Peaks.go_on(is_late) -> count, per, is_complete, or nil if is_late() was true before a step's worth was decoded: then go_on goes on.
 --     Written: `count` pairs of int8, the least and the largest sample of each stretch of `per` samples, from -127 to 127. There are
---     at most MOST pairs for any length: when there would be more, each two become one. In a long file not every sample is looked at, so one clipped sample
---     can be missing
+--     at most MOST pairs for any length: when there would be more, each two become one. After them a bit for each pair (the first is the lowest of the
+--     first byte): a sample of one of the channels, before they were mixed, was at full scale (FULL or more). In a long file not every sample is looked at,
+--     so one clipped sample can be missing; where many are clipped, some are met
 --   Peaks.rate: samples a second
 local ffmpeg = require("c.ffmpeg")
 local memories = require("bind.memory")
@@ -23,6 +24,10 @@ local STEP = 250
 local LOOKED_AT = 256
 -- A time that is later than what was counted by more (seconds) is a gap, which stays silent.
 local SLACK = 0.01
+-- A sample this far from zero is at full scale: the same as sound.spectrogram's CLIPPED.
+local FULL = 0.999
+-- What each of two channels counts in FFmpeg's mix to one: the square root of a half.
+local HALF = 0.5 ^ 0.5
 M.MOST = MOST
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
@@ -53,6 +58,8 @@ function M.new(sys, track, start_us, expected, write, words)
 	--: is(least, List(Number)); is(most, List(Number))
 	if expected <= 0 then per = FIRST_PER end
 	local room = memory.Floats(1)
+	-- full[i]: a sample of the i-th stretch was at full scale. second: makes floats of each channel. beside: those of the current frame.
+	local full, second, beside = {}, nil, memory.Floats(1) --: is(full, Map(Number, Boolean)); is(second, Optional(ffmpeg.SwrContext))
 	-- looked_at: the next sample that is looked at. seed: of the steps between them.
 	local looked_at, seed = 0, 1
 	local until_ms = nil --: is(until_ms, Optional(Number))
@@ -86,13 +93,47 @@ function M.new(sys, track, start_us, expected, write, words)
 	end
 	--: is_function(mixed, { ffmpeg.AVFrame }, { Optional(ffmpeg.AVFrame) })
 
+	-- FFmpeg's frame, which stays, as floats of its channels alternately in `beside` -> how many channels and samples; nil: it has one channel, or it can't be done.
+	local function apart(frame)
+		--: is(frame, ffmpeg.AVFrame)
+		local channels = f.AVFrame_ch_layout_nb_channels(frame)
+		if channels < 2 then return nil, nil end
+		local target = f.av_frame_alloc()
+		if not target then error("there isn't enough memory", 0) end
+		local ok = false
+		-- The second time with a new one, as each is only for one kind of frames.
+		for _ = 1, 2 do
+			local now = second or f.swr_alloc()
+			if not now then error("there isn't enough memory", 0) end
+			second = now
+			f.av_frame_unref(target)
+			f.AVFrame_set_format(target, f.AV_SAMPLE_FMT_FLT)
+			f.AVFrame_set_sample_rate(target, rate)
+			f.av_channel_layout_default(target, channels)
+			ok = f.swr_convert_frame(now, target, frame)
+			if ok then break end
+			f.swr_free(now)
+			second = nil
+		end
+		local count, data = f.AVFrame_nb_samples(target), f.AVFrame_data(target, 0)
+		if ok and count > 0 and data then
+			if beside:size() < count * channels then beside = memory.Floats(count * channels) end
+			beside:bytes():copy(0, data, 0, count * channels * 4)
+		else count = 0 end
+		f.av_frame_free(target)
+		if count == 0 then return nil, nil end
+		return channels, count
+	end
+	--: is_function(apart, { ffmpeg.AVFrame }, { Optional(Number), Optional(Number) })
+
 	local function halve()
 		local count = #least
 		for i = 1, ceil(count / 2) do
 			least[i] = min(least[2 * i - 1] or 0, least[2 * i] or least[2 * i - 1] or 0)
 			most[i] = max(most[2 * i - 1] or 0, most[2 * i] or most[2 * i - 1] or 0)
+			full[i] = (full[2 * i - 1] or full[2 * i]) and true or nil
 		end
-		for i = count, ceil(count / 2) + 1, -1 do least[i], most[i] = nil, nil end
+		for i = count, ceil(count / 2) + 1, -1 do least[i], most[i], full[i] = nil, nil, nil end
 		per = per * 2
 	end
 
@@ -100,13 +141,26 @@ function M.new(sys, track, start_us, expected, write, words)
 		--: is(frame, ffmpeg.AVFrame)
 		local tick = track:tick_of(frame)
 		local told = tick and (tick * track.num / track.den - start) * rate
-		local floats = mixed(frame)
-		if not floats then return end
-		local count, data = f.AVFrame_nb_samples(floats), f.AVFrame_data(floats, 0)
-		if count > 0 and data then
+		local channels, had = apart(frame)
+		-- Two channels are mixed here as FFmpeg mixes them to floats (their sum times HALF, seen: the same bytes for a file as before), which saves making the
+		-- frame a second time: for a WAV file that took half as long again.
+		local floats = nil --: is(floats, Optional(ffmpeg.AVFrame))
+		local count, is_ready = had or 0, channels == 2
+		if is_ready then
+			f.av_frame_free(frame)
+		else
+			floats = mixed(frame)
+			if not floats then return end
+			local data = f.AVFrame_data(floats, 0)
+			count = f.AVFrame_nb_samples(floats)
+			if count > 0 and data then
+				if room:size() < count then room = memory.Floats(count) end
+				room:bytes():copy(0, data, 0, count * 4)
+				is_ready = true
+			end
+		end
+		if count > 0 and is_ready then
 			if told and told - at > SLACK * rate then at = floor(told) end
-			if room:size() < count then room = memory.Floats(count) end
-			room:bytes():copy(0, data, 0, count * 4)
 			if looked_at < at then looked_at = at end
 			while looked_at < at + count do
 				local index = floor(looked_at / per) + 1
@@ -116,9 +170,19 @@ function M.new(sys, track, start_us, expected, write, words)
 				end
 				-- A gap before this stretch was silent.
 				for i = #least + 1, index - 1 do least[i], most[i] = 0, 0 end
-				local v, low, high = room:get(looked_at - at), least[index], most[index]
+				local v, low, high = 0, least[index], most[index]
+				if floats then v = room:get(looked_at - at) else v = (beside:get(2 * (looked_at - at)) + beside:get(2 * (looked_at - at) + 1)) * HALF end
 				if not low or v < low then least[index] = v end
 				if not high or v > high then most[index] = v end
+				if v >= FULL or v <= -FULL then
+					full[index] = true
+				elseif channels and had == count and not full[index] then
+					local first = (looked_at - at) * channels
+					for channel = 0, channels - 1 do
+						local one = beside:get(first + channel)
+						if one >= FULL or one <= -FULL then full[index] = true end
+					end
+				end
 				local stride = floor(per / LOOKED_AT)
 				if stride > 1 then
 					seed = (seed * 1103515245 + 12345) % 2147483648
@@ -129,12 +193,12 @@ function M.new(sys, track, start_us, expected, write, words)
 			end
 			at = at + count
 		end
-		f.av_frame_free(floats)
+		if floats then f.av_frame_free(floats) end
 	end
 
 	local function answer()
 		local count = #least
-		local bytes = memory.Bytes(max(1, 2 * count))
+		local bytes = memory.Bytes(max(1, 2 * count + ceil(count / 8)))
 		for i = 1, count do
 			-- Rounded away from zero, so that a clipped sample is seen at the edge; NaN, which a broken file can give, is 0.
 			local low, high = least[i] or 0, most[i] or 0
@@ -142,6 +206,11 @@ function M.new(sys, track, start_us, expected, write, words)
 			if high ~= high then high = 0 end
 			bytes:set(2 * i - 2, max(-127, min(127, floor(low * 127))) % 256)
 			bytes:set(2 * i - 1, max(-127, min(127, ceil(high * 127))) % 256)
+		end
+		for i = 0, ceil(count / 8) - 1 do
+			local bits = 0
+			for bit = 0, 7 do if full[8 * i + bit + 1] then bits = bits + 2 ^ bit end end
+			bytes:set(2 * count + i, bits)
 		end
 		write(bytes)
 		return count, per, track.is_over
