@@ -654,7 +654,7 @@ return function(o)
 			if wides then for _, one in ipairs(parts) do columns[#columns + 1] = { name = one.label } end elseif #parts > 0 then columns[3] = { name = "Properties" } end
 			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.thing.name, columns = columns, shows = wides and "list" or "tiles",
 				source = source, row = wides and list_row or row, row_states = states_of, list = made } --: is(main, things.Thing)
-			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or total > 0 and "No items match the filter" or "Empty folder", live = "status" } end
+			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or total > 0 and "No items match the filter" or around.empty_text or "Empty folder", live = "status" } end
 			return { title = around.thing.name, look = sheet(), top = wides and #order > 0 and { head() } or {}, main = main }
 		end, find_in_files = find_text, size = function() return WIDE, HIGH end, close = function(done)
 			is_closed = true
