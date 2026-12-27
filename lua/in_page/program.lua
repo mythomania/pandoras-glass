@@ -209,7 +209,7 @@ return function(browser, parts)
 	-- These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {} })
 	-- What isn't there in a page yet, and what this device isn't allowed to do.
-	local without = { quit = true, edit_look = true, behind_picture = true } --: is(without, Set(String))
+	local without = { quit = true, edit_look = true, behind_picture = true, click_through = true, not_click_through = true } --: is(without, Set(String))
 	for _, id in ipairs(first.can_change and {} or { "save", "edit", "crop" }) do without[id] = true end
 	for _, id in ipairs(first.can_arrange and {} or { "take", "put", "upload", "save_copy", "save_without_metadata" }) do without[id] = true end
 	local people = {} --: is(people, Map(String, shipped.Person))

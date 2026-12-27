@@ -25,7 +25,8 @@
 --     behind(): the background for transparent parts, as in everything.look; nil: the thing isn't transparent
 --     mode(): how it fills its window (ui.filling), if that can be changed now; nil: it can't
 --     is_shaped(): it currently has its own shape, so its window has no rounded corners
---     takes(w, h): the area that reacts to the pointer, in a space of w by h logical pixels. The rest is passed to whatever is behind the window. nil: everywhere
+--     takes(w, h): the area that reacts to the pointer, in a space of w by h logical pixels. The rest is passed to whatever is behind the window. nil: everywhere. {}: where something is drawn
+--       Only for views that know better, or cheaper, than way.taken
 --     documents(name): the content of a `document` element of the page (ui.shown)
 --     point(box_of, x, y): a menu is about to open at this position in the window, so actions should apply to what is there. box_of(is_it): the box of the element with a matching path
 --     label(id): a more specific label for one of its actions than the usual one, or nil
@@ -181,5 +182,15 @@ end
 
 function M.no_actions() return {} end
 --: is_function(M.no_actions, {}, { List(invoking.Action) })
+
+-- Where a window reacts to the pointer if clicks go through what is empty in it, for every kind of thing; as View's takes.
+function M.taken(view, seen, w, h)
+	--: is(view, View); is(seen, seens.Seen); is(w, Number); is(h, Number)
+	local takes = view.takes
+	if takes then return takes(w, h) end
+	if view.is_paper and seen.window > 0 then return nil end
+	return {}
+end
+--: is_function(M.taken, { View, seens.Seen, Number, Number }, { Optional(Takes) })
 
 return M

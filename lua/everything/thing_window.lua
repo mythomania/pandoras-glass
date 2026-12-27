@@ -536,6 +536,12 @@ function M.open(program, first, saved, told, as, spot)
 			end)
 			context.finish()
 		end) end
+		local clicks_through, now_window = seen_now().through, opened
+		local wide, high = 0, 0
+		if now_window then wide, high = now_window.size() end
+		if way.taken(now_view, seen_now(), wide, high) then
+			offer(clicks_through and "not_click_through" or "click_through", function() return look.change(key, function(partial) partial.through = not clicks_through end) end)
+		end
 		local now_mode = now_view.mode and now_view.mode()
 		if now_mode then
 			local next_mode = filling.MODES[1] or now_mode
