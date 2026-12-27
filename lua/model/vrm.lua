@@ -4,6 +4,8 @@
 --
 --   vrm.is_named(name) -> whether the name ends in .vrm
 --   vrm.matches(begins) -> whether a file that begins like this is a binary glTF, which a VRM is; only reading tells whether it's an avatar
+--   vrm.is_avatar(begins) -> whether a file that begins like this is a VRM, if `begins` has all of its JSON; false if it's cut within it. LOOKED: as many bytes are enough for
+--     the JSON of most avatars
 --   vrm.read(file, name, told) -> a Running: told(done(Read)); done(nil) for a file that isn't a VRM; failed for a damaged one, with the reason as a fragment
 --   vrm.show(file, name, told) -> the same as { json, open }, or done(nil), as everything.ways.facts takes it
 --   vrm.icon(file, told) -> told(done(the bytes of the image file that the avatar names as its thumbnail)), or done(nil)
@@ -241,6 +243,8 @@ local function read_json(text, bin, is_brief)
 	if not own then return nil end
 	local version = one and 1 or 0
 	local meta, meta_text = value_at(text, find(text, own, "meta"))
+	-- Both versions require it, and without it the defaults below would stand for what the file never said.
+	if not fields_of(meta) then error("its metadata is missing or damaged", 0) end
 	local f = fields_of(meta) or NONE
 	local facts = { version = version, name = text_of(version == 1 and f.name or f.title), authors = {}, model_version = text_of(f.version), thumbnail = nil } --: is(facts, Facts)
 	if version == 1 then
@@ -307,11 +311,13 @@ local function read_json(text, bin, is_brief)
 	local avatar, names = {}, {} --: is(avatar, List(Entry)); is(names, List(String))
 	local humanoid = find(text, own, "humanoid")
 	entries.add(avatar, "Humanoid bones", tostring(count(text, find(text, humanoid, "humanBones"))))
-	local springs, colliders, look_at = 0, 0, nil --: is(look_at, Optional(String))
+	-- expressions: all of them; `names` has the first 1000.
+	local springs, colliders, expressions, look_at = 0, 0, 0, nil --: is(look_at, Optional(String))
 	if version == 1 then
-		local expressions = find(text, own, "expressions")
+		local said = find(text, own, "expressions")
 		for _, kind in ipairs({ "preset", "custom" }) do
-			each(text, find(text, expressions, kind) or 0, function(name)
+			each(text, find(text, said, kind) or 0, function(name)
+				expressions = expressions + 1
 				if name and #names < 1000 then names[#names + 1] = bytes.text(name) end
 				return false
 			end)
@@ -322,6 +328,7 @@ local function read_json(text, bin, is_brief)
 	else
 		each(text, find(text, find(text, own, "blendShapeMaster"), "blendShapeGroups") or 0, function(_, _, at)
 			local name = text_of((value_at(text, find(text, at, "name")))) or text_of((value_at(text, find(text, at, "presetName"))))
+			expressions = expressions + 1
 			if #names < 1000 then names[#names + 1] = name or "?" end
 			return false
 		end)
@@ -333,7 +340,7 @@ local function read_json(text, bin, is_brief)
 		end)
 		look_at = text_of((value_at(text, find(text, find(text, own, "firstPerson"), "lookAtTypeName"))))
 	end
-	if #names > 0 then entries.add(avatar, "Expressions", #names .. ", not animated") end
+	if expressions > 0 then entries.add(avatar, "Expressions", expressions .. ", not animated") end
 	if springs > 0 then entries.add(avatar, "Spring bones", plural(springs, "chain", "chains") .. ", not animated" .. (colliders > 0 and ", " .. plural(colliders, "collider", "colliders") or "")) end
 	if look_at then entries.add(avatar, "Look-at", look_at .. ", not animated") end
 	local generator = text_of((value_at(text, find(text, find(text, top, "asset"), "generator"))))
@@ -374,6 +381,19 @@ local function little(text, at)
 	return (a or 0) + (b or 0) * 256 + (c or 0) * 65536 + (d or 0) * 16777216
 end
 --: is_function(little, { String, Number }, { Number })
+
+M.LOOKED = 2 ^ 23
+
+function M.is_avatar(begins)
+	--: is(begins, String)
+	if begins:sub(1, 4) ~= "glTF" or begins:sub(17, 20) ~= "JSON" or little(begins, 5) ~= 2 then return false end
+	local length = little(begins, 13)
+	if 20 + length > #begins then return false end
+	local text = begins:sub(21, 20 + length)
+	local extensions = find(text, space(text, 1), "extensions")
+	return (find(text, extensions, "VRMC_vrm") or find(text, extensions, "VRM")) ~= nil
+end
+--: is_function(M.is_avatar, { String }, { Boolean })
 
 local function read(file, told, is_brief)
 	--: is(file, files.File); is(told, results.Told(Optional(Read))); is(is_brief, Boolean)

@@ -151,8 +151,21 @@ return function(o)
 	end })
 	-- A VRM avatar: what it says about itself, and the thumbnail that it carries, decoded where images are.
 	local avatars = require("model.vrm")
+	-- A .glb can be an avatar too. Only the file of a window is looked at for that, once, as it's read while the window waits; one that isn't on a disk isn't.
+	local is_avatar, avatars_known = {}, 0
 	local avatar_ways = require("everything.ways.facts")({ id = "avatar", data = data_way, reading = avatars, picture_of = function(bytes, side, told)
 		sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
+	end, also_fits = function(name, at)
+		if not name:lower():find("%.glb$") then return false end
+		local known = is_avatar[at]
+		if known ~= nil then return known end
+		local path = on_disk.path_of(at)
+		local file = path and sys.files.kind(path) == "file" and sys.files.open(path)
+		local begins = file and file:read(avatars.LOOKED) or ""
+		if file then file:close() end
+		if avatars_known >= 1000 then is_avatar, avatars_known = {}, 0 end
+		is_avatar[at], avatars_known = avatars.is_avatar(begins), avatars_known + 1
+		return is_avatar[at]
 	end })
 	-- In a list, the avatar's own thumbnail stands for it, and the model is only drawn for one that has none: reading and drawing an avatar takes
 	-- far longer than decoding one image (docs/models.md, "Avatars").
