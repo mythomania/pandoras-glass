@@ -1,8 +1,10 @@
--- Goes from one folder to another in the same window, as file managers do, and back; and from a thing to its neighbors in the place it was opened from (everything.stepping).
+-- Goes from one place to another in the same window, as file managers do, and back; and from a thing to its neighbors in the place it was opened from (everything.stepping).
+-- A place is what is shown as one (Own.is_place): a folder, or a file as what is in it, such as an archive.
 --
---   travel.new(options) -> thing_window's Travel, for windows that show a folder or what is in an archive. From any other, such as the shelf, into() says false.
+--   travel.new(options) -> thing_window's Travel, for windows that show a place. From any other, and from the shelf, into() says false.
 --     beside(own, by), show(own, to): from any window that was handed a stepping, to a neighbor of its thing there; each is a visit that Back returns from
---     open(at, name, state, into, told, from): opens the thing with this state in that presentation, in which `from` is shown until then; told(its window), or told(nil, why)
+--     open(at, name, state, into, told, from, wanted): opens the thing with this state in that presentation, in which `from` is shown until then; told(its window), or told(nil, why).
+--       With wanted.apart, what isn't shown as a place opens as it does by itself, and told() gets that window: one that isn't a place
 --     before(key at) -> the state of a thing that was closed, or nil; took(at): it's shown again
 --     quietly(own, is_quiet): the view of this window is closed without the person closing a window
 --     steps_of: makes the stepping of a place that was left again, from what it wrote. is_alone(own): its window has no other tab
@@ -22,7 +24,7 @@ local stepping = require("everything.stepping")
 
 local M = {}
 
-local KIND, ARCHIVE = "folders.folder.Folder", "archive"
+local KIND = "folders.folder.Folder"
 -- Of a window's state, what is the window's and not the shown thing's.
 local OF_WINDOW = { "session", "place", "w", "h" } --: is(OF_WINDOW, List(String))
 local NOT_KEPT = { steps = true, visits = true, through = true, session = true, place = true, w = true, h = true } --: is(NOT_KEPT, Set(String))
@@ -58,7 +60,7 @@ function M.new(o)
 	local function is_place(own)
 		--: is(own, Own)
 		local at = own.thing.at
-		return (own.folder() ~= nil or own.way() == ARCHIVE) and (disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil)
+		return own.is_place() and (disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil)
 	end
 	--: is_function(is_place, { Own }, { Boolean })
 
@@ -78,8 +80,9 @@ function M.new(o)
 	end
 
 	-- entry: what the place was left as, or nil. steps: what the thing was opened from. keeps_size: the window stays as large as it is. done(): after it's there, with its new window. view: as thing_window's Wanted has it.
-	local function go(own, at, name, entry, steps, keeps_size, done, view)
-		--: is(own, Own); is(at, String); is(name, String); is(entry, Optional(visits.Entry)); is(steps, Optional(stepping.Stepping)); is(keeps_size, Boolean); is(done, Function({ Own, visits.Entry }, {})); is(view, Optional(String))
+	-- apart: nil: whatever it is. "window", "tab": only if it's shown as a place; anything else opens as it does by itself, in a window of its own or as another tab, with `steps`.
+	local function go(own, at, name, entry, steps, keeps_size, done, view, apart)
+		--: is(own, Own); is(at, String); is(name, String); is(entry, Optional(visits.Entry)); is(steps, Optional(stepping.Stepping)); is(keeps_size, Boolean); is(done, Function({ Own, visits.Entry }, {})); is(view, Optional(String)); is(apart, Optional(String))
 		local into = own.again_here()
 		if not into then return false end
 		local now, state = fields_of(own.out()), {} --: is(state, Map(String, Json))
@@ -97,21 +100,31 @@ function M.new(o)
 		local before = own.visits or visits.new(nil)
 		o.quietly(own, true)
 		waiting[own.id] = waiting[own.id] or {}
+		local wanted = nil --: is(wanted, Optional(thing_window.Wanted))
+		if apart then wanted = { view = view, apart = { saved = nil, into = apart == "tab" and own.tab_here() or nil, opened = nil } }
+		elseif view then wanted = { view = view } end
 		o.open(at, name, { is = "object", fields = state }, into, function(new, why)
 			if not new then
 				o.quietly(own, false)
 				own.say(why)
 				return arrived(own, own)
 			end
+			-- It isn't a place and is shown elsewhere: nothing was left here.
+			if apart and not new.is_place() then
+				o.quietly(own, false)
+				if steps then new.hand(steps) end
+				return arrived(own, own)
+			end
 			o.took(new.thing.at)
 			new.visits = before
-			new.hand(steps)
+			-- A place has no neighbors to go to.
+			new.hand(not apart and steps or nil)
 			done(new, left)
 			arrived(own, new)
-		end, own, view and { view = view } or nil)
+		end, own, wanted)
 		return true
 	end
-	--: is_function(go, { Own, String, String, Optional(visits.Entry), Optional(stepping.Stepping), Boolean, Function({ Own, visits.Entry }, {}), Optional(String) }, { Boolean })
+	--: is_function(go, { Own, String, String, Optional(visits.Entry), Optional(stepping.Stepping), Boolean, Function({ Own, visits.Entry }, {}), Optional(String), Optional(String) }, { Boolean })
 	local function left_by(new, left) if new.visits then new.visits.left(left) end end
 	--: is_function(left_by, { Own, visits.Entry }, {})
 
@@ -180,11 +193,14 @@ function M.new(o)
 	return { known = known_of, beside = function(own, by)
 		if not own.steps or not own.again_here() then return nil end
 		return function() step(own, by > 0 and "No next item" or "No previous item", function(steps, from, told) steps.step(from, by, told) end) end
-	end, show = function(own, to) step(own, "", function(_, _, told) told(to) end) end, into = function(one, own, is_any, steps, view)
-		if not is_place(own) or not is_any and not thing.part(o.types, one, KIND) then return false end
+	end, show = function(own, to) step(own, "", function(_, _, told) told(to) end) end, into = function(one, own, is_any, steps, view, as_tab)
+		if not is_place(own) then return false end
 		-- Pressed again while the first press is still being followed: that was meant once.
 		if waiting[own.id] then return true end
-		return go(own, one.at, one.name, nil, steps, thing.part(o.types, one, KIND) ~= nil, left_by, view)
+		-- Whether a file or a link is shown as a place is only known once it has a view.
+		local is_folder = thing.part(o.types, one, KIND) ~= nil
+		local is_sure = is_any or is_folder
+		return go(own, one.at, one.name, nil, steps, is_folder or not is_any, left_by, view, not is_sure and (as_tab and "tab" or "window") or nil)
 	end, back = function(own) return revisit(own, false) end, forward = function(own) return revisit(own, true) end, up = function(own)
 		if not is_place(own) then return nil end
 		if not (parent_of(own.thing.at)) then return nil end

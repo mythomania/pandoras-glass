@@ -165,6 +165,7 @@ return function(o, voices, stage)
 				for _, hear in ipairs(heard) do hear(trouble) end
 				if is_told then return end
 				is_told = true
+				shown.view.is_place = true
 				told(shown.view)
 			end)
 		end
