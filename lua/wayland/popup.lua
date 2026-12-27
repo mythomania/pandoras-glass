@@ -303,7 +303,8 @@ function Popup:tell_margin()
 	local surface, around, shared = self.surface, self.around, self.popups.shared
 	local w, h, conn = surface.logical_w, surface.logical_h, shared.conn
 	local after = math.floor((self.place.room_after or 0) / surface.scale)
-	if around == NONE and after == 0 and self.told_after == 0 or w == self.told_w and h == self.told_h and after == self.told_after then return end
+	local passes = self.place.passes
+	if around == NONE and after == 0 and self.told_after == 0 and not passes or w == self.told_w and h == self.told_h and after == self.told_after then return end
 	self.told_w, self.told_h, self.told_after = w, h, after
 	local taking = u32(around.left) .. u32(around.top) .. u32(max(1, w - around.left - around.right - after))
 		.. u32(max(1, h - around.top - around.bottom))
@@ -312,7 +313,7 @@ function Popup:tell_margin()
 	conn:send(self.xdg_surface, 3, inner) -- set_window_geometry
 	local area = conn:new_id()
 	conn:send(shared.compositor, 1, u32(area)) -- create_region
-	conn:send(area, 1, taking) -- add
+	if not passes then conn:send(area, 1, taking) end -- add
 	conn:send(surface.id, 5, u32(area)) -- set_input_region
 	conn:destroy(area, 0)
 end

@@ -953,6 +953,21 @@ function M.new(o, around, feed)
 			if now == over then return end
 			over = now
 			noted:wrote("page")
+		end, hover = function(paths)
+			local now = layout
+			-- Tiles show their previews themselves.
+			if searching or held or over or not wides or now and (now.hover == "false" or now.preview == "true" and around.has_side_preview) then return nil end
+			for _, path in ipairs(paths) do
+				for part in path:gmatch("[^/]+") do
+					local key = percent.decoded(part)
+					if thing_at(key) then
+						local small = small_of(key)
+						if not small or not small.text and not small.picture then return nil end
+						return { key = key, small = small }
+					end
+				end
+			end
+			return nil
 		end, at = function(paths)
 			if searching then return nil end
 			for _, path in ipairs(paths) do

@@ -134,6 +134,7 @@ function ListSettings.read(at, kind)
 		view = setting(at, "view", VIEW, layout.as or "tiles", "tiles: previews with details below the name. list: rows with columns."),
 		columns = setting(at, "columns", parts, words_of(layout.list), "Columns of the list view, after the name."),
 		tile_details = setting(at, "tile_details", parts, words_of(layout.tiles), "Details below a tile's name."),
+		hover_previews = setting(at, "hover_previews", SWITCH, true, "Show a preview on hover in list view."),
 		side_preview = setting(at, "side_preview", SWITCH, layout.preview == "true", "Show a preview of the selected item beside the list."),
 		side_preview_width_pixels = setting(at, "side_preview_width_pixels", number(80, 4000), preview_wide, "Width of the side preview, in logical pixels."),
 	}, ListSettings)

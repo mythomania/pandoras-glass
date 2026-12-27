@@ -81,6 +81,7 @@ sort_by = "memory_bytes"
 | `sort_by`, `direction`, `name_order` | what the list is sorted by: `name` or one of the kind's columns; `ascending` or `descending`; `natural` (2 before 10) or `plain` |
 | `folder_position` | `mixed` or `first`; only for a kind whose items can be folders |
 | `view`, `columns`, `tile_details` | `tiles` or `list`; the columns of the list view; the details below a tile's name |
+| `hover_previews` | whether resting on an item in list view shows its preview |
 | `side_preview`, `side_preview_width_pixels` | the preview of the selected item beside the list |
 | `filter_words` | words that an item must contain: in its name for folders, in any property for other lists |
 | `filter_<group>` | one line per filter group of the kind, with the choices that are on: `filter_kinds`, `filter_modified`, `filter_size` for folders; `filter_state`, `filter_memory` for programs. `[]` lets everything through |
