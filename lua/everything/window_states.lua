@@ -7,7 +7,7 @@
 --         away there, 0 to 1
 --     focus(tag, is_focused): it has the keyboard, or not
 --     of(tag) -> State. Who reads it (things.changes) is told when it's another one
---     look(): windows may be elsewhere now. move(): one is being moved, so it looks again and again until they have been still for STILL_MS
+--     look(): windows may be elsewhere now. move(): one may be moving, so it looks again and again until they have been still for STILL_MS
 --   State: names: the states it's in, as everything.declared_settings names them, in that order. is_over: another window, of any program, is behind some of it. holes: where it's under a window of the program that takes something away from it, in its own logical pixels
 --
 -- Nothing looks while nothing happens: a look follows what the desktop tells (Stands' `changed`), and what the program's own windows hear.
@@ -109,7 +109,11 @@ function M.new(o)
 		local hear = desk.changed
 		if hear and not is_heard then
 			is_heard = true
-			hear(function() look() end)
+			-- What the desktop tells may be the beginning of a move, which it doesn't tell: a window that gets the keyboard by a press is often dragged then.
+			hear(function()
+				until_ms = o.now_ms() + STILL_MS
+				look()
+			end)
 		end
 		is_looking = true
 		desk.look(function(standing)
