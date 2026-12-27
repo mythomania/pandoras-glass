@@ -83,6 +83,9 @@ M.people = {
 	layout = { label = "View", words = "layout tiles icons list columns details", is_here = true },
 	layout_tiles = { label = "View as tiles", words = "icons grid layout", is_here = true },
 	layout_list = { label = "View as list", words = "details columns table layout", is_here = true },
+	layout_squares = { label = "View as squares", words = "disk usage space treemap folder size layout", is_here = true },
+	go_into = { label = "Go into folder", words = "squares zoom in deeper folder disk usage", is_here = true, about = "Show the folder that leads to the selected item, or to the one under the pointer" },
+	go_out = { label = "Go out of folder", words = "squares zoom out up parent folder disk usage", is_here = true, about = "Show the folder that contains the one shown" },
 	side_preview = { label = "Side preview", words = "show hide pane panel selected file details", is_here = true },
 	layout_for_all = { label = "Use this view for all folders", words = "layout columns default", is_here = true },
 	show_size = { label = "Show or hide size", words = "column file size bytes", is_here = true },
@@ -453,6 +456,10 @@ M.bindings = {
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
 	{ id = "layout_tiles", scope = "thing", keys = { "ctrl+2" } },
+	{ id = "layout_squares", scope = "thing", keys = { "ctrl+3" } },
+	-- In the squares view of a folder. The wheel goes one folder toward the target per step (everything.squares).
+	{ id = "go_into", scope = "thing", keys = { "alt+down" }, pointer = { "wheel:up" } },
+	{ id = "go_out", scope = "thing", keys = { "alt+up" }, pointer = { "wheel:down" } },
 	{ id = "side_preview", scope = "thing", keys = { "alt+p" }, in_text = true },
 	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	-- In a table, Ctrl+F searches. These keys are those of Excel.
@@ -830,6 +837,9 @@ M.groups = {
 		layout
 		layout_tiles
 		layout_list
+		layout_squares
+		go_into
+		go_out
 		side_preview
 		layout_for_all
 		show_size

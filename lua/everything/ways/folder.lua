@@ -52,7 +52,21 @@ return function(o, voices)
 				end, hear)
 			end)
 		end, changed = function() told_measured() end, written = around.written })
-		local shown = list_view.new(o, around, { measured = space, control = voices and function(key) return playing and playing.control(key) end or nil, progress = voices and function(key) return playing and playing.progress(key) end or nil, kind = arranging.FOLDER, at_of = function(key) return thing.in_folder(reach, folder_at, key) end,
+		-- below: the last folder in this one that was listed for a thing in it.
+		local below = nil --: is(below, Optional({ key = String, all = listed.Listed }))
+		local function find(key, got)
+			--: is(key, String); is(got, Function({ Optional(thing.Thing) }, {}))
+			local parent, name = key:match("^(.*)/([^/]+)$")
+			if not parent or not name then return got(all_now.thing(key)) end
+			local known = below
+			if known and known.key == parent then return got(known.all.thing(name)) end
+			list_folder(at_of(parent), nil, function(all)
+				if all then below = { key = parent, all = all } end
+				got(all and all.thing(name) or nil)
+			end)
+		end
+		--: is_function(find, { String, Function({ Optional(thing.Thing) }, {}) }, {})
+		local shown = list_view.new(o, around, { measured = space, find = find, control = voices and function(key) return playing and playing.control(key) end or nil, progress = voices and function(key) return playing and playing.progress(key) end or nil, kind = arranging.FOLDER, at_of = function(key) return thing.in_folder(reach, folder_at, key) end,
 			sample = sample and function(names) return sample(names, all_now, folder_at) end or nil, reload = function(done)
 				space.again()
 				hearers[#hearers + 1] = done

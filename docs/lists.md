@@ -1,6 +1,6 @@
 # Lists of things that aren't files
 
-A design. Built so far: steps 1 and 2 of the build order: the folder's view over rows that are filed by key, as described under "The view" with the names that it got, and the list of running programs, as described under "As built: lists and processes". The user's words are in everything.md ("task manager, disk usage, io usage?", "adapters? systemd/other init systems?", "no complaints about more general", and the two lines on the squares view). Everything else here was concluded by an LLM. Questions for the user are at the end and in [questions.md](questions.md).
+A design. Built so far: steps 1, 2 and 5 of the build order (5 under "As built: disk usage and the squares"): the folder's view over rows that are filed by key, as described under "The view" with the names that it got, and the list of running programs, as described under "As built: lists and processes". The user's words are in everything.md ("task manager, disk usage, io usage?", "adapters? systemd/other init systems?", "no complaints about more general", and the two lines on the squares view). Everything else here was concluded by an LLM. Questions for the user are at the end and in [questions.md](questions.md).
 
 ## What is missing
 
@@ -90,6 +90,19 @@ A film's length, a picture's dimensions and a film's frame rate are parts of fol
 - **Sorted by it,** unknown values are last, in both directions, and the whole folder is read in the background while the view stays at its beginning. A folder with more such files than `most_files_read_to_sort` (5,000) is only read when asked ("Read all"); until then what is known is sorted. While it reads, the sort control stays above the list and counts ("Sort by dimensions ↓ · read 36 of 300 files"); its ✕, or "Stop reading", ends it.
 - **Offered** in the choosers where the folder has files of those kinds.
 - **Not built:** filter groups on such values; keeping them across restarts; taking them from a folder's index instead of reading; folders that aren't on the disk and folders in a page, where nothing is read.
+
+## As built: disk usage and the squares
+
+- **`lua/disks/space_use.lua`** measures: a `Tally` that a depth-first pass feeds, `walk` over anything that lists, and `listing`, a `finding.listing` Listing of the result (rows with `parent_key`, `contained_bytes`, `file_count`, `unknown_folder_count`, `smaller_item_count`, `smaller_items_bytes`). `follow_changes` starts a pass and tells rows as they are known; its `Running` counts the files and stops it.
+- **Kept:** the measured folder, everything directly in it (so the column has a value for each row), and below that what has at least 1/4096 of all bytes, down to 24 folders. What isn't kept is counted in its folder as "smaller items". Measured on 455,750 files: 874 rows kept.
+- **On a disk of this computer** the pass runs in the disk's process (`begin_measure`, `go_on_measuring`, `stop_measuring` in `files/disk_work.lua`; `measure` in `folders/on_disk.lua`), in steps of 100 ms, with one `list` and one `lstat` per name, and doesn't enter another file system. `everything/starting/space.lua` hands it to views as `way.Around`'s `measure`. Anything else (an archive, a page) is walked through its lists by the folder Way.
+- **Cost, measured:** 35,750 files in 0.26 s, 455,750 files in 4.1 s (about 9 µs per file, a tmpfs-backed home in a sandbox), including starting the process.
+- **`lua/everything/measuring.lua`** keeps the result per window. A folder with less than 1/16 of the measuring that covers it is measured by itself when the squares enter it; up to 6 such measurings are kept.
+- **The column** is the part `contained` of `arranging.FOLDER`, marked `measured`. Showing it, sorting by it or choosing the squares starts measuring. The control that needs it counts ("Measuring: 12340 files") and its ✕ stops, as does "Stop measuring". The line beside the name says the total and the limits. "Reload" measures again.
+- **`lua/everything/squares.lua`** is the layout, over an `Areas` interface that `Measured` has, so it knows nothing of folders; a kind names the part in `squares_by`. It's a `plane` with marks, which got an optional `text`. The pointer comes through the plane's `Hand`.
+- **Go into, go out:** the actions `go_into` and `go_out` (Alt+Down, Alt+Up; the wheel is bound to them in `shipped`). The target is a selected thing below the root, else the thing under the pointer, pinned from the first step until the pointer has moved 8 logical pixels or a button goes down; it's drawn as the thing under the pointer meanwhile.
+- **Where the pointer is** is known to the squares from the plane's `Hand`, so only once it has moved over them: with the pointer at rest since before the squares were shown and nothing selected, "Go into" does nothing.
+- **Not built:** subtracting what is trashed or moved in the window (Reload measures again); when it was measured; hatching for "smaller items" (they're a pale rectangle with the count); a treegrid with the same list for keyboard and screen readers, so squares are chosen with the pointer only; dragging a square out; squares for other kinds (none has `squares_by` and an `Areas` yet); the page side of a mark's text.
 
 ## Live updates and their cost
 

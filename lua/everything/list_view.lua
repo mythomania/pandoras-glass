@@ -11,6 +11,7 @@
 --       control(key): something to press on the row of this item, such as what plays it: a sign of SIGNS, what it's called, and what a press does, which neither chooses nor opens the item.
 --         It's seen while the pointer is over the row, the row is chosen, or it's on (is_on); nil: this row has none
 --       progress(key): how far something has come with this item, from 0 to 1, shown on its row; seek(share, is_dragged): the person wants it elsewhere; nil: nothing goes on
+--       find(key, got): got(the thing with a key that isn't directly in the list, as those of the squares that are in others), or got(nil); nil: there are none
 --       measured: what the things take up with all that they contain (everything.measuring), for a kind with parts that are `measured`. It's asked to measure once such a part is shown or sorted by; nil: nothing is
 --       stays_at_beginning: a view that shows the beginning of the list goes on showing it when rows come before the first, as in a list whose rows change places by themselves.
 --         Else what is seen stays where it is, and what comes before it is above
@@ -42,6 +43,7 @@ local paints = require("draw.paint")
 local percent = require("web.percent")
 local seens = require("everything.seen")
 local shown = require("ui.shown")
+local squares = require("everything.squares")
 local tables = require("tables.table")
 local thing = require("everything.thing")
 local things = require("ui.things")
@@ -77,6 +79,7 @@ local M = {}
 --:   ask = Function({}, {}),
 --:   stays_at_beginning = Optional(Boolean),
 --:   measured = Optional(measuring.Measured),
+--:   find = Optional(Function({ String, Function({ Optional(Thing) }, {}) }, {})),
 --:   control = Optional(Function({ String }, { Optional(RowControl) })),
 --:   progress = Optional(Function({ String }, { Optional(RowProgress) })),
 --: }
@@ -118,6 +121,8 @@ local WIDE, HIGH, CELLS = 760, 540, 8.5
 -- What the matches in files need, so that a line of code usually fits beside its number and several files are visible.
 local SEARCH_WIDE, SEARCH_HIGH = 1000, 800
 local NONE = {} --: is(NONE, looks.Rule)
+-- How wide a character in a square is on average, in sizes of the usual text: the look writes them at 0.6875 of that, and a character is about half as wide as high.
+local SQUARE_LETTER = 0.6875 * 0.55
 -- HELD: not dropped yet. AWAY: it would go into a folder that is here, but keeps its space, as otherwise that folder would move away from the pointer.
 local ON = { "on" } --: is(ON, List(String))
 local OVER, CUT, HELD, AWAY, NO_STATES = { "over" }, { "cut" }, { "held" }, { "away" }, {} --: is(HELD, List(String)); is(AWAY, List(String)); is(OVER, List(String)); is(CUT, List(String)); is(NO_STATES, List(String))
@@ -159,7 +164,11 @@ function M.new(o, around, feed)
 	-- While the person has a button down in the list or a menu of it open (way.View's keep_still), no row changes its place: changed_still are those that are different,
 	-- new or gone since, all_changed_still: nobody knows which; they're filed when it ends. names_still: what the rows that were seen were called, for one that is gone meanwhile.
 	local is_still, changed_still, all_changed_still, names_still = false, {}, false, {} --: is(changed_still, Set(String)); is(names_still, Map(String, String))
-	local function thing_at(key) return has.thing(key) end
+	-- The things that aren't directly in the list and were pointed at or chosen in the squares, by key.
+	local deep, deep_count = {}, 0 --: is(deep, Map(String, Thing))
+	-- Whether the layout is "squares" (everything.squares), where what is chosen needn't be in the list.
+	local is_squared = false
+	local function thing_at(key) return has.thing(key) or deep[key] end
 	--: is_function(thing_at, { String }, { Optional(Thing) })
 	local function key_of(one)
 		--: is(one, Thing)
@@ -220,6 +229,11 @@ function M.new(o, around, feed)
 	local last_version, last_keys, last_chosen, last_marks = -1, {}, {}, {} --: is(last_marks, Map(String, String)); is(last_keys, List(String)); is(last_chosen, List(Thing))
 	local function chosen()
 		local keys = list and list:chosen() or {}
+		if is_squared then
+			keys = {}
+			for key in pairs(choice:all()) do keys[#keys + 1] = key end
+			table.sort(keys)
+		end
 		local is_known = last_version == version and #keys == #last_keys
 		if is_known then for i, key in ipairs(keys) do if last_keys[i] ~= key then is_known = false end end end
 		if is_known then return last_chosen end
@@ -260,7 +274,15 @@ function M.new(o, around, feed)
 	local function lay_out()
 		local wanted = said_now().layout
 		if layout and is_same(layout, wanted) then return end
+		local was_squares = layout ~= nil and layout.as == "squares"
 		layout, parts, wides = copy_of(wanted), arranging.shown(kind, wanted), nil
+		is_squared = feed.measured ~= nil and kind.squares_by ~= nil and wanted.as == "squares"
+		if was_squares and wanted.as ~= "squares" then
+			-- What was chosen inside other things isn't in the list.
+			local still = {} --: is(still, List(String))
+			for key in pairs(choice:all()) do if has.thing(key) then still[#still + 1] = key end end
+			choice:choose(still)
+		end
 		if (wanted.as or kind.layout.as) ~= "list" then return end
 		local all = {} --: is(all, List(Number))
 		for i, one in ipairs(parts) do all[i] = one.wide end
@@ -270,9 +292,11 @@ function M.new(o, around, feed)
 	-- Measuring: of what takes up the space (feed.measured), which begins when something is shown or sorted by that needs it.
 	local measured, MEASURED = feed.measured, {} --: is(MEASURED, Set(String))
 	for _, one in ipairs(kind.parts) do if one.measured then MEASURED[one.id] = true end end
+	local function is_squares() return is_squared end
+	--: is_function(is_squares, {}, { Boolean })
 	-- Whether something that is shown now needs it; by_sort: the order does.
 	local function needs_measured()
-		local by_sort, is_needed = MEASURED[said_now().sort.by or ""] == true, false
+		local by_sort, is_needed = MEASURED[said_now().sort.by or ""] == true, is_squares()
 		for _, one in ipairs(parts) do is_needed = is_needed or MEASURED[one.id] == true end
 		return is_needed or by_sort, by_sort
 	end
@@ -290,6 +314,49 @@ function M.new(o, around, feed)
 		return sheet()[name] or NONE
 	end
 	--: is_function(rule, { String }, { looks.Rule })
+	local function find_deep(key, got)
+		--: is(key, String); is(got, Optional(Function({ Thing }, {})))
+		local known, find = thing_at(key), feed.find
+		if known then
+			if got then got(known) end
+			return
+		end
+		if not find or key == "" then return end
+		find(key, function(one)
+			if not one or is_closed then return end
+			if deep_count >= 200 then deep, deep_count = {}, 0 end
+			if not deep[key] then deep[key], deep_count = one, deep_count + 1 end
+			version = version + 1
+			noted:wrote("page")
+			if got then got(one) end
+		end)
+	end
+	--: is_function(find_deep, { String, Optional(Function({ Thing }, {})) }, {})
+	-- The layout "squares", once it's used.
+	local squared = nil --: is(squared, Optional(squares.Squares))
+	local function squares_now()
+		local now, areas, by = squared, measured, nil --: is(by, Optional(arranging.Part))
+		for _, one in ipairs(kind.parts) do if one.id == kind.squares_by then by = one end end
+		if now or not areas or not by then return now end
+		local root, written, name = type(saved) == "table" and saved.is == "object" and saved.fields.squares_root or nil, around.written, by.name
+		local new = nil --: is(new, Optional(squares.Squares))
+		new = squares.new({ areas = areas, plane = kept:plane("squares"), choice = choice, list = made, rule = rule, label = around.thing.name, root = type(root) == "string" and root or nil,
+			written = function(size) return written and written(name, size) or tostring(size) end, letter = SQUARE_LETTER * around.person.style(16).size,
+			changed = function()
+				local at = new and new.pointed()
+				if at then find_deep(at, nil) end
+				for key in pairs(choice:all()) do find_deep(key, nil) end
+				noted:wrote("page")
+			end, open = function(key) find_deep(key, function(one) around.run("open", { one }) end) end, size = function()
+				local w, h, size = 0, 0, around.window_size
+				if size then w, h = size() end
+				if w < 1 or h < 1 then return WIDE, HIGH end
+				return w, h
+			end })
+		squared = new
+		return new
+	end
+	--: is_function(squares_now, {}, { Optional(squares.Squares) })
 	-- The grids of table previews, by name. They're recreated when the table changes.
 	local drawn = {} --: is(drawn, Map(String, { small = way.Small, size = Number, shown = shown.Shown }))
 	local function cells_of(key, small)
@@ -680,7 +747,7 @@ function M.new(o, around, feed)
 	--: is_function(layout_do, { String }, {})
 	local laying = { id = "layout", label = around.label("layout"), says = function()
 		noted:read("page")
-		local how = wides and "List" or "Tiles"
+		local how = is_squares() and "Squares" or wides and "List" or "Tiles"
 		local is_needed, by_sort = needs_measured()
 		local going = measured and is_needed and not by_sort and measured.says()
 		return going and how .. " · " .. going or how
@@ -695,7 +762,10 @@ function M.new(o, around, feed)
 		for i, one in ipairs(arranging.offered(kind, has.supply)) do choices[i] = { id = "show_" .. one.id, label = one.label, is_on = is_on[one.id] == true } end
 		local beside = {} --: is(beside, List(choosers.Choice))
 		if around.has_side_preview then beside[1] = { id = "side_preview", label = around.label("side_preview"), is_on = layout ~= nil and layout.preview == "true" } end
-		return { { label = "View", is = "one", choices = { { id = "layout_tiles", label = "Tiles", is_on = not wides }, { id = "layout_list", label = "List", is_on = wides ~= nil } } },
+		local views = { { id = "layout_tiles", label = "Tiles", is_on = not wides and not is_squares() }, { id = "layout_list", label = "List", is_on = wides ~= nil } } --: is(views, List(choosers.Choice))
+		if measured and kind.squares_by then views[3] = { id = "layout_squares", label = "Squares", is_on = is_squares() } end
+		if is_squares() then choices = {} end
+		return { { label = "View", is = "one", choices = views },
 			{ label = wides and "Columns" or "Below the name", is = "any", choices = choices }, { label = "", is = "any", choices = beside }, { label = "", is = "do", choices = arrange_all and { { id = "layout_for_all", label = around.label("layout_for_all"), is_on = false } } or {} } }
 	end, pick = layout_do } --: is(laying, choosers.Chooser)
 	local SAYS = { sort_ascending = { "direction", "ascending" }, sort_descending = { "direction", "descending" }, names_natural = { "names", "natural" }, names_plain = { "names", "plain" },
@@ -828,6 +898,12 @@ function M.new(o, around, feed)
 				if not says or said(says[1] or "") ~= says[2] then add(id, function() sort_do(id) end) end
 			end
 			add(wides and "layout_tiles" or "layout_list", function() layout_do(wides and "layout_tiles" or "layout_list") end)
+			local now_squares = is_squares() and squares_now() or nil
+			if now_squares then
+				add("layout_tiles", function() layout_do("layout_tiles") end)
+				add("go_into", function() now_squares.go_into() end)
+				add("go_out", function() now_squares.go_out() end)
+			elseif measured and kind.squares_by then add("layout_squares", function() layout_do("layout_squares") end) end
 			for _, one in ipairs(kind.parts) do add("show_" .. one.id, function() layout_do("show_" .. one.id) end) end
 			if around.has_side_preview then add("side_preview", function() layout_do("side_preview") end) end
 			if arrange_all then add("layout_for_all", function() layout_do("layout_for_all") end) end
@@ -873,6 +949,13 @@ function M.new(o, around, feed)
 				arrange(true)
 			end)
 		end
+		local now_squares, areas = is_squares() and squares_now() or nil, measured
+		if now_squares and areas then
+			local main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or areas.says() or areas.notes() or "", live = "status" } --: is(main, things.Thing)
+			if not trouble and areas.area("") then main = now_squares.thing() end
+			return { title = around.thing.name, look = sheet(), top = {}, main = main }
+		end
+		if squared then squared.leave() end
 		local columns = { { name = "Preview" }, { name = "Name" } } --: is(columns, List(things.Column))
 		if wides then for _, one in ipairs(parts) do columns[#columns + 1] = { name = one.label } end elseif #parts > 0 then columns[3] = { name = "Properties" } end
 		local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.thing.name, columns = columns, shows = wides and "list" or "tiles",
@@ -882,6 +965,7 @@ function M.new(o, around, feed)
 	end, keep_still = function(now)
 		if now == is_still then return end
 		is_still = now
+		if squared then squared.keep_still(now) end
 		if now then
 			for key in pairs(shown_now) do if is_there(key) then names_still[key] = has.supply.name(key) end end
 			return
@@ -906,6 +990,7 @@ function M.new(o, around, feed)
 		local own = {} --: is(own, Map(String, Json))
 		for key, one in pairs(filter) do own[key] = one end
 		local fields = { scale = scale, filter = { is = "object", fields = own } } --: is(fields, Map(String, Json))
+		if squared then fields.squares_root = squared.root() end
 		local now = searching
 		if now then search_was, fields.is_searching = now.out(), true end
 		if search_was ~= nil then fields.search = search_was end
@@ -955,7 +1040,7 @@ function M.new(o, around, feed)
 			noted:read("page")
 			noted:read("all")
 			-- An empty folder takes the pointer everywhere, otherwise the window could not be dragged.
-			if searching or order.count() == 0 or around.seen(kind.id, around.thing).window > 0 then return nil end
+			if searching or order.count() == 0 or is_squares() or around.seen(kind.id, around.thing).window > 0 then return nil end
 			return { is_part = function(path)
 				local outer, last = path:match("^(.*)/([^/]+)$")
 				if not outer or not last then return false end
@@ -996,6 +1081,17 @@ function M.new(o, around, feed)
 			noted:wrote("page")
 		end, at = function(paths)
 			if searching then return nil end
+			local now_squares = is_squares() and squared or nil
+			if now_squares then
+				-- A square is the last part of its path, and can be in a thing that isn't in the list.
+				for _, path in ipairs(paths) do
+					local key = now_squares.key_of(percent.decoded(path:match("[^/]*$") or ""))
+					local one = key ~= "" and thing_at(key) or nil
+					if one then return one end
+					find_deep(key, nil)
+				end
+				return nil
+			end
 			for _, path in ipairs(paths) do
 				for part in path:gmatch("[^/]+") do
 					local one = thing_at(percent.decoded(part))

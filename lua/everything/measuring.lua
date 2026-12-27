@@ -13,6 +13,7 @@
 --     children(key) -> the keys of what is kept directly in it, the largest first. parent(key) -> nil: of the window's folder. name(key)
 --     enter(key): a view shows the folder there as a whole: if the measuring that covers it kept too little of it, it's measured by itself
 --     version() -> another number whenever something here is different
+--     area(key) -> the same as use(key), as everything.squares has it: a Measured is the Areas of that view
 --   measuring.supply(supply, measured, written) -> an arranging Supply that also has the parts that are `measured`: the bytes of each thing with its contents
 --     A file has its own size before anything was measured. With folders in it that can't be read, it says "≥"
 --
@@ -22,6 +23,7 @@ local arranging = require("everything.arranging")
 local json = require("web.json")
 local listing = require("finding.listing")
 local space_use = require("disks.space_use")
+local squares = require("everything.squares")
 local texts = require("unicode.texts")
 
 local M = {}
@@ -54,7 +56,10 @@ local M = {}
 --:   name = Function({ String }, { String }),
 --:   enter = Function({ String }, {}),
 --:   version = Function({}, { Number }),
+--:   area = Function({ String }, { Optional(squares.Area) }),
 --: }
+
+--: extends(Measured, squares.Areas)
 
 -- How many measurings of folders below the window's are kept.
 local MOST = 6
@@ -232,7 +237,10 @@ function M.new(o)
 		end
 		begin(key)
 		tell()
-	end, version = function() return version end } --: is(own, Measured)
+	end, version = function() return version end, area = function(key)
+		local known = use(key)
+		return known and { size = known.bytes, has_inside = known.is_folder, smaller_count = known.smaller_count, smaller_size = known.smaller_bytes } or nil
+	end } --: is(own, Measured)
 	return own
 end
 --: is_function(M.new, { Options }, { Measured })
