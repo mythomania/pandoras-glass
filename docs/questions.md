@@ -27,6 +27,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **A model that can't be read** says why in the window, and is shown by the next way (a `.gltf` as data, a `.glb` as an unknown file). Taken: yes.
 
 ## Fonts and look
+- **The system's default font** is what fontconfig has for `sans-serif` and `monospace`. GNOME also has a font setting of its own (`org.gnome.desktop.interface`), which GTK apps follow and which can differ. Taken: fontconfig only.
 - **The page blurs only if `blur` is on.** Taken: yes.
 
 ## Sharing and devices

@@ -222,9 +222,9 @@ local function file_with(name, content)
 	return path
 end
 local follow = require("everything.following").new({ reach = reach, path_of = on_disk.path_of, at_path = function(path) return on_disk.folder_at(reach, path) end, now_ms = sys.now_ms, wake = sys.wake })
-local fonts = sys.fonts.list({ assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf")) }, { system = true })
 local lettered, choices, persons = {}, require("text.font_choice"), require("ui.person")
-local shipped_face = fonts.primary
+-- For what the system has no font for, or if it's chosen.
+local shipped_face = assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf"))
 -- The fonts for each choice that was made, false for those that there would be anyway.
 local chosen_fonts = {}
 local function fonts_for(choice, letters)
@@ -240,16 +240,23 @@ local function letters_of(letters)
 	end
 	return lettered[letters] or nil
 end
--- What can be chosen as a font: first the program's own, and those that the system's settings (fontconfig) have for the general names.
+local fonts = assert(letters_of("sans-serif"))
+-- The name of the font without a setting.
+local function usual_font(is_code)
+	local name = is_code and "monospace" or "sans-serif"
+	return sys.fonts.preferred_face({ name }, nil, nil) and name or sys.fonts.family(shipped_face)
+end
+-- What can be chosen as a font: first those that the system's settings (fontconfig) have for the general names, and the program's own.
 local font_choices
 local function font_families()
 	if font_choices then return font_choices end
 	local shipped_name = sys.fonts.family(shipped_face)
-	font_choices = { { name = shipped_name, label = shipped_name .. " (app default)", is_fixed = false, is_general = true } }
+	font_choices = {}
 	for _, name in ipairs({ "sans-serif", "serif", "monospace" }) do
 		local face = sys.fonts.preferred_face({ name }, nil, nil)
 		if face then font_choices[#font_choices + 1] = { name = name, label = name .. " (" .. sys.fonts.family(face) .. ")", is_fixed = name == "monospace", is_general = true } end
 	end
+	font_choices[#font_choices + 1] = { name = shipped_name, label = shipped_name .. " (built-in)", is_fixed = false, is_general = true }
 	for _, one in ipairs(sys.fonts.families()) do
 		if one.name ~= shipped_name then font_choices[#font_choices + 1] = { name = one.name, label = one.name, is_fixed = one.is_fixed, is_general = false } end
 	end
@@ -324,9 +331,7 @@ for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id 
 look = require("everything.look").new({ first = shipped.look, cards = card_ids, ids = { "folder", "picture", "film", "model", "data", "text", "unknown" }, problem = function()
 	local _, why = look_target()
 	return why
-end, usual_font = function(is_code)
-	return is_code and "monospace" or sys.fonts.family(shipped_face)
-end, now_ms = sys.now_ms, wake = sys.wake, read = function() return read_settings(look_path) end, write = write_look, told = function(why)
+end, usual_font = usual_font, now_ms = sys.now_ms, wake = sys.wake, read = function() return read_settings(look_path) end, write = write_look, told = function(why)
 	log(why)
 	if program then program.say(why) end
 end })
