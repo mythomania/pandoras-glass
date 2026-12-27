@@ -5,7 +5,7 @@ In a page, the UI code runs in the browser (javascript.md), and the data stays w
 
 Alternatives that don't work: running our layout in the browser produces absolutely positioned boxes without meaning. Attaching layout to each element produces nested `div`s. Using HTML and CSS as the source would require implementing CSS for windows.
 
-- **`ui.things`** describes the content. The kinds are `page`, `heading`, `text`, `picture`, `link`, `button`, `field`, `check`, `one_of`, `unfold`, `group`, `table`, `plane` and `document`, plus menus and dialogs. Add a kind only if HTML has an element or the ARIA practices a pattern for it.
+- **`ui.things`** describes the content. The kinds are `page`, `heading`, `text`, `picture`, `link`, `button`, `field`, `check`, `one_of`, `range`, `unfold`, `group`, `table`, `plane` and `document`, plus menus and dialogs. Add a kind only if HTML has an element or the ARIA practices a pattern for it.
 - **`ui.looks`** describes the appearance, as data.
 - **Actions are named functions** such as `press` and `done`, with `keys = { "ctrl+z" }`, not handlers for raw input. So the browser knows in advance which keys are taken.
 

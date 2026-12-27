@@ -37,7 +37,7 @@
 -- kind: "string" or "file". webkitGetAsEntry: for what may be a folder.
 --: DataTransferItem = { kind = String, getAsFile = Function({}, { Optional(File) }), webkitGetAsEntry = Function({}, { Optional(FileSystemEntry) }) }
 --: DataTransfer = { types = List(String), items = List(DataTransferItem), dropEffect = String, effectAllowed = String, getData = Function({ String }, { String }), setData = Function({ String, String }, {}) }
---: DragEvent = { ctrlKey = Boolean, shiftKey = Boolean, altKey = Boolean, defaultPrevented = Boolean, target = Optional(EventTarget), relatedTarget = Optional(EventTarget), preventDefault = Function({}, {}), clientX = Number, clientY = Number, dataTransfer = Optional(DataTransfer) }
+--: DragEvent = { stopPropagation = Function({}, {}), ctrlKey = Boolean, shiftKey = Boolean, altKey = Boolean, defaultPrevented = Boolean, target = Optional(EventTarget), relatedTarget = Optional(EventTarget), preventDefault = Function({}, {}), clientX = Number, clientY = Number, dataTransfer = Optional(DataTransfer) }
 --: ClipboardEvent = { target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), clipboardData = Optional(DataTransfer) }
 --: EventTarget = {}
 --: NodeEvents = { click = Listen(ClickEvent), contextmenu = Listen(MouseEvent), mousedown = Listen(MouseEvent), mouseup = Listen(MouseEvent), wheel = Listen(WheelEvent), touchstart = Listen(TouchEvent), touchmove = Listen(TouchEvent), touchend = Listen(TouchEvent), touchcancel = Listen(TouchEvent),
@@ -57,7 +57,7 @@
 --:   clientLeft = Number, clientTop = Number, clientWidth = Number, clientHeight = Number, offsetTop = Number, offsetWidth = Number, offsetHeight = Number, scrollLeft = Number, scrollTop = Number, scrollWidth = Number, scrollHeight = Number }
 --: extends(Element, EventTarget)
 -- files: what was picked in one of the type "file".
---: HTMLInputElement = { value = String, checked = Boolean, indeterminate = Boolean, files = Optional(FileList) }
+--: HTMLInputElement = { value = String, valueAsNumber = Number, checked = Boolean, indeterminate = Boolean, files = Optional(FileList) }
 --: Inputs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLInputElement) }) }
 -- Positions count UTF-16 units, from 0.
 --: HTMLTextAreaElement = { value = String, selectionStart = Number, selectionEnd = Number, selectionDirection = String, setSelectionRange = Function({ Number, Number, String }, {}) }
