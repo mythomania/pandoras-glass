@@ -23,7 +23,8 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 
 - **"Edit"** (Ctrl+E) shows the text at the place that was read, "Show formatted" goes back; in a web page the text begins at its start. Both show the same open text, so undo, saving and what isn't saved are those of the text. `markdown` under `default_view` in the settings is `formatted` (default) or `text`, and what was chosen for a file stays with its window. Files over 1 MB open as text and offer to format them.
 - **Links** (`everything/links.lua`): to a heading, to a file seen from this one (an address that begins with `/` begins at the root of the file system, in a web page at the shared folder), or on the web, which opens in the browser. Other schemes do nothing.
-- **Pictures** are files that the text names, read when they come into view. Nothing is loaded from the network: the picture's description stands there.
+- **Pictures** are files that the text names, read when they come into view. A picture on the web is only loaded if a rule allows it (web_access.md), as its server learns when the file is opened and from which network address. Otherwise a link stands there, which offers to load it once, or always
+  for the file, the folder, the host or everything. SVG pictures, which many badges are, can't be shown in windows yet.
 - **Code** has the editor's colors if its language is given and known, up to 256 KB each.
 - **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
 

@@ -20,11 +20,11 @@ return function(tools, o)
 		local now = o.settings()
 		local own = without
 		if not own or known_of ~= now then
-			own = { is_on = now.is_on, off = now.off, files = {}, sites = {} } --: is(own, schema_settings.Settings)
+			own = { is_on = now.is_on, off = now.off, files = {} } --: is(own, schema_settings.Settings)
 			known_of, without = now, own
 		end
 		return own
-	end, list = o.list, home = "", read_local = function(_) return nil, "it's on this computer" end, kept = o.kept,
+	end, may = function(_) return false end, list = o.list, home = "", read_local = function(_) return nil, "it's on this computer" end, kept = o.kept,
 		keep = function(_, _) return "Schemas aren't downloaded here." end, fetch = function(_, _, _, told) told(nil, "schemas aren't downloaded here", nil) end })
 	return function(name)
 		--: is(name, String)

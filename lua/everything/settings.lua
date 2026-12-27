@@ -34,7 +34,8 @@ local M = {}
 --: Take = Function({ Fields }, { List(String) })
 --: Options = { description = descriptions.Description, now = Function({ String, String }, { Optional(String) }), others = Set(String), read = Function({}, { Optional(String) }), write = Function({ String, Function({ Boolean, String }, {}) }, {}), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: Settings = { add = Function({ Take }, { Function({}, {}) }), fields = Function({}, { Fields }), change = Function({ Fields, Fields }, { Optional(String) }), set = Function({ List(String), Optional(Json) }, { Optional(String) }), again = Function({}, {}), applied = way.Applied, flush = Function({}, {}), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
---: Change = { names = List(String), value = Optional(Json) }
+-- added: the value is what was there with these at the end, so the list keeps its comments.
+--: Change = { names = List(String), value = Optional(Json), added = Optional(List(Json)) }
 
 -- The pause after the last change (ms), because changes often come in groups.
 local SAVE_MS = 3000
@@ -77,6 +78,20 @@ local function in_a_line(value)
 end
 --: is_function(in_a_line, { Json }, { String })
 
+-- What `after` has more at its end, if it's otherwise the same list; or nil.
+local function added(before, after)
+	--: is(before, Optional(Json)); is(after, Optional(Json))
+	if type(before) ~= "table" or before.is ~= "list" or type(after) ~= "table" or after.is ~= "list" then return nil end
+	local from, to, out = before.items, after.items, {} --: is(out, List(Json))
+	if #from == 0 or #to <= #from then return nil end
+	for i, one in ipairs(to) do
+		local other = from[i]
+		if other == nil then out[#out + 1] = one elseif in_a_line(other) ~= in_a_line(one) then return nil end
+	end
+	return out
+end
+--: is_function(added, { Optional(Json), Optional(Json) }, { Optional(List(Json)) })
+
 -- Removed objects are emptied instead, so that unknown fields in them are preserved.
 local function between(before, after, names, out)
 	--: is(before, Fields); is(after, Fields); is(names, List(String)); is(out, List(Change))
@@ -91,7 +106,7 @@ local function between(before, after, names, out)
 		local to = type(other) == "table" and other.is == "object" and other.fields or nil
 		if from and next(from) and to and not next(to) then out[#out + 1] = { names = own, value = other }
 		elseif from and (to or other == nil and next(from)) then between(from, to or {}, own, out)
-		elseif one ~= other and not (type(one) == "table" and type(other) == "table" and in_a_line(one) == in_a_line(other)) then out[#out + 1] = { names = own, value = other } end
+		elseif one ~= other and not (type(one) == "table" and type(other) == "table" and in_a_line(one) == in_a_line(other)) then out[#out + 1] = { names = own, value = other, added = added(one, other) } end
 	end
 end
 --: is_function(between, { Fields, Fields, List(String), List(Change) }, {})
@@ -107,9 +122,14 @@ end
 local function changed_text(text, all)
 	--: is(text, String); is(all, List(Change))
 	for _, one in ipairs(all) do
-		local value = one.value
+		local value, more = one.value, one.added
 		local now, no
-		if value == nil then now, no = setting.drop(spoken, text, one.names)
+		if more then
+			local pieces = {} --: is(pieces, List(String))
+			for i, each in ipairs(more) do pieces[i] = "{ \"value\": " .. in_a_line(each) .. " }" end
+			now = setting.append(spoken, text, one.names, pieces)
+		end
+		if now then no = nil elseif value == nil then now, no = setting.drop(spoken, text, one.names)
 		else
 			local piece = "{ \"value\": " .. in_a_line(value) .. " }"
 			now, no = setting.put(spoken, text, one.names, piece)
@@ -183,7 +203,8 @@ function M.new(o)
 	end
 	local function tell() if changed then changed() end end
 	-- base: the last readable content of the file, so that pending changes survive a syntax error in it.
-	local base, is_said, is_writing = "", false, false
+	-- is_restored: what isn't saved is from an earlier run, which has told why.
+	local base, is_said, is_writing, is_restored = "", false, false, false
 	local function again()
 		local text = o.read() or ""
 		if text == given then return end
@@ -203,8 +224,10 @@ function M.new(o)
 	end
 	local function not_saved(why)
 		--: is(why, String)
-		if not is_said then o.told(why) end
-		is_said = true
+		if not is_said and not is_restored then
+			is_said = true
+			o.told(why)
+		end
 		tell()
 	end
 	local flush
@@ -233,7 +256,7 @@ function M.new(o)
 		--: is(text, String)
 		local window = shown
 		if window then return window.set(text) end
-		held = text ~= given and text or nil
+		held, is_restored = text ~= given and text or nil, false
 		apply(false)
 		tell()
 		o.wake(flush, o.now_ms() + SAVE_MS)
@@ -301,6 +324,7 @@ function M.new(o)
 				return true
 			end)
 			again()
+			is_restored = held ~= nil
 			if held then o.wake(flush, o.now_ms() + SAVE_MS) end
 		end }
 end

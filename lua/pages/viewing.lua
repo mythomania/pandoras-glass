@@ -11,6 +11,7 @@
 --     options.highlight: colors for code beyond that, asked for when a piece of code is drawn first; nil: none. marks(code, told): tells what stands where in it (writing.colorer), once or never. color(name): of
 --       a mark with this name, nil: as the text
 --     options.halo(): around all letters, or nil. options.is_clear: a page without a background of its own has none, instead of a white one
+--     options.instead: links instead of pictures (from_document); nil: none
 --     options.follow(address): somebody pressed a link that leads out of the document. Only http:, https:, mailto: and addresses without a scheme get there
 --   viewing:show(source, is_newer): something else, or if is_newer, the same after it has changed. What was seen stays where it was, as long as it's still there, and so does what is
 --     selected; in a newer one also what was unfolded, and the pictures, until they have been read again
@@ -74,7 +75,7 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: ReadPicture = Function({ String, results.Told(paints.Image) }, { results.Running })
 --: Highlight = { marks = Function({ documents.Code, Function({ List(colorers.Mark) }, {}) }, {}), color = Function({ String }, { Optional(Number) }) }
 --: Heading = { level = Number, name = String, id = String }
---: Options = { fonts = fonts.Fonts, math_families = List(String), look = Function({}, { from_document.Look }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), image = Optional(ReadPicture), highlight = Optional(Highlight), halo = Optional(Function({}, { Optional(lists.Halo) })), is_clear = Optional(Boolean), colored = Function({ documents.Code }, { Optional(syntax.Node) }), follow = Function({ String }, {}) }
+--: Options = { fonts = fonts.Fonts, math_families = List(String), look = Function({}, { from_document.Look }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), image = Optional(ReadPicture), highlight = Optional(Highlight), halo = Optional(Function({}, { Optional(lists.Halo) })), is_clear = Optional(Boolean), colored = Function({ documents.Code }, { Optional(syntax.Node) }), follow = Function({ String }, {}), instead = Optional(from_document.Instead) }
 -- text: its number on the page. byte: in it.
 --: Point = { text = Number, byte = Number }
 -- Something in a page that can be pressed. to: where it leads, nil for the summary of a <details>. rects: where it's seen in its piece. name: for those who can't see it.
@@ -373,7 +374,7 @@ function Viewing:show(source, is_newer)
 	local sources = {} --: is(sources, Map(Element, documents.Block))
 	if source.is == "page" then self.page, self.sheet = html.read(source.html), ""
 	else
-		self.page, sources = from_document.page(source.document, { colored = self.options.colored })
+		self.page, sources = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead })
 		self.sheet = from_document.sheet(self.options.look())
 	end
 	self.sources, self.tints = sources, {}
@@ -1108,7 +1109,7 @@ function Viewing:html()
 	local own, source = { root = tree.element("html", {}, -1), quirks = "no" }, self.source
 	--: is(own, tree.Page)
 	if source then
-		if source.is == "page" then own = html.read(source.html) else own = from_document.page(source.document, { colored = self.options.colored }) end
+		if source.is == "page" then own = html.read(source.html) else own = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead }) end
 	end
 	local head = nil
 	--: is(head, Optional(Element))

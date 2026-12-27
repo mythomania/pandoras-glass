@@ -38,7 +38,7 @@ local way = require("everything.way")
 --: local Entry = language.Entry
 --: extends(grid_shown.Shown, shown.Shown); extends(grid_shown.Colors, drawings.Colors)
 -- known: data.schemas'. path_of(at): the path of the file on disk, or nil. These change the settings: choose(path, address): selects a schema for a file; address nil: removes that selection. allow(host): allows downloads from there. is_chosen(path): whether one is selected. follow(f) -> stop: calls f() after the settings have changed.
---: Schemas = { known = schemas.Schemas, path_of = Function({ String }, { Optional(String) }), choose = Function({ String, Optional(String) }, { Optional(String) }), is_chosen = Function({ String }, { Boolean }), allow = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }) }
+--: Schemas = { known = schemas.Schemas, path_of = Function({ String }, { Optional(String) }), choose = Function({ String, Optional(String) }, { Optional(String) }), is_chosen = Function({ String }, { Boolean }), allow = Function({ Optional(String) }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }) }
 -- The list that is shown as a table.
 --: Seen = { key = String, records = records.Records, grid = grids.Grid, shown = grid_shown.Shown, choosers = Function({}, { List(choosers.Chooser) }) }
 
@@ -366,6 +366,11 @@ return function(tools, coloring, view_of, schemas_, families_of)
 					if why then around.say(why) end
 					get(now.needs, nil)
 				end) end
+				button("schema_everything", "Always load anything from the web", function()
+					local why = schemas_.allow(nil)
+					if why then around.say(why) end
+					get(now.needs, nil)
+				end)
 				button("schema_not", "Not now", function()
 					is_put_off, wants_more = true, false
 					noted:wrote("page")
