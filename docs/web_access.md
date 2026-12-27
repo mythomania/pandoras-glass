@@ -12,6 +12,8 @@ Nothing is loaded unless a rule allows it. A server that is asked learns the net
 A rule has **conditions** on the request, a **scope**, and allows or blocks. A request is what would be loaded and for which thing.
 
 - If any rule that applies blocks, it isn't loaded. Otherwise it's loaded if any allows it.
+- An entry with a mistake is reported. In `allow` it's left out. In `block` it blocks everything in its scope until it's corrected, as what it was meant to block isn't known.
+- A picture that is allowed but can't be loaded shows why in its place, with "Try again".
 - **Conditions are those of the search** (finding.property), as filters of folders are, too, and property.fits decides. For that, a request is described by properties:
 
   | property | of `https://img.example.org/badges/a.png` |

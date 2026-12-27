@@ -187,7 +187,7 @@ return function(browser, parts)
 		local faults = {} --: is(faults, List(String))
 		local read, why = attempt(function() return looking.read(values.fields(json.read(own_look)), faults) end)
 		if read then computer = read else log("Can't read the settings, so the usual appearance is shown. " .. (why or "")) end
-		if #faults > 0 then log("Ignored in the settings: " .. table.concat(faults, "; ")) end
+		if #faults > 0 then log("Mistake in the settings: " .. table.concat(faults, "; ")) end
 	end
 	-- All browsers can.
 	look.blurs(true)

@@ -49,7 +49,8 @@ local AGAIN = "?again="
 function M.failure(address, why)
 	--: is(address, String); is(why, String)
 	local host = address:match("^[^/]*//([^/?#]*)") or address
-	return { says = "Can't load the picture from " .. host .. ". " .. texts.capital(why) .. (texts.last(why, 1) == "." and "" or ".") .. " Try again", to = AGAIN .. address }
+	local first = texts.first(why, 1)
+	return { says = "Can't load the picture from " .. host .. ". " .. texts.capital(first) .. (texts.after(why, first) or "") .. (texts.last(why, 1) == "." and "" or ".") .. " Try again", to = AGAIN .. address }
 end
 --: is_function(M.failure, { String, String }, { Offer })
 function M.again(to)

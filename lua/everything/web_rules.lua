@@ -50,7 +50,7 @@ function M.read_blocks(value, wrong)
 	local is_wrong = false
 	local out = M.read_rules(value, function(why)
 		is_wrong = true
-		wrong(why .. ". Until this is corrected, nothing is loaded from the web")
+		wrong("everything is blocked until this is corrected: " .. why)
 	end)
 	if is_wrong then out[#out + 1] = {} end
 	return out
