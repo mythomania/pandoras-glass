@@ -7,7 +7,7 @@
 --     share(path, bindings): opens the window for sharing what is there with other devices -> nil, or why it can't
 --     shipped: the defaults: people, bindings, slots, layout. look: everything.look's. settings: everything.settings'. licenses: the folder with the licenses of what this program has from others. settings_file(): the path of its file, which is created if necessary, or nil and why. applied(path): if the program uses the file as a setting, its everything.way description
 --     present(bindings) -> the everything.presentation for the windows of things
---     copies: everything.copies' Copies. places: addresses that aren't on the disk, such as the clipboard history: their names, and what is shown there when they're empty. shelf: everything.shelf's OnShelf
+--     copies: everything.copies' Copies. places: addresses that aren't on the disk, such as the clipboard history: their names, and what is shown there when they're empty. shelf: everything.shelf's OnShelf. properties: everything.set_properties'; nil: properties can't be set here
 --     trash: files.trash' Trash. date_text(): the current local time, such as "2026-12-26T21:15:00". shown(path): the path as displayed to users. file_with(name, content): the path of a file with this content for another program, or nil. home: the path of the user's home folder. own(): the path of the folder for things that are pasted without a target, which is created if necessary, or nil and why
 --     is_file(path), read_file(path): access the disk, for paths that other programs pass to this one
 --     find: creates an everything.looking for some roots. folder(path): the folder there
@@ -39,6 +39,7 @@ local changes = require("things.changes")
 local confirms = require("everything.confirm")
 local copying = require("everything.copies")
 local remote_places = require("everything.remote_places")
+local set_properties = require("everything.set_properties")
 local shelves = require("everything.shelf")
 local starts = require("everything.asked")
 local described = require("web.described")
@@ -203,6 +204,7 @@ local M = {}
 --:   copies = copying.Copies,
 --:   places = Map(String, Place),
 --:   shelf = shelves.OnShelf,
+--:   properties = Optional(set_properties.SetProperties),
 --:   hold_ending = Optional(Function({ Boolean }, {})),
 --:   clock = Function({}, { arranging.Clock }),
 --:   written = Optional(arranging.Written),
@@ -2023,6 +2025,7 @@ function M.new(o)
 		end
 		for _, one in ipairs(o.copies.actions_of(all_of_them, tell)) do out[#out + 1] = one end
 		for _, one in ipairs(o.shelf.actions_of(all_of_them, tell, whole)) do out[#out + 1] = one end
+		for _, one in ipairs(o.properties and o.properties.actions_of(all_of_them, tell) or {}) do out[#out + 1] = one end
 		return out
 	end, unpack = work.unpack, pack = work.pack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, put_back = work.put_back, again = work.again } --: is(with_copies, doing.Doing)
 

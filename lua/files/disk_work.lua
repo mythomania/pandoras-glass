@@ -36,6 +36,7 @@ local apart_values = require("apart.values")
 local hash = require("web.hash")
 local memories = require("bind.memory")
 local paths = require("path")
+local attribute_names = require("files.attribute_names")
 local named_texts = require("files.named_texts")
 local on_disk = require("files.on_disk")
 local texts = require("unicode.texts")
@@ -1084,7 +1085,9 @@ local function work(disk, memory, random, now_ms)
 			if not known then return nil, why end
 			local items = {}
 			--: is(items, List(Value))
-			for i, one in ipairs(known) do items[i] = { kind = "fields", fields = { name = one.name, text = one.text } } end
+			local all = {} --: is(all, List(named_texts.NamedText))
+			for i, one in ipairs(known) do all[i] = { name = one.name, text = one.text } end
+			for i, one in ipairs(attribute_names.read(all)) do items[i] = { kind = "fields", fields = { name = one.name, text = one.text } } end
 			return { { kind = "items", items = items } }, nil
 		end)
 	end
@@ -1096,13 +1099,15 @@ local function work(disk, memory, random, now_ms)
 			if not known then return nil, why end
 			local all = {} --: is(all, List(named_texts.NamedText))
 			for i, one in ipairs(known) do all[i] = { name = one.name, text = one.text } end
-			local change, problem = named_texts.change(all, how == "set" and "set" or how == "remove" and "remove" or "add another", this_property)
+			local change, problem = named_texts.change(attribute_names.read(all), how == "set" and "set" or how == "remove" and "remove" or "add another", this_property)
 			if not change then return nil, problem end
-			for _, one in ipairs(change.put) do
+			local written, no = attribute_names.write(all, change)
+			if not written then return nil, no end
+			for _, one in ipairs(written.set) do
 				local ok, trouble = disk.set_attribute(held.path, one.name, one.text)
 				if not ok then return nil, trouble end
 			end
-			for _, name in ipairs(change.take) do
+			for _, name in ipairs(written.remove) do
 				local ok, trouble = disk.remove_attribute(held.path, name)
 				if not ok then return nil, trouble end
 			end
