@@ -54,7 +54,7 @@ local way = require("everything.way")
 --:   restyle = Function({}, {}),
 --: }
 
-local AUDIO = { id = "audio", value = "spectrogram", back = "player", label = "audio" } --: is(AUDIO, also.Kind)
+local AUDIO = { id = "audio", value = "spectrogram", label = "audio" } --: is(AUDIO, also.Kind)
 
 local ceil, max, min = math.ceil, math.max, math.min
 
