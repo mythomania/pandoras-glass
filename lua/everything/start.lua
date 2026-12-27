@@ -472,7 +472,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		-- A model's preview depends on settings, and the waveform of an audio file without a cover has the look's color (wave_color of starting.ways).
 		local name = one.name:lower()
 		if require("files.kinds").of(name) == "audio" then return ("%08x"):format(look.seen(nil, nil).colors.pale) end
-		if not models.way or not (name:find("%.glb$") or name:find("%.gltf$")) then return "" end
+		if not models.way or not (name:find("%.glb$") or name:find("%.gltf$") or name:find("%.vrm$")) then return "" end
 		local how = require("everything.ways.model").opens(look.seen("model", on_disk.path_of(one.at) or one.at).model)
 		local all = {}
 		for i, number in ipairs(how.light) do all[i] = ("%g"):format(number) end
