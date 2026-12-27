@@ -361,12 +361,19 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 			title = { of = "cell", align = wides and "start" or "center", size = 0.875, least_w = wides and 1 or nil },
 			note = { of = "cell", align = "center", size = 0.75, color = palest },
 			nothing = { color = palest, across = 1, down = 1 },
+			-- A row's control keeps its room while it isn't seen, so that nothing moves when the pointer comes.
+			control = { of = "button", size = 0.75, across = 0.375, down = 0.0625, round = INNER * round, solid = 0, when = { { within = "row", hovered = true, solid = 1 }, { within = "row", chosen = true, solid = 1 }, { state = "on", solid = 1 }, { hovered = true, fill = over }, { active = true, ring = accented } } },
+			extras = { of = "cell", least_h = 1.375 },
+			extras_group = { of = "group", lay = { kind = "places", gap = 0.375, columns = { { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { "control", "progress" } } } },
+			progress = { of = "range" },
+			title_group = { of = "group", lay = { kind = "down", gap = 0.125 } },
 		} --: is(rules, looks.Sheet)
 		if wides and head_lay then
 			rules.icon = { of = "cell", least_h = ICON, most_h = ICON }
 			rules.icon_middle = { of = "group", least_h = ICON, lay = { kind = "places", columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "icon_seen", "." } } } }
 			rules.icon_seen = { of = "picture", most_h = ICON, most_w = ICON }
 			rules.icon_place = { of = "group", fill = color("place", thin(accent, 0.2 * tint)), line = color("place-line", thin(accent, 0.5 * edge)), round = INNER * round, least_h = ICON }
+			rules.icon_control = { of = "group", fill = color("other", thin(ink, OVER * tint)), line = lined, round = INNER * round, least_h = ICON, lay = { kind = "places", columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "control", "." } } } }
 			rules.icon_other = { of = "group", fill = color("other", thin(ink, OVER * tint)), line = lined, round = INNER * round, least_h = ICON }
 			rules.head = { of = "group", lay = head_lay, before = 0.5, after = 0.5 + BAR, down = 0.125, when = head_below and { { below = narrow, lay = head_below } } or nil }
 			rules.head_title = { of = "button", size = 0.8125, color = palest, down = 0.125, round = INNER * round, when = { { hovered = true, fill = over }, { active = true, ring = accented } } }

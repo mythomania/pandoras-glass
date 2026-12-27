@@ -664,6 +664,27 @@ function M.new(o)
 		elseif not is_elsewhere then done_in.closed(key, out, is_unsaved, is_wanted) end
 	end
 	--: is_function(keep_closed, { Own, Json, Boolean, Boolean }, {})
+	-- For a view that uses a thing without opening it (everything.way).
+	local function key_inside(at) return key_of(o.target_of(o.shelf.real_at(at))) end
+	--: is_function(key_inside, { String }, { String })
+	local function kept_view(at)
+		--: is(at, String)
+		local was = done_in.before(key_inside(at))
+		return type(was) == "table" and was.is == "object" and was.fields.view or nil
+	end
+	--: is_function(kept_view, { String }, { Optional(Json) })
+	local function keep_view(at, view)
+		--: is(at, String); is(view, Json)
+		local key = key_inside(at)
+		if done_in.is_unsaved(key) then return end
+		for _, one in ipairs(all) do if key_of(one.thing.at) == key then return end end
+		for one in pairs(insides) do if key_of(one.thing.at) == key then return end end
+		local was, new = done_in.before(key), {} --: is(new, Map(String, Json))
+		if type(was) == "table" and was.is == "object" then for name, value in pairs(was.fields) do new[name] = value end else new = {} end
+		new.view = view
+		done_in.closed(key, object(new), false, true)
+	end
+	--: is_function(keep_view, { String, Json }, {})
 	-- It isn't one of `all`: it's restored with what it's in, if at all, and what counts windows doesn't count it.
 	local function open_inside(one, windows, told)
 		--: is(one, Thing); is(windows, presentations.Presentation); is(told, Function({ Optional(Own), String }, {}))
@@ -1779,7 +1800,7 @@ function M.new(o)
 			opening = opening - 1
 			go_on()
 		end)
-	end, open_inside = open_inside, is_draft = is_draft, pick_color = o.pick_color, confirm = confirm, find_around = function(path, text, from)
+	end, open_inside = open_inside, is_draft = is_draft, pick_color = o.pick_color, kept_view = kept_view, keep_view = keep_view, confirm = confirm, find_around = function(path, text, from)
 		local folder = folder_around(path)
 		if not folder then return end
 		open_at(disk.at_of(reach, folder), name_of(folder), nil, function(own, trouble)

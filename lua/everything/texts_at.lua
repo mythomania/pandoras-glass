@@ -5,7 +5,7 @@
 --     An open one: field(): what is typed, or nil if it isn't shown as a text now. is_unsaved(). save(): as if the person had asked for it in its window
 --   changed(path) -> the texts below this folder that differ from their files, by path, and which files have other changes that aren't saved, such as in the cells of a table
 --   apply(set, chosen, told): makes these edits. set: a text.edit_set whose addresses are paths. told(back): it's done, and back(told) takes it back, which gives such a one again; or told(nil, why)
---   unsaved(path) -> how many files below this folder have unsaved changes
+--   unsaved(path) -> how many files below this folder have unsaved changes. Everywhere here, the path of a file stands for that file alone
 --   save(path, told): saves them. told(how many, why): why: what couldn't be saved, or nil. One in a window says that itself
 -- A file whose window is closed gets the edits as unsaved changes, with what can be undone in it, so that it opens with them.
 local edit_set = require("text.edit_set")
@@ -40,7 +40,7 @@ local function name_of(path) return path:match("[^/]*$") or path end
 local function is_below(path, folder)
 	--: is(path, String); is(folder, String)
 	local from = folder == "/" and "/" or folder .. "/"
-	return path:sub(1, #from) == from
+	return path == folder or path:sub(1, #from) == from
 end
 --: is_function(is_below, { String, String }, { Boolean })
 local function object(given)

@@ -169,6 +169,9 @@ M.people = {
 	copy_value = { label = "Copy value", is_here = true },
 	save_without_metadata = { label = "Save a copy without metadata", is_here = true },
 	show_metadata = { label = "Show metadata" },
+	run_script = { label = "Run…", words = "execute start script program shebang" },
+	run_again = { label = "Run again", is_here = true },
+	stop_program = { label = "Stop", is_here = true },
 	show_as_card = { label = "Show as card" },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
@@ -267,6 +270,8 @@ M.people = {
 	previous_picture = { label = "Previous frame", words = "step picture back", is_here = true },
 	next_picture = { label = "Next frame", words = "step picture forward", is_here = true },
 	mute = { label = "Mute", words = "sound volume silent unmute", is_here = true },
+	previous_audio = { label = "Previous audio file", words = "sound song track back", is_here = true },
+	next_audio = { label = "Next audio file", words = "sound song track skip", is_here = true },
 	louder = { label = "Increase volume", words = "sound louder up", is_here = true },
 	quieter = { label = "Decrease volume", words = "sound quieter down", is_here = true },
 	master_louder = { label = "Increase master volume", words = "sound louder everything app", is_here = true },
@@ -499,6 +504,8 @@ M.bindings = {
 	{ id = "previous_picture", scope = "thing", keys = { "," } },
 	{ id = "next_picture", scope = "thing", keys = { "." } },
 	{ id = "mute", scope = "thing", keys = { "m" } },
+	{ id = "previous_audio", scope = "thing" },
+	{ id = "next_audio", scope = "thing" },
 	{ id = "louder", scope = "thing", keys = { "up" }, pointer = { "volume:wheel:up" } },
 	{ id = "quieter", scope = "thing", keys = { "down" }, pointer = { "volume:wheel:down" } },
 	{ id = "master_louder", scope = "thing", keys = { "ctrl+up" } },
@@ -572,6 +579,7 @@ M.slots = {
 	board = { "copy_path", "rename", "as_text", "close", "edit", "remove", "undo", "find" },
 	card = { "copy_path", "rename", "as_formatted", "close", "as_text", "remove", "undo", "find" },
 	link = { "copy_link", "rename", "download_link", "close", "open_link", "remove", "undo", "find" },
+	run = { "copy_path", "rename", "run_again", "close", "stop_program", "remove", "undo", "find" },
 	data = { "copy_path", "change_name", "add_entry", "as_text", "edit", "remove_entry", "undo", "find" },
 	metadata = { "copy_path", "copy_value", "reload", "close", "find_entry", "copy_entry_path", "as_text", "find" },
 	table = { "copy_path", "filter_by", "filter_none", "copy_cells", "edit", "filter_same", "as_text", "find" },
@@ -672,6 +680,9 @@ M.groups = {
 		copy_path
 		show_path
 		show_metadata
+		run_script
+		run_again
+		stop_program
 		show_as_card
 		unpack
 		share

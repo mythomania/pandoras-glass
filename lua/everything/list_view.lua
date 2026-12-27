@@ -10,6 +10,9 @@
 --       reload(done): reads everything again; done(nil), or done(why). ask(): something may have changed
 --       arranged(), arrange(new): the sort, filter and layout of this list, and writing them, where the settings have none for its kind; what is nil in them is as the kind says, or stays.
 --         nil: they are the settings' for folders, written by the window (way.Around's arrange)
+--       control(key): something to press on the row of this item, such as what plays it: a sign of SIGNS, what it's called, and what a press does, which neither chooses nor opens the item.
+--         It's seen while the pointer is over the row, the row is chosen, or it's on (is_on); nil: this row has none
+--       progress(key): how far something has come with this item, from 0 to 1, shown on its row; seek(share, is_dragged): the person wants it elsewhere; nil: nothing goes on
 --       stays_at_beginning: a view that shows the beginning of the list goes on showing it when rows come before the first, as in a list whose rows change places by themselves.
 --         Else what is seen stays where it is, and what comes before it is above
 --   Has: what the list has now. supply: as everything.arranging has it. thing(key): made when it's asked for, so ask again rather than keep many
@@ -74,6 +77,18 @@ local M = {}
 --:   arranged = Optional(Function({}, { arranging.Arranged })),
 --:   arrange = Optional(Function({ arranging.Arranged }, {})),
 --:   stays_at_beginning = Optional(Boolean),
+--:   control = Optional(Function({ String }, { Optional(RowControl) })),
+--:   progress = Optional(Function({ String }, { Optional(RowProgress) })),
+--: }
+--: RowControl = {
+--:   sign = String,
+--:   label = String,
+--:   is_on = Boolean,
+--:   press = Function({}, {}),
+--: }
+--: RowProgress = {
+--:   share = Number,
+--:   seek = Function({ Number, Boolean }, {}),
 --: }
 --: Said = {
 --:   sort = Map(String, String),
@@ -104,7 +119,10 @@ local WIDE, HIGH, CELLS = 760, 540, 8.5
 local SEARCH_WIDE, SEARCH_HIGH = 1000, 800
 local NONE = {} --: is(NONE, looks.Rule)
 -- HELD: not dropped yet. AWAY: it would go into a folder that is here, but keeps its space, as otherwise that folder would move away from the pointer.
+local ON = { "on" } --: is(ON, List(String))
 local OVER, CUT, HELD, AWAY, NO_STATES = { "over" }, { "cut" }, { "held" }, { "away" }, {} --: is(HELD, List(String)); is(AWAY, List(String)); is(OVER, List(String)); is(CUT, List(String)); is(NO_STATES, List(String))
+-- What a control shows. TODO: ui.toolbar's drawn signs, once a ui.things Button can have one.
+local SIGNS = { play = "▶", pause = "⏸", again = "↻" } --: is(SIGNS, Map(String, String))
 local NOTHING = { supply = arranging.supply(listed.of({})), thing = function() return nil end } --: is(NOTHING, Has)
 
 local function copy_of(map)
@@ -282,6 +300,22 @@ function M.new(o, around, feed)
 		return arranging.text(part, has.supply, key, around.written, small and small.count)
 	end
 	--: is_function(text_of, { arranging.Part, String, Optional(way.Small) }, { String })
+	local function control_of(key)
+		--: is(key, String)
+		local control = feed.control and feed.control(key)
+		if not control then return nil end
+		local button = { kind = "button", key = "control", look = rule("control"), states = control.is_on and ON or nil, text = SIGNS[control.sign] or control.sign, label = control.label, press = control.press } --: is(button, things.Thing)
+		return button
+	end
+	--: is_function(control_of, { String }, { Optional(things.Thing) })
+	local function progress_of(key)
+		--: is(key, String)
+		local progress = feed.progress and feed.progress(key)
+		if not progress then return nil end
+		local bar = { kind = "range", key = "progress", look = rule("progress"), label = "Progress", value = progress.share, text = math.floor(progress.share * 100 + 0.5) .. "%", set = progress.seek } --: is(bar, things.Thing)
+		return bar
+	end
+	--: is_function(progress_of, { String }, { Optional(things.Thing) })
 	local function row(key, is_unseen)
 		--: is(key, String); is(is_unseen, Boolean)
 		noted:read("entry " .. key)
@@ -307,6 +341,12 @@ function M.new(o, around, feed)
 		end
 		if is_missing(key) then texts = { "Missing" } end
 		if #parts > 0 or texts[1] then cells[3] = { look = rule("note"), text = table.concat(texts, " · ") } end
+		local control = control_of(key)
+		if control then
+			local extras, progress = { control }, progress_of(key) --: is(extras, List(things.Thing))
+			if progress then extras[2] = progress end
+			cells[#cells + 1] = { look = rule("extras"), thing = { kind = "group", key = "extras", look = rule("extras_group"), children = extras } }
+		end
 		return cells
 	end
 	--: is_function(row, { String, Boolean }, { List(things.Cell) })
@@ -318,8 +358,14 @@ function M.new(o, around, feed)
 		if not is_unseen then small = small_of(key) end
 		if small and small.picture then icon = { kind = "group", key = "middle", look = rule("icon_middle"), children = { { kind = "picture", key = "picture", look = rule("icon_seen"), picture = key, label = "" } } }
 		elseif one and thing.part(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", look = rule("icon_place"), children = {} } end
+		local control, progress = control_of(key), progress_of(key)
+		if control then icon = { kind = "group", key = "box", look = rule("icon_control"), children = { control } } end
 		local link_to, title = around.link_to, { look = rule("title"), text = has.supply.name(key) } --: is(title, things.Cell)
 		if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } } end
+		if progress then
+			local name = link_to and one and { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } or { kind = "text", key = "name", text = has.supply.name(key) } --: is(name, things.Thing)
+			title = { look = rule("title"), thing = { kind = "group", key = "going", look = rule("title_group"), children = { name, progress } } }
+		end
 		local cells = { { look = rule("icon"), thing = icon }, title } --: is(cells, List(things.Cell))
 		for i, part in ipairs(parts) do cells[#cells + 1] = { look = rule("part_" .. i), text = text_of(part, key, small) } end
 		if parts[1] and is_missing(key) then cells[3] = { look = rule("part_1"), text = "Missing" } end
