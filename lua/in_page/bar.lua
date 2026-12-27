@@ -4,7 +4,7 @@
 --   bar.changes(difference, go, rule) -> the group that shows what was changed in a text. go(line): shows this line of the text, counted from 1
 --   bar.new(picture_of) -> a Bar. picture_of: in_page.parts'
 --     bar.of(options) -> group: the bar. panels: those of its choosers. Options:
---       title: the name if no control has one. above: the things that it's in, with links to them, the outermost first
+--       tabs_above: the strip of a window's tabs (the control "tabs") is the first line, and not the last. title: the name if no control has one. above: the things that it's in, with links to them, the outermost first
 --       opened: the id of the chooser whose panel is open, or nil. open_chooser(id): another one; nil: none. close(): closes the window; nil: it has no button for that. menu(): what its menu has now
 --     bar.pictures(name) -> a picture that the bar uses, or nil
 --   bar.BUTTONS: the key of the row of buttons, of which those that don't fit are left out
@@ -31,7 +31,7 @@ M.BUTTONS = "buttons"
 
 --: local Difference = parts.Difference
 --: local Rule = Function({ String }, { Optional(looks.Rule) })
---: Options = { title = String, above = List(parts.Above), controls = List(presentations.Control), seen = seens.Seen, rule = Rule, opened = Optional(String), open_chooser = Function({ Optional(String) }, {}), close = Optional(Function({}, {})), menu = Function({}, { List(things.Item) }) }
+--: Options = { tabs_above = Boolean, title = String, above = List(parts.Above), controls = List(presentations.Control), seen = seens.Seen, rule = Rule, opened = Optional(String), open_chooser = Function({ Optional(String) }, {}), close = Optional(Function({}, {})), menu = Function({}, { List(things.Item) }) }
 --: local PictureOf = Function({ String, Number, Number }, { paints.Image })
 --: Made = { group = things.Group, panels = List(things.Dialog) }
 --: Bar = { of = Function({ Options }, { Made }), pictures = Function({ String }, { Optional(paints.Image) }) }
@@ -80,6 +80,10 @@ function M.with_rules(sheet, seen)
 	-- One of a few choices that stay in view: joined, the current one marked.
 	all.bar_segments = { lay = { kind = "across", gap = 0 }, round = 0.375, line = line, fill = fill, halo = halo }
 	all.bar_segment = { across = 0.5, down = 0.375, round = 0.375, when = { { hovered = true, fill = active }, { state = "on", fill = active } } }
+	-- The tabs of the window: each is its name and a button that closes it, and the one that is shown is marked.
+	all.bar_tabs = { lay = { kind = "across", gap = 0.25 } }
+	all.bar_tab = { lay = { kind = "across", gap = 0 }, round = 0.375, line = line, fill = fill, halo = halo, when = { { state = "on", fill = active } } }
+	all.bar_tab_part = { across = 0.5, down = 0.25, round = 0.375, when = { { hovered = true, fill = active } } }
 	all.changes = { lay = { kind = "down", gap = 0.75 }, across = 0.75, down = 0.5 }
 	all.change = { lay = { kind = "down" } }
 	all.added = { fill = looks.color("added", changed.added), across = 0.25 }
@@ -264,6 +268,7 @@ function M.new(picture_of)
 		--: is(path, List(things.Thing)); is(bar, List(things.Thing)); is(tools, List(things.Thing)); is(first, List(things.Thing)); is(choices, List(things.Thing)); is(actions, List(things.Thing)); is(last, List(things.Thing))
 		local playing = {} --: is(playing, List(things.Thing))
 		local panels, has_name = {}, false --: is(panels, List(things.Dialog))
+		local strip = nil --: is(strip, Optional(things.Thing))
 		for _, one in ipairs(o.above) do
 			path[#path + 1] = { kind = "link", key = one.to, look = rule("bar_above"), text = one.name, to = one.to }
 			path[#path + 1] = { kind = "text", key = one.to .. " /", look = rule("bar_between"), text = "/" }
@@ -285,6 +290,16 @@ function M.new(picture_of)
 					if how == "enter" then text = field:text() end
 					if done then done(text) end
 				end }
+			elseif one.id == "tabs" and one.tabs then
+				local all = {} --: is(all, List(things.Thing))
+				for i, tab in ipairs(one.tabs) do
+					local name, cross = (tab.is_unsaved and "• " or "") .. tab.label, pictured("close", false)
+					all[i] = { kind = "group", key = "tab " .. i, look = rule("bar_tab"), states = tab.is_shown and ON or nil, children = {
+						{ kind = "button", key = "show", look = rule("bar_tab_part"), text = name, label = tab.is_shown and name .. " (shown)" or name, press = tab.show },
+						{ kind = "button", key = "close", look = rule("bar_tab_part"), picture = cross, text = cross and "" or "×", label = "Close tab “" .. tab.label .. "”", press = tab.close },
+					} }
+				end
+				strip = { kind = "group", key = "tabs", look = rule("bar_tabs"), label = one.label, children = all }
 			elseif toolbar then playing[#playing + 1] = tools_of(toolbar, run, rule, seen.colors.ink)
 			elseif chooser then
 				local id, label, says, is_all = chooser.id, chooser.label, chooser.says(), chooser.id == "more"
@@ -350,8 +365,11 @@ function M.new(picture_of)
 		if #tools > 0 then bar[#bar + 1] = { kind = "group", key = "tools", look = rule("bar_buttons"), label = "Tools", children = tools } end
 		for _, one in ipairs(actions) do first[#first + 1] = one end
 		if #first > 0 then bar[#bar + 1] = { kind = "group", key = M.BUTTONS, look = rule("bar_buttons"), label = "Actions", children = first } end
-		local children = { { kind = "group", is_navigation = true, key = "path", label = "Path", look = rule("bar_path"), children = path } } --: is(children, List(things.Thing))
+		local children = {} --: is(children, List(things.Thing))
+		if strip and o.tabs_above then children[1] = strip end
+		children[#children + 1] = { kind = "group", is_navigation = true, key = "path", label = "Path", look = rule("bar_path"), children = path }
 		for _, one in ipairs(bar) do children[#children + 1] = one end
+		if strip and not o.tabs_above then children[#children + 1] = strip end
 		return { group = { kind = "group", key = "bar", look = rule("bar"), children = children }, panels = panels }
 	end }
 end

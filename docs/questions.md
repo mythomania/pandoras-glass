@@ -7,6 +7,13 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **An edited JPEG that is encoded again** loses a little quality each time it's saved. Taken: it isn't announced, and the quality follows the file unless `edited_jpeg_quality` is set.
 
 
+## The page
+- **The browser's Back and Forward, and a window's own.** Taken: each step into a folder is a step of the browser's history, and the browser's Back and Forward do the window's when both lead to the same folder; the window's own Back and Forward (Alt+Left, Alt+Right, the buttons) add no step there. Otherwise the browser's show the window of that address, or open one, as before. Open: whether the browser's history should instead be left alone by steps inside a window.
+- **Ctrl+click on a name in a folder's list** is the browser's there, as the name is a link: it opens the address in a tab of the browser. The app's "Open in new tab" is Ctrl+Enter, middle click and Ctrl+double click, as on the desktop. Open: whether Ctrl+click on the name should make a tab of the window instead.
+- **Keys for "New tab…", "Next tab", "Previous tab"** are the browser's own (Ctrl+N, Ctrl+Tab, Ctrl+Page Down) and can't be had by a page. Taken: no keys there; ☰, the search, and Alt+1 to Alt+9. Open: other keys for the page.
+- **Where the tab strip is in a page.** Taken: as `strip_position` says, so by default the last line of the bar, between the buttons and what the window shows.
+- **The same folder in two windows or tabs of a page** is possible, as on the desktop; after a reload only one of them is there, as the page keeps what belongs to a window by the thing's address.
+
 ## Files
 - **Keys while dragging, on empty space of the desktop or on something that isn't a folder.** Taken: they do nothing there, and the drop opens the thing. Open: whether Ctrl should put a copy into the folder for pasted things.
 - **A link to something in the same folder** gets a number, like a copy ("a 2.txt"). Taken: that; other file managers write "Link to a.txt".

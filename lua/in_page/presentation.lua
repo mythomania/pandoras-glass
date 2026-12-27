@@ -1,4 +1,5 @@
 -- How the windows of things are shown in a page (everything.presentation): each is an `article`, and in_page.desk has their places.
+-- The tabs of a window are articles of their own, of which the desk shows one; the others stay in the page, hidden, and go on with what they do by themselves.
 --
 --   presentation.new(browser, bridge, shared) -> a Shown (in_page.parts). bridge: what it needs that is still written in JavaScript
 local backdrops = require("in_page.backdrop")
@@ -38,6 +39,8 @@ local M = {}
 local SLOP, FIRST_W, FIRST_H = 4, 640, 480
 -- How long after something was done it's saved.
 local SAVE_MS = 300
+-- The attribute of a window's element that has the window's id on the desk.
+local OWNER = "data-window"
 
 -- The path of an element of a window by its id, which begins with the prefix of the window: undoes ui.markup's id_of. nil: it isn't one
 local function path_of(browser, id)
@@ -124,12 +127,17 @@ function M.new(browser, bridge, shared)
 	end)
 	document.listen.dragover(refuse)
 	document.listen.drop(refuse)
+	-- open_as, for what it opens in a window that is there.
+	local open_here = nil --: is(open_here, Optional(Function({ parts.Named, presentations.Options, Optional(Boolean) }, { Optional(Window), Optional(String) })))
 	-- What the next window is called, as the interface for all presentations has no word for it.
 	local next_named = nil --: is(next_named, Optional(parts.Named))
 	local count = 0
 
-	local function open_as(named, options)
-		--: is(named, parts.Named); is(options, presentations.Options)
+	-- How many tabs each window on the desk has, by its id.
+	local tabs_in = {} --: is(tabs_in, Map(String, Number))
+	-- instead: the window `named.id` is there already, and shows this from now on (Window.replace, Window.add).
+	local function open_as(named, options, instead)
+		--: is(named, parts.Named); is(options, presentations.Options); is(instead, Optional(Boolean))
 		count = count + 1
 		-- id: of the window on the desk; what is docked in one goes with it.
 		local docked = named.docked
@@ -140,6 +148,7 @@ function M.new(browser, bridge, shared)
 		local root, title = document.createElement("article"), options.title
 		root.tabIndex = -1
 		root.setAttribute("aria-label", title)
+		if not docked then root.setAttribute(OWNER, id) end
 		-- What the menu has now, and the ui.chooser whose panel is open.
 		local items = {} --: is(items, List(things.Item))
 		local chooser = nil --: is(chooser, Optional(String))
@@ -214,7 +223,7 @@ function M.new(browser, bridge, shared)
 			local function rule(name) return sheet[name] end
 			--: is_function(rule, { String }, { Optional(looks.Rule) })
 			chooser_noted:read("open")
-			local made = bar.of({ title = title, above = named.above(), controls = options.controls(), seen = seen, rule = rule, opened = chooser, open_chooser = open_chooser, close = not docked and close_it or nil, menu = function() return items end })
+			local made = bar.of({ tabs_above = shared.tabs_above(), title = title, above = named.above(), controls = options.controls(), seen = seen, rule = rule, opened = chooser, open_chooser = open_chooser, close = not docked and close_it or nil, menu = function() return items end })
 			local main, side = own.main, own.side
 			local dialogs, top = {}, { made.group } --: is(dialogs, List(things.Dialog)); is(top, List(things.Thing))
 			for _, one in ipairs(own.dialogs or {}) do dialogs[#dialogs + 1] = one end
@@ -276,16 +285,20 @@ function M.new(browser, bridge, shared)
 		else end
 		local first = options.first or { w = FIRST_W, h = FIRST_H }
 		local function entry_of()
+			local there = instead and desk.show(id, root) or nil
+			if there then return there end
 			if not docked then return desk.add(id, root, first.w, first.h, known) end
 			docked.inside.replaceChildren(root)
 			return { root = root, keep = function() end, moved = function() end, y = 0, is_shown = true }
 		end
 		--: is_function(entry_of, {}, { desks.Entry })
 		local entry = entry_of()
-		entry.moved = function()
+		if not docked then tabs_in[id] = (tabs_in[id] or 0) + 1 end
+		local function moved()
 			local one = not docked and desk.stands(id) or nil
 			if one then options.remember("place", { is = "object", fields = { x = one.x, y = one.y, is_filling = one.is_filling } }) end
 		end
+		entry.moved = moved
 		-- Outside of the panel of a chooser is its backdrop, which belongs to it.
 		root.listen.click(function(e)
 			local target = browser.Element.of(e.target)
@@ -344,8 +357,16 @@ function M.new(browser, bridge, shared)
 			shown.keep()
 			gone.abort()
 			browser.clearTimeout(timer)
-			local was_active = false
-			if docked then root.remove() else was_active = desk.remove(id) end
+			local was_active, left = false, (tabs_in[id] or 1) - 1
+			if docked then root.remove()
+			elseif left > 0 then
+				-- Another tab of the window is shown by then (everything.tabs).
+				tabs_in[id] = left
+				root.remove()
+			else
+				tabs_in[id] = nil
+				was_active = desk.remove(id)
+			end
 			options.closed(is_lost)
 			desk.place()
 			if not was_active then return end
@@ -524,7 +545,48 @@ function M.new(browser, bridge, shared)
 				end)
 			end }
 		end
-		return { close = docked and docked.close or close_it, forget = function() end, go_to = function() desk.activate(id) end, come_forward = function() desk.activate(id) end, set_title = function(now)
+		-- Something else in this window: what the desk shows there from now on.
+		local function open_beside(new)
+			--: is(new, presentations.Options)
+			local open_again = open_here
+			if signal.aborted or not open_again then return nil, "the window was closed." end
+			-- What it was named as is the name of this window from now on, for what asked for the name before.
+			local now = next_named or named
+			next_named, now.id = nil, id
+			-- Before the element in front is hidden, where nothing has a scroll position.
+			entry.keep()
+			return open_again({ docked = nil, id = id, above = function() return now.above() end, takes_files = now.takes_files }, new, true)
+		end
+		--: is_function(open_beside, { presentations.Options }, { Optional(Window), Optional(String) })
+		-- What is docked in a window goes with what it's docked to.
+		local replace = not docked and function(new)
+			--: is(new, presentations.Options)
+			local window, why = open_beside(new)
+			if not window then return nil, why end
+			gone.abort()
+			browser.clearTimeout(timer)
+			tabs_in[id] = (tabs_in[id] or 1) - 1
+			root.remove()
+			options.closed(false)
+			return window, nil
+		end or nil
+		local function come()
+			if signal.aborted or entry.root == root then return end
+			entry.keep()
+			desk.show(id, root)
+			entry.keep, entry.moved = shown.keep, moved
+			if desk.active() ~= id then return end
+			root.focus({ preventScroll = true })
+			shared.activated(id)
+		end
+		-- The middle button on an item, as in a window.
+		root.listen.mouseup(function(e)
+			local target = browser.Element.of(e.target)
+			if e.button ~= 1 or not target or target.closest("article > header, menu, dialog") then return end
+			local x, y = inside(e.clientX, e.clientY)
+			if options.press("item:middle", false, { x = x, y = y, is_held = false }) then e.preventDefault() end
+		end, { signal = signal })
+		return { replace = replace, add = not docked and open_beside or nil, come = not docked and come or nil, is_front = function() return docked ~= nil or entry.root == root end, close = docked and docked.close or close_it, forget = function() end, go_to = function() desk.activate(id) end, come_forward = function() desk.activate(id) end, set_title = function(now)
 			title = now
 			root.setAttribute("aria-label", title)
 		end, size = function()
@@ -569,7 +631,8 @@ function M.new(browser, bridge, shared)
 			-- The browser says itself when something is dragged.
 			drag = function() return false end, tools = tools }, nil
 	end
-	--: is_function(open_as, { parts.Named, presentations.Options }, { Optional(Window), Optional(String) })
+	--: is_function(open_as, { parts.Named, presentations.Options, Optional(Boolean) }, { Optional(Window), Optional(String) })
+	open_here = open_as
 	local function open(options)
 		--: is(options, presentations.Options)
 		local named = next_named or { docked = nil, id = "", above = function() return {} end, takes_files = false } --: is(named, parts.Named)
@@ -577,10 +640,16 @@ function M.new(browser, bridge, shared)
 		return open_as(named, options)
 	end
 	--: is_function(open, { presentations.Options }, { Optional(Window), Optional(String) })
-	local preview_beside = side_previews({ browser = browser, desk = desk, owner = function() return next_named and next_named.id or "" end, open = open_as })
+	local preview_beside = side_previews({ browser = browser, desk = desk, owner = function()
+		local named = next_named
+		return function() return named and named.id or "" end
+	end, open = function(named, options) return open_as(named, options, nil) end })
 
 	return { colors = color_dialog.new(browser), own = { preview_beside = preview_beside, REMEMBERED = { "place" }, open = open, open_palette = function(options) return palettes.open(browser, bridge, put_backdrop, shared.bindings, shared.log, options) end },
-		activate = desk.activate, active = desk.active, is_single = desk.is_single, name = function(named) next_named = named end }
+		activate = desk.activate, active = desk.active, is_single = desk.is_single, name = function(named) next_named = named end, owner_of = function(node)
+			local root = node.closest("article[" .. OWNER .. "]")
+			return root and root.getAttribute(OWNER) or nil
+		end }
 end
 --: is_function(M.new, { browsers.Window, parts.Bridge, parts.Shared }, { parts.Shown })
 

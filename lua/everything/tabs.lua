@@ -77,6 +77,17 @@ local TAB = "application/x-everything-tab"
 -- "Go to tab 1" to "Go to tab 9".
 local NUMBERED = 9
 
+-- The id of a window in what a dragged tab is offered as; -1: it's none. Read digit by digit, as a page has no tonumber.
+local DIGITS = { ["0"] = 0, ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = 5, ["6"] = 6, ["7"] = 7, ["8"] = 8, ["9"] = 9 } --: is(DIGITS, Map(String, Number))
+local function id_in(text)
+	--: is(text, String)
+	if not text:find("^%d+$") then return -1 end
+	local id = 0
+	for digit in text:gmatch("%d") do id = id * 10 + (DIGITS[digit] or 0) end
+	return id
+end
+--: is_function(id_in, { String }, { Number })
+
 local function kept_of(state)
 	--: is(state, Optional(Json))
 	if type(state) ~= "table" or state.is ~= "object" then return nil, 0, false end
@@ -282,7 +293,7 @@ function M.new(o)
 	end, take = function(given, onto, index)
 		if not given.types[TAB] then return o.take(given, onto) end
 		given.read(TAB, function(text)
-			local own = text and o.own_of(tonumber(text) or -1)
+			local own = text and o.own_of(id_in(text))
 			-- A window's thing that was dragged from something that is no window of its own (a preview beside a folder) is opened as a file.
 			if not own and o.takes(given) then return o.take(given, onto) end
 			given.done()
