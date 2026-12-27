@@ -3,8 +3,8 @@
 -- has is read when somebody looks at such a part of it, or sorts or filters by it, a few things at a time.
 --
 --   set_parts.id(name) -> the id of the part for this name: "set_" and the name, without blanks. set_parts.name(id) -> the name, or nil if it isn't such a part
---   set_parts.more({ names, kind_of, of, follow, suggest }) -> the arranging.More of all this, for a Way that lists things. names(), kind_of(name), of(thing), follow(hear): as
---     everything.set_properties has them; suggest: what its suggest(false, nil) gives, for the filter's text; nil: nothing is offered there. A name that comes while a list is open is a part of it from then on
+--   set_parts.more({ names, kind_of, of, follow, key_of, suggest }) -> the arranging.More of all this, for a Way that lists things. names(), kind_of(name), of(thing), follow(hear),
+--     key_of(at): as everything.set_properties has them; suggest: what its suggest(false, nil) gives, for the filter's text; nil: nothing is offered there. A name that comes while a list is open is a part of it from then on
 --     A word of the filter that is the name of such a part, a colon and a value is compared as the search compares it (everything.typed_search): rating:>3, tag:blue, due:
 --     and for:"the harbor project"
 --   The parts of it:
@@ -12,7 +12,8 @@
 --   set_parts.new({ of, came, at_once }) -> Read. of(key) -> the Settable of the thing with this key of the list, or nil. came(key): what it has is known now, later
 --     at_once: so many are read at the same time
 --     Read: known(key) -> its properties; nil: not read yet. want(key, is_first): reads it unless it's known or on its way. is_first: before those that wait
---       again(keys): these may have others now; nil: all. They stay known as they were until they're read. stop(): what waits isn't read
+--       again(keys): these may have others now; nil: all. They stay known as they were until they're read. again_if(is_meant): those of the known ones for whose
+--       key it says so. stop(): what waits isn't read
 --   set_parts.supply(inner, read, kind, kind_of, pieces, suggest) -> the arranging.Supply that also has the parts of a `kind` made here. pieces: its `pieces`. suggest: its `suggest`
 local arranging = require("everything.arranging")
 local percent = require("web.percent")
@@ -30,7 +31,8 @@ local M = {}
 --:   names = Function({}, { List(String) }),
 --:   kind_of = KindOf,
 --:   of = Function({ thing.Thing }, { settable.Settable }),
---:   follow = Function({ Function({}, {}) }, { Function({}, {}) }),
+--:   follow = Function({ Function({ Optional(List(String)) }, {}) }, { Function({}, {}) }),
+--:   key_of = Function({ String }, { String }),
 --:   suggest = Optional(Function({ String, Number }, { List(arranging.Suggestion) })),
 --: }
 
@@ -43,6 +45,7 @@ local M = {}
 --:   known = Function({ String }, { Optional(List(property.Property)) }),
 --:   want = Function({ String, Boolean }, {}),
 --:   again = Function({ Optional(List(String)) }, {}),
+--:   again_if = Function({ Function({ String }, { Boolean }) }, {}),
 --:   stop = Function({}, {}),
 --: }
 
@@ -127,6 +130,10 @@ function M.new(o)
 			for key in pairs(known) do all[#all + 1] = key end
 		end
 		for _, key in ipairs(all) do if known[key] then want(key, false) end end
+	end, again_if = function(is_meant)
+		local all = {} --: is(all, List(String))
+		for key in pairs(known) do if is_meant(key) then all[#all + 1] = key end end
+		for _, key in ipairs(all) do want(key, false) end
 	end, stop = function()
 		for _, key in ipairs(waiting) do is_asked[key] = nil end
 		waiting = {}
@@ -211,9 +218,16 @@ function M.more(o)
 			return one and o.of(one) or nil
 		end, came = came, at_once = 4 })
 		-- A name that is set or declared while the list is open is a part from then on.
-		local stop = o.follow(function()
+		local stop = o.follow(function(keys)
 			for _, name in ipairs(o.names()) do if not is_name(name) then kind.parts[#kind.parts + 1] = part_of(name, o.kind_of) end end
-			read.again(nil)
+			if not keys then return read.again(nil) end
+			-- Only what changed is read again: of the things that this list has read, those with one of these keys.
+			local is_meant = {} --: is(is_meant, Set(String))
+			for _, key in ipairs(keys) do is_meant[key] = true end
+			read.again_if(function(key)
+				local one = thing_of(key)
+				return one ~= nil and is_meant[o.key_of(one.at)] == true
+			end)
 		end)
 		local function typed(word)
 			--: is(word, String)
