@@ -1,7 +1,7 @@
 -- The kinds of lists that aren't folders, as data (everything.arranging's Kind): what each can show, be sorted by and be filtered by. The id of a part is the name of the property
--- that it shows (running.program_rows, schedules.service_rows), and its name ends as everything.words writes its values.
+-- that it shows (running.program_rows, schedules.service_rows, everything.sound_rows), and its name ends as everything.words writes its values.
 --
---   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
+--   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.sounds: what gives and takes sound. list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
 local arranging = require("everything.arranging")
 
 local M = {}
@@ -52,7 +52,23 @@ M.services = { id = "services", label = "Services", has_folders = false, words_i
 	} }
 --: is(M.services, arranging.Kind)
 
-M.all = { M.programs, M.services } --: is(M.all, List(arranging.Kind))
-M.every = { arranging.FOLDER, M.programs, M.services } --: is(M.every, List(arranging.Kind))
+M.sounds = { id = "sounds", label = "Audio apps and devices", has_folders = false, words_in = nil,
+	parts = {
+		{ id = "app", name = "app", label = "App", wide = 9, begins_down = false },
+		{ id = "direction", name = "direction", label = "Direction", wide = 5, begins_down = false },
+		{ id = "connected_to", name = "connected_to", label = "Connected to", wide = 22, begins_down = false },
+		{ id = "is_active", name = "is_active", label = "Active", wide = 4, begins_down = true },
+		{ id = "kind", name = "kind", label = "Type", wide = 5, begins_down = false },
+	},
+	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
+	layout = { as = "list", tiles = "direction connected_to", list = "app direction connected_to is_active", preview = "false", preview_wide = "320" },
+	groups = {
+		{ id = "direction", label = "Direction", name = "direction", is = "text", choices = { choice("plays", "Plays", nil, nil), choice("records", "Records", nil, nil), choice("both", "Plays and records", nil, nil) } },
+		{ id = "kind", label = "Type", name = "kind", is = "text", choices = { choice("app", "App", nil, nil), choice("device", "Device", nil, nil), choice("monitor", "Monitor", nil, nil) } },
+	} }
+--: is(M.sounds, arranging.Kind)
+
+M.all = { M.programs, M.services, M.sounds } --: is(M.all, List(arranging.Kind))
+M.every = { arranging.FOLDER, M.programs, M.services, M.sounds } --: is(M.every, List(arranging.Kind))
 
 return M

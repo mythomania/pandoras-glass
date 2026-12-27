@@ -1,8 +1,10 @@
 -- The view "Sound connections" (everything.ways.sound_connections): its address, the line in `begins` that hands out what gives and takes sound, the action that opens it, and
 -- what its Way gets of this computer.
 --
---   sound_connections.places({ sys, open, saving, state, log }) -> { begins, tools }, as everything.starting.lists has them. open(at, title): shows what is at an address.
+--   sound_connections.places({ sys, open, saving, state, log }) -> { begins, tools, listed }, as everything.starting.lists has them. open(at, title): shows what is at an address.
 --     saving: files.saving's, and state: the folder of the app's state, where the remembered connections are kept (KEPT)
+--     listed: nil without a sound server. Else listing(): the same things as a list (everything.listed_sounds), which everything.starting.lists gives an address
+--   sound_connections.AT: the address of the view
 --   sound_connections.said(sys) -> the options of the Way: the icons of programs, what their desktop entries call them, and the windows of all programs
 --
 -- The graph is linux.system's sound_graph: the user's PipeWire server, with what its session manager lets this user connect. A system without one has the view too, which
@@ -15,7 +17,10 @@ local json = require("web.json")
 local results = require("results")
 local values = require("web.values")
 
+local M = {}
+
 local AT = "sound_connections"
+M.AT = AT
 -- Pixels: as large as a tile shows an icon on a screen of twice the density.
 local ICON = 64
 -- The file in the state folder: { "remembered": [ { "from": Identity, "to": Identity } ] }, an Identity as sounds.remembered_connections has it.
@@ -76,11 +81,21 @@ local function places(o)
 		end
 		return views
 	end
-	return { begins = { [AT] = function(side) return require("everything.sound_views_carried").SoundViews(side).write(views_now(), AT) end },
+	local listing
+	local listed = graph and { listing = function()
+		local told = M.said(sys)
+		listing = listing or require("everything.listed_sounds").listing({ tools = tools, views = views_now(), windows = told.windows, called = told.called })
+		return listing
+	end } or nil
+	return { listed = listed, begins = { [AT] = function(side) return require("everything.sound_views_carried").SoundViews(side).write(views_now(), AT) end },
 		tools = { { id = "sound_connections", run = function() o.open(AT, "Sound connections") end } } }
 end
 
-local function said(sys)
+-- One for each system, so that the desktop entries are read once for the view and the list.
+local saids = setmetatable({}, { __mode = "k" })
+function M.said(sys)
+	local made = saids[sys]
+	if made then return made end
 	local icons
 	local function icons_now()
 		if icons then return icons end
@@ -101,11 +116,14 @@ local function said(sys)
 		end, read_file = function(path) return (sys.files.read_file(path)) end, kind = function(path) return sys.files.kind(path) end })
 		return icons
 	end
-	return { icon = function(names, told)
+	made = { icon = function(names, told)
 		local path = icons_now().find(names)
 		if not path then return told(nil) end
 		sys.read_picture({ path = path }, { fit = { width = ICON, height = ICON } }, function(image) told(image) end)
 	end, windows = sys.windows or function(told) told(nil) end, called = function(names) return icons_now().entry_name(names.ids) end }
+	saids[sys] = made
+	return made
 end
 
-return { places = places, said = said }
+M.places = places
+return M
