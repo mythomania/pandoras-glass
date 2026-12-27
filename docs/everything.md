@@ -281,6 +281,9 @@ The user went through docs/questions.md. Their words, by entry:
   still the case"
 - Hiding everything: "ooh can keybind to hide/unhide all"; all the app's windows: "yeah the windows at once"; as a global key: "yeah"
 - On Squares against ncdu: "is ncdu still faster than squares"
+- A compositor that stacks a window's popups above other windows (sway), and replacing popups by another kind of surface: "can be
+  popups on compositors that arent wrong right"
+- Agents deleting their own scratch files, under "anything we for sure no longer need, you're free to delete": "yes can confirm"
 
 ## Status, December 27, 2026
 
