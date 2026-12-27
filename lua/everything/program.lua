@@ -560,6 +560,9 @@ function M.new(o)
 	local tools = { now_ms = o.now_ms, wake = o.wake, unix_time = o.unix_time } --: is(tools, manys.Tools)
 	local many = { of = manys.of, whole = function(list, told) return manys.whole(list, tools, told) end } --: is(many, way.Manys)
 	local move_all = o.move_all
+	-- Shows a window's thing again where it is by now (travel's again), going through the folder it was opened from where that is by now. after(at) -> the new address of what has moved, or nil.
+	-- nil until there is travel.
+	local again_at = nil --: is(again_at, Optional(Function({ Own, Function({ String }, { Optional(String), Optional(String) }) }, {})))
 	local work = doing.new({ many = many, move_all = move_all and function(from_at, to_at, items, told)
 		local from, to = disk.path_of(from_at), disk.path_of(to_at)
 		if not from or not to then return told({}, "Moving several items at once isn't supported here.") end
@@ -570,10 +573,14 @@ function M.new(o)
 	end, moved = function(from_at, to_at)
 		local from, to = disk.path_of(from_at), disk.path_of(to_at)
 		if not from or not to then return end
+		local elsewhere = {} --: is(elsewhere, List(Own))
 		for _, one in ipairs(all) do
 			local path = disk.path_of(one.thing.at)
 			local now = path and after(path, from, to)
-			if now then one.moved(now == to and to_at or disk.at_of(reach, now), name_of(now)) end
+			if now then
+				one.moved(now == to and to_at or disk.at_of(reach, now), name_of(now))
+				elsewhere[#elsewhere + 1] = one
+			end
 			if path and from:match("^(.*)/") == path and to:match("^(.*)/") == path then one.renamed(name_of(from), name_of(to)) end
 		end
 		for _, one in ipairs(recent) do one.path = after(one.path, from, to) or one.path end
@@ -599,6 +606,9 @@ function M.new(o)
 		for _, one in ipairs(all) do if one.visits then one.visits.moved(moved_to) end end
 		local trouble = o.look.changes.moved(function(path) return after(path, from, to) end)
 		if trouble then o.log("The settings of " .. from .. " can't be changed: " .. trouble) end
+		-- Only once everything that is kept by the address has the new one, as the new view asks for it there.
+		local show_again = again_at
+		if show_again then for _, one in ipairs(elsewhere) do show_again(one, moved_to) end end
 		save()
 	end, changed = function(folder_at)
 		local path = disk.path_of(folder_at)
@@ -2252,6 +2262,21 @@ function M.new(o)
 		done_in.forget(function(one) return one == key end)
 	end
 	find_for_tab = function(own) open_finder(own, "tab", "", function() end, nil) end
+	again_at = function(own, after)
+		local steps, show = own.steps, travel.again
+		local out = steps and steps.out
+		local wrote = out and out()
+		local had = wrote ~= nil and values.fields(wrote) or {} --: is(had, Map(String, Json))
+		local at = had["at"]
+		local now = type(at) == "string" and after(at) or nil
+		if now then
+			local fields = {} --: is(fields, Map(String, Json))
+			for name, one in pairs(had) do fields[name] = one end
+			fields.at = now
+			own.hand(places.read(object(fields)))
+		end
+		if show then show(own) end
+	end
 	program = { travel = travel, steps_in = places.in_folder, tabs = tab_groups.tabbing, asking = asked_now.row, closing = function(own, is_lost, go_on)
 		-- A window that goes with the program or the desktop wasn't closed by the person: whoever asked hears that the program ended.
 		if is_lost or is_ending then return go_on() end

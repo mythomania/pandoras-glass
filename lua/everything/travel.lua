@@ -5,6 +5,7 @@
 --     beside(own, by), show(own, to): from any window that was handed a stepping, to a neighbor of its thing there; each is a visit that Back returns from
 --     open(at, name, state, into, told, from, wanted): opens the thing with this state in that presentation, in which `from` is shown until then; told(its window), or told(nil, why).
 --       With wanted.apart, what isn't shown as a place opens as it does by itself, and told() gets that window: one that isn't a place
+--     again(own): what the window shows has another address by now (Own.thing has it already): it's shown again there, in the same window, as it is; no visit is left by it
 --     before(key at) -> the state of a thing that was closed, or nil; took(at): it's shown again
 --     quietly(own, is_quiet): the view of this window is closed without the person closing a window
 --     steps_of: makes the stepping of a place that was left again, from what it wrote. is_alone(own): its window has no other tab
@@ -128,6 +129,33 @@ function M.new(o)
 	--: is_function(go, { Own, String, String, Optional(visits.Entry), Optional(stepping.Stepping), Boolean, Function({ Own, visits.Entry }, {}), Optional(String), Optional(String) }, { Boolean })
 	local function left_by(new, left) if new.visits then new.visits.left(left) end end
 	--: is_function(left_by, { Own, visits.Entry }, {})
+	-- A view is made for one address, and what it's given there (way.Around) holds it. So for another address there is another view, with the state of this one.
+	local function again(own)
+		--: is(own, Own)
+		local into = own.again_here()
+		if not into then return end
+		local state = {} --: is(state, Map(String, Json))
+		for id, one in pairs(fields_of(own.out())) do state[id] = one end
+		-- These stay with the window, and are handed to the new view below.
+		state.visits, state.steps = nil, nil
+		-- What it was doing goes on (way.Around's goes_on), as in a tab that moves to another window.
+		state.at, state.goes_on = own.thing.at, true
+		local before, steps = own.visits, own.steps
+		o.quietly(own, true)
+		waiting[own.id] = waiting[own.id] or {}
+		o.open(own.thing.at, own.thing.name, { is = "object", fields = state }, into, function(new, why)
+			if not new then
+				o.quietly(own, false)
+				own.say(why)
+				return arrived(own, own)
+			end
+			o.took(new.thing.at)
+			new.visits = before
+			new.hand(steps)
+			arrived(own, new)
+		end, own, nil)
+	end
+	--: is_function(again, { Own }, {})
 
 	local parent_of = o.parent_of
 
@@ -170,7 +198,7 @@ function M.new(o)
 	end
 	--: is_function(step, { Own, String, Function({ stepping.Stepping, stepping.Known, Function({ Optional(stepping.Known) }, {}) }, {}) }, {})
 
-	return { known = known_of, beside = function(own, by)
+	return { known = known_of, again = function(own) in_turn(own, again) end, beside = function(own, by)
 		if not own.steps or not own.again_here() then return nil end
 		return function() step(own, by > 0 and "No next item" or "No previous item", function(steps, from, told) steps.step(from, by, told) end) end
 	end, show = function(own, to) step(own, "", function(_, _, told) told(to) end) end, into = function(one, own, is_any, steps, view, as_tab)
