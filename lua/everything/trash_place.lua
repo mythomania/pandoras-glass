@@ -2,11 +2,12 @@
 --
 --   trash_place.new(options) -> TrashPlace. options:
 --     trash: files.trash' Trash. reach. kind(path): "dir", "file" for everything else that is there, or nil. make_folders(path): makes the folder and those above it that aren't there; nil, or why not
+--     find(at, name, told): the thing there, or nil and why not.
 --     confirm(asked): everything.confirm's. shown(path): as displayed to users. put_back(places, told): everything.doing's. delete(items, from, as): everything.deleting's ask
 --   TrashPlace:
 --     at: the address of the place (trash_place.PLACE). is_in(thing): it's in a trash, at any depth. holds(thing): it's an item of a trash itself, with a noted origin to go back to
 --     put_back(things, from): each to where it was, in one step that can be undone. Folders that are gone are made again. If something has one of the names now, it asks
---       first, and then either keeps both (the item gets a number) or does nothing: nothing is ever replaced
+--       first, and then keeps both (the item gets a number), replaces (what is there goes to the trash first, as a step before), or does nothing
 --     empty(from): deletes every item of every trash permanently, after asking with how much that is
 --     take(things, from): moves them to the trash, those that aren't in it
 --     above(at) -> the address of the place and its name, if what is at this address is an item of a trash itself; nil: it isn't
@@ -34,6 +35,7 @@ M.PLACE, M.TITLE = "trash", "Trash"
 --:   reach = reaching.Reach,
 --:   kind = Function({ String }, { Optional(String) }),
 --:   make_folders = Function({ String }, { Optional(String) }),
+--:   find = Function({ String, String, Function({ Optional(Thing), String }, {}) }, {}),
 --:   confirm = Function({ confirms.Asked }, {}),
 --:   shown = Function({ String }, { String }),
 --:   put_back = Function({ List(doing.BackPlace), doing.Done }, {}),
@@ -93,7 +95,28 @@ function M.new(o)
 		local folder, name = split(first)
 		local _, in_folder = split(folder or "")
 		o.confirm({ question = #taken == 1 and "“" .. (name or first) .. "” already exists in “" .. (in_folder or folder or "/") .. "”" or #taken .. " items already exist in their original locations",
-			about = (#taken == 1 and o.shown(first) .. "\nKeep both puts the item back under a name with a number." or "Keep both puts these items back under names with a number.") .. "\nNothing is replaced.", yes = "Keep both", run = go })
+			about = (#taken == 1 and o.shown(first) .. "\nKeep both puts the item back under a name with a number.\nReplace moves the one that is there to the trash first." or "Keep both puts these items back under names with a number.\nReplace moves those that are there to the trash first."),
+			yes = "Keep both", run = go, other = { text = "Replace", is_destructive = true, run = function()
+				-- What is there goes to the trash, as a step of its own that Undo takes back, and then each item has its name free.
+				local there = {} --: is(there, List(Thing))
+				local function find(i)
+					--: is(i, Number)
+					local path = taken[i]
+					if not path then
+						return o.remove(there, function(change, why)
+							from.did(change, why)
+							if change then go() end
+						end)
+					end
+					o.find(disk.at_of(o.reach, path), path:match("([^/]+)/*$") or path, function(one, why)
+						if not one then return from.say(why) end
+						there[#there + 1] = one
+						find(i + 1)
+					end)
+				end
+				--: is_function(find, { Number }, {})
+				find(1)
+			end } })
 	end
 	--: is_function(put_back, { List(Thing), From }, {})
 

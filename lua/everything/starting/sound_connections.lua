@@ -71,23 +71,20 @@ local function places(o)
 	local graph = sys.sound_graph
 	local read, write = kept(o.saving, o.state .. "/" .. KEPT, o.log)
 	local keeper = graph and require("sounds.remembered_connections").keeper({ graph = graph, tools = tools, read = read, write = write })
-	local views
-	local function views_now()
-		if views then return views end
-		if graph and keeper then views = require("everything.sound_views").of(tools, graph, keeper) else
-			local function refuse(told) return results.later(tools, told, results.failed("PipeWire is required")) end
-			local function refuse_change(_, told) return refuse(told) end
-			views = { look = refuse, follow = function() return { stop = function() end } end, connect = refuse_change, disconnect = refuse_change, remember = refuse_change, remember_kept = refuse_change, forget = refuse_change, levels = nil }
-		end
-		return views
+	if not keeper then
+		-- Without a sound server: a keeper of a graph that can't be looked at, so that the view opens and says so.
+		local function refuse(told) return results.later(tools, told, results.failed("PipeWire is required")) end
+		local function refuse_change(_, told) return refuse(told) end
+		local function follow() return { stop = function() end } end
+		keeper = { graph = { look = refuse, follow = follow, connect = refuse_change, disconnect = refuse_change, levels = nil }, look = refuse, follow = follow, remember = refuse_change, add = refuse_change, forget = refuse_change }
 	end
 	local listing
 	local listed = graph and { listing = function()
 		local told = M.said(sys)
-		listing = listing or require("everything.listed_sounds").listing({ tools = tools, views = views_now(), windows = told.windows, called = told.called })
+		listing = listing or require("everything.listed_sounds").listing({ tools = tools, graph = graph, windows = told.windows, called = told.called })
 		return listing
 	end } or nil
-	return { listed = listed, begins = { [AT] = function(side) return require("everything.sound_views_carried").SoundViews(side).write(views_now(), AT) end },
+	return { listed = listed, begins = { [AT] = function(side) return require("sounds.connection_keeper_carried").Keeper(side).write(keeper, AT) end },
 		tools = { { id = "sound_connections", run = function() o.open(AT, "Sound connections") end } } }
 end
 

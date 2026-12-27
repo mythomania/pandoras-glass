@@ -1,7 +1,7 @@
 -- The kinds of lists that aren't folders, as data (everything.arranging's Kind): what each can show, be sorted by and be filtered by. The id of a part is the name of the property
--- that it shows (running.program_rows, schedules.service_rows, everything.sound_rows), and its name ends as everything.words writes its values.
+-- that it shows (running.program_rows, schedules.service_rows, everything.sound_rows, everything.history_rows), and its name ends as everything.words writes its values.
 --
---   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.sounds: what gives and takes sound. list_kinds.trash: what is in the trash (files.trashed, shown by everything.ways.trash). list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
+--   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.sounds: what gives and takes sound. list_kinds.history: the steps that can be undone and redone. list_kinds.trash: what is in the trash (files.trashed, shown by everything.ways.trash). list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
 local arranging = require("everything.arranging")
 
 local M = {}
@@ -86,7 +86,23 @@ M.trash = { id = "trash", label = "Trash", has_folders = true, words_in = "title
 	} }
 --: is(M.trash, arranging.Kind)
 
-M.all = { M.programs, M.services, M.sounds, M.trash } --: is(M.all, List(arranging.Kind))
-M.every = { arranging.FOLDER, M.programs, M.services, M.sounds, M.trash } --: is(M.every, List(arranging.Kind))
+-- Sorted by `order` (everything.history_rows): the newest step first, and a window's steps as Undo takes them.
+M.history = { id = "history", label = "History", has_folders = false, words_in = nil,
+	parts = {
+		{ id = "thing", name = "thing", label = "In", wide = 12, begins_down = false },
+		{ id = "state", name = "state", label = "State", wide = 5, begins_down = false },
+		{ id = "done_at", name = "done_at_unix_seconds", label = "When", wide = 10, begins_down = true },
+		{ id = "note", name = "note", label = "Note", wide = 20, begins_down = false },
+		{ id = "order", name = "order", label = "Order", wide = 8, begins_down = true },
+	},
+	sort = { by = "order", direction = "descending", names = "natural", folders = "mixed" },
+	layout = { as = "list", tiles = "thing state", list = "thing state done_at note", preview = "false", preview_wide = "320" },
+	groups = {
+		{ id = "state", label = "State", name = "state", is = "text", choices = { choice("done", "Done", nil, nil), choice("undone", "Undone", nil, nil), choice("failed", "Can't undo or redo", nil, nil) } },
+	} }
+--: is(M.history, arranging.Kind)
+
+M.all = { M.programs, M.services, M.sounds, M.history, M.trash } --: is(M.all, List(arranging.Kind))
+M.every = { arranging.FOLDER, M.programs, M.services, M.sounds, M.history, M.trash } --: is(M.every, List(arranging.Kind))
 
 return M

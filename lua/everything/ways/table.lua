@@ -1073,6 +1073,13 @@ return function(o)
 						wrong(why)
 						done(why)
 					end)
+				end, shows_as = function() return is_text and "as_text" or "as_table" end, default_of = function(id)
+					local value, setting_of = id == "as_table" and "table" or id == "as_text" and "text" or nil, around.view_setting
+					local key = SEPARATORS[ending_of(around.thing.name)] == "\t" and "tsv" or "csv"
+					local setting = kind == "csv" and setting_of and setting_of(key) or nil
+					if not value or not setting then return nil end
+					local out = { label = key:upper(), is_now = (setting.value or "table") == value, set = function() setting.set(value) end } --: is(out, way.Default)
+					return out
 				end } --: is(made, way.View)
 				view = made
 				told(made)

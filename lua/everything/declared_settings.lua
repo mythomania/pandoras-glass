@@ -318,10 +318,29 @@ local function read_code_font(at)
 	return Font.read(at, "code font")
 end
 
+local Stacking = {}
+Stacking.__index = Stacking
+function Stacking.read(at)
+	--: is(at, At)
+	return setmetatable({
+		needs_readable_background = optional(at, "needs_readable_background", SWITCH, "Whether the window shows text that has to stay readable over other windows. Default: on for folders, text, tables and documents, off for images, videos and 3D models.", { unset = "by view" }),
+		opacity_gain = setting(at, "opacity_gain", PART, 0.5, "How much more opaque a window that needs a readable background is while it's over another window. 0: unchanged. 1: opaque."),
+		fade_below = setting(at, "fade_below", PART, 0.5, "How much another window of the app fades where a window that needs a readable background is over it. 0: unchanged. 1: hidden there."),
+	}, Stacking)
+end
+
+-- The states a window can be in, in the order their settings are put over the others: a later one counts more. everything.look_layers applies them.
+local STATES = { "unfocused", "over_window" } --: is(STATES, List(String))
+M.STATES = STATES
+local STATES_ABOUT = { unfocused = "Only while the window isn't focused.", over_window = "Only while the window is over another window." } --: is(STATES_ABOUT, Map(String, String))
+
 local Layer = {}
 Layer.__index = Layer
-function Layer.read(at)
-	--: is(at, At)
+-- is_state: it's the table of a state, which has no states itself.
+local function read_layer(at, is_state)
+	--: is(at, At); is(is_state, Boolean)
+	-- The same settings again for each state. Only declared here: they're read where the layers are put together, with the state's table as one more layer.
+	if not is_state then for _, state in ipairs(STATES) do read_layer(section(at, state, STATES_ABOUT[state] or ""), true) end end
 	return setmetatable({
 		font = read_font(section(at, "font", "Text font.")),
 		code_font = read_code_font(section(at, "code_font", "Code font. It needn't be monospace.")),
@@ -345,7 +364,12 @@ function Layer.read(at)
 		model = Model.read(section(at, "model", "3D models.")),
 		colors = Colors.read(section(at, "colors", "Colors such as #1d2127.")),
 		minimum_text_contrast = MinimumTextContrast.read(cascade(at, "minimum_text_contrast", "Text with less contrast than this gets an outline.")),
+		stacking = Stacking.read(section(at, "stacking", "Windows over other windows.")),
 	}, Layer)
+end
+function Layer.read(at)
+	--: is(at, At)
+	return read_layer(at, false)
 end
 M.read_layer = Layer.read
 
@@ -400,6 +424,9 @@ local function read_views(at)
 	out.character_card = optional(at, "character_card", choice({ "card", "file" }), "Character cards, in a PNG or as JSON. card: formatted. Default: as the picture or the JSON.", { unset = "file" })
 	out.sillytavern_chat = optional(at, "sillytavern_chat", choice({ "chat", "file" }), "SillyTavern chats (JSON Lines). chat: formatted. Default: as JSON Lines.", { unset = "file" })
 	for _, one in ipairs({ { id = "csv", label = "CSV" }, { id = "tsv", label = "TSV" } }) do out[one.id] = optional(at, one.id, choice({ "table", "text" }), one.label .. " files. Default: table.", { unset = "table" }) end
+	out.layered_image = optional(at, "layered_image", choice({ "image", "archive" }), "Krita and OpenRaster files. archive: the files in it, as a folder. Default: image.", { unset = "image" })
+	out.svg = optional(at, "svg", choice({ "image", "text" }), "SVG files. Default: image.", { unset = "image" })
+	out.audio = optional(at, "audio", choice({ "player", "spectrogram" }), "Audio files. Default: player.", { unset = "player" })
 	return out
 end
 --: is_function(read_views, { At }, { Views })
@@ -520,6 +547,7 @@ function Sound.read(at)
 		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
 		after_playing = setting(at, "after_playing", choice({ "stop", "next", "repeat" }), "stop", "After an audio file played in a folder ends. next: the folder's next audio file plays. repeat: the same file plays again."),
 		visualization = setting(at, "visualization", choice({ "spectrum", "oscilloscope", "none" }), "spectrum", "What moves with the audio that plays. none: nothing is computed."),
+		spectrum_shape = setting(at, "spectrum_shape", choice({ "smooth", "bars" }), "smooth", "Form of the spectrum. smooth: one curve through the heights of the bars."),
 		max_waveform_cache_mebibytes = setting(at, "max_waveform_cache_mebibytes", number(0, 65536), 128, "Disk space limit for the waveforms kept of audio files. Above it, the least recently used are deleted. 0: none are kept."),
 		spectrum_bars = setting(at, "spectrum_bars", whole(4, 128), 24, "Number of bars of the spectrum."),
 		spectrum_scale = setting(at, "spectrum_scale", choice({ "log", "mel" }), "log", "Frequency scale of the spectrum, 40 Hz–16 kHz."),
@@ -537,7 +565,7 @@ function Tabs.read(at)
 	--: is(at, At)
 	return setmetatable({
 		open_folder_in = setting(at, "open_folder_in", choice(OPENS_IN), "same_tab", "Where a folder opens from another window. same_tab: in its place, with Back leading there again."),
-		open_file_in = setting(at, "open_file_in", choice(OPENS_IN), "same_tab", "Where a file opens from a folder. same_tab: in the folder's place, with Back leading there again."),
+		open_file_in = setting(at, "open_file_in", choice(OPENS_IN), "new_window", "Where a file opens from a folder. same_tab: in the folder's place, with Back leading there again."),
 		strip_position = setting(at, "strip_position", choice({ "below_controls", "above_controls" }), "below_controls", "Where the tab strip is: between the window and the controls above it, or above those."),
 	}, Tabs)
 end
@@ -575,7 +603,7 @@ function Settings.read(at)
 		max_thumbnails_megabytes = setting(at, "max_thumbnails_megabytes", number(0, 1048576), 500, "Thumbnails of images and videos kept on the disk. Above this, those not viewed for the longest are deleted. 0: none are kept."),
 		max_drag_preview_megabytes = setting(at, "max_drag_preview_megabytes", number(0, 512), 16, "Largest image that is previewed in a folder while it's dragged from another app. 0: never."),
 		edited_jpeg_quality = optional(at, "edited_jpeg_quality", whole(1, 100), "Quality of an edited JPEG that has to be re-encoded, such as after cropping its left or top edge. 100: best, largest.", { unset = "as the file" }),
-		appearance = Appearance.read(section(at, "appearance", "Colors, fonts, transparency and views. by_type overrides default, and by_path overrides by_type.")),
+		appearance = Appearance.read(section(at, "appearance", "Colors, fonts, transparency and views. by_type overrides default, and by_path overrides by_type. In each, unfocused and over_window hold the same settings for windows in that state, and override all of the others.")),
 		default_view = read_views(section(at, "default_view", "How files open, by format.")),
 		json_schemas = JsonSchemas.read(section(at, "json_schemas", "JSON Schemas of data files (JSON, YAML, TOML and similar).")),
 		web_access = WebAccess.read(section(at, "web_access", "Loading from the web. A server that is asked learns when a file is opened and this computer's IP address.")),

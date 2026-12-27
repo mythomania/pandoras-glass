@@ -2,7 +2,7 @@
 -- opens, previews, is dragged and is deleted as anywhere else. It has what a folder has no column for: where an item was, and when it was trashed.
 --
 --   trash(o, of) -> a Way. o: as everything.list_view has them. of: id: of the Way. shows: the type of the listing. kind: what can be shown, sorted and filtered
---     (list_kinds.trash). labels: of the actions that are worded for this kind of list, by their ids (everything.shipped's list_labels)
+--     (list_kinds.trash). labels: of the actions that are worded for this kind of list, by their ids (everything.shipped's list_labels). shown(path): as a path is written for people
 --
 -- The rows say where the items are; the folders of the trash that have them are listed as folders (with what is hidden, as a name with a dot is an item like any other),
 -- and a row whose item isn't in its folder isn't shown. Everything is read again when the listing says that something changed, paced as a folder's.
@@ -27,6 +27,7 @@ local way = require("everything.way")
 --:   shows = String,
 --:   kind = arranging.Kind,
 --:   labels = Map(String, String),
+--:   shown = Function({ String }, { String }),
 --: }
 -- One item. folder, name: where it is in the trash. origin: the path that it had. called: its name there. at: its address. mark: of the row
 --: Item = {
@@ -103,7 +104,7 @@ return function(o, of)
 			local all, i = number_of(item)
 			if not item or not all then return nil end
 			if part == "size" then return all.size(i) elseif part == "date" then return all.changed_at(i) elseif part == "type" then return all.is_folder(i) and "Folder" or kinds.type_text(item.called)
-			elseif part == "origin" then return (split(item.origin)) elseif part == "trashed" then return item.trashed end
+			elseif part == "origin" then return of.shown((split(item.origin)) or "") elseif part == "trashed" then return item.trashed end
 			return nil
 		end
 		--: is_function(value, { String, String }, { Optional(OneOf(String, Number)) })
@@ -239,6 +240,8 @@ return function(o, of)
 		end)
 		local view = shown.view
 		local close = view.close
+		-- Folders in it are gone into in the same window, and it is gone to from a folder (everything.travel).
+		view.is_place = true
 		view.label = function(id) return of.labels[id] end
 		view.close = function(done)
 			following.stop()

@@ -11,6 +11,7 @@
 --     add(name, content, folder_at, told): told(change, "", at). content: a text, or a function that writes the file: content(folder_at, name, told); told(nil), or told(why). add_all(all, folder_at, told): the same for several, as one change; at: of the last one
 --       New: name, which gets a number if it's taken. write(name, told): writes it, with the name that it gets; told(nil), or told(why)
 --     unpack(thing, told) -> a Running: copies what an archive contains to where the archive is (docs/archives.md). One top entry comes as itself, several in a folder named after the archive
+--     pack(things, folder_at, name, format, told) -> a Running: a new archive in that folder with these things in it (docs/archives.md). name gets a number if it's taken. format: a files.packing's id
 --     again(data): restores a change from its `kept` (way.Change), after a restart; nil: it isn't from here
 --     put_in_trash(at, content, told): moves this content to the trash, as if the thing at that address had been deleted with it. told(nil), or told(why)
 --     put_back(places, told): moves items of the trash to the folders and names that they are to have again (BackPlace), which get a number if they're taken
@@ -56,14 +57,14 @@ local M = {}
 --:   folder_at = String,
 --:   name = String,
 --: }
---: Files = { trashed = Function({ String }, { Optional(Noted) }), inside_at = Function({ String }, { Optional(String) }), carry = Function({ Thing, String, String, String, Copied }, { Optional(results.Running) }), key = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }), put_in_trash = Function({ Thing, Put, Optional(Noted) }, {}), put_back = Function({ Thing, String, String, Told }, {}), keep_in_trash = Function({ String, String, Told }, {}), copy = Function({ Thing, String, String, Copied }, { Optional(results.Running) }) }
+--: Files = { trashed = Function({ String }, { Optional(Noted) }), inside_at = Function({ String }, { Optional(String) }), carry = Function({ Thing, String, String, String, Copied }, { Optional(results.Running) }), key = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }), put_in_trash = Function({ Thing, Put, Optional(Noted) }, {}), put_back = Function({ Thing, String, String, Told }, {}), keep_in_trash = Function({ String, String, Told }, {}), copy = Function({ Thing, String, String, Copied }, { Optional(results.Running) }), pack = Optional(Function({ List(Thing), String, String, String, Copied }, { Optional(results.Running) })) }
 --: Done = Function({ Optional(Change), String }, {})
 --: New = { name = String, is_folder = Boolean, write = Function({ String, Told }, {}) }
 --: Mover = Function({ List(Thing), String, Done }, {})
 --: Added = Function({ Optional(Change), String, String }, {})
 --: Options = { files = Files, reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(way.ToMove), Function({ List(way.MovedItem), String }, {}) }, {})) }
 --: Content = OneOf(String, Function({ String, String, Told }, {}))
---: Doing = { link = Function({ List(Thing), String, Done }, {}), unpack = Function({ Thing, Done }, { results.Running }), actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Running }), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), add_all = Function({ List(New), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), put_back = Function({ List(BackPlace), Done }, {}), again = Function({ Json }, { Optional(Change) }) }
+--: Doing = { link = Function({ List(Thing), String, Done }, {}), unpack = Function({ Thing, Done }, { results.Running }), pack = Function({ List(Thing), String, String, String, Done }, { results.Running }), actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Running }), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), add_all = Function({ List(New), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), put_back = Function({ List(BackPlace), Done }, {}), again = Function({ Json }, { Optional(Change) }) }
 -- One thing that was moved, and where it is now.
 -- is_back: it was already moved back when undoing the others failed. told_by: its version after the last move; nil: unknown.
 -- noted: it was moved out of the trash, which had noted this of it: moving it back puts it into the trash again as it was, wherever the trash then has it.
@@ -782,6 +783,28 @@ function M.new(o)
 	end
 	--: is_function(unpack, { Thing, Done }, { results.Running })
 
+	local function pack(all, folder_at, name, format, told)
+		--: is(all, List(Thing)); is(folder_at, String); is(name, String); is(format, String); is(told, Done)
+		local steps, place, make = results.steps_with_progress(), thing.place(folder_at), files.pack
+		free_name(place, name, false, function(free, trouble)
+			if not free then return told(nil, trouble) end
+			if steps.is_stopped() then return told(nil, "Compressing was stopped.") end
+			local running = make and make(all, folder_at, free, format, function(why, losses)
+				if why then return told(nil, steps.is_stopped() and "Compressing was stopped." or "Can't compress: " .. why) end
+				o.changed(place)
+				look(thing.in_folder(reach, place, free), function(there)
+					told(added(called("compress", all, nil), place, { free }, { there and thing.told_by(there) or "" }, nil), losses_text("compressed", losses) or "")
+				end)
+			end)
+			if not running then return told(nil, "Only files and folders on this computer can be compressed.") end
+			local follow = running.follow_progress
+			if follow then follow(steps.tell_progress) end
+			steps.now(running)
+		end)
+		return steps.running
+	end
+	--: is_function(pack, { List(Thing), String, String, String, Done }, { results.Running })
+
 	local function put_in_trash(at, content, told)
 		--: is(at, String); is(content, String)
 		--: is(told, Told)
@@ -1076,7 +1099,7 @@ function M.new(o)
 	end
 	--: is_function(actions_of, { List(Thing), Done, Optional(Mover) }, { List(invoking.Action) })
 
-	return { link = link, unpack = unpack, actions_of = actions_of, move = move, copy = copy, remove = remove, add = add, add_all = add_all, put_in_trash = put_in_trash, put_back = put_back, again = again }
+	return { link = link, unpack = unpack, pack = pack, actions_of = actions_of, move = move, copy = copy, remove = remove, add = add, add_all = add_all, put_in_trash = put_in_trash, put_back = put_back, again = again }
 end
 --: is_function(M.new, { Options }, { Doing })
 
