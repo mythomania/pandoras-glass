@@ -2,6 +2,8 @@
 -- page/everything/start.js starts it, and hands it what is still written in JavaScript.
 --
 -- The address of the page says which window is active: after "?" is the address of its thing, as web.reaching has it. So each has a link of its own, and the browser goes back and forth between them.
+-- A folder that is opened from a folder is shown in the same window (everything.travel). Each such step is one of the browser's history, so its Back and Forward do what the window's do
+-- if that is where they lead; the window's own Back and Forward add no step there.
 -- What belongs only to the UI, such as how far somebody has scrolled, is kept for each thing, also after its window was closed.
 local arounds = require("everything.around")
 local asking = require("in_page.asking")
@@ -21,6 +23,7 @@ local files = require("files.file")
 local files_there = require("everything.files_there")
 local folder_types = require("folders.folder_types")
 local following = require("everything.following")
+local going = require("in_page.going")
 local dropping = require("everything.dropping")
 local handed = require("everything.handed")
 local in_page = require("in_page.parts")
@@ -79,6 +82,10 @@ local SHARED, REMOTE_FILES, REMOVED = "shared", "files", "removed"
 --: First = { look = Optional(String), begins = String, name = String, can_change = Boolean, can_arrange = Boolean, has_models = Boolean }
 
 --: Open = { id = String, own = Own }
+--: local How = going.How
+
+-- What things can be. Made here, as the program's function is at LuaJIT's limit of 60 upvalues.
+local TYPES = described.with({}, { folder_types, file_types })
 
 local function field_of(value, name)
 	--: is(value, Optional(Json))
@@ -163,7 +170,7 @@ return function(browser, parts)
 	local function now_ms() return browser.performance.now() end
 	local wake = waking(browser)
 
-	local types = described.with({}, { folder_types, file_types })
+	local types = TYPES
 	local reach = page_reach.new(side, types)
 	local follow = following.new({ reach = reach, path_of = function() return nil end, now_ms = now_ms, wake = wake })
 
@@ -253,6 +260,12 @@ return function(browser, parts)
 		return nil
 	end
 	--: is_function(window_at, { String, Optional(String) }, { Optional(Open) })
+	local function id_of(own)
+		--: is(own, Own)
+		for _, one in ipairs(windows) do if one.own == own then return one.id end end
+		return nil
+	end
+	--: is_function(id_of, { Own }, { Optional(String) })
 
 	-- What each had, with those that are gone, by the address of the thing; and these addresses, the first one first.
 	local kept, order = {}, {} --: is(kept, Map(String, Json)); is(order, List(String))
@@ -317,6 +330,13 @@ return function(browser, parts)
 		--: is(own, Own)
 		if not closed.is_replaced[own] then keep(own) end
 		closed.is_replaced[own] = nil
+		-- Where somebody was before goes on with the window, or is of no use any more: only what the person closes is opened again with it.
+		local left = closed.is_passing[own] and not own.as and field_of(kept[own.thing.at], "visits") ~= nil and kept[own.thing.at]
+		if type(left) == "table" and left.is == "object" then
+			local fields = {} --: is(fields, Map(String, Json))
+			for name, one in pairs(left.fields) do if name ~= "visits" then fields[name] = one end end
+			kept[own.thing.at] = { is = "object", fields = fields }
+		else end
 		if not closed.is_passing[own] then closed.list.add({ at = own.thing.at, name = own.thing.name, as = own.as, state = { is = "object", fields = {} } }) end
 		closed.is_passing[own] = nil
 		typed_in[own], had_unsaved[own] = nil, nil
@@ -356,7 +376,7 @@ return function(browser, parts)
 	end
 	--: is_function(above, { String }, { List(Above) })
 
-	local open_at = nil --: is(open_at, Optional(Function({ String, Optional(String), Optional(Function({ Optional(Own), String }, {})), Number }, {})))
+	local open_at = nil --: is(open_at, Optional(Function({ String, Optional(String), Optional(Function({ Optional(Own), String }, {})), Number, Optional(How) }, {})))
 	-- Has the window of what is at that address in front, and makes it if there is none.
 	local function open(at, told)
 		--: is(at, String); is(told, Optional(Function({ Optional(Own), String }, {})))
@@ -367,6 +387,13 @@ return function(browser, parts)
 		if at ~= wanted() then history.pushState(nil, "", link_to(at)) end
 		open(at, nil)
 	end
+	-- The same from a window: a folder, and what is shown as one, goes on in a window that shows such a place (everything.travel), unless a window shows it already.
+	local go_from = function(at, from)
+		--: is(at, String); is(from, Optional(Own))
+		go(at)
+	end
+	-- in_page.going's, once it's there.
+	local restore = function(own, state) end --: is(restore, Function({ Own, Optional(Json) }, {}))
 
 	local shown = page_presentations.new(browser, parts.bridge, { log = log, bindings = bound, activated = function(id)
 		dress()
@@ -439,6 +466,8 @@ return function(browser, parts)
 			local at, own_name = own.thing.at, own.thing.name
 			local now = after(at)
 			if now then own.moved(now, at == from and name or own_name) end
+			local been = own.visits
+			if been then been.moved(function(there) return after(there), there == from and name or nil end) end
 			if at == from_folder and at == to_folder and old then own.renamed(old, name) end
 		end
 		local own = find_window(shown.active())
@@ -492,7 +521,7 @@ return function(browser, parts)
 	local function reopen(entry)
 		--: is(entry, recently_closed.Entry)
 		closed.list.take(entry)
-		if open_at then open_at(entry.at, entry.as, nil, 0) end
+		if open_at then open_at(entry.at, entry.as, nil, 0, { is_back = true }) end
 	end
 	--: is_function(reopen, { recently_closed.Entry }, {})
 	-- As everything.program has it.
@@ -543,7 +572,7 @@ return function(browser, parts)
 		end
 		for i = #order, 1, -1 do out[#out + 1] = order[i] end
 		return out
-	end, begins = first.begins, known = known, small_of = small_of, go = go, look = here, show = shown.own.open_palette, seen = function() return seen(nil, nil) end, blank = blank, now_ms = now_ms, wake = wake, log = log })
+	end, begins = first.begins, known = known, small_of = small_of, go = function(at, from) go_from(at, from) end, look = here, show = shown.own.open_palette, seen = function() return seen(nil, nil) end, blank = blank, now_ms = now_ms, wake = wake, log = log })
 	local find = searching.find
 
 	-- The functions of a thing without those that change something: a page has one window for each file, which alone keeps what is typed.
@@ -580,7 +609,7 @@ return function(browser, parts)
 
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
-	local program = { trash = nil --[[ a device isn't handed the computer's trash ]], travel = nil --[[ a folder opens a window of its own ]], steps_in = nil --[[ and nothing goes to another thing in its window ]], tabs = nil --[[ a page's windows have no tabs yet ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
+	local program = { trash = nil --[[ a device isn't handed the computer's trash ]], travel = nil --[[ set below, once things can be opened ]], steps_in = nil --[[ nothing goes to a thing's neighbors in its window ]], tabs = nil --[[ a page's windows have no tabs yet ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
 		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, save_as = save_as, open_with = nil, share = nil, held = nil, file_with = nil,
 		-- Other programs ask through the program on the desktop (docs/asking.md).
@@ -588,8 +617,14 @@ return function(browser, parts)
 		-- The things of a folder are all there anyway (everything.many).
 		many = nil, sample = nil,
 		-- A page's fields can't show the text of another one yet.
-		compare = nil, -- A file has one window in a page.
-		open_again = nil,
+		compare = nil,
+		-- A file has one window in a page. A place gets another one.
+		open_again = function(one, by, _, view)
+			local there = window_at(one.at, nil)
+			if there and by and there.own == by and not by.is_place() then return by.say("A file has only one window in a web page.") end
+			if one.at ~= wanted() then history.pushState(nil, "", link_to(one.at)) end
+			if open_at then open_at(one.at, nil, nil, 0, { is_again = true, wanted = view and { view = view } or nil }) end
+		end,
 		views_of = nil,
 		view_setting = nil,
 		open_inside = open_inside,
@@ -675,25 +710,37 @@ return function(browser, parts)
 		return to
 	end
 	--: is_function(target_of, { String, String }, { Optional(String) })
-	open_at = function(at, as, told, links)
+	open_at = function(at, as, told, links, how)
+		local into, from, wanted_as = how and how.into, how and how.from, how and how.wanted
+		local apart = wanted_as and wanted_as.apart
 		local there, key = window_at(at, as), as and at .. "?" .. as or at
-		if there then
+		-- What goes on in a window is shown there whatever else shows it, and a place can have several windows. A file has one.
+		local is_another = into ~= nil and not apart or (into ~= nil or how ~= nil and how.is_again == true) and there ~= nil and there.own.is_place()
+		if there and not is_another then
 			shown.activate(there.id)
 			if told then told(there.own, "") end
 			return
 		end
-		if opening[key] then return end
-		opening[key] = true
+		-- The window that it goes on in says itself what it's waiting for (everything.travel).
+		if not into then
+			if opening[key] then return end
+			opening[key] = true
+		end
 		local name = name_of(at)
+		-- The window on the desk that `from` is shown in, as that is closed before this is open.
+		local from_id = into and from and id_of(from) or nil
 		local function fail(why)
 			--: is(why, String)
-			opening[key] = nil
+			if not into then opening[key] = nil end
 			local message = name .. ": " .. why
 			log(message)
-			local node = document.createElement("p")
-			node.role, node.textContent = "alert", message
-			document.body.append(node)
-			browser.setTimeout(function() node.remove() end, ERROR_MS)
+			-- The window that it would have gone on in says it.
+			if not into then
+				local node = document.createElement("p")
+				node.role, node.textContent = "alert", message
+				document.body.append(node)
+				browser.setTimeout(function() node.remove() end, ERROR_MS)
+			end
 			if told then told(nil, why) end
 		end
 		reach.find(at, function(found)
@@ -705,38 +752,58 @@ return function(browser, parts)
 				local to = type(leads_to) == "string" and target_of(at, leads_to) or nil
 				if not to then return fail("the link's target isn't shared with this device.") end
 				if links >= MOST_LINKS then return fail("too many levels of links.") end
-				opening[key] = nil
-				if open_at then open_at(to, as, told, links + 1) end
+				if not into then opening[key] = nil end
+				if open_at then open_at(to, as, told, links + 1, how) end
 				return
 			end
 			count = count + 1
-			local own_name, id = one.name ~= "" and one.name or name, tostring(count)
-			shown.name({ id = id, above = function()
+			local own_name, new_id = one.name ~= "" and one.name or name, tostring(count)
+			-- Of the window on the desk that shows it: another one's, if it goes on there.
+			local id = new_id
+			shown.name({ id = new_id, above = function()
 				local own = find_window(id)
 				return above(own and own.thing.at or at)
 			end, takes_files = first.can_arrange and thing.part(types, one, "folders.folder.Folder") ~= nil })
-			local out = nil --: is(out, Optional(Json))
+			-- own_state: what the page kept of the thing itself.
+			local out, own_state = how and how.state, nil --: is(out, Optional(Json)); is(own_state, Optional(Json))
 			if not as then
 				local unsaved = not_saved.find(at)
-				out = kept[at]
-				if out == nil and unsaved then out = unsaved.out end
+				own_state = kept[at]
+				if own_state == nil and unsaved then own_state = unsaved.out end
 			end
+			if not into then out = own_state end
+			local asked = wanted_as --: is(asked, Optional(thing_windows.Wanted))
+			if wanted_as and apart then asked = { view = wanted_as.view, views = wanted_as.views, apart = { saved = own_state, into = apart.into, opened = nil } } end
 			thing_windows.open(program, { at = at, seen = found.value.at, type = one.type, name = own_name, value = one.value, can = one.can }, out, function(own, why)
 				if not own then return fail(why) end
-				opening[key] = nil
+				if not into then opening[key] = nil end
+				local goes_on = from_id ~= nil and not (apart ~= nil and not own.is_place())
+				if goes_on and from_id then id = from_id end
 				windows[#windows + 1] = { id = id, own = own }
+				if how and how.is_back then restore(own, out) end
 				-- Where only one is seen, the others are there so that going back takes no time.
 				local oldest = windows[1]
-				if shown.is_single() and #windows > MOST_HIDDEN and oldest then
+				if not goes_on and shown.is_single() and #windows > MOST_HIDDEN and oldest then
 					closed.is_passing[oldest.own] = true
 					oldest.own.close()
 				end
 				if not as then closed.list.returned(at) end
 				save()
 				if told then told(own, "") end
-			end, as)
+			end, as, nil, nil, into, asked)
 		end)
 	end
+
+	-- From place to place in one window ----------------------------------------------------------------------------------
+
+	local moves = going.new({ browser = browser, reach = reach, types = types, open = function(at, told, how) if open_at then open_at(at, nil, told, 0, how) else told(nil, "") end end, go = go, kept = function(at) return kept[at] end,
+		quietly = function(own, is_quiet) closed.is_passing[own] = is_quiet or nil end, is_removed = is_removed, name_of = name_of, link_to = link_to, wanted = wanted, shows = function(at) return window_at(at, nil) ~= nil end,
+		is_open = function(own) return id_of(own) ~= nil end,
+		-- A page's windows have no tabs yet.
+		is_alone = function() return true end })
+	program.travel = moves.travel
+	go_from = function(at, from) if not moves.from(at, from) then go(at) end end
+	restore = moves.restore
 
 	-- What the computer does for the views -------------------------------------------------------------------------------
 
@@ -758,15 +825,23 @@ return function(browser, parts)
 		for _, one in ipairs(all_ways) do ways[#ways + 1] = one end
 		-- One after the other, so that they lie as they did. Opening the others changes the address.
 		local active, all = wanted(), {} --: is(all, List(String))
+		local was_active = false
+		for _, at in ipairs(were_open) do was_active = was_active or at == active end
 		for _, at in ipairs(shown.is_single() and {} or were_open) do if at ~= active then all[#all + 1] = at end end
+		-- Each as it was, with where somebody was before in it.
 		local function next_one(i)
 			--: is(i, Number)
-			local at = all[i]
-			if at then open(at, function() next_one(i + 1) end) else open(active, nil) end
+			local at, go_on = all[i], open_at
+			if not go_on then return end
+			if at then go_on(at, nil, function() next_one(i + 1) end, 0, { is_back = true }) else go_on(active, nil, nil, 0, { is_back = was_active }) end
 		end
 		next_one(1)
 	end)
-	browser.listen.popstate(function() open(wanted(), nil) end)
+	browser.listen.popstate(function()
+		local at = wanted()
+		-- The browser's Back and Forward are the window's, if they lead to where the window's do and no window shows that.
+		if not moves.back_to(at, find_window(shown.active())) then open(at, nil) end
+	end)
 
 	-- A link to a thing is opened here, unless the person wants it elsewhere.
 	document.listen.click(function(e)
@@ -774,8 +849,8 @@ return function(browser, parts)
 		local link = target and target.closest("a")
 		local to = link and link.getAttribute("href")
 		local at = to and to:match("^%?(.*)$")
-		if not at or e.defaultPrevented or e.ctrlKey or e.metaKey or e.shiftKey or e.altKey then return end
+		if not at or not link or e.defaultPrevented or e.ctrlKey or e.metaKey or e.shiftKey or e.altKey then return end
 		e.preventDefault()
-		go(browser.decodeURIComponent(at))
+		go_from(browser.decodeURIComponent(at), find_window(shown.owner_of(link)))
 	end)
 end

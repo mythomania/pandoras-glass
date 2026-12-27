@@ -1,7 +1,7 @@
 -- The preview beside what a folder's window in a page shows: what is chosen there, by its own Way (everything.presentation's preview_beside). It's docked in the window (in_page.desk) as an `article` of its own, so that the keys
 -- and the focus of one don't reach the other.
 --
---   side_preview({ browser, desk, owner, open }) -> preview_beside. owner(): the id of the window that is opened next. open: opens a presentation's Options as what a Named says
+--   side_preview({ browser, desk, owner, open }) -> preview_beside. owner() -> a function that gives the id of the window that is opened next, once that is open: until then it isn't known whether it gets a window or goes on in one. open: opens a presentation's Options as what a Named says
 local browsers = require("web.browser")
 local changes = require("things.changes")
 local desks = require("in_page.desk")
@@ -12,7 +12,7 @@ local thing = require("everything.thing")
 --: Options = {
 --:   browser = browsers.Window,
 --:   desk = desks.Desk,
---:   owner = Function({}, { String }),
+--:   owner = Function({}, { Function({}, { String }) }),
 --:   open = Function({ parts.Named, presentations.Options }, { Optional(presentations.Window), Optional(String) }),
 --: }
 
@@ -23,7 +23,7 @@ return function(o)
 	--: is(o, Options)
 	return function(beside)
 		--: is(beside, presentations.Beside)
-		local browser, desk, side, options, owner = o.browser, o.desk, beside.side, beside.options, o.owner()
+		local browser, desk, side, options, owner_of = o.browser, o.desk, beside.side, beside.options, o.owner()
 		local document = browser.document
 		local inside = document.createElement("div")
 		inside.className = "docked"
@@ -68,7 +68,7 @@ return function(o)
 				-- What it has no use for is for the folder, such as the key that hides it.
 				local press, outer = own_options.press, options.press
 				own_options.press = function(name, is_in_text, event) return press(name, is_in_text, event) or outer(name, is_in_text, event) end
-				return o.open({ docked = { owner = owner, inside = inside, close = beside.close }, id = "", above = function() return {} end, takes_files = false }, own_options)
+				return o.open({ docked = { owner = owner_of(), inside = inside, close = beside.close }, id = "", above = function() return {} end, takes_files = false }, own_options)
 			end
 			beside.open(one, { preview_beside = nil, REMEMBERED = {}, open = open, open_palette = function() return nil, "there is no room for it here" end }, function(is_open, why)
 				if not is_open and own == number then say(why) end
@@ -103,7 +103,7 @@ return function(o)
 				return
 			end
 			if undock then desk.place() else
-				undock = desk.dock(owner, inside, function() return changes.aside(function() return side.wide() or 0 end) end, side.set_wide, was_hidden)
+				undock = desk.dock(owner_of(), inside, function() return changes.aside(function() return side.wide() or 0 end) end, side.set_wide, was_hidden)
 			end
 			timer = browser.setTimeout(follow, SETTLED_MS)
 		end

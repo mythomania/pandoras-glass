@@ -2,6 +2,7 @@
 --
 --   desk.new(browser, activated) -> a Desk. activated(id): another window is active, or none
 --     desk.add(id, root, w, h, at) -> an Entry. at: where it was the last time, or nil. entry.keep() is called before another window becomes active, and entry.moved() when the person has put it elsewhere, so set these
+--     desk.show(id, root) -> its Entry, or nil if there is no such window: the window shows this element from now on, where the one before was. That one stays in the page, hidden, until its owner removes it
 --     desk.remove(id) -> whether it was active; then another one is now
 --     desk.activate(id): brings it to the front. desk.active() -> its id, or nil
 --     desk.is_single(): only one is shown at a time
@@ -27,7 +28,7 @@ local LEAST_PART, BETWEEN = 120, 8
 --: Held = { pointer = Number, x = Number, y = Number, by = Function({ Number, Number }, {}), done = Function({}, {}) }
 --: Edge = { id = String, at = stacks.Placed, across = Number, down = Number }
 --: Dock = { inside = browsers.Element, width = Function({}, { Number }), resized = Function({ Number }, {}), dragged = Optional(Number) }
---: Desk = { dock = Function({ String, browsers.Element, Function({}, { Number }), Function({ Number }, {}), Boolean }, { Function({}, {}) }), add = Function({ String, browsers.Element, Number, Number, Optional(At) }, { Entry }), remove = Function({ String }, { Boolean }), activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), stands = Function({ String }, { Optional(stacks.One) }), fill = Function({ String }, {}), move = Function({ String, browsers.PointerEvent }, { Boolean }), drag = Function({ browsers.PointerEvent }, {}), place = Function({}, {}), focus = Function({}, {}) }
+--: Desk = { show = Function({ String, browsers.Element }, { Optional(Entry) }), dock = Function({ String, browsers.Element, Function({}, { Number }), Function({ Number }, {}), Boolean }, { Function({}, {}) }), add = Function({ String, browsers.Element, Number, Number, Optional(At) }, { Entry }), remove = Function({ String }, { Boolean }), activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), stands = Function({ String }, { Optional(stacks.One) }), fill = Function({ String }, {}), move = Function({ String, browsers.PointerEvent }, { Boolean }), drag = Function({ browsers.PointerEvent }, {}), place = Function({}, {}), focus = Function({}, {}) }
 
 function M.new(browser, activated)
 	--: is(browser, browsers.Window); is(activated, Function({ Optional(String) }, {}))
@@ -213,6 +214,19 @@ function M.new(browser, activated)
 		node.append(root)
 		local own = { root = root, keep = function() end, moved = function() end, y = 0, is_shown = false } --: is(own, Entry)
 		all[id] = own
+		place()
+		return own
+	end, show = function(id, root)
+		local own = all[id]
+		if not own then return nil end
+		local before = own.root
+		if before ~= root then
+			if not root.isConnected then node.insertBefore(root, before) end
+			-- Where the page scrolls a window that fills it, the new element begins at its top.
+			own.root, own.is_shown, own.y = root, false, 0
+			before.hidden = true
+			before.classList.toggle("active", false)
+		end
 		place()
 		return own
 	end, remove = function(id)

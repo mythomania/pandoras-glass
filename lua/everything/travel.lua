@@ -10,14 +10,12 @@
 --     steps_of: makes the stepping of a place that was left again, from what it wrote. is_alone(own): its window has no other tab
 --   The window of a folder that another folder is gone to from stays as large as it is. Anything else gets its own size, as in a window of its own, and Back and Forward bring back
 --   the size and the place that the window had there. A window with several tabs stays as it is.
---     is_place(at): what is at this address can be a place though it isn't a folder of a disk or in an archive, as the trash, if its view is one (Own.is_place). nil: nothing is
---     above(at) -> the address and the name of such a place, if it has what is at this address directly in it; nil: the folder above it on the disk does
+--     is_place(at): what is at this address can be a place, if its view is one (Own.is_place)
+--     parent_of(at) -> the address and the name of the folder that contains what is at this address, and the name that this has there; nil: there is none
+--   Where addresses are paths on a disk, everything.travel_disk has both.
 --   A place that is gone to has the selection and scroll position that it was left with: by Back and Forward the ones of that visit, else those of its last window.
 local described = require("web.described")
-local addresses = require("folders.remote_address")
-local disk = require("everything.disk")
 local json = require("web.json")
-local reaching = require("everything.reach")
 local thing = require("everything.thing")
 local thing_window = require("everything.thing_window")
 local values = require("web.values")
@@ -35,7 +33,6 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 --: local Json = json.Json
 --: local Own = thing_window.Own
 --: Options = {
---:   reach = reaching.Reach,
 --:   types = described.Types,
 --:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}), Own, Optional(thing_window.Wanted) }, {}),
 --:   before = Function({ String }, { Optional(Json) }),
@@ -43,8 +40,8 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 --:   quietly = Function({ Own, Boolean }, {}),
 --:   steps_of = stepping.Make,
 --:   is_alone = Function({ Own }, { Boolean }),
---:   is_place = Optional(Function({ String }, { Boolean })),
---:   above = Optional(Function({ String }, { Optional(String), String })),
+--:   is_place = Function({ String }, { Boolean }),
+--:   parent_of = Function({ String }, { Optional(String), String, String }),
 --: }
 
 local function fields_of(state)
@@ -64,8 +61,7 @@ function M.new(o)
 	--: is(o, Options)
 	local function is_place(own)
 		--: is(own, Own)
-		local at, is_other = own.thing.at, o.is_place
-		return own.is_place() and (disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil or disk.place_of(at) ~= nil or is_other ~= nil and is_other(at))
+		return own.is_place() and o.is_place(own.thing.at)
 	end
 	--: is_function(is_place, { Own }, { Boolean })
 
@@ -133,43 +129,7 @@ function M.new(o)
 	local function left_by(new, left) if new.visits then new.visits.left(left) end end
 	--: is_function(left_by, { Own, visits.Entry }, {})
 
-	-- The folder that contains what is shown, and the name that this has there.
-	local function parent_of(at)
-		--: is(at, String)
-		local path, inside, above = disk.path_of(at), disk.inside_of(at), o.above
-		local place, called = nil, "" --: is(place, Optional(String))
-		if above then place, called = above(at) end
-		if place and path then return place, called, name_of(path) end
-		if path then
-			if path == "/" then return nil, "", "" end
-			local up = path:match("^(.+)/[^/]+$") or "/"
-			return disk.at_of(o.reach, up), name_of(up), name_of(path)
-		end
-		local place = disk.place_of(at)
-		if place then
-			local names = place.names
-			local opened = addresses.read(place.address, true)
-			if #names > 1 then return (thing.place_of(at)), names[#names - 1] or "", names[#names] or "" end
-			if not opened then return nil, "", "" end
-			if #names == 1 then return disk.place_at(o.reach, place.address), addresses.name_of(opened), names[1] or "" end
-			-- From the folder that was opened to the one around it on the server. The folder that the login leads to has none that the address tells.
-			local up = addresses.above(opened)
-			if not up then return nil, "", "" end
-			return disk.place_at(o.reach, addresses.write(up)), addresses.name_of(up), addresses.name_of(opened)
-		end
-		if not inside then return nil, "", "" end
-		local names, within = inside.names, inside.within
-		if #names > 1 then return (thing.place_of(at)), names[#names - 1] or "", names[#names] or "" end
-		-- From the top of an archive to the archive.
-		local last = within[#within]
-		if not last then return disk.at_of(o.reach, inside.path), name_of(inside.path), names[1] or "" end
-		local outer = {} --: is(outer, List(String))
-		for i = 1, #within - 1 do outer[i] = within[i] or "" end
-		local up = disk.inside_at(o.reach, inside.path, outer)
-		for name in last:gmatch("[^/]+") do up = thing.in_folder(o.reach, up, name) end
-		return up, name_of(last), names[1] or ""
-	end
-	--: is_function(parent_of, { String }, { Optional(String), String, String })
+	local parent_of = o.parent_of
 
 	local function revisit(own, is_forth)
 		--: is(own, Own); is(is_forth, Boolean)

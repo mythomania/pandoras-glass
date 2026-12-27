@@ -671,6 +671,8 @@ function M.new(browser, native, o)
 			-- A key that types and that an action is bound to is the action's, as in a window: Space plays the chosen audio file instead of choosing it again. Not in a table of cells, which keeps its keys, nor in a dialog.
 			local keeps, bound = is.keeps, o.bound
 			if bound and key.text and not key.ctrl and not key.alt and not key.super and not (keeps and keeps(key)) and not node.closest("dialog") and bound(key) then return true, true end
+			-- Enter with Shift or Ctrl opens what is chosen elsewhere, if an action is bound to that; the list itself only knows Enter.
+			if bound and name == "enter" and (key.shift or key.ctrl) and not key.again and not node.closest("dialog") and bound(key) then return true, true end
 			if not by then return hear(key), false end
 			return hear({ by = by, by_then = function() return steps_of(node.id, thing, name) end, key = key.key, text = key.text, shift = key.shift, ctrl = key.ctrl, alt = key.alt, super = key.super, again = key.again, time = key.time }), false
 		elseif thing.kind == "plane" then
