@@ -17,6 +17,7 @@
 local arranges = require("ui.arrange")
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
+local display_lists = require("draw.list")
 local elements = require("ui.elements")
 local markings = require("ui.marking")
 local paints = require("draw.paint")
@@ -81,26 +82,32 @@ end
 --: is(groove, elements.Draw)
 M.groove = groove
 
--- args: 1 for a spectrum and 0 for an oscilloscope, the color, that of the peaks, then the values.
-local function levels(list, w, h, args)
-	local color, count = args[2] or 0, #args - 3
-	if args[1] == 1 then
+-- Draws what moves with a sound at x, y: kind: "spectrum": values are bars from 0 to 1 followed by as many marks of their peaks; else: the samples of a line. The values begin after values[from].
+function M.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from)
+	--: is(list, display_lists.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(kind, String); is(color, Number); is(peak_color, Number); is(values, List(Number)); is(from, Number)
+	local count = #values - from
+	if kind == "spectrum" then
 		local bars = count / 2
-		local each = w / bars
+		local each = w / max(1, bars)
 		for i = 1, bars do
-			local level, peak = args[3 + i] or 0, args[3 + bars + i] or 0
-			local x, high = (i - 1) * each, max(1, level * h)
-			list:fill(x, h - high, max(1, each - 1), high, color)
-			if peak > level then list:fill(x, h - max(1, peak * h), max(1, each - 1), 1, args[3] or 0) end
+			local level, peak = values[from + i] or 0, values[from + bars + i] or 0
+			local left, high = x + (i - 1) * each, max(1, level * h)
+			list:fill(left, y + h - high, max(1, each - 1), high, color)
+			if peak > level then list:fill(left, y + h - max(1, peak * h), max(1, each - 1), 1, peak_color) end
 		end
 	elseif count > 1 then
 		local line = {} --: is(line, List(Number))
-		for i = 1, count do line[2 * i - 1], line[2 * i] = (i - 1) * w / (count - 1), h / 2 - (args[3 + i] or 0) * h / 2 end
+		for i = 1, count do
+			line[#line + 1] = x + (i - 1) * w / (count - 1)
+			line[#line + 1] = y + h / 2 - (values[from + i] or 0) * h / 2
+		end
 		list:stroke(line, 1.2, color)
 	end
 end
+--: is_function(M.draw_levels, { display_lists.DisplayList, Number, Number, Number, Number, String, Number, Number, List(Number), Number }, {})
+-- args: 1 for a spectrum and 0 for an oscilloscope, the color, that of the peaks, then the values.
+local function levels(list, w, h, args) M.draw_levels(list, 0, 0, w, h, args[1] == 1 and "spectrum" or "oscilloscope", args[2] or 0, args[3] or 0, args, 3) end
 --: is(levels, elements.Draw)
-M.levels = levels
 
 local function fixed(w, h, most)
 	--: is(w, Number); is(h, Number); is(most, Boolean)

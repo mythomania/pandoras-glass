@@ -386,9 +386,11 @@ What moves with the sound that plays. The user asked for it ("i do mean live kin
 - **The samples** are those that went to the output: `Player:recent(count, out)` (`lua/film/player.lua`) gives the last `count` before the sample that is heard now, by the output's clock, mixed to one channel. The player keeps one second of them anyway, so nothing is decoded for it, and it's in step with what is heard. It works for a video's sound too.
 - **The spectrum** is `lua/sound/spectrum.lua`: a Hann window and a radix-2 FFT of 2048 samples in plain Lua, 32 µs with the compiler on (3 ms without). `lua/sound/bars.lua` makes bars from 40 Hz to 16 kHz on a log or mel scale from −72 to 0 dB, which fall slowly, with marks that hold the peaks; a page uses it with a browser's AnalyserNode (not built yet).
 - **A voice's `look()`** (`playing_here.Voice`) is where a view gets them: the wave, the decibels and the rate, or nil while nothing sounds.
-- **In the folder's bar** it's a `levels` part of `ui.toolbar`, made anew 30 times a second, only while the bar is drawn and something sounds or bars still fall.
+- **`lua/everything/moving_levels.lua`** makes what is drawn, 30 times a second, only while it was drawn since the last time and something sounds or bars still fall. `lua/everything/player_look.lua` is the `look()` of a `film.player`.
+- **In the folder's bar** it's a `levels` part of `ui.toolbar` (`toolbar.draw_levels` draws it anywhere).
+- **In an audio file's own window** (`ways/film.lua`) it's what the window shows if the file has no cover (480 × 160), and the lower 30 % over a cover. The action Next visualization changes the kind; a click there plays or pauses as in any such window. A window opened while the kind was `none` stays the small one with the name until it's opened again.
 - **Settings:** `sound.visualization`, `spectrum_bars`, `spectrum_scale`, `spectrum_fall_ms`, `spectrum_hold_ms`. The colors are the bar's own.
-- **Cost,** measured in a hidden sway drawn on the processor, the app's own process while a file plays and the bar is shown: 12 % of a core with `none`, 23 % with the spectrum at 30 frames per second, 37 % at 60. So one frame costs about 4 ms, of which the spectrum is 0.03 ms: the rest is the window drawing its bar again.
+- **Cost,** measured in a hidden sway drawn on the processor, the app's own process while a file plays and the bar is shown: 12 % of a core with `none`, 23 % with the spectrum at 30 frames per second, 37 % at 60; two audio windows that play with their spectrum, together 20 %. So one frame costs about 4 ms, of which the spectrum is 0.03 ms: the rest is the window drawing its bar again.
 
 ## The FFmpeg builds
 ## The FFmpeg builds

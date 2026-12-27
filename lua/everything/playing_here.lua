@@ -21,7 +21,7 @@ local invoking = require("actions.invoking")
 local json = require("web.json")
 local kinds = require("files.kinds")
 local list_view = require("everything.list_view")
-local sound_bars = require("sound.bars")
+local moving_levels = require("everything.moving_levels")
 local one_playing = require("everything.one_playing")
 local thing = require("everything.thing")
 local toolbars = require("ui.toolbar")
@@ -31,20 +31,8 @@ local way = require("everything.way")
 local M = {}
 
 --: local Json = json.Json
--- wave: the last samples, from -1 to 1. decibels: as sound.bars takes them. rate: samples a second.
---: Look = {
---:   wave = List(Number),
---:   decibels = List(Number),
---:   rate = Number,
---: }
--- kind: "spectrum", "oscilloscope" or "none". bars, scale, fall_ms, hold_ms: of a spectrum, as sound.bars takes them.
---: Display = {
---:   kind = String,
---:   bars = Number,
---:   scale = String,
---:   fall_ms = Number,
---:   hold_ms = Number,
---: }
+--: local Look = moving_levels.Look
+--: local Display = moving_levels.Display
 --: Voice = {
 --:   play = Function({}, {}),
 --:   pause = Function({}, {}),
@@ -107,9 +95,9 @@ local M = {}
 
 -- The position is kept this often while a file plays (ms), as everything.ways.film does.
 local KEEP = 30000
--- What moves with the sound: how often it is made anew (ms: 30 times a second, as each time the window draws its bar again, which took 4 ms in a trial), how wide it is in the bar (logical pixels), and how many points an oscilloscope's line has.
-local FRAME, WIDE, POINTS = 33, 96, 96
-local KINDS = { "spectrum", "oscilloscope", "none" }
+-- How wide what moves with the sound is in the bar (logical pixels).
+local WIDE = 96
+
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -300,58 +288,16 @@ function M.new(around, voices, host, stage)
 		keep(now)
 	end
 
-	-- What moves with the sound. It is made anew only if the bar was drawn since the last time, so nothing is measured for a bar that nobody sees, and none while nothing sounds.
-	local falling, moving, is_seen, is_ticking, ticked_ms = sound_bars.falling(), {}, false, false, 0 --: is(moving, List(Number))
-	local tick = nil --: is(tick, Optional(Function({}, {})))
-	local function levels()
-		is_seen = true
+	local moving = moving_levels.new({ timers = around.timers, now_ms = around.now_ms, display = voices.display, look = function()
 		local now = current
-		local again = tick
-		if not is_ticking and again and now and is_playing(now) then
-			is_ticking, ticked_ms = true, around.now_ms()
-			around.timers:after(FRAME, again)
-		end
-		return moving
-	end
-	--: is_function(levels, {}, { List(Number) })
-	tick = function()
-		is_ticking = false
-		local now, again = current, tick
-		if is_closed or not now or not is_seen or not again then return end
-		is_seen = false
-		local display, voice, time = voices.display(), now.voice, around.now_ms()
-		local look = voice and display.kind ~= "none" and voice.look() or nil
-		local out, moves = {}, false --: is(out, List(Number))
-		if display.kind == "spectrum" then
-			falling.take(look and sound_bars.of(look.decibels, look.rate, display.bars, display.scale) or {}, time - ticked_ms, display.fall_ms, display.hold_ms)
-			for _, level in ipairs(falling.levels()) do out[#out + 1] = level end
-			for _, peak in ipairs(falling.peaks()) do
-				out[#out + 1] = peak
-				moves = moves or peak > 0
-			end
-		elseif display.kind == "oscilloscope" and look then
-			-- From where the wave rises through zero, so that a tone stands still.
-			local wave, from = look.wave, 1
-			local half = floor(#wave / 2)
-			for i = 2, half do
-				if (wave[i - 1] or 0) < 0 and (wave[i] or 0) >= 0 then
-					from = i
-					break
-				end
-			end
-			local step = max(1, floor(half / POINTS))
-			for i = 1, POINTS do out[#out + 1] = wave[from + (i - 1) * step] or 0 end
-		end
-		ticked_ms, moving = time, out
-		noted:wrote("levels")
-		if look or moves then
-			is_ticking = true
-			around.timers:after(FRAME, again)
-		end
-	end
+		local voice = now and now.voice
+		return voice and voice.look() or nil
+	end, sounds = function()
+		local now = current
+		return now ~= nil and is_playing(now)
+	end, changed = function() noted:wrote("levels") end })
 	local function show_next()
-		local kind, after = voices.display().kind, "spectrum"
-		for i, one in ipairs(KINDS) do if one == kind then after = KINDS[i % #KINDS + 1] or after end end
+		local after = moving_levels.next_kind(voices.display().kind)
 		voices.show(after)
 		noted:wrote("now")
 		around.say("Visualization: " .. after)
@@ -439,7 +385,7 @@ function M.new(around, voices, host, stage)
 			{ is = "text", id = "name", text = now.name, widest = now.name, least = 640 }, button("close_player", "close", around.label("close_player"), nil) } --: is(out, List(toolbars.Part))
 		local kind = voices.display().kind
 		if kind ~= "none" then
-			table.insert(out, #out - 1, { is = "levels", id = "next_visualization", label = around.label("next_visualization"), kind = kind, wide = WIDE, values = levels, least = 760 })
+			table.insert(out, #out - 1, { is = "levels", id = "next_visualization", label = around.label("next_visualization"), kind = kind, wide = WIDE, values = moving.values, least = 760 })
 		end
 		return out
 	end } --: is(bar, toolbars.Toolbar)
