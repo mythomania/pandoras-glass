@@ -138,7 +138,7 @@ local M = {}
 --:   asked = Optional(Function({ Map(String, Json), Optional(String), asking.Asker, Function({}, {}) }, {})),
 --: }
 -- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
--- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window
+-- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window. lists: actions that open lists that aren't folders (everything.starting.lists)
 -- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
 -- write_file(path, bytes): writes a file where another program asked for one; why, if it can't. nil: not here
 -- blank_picture(): the content of a PNG file with nothing on it, to draw on; nil: none can be made here
@@ -171,6 +171,7 @@ local M = {}
 --:   target_of = Function({ String }, { String }),
 --:   pick_color = Optional(Function({ Function({ Number }, {}) }, {})),
 --:   copy_color = Optional(Function({}, {})),
+--:   lists = Optional(List(General)),
 --:   notebooks = Optional(Notebooks),
 --:   anywhere = Optional(Anywhere),
 --:   sources = Optional(List(sources.Source)),
@@ -1219,6 +1220,7 @@ function M.new(o)
 		add("clipboard_history", o.copies.show)
 		add("waiting", function() show_waiting() end)
 		if o.copy_color then add("pick_color", o.copy_color) end
+		for _, one in ipairs(o.lists or {}) do out[#out + 1] = one end
 		if o.capture_screen then out[#out + 1] = { id = "capture_screen", run = function() capture_screen(nothing, nil) end, first = function(done) capture_screen(done, nil) end } end
 		-- `show` and `ask` (docs/asking.md): about a path, about what the asker had on its standard input, or about something new. The last two are drafts.
 		local function ask_about(shows, given, token, asker, done)
