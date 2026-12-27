@@ -5,6 +5,7 @@
 --   work.regions: once done, the Regions, in order. Between them, both texts have the same lines
 --   difference.replaced(regions, before, after, from, to, length, how) -> the Regions once the bytes from `from` to `to` of what `after` was have become `length` bytes. after: as it is now.
 --     Only compares the lines around the edit, so the result isn't always the shortest one
+--     most: if more bytes than this would have to be compared, on both sides together, they become one region instead, and the second result is true. nil: any number is compared
 --   difference.words(before, after) -> removed, added: the ranges of bytes that differ, by words; nil if the two have too little in common, or are too long
 --
 -- Region: whole lines, as bytes from 0 and before `to`. One of its two ranges can be empty.
@@ -255,8 +256,8 @@ local function around(content, at)
 end
 --: is_function(around, { pieces.Pieces, Number }, { Number, Number })
 
-function M.replaced(regions, before, after, from, to, length, how)
-	--: is(regions, List(Region)); is(before, pieces.Pieces); is(after, pieces.Pieces); is(from, Number); is(to, Number); is(length, Number); is(how, How)
+function M.replaced(regions, before, after, from, to, length, how, most)
+	--: is(most, Optional(Number)); is(regions, List(Region)); is(before, pieces.Pieces); is(after, pieces.Pieces); is(from, Number); is(to, Number); is(length, Number); is(how, How)
 	local by = length - (to - from)
 	-- What is compared again, in `after` as it is now: the lines with the edit, the line before, and each region that touches them.
 	local first = around(after, from)
@@ -277,13 +278,17 @@ function M.replaced(regions, before, after, from, to, length, how)
 	local to_after = last
 	if finish and finish.to_after + by > last then to_after = finish.to_after + by end
 	local to_before = right and right.from_before - (right.from_after - to_after) or before.bytes - (after.bytes - to_after)
-	local work = work_on(side_of(before, from_before, to_before), side_of(after, from_after, to_after), how)
-	while not work:step(1e9) do end
-	for _, one in ipairs(work.regions) do head[#head + 1] = one end
+	local is_whole = most ~= nil and to_before - from_before + to_after - from_after > most
+	if is_whole then head[#head + 1] = { from_before = from_before, to_before = to_before, from_after = from_after, to_after = to_after }
+	else
+		local work = work_on(side_of(before, from_before, to_before), side_of(after, from_after, to_after), how)
+		while not work:step(1e9) do end
+		for _, one in ipairs(work.regions) do head[#head + 1] = one end
+	end
 	for _, one in ipairs(tail) do head[#head + 1] = one end
-	return head
+	return head, is_whole
 end
---: is_function(M.replaced, { List(Region), pieces.Pieces, pieces.Pieces, Number, Number, Number, How }, { List(Region) })
+--: is_function(M.replaced, { List(Region), pieces.Pieces, pieces.Pieces, Number, Number, Number, How, Optional(Number) }, { List(Region), Boolean })
 
 -- Words ----------------------------------------------------------------------------------------
 

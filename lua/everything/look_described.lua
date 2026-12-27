@@ -113,6 +113,7 @@ return function(ids, cards)
 		field("editor", record({
 			field("line_numbers", { is = "boolean" }, "Not set: in code."),
 			field("wrap", { is = "boolean" }, "Wrap long lines at the edge of the window. Not set: yes."),
+			field("changed_lines", { is = "boolean" }, "Mark lines that changed since the last commit of the Git repository. Not set: yes."),
 			field("indent_guides", { is = "boolean" }, "Lines that show the indentation. Not set: in code."),
 			field("whitespace", { is = "boolean" }, "Show spaces and tabs. Not set: no."),
 			field("same_word", { is = "boolean" }, "Highlight other places with the selected text. Not set: yes."),

@@ -1,84 +1,147 @@
--- Asynchronous disk access: a separate process does all blocking operations (files.disk_work), one at a time, so that a disk that must spin up, or an unreachable network drive, never
--- blocks the program.
+-- Asynchronous disk access: separate processes do all blocking operations (files.disk_work), so that a disk that must spin up, or an unreachable network drive, never blocks the program.
 --
---   disks({ start, wake, now_ms, is_low }) -> disk() -> a Disk, for one folder, so that a slow one only delays itself. start: of companions.lua. is_low: the processes have low priority
+--   disks({ start, wake, now_ms, is_low }) -> disk() -> a Disk, for one folder, so that a slow one only delays itself; close(): ends all processes. start: of companions.lua. is_low: they have low priority
 --   Disk: ask(name, given, done): done(values, why): values: nil if it failed. why: nil if the process ended before it answered, so that the outcome is unknown
---     The process starts with the first request, and ends after IDLE_MS without any, unless a file is being written: hold(), let_go()
---     close()
+--     What a Disk asks is done in order, by one process, which it has to itself until all is answered. Then others get it, unless a file is being written: hold(), let_go()
+--     A process without work ends after IDLE_MS
 local apart_values = require("apart.values")
 local companions = require("companions")
 local streams = require("net.streams")
 
-local IDLE_MS = 10000
+-- MOST: processes at once. Further Disks wait. High, since each can be held up by a disk that doesn't answer.
+local IDLE_MS, MOST = 10000, 32
 
 --: local Value = apart_values.Value
+--: Done = Function({ Optional(List(Value)), Optional(String) }, {})
 --: Options = { start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), is_low = Optional(Boolean) }
---: Disk = { ask = Function({ String, List(Value), Function({ Optional(List(Value)), Optional(String) }, {}) }, {}), hold = Function({}, {}), let_go = Function({}, {}), close = Function({}, {}) }
+--: Disk = { ask = Function({ String, List(Value), Done }, {}), hold = Function({}, {}), let_go = Function({}, {}) }
+-- count: of requests without an answer. rest(): when it might be free
+--: Process = { link = Optional(streams.Link), waiting = Map(Number, Done), last = Number, count = Number, free_since = Number, rest = Function({}, {}), ended = Function({}, {}) }
 
 return function(opts)
 	--: is(opts, Options)
-
-	return function()
-		local link, last, held = nil, 0, 0
-		--: is(link, Optional(streams.Link))
-		local waiting, count = {}, 0
-		--: is(waiting, Map(Number, Function({ Optional(List(Value)), Optional(String) }, {})))
-		local function finish()
-			local own = link
-			link = nil
-			if own then own:close() end
-			local left = waiting
-			waiting, count, held = {}, 0, 0
-			for _, done in pairs(left) do done(nil, nil) end
-		end
-		local function idle() if count == 0 and held == 0 then finish() end end
-		local function rest() opts.wake(idle, count == 0 and held == 0 and opts.now_ms() + IDLE_MS or nil) end
-
-		local function start()
-			local stream, why = opts.start("files/disk_start.lua", opts.is_low and { "low" } or {})
-			if not stream then return nil, why end
-			local read = apart_values.reader()
-			local own = streams.link(stream, { got = function(data)
-				local messages = read(data)
-				if not messages then return finish() end
-				for _, message in ipairs(messages) do
-					local done = waiting[message.id]
-					if done then
-						waiting[message.id], count = nil, count - 1
-						local why_not = message.values[1]
-						if message.word == "done" then done(message.values, nil) else done(nil, type(why_not) == "string" and why_not or "unknown error") end
-					end
+	-- free: the one that worked last is at the end, and is taken first, so that the others can end.
+	local all, free, queue = {}, {}, {}
+	--: is(all, List(Process)); is(free, List(Process)); is(queue, List(Function({}, {})))
+	local is_closed = false
+	local function without(list, one)
+		--: is(list, List(Process)); is(one, Process)
+		for i, each in ipairs(list) do if each == one then return table.remove(list, i) end end
+		return nil
+	end
+	local function end_(process)
+		--: is(process, Process)
+		local own = process.link
+		if not own then return end
+		process.link = nil
+		own:close()
+		without(all, process)
+		without(free, process)
+		local left = process.waiting
+		process.waiting, process.count = {}, 0
+		process.ended()
+		for _, done in pairs(left) do done(nil, nil) end
+		local next_ = table.remove(queue, 1)
+		if next_ then next_() end
+	end
+	--: is_function(end_, { Process }, {})
+	local function end_idle()
+		local before = opts.now_ms() - IDLE_MS
+		while free[1] and free[1].free_since <= before do end_(free[1]) end
+		opts.wake(end_idle, free[1] and free[1].free_since + IDLE_MS or nil)
+	end
+	--: is_function(end_idle, {}, {})
+	local function nothing() end
+	local function release(process)
+		--: is(process, Process)
+		process.rest, process.ended = nothing, nothing
+		process.free_since = opts.now_ms()
+		free[#free + 1] = process
+		local next_ = table.remove(queue, 1)
+		if next_ then return next_() end
+		if #free == 1 then opts.wake(end_idle, process.free_since + IDLE_MS) end
+	end
+	local function start()
+		local stream, why = opts.start("files/disk_start.lua", opts.is_low and { "low" } or {})
+		if not stream then return nil, why end
+		local read = apart_values.reader()
+		local process = { link = nil, waiting = {}, last = 0, count = 0, free_since = 0, rest = nothing, ended = nothing } --: is(process, Process)
+		process.link = streams.link(stream, { got = function(data)
+			local messages = read(data)
+			if not messages then return end_(process) end
+			for _, message in ipairs(messages) do
+				local done = process.waiting[message.id]
+				if done then
+					process.waiting[message.id], process.count = nil, process.count - 1
+					local why_not = message.values[1]
+					if message.word == "done" then done(message.values, nil) else done(nil, type(why_not) == "string" and why_not or "unknown error") end
 				end
-				rest()
-			end, ended = finish })
-			link = own
-			return own, nil
-		end
-		--: is_function(start, {}, { Optional(streams.Link), Optional(String) })
+			end
+			process.rest()
+		end, ended = function() end_(process) end })
+		all[#all + 1] = process
+		return process, nil
+	end
+	--: is_function(start, {}, { Optional(Process), Optional(String) })
+	local function send(process, name, given, done)
+		--: is(process, Process); is(name, String); is(given, List(Value)); is(done, Done)
+		local own = process.link
+		if not own then return done(nil, nil) end
+		process.last, process.count = process.last + 1, process.count + 1
+		process.waiting[process.last] = done
+		local message = { word = "do", id = process.last, name = name, values = given }
+		--: is(message, apart_values.Message)
+		own:send(apart_values.write(message))
+	end
 
-		local disk = { ask = function(name, given, done)
-			--: is(name, String)
-			--: is(given, List(Value))
-			--: is(done, Function({ Optional(List(Value)), Optional(String) }, {}))
-			local own, why = link, nil
+	local function disk()
+		local mine, held, asked = nil, 0, {}
+		--: is(mine, Optional(Process)); is(held, Number); is(asked, List({ name = String, given = List(Value), done = Done }))
+		local function rest()
+			local own = mine
+			if not own or own.count > 0 or held > 0 then return end
+			mine = nil
+			release(own)
+		end
+		local function go_on()
+			if is_closed then return end
+			local own, why = table.remove(free), nil
 			if not own then own, why = start() end
+			local all_asked = asked
+			asked = {}
 			if not own then
 				local reason = why or "the process for disk access couldn't be started"
-				return opts.wake(function() done(nil, reason) end, opts.now_ms())
+				-- Later: whoever asks doesn't expect an answer yet.
+				return opts.wake(function() for _, one in ipairs(all_asked) do one.done(nil, reason) end end, opts.now_ms())
 			end
-			last, count = last + 1, count + 1
-			waiting[last] = done
-			local message = { word = "do", id = last, name = name, values = given }
-			--: is(message, apart_values.Message)
-			own:send(apart_values.write(message))
-			opts.wake(idle, nil)
+			mine = own
+			own.rest, own.ended = rest, function() mine, held = nil, 0 end
+			for _, one in ipairs(all_asked) do send(own, one.name, one.given, one.done) end
+		end
+		--: is_function(go_on, {}, {})
+		local own = { ask = function(name, given, done)
+			--: is(name, String); is(given, List(Value)); is(done, Done)
+			local process = mine
+			if process then return send(process, name, given, done) end
+			asked[#asked + 1] = { name = name, given = given, done = done }
+			if #asked > 1 then return end
+			if #free > 0 or #all < MOST then return go_on() end
+			queue[#queue + 1] = go_on
 		end, hold = function() held = held + 1 end, let_go = function()
 			held = math.max(0, held - 1)
 			rest()
-		end, close = function()
-			opts.wake(idle, nil)
-			finish()
-		end } --: is(disk, Disk)
-		return disk
+		end } --: is(own, Disk)
+		return own
+	end
+	--: is_function(disk, {}, { Disk })
+	return disk, function()
+		is_closed = true
+		opts.wake(end_idle, nil)
+		queue = {}
+		local one = all[1]
+		while one do
+			end_(one)
+			one = all[1]
+		end
 	end
 end

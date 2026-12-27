@@ -246,6 +246,10 @@ return function(opts)
 		-- There is only the full FFmpeg here, and it comes with the program.
 		problem_with_films = function() return nil end,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
+		last_commit = function(at)
+			--: is(at, Function({ String }, { folder.Folder }))
+			return require("repositories.git_commit")({ start = start_locked, files = disk, memory = memory, root = opts.root, at = at, wake = turns.wake, now_ms = now_ms, log = log })
+		end,
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
 			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, wake = turns.wake, now_ms = now_ms, languages = list, log = log, places = unpack_languages })

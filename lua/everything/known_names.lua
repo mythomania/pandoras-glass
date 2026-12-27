@@ -6,7 +6,7 @@
 --
 --   known_names.new({ tools, listing, titled }) -> KnownNames. titled(path) (optional): a Titled, if what is in the folder at that path is called something else than its file's name; nil: it isn't.
 --     Titled: paths are from that folder. of(path) -> what it's called, where the name says that; nil: as its name. reads(path): whether its content says it; then read(path, content) -> what it's called, or
---       nil. Such files are read once, and again when they changed: at most MOST_READ bytes each
+--       nil. Such files are read once, and again when they changed, which shows at once if the folder's time changed with it and after READ_S if not: at most MOST_READ bytes each
 --     listing(so) (optional): the names of a folder are being listed for the first time from now on, or no more
 --     of(path, folder, rules) -> a Known for the folder at that path, or nil if its names aren't kept. folder: it, as the search sees it: without what is hidden or ignored. The first
 --       call for a path begins listing; every later one looks for changes, if the last look is CHECK_MS ago. rules: folders.left_out's, of that folder; nil: nothing is ignored in it
@@ -51,6 +51,8 @@ local MOST, MOST_THINGS, CHECK_MS = 8, 300000, 2000
 -- A change in the second in which a folder was listed, or just before, may not show in its time.
 local NEAR_S = 2
 local MOST_READ = 2 ^ 20
+-- A file that is written in place doesn't change its folder's time, so a folder with files that were read is listed again after so long (s), to see which of them changed.
+local READ_S = 30
 
 function M.new(o)
 	--: is(o, Options)
@@ -63,7 +65,7 @@ function M.new(o)
 		--: is(root, Root); is(path, String); is(folder_names, List(String)); is(list, Function({ results.Told(results.Part(folders.Entry)) }, { results.Running })); is(changed_at, Optional(Number))
 		--: is(new, Map(String, Listed)); is(steps, results.Steps); is(counted, Counted); is(next_, Function({ Boolean }, {}))
 		local was = root.by_path[path]
-		if was and not is_forced and not was.rules and not was.has_folders and not was.has_read and changed_at and was.changed_at == changed_at and changed_at < was.listed_at - NEAR_S then
+		if was and not is_forced and not was.rules and not was.has_folders and (not was.has_read or tools.unix_time() - was.listed_at < READ_S) and changed_at and was.changed_at == changed_at and changed_at < was.listed_at - NEAR_S then
 			new[path], counted.count = was, counted.count + #was.names
 			return next_(true)
 		end

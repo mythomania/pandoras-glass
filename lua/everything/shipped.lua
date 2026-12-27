@@ -32,7 +32,7 @@ M.people = {
 	switch_same = { label = "Switch to another window of this type…", words = "open windows list texts tabs go to", is_here = true },
 	restart = { label = "Restart to update", words = "new version upgrade quit reopen", is_here = true },
 	quit = { label = "Quit (windows reopen next time)", is_here = true, is_last = true },
-	-- These four are in the search window only, as they're about no window.
+	-- These are in the search window only, as they're about no window.
 	key_anywhere = { label = "Open search with a key from anywhere", words = "global shortcut hotkey launcher summon desktop", is_here = true },
 	no_key_anywhere = { label = "Stop opening search with a key from anywhere", words = "global shortcut hotkey launcher", is_here = true },
 	stay = { label = "Keep running when all windows are closed", words = "background launcher stay tray", is_here = true },
@@ -41,6 +41,9 @@ M.people = {
 	drops = { label = "Accept drops on the desktop", words = "drag empty space background wallpaper", is_here = true },
 	no_drops = { label = "Stop accepting drops on the desktop", words = "drag empty space background wallpaper", is_here = true },
 	no_stay = { label = "Stop running when all windows are closed", words = "background launcher stay tray", is_here = true },
+	clipboard_on = { label = "Turn on clipboard history", words = "clipboard manager remember copies", is_here = true },
+	clipboard_off = { label = "Turn off clipboard history", words = "clipboard manager stop disable remember copies", is_here = true },
+	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", is_here = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
 	open_link = { label = "Open link", words = "browser web page address url" },
@@ -101,6 +104,7 @@ M.people = {
 	stroke_size = { label = "Size", words = "drawing width thickness line font", is_here = true },
 	discard = { label = "Discard changes", is_here = true },
 	save = { label = "Save", is_here = true },
+	show_changes_since_commit = { label = "Show changes since last commit", words = "compare diff difference git version", is_here = true },
 	show_changes = { label = "Show changes", words = "compare diff difference unsaved", is_here = true },
 	hide_changes = { label = "Hide changes", words = "compare diff difference unsaved", is_here = true },
 	copy_changes = { label = "Copy changes as JSON", is_here = true },
@@ -159,6 +163,8 @@ M.people = {
 	hide_line_numbers = { label = "Hide line numbers", is_here = true },
 	show_wrap = { label = "Wrap lines", words = "word wrap long break", is_here = true },
 	hide_wrap = { label = "Don't wrap lines", words = "word wrap long break", is_here = true },
+	show_changed_lines = { label = "Mark lines changed since last commit", words = "git diff difference gutter", is_here = true },
+	hide_changed_lines = { label = "Don't mark lines changed since last commit", words = "git diff difference gutter", is_here = true },
 	show_indent_guides = { label = "Show indentation guides", words = "lines indent", is_here = true },
 	hide_indent_guides = { label = "Hide indentation guides", words = "lines indent", is_here = true },
 	show_whitespace = { label = "Show spaces and tabs", words = "whitespace invisible characters", is_here = true },
@@ -474,7 +480,7 @@ M.groups = {
 	{ label = "Edit", ids = "undo redo give_up_step edit apply crop draw_select draw_pen draw_rectangle draw_ellipse draw_arrow draw_text draw_erase stroke_color fill_color stroke_size copy take put paste_as change_value change_name add_entry remove_entry entry_up entry_down copy_value copy_entry_path" },
 	{ label = "File", ids = "open rename move_to add_folder upload download open_link download_link download_original copy_link copy_path show_path show_metadata share save save_all save_copy save_without_metadata discard keep_mine take_theirs copy_changes save_as_utf8 change_encoding reload remove delete_permanently" },
 	{ label = "Playback", ids = "play_pause to_start back forward back_short forward_short back_long forward_long previous_picture next_picture mute louder quieter speed usual_speed faster slower sound_track next_sound_track subtitles next_subtitles" },
-	{ label = "View", ids = "as_text as_structure as_table as_graph show_font list_as_table find_entry find_in_files show_changes hide_changes larger smaller reset_zoom reset_view camera turn_left turn_right turn_up turn_down model_light_stronger model_light_weaker model_around_stronger model_around_weaker model_light_left model_light_right model_light_higher model_light_lower model_wider model_narrower model_file_camera model_smoother model_rougher layout layout_tiles layout_list layout_for_all show_size show_date show_type filter filter_rows filter_none filter_always sort sort_by_name sort_by_date sort_by_size sort_by_type sort_ascending sort_descending names_natural names_plain folders_mixed folders_first sort_for_all sort_up sort_down sort_none next_table previous_table show_tables show_unset hide_unset show_line_numbers hide_line_numbers show_wrap hide_wrap show_indent_guides hide_indent_guides show_whitespace hide_whitespace show_same_word hide_same_word show_position hide_position show_position_always hide_position_always go_to_symbol magnifier fisheye glass gravity" },
+	{ label = "View", ids = "as_text as_structure as_table as_graph show_font list_as_table find_entry find_in_files show_changes show_changes_since_commit hide_changes larger smaller reset_zoom reset_view camera turn_left turn_right turn_up turn_down model_light_stronger model_light_weaker model_around_stronger model_around_weaker model_light_left model_light_right model_light_higher model_light_lower model_wider model_narrower model_file_camera model_smoother model_rougher layout layout_tiles layout_list layout_for_all show_size show_date show_type filter filter_rows filter_none filter_always sort sort_by_name sort_by_date sort_by_size sort_by_type sort_ascending sort_descending names_natural names_plain folders_mixed folders_first sort_for_all sort_up sort_down sort_none next_table previous_table show_tables show_unset hide_unset show_line_numbers hide_line_numbers show_wrap hide_wrap show_changed_lines hide_changed_lines show_indent_guides hide_indent_guides show_whitespace hide_whitespace show_same_word hide_same_word show_position hide_position show_position_always hide_position_always go_to_symbol magnifier fisheye glass gravity" },
 	{ label = "Appearance", ids = "more_clear less_clear all_clear marking_opacity hide_buttons show_buttons look_dark look_light look_desktop behind_nothing behind_color behind_checkerboard look_for_type look_for_all look_usual edit_look" },
 	{ label = "Program", ids = "find clipboard_history pick_color switch_window switch_same index_folder indexed_folders open_with not_open_with close restart quit" },
 }
@@ -500,13 +506,14 @@ M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, li
 -- The clipboard settings, as they are written into clipboard.json when the user opens them (clipboard.rules says what can be in it). The first rule that matches a copy counts.
 M.clipboard = [[
 {
+	"on": true,
 	"rules": [
 		{ "when": { "secret": true }, "remember": "no" },
 		{ "when": { "origin": "this program", "encrypted": true }, "remember": "until the program ends" },
 		{ "when": { "origin": "this program", "removable": true }, "remember": "until the program ends" },
 		{ "when": {}, "remember": "on disk", "days": 30 }
 	],
-	"other_programs": false,
+	"other_programs": true,
 	"largest_format_mib": 64,
 	"all_mib": 2048
 }

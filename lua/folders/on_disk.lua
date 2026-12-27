@@ -1,11 +1,11 @@
 -- Folders on the disks of this computer.
 --
---   folders({ start, wake, now_ms, watch, is_low }) -> { at(path) -> a folder.Folder, copy, close() }. copy(entry, place, told): of a file or folder from here to a folder from here, in a process of its own, with all
+--   folders({ start, wake, now_ms, watch, is_low }) -> { at(path) -> a folder.Folder, copy, close() }. copy(entry, place, told): of a file or folder from here to a folder from here, in a process of its own meanwhile, with all
 --     metadata and links. Until it's finished, it's called NAME.part, which remains if a folder is stopped or fails. nil: it isn't from here. start: of companions.lua. watch(path, heard) -> stop, or nil and why,
 --     heard: files.on_disk's Heard; or nil: then changes can't be followed. is_low: with low priority, for work that nobody waits for
 --
 -- `at` gives access to every file, so only pass it to the part of a program that grants access; pass Folders to all others.
--- Each `at` has its own process that waits for the disk (files.disks). Writes go to a temporary file ".NAME.part-..." in the same folder, which remains if the program is killed. Operations
+-- The disk is waited for by other processes, one at a time for each `at` (files.disks). Writes go to a temporary file ".NAME.part-..." in the same folder, which remains if the program is killed. Operations
 -- apply to exactly the listed item; files.disk_work lists the remaining race conditions. A change that was sent to the process can't be stopped, so on an unreachable disk its result
 -- comes once the disk is back. Only starting to follow changes blocks the program itself.
 -- Replaced files keep their permissions, new ones get 0644, and links are never followed.
@@ -41,9 +41,7 @@ local NONE = apart_values.NONE
 
 return function(options)
 	--: is(options, Options)
-	local start = disks({ start = options.start, wake = options.wake, now_ms = options.now_ms, is_low = options.is_low })
-	local open = {}
-	--: is(open, List(disks.Disk))
+	local start, close = disks({ start = options.start, wake = options.wake, now_ms = options.now_ms, is_low = options.is_low })
 	local tools = { now_ms = options.now_ms, wake = options.wake } --: is(tools, results.Tools)
 	-- The locations of all returned folders, for moving items into them.
 	local places = weak_map() --: is(places, Map(folders.Folder, Where))
@@ -554,8 +552,9 @@ return function(options)
 	end
 	--: is_function(on, { disks.Disk, String }, { folders.Folder })
 
-	-- losses: as in folder.copy_folder. Reports how many files are copied, and for a single one, the bytes.
-	local function copy(entry, place, told)
+	-- losses: as in folder.copy_folder. Reports how many files are copied, and for a single one, the bytes. takes: moves it, for places that `move_to` can't reach, as disk_work's begin_copy has it
+	local function copy(entry, place, told, takes)
+		--: is(takes, Optional(Boolean))
 		--: is(entry, OneOf(folders.PlacedFile, folders.Subfolder)); is(place, folders.NewPlace)
 		--: is(told, results.Told(results.WithLosses(results.Nothing)))
 		local where, from, before = places[place.folder], nil, nil --: is(from, Optional(String)); is(before, Optional(Status))
@@ -569,13 +568,10 @@ return function(options)
 		if not from or not before or not where then return nil end
 		local path, status = from, before
 		local disk, steps, is_stopped = start(), results.steps_with_progress(), false
-		open[#open + 1] = disk
 		disk.hold()
 		local function finish(result)
 			--: is(result, results.Result(results.WithLosses(results.Nothing)))
 			disk.let_go()
-			disk.close()
-			for i, one in ipairs(open) do if one == disk then table.remove(open, i) break end end
 			told(result)
 		end
 		local function fail(why)
@@ -583,11 +579,12 @@ return function(options)
 			finish(why and results.failed(why) or { is = "unclear", why = "the process for disk access ended unexpectedly" })
 		end
 		local was = where.is == "listed" and disk_work.to_value(where.status) or disk_work.OUTERMOST --: is(was, Value)
-		disk.ask("begin_copy", { path, disk_work.to_value(status), where.path, was, place.name }, function(begun, why)
+		disk.ask("begin_copy", { path, disk_work.to_value(status), where.path, was, place.name, takes == true }, function(begun, why)
 			local id = begun and begun[1]
 			if not id then return fail(why) end
+			local is_late = false
 			local function go_on()
-				if is_stopped then
+				if is_stopped and not is_late then
 					return disk.ask("stop_copying", { id }, function() finish({ is = "stopped" }) end)
 				end
 				disk.ask("go_on_copying", { id }, function(got, trouble)
@@ -596,7 +593,10 @@ return function(options)
 					if type(files_done) == "number" and type(bytes) == "number" then
 						steps.tell_progress(entry.is == "file" and { done = bytes, total = status.size, unit = "bytes" } or { done = files_done, total = nil, unit = "files" })
 					end
-					if got[1] ~= true then return go_on() end
+					if got[1] ~= true then
+						is_late = got[4] == true
+						return go_on()
+					end
 					if type(lost) == "table" then
 						for _, one in ipairs(lost.kind == "items" and lost.items or {}) do
 							local f = type(one) == "table" and one.kind == "fields" and one.fields or {} --: is(f, Map(String, Value))
@@ -612,12 +612,10 @@ return function(options)
 		end)
 		return { stop = function() is_stopped = true end, follow_progress = steps.running.follow_progress }
 	end
-	--: is_function(copy, { OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(Running) })
+	--: is_function(copy, { OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)), Optional(Boolean) }, { Optional(Running) })
 
 	return { copy = copy, at = function(path)
 		--: is(path, String)
-		local disk = start()
-		open[#open + 1] = disk
-		return on(disk, path)
-	end, close = function() for _, one in ipairs(open) do one.close() end end }
+		return on(start(), path)
+	end, close = close }
 end

@@ -9,7 +9,9 @@
 #   everything --files-id=FILE   only writes that name into FILE
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 ROOT=${DIR%/bin}
-PARTS="bin check data lua page native/linux-$(uname -m)"
+# tools/claims: what is kept of the C bindings (data/c/kept) is only used while its inputs are there, and that's one of them. Without it, each process
+# makes them again from the headers, which takes about 35 MB.
+PARTS="bin check data lua page tools/claims native/linux-$(uname -m)"
 files_id() {
 	(cd "$ROOT" && find $PARTS -type f -printf '%p %s %T@\n' 2>/dev/null | sort | sha256sum | cut -c1-16) 2>/dev/null
 }
@@ -32,7 +34,7 @@ copied() {
 	own=$CACHE/$id
 	if [ ! -f "$own/source" ]; then
 		part=$CACHE/part-$$
-		mkdir -p "$part/native" || return
+		mkdir -p "$part/native" "$part/tools" || return
 		for one in $PARTS; do
 			cp -R --reflink=auto "$ROOT/$one" "$part/$one" || { rm -rf "$part"; return; }
 		done

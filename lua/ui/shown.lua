@@ -500,8 +500,9 @@ function M.new(o)
 	--: is_function(menu_at, { String, String, Function({}, { List(things.Item) }) }, { menus.Menu })
 
 	-- One item of a menu or of what can be chosen. mark: "" for only its room.
-	-- letters: the family of fonts that the text is written in; nil: that of everything else.
-	local function item_of(dress, inside, path, key, text, mark, is, off, chosen, above, letters)
+	-- letters: the family of fonts that the text is written in; nil: that of everything else. one_line: cut off if it doesn't fit, for rows that are all as high as each other
+	local function item_of(dress, inside, path, key, text, mark, is, off, chosen, above, letters, one_line)
+		--: is(one_line, Boolean)
 		--: is(letters, Optional(String))
 		--: is(dress, Dress)
 		--: is(inside, Around)
@@ -517,7 +518,7 @@ function M.new(o)
 		near.chosen, near.open = chosen, above ~= nil
 		local mask, may = met(worn, near)
 		local ink = inked(inside.ink, rule_of(worn, mask))
-		local children = { text_in(text, ink, nil, nil, letters) }
+		local children = { { kind = "text", text = text, style = dresser.style(ink, letters), color = ink.color.value, halo = ink.halo, wide = true, whole = one_line } }
 		--: is(children, List(elements.Element))
 		if mark then
 			children[2] = mark_in(mark ~= "" and mark or nil, ink)
@@ -526,7 +527,7 @@ function M.new(o)
 		children[#children + 1] = above
 		return box(worn, mask, may, ink, { key = key, is = is, names = NO_NAMES, middle = true, children = children })
 	end
-	--: is_function(item_of, { Dress, Around, String, String, String, Optional(String), controls.Is, Boolean, Boolean, Optional(elements.Element), Optional(String) }, { elements.Element })
+	--: is_function(item_of, { Dress, Around, String, String, String, Optional(String), controls.Is, Boolean, Boolean, Optional(elements.Element), Optional(String), Boolean }, { elements.Element })
 
 	-- A menu that is open, above everything else. path: of what it belongs to.
 	local function menu_of(dress, around, menu, path)
@@ -553,7 +554,7 @@ function M.new(o)
 			local below = sub and sub:opened() and menu_of(dress, inside, sub, inside.path .. "/" .. tree.step(one.key)) or nil
 			local mark = sub and "beside" or one.checked and (one.checked == "true" and "tick" or "") or nil
 			children[#children + 1], names[#names + 1] = item_of(dress, inside, inside.path, one.key, one.name, mark, menu:item(one),
-				one.disabled or false, one.checked == "true", below), "item"
+				one.disabled or false, one.checked == "true", below, nil, false), "item"
 		end
 		local _, x, y = menu:opened()
 		local function away()
@@ -750,7 +751,7 @@ function M.new(o)
 				kept.dress, kept.ink, kept.near, kept.value = dress, within.ink, menu_near, el.value
 				kept.option = function(key)
 					local is = select:option(key)
-					local element = item_of(dress, within, over .. "/view", key, select.source.name(key), is.selected and "tick" or "", is, false, is.selected == true, nil, select.source.letters and select.source.letters(key) or nil)
+					local element = item_of(dress, within, over .. "/view", key, select.source.name(key), is.selected and "tick" or "", is, false, is.selected == true, nil, select.source.letters and select.source.letters(key) or nil, true)
 					element.key = nil
 					return element
 				end

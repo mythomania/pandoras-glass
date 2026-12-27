@@ -390,7 +390,7 @@ return function(browser, parts)
 
 	local ways = {} --: is(ways, List(way.Way))
 	local usage = usages.new({}, function() end)
-	local smalls = smalls_of({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = 0, follow = follow,
+	local smalls = smalls_of({ now_ms = now_ms, wake = wake, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = 0, follow = follow,
 		-- Where a link leads isn't known here, so it has no thumbnail of that.
 		target_of = function(at) return at end,
 		-- The computer draws a model's preview with its own settings; a change there isn't heard of here.
@@ -656,7 +656,7 @@ return function(browser, parts)
 			-- In seconds since 1970, with the midnight of this device.
 			local now = browser.Date.new()
 			return { now = now.getTime() / 1000, midnight = browser.Date.new(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000 }
-		end, written = writing(browser), cut = pasted.cut, stop_copying = function(own) return uploads.stop(own) or downloads.stop(own) or pasted.stop_copying(own) end,
+		end, written = writing(browser), cut = pasted.cut, move = pasted.move, stop_copying = function(own) return uploads.stop(own) or downloads.stop(own) or pasted.stop_copying(own) end,
 		add = function(name, content, folder_at, own, said) pasted.add(name, content, folder_at, own, nil, said) end, kept_at_once = keep, edited = function(own, name, _, _, field)
 			local typed = typed_in[own] or {} --: is(typed, Map(String, fields.Field))
 			typed[name] = field
