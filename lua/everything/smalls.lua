@@ -80,7 +80,23 @@ return function(o)
 			if glance then return glance(folder.at, NAMES, list) end
 			return list(nil)
 		end
-		if not file then return done() end
+		if not file then
+			-- A thing that is no file, such as a row of a list: the Way that shows its type makes the preview from what the thing has, and there is nothing to read.
+			for _, own in ipairs(o.ways) do
+				local small, part = own.small, thing.part(o.types, one, own.shows)
+				if small and part then
+					local of = { at = one.at, name = one.name, reach = reach, types = o.types, part = part } --: is(of, way.SmallOf)
+					return small("", function(hear) hear(results.failed("It isn't a file.")) end, o.side(), function(found)
+						if found then
+							found.way = own.id
+							told(found)
+						end
+						done()
+					end, of)
+				end
+			end
+			return done()
+		end
 		local file_at, size = file.seen, file.value.size_bytes
 		local function read(hear)
 			--: is(hear, results.Told(String))
@@ -128,7 +144,7 @@ return function(o)
 		--: is(one, thing.Thing)
 		local folder = thing.part(o.types, one, "folders.folder.Folder")
 		local own = thing.part(o.types, one, "files.file.File") or folder
-		if not own then return nil end
+		if not own then return one.at .. " " .. one.seen end
 		local told_by = thing.told_by(one)
 		local changed, size = own.value.changed_at_unix_seconds, own.value.size_bytes
 		local key = one.at --: is(key, String)
