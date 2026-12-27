@@ -357,6 +357,13 @@ The user went through docs/questions.md. Their words, by entry:
   normal people its basically delete right?"
 - The breadth list from another session (trash view with restore, drives, remote folders, bookmarks and tags, git status, printing,
   help; then mail, calendar, chat, photo library, passwords, system settings), most useful first: "order most useful first: yeah"
+- The menu with all actions, the fact: "no i just opened it and it LITERALLY takes up the full screen. ~110% height; ~97% width"
+- History: "btw no undo history view yet?"
+- Settings and packages: "ooo i wonder if ~/git/rhizone/settings/ would be important"; to my talk of wiring it in: "??? who said
+  anything about wiring it in"; "why cant we edit and manage every os' settings/packages"; "similarly with ~/git/rhizone/run-game/.
+  although this is super niche so fine to not move up"; to my listing the per-program work as an obstacle: "irrelevant, if we dont
+  do it who will. idk if you understand our goal here for `everything` as a whole"; to it being what lets the app manage a computer
+  and not only its files: "possibly"
 
 ## Status, December 27, 2026
 
