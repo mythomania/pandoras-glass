@@ -223,7 +223,7 @@ Modules for the process have the whole C library until it locks itself. So `sys`
 
 | | |
 |---|---|
-| allowed | reading the file; writing to the shared memory; the socket; memory, threads, clocks, random numbers |
+| allowed | reading the file, and the fonts that a PDF file's process gets (program.md), all opened before the lock; writing to the shared memory; the socket; memory, threads, clocks, random numbers |
 | not allowed | opening files, network, starting programs or processes, and everything else |
 
 - **`seccomp`** allows 28 system calls, and four more with conditions (`mmap`, `mprotect`, `clone`, `fcntl`). Others fail with `EPERM`. On x86_64, the kernel always allows `uretprobe` and `uprobe` as well (`seccomp_uprobe_exception` in `kernel/seccomp.c`), which end the process.

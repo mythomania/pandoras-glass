@@ -39,6 +39,7 @@ return function(o)
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size) return { fonts = person.style(16).fonts, size = size } end
 	local function pixels_of(shapes, area) return require("drawings.drawn").pixels(sys.memory, sys.glyphs, shapes, { x = area.x, y = area.y, w = area.width, h = area.height }, letters) end
+	local pdf_fonts = require("pdf.fonts")()
 	local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas, font_families)
 	local text_way = require("everything.ways.text")(coloring, nil, require("everything.text_place"))
 	local ways = {
@@ -49,7 +50,8 @@ return function(o)
 		require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = function(wanted)
 			return require("drawings.tools").new({ plane = wanted.plane, origin = wanted.origin, shapes = wanted.shapes, edit = wanted.edit, size = wanted.size, say = wanted.say, ask = wanted.ask, pick_color = wanted.pick_color, saved = wanted.saved, style = letters, palette = shipped.palette })
 		end }),
-		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end })),
+		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
+			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
 		require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),

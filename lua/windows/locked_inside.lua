@@ -1,15 +1,20 @@
 -- What a locked process has inside, on Windows (locked.child): what tools/shut.c does, and nothing else.
 --
---   inside(sys, limits) -> a locked.child Inside; sys: { c: c.shut, memory }. limits: Windows already keeps to them (tools/win/locked.c)
+--   inside(sys, files) -> a locked.child Inside; sys: { c: c.shut, memory }. files: what it may read besides the film: { size, read(at, most) -> bytes or nil }
 local child = require("locked.child")
 local memories = require("bind.memory")
 local message = require("locked.message")
 local shut = require("c.shut")
 
+--: Read = { size = Number, read = Function({ Number, Number }, { Optional(String) }) }
 --: System = { c = shut.Library, memory = memories.Memory }
 
-local function inside(sys)
+-- What is read at once becomes a string on its way (bytes).
+local MOST_READ = 2 ^ 20
+
+local function inside(sys, files)
 	--: is(sys, System)
+	--: is(files, List(Read))
 	local c, memory = sys.c, sys.memory
 	local MISSING = { [c.SHUT_NO_CONTAINER] = "it isn't in a container", [c.SHUT_HAS_NETWORK] = "its container has a right that it shouldn't have", [c.SHUT_NO_JOB] = "nothing limits its memory",
 		[c.SHUT_HAS_CODE] = "it could make code", [c.SHUT_HAS_WINDOWS] = "it could use what belongs to windows", [c.SHUT_HAS_CHILDREN] = "it could start programs" }
@@ -25,8 +30,16 @@ local function inside(sys)
 		return true
 	end
 	--: is_function(say, { String }, { Boolean })
+	local readable = {} --: is(readable, List(child.Readable))
+	for i, file in ipairs(files) do
+		readable[i] = { size = file.size, read = function(at, room)
+			local bytes = file.read(at, math.min(room:size(), MOST_READ))
+			if bytes then room:put(0, bytes) end
+			return bytes and #bytes
+		end }
+	end
 	local own = { memory = memory, film = { read = function(at, room) return (c.shut_film_read(at, room)) end, rewind = function() c.shut_film_rewind() end },
-		place = { write = function(at, bytes) return c.shut_place(at, bytes) ~= nil end }, now_ms = c.shut_now_ms, begin = function() assert(say(message.write("p", {}, ""))) end,
+		readable = readable, place = { write = function(at, bytes) return c.shut_place(at, bytes) ~= nil end }, now_ms = c.shut_now_ms, begin = function() assert(say(message.write("p", {}, ""))) end,
 		lock = function()
 			local missing = c.shut_lock()
 			if not missing then return nil, "it can't be shut in" end
@@ -46,6 +59,6 @@ local function inside(sys)
 		end } --: is(own, child.Inside)
 	return own
 end
---: is_function(inside, { System }, { child.Inside })
+--: is_function(inside, { System, List(Read) }, { child.Inside })
 
 return inside

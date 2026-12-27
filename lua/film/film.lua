@@ -212,7 +212,7 @@ function go_on(self, worker)
 	worker.is_busy = true
 	local process, why = worker.process, nil
 	if not process then
-		local work = { directory = opts.root .. "/lua/", module = "film/work", libraries = { self.library }, film = file,
+		local work = { directory = opts.root .. "/lua/", module = "film/work", libraries = { self.library }, film = file, readable = {},
 			limits = LIMITS, start_ms = START_MS }
 		--: is(work, processes.Work)
 		process, why = opts.start(work)
