@@ -697,9 +697,10 @@ return function(o)
 			--: is_function(is_blocked, {}, { Boolean })
 			local function turned(so)
 				--: is(so, Boolean)
+				if not so then around.edited(false) end
 				local now, own_text = view, text
 				is_text, is_switching, chosen = so, false, so and "text" or "table"
-				if now then now.tools = not so and can_write and { tool } or nil end
+				if now then if so then now.tools = own_text and own_text.tools else now.tools = can_write and { tool } or nil end end
 				if so and own_text then own_text.field:ask() end
 				local one = current
 				if not so and one then
@@ -1034,7 +1035,7 @@ return function(o)
 				end, text = function()
 					local own_text = text
 					return is_text and own_text and own_text.field or nil
-				end, label = label, tools = can_write and not is_text and { tool } or nil, history = history, zoom = function(by)
+				end, label = label, tools = is_text and text and text.tools or not is_text and can_write and { tool } or nil, history = history, zoom = function(by)
 					scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 					each(function(one) one.shown:resize(LETTERS * scale) end)
 					if list_shown then list_shown:resize(LETTERS * scale) end

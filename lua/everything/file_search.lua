@@ -97,7 +97,7 @@ function M.new(o)
 					for _, one in ipairs(listed.value.items) do
 						if is_wanted(one, from .. one.name, now) then
 							if one.is == "folder" and again then
-								items[#items + 1] = folders.subfolder(one.name, again(one, from .. one.name .. "/", now), { told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
+								items[#items + 1] = folders.subfolder(one.name, again(one, from .. one.name .. "/", now), { changed_at_unix_seconds = one.changed_at_unix_seconds, told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
 							else items[#items + 1] = one end
 						end
 					end

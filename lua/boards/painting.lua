@@ -1,6 +1,7 @@
 -- How the items of a board look, in windows and in pages: which shapes, lines and letters each consists of. A Pen draws them (boards/drawn.lua, page/boards/drawn.js).
 --
---   painting.visible(board, area, scale) -> the items that are seen in this area, in the order in which they're drawn: groups first. scale: logical pixels per unit of the board. What is smaller than half a pixel is left out
+--   painting.visible(board, area, scale, moved) -> the items that are seen in this area, in the order in which they're drawn: groups first. scale: logical pixels per unit of the board. What is smaller than half a pixel is left out
+--     moved: nil, or a Moved: the items with these ids are drawn dx, dy further than their place says. That is how a drag moves many items without a new board for each movement
 --   painting.around(board) -> the box around everything on it, or nil if there's nothing
 --   painting.is_far(item, scale) -> whether its letters are too small to read, so that bars stand for them
 --   painting.needs(item, sources) -> what sources have for it now: the file, or the picture, or why there's none. It has to be drawn again when one of these is another one
@@ -20,6 +21,7 @@ local M = {}
 --: local Item = boards.Item
 --: local Point = boards.Point
 --: Box = { x = Number, y = Number, w = Number, h = Number }
+--: Moved = { ids = Set(String), dx = Number, dy = Number }
 -- is_wrapped: lines are broken to fit the width of the box. is_middle: in the middle of its height. is_cut: what doesn't fit isn't seen. is_bare: nothing of the board is behind it, so it has to stand out from whatever is.
 --: Words = { text = String, size = Number, align = boards.Align, is_wrapped = Boolean, is_middle = Boolean, is_cut = Boolean, is_bare = Boolean }
 -- Which part of a picture is seen, from 0 to 1.
@@ -126,21 +128,23 @@ function M.around(board)
 end
 --: is_function(M.around, { boards.Board }, { Optional(Box) })
 
-function M.visible(board, area, scale)
-	--: is(board, boards.Board); is(area, Box); is(scale, Number)
+function M.visible(board, area, scale, moved)
+	--: is(board, boards.Board); is(area, Box); is(scale, Number); is(moved, Optional(Moved))
 	local groups, others, least, right, bottom = {}, {}, 0.5 / scale, area.x + area.w, area.y + area.h --: is(groups, List(Item)); is(others, List(Item))
+	local ids, dx, dy = moved and moved.ids, moved and moved.dx or 0, moved and moved.dy or 0
 	for _, one in ipairs(board.items) do
 		local at, kind = one.place, one.what.is
-		local beside = kind == "line" and BESIDE_LINE or BESIDE
+		local beside, x, y = kind == "line" and BESIDE_LINE or BESIDE, at.x, at.y
+		if ids and ids[one.id] then x, y = x + dx, y + dy end
 		-- However it's turned.
 		if at.turned_radians ~= 0 then beside = beside + max(at.width, at.height) / 2 end
-		if at.x - beside > right or at.y - beside > bottom or at.x + at.width + beside < area.x or at.y + at.height + beside < area.y or at.width < least and at.height < least then continue end
+		if x - beside > right or y - beside > bottom or x + at.width + beside < area.x or y + at.height + beside < area.y or at.width < least and at.height < least then continue end
 		if kind == "group" then groups[#groups + 1] = one else others[#others + 1] = one end
 	end
 	for _, one in ipairs(others) do groups[#groups + 1] = one end
 	return groups
 end
---: is_function(M.visible, { boards.Board, Box, Number }, { List(Item) })
+--: is_function(M.visible, { boards.Board, Box, Number, Optional(Moved) }, { List(Item) })
 
 local function size_of(item)
 	--: is(item, Item)

@@ -1,0 +1,276 @@
+-- A Way for things that can be shown in more than one way: `inner` shows them first, an action for each other view shows that one in the same window, and another
+-- action goes back. everything.ways.also_text is this with the text as the only other view.
+--
+--   also.text(text) -> the Other that shows a file as text with the Way `text`, for what is recognized as a text
+--   also.new(inner, { others, back }) -> a Way with the id of `inner`. back: the id of the action that goes back to `inner`'s view, such as "as_picture"
+--     others: each an Other:
+--       as: what the window keeps to say that this view is shown. action: the id of the action that shows it
+--       open(around, told): as a Way's
+--       offers(around, begins, hear): hear(whether this thing can be shown so). begins: its first way.BEGINS bytes
+--       shares: it changes the same content as `inner`, so only one of the two can have unsaved changes, and they're saved or discarded before the other is shown
+--       blocked: what is said then. cant: what is said if it can't be opened
+--       first(): whether it's shown when the thing opens, unless the person went back; nil: never
+--
+-- A view stays open once it was shown, so that it's as it was when the person comes back to it.
+local changes = require("things.changes")
+local invoking = require("actions.invoking")
+local json = require("web.json")
+local text_files = require("everything.text_files")
+local texts = require("unicode.texts")
+local way = require("everything.way")
+
+--: Other = {
+--:   as = String,
+--:   action = String,
+--:   open = Function({ way.Around, Function({ Optional(way.View) }, {}) }, {}),
+--:   offers = Function({ way.Around, String, Function({ Boolean }, {}) }, {}),
+--:   shares = Boolean,
+--:   blocked = String,
+--:   cant = String,
+--:   first = Optional(Function({}, { Boolean })),
+--: }
+--: Options = {
+--:   others = List(Other),
+--:   back = String,
+--: }
+
+local M = {}
+
+function M.text(text)
+	--: is(text, way.Way)
+	local own = { as = "text", action = "as_text", open = text.open, offers = function(_, begins, hear) hear(text_files.recognized(begins, "", way.BEGINS) ~= nil) end, shares = true,
+		blocked = "Save or discard the changes first.", cant = "This file can't be shown as text.", first = nil } --: is(own, Other)
+	return own
+end
+--: is_function(M.text, { way.Way }, { Other })
+
+-- What the view of an Other that doesn't share saved, for it to open with; also.new keeps it under `as`.
+-- Such a view also takes around.kept:under(as): with the window's names it would be given the text field of
+-- the views that show the file itself, and with it their unsaved text.
+function M.saved_of(around, as)
+	--: is(around, way.Around); is(as, String)
+	local saved = around.saved
+	return type(saved) == "table" and saved.is == "object" and saved.fields[as] or nil
+end
+--: is_function(M.saved_of, { way.Around, String }, { Optional(json.Json) })
+
+function M.new(inner, o)
+	--: is(inner, way.Way); is(o, Options)
+	local function open(around, told)
+		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		local function made(first, offered)
+			--: is(first, way.View); is(offered, List(Other))
+			-- opened: the other views that were shown, by `as`. shown: the Other whose view is seen; nil: that of `inner`.
+			local opened, now, noted, is_closed, is_opening = {}, first, changes.new(), false, false --: is(opened, Map(String, way.View)); is(now, way.View)
+			local shown, went_back = nil, false --: is(shown, Optional(Other))
+			local function all()
+				local out = { first } --: is(out, List(way.View))
+				for _, one in ipairs(offered) do out[#out + 1] = opened[one.as] end
+				return out
+			end
+			--: is_function(all, {}, { List(way.View) })
+			local function unsaved_of(one)
+				--: is(one, Optional(way.View))
+				local own = one and one.unsaved
+				return own ~= nil and own()
+			end
+			--: is_function(unsaved_of, { Optional(way.View) }, { Boolean })
+			local show = nil --: is(show, Optional(Function({ Optional(Other) }, {})))
+			-- How large the window was when each was left, and how large it had asked to be, so that it's as large again after going back.
+			local left = {} --: is(left, Map(String, { w = Number, h = Number, wide = Number, high = Number }))
+			local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
+			local function key() return shown and shown.as or "first" end
+			--: is_function(key, {}, { String })
+			-- What draws the window takes `large`, `pictures` and `documents` once. Everything else is read from the view when it's needed.
+			local view = { large = function(name)
+				noted:read("")
+				local own = now.large
+				return own and own(name) or nil
+			end, pictures = function(name)
+				noted:read("")
+				local own = now.pictures
+				return own and own(name) or nil
+			end, documents = function(name)
+				noted:read("")
+				local own = now.documents
+				if not own then error("the view has no document " .. name, 0) end
+				return own(name)
+			end, begins_editing = first.begins_editing, page = function()
+				noted:read("")
+				return now.page()
+			end, size = function(w, h)
+				room_w, room_h = w, h
+				local wide, high = now.size(w, h)
+				local before = left[key()]
+				if before and before.wide == wide and before.high == high then return before.w, before.h end
+				return wide, high
+			end, close = function(done)
+				is_closed = true
+				local rest = all()
+				local function next_(i)
+					--: is(i, Number)
+					local one = rest[i]
+					if one then one.close(function() next_(i + 1) end) else done() end
+				end
+				--: is_function(next_, { Number }, {})
+				next_(1)
+			end, closing = function()
+				for _, one in ipairs(all()) do
+					local own = one.closing
+					if own then own() end
+				end
+			end, unsaved = function()
+				noted:read("")
+				for _, one in ipairs(all()) do if unsaved_of(one) then return true end end
+				return false
+			end, out = function()
+				local fields = {} --: is(fields, Map(String, json.Json))
+				local function add(one)
+					--: is(one, way.View)
+					local out = one.out()
+					if type(out) == "table" and out.is == "object" then for name, value in pairs(out.fields) do fields[name] = value end else end
+				end
+				--: is_function(add, { way.View }, {})
+				add(first)
+				for _, one in ipairs(offered) do
+					local own = opened[one.as]
+					if own and one.shares then add(own) elseif own then fields[one.as] = own.out() end
+				end
+				local other = shown
+				if other then fields.as = other.as end
+				if went_back then fields.went_back = true end
+				return { is = "object", fields = fields }
+			end, actions = function()
+				noted:read("")
+				local out, has = {}, {} --: is(out, List(invoking.Action)); is(has, Set(String))
+				-- A view that doesn't share shows something made of the file, as the card's document. Its own "as_…" actions
+				-- would show that in another way, so "Show as text" there would be the text that was made. In their place
+				-- are those of `inner`'s view, which then also go back to it: "Show as text" is the file's text.
+				local is_made = shown ~= nil and not shown.shares
+				for _, one in ipairs(now.actions()) do
+					if not (is_made and texts.starts(one.id, "as_")) then out[#out + 1], has[one.id] = one, true end
+				end
+				if is_made then
+					for _, one in ipairs(first.actions()) do
+						local run = one.run
+						if texts.starts(one.id, "as_") and not has[one.id] then
+							has[one.id] = true
+							out[#out + 1] = { id = one.id, needs = one.needs, run = function(given, context)
+								local go = show
+								if go then go(nil) end
+								return run(given, context)
+							end }
+						end
+					end
+				end
+				local function add(id, other)
+					--: is(id, String); is(other, Optional(Other))
+					-- A view's own action of that name comes first, as "Show as text" of a document.
+					if has[id] then return end
+					has[id] = true
+					out[#out + 1] = { id = id, needs = {}, run = function(_, context)
+						local go = show
+						if go then go(other) end
+						context.finish()
+					end }
+				end
+				--: is_function(add, { String, Optional(Other) }, {})
+				if shown then add(o.back, nil) end
+				for _, one in ipairs(offered) do if one ~= shown then add(one.action, one) end end
+				return out
+			end, looked = function() for _, one in ipairs(all()) do one.looked() end end } --: is(view, way.View)
+			local function put(new)
+				--: is(new, way.View)
+				now = new
+				view.about, view.zoom, view.says, view.notes, view.choosers, view.shape, view.given, view.behind = new.about, new.zoom, new.says, new.notes, new.choosers, new.shape, new.given, new.behind
+				view.mode, view.is_shaped, view.takes, view.tools, view.again, view.reload, view.is_paper, view.text = new.mode, new.is_shaped, new.takes, new.tools, new.again, new.reload, new.is_paper, new.text
+				view.history, view.is_shared, view.cancel, view.label, view.toolbars, view.hold, view.keep_still = new.history, new.is_shared, new.cancel, new.label, new.toolbars, new.hold, new.keep_still
+			end
+			local function switch(new, other)
+				--: is(new, way.View); is(other, Optional(Other))
+				local of_window = around.window_size
+				if of_window then
+					local w, h = of_window()
+					local wide, high = now.size(room_w, room_h)
+					if w > 0 and h > 0 and wide and high then left[key()] = { w = w, h = h, wide = wide, high = high } end
+				end
+				around.edited(false)
+				shown = other
+				put(new)
+				local field = new.text and new.text()
+				if field then field:ask() end
+				noted:wrote("")
+				around.keep()
+			end
+			local function show_other(other)
+				--: is(other, Optional(Other))
+				local shares = other and other.shares or shown and shown.shares
+				if shares and unsaved_of(now) then return around.say(other and other.blocked or shown and shown.blocked or "") end
+				went_back = other == nil
+				local own = other and opened[other.as]
+				if not other or own then
+					-- What was saved since.
+					local new = own or first
+					new.looked()
+					return switch(new, other)
+				end
+				if is_opening then return end
+				is_opening = true
+				other.open(around, function(new)
+					is_opening = false
+					if not new then return around.say(other.cant) end
+					if is_closed then return new.close(way.nothing) end
+					opened[other.as] = new
+					switch(new, other)
+				end)
+			end
+			--: is_function(show_other, { Optional(Other) }, {})
+			show = show_other
+			put(first)
+			local saved = around.saved
+			local fields = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(fields, Map(String, json.Json))
+			went_back = fields.went_back == true
+			for _, one in ipairs(offered) do
+				local first_of = one.first
+				if fields.as == one.as or fields.as == nil and not went_back and first_of and first_of() then
+					-- Before the window is told, so that it never shows the first view in between.
+					return one.open(around, function(new)
+						if new then
+							opened[one.as], shown = new, one
+							put(new)
+						end
+						told(view)
+					end)
+				end
+			end
+			told(view)
+		end
+		--: is_function(made, { way.View, List(Other) }, {})
+		inner.open(around, function(view)
+			if not view then return told(nil) end
+			around.begins(function(begins)
+				if begins.is ~= "done" then return told(view) end
+				local offered = {} --: is(offered, List(Other))
+				local function ask(i)
+					--: is(i, Number)
+					local one = o.others[i]
+					if not one then
+						if #offered > 0 then made(view, offered) else told(view) end
+						return
+					end
+					one.offers(around, begins.value, function(is_offered)
+						if is_offered then offered[#offered + 1] = one end
+						ask(i + 1)
+					end)
+				end
+				--: is_function(ask, { Number }, {})
+				ask(1)
+			end)
+		end)
+	end
+	local own = { id = inner.id, shows = inner.shows, open = open, small = inner.small, asked = inner.asked } --: is(own, way.Way)
+	return own
+end
+--: is_function(M.new, { way.Way, Options }, { way.Way })
+
+return M

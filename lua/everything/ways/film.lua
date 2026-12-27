@@ -26,7 +26,7 @@ local one_playing = require("everything.one_playing")
 local player_look = require("everything.player_look")
 local players = require("film.player")
 local raster = require("draw.raster")
-local recognizing = require("media.recognizing")
+local recognized = require("everything.recognized")
 local results = require("results")
 local shown = require("ui.shown")
 local timers = require("ui.timer")
@@ -136,7 +136,7 @@ return function(o)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		around.begins(function(begins)
 			-- Some picture formats use the containers of films.
-			if begins.is ~= "done" or not recognizing.film(begins.value) or recognizing.picture(begins.value) then return told(nil) end
+			if begins.is ~= "done" or not recognized.is(begins.value, "film") or recognized.is(begins.value, "picture") then return told(nil) end
 			local noted, all, now_ms, last_kept = changes.new(), around.kept:timers(), around.now_ms, kept_of(around.saved)
 			-- Without it, the user has just opened the film, and it plays.
 			local volumes = o.volumes
@@ -732,7 +732,7 @@ return function(o)
 	end
 	local function small(begins, read, side, told, of)
 		--: is(begins, String); is(read, Function({ results.Told(String) }, {})); is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
-		if not recognizing.film(begins) then return told(nil) end
+		if not recognized.is(begins, "film") then return told(nil) end
 		local function got(image) told(image and { picture = image } or nil) end
 		--: is_function(got, { Optional(raster.Image) }, {})
 		local path = o.path_of(of.at)

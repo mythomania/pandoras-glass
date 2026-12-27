@@ -6,7 +6,7 @@ local root, directory, history_bytes, leave_ms = ...
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
-local sys = dofile(root .. "/lua/linux.lua")({ root = root, only_c = true })
+local sys = dofile(root .. "/lua/linux.lua")({ root = root, only_c = true, process_name = require("everything.starting.process_names").name("linux/terminal_keeper_start") })
 local messages = require("things.messages")
 local socket = require("linux.sockets")(sys.c, sys.memory, function() end)
 local own = socket.socket(assert((sys.c.dup(3))))

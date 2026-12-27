@@ -9,7 +9,7 @@ local file_carried = require("files.file_carried")
 local folder_carried = require("folders.folder_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "82fd67cd"
+local VERSION = "2d353622"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local PictureEdits_of = weak.create() --: is(PictureEdits_of, weak.Weak(carried.Entry, picture_edits.PictureEdits))
@@ -78,13 +78,13 @@ function M.Wanted(side)
 	local function write(value, way)
 		--: is(value, picture_edits.Wanted)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("part", carried.optional(M.Area(side)).write(value.part, way .. "/part")), carried.field("is_bare", carried.boolean.write(value.is_bare, way .. "/is_bare")), carried.field("is_png", carried.boolean.write(value.is_png, way .. "/is_png")), carried.field("is_jpeg", carried.optional(carried.boolean).write(value.is_jpeg, way .. "/is_jpeg")), carried.field("format", carried.optional(carried.text).write(value.format, way .. "/format")), carried.field("step", carried.optional(carried.text).write(value.step, way .. "/step")), carried.field("most_bytes", carried.optional(carried.number).write(value.most_bytes, way .. "/most_bytes")), carried.field("number", carried.optional(carried.number).write(value.number, way .. "/number")), carried.field("shapes", carried.optional(carried.list(board_carried.Item(side), side)).write(value.shapes, way .. "/shapes")) }) .. "}"
+		return "{" .. carried.join({ carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("part", carried.optional(M.Area(side)).write(value.part, way .. "/part")), carried.field("is_bare", carried.boolean.write(value.is_bare, way .. "/is_bare")), carried.field("is_png", carried.boolean.write(value.is_png, way .. "/is_png")), carried.field("is_jpeg", carried.optional(carried.boolean).write(value.is_jpeg, way .. "/is_jpeg")), carried.field("format", carried.optional(carried.text).write(value.format, way .. "/format")), carried.field("step", carried.optional(carried.text).write(value.step, way .. "/step")), carried.field("most_bytes", carried.optional(carried.number).write(value.most_bytes, way .. "/most_bytes")), carried.field("number", carried.optional(carried.number).write(value.number, way .. "/number")), carried.field("enlarged_by", carried.optional(carried.number).write(value.enlarged_by, way .. "/enlarged_by")), carried.field("shapes", carried.optional(carried.list(board_carried.Item(side), side)).write(value.shapes, way .. "/shapes")) }) .. "}"
 	end
 	--: is_function(write, { picture_edits.Wanted, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { file = file_carried.File(side).read(f.file), part = carried.optional(M.Area(side)).read(f.part), is_bare = carried.boolean.read(f.is_bare), is_png = carried.boolean.read(f.is_png), is_jpeg = carried.optional(carried.boolean).read(f.is_jpeg), format = carried.optional(carried.text).read(f.format), step = carried.optional(carried.text).read(f.step), most_bytes = carried.optional(carried.number).read(f.most_bytes), number = carried.optional(carried.number).read(f.number), shapes = carried.optional(carried.list(board_carried.Item(side), side)).read(f.shapes) }
+		return { file = file_carried.File(side).read(f.file), part = carried.optional(M.Area(side)).read(f.part), is_bare = carried.boolean.read(f.is_bare), is_png = carried.boolean.read(f.is_png), is_jpeg = carried.optional(carried.boolean).read(f.is_jpeg), format = carried.optional(carried.text).read(f.format), step = carried.optional(carried.text).read(f.step), most_bytes = carried.optional(carried.number).read(f.most_bytes), number = carried.optional(carried.number).read(f.number), enlarged_by = carried.optional(carried.number).read(f.enlarged_by), shapes = carried.optional(carried.list(board_carried.Item(side), side)).read(f.shapes) }
 	end
 	--: is_function(read, { Optional(json.Json) }, { picture_edits.Wanted })
 	local function key() return nil end

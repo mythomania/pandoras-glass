@@ -9,6 +9,7 @@
 --   json_places.changes(text) -> Changes, all of them about places in that text, open or not:
 --     set(object, name, value): also if there is no such field yet; nil: it goes. add(list, value): at its end. remove(list, number). put(place, text): this text instead of all that is there
 --     text(pause) -> the new text
+--   json_places.object_with(text, place, set, gone) -> the text of the object at this place with other fields, as set and text() would make it, or nil if there's no object. It opens nothing: only where the fields of the object itself are is looked at, which is what changing each of very many objects can afford
 local json = require("web.json")
 
 local M = {}
@@ -18,7 +19,10 @@ local M = {}
 --: Splice = { from_byte = Number, to_byte = Number, text = String, order = Number }
 --: Changes = { set = Function({ Place, String, Optional(Json) }, {}), add = Function({ Place, Json }, {}), remove = Function({ Place, Number }, {}), put = Function({ Place, String }, {}), text = Function({ Optional(Function({}, {})) }, { String }) }
 
+local byte = string.byte
+
 local DEEPEST = 64
+local QUOTE, OPEN_OBJECT, OPEN_LIST = 34, 123, 91
 local NOTHING = { is = "null" } --: is(NOTHING, Json)
 -- Of all that is neither an object nor a list. Nothing is ever put in.
 local NO_FIELDS, NO_PLACES, NO_NAMES = {}, {}, {} --: is(NO_FIELDS, Map(String, Place)); is(NO_PLACES, List(Place)); is(NO_NAMES, List(String))
@@ -164,6 +168,101 @@ function M.outline(text, each, pause)
 	return root, nil
 end
 --: is_function(M.outline, { String, Map(String, Function({ Number, Json }, {})), Optional(Function({}, {})) }, { Optional(Place), Optional(String) })
+
+-- The first byte after the value that begins here, in a text that is known to be JSON. Nothing is made of the value: json.read_at takes about 300 bytes for each, which is half a gigabyte for the fields of 20,000 objects.
+local function end_of(text, at)
+	--: is(text, String); is(at, Number)
+	local first, size = byte(text, at), #text
+	if first == QUOTE then
+		local stop = at + 1
+		while stop <= size do
+			stop = text:find('["\\]', stop) or size + 1
+			if byte(text, stop) == QUOTE then return stop + 1 end
+			stop = stop + 2
+		end
+		return size + 1
+	elseif first ~= OPEN_OBJECT and first ~= OPEN_LIST then return text:match("^[^ \t\r\n,%]}]+()", at) or at + 1 end
+	local depth, stop = 0, at
+	while stop <= size do
+		stop = text:find('["{}%[%]]', stop) or size + 1
+		local mark = byte(text, stop)
+		if mark == QUOTE then stop = end_of(text, stop) else
+			depth, stop = depth + ((mark == OPEN_OBJECT or mark == OPEN_LIST) and 1 or -1), stop + 1
+			if depth == 0 then return stop end
+		end
+	end
+	return size + 1
+end
+--: is_function(end_of, { String, Number }, { Number })
+
+function M.object_with(text, place, set, gone)
+	--: is(text, String); is(place, Place); is(set, Map(String, Json)); is(gone, Set(String))
+	local at = place.from_byte
+	local function comes(sign)
+		--: is(sign, String)
+		at = text:match("^[ \t\r\n]*()", at) or at
+		if text:sub(at, at) ~= sign then return false end
+		at = at + 1
+		return true
+	end
+	--: is_function(comes, { String }, { Boolean })
+	local function between(from_byte, to_byte) return (text:sub(from_byte, to_byte):gsub("[^ \t\r\n]", "")) end
+	--: is_function(between, { Number, Number }, { String })
+	if not comes("{") then return nil end
+	-- Of each field: where its name begins, where its value begins and ends.
+	local names, starts, values, ends, has = {}, {}, {}, {}, {} --: is(names, List(String)); is(starts, List(Number)); is(values, List(Number)); is(ends, List(Number)); is(has, Set(String))
+	local space = nil --: is(space, Optional(String))
+	local is_over = comes("}")
+	while not is_over do
+		at = text:match("^[ \t\r\n]*()", at) or at
+		local from_byte = at
+		if byte(text, at) ~= QUOTE then return nil end
+		local after = end_of(text, at)
+		local name = text:sub(at + 1, after - 2)
+		-- Few names have something in them that is written another way.
+		if name:find("\\", 1, true) then name = json.read(text:sub(at, after - 1)) end
+		if type(name) ~= "string" then return nil end
+		at = after
+		if not comes(":") then return nil end
+		at = text:match("^[ \t\r\n]*()", at) or at
+		local behind = end_of(text, at)
+		if behind > place.to_byte then return nil end
+		space = space or between(after, at - 1)
+		local count = #names + 1
+		names[count], starts[count], values[count], ends[count], has[name], at = name, from_byte, at, behind - 1, true, behind
+		is_over = comes("}")
+		if not is_over and not comes(",") then return nil end
+	end
+	local out, copied = {}, place.from_byte --: is(out, List(String))
+	local function put(from_byte, to_byte, new)
+		--: is(from_byte, Number); is(to_byte, Number); is(new, String)
+		out[#out + 1], out[#out + 2], copied = text:sub(copied, from_byte - 1), new, math.max(copied, to_byte + 1)
+	end
+	--: is_function(put, { Number, Number, String }, {})
+	local has_before = false
+	for i, name in ipairs(names) do
+		local value, from_byte, to_byte, before, after = set[name], starts[i] or 0, ends[i] or 0, ends[i - 1], starts[i + 1]
+		if value ~= nil then
+			has_before = true
+			put(values[i] or 0, to_byte, json.write(value))
+		elseif not gone[name] then has_before = true
+		-- It takes the comma before it along, or the one after it if nothing before it stays.
+		elseif has_before and before then put(before + 1, to_byte, "")
+		else put(from_byte, after and after - 1 or to_byte, "") end
+	end
+	local new = {} --: is(new, List(String))
+	for name in pairs(set) do if not has[name] then new[#new + 1] = name end end
+	table.sort(new)
+	local first, second, last = starts[1], starts[2], ends[#ends]
+	local gap = first and (second and between((ends[1] or 0) + 1, second - 1) or between(place.from_byte + 1, first - 1)) or ""
+	for i, name in ipairs(new) do
+		local value = set[name]
+		if value ~= nil then put((last or place.from_byte) + 1, last or place.from_byte, ((has_before or i > 1) and "," .. gap or "") .. json.write(name) .. ":" .. (space or "") .. json.write(value)) end
+	end
+	out[#out + 1] = text:sub(copied, place.to_byte)
+	return table.concat(out)
+end
+--: is_function(M.object_with, { String, Place, Map(String, Json), Set(String) }, { Optional(String) })
 
 function M.changes(text)
 	--: is(text, String)

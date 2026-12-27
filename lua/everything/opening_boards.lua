@@ -3,13 +3,17 @@
 --   opening_boards.new({ tools, readers, read_picture, picture_of, font }) -> an Opener. readers: boards.reader's, by format. read_picture(bytes, side, done): done(image, why), at most so many pixels wide and high
 --     picture_of(list, w, h) -> a picture of what is in the list. font: as boards.drawn has it
 --     random(count) -> bytes. palette: the colors that the tools offer
+--     kind(path) -> "file", "dir" or nil if nothing is there. read_file(path) -> its content, or nil: for what is pasted
 --   opening_boards.changed(tools, reader, content, edits, told) -> a function that stops it: told(the content with these edits, those that don't fit it), or told(nil, {}, why)
 --   opening_boards.readers(tools) -> all that there are
 --   opening_boards.sliced(tools, work, told) -> a function that stops it: does work(pause), for at most SLICE_MS at a time, and then told()
+--     Tools: collect_for(ms): computer.lua's, or nil. With it, garbage is collected for COLLECT_MS after each slice. Reading or writing a board of 10 MB leaves 150 to 300 MB of it,
+--       and LuaJIT only begins to collect when the heap has doubled, and gives little of what it took back to the system
+local clipboards = require("drawings.clipboard")
 local board_way = require("everything.ways.board")
 local boards = require("boards.board")
 local display = require("draw.list")
-local drawing_tools = require("drawings.tools")
+local color_choosers = require("ui.color_chooser")
 local drawn = require("boards.drawn")
 local hash = require("web.hash")
 local ids = require("boards.ids")
@@ -18,20 +22,41 @@ local painting = require("boards.painting")
 local paints = require("draw.paint")
 local readers = require("boards.reader")
 local results = require("results")
+local taking = require("loose.taking")
 local way = require("everything.way")
 
 local M = {}
 
 -- So that a frame is still drawn in time.
 local SLICE_MS = 4
+local COLLECT_MS = 1
 -- Device pixels: a picture in a board is decoded at most this large.
 local MOST = 2048
 -- Around the board in a preview, as a part of its side.
 local BESIDE = 0.03
+-- Bytes: a larger picture isn't embedded in a board, where it's a third larger and is kept with every step.
+local MOST_EMBEDDED = 16 * 1000 * 1000
+-- As everything.program waits for a program that offers something and then doesn't give it.
+local ANSWER_MS = 1000
 
+--: Tools = {
+--:   now_ms = Function({}, { Number }),
+--:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
+--:   collect_for = Optional(Function({ Number }, { Boolean })),
+--: }
+--: extends(Tools, results.Tools)
 --: Embedded = { image = Optional(paints.Image), why = String }
---: Options = { palette = List(drawing_tools.Named), random = Function({ Number }, { String }), tools = results.Tools, readers = Map(String, readers.Reader), read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
---:     picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }), font = Function({ Number }, { layouts.Wanted }) }
+--: Options = {
+--:   palette = List(color_choosers.Named),
+--:   random = Function({ Number }, { String }),
+--:   tools = Tools,
+--:   readers = Map(String, readers.Reader),
+--:   read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
+--:   picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }),
+--:   font = Function({ Number }, { layouts.Wanted }),
+--:   kind = Function({ String }, { Optional(String) }),
+--:   read_file = Function({ String }, { Optional(String) }),
+--: }
 
 function M.readers(tools)
 	--: is(tools, readers.Tools)
@@ -40,37 +65,31 @@ end
 --: is_function(M.readers, { readers.Tools }, { Map(String, readers.Reader) })
 
 function M.sliced(tools, work, told)
-	--: is(tools, results.Tools); is(work, Function({ Function({}, {}) }, {})); is(told, Function({}, {}))
-	local ends_ms, is_stopped = 0, false
+	--: is(tools, Tools); is(work, Function({ Function({}, {}) }, {})); is(told, Function({}, {}))
+	local ends_ms, is_stopped, collect_for = 0, false, tools.collect_for
 	local go_on = in_pieces(function(pause) work(function() if tools.now_ms() >= ends_ms then pause() end end) end)
 	local function go()
 		if is_stopped then return end
 		ends_ms = tools.now_ms() + SLICE_MS
 		if go_on() then return told() end
+		if collect_for then collect_for(COLLECT_MS) end
 		tools.wake(go, tools.now_ms())
 	end
 	--: is_function(go, {}, {})
 	tools.wake(go, tools.now_ms())
 	return function() is_stopped = true end
 end
---: is_function(M.sliced, { results.Tools, Function({ Function({}, {}) }, {}), Function({}, {}) }, { Function({}, {}) })
+--: is_function(M.sliced, { Tools, Function({ Function({}, {}) }, {}), Function({}, {}) }, { Function({}, {}) })
 
 function M.changed(tools, reader, content, edits, told)
-	--: is(tools, results.Tools); is(reader, readers.Reader); is(content, String); is(edits, List(boards.Edit)); is(told, Function({ Optional(String), List(boards.Edit), Optional(String) }, {}))
+	--: is(tools, Tools); is(reader, readers.Reader); is(content, String); is(edits, List(boards.Edit)); is(told, Function({ Optional(String), List(boards.Edit), Optional(String) }, {}))
 	local written, unfit, why = nil, {}, nil --: is(written, Optional(String)); is(unfit, List(boards.Edit)); is(why, Optional(String))
 	return M.sliced(tools, function(pause)
-		local file, trouble = reader.read(content, pause)
-		if not file then
-			why = trouble
-			return
-		end
-		local new = boards.change(file.board, edits)
-		pause()
-		local out, problem = reader.write(content, new.board, pause)
-		written, unfit, why = out and out.content, new.unfit, problem
+		local out, left, problem = reader.change(content, edits, pause)
+		written, unfit, why = out and out.content, left, problem
 	end, function() told(written, unfit, why) end)
 end
---: is_function(M.changed, { results.Tools, readers.Reader, String, List(boards.Edit), Function({ Optional(String), List(boards.Edit), Optional(String) }, {}) }, { Function({}, {}) })
+--: is_function(M.changed, { Tools, readers.Reader, String, List(boards.Edit), Function({ Optional(String), List(boards.Edit), Optional(String) }, {}) }, { Function({}, {}) })
 
 -- The bytes in a data: URL, or nil. Everything else would be loaded from somewhere.
 local function bytes_in(address)
@@ -132,6 +151,42 @@ function M.new(o)
 			end, o.tools.now_ms())
 			return nil, ""
 		end, close = function() is_closed, all = true, {} end }
+	end, take = function(given, embeds, told)
+		taking.take(given, { is_there = function(path) return o.kind(path) ~= nil end, later = function(fn) o.tools.wake(fn, o.tools.now_ms() + ANSWER_MS) end }, function(came, why)
+			local out = {} --: is(out, List(clipboards.Came))
+			local function go(i)
+				--: is(i, Number)
+				local one = came[i]
+				if not one then return told(out, why) end
+				local path, bytes, kind = one.path, one.bytes, one.type
+				local name = path and path:match("[^/]+$") or one.name or ""
+				local function add(text, link, picture, wide, high)
+					--: is(text, Optional(String)); is(link, Optional(String)); is(picture, Optional(String)); is(wide, Number); is(high, Number)
+					out[#out + 1] = { text = text, link = link, picture = picture, wide = wide, high = high, path = path, name = name }
+					go(i + 1)
+				end
+				--: is_function(add, { Optional(String), Optional(String), Optional(String), Number, Number }, {})
+				if path and embeds and o.kind(path) == "file" then
+					kind = clipboards.is_picture(name)
+					bytes = kind and o.read_file(path) or nil
+				end
+				if not bytes or not kind or not kind:find("^image/") then return add(one.text, one.link, nil, 0, 0) end
+				if #bytes > MOST_EMBEDDED then
+					why = why or ("Can't paste “%s”: larger than %d MB."):format(name ~= "" and name or "image", MOST_EMBEDDED / 1000000)
+					return add(nil, nil, nil, 0, 0)
+				end
+				local content, mime = bytes, kind:match("^[^;]+") or kind
+				o.read_picture(content, MOST, function(image, trouble)
+					if not image then
+						why = why or "Can't paste the image: " .. (trouble or "unknown format") .. "."
+						return add(nil, nil, nil, 0, 0)
+					end
+					add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64(content), image.w, image.h)
+				end)
+			end
+			--: is_function(go, { Number }, {})
+			go(1)
+		end)
 	end, small = function(format, content, side, told)
 		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {}))
 		read(format, content, function(board)

@@ -4,7 +4,7 @@
 --     web: what may be loaded from the web (everything.web_access), by the thing at an address; nil: nothing is. has_file(at): whether something can be remembered for it alone. is_general: whether also for all files.
 --       allow(at, scope, address, done), forget(at, done): done(why). has_own(at) text: everything.ways.text's Way. view_of("markdown"), or another format: "formatted" or "text", as set by the user; nil: formatted, unless the file is large. What was selected for a
 --     file is stored with its window
---     draw(around, offer) -> a Drawn: everything.drawn_document in windows, page/everything/drawing_documents.js in a page. offer(address): somebody pressed what stands instead of a picture on the web
+--     draw(around, offer, place) -> a Drawn: everything.drawn_document in windows, page/everything/drawing_documents.js in a page. offer(address): somebody pressed what stands instead of a picture on the web. place: for one that is a part of a window, as a cell: the name under which it keeps where it is scrolled to, and it has no space around it; nil: it is the window's
 --     reads: it reads files that aren't text itself, and gets "" as their content
 --     glance(content, format, told, of): of: whose content it is. told(a preview of a document of which this is the beginning, or all for those that aren't text), or told(nil) if there's nothing to see; nil: previews show the text
 --   Drawn:
@@ -42,8 +42,8 @@ local M = {}
 -- version(): another number once another content was read.
 --: Packed = { view = way.View, content = Function({}, { String }), version = Function({}, { Number }) }
 --: Glance = Function({ String, String, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})
---: Drawing = { draw = Function({ way.Around, Function({ String }, {}) }, { Drawn }), glance = Optional(Glance), reads = Optional(Boolean) }
---: Options = { text = way.Way, drawing = Drawing, view_of = Function({ String }, { Optional(String) }), web = Optional(Web) }
+--: Drawing = { draw = Function({ way.Around, Function({ String }, {}), Optional(String) }, { Drawn }), glance = Optional(Glance), reads = Optional(Boolean) }
+--: Options = { text = way.Way, drawing = Drawing, view_of = Function({ String }, { Optional(String) }), web = Optional(Web), format = Optional(String) }
 
 
 -- In bytes. Up to here it's shown within about half a second, which grows with the length.
@@ -86,7 +86,7 @@ function M.new(o)
 	--: is(o, Options)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
-		local format = around.format or formatted.of(around.thing.name)
+		local format = o.format or around.format or formatted.of(around.thing.name)
 		if not format then return told(nil) end
 		local function wrap(view, bytes)
 			--: is(view, Optional(way.View)); is(bytes, Optional(Packed))
@@ -186,6 +186,8 @@ function M.new(o)
 			--: is_function(draw, { seens.Document, Optional(Ready) }, { Drawn })
 			local function look() return around.seen("text", around.thing).document end
 			--: is_function(look, {}, { seens.Document })
+			-- Edit was begun in the formatted document, so that is shown again afterwards.
+			local comes_back = before.comes_back == true
 			local function show(as)
 				--: is(as, String)
 				local place, is_edit = drawn, as == "text" and not is_text
@@ -196,6 +198,31 @@ function M.new(o)
 				if place and is_edit then place.place(function(found) if is_text and field then field:show_place(found) end end) end
 			end
 			--: is_function(show, { String }, {})
+			-- Editing is done in the text.
+			local text_tool, tools = text.tools and text.tools[1], nil --: is(tools, Optional(List(way.Tool)))
+			if text_tool then
+				local tool = { id = text_tool.id, says = text_tool.says, stays = text_tool.stays, yields_escape = text_tool.yields_escape, begin = function()
+					if not is_text then
+						show("text")
+						comes_back = true
+					end
+					text_tool.begin()
+				end, finish = function()
+					text_tool.finish()
+					local goes_back = comes_back
+					comes_back = false
+					if goes_back then show("formatted") end
+				end, give_up = text_tool.give_up } --: is(tool, way.Tool)
+				tools = { tool }
+			end
+			-- As a person asks for it: that ends editing, and it stays so.
+			local function choose(as)
+				--: is(as, String)
+				comes_back = false
+				around.edited(false)
+				show(as)
+			end
+			--: is_function(choose, { String }, {})
 			local zoom = text.zoom
 			local made = { page = function()
 				noted:read("as")
@@ -207,7 +234,7 @@ function M.new(o)
 						local top = {} --: is(top, List(things.Thing))
 						for i, one in ipairs(page.top) do top[i] = one end
 						top[#top + 1] = { kind = "text", key = "large", look = page.look.trouble, text = "Large file: opened as text." }
-						top[#top + 1] = { kind = "group", key = "large ways", look = page.look.both, children = { { kind = "button", key = "as_formatted", look = page.look.choice, text = around.label("as_formatted"), press = function() show("formatted") end } } }
+						top[#top + 1] = { kind = "group", key = "large ways", look = page.look.both, children = { { kind = "button", key = "as_formatted", look = page.look.choice, text = around.label("as_formatted"), press = function() choose("formatted") end } } }
 						return { title = page.title, look = page.look, top = top, main = page.main }
 					end
 					return page
@@ -236,7 +263,7 @@ function M.new(o)
 				local notes = text.notes
 				if not is_text or not notes then return nil, false end
 				return notes()
-			end, text = function()
+			end, tools = tools, begins_editing = text.begins_editing, text = function()
 				noted:read("as")
 				return is_text and field or nil
 			end, go_to_text = field and function()
@@ -248,6 +275,7 @@ function M.new(o)
 				local all = {} --: is(all, Map(String, json.Json))
 				for name, one in pairs(out.fields) do all[name] = one end
 				all.as = chosen
+				if comes_back then all.comes_back = true end
 				return { is = "object", fields = all }
 			end, actions = function()
 				noted:read("as")
@@ -255,7 +283,7 @@ function M.new(o)
 				local function add(id, as)
 					--: is(id, String); is(as, String)
 					out[#out + 1] = { id = id, needs = {}, run = function(_, context)
-						show(as)
+						choose(as)
 						context.finish()
 					end }
 				end
@@ -270,7 +298,7 @@ function M.new(o)
 					end }
 				end
 				if is_text then add("as_formatted", "formatted") elseif field then
-					add(field:can_change() and "edit" or "as_text", "text")
+					add("as_text", "text")
 					for _, one in ipairs(typing.actions(field)) do of_text[one.id] = true end
 				end
 				for _, one in ipairs(text.actions()) do

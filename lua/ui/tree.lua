@@ -2011,7 +2011,7 @@ local function draw_lines(list, node, el, on)
 	if beside ~= list then beside:group(list, { cut = { x = gutter - CARET, y = max(0, typing.top), w = max(0, node.w - gutter + CARET), h = max(0, typing.bottom - max(0, typing.top)), round = 0 } }) end
 	local quiet, parts = el.numbers, on.parts
 	if not quiet or not parts then return end
-	local first, own = layout.lines[shown.first], parts:line_number(on.on.caret)
+	local first, own = layout.lines[shown.first], el.caret and parts:line_number(on.on.caret) or 0
 	local number = first and parts:line_number(first.start) or 1
 	for i = shown.first, shown.last do
 		local line, before = layout.lines[i], layout.lines[i - 1]

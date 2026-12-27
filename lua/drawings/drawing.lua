@@ -11,6 +11,7 @@ local board_carried = require("boards.board_carried")
 local carried = require("web.carried")
 local changing = require("boards.changing")
 local choosers = require("ui.chooser")
+local clipboards = require("drawings.clipboard")
 local json = require("web.json")
 local looks = require("ui.looks")
 local planes = require("ui.plane")
@@ -24,9 +25,9 @@ local abs, max, min = math.abs, math.max, math.min
 --: local Item = boards.Item
 --: local Edit = boards.Edit
 -- What the tools for drawing are for whoever has something to draw on (drawings.on_picture).
---: Tool = { press = Optional(Function({ String }, { Boolean })), stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
+--: Tool = { yields_escape = Optional(Boolean), press = Optional(Function({ String }, { Boolean })), stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
 --: Ask = Function({ String, String, Optional(planes.Area), Function({ String }, {}) }, {})
---: Drawing = { resize = Function({ Number }, {}), tools = List(Tool), over = Function({ Number, Number }, { planes.Over }), choosers = Function({}, { List(choosers.Chooser) }), out = Function({}, { Json }), is_drawing = Function({}, { Boolean }), boxes = Function({}, { List(planes.Area) }), is_selecting = Function({}, { Boolean }), select_all = Function({}, {}), duplicate = Function({}, {}) }
+--: Drawing = { resize = Function({ Number }, {}), tools = List(Tool), over = Function({ Number, Number }, { planes.Over }), choosers = Function({}, { List(choosers.Chooser) }), out = Function({}, { Json }), is_drawing = Function({}, { Boolean }), boxes = Function({}, { List(planes.Area) }), is_selecting = Function({}, { Boolean }), is_selected = Function({}, { Boolean }), select_all = Function({}, {}), duplicate = Function({}, {}), clipboard = clipboards.Clipboard, hold = Function({ String, Boolean, Optional(String) }, { Boolean }) }
 --: Measure = Function({ String, Number }, { Number, Number })
 --: Change = { forth = List(Edit), back = List(Edit) }
 

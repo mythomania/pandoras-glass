@@ -6,8 +6,13 @@
 --     The key "character" stands for each that types one, except a space and with Ctrl, Alt or Super held. if_unused: only applies if neither what has the focus nor another binding has a use for the key. in_text: also applies while typing in a text, and takes precedence over the text
 --     held: the command isn't run once but told when the key goes down and when it comes up (event.is_down), as for moving while it's held. Its repeats do nothing. It applies with Shift held too,
 --     so that Shift can be bound as a held key of its own ("shift", "ctrl", "alt", "super")
+--     A pointer input can name a key that is held for it, after the colon and before what the pointer does: "content:space+drag". In its scope the binding is then a held one of that key
+--     (event.input says for which input), and whoever makes the names of pointer inputs puts the key in while a command holds it. What the key is bound to otherwise waits while it's held:
+--     it runs when the key comes up, and not at all if a command says at the release that it used the hold, or if the focus was lost. If no command takes the hold, the key is as without it.
+--     Ctrl, Alt, Shift and Super in such a name aren't held keys: pointer events say themselves whether they're down. A part that is no key's name, such as a button, is never pressed
 --   Holding: the keys of held bindings that are down in one window. The caller keeps one, gives it with each key (event.holding, event.key, event.again), and says when a key came up
---   Command: run(event) -> whether it handled the input; if false, others get it. when(): whether it's currently available
+--   Command: run(event) -> whether it handled the input; if false, others get it. when(): whether it's currently available. For a held one: at is_down true, whether it has a use for the
+--     key, and only then it's told the release; at is_down false, whether it used the hold, which only matters to what waited for the key
 --   Event: the position of the pointer in the window, in logical pixels, and whether its button is still down; both are nil for keys. on: the control. text: what the key types. press: what was bound, set by run
 --     is_unused: nobody else had a use for the key: only the bindings with if_unused are asked
 --
@@ -19,7 +24,8 @@
 --   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command handled it. press: a key in this notation, or a pointer input
 --   bindings.has(bound, id, scope, press): whether this input is bound to this command
 --   bindings.holding() -> a Holding. bindings.is_down(holding, key): whether a held binding has this key now
---   bindings.release(holding, key): the key came up: each command that it holds is told (is_down false). key nil: all of them, as when the focus is lost or the window closes
+--   bindings.release(holding, key): the key came up: each command that it holds is told (is_down false), and then the press that waited for it is run, unless one of them used the hold.
+--     key nil: all of them, as when the focus is lost or the window closes; no press is run then
 --   bindings.of_press(press) -> the notation of a press on something, such as "mouse:double"
 --   bindings.shown(bound, id, is_in_text) -> the key of the command as shown to users, or nil. is_in_text: while a text is typed; a key that belongs to the text then, such as Delete, isn't shown
 local texts = require("unicode.texts")
@@ -28,14 +34,17 @@ local controls = require("ui.control")
 local M = {}
 
 --: Binding = { id = String, scope = String, keys = Optional(List(String)), pointer = Optional(List(String)), in_text = Optional(Boolean), if_unused = Optional(Boolean), held = Optional(Boolean) }
--- key: without modifiers, as the release names it. again: a repeat. is_down: only for a held binding.
+-- key: without modifiers, as the release names it. again: a repeat. is_down: only for a held binding. input: only for the key of a pointer input: that input.
 --: Event = { x = Optional(Number), y = Optional(Number), is_held = Boolean, on = Optional(String), text = Optional(String), press = Optional(String), is_unused = Optional(Boolean),
---:     holding = Optional(Holding), key = Optional(String), again = Optional(Boolean), is_down = Optional(Boolean) }
+--:     holding = Optional(Holding), key = Optional(String), again = Optional(Boolean), is_down = Optional(Boolean), input = Optional(String) }
 --: Command = { run = Function({ Event }, { Boolean }), when = Optional(Function({}, { Boolean })) }
---: Holding = { down = Map(String, List(Command)) }
+-- late: by key, what runs the press that waits for its release. replayed: the key whose press is run now, after its release.
+--: Holding = { down = Map(String, List(Command)), late = Map(String, Function({}, {})), replayed = Optional(String) }
+--: Keyed = { id = String, input = String }
 --: Commands = Map(String, Command)
--- by_press: by scope and input, in the order of the list. by_id: the keys of each command. in_text: whether they apply in a text. held: the ids of held bindings.
---: Bound = { by_press = Map(String, List(Binding)), by_id = Map(String, String), in_text = Map(String, Boolean), held = Set(String) }
+-- by_press: by scope and input, in the order of the list. by_id: the keys of each command. in_text: whether they apply in a text. held: the ids of held bindings, also of those that
+-- hold a key for a pointer input. with_key: by scope and key, the pointer inputs that the key is held for.
+--: Bound = { by_press = Map(String, List(Binding)), by_id = Map(String, String), in_text = Map(String, Boolean), held = Set(String), with_key = Map(String, List(Keyed)) }
 
 -- A command that always handles its input.
 function M.does(run)
@@ -69,6 +78,8 @@ function M.of_text(e)
 end
 --: is_function(M.of_text, { controls.Key }, { Optional(String) })
 
+-- In the name of a pointer input, these are what the pointer event says of itself.
+local WITH_POINTER = { ctrl = true, alt = true, shift = true, super = true } --: is(WITH_POINTER, Set(String))
 local HELD = { shift = true, ctrl = true, control = true, alt = true, altgraph = true, super = true, meta = true, os = true, capslock = true, caps_lock = true } --: is(HELD, Set(String))
 function M.is_modifier(e)
 	--: is(e, controls.Key)
@@ -92,8 +103,8 @@ function M.bind(list, own, own_pointer)
 	--: is(list, List(Binding))
 	--: is(own, Map(String, List(String)))
 	--: is(own_pointer, Optional(Map(String, List(String))))
-	local by_press, by_id, in_text, held = {}, {}, {}, {}
-	--: is(by_press, Map(String, List(Binding))); is(by_id, Map(String, String)); is(in_text, Map(String, Boolean)); is(held, Set(String))
+	local by_press, by_id, in_text, held, with_key = {}, {}, {}, {}, {}
+	--: is(by_press, Map(String, List(Binding))); is(by_id, Map(String, String)); is(in_text, Map(String, Boolean)); is(held, Set(String)); is(with_key, Map(String, List(Keyed)))
 	for _, given in ipairs(list) do
 		local keys = own[given.id] or given.keys or {}
 		local pointer = own_pointer and own_pointer[given.id] or given.pointer or {}
@@ -109,10 +120,17 @@ function M.bind(list, own, own_pointer)
 					local with = by_press[one.scope .. " shift+" .. press] or {} --: is(with, List(Binding))
 					with[#with + 1], by_press[one.scope .. " shift+" .. press] = one, with
 				end
+				local before = presses == pointer and press:match("^[^:]*:(.*)%+[^+]+$") or nil
+				for key in (before or ""):gmatch("[^+]+") do
+					if not WITH_POINTER[key] then
+						local inputs = with_key[one.scope .. " " .. key] or {} --: is(inputs, List(Keyed))
+						inputs[#inputs + 1], with_key[one.scope .. " " .. key], held[one.id] = { id = one.id, input = press }, inputs, true
+					end
+				end
 			end
 		end
 	end
-	return { by_press = by_press, by_id = by_id, in_text = in_text, held = held }
+		return { by_press = by_press, by_id = by_id, in_text = in_text, held = held, with_key = with_key }
 end
 --: is_function(M.bind, { List(Binding), Map(String, List(String)), Optional(Map(String, List(String))) }, { Bound })
 
@@ -131,13 +149,32 @@ function M.run(bound, commands, scope, press, is_in_text, event)
 	--: is(is_in_text, Boolean)
 	--: is(event, Event)
 	event.press = press
+	local held_in, pressed = event.holding, event.key
+	-- The key of a pointer input: whoever has a use for it holds it, and the press waits.
+	local inputs = pressed == press and not is_in_text and event.is_unused ~= true and bound.with_key[scope .. " " .. press] or nil
+	if held_in and pressed and inputs and held_in.replayed ~= pressed then
+		if held_in.late[pressed] then return true end
+		local held, is_taken = held_in.down[pressed] or {}, false --: is(held, List(Command))
+		for _, one in ipairs(event.again and {} or inputs) do
+			local command = commands[one.id]
+			local when = command and command.when
+			if command and (not when or when()) and command.run({ x = nil, y = nil, is_held = false, on = nil, press = press, holding = held_in, key = pressed, is_down = true, input = one.input }) then
+				held[#held + 1], is_taken = command, true
+			end
+		end
+		if is_taken then
+			held_in.down[pressed], held_in.late[pressed] = held, function() M.run(bound, commands, scope, press, is_in_text, event) end
+			return true
+		end
+	end
 	for _, one in ipairs(bound.by_press[scope .. " " .. press] or {}) do
 		if (not is_in_text or one.in_text) and (one.if_unused == true) == (event.is_unused == true) then
 			local command = commands[one.id]
 			local when = command and command.when
 			if not one.held then
 				if command and (not when or when()) and command.run(event) then return true end
-			else
+			-- A press that is run after its release holds nothing.
+			elseif not held_in or held_in.replayed ~= pressed then
 				local holding, key = event.holding, event.key
 				if holding and key then
 					local held = holding.down[key] or {} --: is(held, List(Command))
@@ -161,7 +198,7 @@ function M.run(bound, commands, scope, press, is_in_text, event)
 end
 --: is_function(M.run, { Bound, Commands, String, String, Boolean, Event }, { Boolean })
 
-function M.holding() return { down = {} } end
+function M.holding() return { down = {}, late = {}, replayed = nil } end
 --: is_function(M.holding, {}, { Holding })
 
 function M.is_down(holding, key)
@@ -175,9 +212,15 @@ function M.release(holding, key)
 	local keys = {} --: is(keys, List(String))
 	if key then keys[1] = key else for one in pairs(holding.down) do keys[#keys + 1] = one end end
 	for _, one in ipairs(keys) do
-		local held = holding.down[one]
-		holding.down[one] = nil
-		for _, command in ipairs(held or {}) do command.run({ x = nil, y = nil, is_held = false, on = nil, key = one, is_down = false }) end
+		local held, late = holding.down[one], holding.late[one]
+		holding.down[one], holding.late[one] = nil, nil
+		local is_used = false
+		for _, command in ipairs(held or {}) do is_used = command.run({ x = nil, y = nil, is_held = false, on = nil, key = one, is_down = false }) or is_used end
+		if late and key and not is_used then
+			holding.replayed = one
+			late()
+			holding.replayed = nil
+		end
 	end
 end
 --: is_function(M.release, { Holding, Optional(String) }, {})

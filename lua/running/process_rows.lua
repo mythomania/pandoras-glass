@@ -5,7 +5,7 @@
 --
 -- Linux tells nobody without CAP_NET_ADMIN that a process began or ended, so each time is one pass over all of them: O(processes). Per process it reads `stat`. `status` and `io`
 -- are read when the process has used the processor since the time before, as one that didn't run has neither read nor written nor taken memory, the second time, and for one in EVERY passes
--- anyway, so that nothing stays wrong for long. `cmdline` is read once. Measured in docs/lists.md.
+-- anyway, so that nothing stays wrong for long. `cmdline` is read once, and again when the name in `stat` is another. Measured in docs/lists.md.
 --
 -- It looks only while somebody follows it, or once for a `list`. The first time has no shares and rates, which need a time before.
 -- What is counted: read_bytes and write_bytes of /proc/PID/io are what the process made the storage read and write, not what came from the cache; writes count when
@@ -24,11 +24,12 @@ local running = require("running.running_program")
 --:   user_name = Function({ Number }, { Optional(String) }),
 --:   interval_ms = Function({}, { Number }),
 --: }
--- began, ticks: as /proc/PID/stat has starttime and utime + stime. at_ms: when it was looked at. share, read_rate, written_rate: nil: there was no time before
+-- began, ticks: as /proc/PID/stat has starttime and utime + stime. kernel_name: as it has the name, from which `name` and `command` were made. at_ms: when it was looked at. share, read_rate, written_rate: nil: there was no time before
 --: Known = {
 --:   pid = Number,
 --:   began = Number,
 --:   key = String,
+--:   kernel_name = String,
 --:   name = String,
 --:   command = Optional(String),
 --:   parent = Number,
@@ -58,6 +59,30 @@ local STATES = { R = "running", S = "waiting", D = "waiting", I = "waiting", T =
 -- proc_pid_stat(5): the state, the parent, utime and stime, and starttime, after the name, which can have anything in it.
 local STAT = "^.*%) (%a) (%-?%d+) %-?%d+ %-?%d+ %-?%d+ %-?%d+ %d+ %d+ %d+ %d+ %d+ (%d+) (%d+) %-?%d+ %-?%d+ %-?%d+ %-?%d+ %-?%d+ %-?%d+ (%d+)"
 local ENDED = "it has ended"
+
+-- The loader's options that take a value (ld.so(8), and musl's ldso/dynlink.c).
+local TAKES = { ["--library-path"] = true, ["--preload"] = true, ["--argv0"] = true, ["--audit"] = true, ["--inhibit-rpath"] = true, ["--glibc-hwcaps-prepend"] = true, ["--glibc-hwcaps-mask"] = true }
+--: is(TAKES, Set(String))
+
+-- The name of a program that was started through its dynamic loader ("ld-linux-x86-64.so.2 PROGRAM", as programs that bring their own libc are), where the kernel's name and the
+-- first argument are the loader's. arguments: as /proc has them, each ended by a zero byte. nil: it wasn't started so
+local function loaded(arguments)
+	--: is(arguments, String)
+	local parts = {} --: is(parts, List(String))
+	for one in arguments:gmatch("[^%z]+") do parts[#parts + 1] = one end
+	local loader = (parts[1] or ""):match("[^/]*$") or ""
+	if not loader:find("^ld%-.*%.so") and not loader:find("^ld%d*%.so") then return nil end
+	local at, called = 2, nil --: is(called, Optional(String))
+	while (parts[at] or ""):sub(1, 2) == "--" do
+		local option = parts[at]
+		if option == "--argv0" then called = parts[at + 1] end
+		at = at + (option and TAKES[option] and 2 or 1)
+		if option == "--" then break end
+	end
+	local program = ((called or parts[at] or ""):match("[^/]*$"))
+	return program ~= "" and program or nil
+end
+--: is_function(loaded, { String }, { Optional(String) })
 
 local function number(name, value)
 	--: is(name, String); is(value, Number)
@@ -124,8 +149,8 @@ return function(options)
 		if own.written then all[#all + 1] = number("written_bytes", own.written) end
 		local before = own.row
 		local row = { key = own.key, name = own.name, properties = all,
-			pause = before and before.pause or acts(own, function(program, told) return program.pausing and program.pausing.pause(told) end),
-			go_on = before and before.go_on or acts(own, function(program, told) return program.pausing and program.pausing.go_on(told) end),
+			pause = own.state ~= "paused" and acts(own, function(program, told) return program.pausing and program.pausing.pause(told) end) or nil,
+			go_on = own.state == "paused" and acts(own, function(program, told) return program.pausing and program.pausing.go_on(told) end) or nil,
 			ask_to_end = before and before.ask_to_end or acts(own, function(program, told) return program.ask_to_end(told) end),
 			end_now = before and before.end_now or acts(own, function(program, told) return program.end_now(told) end) }
 		--: is(row, rows.Row)
@@ -133,6 +158,20 @@ return function(options)
 		return row
 	end
 	--: is_function(row_of, { Known }, { rows.Row })
+
+	-- What a process is called, and its command or nil, from the name that the kernel has for it.
+	local function name_process(pid, kernel_name)
+		--: is(pid, Number); is(kernel_name, String)
+		local arguments = read_file(("/proc/%d/cmdline"):format(pid)) or ""
+		-- The kernel keeps 15 bytes of the name of the file that was executed, which the first argument usually has whole. A name that is no beginning of that one is
+		-- what the process called itself (prctl(2), PR_SET_NAME), and says more than its arguments do.
+		local whole = (arguments:match("^[^%z]*") or ""):match("[^/]*$") or ""
+		local name = kernel_name
+		if whole:sub(1, #name) == name then name = loaded(arguments) or whole end
+		local command = arguments:gsub("%z$", ""):gsub("%z", " ")
+		return name, command ~= "" and command or nil
+	end
+	--: is_function(name_process, { Number, String }, { String, Optional(String) })
 
 	-- Whether it's there, and whether something of it is another than the time before.
 	local function look(pid, now_ms)
@@ -147,14 +186,16 @@ return function(options)
 			by_key[own.key] = nil
 			own = nil
 		end
+		local kernel_name = stat:match("^%d+ %((.*)%) %a ") or ""
+		-- A process that executes another program, or names itself, stays the same process.
+		local is_renamed = own ~= nil and own.kernel_name ~= kernel_name
+		if own and is_renamed then
+			own.kernel_name = kernel_name
+			own.name, own.command = name_process(pid, kernel_name)
+		end
 		if not own then
-			local name = stat:match("^%d+ %((.*)%) %a ") or ""
-			local arguments = read_file(("/proc/%d/cmdline"):format(pid)) or ""
-			-- The kernel keeps 15 bytes of the name.
-			local whole = (arguments:match("^[^%z]*") or ""):match("[^/]*$") or ""
-			if whole:sub(1, #name) == name then name = whole end
-			local command = arguments:gsub("%z$", ""):gsub("%z", " ")
-			own = { pid = pid, began = start, key = pid .. "-" .. start, name = name, command = command ~= "" and command or nil, parent = tonumber(parent) or 0, state = says, ticks = ticks, at_ms = now_ms,
+			local name, command = name_process(pid, kernel_name)
+			own = { pid = pid, began = start, key = pid .. "-" .. start, kernel_name = kernel_name, name = name, command = command, parent = tonumber(parent) or 0, state = says, ticks = ticks, at_ms = now_ms,
 				user = nil, memory = nil, read = nil, written = nil, share = nil, read_rate = nil, written_rate = nil, row = nil, pass = passes, is_measured = false }
 			--: is(own, Known)
 			if not known[pid] then count = count + 1 end
@@ -165,7 +206,7 @@ return function(options)
 		local seconds = (now_ms - own.at_ms) / 1000
 		local used = ticks - own.ticks
 		local share = not is_new and seconds > 0 and used / TICKS / seconds or own.share
-		local is_other = is_new or says ~= own.state or share ~= own.share or (tonumber(parent) or 0) ~= own.parent
+		local is_other = is_new or is_renamed or says ~= own.state or share ~= own.share or (tonumber(parent) or 0) ~= own.parent
 		own.state, own.parent = says, tonumber(parent) or 0
 		if is_new or used > 0 or not own.is_measured or (pid + passes) % EVERY == 0 then
 			own.is_measured = not is_new

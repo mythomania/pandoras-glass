@@ -299,10 +299,9 @@ function M.reader(tools)
 	end
 	--: is_function(element, { String, String, Fields }, { Fields })
 
-	local function write(content, board, pause)
-		--: is(content, String); is(board, boards.Board); is(pause, Optional(Function({}, {})))
-		local was, why = read_all(content, pause)
-		if not was then return nil, why end
+	-- was: what read_all made of content.
+	local function write_over(was, content, board, pause)
+		--: is(was, Read); is(content, String); is(board, boards.Board); is(pause, Optional(Function({}, {})))
 		local list_there = was.root.fields.elements
 		-- All fields that an element has in the file.
 		local function fields_in(number)
@@ -452,8 +451,26 @@ function M.reader(tools)
 		if not new then return nil, problem end
 		return { format = M.FORMAT, content = new, board = board }, nil
 	end
+	--: is_function(write_over, { Read, String, boards.Board, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
+	local function write(content, board, pause)
+		--: is(content, String); is(board, boards.Board); is(pause, Optional(Function({}, {})))
+		local was, why = read_all(content, pause)
+		if not was then return nil, why end
+		return write_over(was, content, board, pause)
+	end
 	--: is_function(write, { String, boards.Board, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
-	return { format = M.FORMAT, read = read, write = write, new = function() return read('{\n  "type": "excalidraw",\n  "version": 2,\n  "source": "https://excalidraw.com",\n  "elements": [],\n  "appState": {},\n  "files": {}\n}\n', nil) or error("it can be read") end }
+	local function change(content, edits, pause)
+		--: is(content, String); is(edits, List(boards.Edit)); is(pause, Optional(Function({}, {})))
+		local none = {} --: is(none, List(boards.Edit))
+		local was, why = read_all(content, pause)
+		if not was then return nil, none, why end
+		local new = boards.change(was.file.board, edits)
+		if pause then pause() end
+		local file, problem = write_over(was, content, new.board, pause)
+		return file, file and new.unfit or none, problem
+	end
+	--: is_function(change, { String, List(boards.Edit), Optional(Function({}, {})) }, { Optional(boards.File), List(boards.Edit), Optional(String) })
+	return { format = M.FORMAT, read = read, write = write, change = change, new = function() return read('{\n  "type": "excalidraw",\n  "version": 2,\n  "source": "https://excalidraw.com",\n  "elements": [],\n  "appState": {},\n  "files": {}\n}\n', nil) or error("it can be read") end }
 end
 --: is_function(M.reader, { readers.Tools }, { readers.Reader })
 

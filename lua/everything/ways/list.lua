@@ -1,11 +1,11 @@
 -- Shows a list of things that aren't files (finding.listing) as a folder is shown: everything.list_view's view, over the rows of the listing, which it follows.
 --
 --   list(o, of) -> a Way. o: as everything.list_view has them. of: id: of the Way. shows: the type of the listing. row: the type of its rows. kind: what can be shown, sorted and
---     filtered (everything.arranging); the id of a part is the name of the property that it shows
+--     filtered (everything.arranging); the id of a part is the name of the property that it shows. labels: of the actions that are worded for this kind of list, by their ids
+--     (everything.shipped's list_labels)
 --
 -- A row is known by its key, which is never that of another thing, so what is done to a row goes to the one with that key as it is now, not to the version that was shown: its
 -- numbers are others every few seconds.
--- The sort, filter and layout are kept by the window while it's open: the settings have them for folders only.
 local arranging = require("everything.arranging")
 local json = require("web.json")
 local list_view = require("everything.list_view")
@@ -21,6 +21,7 @@ local way = require("everything.way")
 --:   shows = String,
 --:   row = String,
 --:   kind = arranging.Kind,
+--:   labels = Map(String, String),
 --: }
 -- What is kept of a row. row: as it came. mark: another one when it has changed. named: its properties by name, for the columns
 --: Kept = {
@@ -40,7 +41,6 @@ return function(o, of)
 		local keys, places, kept = {}, {}, {} --: is(keys, List(String)); is(places, Map(String, Number)); is(kept, Map(String, Kept))
 		local token, is_told, is_listed = 0, false, false --: is(token, Number)
 		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
-		local said = {} --: is(said, arranging.Arranged)
 		local list_at = reach.way_of(at, "list", nil) .. "/"
 
 		-- The key, if it's a row; and whether it's another one than before.
@@ -109,12 +109,10 @@ return function(o, of)
 		end } --: is(has, list_view.Has)
 
 		local read_all = function() end
-		local shown = list_view.new(o, around, { kind = of.kind, at_of = function(key) return list_at .. key end, sample = nil, reload = function(done)
+		local shown = list_view.new(o, around, { kind = of.kind, at_of = function(key) return list_at .. key end, key_of = function(one) return one.at:sub(#list_at + 1) end, sample = nil, reload = function(done)
 			hearers[#hearers + 1] = done
 			read_all()
-		end, ask = function() end, stays_at_beginning = true, arranged = function() return said end, arrange = function(new)
-			said = { sort = new.sort or said.sort, filter = new.filter or said.filter, layout = new.layout or said.layout }
-		end })
+		end, ask = function() end, stays_at_beginning = true })
 
 		local function came(trouble)
 			--: is(trouble, Optional(String))
@@ -175,6 +173,7 @@ return function(o, of)
 		end)
 		local view = shown.view
 		local close = view.close
+		view.label = function(id) return of.labels[id] end
 		view.close = function(done)
 			following.stop()
 			if close then close(done) elseif done then done() end

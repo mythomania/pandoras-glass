@@ -3,7 +3,7 @@
 --   menus.new(o) -> a Menus. o:
 --     page(), options: for ui.markup. is_busy(): the page is being changed right now, so what the browser tells isn't from the person. settle(): called after something was done. other(x, y): opens another menu where what is there has none of its own, or nil
 --   Menus:
---     update(): opens and closes what has changed. is_any(): one was opened before. is_key(name): it's the id of a menu
+--     update(): opens and closes what has changed. is_any(): one was opened before. is_open(): one is open now. is_key(name): it's the id of a menu
 --     menu_at(node) -> the menu that has this <menu>. item_at(target) -> what the item of a menu that is there does, if it's there to be chosen
 --     open(owner, id, before, x, y): id: of the owner's element; before: what comes before its key in that. x, y: nil: beside it. button_key(owner, id, before, key) -> whether it took the key
 --     left_from(node) -> the id of the table whose menu has that element in it and is closing, or nil
@@ -23,7 +23,7 @@ local M = {}
 --: local Thing = things.Thing
 --: Options = { browser = browsers.Window, matcher = matching.Matcher, root = Element, signal = browsers.AbortSignal, asking = asking.Asking, timers = timers.Timers, page = Function({}, { things.Page }), options = markup.Options, is_busy = Function({}, { Boolean }), settle = Function({}, {}), other = Optional(Function({ Number, Number }, {})) }
 --: Opened = { menu = menus.Menu, owner = Thing }
---: Menus = { update = Function({}, {}), is_any = Function({}, { Boolean }), menu_at = Function({ Element }, { Optional(menus.Menu) }), item_at = Function({ Optional(browsers.EventTarget) }, { Optional(controls.Is) }), open = Function({ Thing, String, String, Optional(Number), Optional(Number) }, {}),
+--: Menus = { update = Function({}, {}), is_any = Function({}, { Boolean }), is_open = Function({}, { Boolean }), menu_at = Function({ Element }, { Optional(menus.Menu) }), item_at = Function({ Optional(browsers.EventTarget) }, { Optional(controls.Is) }), open = Function({ Thing, String, String, Optional(Number), Optional(Number) }, {}),
 --:   button_key = Function({ Thing, String, String, controls.Key }, { Boolean }), left_from = Function({ Optional(Element) }, { Optional(String) }), pressed = Function({ browsers.PointerEvent }, { Boolean }), is_held = Function({}, { Boolean }) }
 -- What opens a menu there. node: what it belongs to. choose(): selects that before.
 --: Way = { node = Element, choose = Function({}, {}), open = Function({}, {}) }
@@ -43,7 +43,7 @@ local function items_of(items)
 	local out = {} --: is(out, List(menus.Item))
 	for i, one in ipairs(items) do
 		local inner = one.items
-		out[i] = { key = one.key, name = one.text, run = one.press, disabled = one.off, checked = one.checked, line = one.line, items = inner and function() return items_of(inner()) end or nil }
+		out[i] = { states = one.states, key = one.key, name = one.text, run = one.press, disabled = one.off, checked = one.checked, line = one.line, items = inner and function() return items_of(inner()) end or nil }
 	end
 	return out
 end
@@ -327,7 +327,10 @@ function M.new(o)
 		settle()
 	end, seen)
 
-	return { update = function() for id, one in pairs(opened) do show(id, one.menu) end end, is_any = function() return next(opened) ~= nil end, menu_at = menu_at, item_at = item_at, open = open, button_key = function(owner, id, before, key)
+	return { update = function() for id, one in pairs(opened) do show(id, one.menu) end end, is_any = function() return next(opened) ~= nil end, is_open = function()
+		for _, one in pairs(opened) do if one.menu.open then return true end end
+		return false
+	end, menu_at = menu_at, item_at = item_at, open = open, button_key = function(owner, id, before, key)
 		local hear = menu_of("menu:" .. id, owner, before):button().key
 		return hear ~= nil and hear(key)
 	end, left_from = function(node)

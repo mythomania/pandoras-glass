@@ -42,7 +42,7 @@ local M = {}
 --:   texts = Function({ browsers.AbortSignal }, { Function({ List(Written) }, {}) }), select_again = Function({ Element, Field }, {}), note = Function({ Element, Field }, {}), take_focus = Function({ Element, Field }, {}), typed = Function({ Element, Field }, {}) }
 --: extends(Native, matching.Native)
 --: extends(Native, planes.Native)
---: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.Pictures), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})),
+--: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.Pictures), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})), keep_still = Optional(Function({ Boolean }, {})),
 --:   bound = Optional(Function({ controls.Key }, { Boolean })) }
 --: Showing = { keep = Function({}, {}), settle = Function({}, {}), open_menu = Function({ String, Number, Number }, {}) }
 -- A table on the page. shows, active, asked: as it was described last. first: the first line that was seen before that.
@@ -370,7 +370,16 @@ function M.new(browser, native, o)
 		if noted then noted() end
 	end
 	-- What follows from something that was done, or from time that has passed.
+	-- is_down: a button or finger is down in the page. is_still: what keep_still was last told.
+	local is_down, is_still, keep_still = false, false, o.keep_still
+	local function tell_still()
+		local is_now = is_down or all_menus.is_open()
+		if is_now == is_still or not keep_still then return end
+		is_still = is_now
+		keep_still(is_now)
+	end
 	settle = function()
+		tell_still()
 		browser.clearTimeout(timer)
 		local wait = timers:run(browser.performance.now())
 		if wait then timer = browser.setTimeout(done, wait) end
@@ -406,7 +415,7 @@ function M.new(browser, native, o)
 	--: is_function(is_control, { matching.Origin }, { Boolean })
 	root.listen.pointerdown(function(e)
 		if is_updating then return end
-		is_by_key = false
+		is_by_key, is_down = false, true
 		local node = browser.Element.of(e.target)
 		began_on = node
 		local button = node and node.closest("button")
@@ -420,6 +429,17 @@ function M.new(browser, native, o)
 		e.preventDefault()
 		e.stopPropagation()
 	end, { capture = true, signal = signal })
+	-- The click comes after this, and is about what was there until now.
+	local function released()
+		if not is_down then return end
+		browser.setTimeout(function()
+			is_down = false
+			settle()
+		end, 0)
+	end
+	document.listen.pointerup(released, seen)
+	-- Also when the browser begins to scroll or to drag.
+	document.listen.pointercancel(released, seen)
 	root.listen.mousedown(function(e)
 		if is_updating then return end
 		local at, row = origin(e.target), row_at(e.target)
@@ -602,6 +622,16 @@ function M.new(browser, native, o)
 			e.preventDefault()
 			from.dialog.close()
 		else end
+		settle()
+	end, seen)
+
+	-- Where a text is only read, that begins editing. The browser has selected the word by then.
+	root.listen.dblclick(function(e)
+		local node, area = browser.Element.of(e.target), browser.HTMLTextAreaElement.of(e.target)
+		local field = field_of(node)
+		local opens = field and not field:can_change() and field.opens
+		if not area or not opens or not opens() then return end
+		area.setSelectionRange(area.selectionStart, area.selectionStart, "none")
 		settle()
 	end, seen)
 

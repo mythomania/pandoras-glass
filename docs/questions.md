@@ -153,7 +153,7 @@ Taken by the app's agent, not settled by the user. The design and its reasons ar
 - **Closing the window** (the usual `"closing": "ends"`) answers with status 2 and the file as it is on disk; what was typed and not saved stays as unsaved changes, and isn't written. `"accepts"` writes it.
 - **One ask per thing.** A second ask about the same path is refused (status 4) while the first is open.
 - **A path where nothing is.** Taken by the coordinating agent: an empty text that is written there on Accept, as an editor does; nothing is created before.
-- **A Markdown file, or anything that doesn't open for typing,** opens with Edit on for an ask. Taken by the coordinating agent. It then opens that way the next time too, as a window remembers how it was. Open: whether an ask should leave that as it was.
+- **The thing that is asked about** opens with Edit on for an ask. Taken by the coordinating agent. It then opens that way the next time too, as a window remembers how it was. Open: whether an ask should leave that as it was.
 - **What was typed and not accepted** stays as unsaved changes of the file. When the asking program writes the file anew before it asks again, as `git commit` does after a commit that was aborted by closing the window, the old typing comes back inside the new content, at the place it had. Taken: left so, as nothing typed is thrown away anywhere in the app. Open: whether Give up, or closing, should discard what was typed for an ask.
 - **A file that is asked about opens with the cursor at the start,** and the size, place and view that its window had the last time are forgotten, unless it has unsaved typing. Taken: that; `git commit` writes its message file anew each time, and the remembered cursor landed inside its comment lines.
 - **A wrong `do ask` when the app isn't running** (status 4) still starts it, with the search window. Taken: left so.
@@ -187,15 +187,40 @@ Taken by the agent that built docs/archives.md, not settled by the user.
 - **Files for other programs** are unpacked into the app's cache folder when a program asks for them, and removed after a week. Open: whether that is soon enough, and Flatpak programs can't read them.
 
 
+## Krita and OpenRaster files
+Taken by the agent that built it (docs/media.md, "Files with a flattened image inside"), not settled by the user.
+
+- **Which image for what.** Taken: `mergedimage.png` wherever the image is looked at; `preview.png` only for thumbnails and tiles that ask for at most 4/3 of its size (it's 256 px at most).
+- **A file without the full image** (`.krz`). Taken: its preview opens as the image, 256 px, with "Preview only: the file has no full-size image." kept beside the name. Open: whether it should rather open as an archive.
+- **A layer is one line:** "Paint layer · visible · 100% · normal". Taken: that. Open: whether kind, visibility, opacity and blend mode should be separate entries, which is four times the lines.
+- **"Show as archive" opens a window of its own,** as "Show metadata" does, and is offered by the file's ending. Taken: that. It has no key.
+- **Blend modes are shown as the file names them** (`normal`, `svg:multiply`), not translated.
+- **A full image over 256 MB** isn't shown, and the preview isn't shown instead. Taken: that, as the preview would pass for the image.
+- **A file whose full image can't be decoded** opens as an archive with the reason. Taken: that, not the preview.
+- **`.kra` files that older versions of this program couldn't show** had that remembered among the thumbnails. Taken: all remembered failures are tried once more (`READS` in `picture.thumbnails`).
+
 ## Boards
 Taken by the app's agent for the design in [boards](boards.md), not settled by the user.
 
+- **Space+drag pans a board** (step 4 of the boards). Taken, all changeable later:
+  - Space alone does nothing on a board today. If a key is bound to it (`key_bindings`), that runs when Space is let go, and not if a drag began while it was held. A click without a movement while Space is held counts as a drag here. Or should only a real movement count?
+  - Letting Space go during the drag doesn't end the pan; the button does.
+  - The pointer becomes a hand only once it moves after Space went down.
+  - Only boards and the drawing over a picture take the hold. A 3D model, a picture that isn't drawn on and a folder don't pan with Space; on a film Space still plays and pauses at the press. Should Space+drag pan everything that can be panned?
 - **Clicking a file on a board** selects it; a double-click or Enter goes into it, so that the wheel scrolls its text. Otherwise the wheel moves the board.
-- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel or the middle button; Space+drag isn't built yet.
+- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel, the middle button, or a drag with Space held.
 - **A finger** that drags from empty space pans, as a finger has no wheel. Taken: an area is only selected with a mouse or pen.
 - **Ctrl+plus, Ctrl+minus and Ctrl+0 in the page** zoom the whole page, as the browser does, both over pictures and boards; Ctrl+wheel and two fingers zoom the picture or board. Taken: this, as people with poor sight rely on those keys.
 - **A tool stays in use after something was drawn,** on boards as on pictures; Excalidraw goes back to selecting. Taken: it stays, so that several can be drawn; Escape ends it.
 - **Duplicating what the app can't show** (an item of a kind it doesn't know). Taken: it's left out; the item itself stays in the file as it is.
+- **What is on the clipboard after copying items.** Taken: the items as the app's own type (`application/x-everything-board`), and their texts as plain text for other programs. Not Excalidraw's own clipboard format, so Excalidraw can't paste what was copied here, and elements copied in Excalidraw arrive here as a text of JSON. Open: whether to offer and read that format as well.
+- **Where pasted items go.** Taken: the middle of the visible part, and each further paste there 20 units to the right and down. Excalidraw pastes at the pointer.
+- **Ctrl+C and Ctrl+X with nothing selected** on a board mean the file, as in any window. Ctrl+V always means the board (and the drawing, while the select tool is in use on an image): pasting the clipboard as a new file is still in the menu as "Paste", beside "Paste items".
+- **The labels "Copy items", "Cut items", "Paste items",** as the menu also has "Copy", "Cut" and "Paste" for the file. Open: better names.
+- **A pasted image on a JSON Canvas** is left out, with a notice: the format has no embedded images, and writing an image file beside the board at the moment of pasting (as Obsidian does) would write a file before the person saves. Open: whether to do that anyway.
+- **Pasting between kinds of boards** leaves out what the target can't hold and says how many ("Pasted 5 of 16 items. The others aren't supported here."). A shape with text becomes a text; shapes without text, pen lines and images don't go onto a JSON Canvas; files of a JSON Canvas don't go into Excalidraw; arrows only where both ends came along. Colors aren't carried between Excalidraw and JSON Canvas, as a card's color is its whole background.
+- **A pasted file** becomes, in Excalidraw, an embedded image if it is one (up to 16 MB), otherwise a rectangle with its name and a link to its path; on a JSON Canvas a file node, if the file is in the vault. In the page, only images of the device can be pasted, as other files aren't on the computer.
+- **Over an image, pasting takes items and text only.** Taken: an image pasted while the select tool is in use is refused with a notice, instead of opening as a new file.
 - **Excalidraw's hand-drawn look.** Taken: clean lines at first; the file keeps its look for Excalidraw.
 - **How many files on a board are live at once.** Taken: 12, of these 2 films and 2 models; the others show their preview.
 - **The background color that Excalidraw keeps in a drawing** is shown, opaque, in the dark mode turned around as Excalidraw does it. Taken: if the settings say how opaque windows are, it has that opacity.
@@ -217,12 +242,19 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **Processes and services in the page shared with other devices.** Taken: not handed to them.
 
 ## Character cards
-- **"Show as card" opens a window of its own** beside the picture, as "Show metadata" does, since a window can't change what shows its file. Taken: that. Open: whether a window should be able to switch between the picture and the card.
-- **`default_view.character_card = "card"`** opens a file with a card as the card. Taken: from that window the picture's own window can't be reached; the setting has to be changed back for that.
-- **"Show as card" is offered for every PNG and JSON file,** as the card in a PNG is after the pixels and isn't seen without reading the file. Taken: a file without a card says so.
+- **"Show as card" and "Show as chat" are views in the file's own window,** as "Show as text" is, on Ctrl+T with the other views. Taken: that (it was a second window before).
+- **`default_view.character_card = "card"`** opens a file with a card as the card; "Show as image" goes back, and a window that went back stays so after a restart. Taken: that.
+- **"Show as card" is offered only for a file with a card:** JSON that begins as one, and a PNG whose chunks hold one, for which the bytes that the image's view has read are walked once. Taken: that.
 - **What the card shows:** name, creator, character version, tags, the long texts, alternate and group-only greetings, example messages. Taken: no picture, lorebook or extensions, which the info panel has.
 - **`{{user}}` is shown as "You",** `{{char}}` as the nickname or name. Taken: other placeholders, such as `{{time}}`, stay as written.
 - **A card field with the escapes `\r\n` as text** (a card that was escaped twice) shows them as text. Taken: left, as that is what the file says.
+- **A long text unfolded in the metadata window** is at most 320 pixels high and scrolls inside its row, as every document that isn't a window's main part. Taken: that. Open: whether it should be as high as its text, so that only the window scrolls.
+- **Which texts fold there:** those of more than 80 bytes or more than one line; shorter ones are shown as before, with `{{char}}` as written. Taken: that.
+- **A version 1 card as JSON whose description is longer than 4 KB** isn't recognized by its beginning, as only `name` and `description` are seen there and many other files have both. Taken: left; such a file has no "Show as card".
+- **The index reads every file again once,** as the properties reader has a new version (the property `contains`). Taken: that.
+- **A chat opens at its first messages,** as every document does, and "Last" goes to the end once the file was walked. Taken: that. Open: whether it should open at the latest messages, as chat programs do.
+- **A recognized chat still opens as JSON Lines,** with "Show as chat" beside the other views; `default_view.sillytavern_chat = "chat"` opens it as the chat. Taken: that. Open: whether the chat should be what opens.
+- **What a message shows:** name, `send_date` as the file has it, the text, other swipes folded. Taken: nothing of `extra` (model, reasoning, token counts), which the tree view has.
 - **Cards in the web page.** Taken: not there. A page can't read the bytes of a PNG, so the computer has to read the card for it.
 
 ## Checking scripts, and running them
@@ -267,6 +299,14 @@ From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts 
 - **A limit that was hit has no way to the setting.** "… Using the CPU instead." (the GPU setting), "some folders are rescanned every 15 minutes: inotify watch limit reached" (a system limit, with nowhere to say how to raise it), the model limits (`max_texture_memory_mebibytes` and the others), and a read-only settings file ("Changes apply and are kept, but not in this file.", with nowhere to say where they are kept). An action on the notice that opens the settings file at that setting would do for those that are settings. Taken: the texts name no setting.
 - **The link for a browser on this computer says when it expires in a sentence:** "It works once and expires after 5 minutes." A countdown beside the link would replace it. Taken: nothing built.
 
+## Reading and editing
+
+- **Unbound letters in a text that is read** show "View only. Press Ctrl+E to edit.", as tables do. Taken: that, and no type-to-find, as Ctrl+F is there and letters can be bound.
+- **Delete in a text that is read** does the same and doesn't move the file to the trash, unlike in images. Taken: that, since somebody who selects a word and presses Delete means the word.
+- **Double click in a text that is read** begins editing, so it doesn't select a word there. Asked for so; selecting a word needs a drag then. Open: whether to select the word and leave editing to Ctrl+E.
+- **A copy of an SVG** is as large as it's shown, so zooming chooses the size. Taken: that, with the size in the list of formats and no field to type one.
+- **The width of a line drawn over an image** counts pixels of the file, so "2 px" over a 16 × 16 icon is an eighth of it. Taken: left so.
+
 ## Audio played in a folder
 Built on the user's "we still cant play mp3s in file browser itself" (media.md, "Audio in a folder"). Taken without asking:
 
@@ -276,3 +316,14 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **The control is a character** (▶, ⏸), not the bar's drawn sign: a `ui.things` Button takes a text or a named picture.
 - **In a page** nothing moves with the sound yet (an AnalyserNode behind `Voice.look()` is missing), and a visualization chosen there couldn't be kept in the computer's settings.
 - **A renamed or moved file** that plays is stopped, as it's found by its name in the folder.
+
+## Model weights and programs
+- **What opening a .gguf, .safetensors, .exe or ELF file shows.** Taken: its metadata as a tree, since it has no other view (metadata.md). A program that is also an archive opens as the archive, and "Show metadata" shows the rest.
+- **A long text in the tree** (a chat template, a manifest) is shown whole and wrapped, as for image metadata. Taken: that; folding long texts would be a change to the tree for every file.
+- **The tensors' table** is reached with "Show as table" on the "Tensors" row, not shown at once. Taken: the facts first. Its totals are in the facts ("Parameters", "Tensor data"), not a row of the table.
+- **A vocabulary of 150,000 tokens** is in the tree as one folded row; making it took 0.28 s and 110 MB in a trial, in the app's own process. Taken: accepted. Reading it in another process, or leaving large arrays out until they are unfolded, would avoid the pause.
+- **`quantization` of a safetensors file** is the data type of most of its parameters ("F16"). Taken: yes, so one column and one search name cover both formats.
+- **The icon of a Windows program isn't in its info window,** only in folders. Taken: nothing built; the tree would need a row that is a picture.
+- **"Signed by"** names who the file says signed it. Taken: no check of the signature or the chain, and no word for "not verified" beside it.
+- **Programs on Linux have no ending,** so "Show metadata" isn't offered for them in a folder, where only the name is known; opening one shows it. Taken: left so.
+- **In a web page** none of this is shown: the page has no tree for data files and no image metadata either.

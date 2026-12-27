@@ -24,7 +24,7 @@ local M = {}
 
 local floor, max = math.floor, math.max
 
---: Choice = { color = Optional(Number), id = String, label = String, note = Optional(String), is_on = Boolean }
+--: Choice = { is_destructive = Optional(Boolean), color = Optional(Number), id = String, label = String, note = Optional(String), is_on = Boolean }
 --: Group = { label = String, is = OneOf("one", "any", "do"), choices = List(Choice) }
 --: Chooser = { color = Optional(Function({}, { Number })), id = String, label = String, says = Function({}, { Optional(String) }), is_kept = Function({}, { Boolean }), clear = Optional(Function({}, {})), is_brief = Optional(Boolean), field = Optional(fields.Field), groups = Function({}, { List(Group) }), pick = Function({ String }, {}) }
 --: Options = { person = elements.Person, colors = markings.Colors, is_open = Boolean, press = Function({}, {}) }
@@ -170,7 +170,7 @@ local function row_of(own, group, one, o)
 	is.cursor = "pointer"
 	if group.is ~= "do" then is.role, is.checked = group.is == "one" and "radio" or "checkbox", tostring(one.is_on) end
 	local children = { sign(one.is_on and (group.is == "one" and "dot" or "tick") or "none", colors, colors.ink),
-		{ kind = "text", text = one.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.halo } } --: is(children, List(elements.Element))
+		{ kind = "text", text = one.label, style = o.person.style(LETTERS), color = one.is_destructive and colors.danger or colors.ink, halo = one.is_destructive and colors.danger_halo or colors.halo } } --: is(children, List(elements.Element))
 	local note, color = one.note, one.color
 	local mark = children[1]
 	if color and mark then children[1] = { kind = "group", arrange = BESIDE, children = { mark, sample_of(color, colors) } } end
