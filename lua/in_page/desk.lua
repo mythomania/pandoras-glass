@@ -12,6 +12,7 @@
 --     desk.dock(id, inside, width, resized, grows) -> undock(): `inside` takes the right part of the window, width() logical pixels wide, and has the window's left part end there. resized(width): the person dragged the edge between them.
 --       grows: the window becomes that much wider, as far as the desk has room, and gives it back at undock() if nobody has resized it since
 --       Where only one window is shown at a time there is no room, so it's hidden. desk.place() after width() changed
+--       It belongs to the element that the window shows then, one of its tabs, and is hidden while the window shows another
 --     desk.move(id, e): from now on that pointer moves the window -> whether that is possible. desk.drag(e): it has moved since it was pressed
 local browsers = require("web.browser")
 local stacks = require("window.stack")
@@ -27,7 +28,7 @@ local LEAST_PART, BETWEEN = 120, 8
 --: At = { x = Number, y = Number, is_filling = Boolean }
 --: Held = { pointer = Number, x = Number, y = Number, by = Function({ Number, Number }, {}), done = Function({}, {}) }
 --: Edge = { id = String, at = stacks.Placed, across = Number, down = Number }
---: Dock = { inside = browsers.Element, width = Function({}, { Number }), resized = Function({ Number }, {}), dragged = Optional(Number) }
+--: Dock = { root = Optional(browsers.Element), inside = browsers.Element, width = Function({}, { Number }), resized = Function({ Number }, {}), dragged = Optional(Number) }
 --: Desk = { show = Function({ String, browsers.Element }, { Optional(Entry) }), dock = Function({ String, browsers.Element, Function({}, { Number }), Function({ Number }, {}), Boolean }, { Function({}, {}) }), add = Function({ String, browsers.Element, Number, Number, Optional(At) }, { Entry }), remove = Function({ String }, { Boolean }), activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), stands = Function({ String }, { Optional(stacks.One) }), fill = Function({ String }, {}), move = Function({ String, browsers.PointerEvent }, { Boolean }), drag = Function({ browsers.PointerEvent }, {}), place = Function({}, {}), focus = Function({}, {}) }
 
 function M.new(browser, activated)
@@ -38,7 +39,16 @@ function M.new(browser, activated)
 	document.body.replaceChildren(node)
 	local stack = stacks.new(browser.innerWidth, browser.innerHeight)
 	local all = {} --: is(all, Map(String, Entry))
-	local docks = {} --: is(docks, Map(String, Dock))
+	-- By the id of the window: one for each of its tabs that has something docked.
+	local docks = {} --: is(docks, Map(String, List(Dock)))
+	-- What is docked to the element that the window shows.
+	local function dock_of(id)
+		--: is(id, String)
+		local own = all[id]
+		for _, one in ipairs(docks[id] or {}) do if own and one.root == own.root then return one end end
+		return nil
+	end
+	--: is_function(dock_of, { String }, { Optional(Dock) })
 	local held = nil --: is(held, Optional(Held))
 
 	local function docked_width(dock, w)
@@ -68,7 +78,8 @@ function M.new(browser, activated)
 				root.classList.toggle("filling", at.is_filling)
 				put("left", at.x .. "px")
 				put("top", at.y .. "px")
-				local dock = docks[id]
+				local dock = dock_of(id)
+				for _, other in ipairs(docks[id] or {}) do if other ~= dock then other.inside.hidden = true end end
 				local docked = dock and docked_width(dock, at.w) or 0
 				put("width", (dock and at.w - docked - BETWEEN or at.w) .. "px")
 				if dock then
@@ -98,7 +109,7 @@ function M.new(browser, activated)
 			place()
 			activated(id)
 		end
-		local dock = docks[id]
+		local dock = dock_of(id)
 		if not own.root.contains(document.activeElement) and not (dock and dock.inside.contains(document.activeElement)) then own.root.focus({ preventScroll = true }) end
 	end
 
@@ -125,10 +136,10 @@ function M.new(browser, activated)
 	local function between_at(e)
 		--: is(e, browsers.PointerEvent)
 		if browser.Element.of(e.target) ~= node or stack:is_single() then return nil, nil end
-		for id, dock in pairs(docks) do
-			local at = stack:placed(id)
-			local x = at and at.x + at.w - docked_width(dock, at.w) or 0
-			if at and e.clientX >= x - BETWEEN and e.clientX <= x and e.clientY >= at.y and e.clientY <= at.y + at.h then return id, dock end
+		for id in pairs(docks) do
+			local at, dock = stack:placed(id), dock_of(id)
+			local x = at and dock and at.x + at.w - docked_width(dock, at.w) or 0
+			if at and dock and e.clientX >= x - BETWEEN and e.clientX <= x and e.clientY >= at.y and e.clientY <= at.y + at.h then return id, dock end
 		end
 		return nil, nil
 	end
@@ -186,8 +197,11 @@ function M.new(browser, activated)
 	node.listen.pointercancel(let_go)
 
 	return { dock = function(id, inside, width, resized, grows)
-		local own = { inside = inside, width = width, resized = resized, dragged = nil } --: is(own, Dock)
-		docks[id] = own
+		local shows = all[id]
+		local own = { root = shows and shows.root, inside = inside, width = width, resized = resized, dragged = nil } --: is(own, Dock)
+		local beside = docks[id] or {}
+		beside[#beside + 1] = own
+		docks[id] = beside
 		node.append(inside)
 		local one, before_w, grown_w = stack:find(id), 0, nil --: is(grown_w, Optional(Number))
 		if one and grows and not one.is_filling then
@@ -200,7 +214,13 @@ function M.new(browser, activated)
 		return function()
 			local now = stack:find(id)
 			if now and grown_w and now.w == grown_w then stack:resize(id, now.x, now.y, before_w, now.h) end
-			if docks[id] == own then docks[id] = nil end
+			for i, one in ipairs(beside) do
+				if one == own then
+					table.remove(beside, i)
+					break
+				end
+			end
+			if #beside == 0 and docks[id] == beside then docks[id] = nil end
 			inside.remove()
 			place()
 		end

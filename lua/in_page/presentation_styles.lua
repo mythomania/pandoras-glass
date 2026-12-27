@@ -9,7 +9,8 @@ article:focus { outline: none; }
 article > main > textarea:focus, article > section > textarea:focus { outline: none; }
 /* Beside ☰ and Close, with a line for each if it's long. */
 .bar > nav, .bar > :is([id$="bar/said"], [id$="bar/lines"]) { flex: 1 1 0; min-width: 8rem; }
-.bar > .bar_buttons { flex: 1 0 100%; }
+.bar > .bar_buttons, .bar > .bar_tabs { flex: 1 0 100%; }
+.bar_tabs { flex-wrap: wrap; }
 .bar > [id$="bar/menu"] { display: contents; }
 .bar_above { text-decoration: underline color-mix(in srgb, currentcolor 40%, transparent); text-underline-offset: .2em; }
 @media (pointer: coarse) {

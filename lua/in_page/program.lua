@@ -222,8 +222,8 @@ return function(browser, parts)
 	end)
 	local here = look_here.new({ browser = browser, log = log, look = look, computer = declared.fields_at(computer, { "appearance" }), share = first.name, changed = dress })
 
-	-- These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
-	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {}, reopen_closed = {} })
+	-- These keys are the browser's: its zoom also enlarges the menus, it reloads the page, and Ctrl+N, Ctrl+Tab and Ctrl+Page Down are for its own windows and tabs, which a page never hears of.
+	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {}, reopen_closed = {}, new_tab = {}, next_tab = {}, previous_tab = {} })
 	-- What isn't there in a page yet, and what this device isn't allowed to do.
 	local without = { quit = true, edit_look = true, behind_picture = true, click_through = true, not_click_through = true } --: is(without, Set(String))
 	for _, id in ipairs(first.can_change and {} or { "save", "edit", "crop" }) do without[id] = true end
@@ -245,12 +245,16 @@ return function(browser, parts)
 
 	-- Windows ------------------------------------------------------------------------------------------------------------
 
-	-- The active one is the last. id: what the window is called for the presentation. What it shows can be moved, so its address is only known from itself.
+	-- Those of the active window are the last. id: what the window is called for the presentation: its tabs have the same. What it shows can be moved, so its address is only known from itself.
 	local windows, count = {}, 0 --: is(windows, List(Open))
+	-- in_page.going, once things can be opened.
+	local moves_now = nil --: is(moves_now, Optional(going.Going))
+	-- What that window shows: of its tabs, the one in front.
 	local function find_window(id)
 		--: is(id, Optional(String))
-		for _, one in ipairs(windows) do if one.id == id then return one.own end end
-		return nil
+		local found = nil --: is(found, Optional(Own))
+		for _, one in ipairs(windows) do if one.id == id and (not found or one.own.is_shown_tab()) then found = one.own end end
+		return found
 	end
 	--: is_function(find_window, { Optional(String) }, { Optional(Own) })
 	-- as: the Way that was asked for (way.Way.asked), as "Show as card" does; nil: the window of the thing itself.
@@ -295,7 +299,8 @@ return function(browser, parts)
 		--: is(own, Own)
 		-- What is kept belongs to the window of the thing itself.
 		if own.as then return end
-		local at, out, typed = own.thing.at, own.out(), typed_in[own]
+		local at, out, typed, moves = own.thing.at, own.out(), typed_in[own], moves_now
+		if moves then out = moves.state(own, out) end
 		if kept[at] == nil then order[#order + 1] = at end
 		kept[at] = out
 		-- It stays unsaved until the computer has confirmed that the file has it. If it isn't when the window opens, what is kept may belong to something that isn't shown, such as a table.
@@ -330,6 +335,8 @@ return function(browser, parts)
 		--: is(own, Own)
 		if not closed.is_replaced[own] then keep(own) end
 		closed.is_replaced[own] = nil
+		local moves = moves_now
+		if moves then moves.left(own) end
 		-- Where somebody was before goes on with the window, or is of no use any more: only what the person closes is opened again with it.
 		local left = closed.is_passing[own] and not own.as and field_of(kept[own.thing.at], "visits") ~= nil and kept[own.thing.at]
 		if type(left) == "table" and left.is == "object" then
@@ -392,8 +399,6 @@ return function(browser, parts)
 		--: is(at, String); is(from, Optional(Own))
 		go(at)
 	end
-	-- in_page.going's, once it's there.
-	local restore = function(own, state) end --: is(restore, Function({ Own, Optional(Json) }, {}))
 
 	local shown = page_presentations.new(browser, parts.bridge, { log = log, bindings = bound, activated = function(id)
 		dress()
@@ -401,17 +406,18 @@ return function(browser, parts)
 			go(first.begins)
 			return
 		end
-		for i, one in ipairs(windows) do
-			if one.id == id then
-				table.remove(windows, i)
-				windows[#windows + 1] = one
-				local at = one.own.thing.at
-				document.title = one.own.thing.name
-				if at ~= wanted() then history.replaceState(nil, "", link_to(at)) end
-				return
-			end
+		local others, its = {}, {} --: is(others, List(Open)); is(its, List(Open))
+		for _, one in ipairs(windows) do
+			local to = one.id == id and its or others
+			to[#to + 1] = one
 		end
-	end })
+		windows = others
+		for _, one in ipairs(its) do windows[#windows + 1] = one end
+		local own = find_window(id)
+		if not own then return end
+		document.title = own.thing.name
+		if own.thing.at ~= wanted() then history.replaceState(nil, "", link_to(own.thing.at)) end
+	end, tabs_above = function() return settings.tabs.strip_position.value == "above_controls" end })
 
 	local ways = {} --: is(ways, List(way.Way))
 	local usage = usages.new({}, function() end)
@@ -518,10 +524,12 @@ return function(browser, parts)
 		return { at = at, name = name_of(at), is_folder = at == SHARED or there ~= nil and there.own.folder() ~= nil, note = table.concat(names, " / ") }
 	end
 	--: is_function(known, { String }, { search.Found })
+	-- Opens the thing there as it was before a reload, or when it was closed: as a tab of the window that it was one of, if that is there. done(): after that.
+	local open_kept = nil --: is(open_kept, Optional(Function({ String, Function({}, {}) }, {})))
 	local function reopen(entry)
 		--: is(entry, recently_closed.Entry)
 		closed.list.take(entry)
-		if open_at then open_at(entry.at, entry.as, nil, 0, { is_back = true }) end
+		if open_kept and not entry.as then open_kept(entry.at, function() end) elseif open_at then open_at(entry.at, entry.as, nil, 0, { is_back = true }) end
 	end
 	--: is_function(reopen, { recently_closed.Entry }, {})
 	-- As everything.program has it.
@@ -609,7 +617,7 @@ return function(browser, parts)
 
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
-	local program = { trash = nil --[[ a device isn't handed the computer's trash ]], travel = nil --[[ set below, once things can be opened ]], steps_in = nil --[[ nothing goes to a thing's neighbors in its window ]], tabs = nil --[[ a page's windows have no tabs yet ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
+	local program = { trash = nil --[[ a device isn't handed the computer's trash ]], travel = nil --[[ set below, once things can be opened ]], steps_in = nil --[[ nothing goes to a thing's neighbors in its window ]], tabs = nil --[[ set below as well ]], is_read_only = nil --[[ only what is shown in another window ]], change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], place_actions = nil --[[ a page reaches no other machines ]], measure = nil --[[ a page measures through the folders' lists ]], is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
 		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, save_as = save_as, open_with = nil, share = nil, held = nil, file_with = nil,
 		-- Other programs ask through the program on the desktop (docs/asking.md).
@@ -677,11 +685,11 @@ return function(browser, parts)
 			local one = people[id]
 			return one and one.slot_group
 		end, count = 8, usage = usage, state = {}, changed = function() end }), windows = shown.own,
-		person_of = parts.person_of, now_ms = now_ms, log = log, save = save, open = function(one) go(one.at) end, find = function(from) find(from, nil, nil) end, go_to_symbol = function(from)
+		person_of = parts.person_of, now_ms = now_ms, log = log, save = save, open = function(one) go(one.at) end, find = function(from) find(from, nil, nil, nil) end, go_to_symbol = function(from)
 			local field = from.text()
 			local list = field and symbols.listed(field, function(place) field:show_place(place) end)
-			return list and function() find(from, nil, list) end
-		end, pick_folder = function(from, got) find(from, got, nil) end, choose = function(from, list) find(from, nil, list) end, folders = function()
+			return list and function() find(from, nil, list, nil) end
+		end, pick_folder = function(from, got) find(from, got, nil, nil) end, choose = function(from, list) find(from, nil, list, nil) end, folders = function()
 			local many = 0
 			for _, one in ipairs(windows) do if one.own.folder() then many = many + 1 end end
 			return many
@@ -715,23 +723,21 @@ return function(browser, parts)
 		local apart = wanted_as and wanted_as.apart
 		local there, key = window_at(at, as), as and at .. "?" .. as or at
 		-- What goes on in a window is shown there whatever else shows it, and a place can have several windows. A file has one.
-		local is_another = into ~= nil and not apart or (into ~= nil or how ~= nil and how.is_again == true) and there ~= nil and there.own.is_place()
+		local is_another = there ~= nil and there.own.is_place() and (into ~= nil or how ~= nil and how.is_again == true)
 		if there and not is_another then
-			shown.activate(there.id)
+			there.own.come_forward()
 			if told then told(there.own, "") end
 			return
 		end
 		-- The window that it goes on in says itself what it's waiting for (everything.travel).
-		if not into then
+		if not from then
 			if opening[key] then return end
 			opening[key] = true
 		end
 		local name = name_of(at)
-		-- The window on the desk that `from` is shown in, as that is closed before this is open.
-		local from_id = into and from and id_of(from) or nil
 		local function fail(why)
 			--: is(why, String)
-			if not into then opening[key] = nil end
+			if not from then opening[key] = nil end
 			local message = name .. ": " .. why
 			log(message)
 			-- The window that it would have gone on in says it.
@@ -752,18 +758,15 @@ return function(browser, parts)
 				local to = type(leads_to) == "string" and target_of(at, leads_to) or nil
 				if not to then return fail("the link's target isn't shared with this device.") end
 				if links >= MOST_LINKS then return fail("too many levels of links.") end
-				if not into then opening[key] = nil end
+				if not from then opening[key] = nil end
 				if open_at then open_at(to, as, told, links + 1, how) end
 				return
 			end
 			count = count + 1
 			local own_name, new_id = one.name ~= "" and one.name or name, tostring(count)
-			-- Of the window on the desk that shows it: another one's, if it goes on there.
-			local id = new_id
-			shown.name({ id = new_id, above = function()
-				local own = find_window(id)
-				return above(own and own.thing.at or at)
-			end, takes_files = first.can_arrange and thing.part(types, one, "folders.folder.Folder") ~= nil })
+			-- Its id becomes that of another window on the desk, if it goes on there or is a tab of it.
+			local named = { docked = nil, id = new_id, above = function() return above(at) end, takes_files = first.can_arrange and thing.part(types, one, "folders.folder.Folder") ~= nil } --: is(named, in_page.Named)
+			shown.name(named)
 			-- own_state: what the page kept of the thing itself.
 			local out, own_state = how and how.state, nil --: is(out, Optional(Json)); is(own_state, Optional(Json))
 			if not as then
@@ -771,19 +774,22 @@ return function(browser, parts)
 				own_state = kept[at]
 				if own_state == nil and unsaved then own_state = unsaved.out end
 			end
-			if not into then out = own_state end
+			if out == nil then out = own_state end
 			local asked = wanted_as --: is(asked, Optional(thing_windows.Wanted))
 			if wanted_as and apart then asked = { view = wanted_as.view, views = wanted_as.views, apart = { saved = own_state, into = apart.into, opened = nil } } end
 			thing_windows.open(program, { at = at, seen = found.value.at, type = one.type, name = own_name, value = one.value, can = one.can }, out, function(own, why)
 				if not own then return fail(why) end
-				if not into then opening[key] = nil end
-				local goes_on = from_id ~= nil and not (apart ~= nil and not own.is_place())
-				if goes_on and from_id then id = from_id end
+				if not from then opening[key] = nil end
+				local id, moves = named.id, moves_now
+				-- What is moved has another address by then.
+				named.above = function() return above(own.thing.at) end
 				windows[#windows + 1] = { id = id, own = own }
-				if how and how.is_back then restore(own, out) end
+				if how and how.is_back and moves then moves.restore(own, out) end
+				local opened = apart and apart.opened
+				if opened and not own.is_place() then opened(own) end
 				-- Where only one is seen, the others are there so that going back takes no time.
 				local oldest = windows[1]
-				if not goes_on and shown.is_single() and #windows > MOST_HIDDEN and oldest then
+				if id == new_id and shown.is_single() and #windows > MOST_HIDDEN and oldest then
 					closed.is_passing[oldest.own] = true
 					oldest.own.close()
 				end
@@ -798,12 +804,26 @@ return function(browser, parts)
 
 	local moves = going.new({ browser = browser, reach = reach, types = types, open = function(at, told, how) if open_at then open_at(at, nil, told, 0, how) else told(nil, "") end end, go = go, kept = function(at) return kept[at] end,
 		quietly = function(own, is_quiet) closed.is_passing[own] = is_quiet or nil end, is_removed = is_removed, name_of = name_of, link_to = link_to, wanted = wanted, shows = function(at) return window_at(at, nil) ~= nil end,
-		is_open = function(own) return id_of(own) ~= nil end,
-		-- A page's windows have no tabs yet.
-		is_alone = function() return true end })
-	program.travel = moves.travel
+		is_open = function(own) return id_of(own) ~= nil end, own_of = function(id)
+			for _, one in ipairs(windows) do if one.own.id == id then return one.own end end
+			return nil
+		end, find = function(own, got) find(own, nil, nil, got) end, opens_in = function(one, as_place)
+			local now = settings.tabs
+			return (as_place or thing.part(types, one, "folders.folder.Folder")) and now.open_folder_in.value or now.open_file_in.value
+		end, changed = save })
+	moves_now, program.travel, program.tabs = moves, moves.travel, moves.tabs
 	go_from = function(at, from) if not moves.from(at, from) then go(at) end end
-	restore = moves.restore
+	open_kept = function(at, done)
+		moves.open_kept(kept[at], function(into, opened)
+			local many, go_on = #windows, open_at
+			if not go_on then return done() end
+			go_on(at, nil, function(own)
+				-- One that was there already is no tab of that window.
+				opened(#windows > many and own or nil)
+				done()
+			end, 0, { into = into, is_back = true })
+		end)
+	end
 
 	-- What the computer does for the views -------------------------------------------------------------------------------
 
@@ -828,12 +848,12 @@ return function(browser, parts)
 		local was_active = false
 		for _, at in ipairs(were_open) do was_active = was_active or at == active end
 		for _, at in ipairs(shown.is_single() and {} or were_open) do if at ~= active then all[#all + 1] = at end end
-		-- Each as it was, with where somebody was before in it.
+		-- Each as it was, with where somebody was before in it, and as a tab of the window that it was one of.
 		local function next_one(i)
 			--: is(i, Number)
-			local at, go_on = all[i], open_at
+			local at, go_on = all[i], open_kept
 			if not go_on then return end
-			if at then go_on(at, nil, function() next_one(i + 1) end, 0, { is_back = true }) else go_on(active, nil, nil, 0, { is_back = was_active }) end
+			if at then go_on(at, function() next_one(i + 1) end) elseif was_active then go_on(active, function() end) else open(active, nil) end
 		end
 		next_one(1)
 	end)

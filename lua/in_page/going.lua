@@ -1,12 +1,16 @@
--- From place to place in one window of a page (everything.travel), and what the page's address is after each step.
+-- Where things open in a page: from place to place in one window (everything.travel), as tabs of a window (everything.tabs), and what the page's address is after each step.
 -- Each step is one of the browser's history, so its Back and Forward do what the window's do if that is where they lead. The window's own Back and Forward add no step there.
 --
 --   going.new(options) -> Going
 --     open(at, told, how): opens what is at that address, as in_page.program does. go(at): the same in a window of its own, as a step of the browser's history. kept(at): what the page kept of the thing there, or nil
 --     quietly(own, is_quiet): its view closes without the person closing a window. is_removed(at): it's in the trash, which has no folder above
 --     name_of(at): what the thing there is called. link_to(at): the page's address for it. wanted(): the address of what the page's address names now
---     shows(at): whether a window shows it. is_open(own): whether that is still a window. is_alone(own): its window has no other tab
---   Going: travel: thing_window's
+--     shows(at): whether a window shows it. is_open(own): whether that is still a window. own_of(id): the window with that id, if it's open
+--     find(own, got): asks the person what to open; got(address). opens_in(thing, as_place): everything.tabs'. changed(): something is different that is to be there after a reload
+--   Going: travel, tabs: thing_window's
+--     left(own): it's closed. state(own, out) -> out with what says which window's tab it is (everything.tabs)
+--     open_kept(state, open): for a window of before the reload, or one that was closed: open(into, done) is called once it's known whether the window that it was a tab of is there (then `into` shows it there);
+--       done(its window), or done(nil) if it didn't get one of its own
 --     from(at, window) -> whether the thing there goes on in that window, or is opened from it as from a folder: it is one that shows a place, and no window shows the thing yet
 --     back_to(at, window) -> whether the window's Back or Forward leads there, and it goes there: for the browser's own Back and Forward
 --     restore(own, state): the window has the Back and Forward that this state of an earlier one has
@@ -15,6 +19,7 @@ local described = require("web.described")
 local json = require("web.json")
 local presentations = require("everything.presentation")
 local reaching = require("everything.reach")
+local tabs = require("everything.tabs")
 local thing = require("everything.thing")
 local thing_windows = require("everything.thing_window")
 local travels = require("everything.travel")
@@ -48,10 +53,17 @@ local M = {}
 --:   wanted = Function({}, { String }),
 --:   shows = Function({ String }, { Boolean }),
 --:   is_open = Function({ Own }, { Boolean }),
---:   is_alone = Function({ Own }, { Boolean }),
+--:   own_of = Function({ Number }, { Optional(Own) }),
+--:   find = Function({ Own, Function({ String }, {}) }, {}),
+--:   opens_in = Function({ thing.Thing, Optional(Boolean) }, { String }),
+--:   changed = Function({}, {}),
 --: }
 --: Going = {
 --:   travel = thing_windows.Travel,
+--:   tabs = thing_windows.Tabbing,
+--:   left = Function({ Own }, {}),
+--:   state = Function({ Own, Json }, { Json }),
+--:   open_kept = Function({ Optional(Json), Function({ Optional(presentations.Presentation), Function({ Optional(Own) }, {}) }, {}) }, {}),
 --:   from = Function({ String, Optional(Own) }, { Boolean }),
 --:   back_to = Function({ String, Optional(Own) }, { Boolean }),
 --:   restore = Function({ Own, Optional(Json) }, {}),
@@ -86,6 +98,20 @@ function M.new(o)
 	end
 	--: is_function(revisiting, { Optional(Function({}, {})) }, { Optional(Function({}, {})) })
 
+	local groups = nil --: is(groups, Optional(tabs.Tabs))
+	local all = tabs.new({ open = function(at, _, state, into, told, wanted)
+		-- A tab that becomes a window gets one, whatever else shows its thing.
+		o.open(at, told, { state = state, into = into, wanted = wanted, is_again = into == nil })
+	end,
+		-- A page isn't told where the pointer is outside of it, and nothing drops a tab or a file on a strip here.
+		stands = function() return nil end, takes = function() return nil end, take = function(given) given.done() end, find = function(own)
+			o.find(own, function(at)
+				local now = groups
+				if now and o.is_open(own) then now.open_at(at, o.name_of(at), own, nil) end
+			end)
+		end, quietly = function(own) o.quietly(own, true) end, own_of = o.own_of, changed = o.changed, now_ms = function() return o.browser.performance.now() end, opens_in = o.opens_in })
+	groups = all
+
 	local places = travels.new({ types = o.types,
 		-- A page's addresses have no paths on a disk: whatever is shown as a place is one, and the folder that lists a thing is the one above it.
 		is_place = function() return true end, parent_of = function(at)
@@ -95,21 +121,32 @@ function M.new(o)
 		end, open = function(at, _, state, into, told, from, wanted)
 			local is_revisit, was = revisits, from.thing.at
 			revisits = false
+			-- It takes the place among the tabs that the one before it has.
+			local slot = all.hold(from)
+			local apart, asked = wanted and wanted.apart, wanted --: is(asked, Optional(thing_windows.Wanted))
+			if wanted and apart then
+				local beside = apart.into
+				asked = { view = wanted.view, views = wanted.views, apart = { saved = nil, into = beside, opened = function(new) if beside then all.join(new, from, nil) end end } }
+			end
 			o.open(at, function(new, why)
 				if new then
+					if not (apart and not new.is_place()) then all.take(slot, new) end
 					document.title = new.thing.name
 					note_step(was, new.thing.at, is_revisit)
 				end
 				told(new, why)
-			end, { state = state, into = into, from = from, wanted = wanted })
+			end, { state = state, into = into, from = from, wanted = asked })
 		end, before = o.kept,
 		-- What the page kept of a thing stays, also while a window shows it.
 		took = function() end, quietly = o.quietly,
 		-- Nothing goes to a thing's neighbors in a page.
-		steps_of = function() return nil end, is_alone = o.is_alone })
+		steps_of = function() return nil end, is_alone = function(own) return all.tabbing.list(own) == nil end })
 	local travel = { known = places.known, beside = places.beside, show = places.show, into = places.into, to = places.to, up = places.up, back = function(own) return revisiting(places.back(own)) end, forward = function(own) return revisiting(places.forward(own)) end } --: is(travel, thing_windows.Travel)
 
-	return { travel = travel, from = function(at, window)
+	return { travel = travel, tabs = all.tabbing, left = all.left, state = all.state, open_kept = function(state, open)
+		local kept = state or { is = "object", fields = {} } --: is(kept, Json)
+		all.restoring(kept, function(into) open(into, function(own) all.restored(kept, own, into ~= nil) end) end)
+	end, from = function(at, window)
 		if not window or not window.is_place() or window.thing.at == at or o.shows(at) then return false end
 		local from = window
 		o.reach.find(at, function(found)
