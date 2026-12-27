@@ -56,3 +56,26 @@ While editing, the settings window offers the general names with the fonts they 
 With nothing set, text has the browser's `system-ui` and code its `ui-monospace`, or else `monospace`: the defaults of the device that shows the page.
 
 The page gets the settings of the computer that shares. The browser gets family, fallback, size, weight, features and axes as CSS. It can't use font files by path, only knows fonts that are installed on the device showing the page, chooses the fallback after the user's list by itself, and doesn't tell which font it drew a character with.
+
+## Font files
+
+TTF, OTF, TTC, WOFF and WOFF2 files open as a specimen (`lua/everything/ways/font.lua`): what the font says of itself, a sample text that can be changed, sliders for the axes of a variable font, and all characters by Unicode block. "Font", "Style" and "OpenType features" are beside the window.
+
+- The file is read in a locked process (`lua/font/work.lua`), with HarfBuzz and the program's own layout. It answers with numbers: glyphs, places and outlines. `lua/font/reading.lua` checks them, and the window draws them (`lua/font/view.lua`). The font never becomes one of the program's own.
+- The sample is a sentence in a language that the font declares and covers (`lua/font/samples.lua`), or its first characters.
+- The names of characters are in `data/unicode/names.txt.gz`, which `tools/character_names.lua` makes from the Unicode Character Database.
+- WOFF2 files are compressed with Brotli, which `lua/brotli.lua` decompresses, in pieces too, as `lua/inflate.lua` does. Its dictionary is `data/brotli/dictionary.bin.gz`: `c/common/dictionary.bin` of https://github.com/google/brotli, 1.2.0. `lua/font/woff2.lua` undoes the transforms of the tables. No request asks for `br` yet: `lua/net/http.lua` asks for no compression.
+- In folders, a font is shown with a few of its letters (`lua/font/letters.lua`).
+
+In a page, the browser draws all of it with the file itself, as a `FontFace` (`page/everything/font_specimen.js`). The computer only says what the locked process has read (`lua/everything/font_views.lua`): names, axes, features, blocks, the names of the characters that are seen, and the outlines of the letters for a preview. Browsers only show the first font of a collection, and fonts can't be installed from a page.
+
+"Show metadata" lists all that the font says of itself, with its axes, styles, features and blocks as tables (`lua/font/metadata.lua`).
+
+### Installing
+
+"Install…" copies the file to `$XDG_DATA_HOME/fonts`, for this user only, and "Uninstall…" moves a file in that folder with the same content to the trash. Both ask first, name the file, and can be undone. Fonts installed for all users are never touched (`lua/everything/installing_fonts.lua`).
+
+- fontconfig searches that folder unless its configuration was changed, and notices a change by the folder's modification time, so `fc-cache` isn't run. Programs that are open look again after the configured interval (30 s by default), if they look again at all.
+- On NixOS, the folder works in the same way: `/etc/fonts/fonts.conf` has it. Such a font isn't part of the system's configuration, so it isn't there on another computer with the same configuration.
+- WOFF and WOFF2 files can't be installed, as they are for web pages, and most programs don't read them.
+- Windows and macOS: not yet. Windows needs a copy in `%LOCALAPPDATA%\Microsoft\Windows\Fonts`, a value in `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts`, and a `WM_FONTCHANGE` message. macOS needs a copy in `~/Library/Fonts`.

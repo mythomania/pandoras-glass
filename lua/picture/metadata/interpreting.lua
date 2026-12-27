@@ -328,7 +328,12 @@ function M.interpret(found, hidden, size)
 	for i, one in ipairs(found.problems) do problems[i] = entries.text(one.what, one.why) end
 	section(all, "Not read", problems)
 	entries.add(file, "Format", found.format)
-	if found.width and found.height then entries.add(file, "Dimensions", found.width .. " × " .. found.height) end
+	local width, height = found.width, found.height
+	if width and height then
+		entries.add(file, "Dimensions", width .. " × " .. height)
+		all.properties[#all.properties + 1] = { is = "number", name = "width_px", number = width }
+		all.properties[#all.properties + 1] = { is = "number", name = "height_px", number = height }
+	end
 	if found.bits then entries.add(file, "Bits per color", tostring(found.bits)) end
 	entries.add(file, "Size", kilobytes(size))
 	section(all, "File", file)

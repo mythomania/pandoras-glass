@@ -3,11 +3,16 @@
 --
 --   list_view.new(o, around, feed) -> Shown. o: blank: an empty picture. draw_table(table, options): a small drawing of a table's first rows; nil: not supported here.
 --       search: finding and replacing in files (everything.finding_in_files); nil: not supported here
+--       values: what is read from inside files for their columns (files.read_values), for a Way that lists files; nil: nothing is
+--       most_read(): to sort by what is inside files, more files than this are only read when the person asks for it ("read_all")
 --     feed: what the Way says of its list:
 --       kind: as everything.arranging has it. at_of(key): the address of the thing with this key. sample(keys): a list that stands for many things (way.Manys); nil: things are there anyway
 --       reload(done): reads everything again; done(nil), or done(why). ask(): something may have changed
 --       arranged(), arrange(new): the sort, filter and layout of this list, and writing them, where the settings have none for its kind; what is nil in them is as the kind says, or stays.
 --         nil: they are the settings' for folders, written by the window (way.Around's arrange)
+--       control(key): something to press on the row of this item, such as what plays it: a sign of SIGNS, what it's called, and what a press does, which neither chooses nor opens the item.
+--         It's seen while the pointer is over the row, the row is chosen, or it's on (is_on); nil: this row has none
+--       progress(key): how far something has come with this item, from 0 to 1, shown on its row; seek(share, is_dragged): the person wants it elsewhere; nil: nothing goes on
 --       stays_at_beginning: a view that shows the beginning of the list goes on showing it when rows come before the first, as in a list whose rows change places by themselves.
 --         Else what is seen stays where it is, and what comes before it is above
 --   Has: what the list has now. supply: as everything.arranging has it. thing(key): made when it's asked for, so ask again rather than keep many
@@ -16,9 +21,12 @@
 --     came(has, trouble): this is all there is now. trouble: why it couldn't be read, with a `has` of nothing
 --     changed(keys): in the `has` that came last, these are different, new or gone
 --     is_closed()
+--     order: what is shown, in the order it's shown in: count(), key_at(i), index_of(key)
+--     redraw(key): its row is drawn again, where it is; for what a Way shows of a thing that isn't in the supply
 --   What a change costs is in everything.arranged; rows are made for what is seen.
 local arranged = require("everything.arranged")
 local arranging = require("everything.arranging")
+local read_values = require("files.read_values")
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
@@ -57,6 +65,8 @@ local M = {}
 --:   search = Optional(Function({ way.Around, way.Files, Optional(Json), Function({}, {}) }, { way.Searching })),
 --:   blank = paints.Image,
 --:   draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })),
+--:   values = Optional(read_values.Named),
+--:   most_read = Optional(Function({}, { Number })),
 --: }
 --: Feed = {
 --:   kind = arranging.Kind,
@@ -67,6 +77,18 @@ local M = {}
 --:   arranged = Optional(Function({}, { arranging.Arranged })),
 --:   arrange = Optional(Function({ arranging.Arranged }, {})),
 --:   stays_at_beginning = Optional(Boolean),
+--:   control = Optional(Function({ String }, { Optional(RowControl) })),
+--:   progress = Optional(Function({ String }, { Optional(RowProgress) })),
+--: }
+--: RowControl = {
+--:   sign = String,
+--:   label = String,
+--:   is_on = Boolean,
+--:   press = Function({}, {}),
+--: }
+--: RowProgress = {
+--:   share = Number,
+--:   seek = Function({ Number, Boolean }, {}),
 --: }
 --: Said = {
 --:   sort = Map(String, String),
@@ -77,11 +99,18 @@ local M = {}
 --:   supply = arranging.Supply,
 --:   thing = Function({ String }, { Optional(Thing) }),
 --: }
+--: Order = {
+--:   count = Function({}, { Number }),
+--:   key_at = Function({ Number }, { Optional(String) }),
+--:   index_of = Function({ String }, { Optional(Number) }),
+--: }
 --: Shown = {
 --:   view = way.View,
 --:   came = Function({ Has, Optional(String) }, {}),
 --:   changed = Function({ List(String) }, {}),
 --:   is_closed = Function({}, { Boolean }),
+--:   order = Order,
+--:   redraw = Function({ String }, {}),
 --: }
 
 -- Logical pixels.
@@ -90,7 +119,10 @@ local WIDE, HIGH, CELLS = 760, 540, 8.5
 local SEARCH_WIDE, SEARCH_HIGH = 1000, 800
 local NONE = {} --: is(NONE, looks.Rule)
 -- HELD: not dropped yet. AWAY: it would go into a folder that is here, but keeps its space, as otherwise that folder would move away from the pointer.
+local ON = { "on" } --: is(ON, List(String))
 local OVER, CUT, HELD, AWAY, NO_STATES = { "over" }, { "cut" }, { "held" }, { "away" }, {} --: is(HELD, List(String)); is(AWAY, List(String)); is(OVER, List(String)); is(CUT, List(String)); is(NO_STATES, List(String))
+-- What a control shows. TODO: ui.toolbar's drawn signs, once a ui.things Button can have one.
+local SIGNS = { play = "▶", pause = "⏸", again = "↻" } --: is(SIGNS, Map(String, String))
 local NOTHING = { supply = arranging.supply(listed.of({})), thing = function() return nil end } --: is(NOTHING, Has)
 
 local function copy_of(map)
@@ -168,7 +200,10 @@ function M.new(o, around, feed)
 	end, key_at = function(i) return order.key_at(i) end, index_of = function(key) return order.index_of(key) end, name = function(key) return has.supply.name(key) .. (is_cut(key) and ", cut" or "") end, stays = function(key)
 		if not stays_due then return nil, false end
 		stays_due = false
-		return order.stays(key, feed.stays_at_beginning == true)
+		-- Sorted by what is read from the files, rows come before the first as they are read, as in a list that changes by itself.
+		local is_read = false
+		for _, one in ipairs(kind.parts) do if one.id == sort.by and one.of then is_read = true end end
+		return order.stays(key, feed.stays_at_beginning == true or is_read)
 	end } --: is(source, controls.Source)
 	local choice = kept:choice("all")
 	local list = nil --: is(list, Optional(lists.ListBox))
@@ -259,9 +294,28 @@ function M.new(o, around, feed)
 	--: is_function(states_of, { String }, { List(String) })
 	local function text_of(part, key, small)
 		--: is(part, arranging.Part); is(key, String); is(small, Optional(way.Small))
-		return is_there(key) and arranging.text(part, has.supply, key, around.written, small and small.count) or ""
+		if not is_there(key) then return "" end
+		local want = has.supply.want
+		if want then want(key, part.id) end
+		return arranging.text(part, has.supply, key, around.written, small and small.count)
 	end
 	--: is_function(text_of, { arranging.Part, String, Optional(way.Small) }, { String })
+	local function control_of(key)
+		--: is(key, String)
+		local control = feed.control and feed.control(key)
+		if not control then return nil end
+		local button = { kind = "button", key = "control", look = rule("control"), states = control.is_on and ON or nil, text = SIGNS[control.sign] or control.sign, label = control.label, press = control.press } --: is(button, things.Thing)
+		return button
+	end
+	--: is_function(control_of, { String }, { Optional(things.Thing) })
+	local function progress_of(key)
+		--: is(key, String)
+		local progress = feed.progress and feed.progress(key)
+		if not progress then return nil end
+		local bar = { kind = "range", key = "progress", look = rule("progress"), label = "Progress", value = progress.share, text = math.floor(progress.share * 100 + 0.5) .. "%", set = progress.seek } --: is(bar, things.Thing)
+		return bar
+	end
+	--: is_function(progress_of, { String }, { Optional(things.Thing) })
 	local function row(key, is_unseen)
 		--: is(key, String); is(is_unseen, Boolean)
 		noted:read("entry " .. key)
@@ -287,6 +341,12 @@ function M.new(o, around, feed)
 		end
 		if is_missing(key) then texts = { "Missing" } end
 		if #parts > 0 or texts[1] then cells[3] = { look = rule("note"), text = table.concat(texts, " · ") } end
+		local control = control_of(key)
+		if control then
+			local extras, progress = { control }, progress_of(key) --: is(extras, List(things.Thing))
+			if progress then extras[2] = progress end
+			cells[#cells + 1] = { look = rule("extras"), thing = { kind = "group", key = "extras", look = rule("extras_group"), children = extras } }
+		end
 		return cells
 	end
 	--: is_function(row, { String, Boolean }, { List(things.Cell) })
@@ -298,8 +358,14 @@ function M.new(o, around, feed)
 		if not is_unseen then small = small_of(key) end
 		if small and small.picture then icon = { kind = "group", key = "middle", look = rule("icon_middle"), children = { { kind = "picture", key = "picture", look = rule("icon_seen"), picture = key, label = "" } } }
 		elseif one and thing.part(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", look = rule("icon_place"), children = {} } end
+		local control, progress = control_of(key), progress_of(key)
+		if control then icon = { kind = "group", key = "box", look = rule("icon_control"), children = { control } } end
 		local link_to, title = around.link_to, { look = rule("title"), text = has.supply.name(key) } --: is(title, things.Cell)
 		if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } } end
+		if progress then
+			local name = link_to and one and { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } or { kind = "text", key = "name", text = has.supply.name(key) } --: is(name, things.Thing)
+			title = { look = rule("title"), thing = { kind = "group", key = "going", look = rule("title_group"), children = { name, progress } } }
+		end
 		local cells = { { look = rule("icon"), thing = icon }, title } --: is(cells, List(things.Cell))
 		for i, part in ipairs(parts) do cells[#cells + 1] = { look = rule("part_" .. i), text = text_of(part, key, small) } end
 		if parts[1] and is_missing(key) then cells[3] = { look = rule("part_1"), text = "Missing" } end
@@ -387,13 +453,50 @@ function M.new(o, around, feed)
 		noted:wrote("all")
 	end
 	--: is_function(arrange, { Boolean }, {})
+	-- While all files are read to sort them: how many there were to read, and about how many are left. to_read 0: nothing is being read.
+	local to_read, left_to_read = 0, 0
+	local function stop_reading()
+		local reading = has.supply.reading
+		if reading then reading.stop() end
+		to_read, left_to_read = 0, 0
+		noted:wrote("all")
+	end
+	-- Sorting by what is inside the files needs all of them read: that is said, and above o.most_read only done when asked (is_asked).
+	local function read_to_sort(is_asked)
+		--: is(is_asked, Boolean)
+		local reading, by = has.supply.reading, sort.by
+		local left = reading and by and reading.left(by) or 0
+		if not reading or not by or left == 0 then
+			to_read, left_to_read = 0, 0
+			return
+		end
+		local label = by
+		for _, one in ipairs(kind.parts) do if one.id == by then label = one.label end end
+		local files_text = left == 1 and "1 file" or json.number(left) .. " files"
+		if is_asked or left <= (o.most_read and o.most_read() or 0) then
+			reading.all(by)
+			to_read, left_to_read = math.max(to_read - left_to_read + left, left), left
+		else
+			around.say("Sorted by “" .. label .. "” as far as it's known. “Read all” reads the other " .. files_text)
+		end
+	end
+	--: is_function(read_to_sort, { Boolean }, {})
 	local is_first = true
 	-- keys: what is different, new or gone; nil: nobody knows, so all of it is compared.
 	local function took(keys)
 		--: is(keys, Optional(List(String)))
 		version = version + 1
 		for name in pairs(drawn) do if not is_there(name) then drawn[name] = nil end end
-		local new = {} --: is(new, List(String))
+		local new, is_listed = {}, keys == nil --: is(new, List(String))
+		if keys and to_read > 0 then
+			-- Each row that is told as changed may be one that was read; when none seem left, they are counted.
+			left_to_read = left_to_read - #keys
+			if left_to_read <= 0 then
+				local reading, by = has.supply.reading, sort.by
+				left_to_read = reading and by and reading.left(by) or 0
+				if left_to_read == 0 then to_read = 0 end
+			end
+		end
 		if filing ~= nil and is_same(sort, said_now().sort) and midnight == clock().midnight then
 			if keys then new = order.changed(keys) else keys, new = order.came(has.supply) end
 			if held and held_key and is_there(held_key) then hold() end
@@ -403,7 +506,9 @@ function M.new(o, around, feed)
 			keys = keys or has.supply.keys()
 			for _, name in ipairs(keys) do if is_there(name) and not order.knows(name) then new[#new + 1] = name end end
 			arrange(false)
+			is_listed = true
 		end
+		if is_listed then read_to_sort(false) end
 		-- A different item with the same name, or changed content.
 		for _, name in ipairs(keys) do noted:wrote("entry " .. name) end
 		if not is_first then
@@ -483,6 +588,7 @@ function M.new(o, around, feed)
 		f(new)
 		arrange_here({ sort = new, filter = nil, layout = nil })
 		arrange(true)
+		read_to_sort(false)
 	end
 	--: is_function(sort_by, { Function({ Map(String, String) }, {}) }, {})
 	-- What it's sorted by already goes the other way.
@@ -538,7 +644,7 @@ function M.new(o, around, feed)
 		noted:read("page")
 		local is_on, choices = {}, {} --: is(is_on, Set(String)); is(choices, List(choosers.Choice))
 		for _, one in ipairs(parts) do is_on[one.id] = true end
-		for i, one in ipairs(kind.parts) do choices[i] = { id = "show_" .. one.id, label = one.label, is_on = is_on[one.id] == true } end
+		for i, one in ipairs(arranging.offered(kind, has.supply)) do choices[i] = { id = "show_" .. one.id, label = one.label, is_on = is_on[one.id] == true } end
 		local beside = {} --: is(beside, List(choosers.Choice))
 		if around.has_side_preview then beside[1] = { id = "side_preview", label = around.label("side_preview"), is_on = layout ~= nil and layout.preview == "true" } end
 		return { { label = "View", is = "one", choices = { { id = "layout_tiles", label = "Tiles", is_on = not wides }, { id = "layout_list", label = "List", is_on = wides ~= nil } } },
@@ -566,11 +672,16 @@ function M.new(o, around, feed)
 	--: is_function(choices_of, { List(String) }, { List(choosers.Choice) })
 	local sorting = { id = "sort", label = around.label("sort"), says = function()
 		noted:read("all")
-		return around.label("sort_by_" .. said("by")) .. (said("direction") == "descending" and " ↓" or " ↑")
-	end, is_kept = function() return false end, groups = function()
+		local how = around.label("sort_by_" .. said("by")) .. (said("direction") == "descending" and " ↓" or " ↑")
+		if to_read == 0 then return how end
+		return how .. " · read " .. json.number(to_read - left_to_read) .. " of " .. json.number(to_read) .. " files"
+	end, is_kept = function()
+		noted:read("all")
+		return to_read > 0
+	end, clear = stop_reading, groups = function()
 		noted:read("all")
 		local by = {} --: is(by, List(choosers.Choice))
-		for i, id in ipairs(arranging.orders(kind)) do by[i] = { id = "sort_by_" .. id, label = around.label("sort_by_" .. id), is_on = said("by") == id } end
+		for i, id in ipairs(arranging.orders(kind, has.supply)) do by[i] = { id = "sort_by_" .. id, label = around.label("sort_by_" .. id), is_on = said("by") == id } end
 		local out = { { label = "", is = "one", choices = by }, { label = "", is = "one", choices = choices_of({ "sort_ascending", "sort_descending" }) },
 			{ label = "", is = "one", choices = choices_of({ "names_natural", "names_plain" }) } } --: is(out, List(choosers.Group))
 		if kind.has_folders then out[#out + 1] = { label = "", is = "one", choices = choices_of({ "folders_mixed", "folders_first" }) } end
@@ -649,8 +760,14 @@ function M.new(o, around, feed)
 			return out
 		end
 		if files and begin_search then add("find_in_files", find_in_files) end
+		local reading = has.supply.reading
+		if reading then
+			add("read_all", function() read_to_sort(true) end)
+			add("stop_reading", stop_reading)
+		end
 		if arrange_here then
-			for _, id in ipairs(arranging.orders(kind)) do add("sort_by_" .. id, function() order_by(id) end) end
+			add("sort_by_name", function() order_by("name") end)
+			for _, one in ipairs(kind.parts) do local id = one.id; add("sort_by_" .. id, function() order_by(id) end) end
 			for _, id in ipairs({ "sort_ascending", "sort_descending", "names_natural", "names_plain", "folders_mixed", "folders_first", "sort_for_all" }) do
 				local says = SAYS[id]
 				if says and says[1] == "folders" and not kind.has_folders then continue end
@@ -825,7 +942,8 @@ function M.new(o, around, feed)
 		has, trouble = new, why
 		took(nil)
 		begin()
-	end, changed = took, is_closed = function() return is_closed end } --: is(own, Shown)
+	end, changed = took, is_closed = function() return is_closed end, order = { count = order.count, key_at = order.key_at, index_of = function(key) return (order.index_of(key)) end },
+		redraw = function(key) noted:wrote("entry " .. key) end } --: is(own, Shown)
 	return own
 end
 --: is_function(M.new, { Options, way.Around, Feed }, { Shown })

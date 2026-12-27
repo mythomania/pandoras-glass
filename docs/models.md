@@ -278,6 +278,12 @@ where a file brings no lights, or go.
 - **Background:** none, as for pictures ("i prefer transparent background"), and `transparent_picture_background` applies. Where nothing of the
   model is drawn, the pointer goes to what is behind the window, as for pictures (`click_through_empty_space`, on for models unless the settings say otherwise). With that
   off, the whole window is the model's, and a drag that turns it can begin on the empty space beside it. In a web page there is nothing behind, so it always can.
+- **A model that isn't a file on a disk,** such as one in an archive, opens the same way, with its preview (the user: "hmm opening glb in zip no worky?").
+  `model.opening` doesn't take a path but a `File`: `read`, `beside(names, …)` and `picture_beside(names, …)`. `everything.model_files` makes one from a path
+  (the reader gets the open file, and what the model names is read below its folder, links followed) or from a `files.file.File` that was reached by its
+  address (`everything.file_at`): that one is read as a whole and handed to the reader as bytes, so only up to 256 MiB, and a `.gltf`'s buffers and
+  textures are the entries beside it in the same archive, found by `file_at.beside`. Any Way can read a file and what is beside it like this; PDFs and
+  database tables still need a path and don't open from an archive. A web page doesn't show the inside of an archive at all yet.
 - **After a restart** the window has the same view: `out()` holds the camera, the scene and, later, the animation and its time.
 - **If the file changes,** it's read again and the view stays (`View.looked`, `reload`).
 - **If the card's process is lost,** the last frame stays, the window says so, and the next view starts a new one and sends the buffers again from

@@ -7,7 +7,6 @@ local contents = require("in_page.contents")
 local invoking = require("actions.invoking")
 local json = require("web.json")
 local shown = require("ui.shown")
-local texts = require("unicode.texts")
 local values = require("web.values")
 local way = require("everything.way")
 
@@ -15,9 +14,6 @@ local M = {}
 
 --: local Json = json.Json
 
--- By the ending of the name, as the bytes of a file aren't looked at in a page. Not ".ts", which is mostly TypeScript.
-local TYPES = { mov = "video/quicktime", m4a = "audio/mp4", mp4 = "video/mp4", webm = "video/webm", mkv = "video/x-matroska", opus = "audio/ogg", ogg = "video/ogg", avi = "video/x-msvideo", wmv = "video/x-ms-wmv", flv = "video/x-flv",
-	m4v = "video/mp4", oga = "audio/ogg", ogv = "video/ogg", aac = "audio/aac", mpg = "video/mpeg", mpeg = "video/mpeg", m2ts = "video/mp2t", flac = "audio/flac", wav = "audio/wav", mp3 = "audio/mpeg" } --: is(TYPES, Map(String, String))
 -- Until its own size is known, and of sound (CSS pixels).
 local WIDE, HIGH, SOUND_WIDE, SOUND_HIGH = 640, 360, 420, 90
 -- MediaError's.
@@ -27,7 +23,7 @@ function M.new(browser, put_there)
 	--: is(browser, browsers.Window); is(put_there, Function({ Function({ browsers.Element }, {}) }, { shown.Shown }))
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
-		local type_ = TYPES[texts.fold(around.thing.name:match("%.([^.]*)$") or "")]
+		local type_ = contents.media_type(around.thing.name)
 		local node = browser.document.createElement("video")
 		local video = browser.HTMLVideoElement.of(node)
 		if not type_ or not video then return told(nil) end

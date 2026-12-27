@@ -26,7 +26,7 @@ local M = {}
 -- Called with the text, add(items) and later(run). later: runs this once the person has paused typing, or at once if nothing was typed; not at all if there's another text by then.
 --: Ask = Function({ String, Function({ List(Item) }, {}), Function({ Function({}, {}) }, {}) }, { Optional(results.Running) })
 --: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}) }
---: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), again = Function({}, {}), changed = Function({}, {}), stop = Function({}, {}) }
+--: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), select_all = Function({}, {}), again = Function({}, {}), changed = Function({}, {}), stop = Function({}, {}) }
 
 -- The delay after the last key (ms), to avoid searching while the user is still typing.
 local PAUSE = 90
@@ -170,7 +170,7 @@ function M.new(o)
 	return { active = active, stop = stop, text = function() return field:text() end, set_text = function(text)
 		field.on:set_text(text)
 		field:touched()
-	end, again = function() ask(field:text(), false) end, changed = function() noted:wrote("all") end, page = function()
+	end, select_all = function() field.on:select_all() end, again = function() ask(field:text(), false) end, changed = function() noted:wrote("all") end, page = function()
 		noted:read("all")
 		local look = o.look()
 		local main = { kind = "table", key = "all", look = look.table, row_look = look.row, name = o.label, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, source = source, row = row, list = list } --: is(main, things.Thing)

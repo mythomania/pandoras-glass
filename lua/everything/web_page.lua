@@ -18,6 +18,8 @@ local nine_patch = require("picture.nine_patch")
 local pages = require("ui.page")
 local reaching = require("web.reaching")
 local search_carried = require("everything.search_carried")
+local font_views = require("everything.font_views")
+local font_views_carried = require("everything.font_views_carried")
 local model_views = require("everything.model_views")
 local model_views_carried = require("everything.model_views_carried")
 local picture_edits = require("everything.picture_edits")
@@ -42,7 +44,7 @@ local M = {}
 
 --: local Json = json.Json
 --: Notebooks = Function({}, { List(shared_notebooks.Shared) })
---: Beginning = { folder = folders.Folder, documents = rendered_texts.RenderedTexts, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews) }
+--: Beginning = { folder = folders.Folder, documents = rendered_texts.RenderedTexts, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews), fonts = Optional(font_views.FontViews) }
 --: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, boards = Function({ carried.Side }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
 
 local AT, REMOVED = "shared", "removed"
@@ -140,6 +142,8 @@ function M.serve(o)
 		end)
 		local models = one.models
 		if models then begins.models = function(side) return model_views_carried.ModelViews(side).write(models, "models") end end
+		local fonts = one.fonts
+		if fonts then begins.fonts = function(side) return font_views_carried.FontViews(side).write(fonts, "fonts") end end
 		if own_files and removed then
 			begins.files = function(side) return remote_files_carried.RemoteFiles(side).write(own_files, "files") end
 			begins[REMOVED] = function(side) return folder_carried.Folder(side).write(removed, REMOVED) end

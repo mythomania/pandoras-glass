@@ -166,3 +166,35 @@ Those about cropping are in `docs/questions.md`.
 
 - Does metadata open in a window of its own or in the image's window? Default: its own.
 - Should saving a crop keep the location? Default: yes, it keeps everything that is still true.
+
+## Model weights and programs
+
+The user asked: "ooh gguf/safetensors metadata readers?" and "exe metadata reading?". Everything else here was concluded by an LLM and may be wrong.
+
+These files have no view of their own, so opening one shows what its headers say, as the same tree that image metadata has (`lua/everything/ways/facts.lua`, which hands JSON to the Way for data files). "Show metadata" (Ctrl+I) opens the same for a file in a folder, and for a program that another Way shows, such as one that is also an archive. The facts come first, in the format's own terms, then everything else. A list is one folded row with its count. A list of records ("Tensors", "Sections") becomes a sortable table with "Show as table".
+
+| Format | Read by | Facts | Then |
+|---|---|---|---|
+| GGUF, versions 1 to 3, either byte order | `lua/weights/gguf.lua` | format, name, architecture, base model, parameters (from the shapes), quantization (`general.file_type`), context length, tensor data | every key-value pair in the file's order, and the tensors with type, shape, parameters and bytes |
+| safetensors | `lua/weights/safetensors.lua` | format, name, architecture, base model, parameters, data type, network rank and alpha, resolution, tensor data (from `modelspec.…` and sd-scripts' `ss_…`) | `__metadata__`, where a value that is JSON in a text is a subtree, and the tensors |
+| ELF | `lua/executables/elf.lua` | class and byte order, type, machine, OS ABI, static or dynamic, interpreter and whether this computer has it, SONAME, needed libraries, RPATH, RUNPATH, build ID, stripped, debug info | sections |
+| PE (.exe, .dll, .sys) | `lua/executables/pe.lua` | PE32 or PE32+, executable or DLL, machine, subsystem, timestamp, description, product, company, original file name, copyright, file and product version, signed by and the certificate's issuer, .NET runtime, requested execution level | the version resource in each language, imported and delay-loaded libraries, the library's name and export count, sections, the manifest |
+
+- **Only headers are read.** GGUF and safetensors headers are at the beginning: 64 KiB are read first, then as much as the header says, up to 64 MiB. A sparse 20 GB GGUF file with a vocabulary of 32,000 tokens took 1 MiB in 3 reads and 39 ms; the same as safetensors, 64 KiB and under 1 ms. PE and ELF headers point anywhere in the file, so `lua/executables/window.lua` fetches blocks of 64 KiB as the parser asks for them, at most 32 MiB.
+- **Files from strangers.** The parsers are checked Lua on strings, as those for image metadata, so no locked process is used. Every length and count is compared with the file's size before anything is made for it, and each has a limit: a GGUF array has at most 2^22 items and nests 4 deep, a tensor at most 2^50 values, a PE at most 2048 sections and 4096 entries in a resource directory. A file that fails says why beside its name ("Can't read “x.gguf”: the file is truncated.").
+- **A truncated download** still shows its header; "Truncated file" says how much of it is there.
+- **"Signed by" is not "verified".** The names are read from the signing certificate in the file; the signature and the chain aren't checked.
+- **The icon** of a Windows program is its preview in folders: the largest image of its first icon group, handed to the reader of images as an .ico file, so it's decoded in that reader's locked process. It isn't in the info window, as the tree has no pictures.
+- **A tokenizer's vocabulary** is handed out by `gguf.read` as it is in the file: `by_key["tokenizer.ggml.tokens"].texts` (the tokens' own bytes), `.numbers` for scores and token types, `.texts` for merges. Nothing uses that yet.
+- **Not read:** .msi (a compound file with a database), Mach-O, the old GGML formats, a PE's individual imported functions and exported names, and the rank of a LoRA that doesn't say it in its metadata.
+
+| Property | Kind | Typed as |
+|---|---|---|
+| `format` ("GGUF", "safetensors", "ELF", "PE") | text | `format:gguf` |
+| `architecture` (of weights: `llama`; of programs: the machine, `x86-64`) | text | `architecture:llama` |
+| `quantization` (of safetensors: the data type of most parameters) | text | `quantization:Q4_K_M` |
+| `base_model`, `title` (the model's name) | text | `base:sdxl` |
+| `parameter_count`, `tensor_count`, `context_length_tokens`, `network_rank`, `network_alpha` | number | `parameters:>7000000000`, `context:4096`, `rank:32` |
+| `executable_type`, `interpreter`, `subsystem`, `description`, `product`, `company`, `version`, `signed_by` | text | `company:mozilla`, `signed:mozilla`, `interpreter:ld-linux` |
+
+Properties are read for files named as weights (.gguf, .safetensors) or programs (.exe, .dll, .sys, .so and the like), and for files without an ending, which is what programs on Linux are. As for images, a text property typed with its name is only looked for in files once "Search file contents for …" is chosen or the folder is indexed; numbers are found at once.

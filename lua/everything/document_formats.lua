@@ -3,6 +3,7 @@
 --   formats.readers(tools) -> their Readers, by id. tools: those of files.formats.zip
 --   formats.pictures(document) -> the pictures in it
 --   formats.beginning(document) -> a document of its first formats.MOST_BLOCKS blocks, for previews. Nothing of the rest is kept
+local chat_markdown = require("documents.chat_markdown")
 local documents = require("documents.document")
 local docx = require("documents.docx")
 local epub = require("documents.epub")
@@ -22,7 +23,7 @@ function M.readers(tools)
 	--: is(tools, zips.Tools)
 	local out = { markdown = { reader = markdown.reader(tools, nil), format = markdown.FORMAT }, html = { reader = html.reader(tools), format = html.FORMAT }, org = { reader = org.reader(tools), format = org.FORMAT },
 		docx = { reader = docx.reader(tools), format = docx.FORMAT }, epub = { reader = epub.reader(tools), format = epub.FORMAT },
-		odt = { reader = odt.reader(tools), format = odt.FORMAT } } --: is(out, Map(String, Reading))
+		odt = { reader = odt.reader(tools), format = odt.FORMAT }, chat_markdown = { reader = chat_markdown.reader(tools), format = chat_markdown.FORMAT } } --: is(out, Map(String, Reading))
 	return out
 end
 --: is_function(M.readers, { zips.Tools }, { Map(String, Reading) })

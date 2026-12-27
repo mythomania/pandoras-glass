@@ -3,6 +3,9 @@
 --   file_at.new({ reach, types, shows, at }) -> At. shows: the file's type, as in way.Way. at(): the current address of the thing
 --     At: look(told): tells the current File. A File only reads and replaces the version it was made for, and fails if the content has changed
 --       sign(told): tells an identifier for the current content, without reading it
+--   file_at.of(reach, types, part) -> the File of a thing that is one, as it was read
+--   file_at.beside(reach, types, at, names, told): tells the File that these names lead to from the folder of the thing at this address, one folder
+--     or file after the other: the same in a folder on a disk and in an archive. Whoever gives names keeps them from leading elsewhere
 local reaching = require("everything.reach")
 local described = require("web.described")
 local files = require("files.file")
@@ -68,6 +71,23 @@ local function file_of(reach, types, part)
 	return own
 end
 --: is_function(file_of, { reaching.Reach, described.Types, thing.Thing }, { files.File })
+
+M.of = file_of
+
+function M.beside(reach, types, at, names, told)
+	--: is(reach, reaching.Reach); is(types, described.Types); is(at, String); is(names, List(String)); is(told, results.Told(files.File))
+	local to = thing.place_of(thing.place(at))
+	if not to or #names == 0 then return told(results.failed(OTHER)) end
+	for _, name in ipairs(names) do to = thing.in_folder(reach, to, name) end
+	reach.find(to, function(found)
+		if found.is ~= "done" then return told(found) end
+		local one = thing.read(types, found.value.type, found.value.value)
+		local part = one and thing.part(types, one, "files.file.File")
+		if not part then return told(results.failed(OTHER)) end
+		told(results.done(file_of(reach, types, part)))
+	end)
+end
+--: is_function(M.beside, { reaching.Reach, described.Types, String, List(String), results.Told(files.File) }, {})
 
 function M.new(o)
 	--: is(o, Options)

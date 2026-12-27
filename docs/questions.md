@@ -33,6 +33,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **Turning a model freely** instead of with up staying up isn't built; nobody has asked for it. If it's wanted, the proposals are: a drag works like a trackball (the model follows the pointer around the axis across the drag); the setting is a switch per model like the others, `"model": { "upright": false }`; and a view is leveled when the setting is switched back (it keeps where it looks and drops the roll).
 - **Flying through a model with held keys** (the user: "should wasd on model browser work"; built on the coordinator's word). Taken: Q down and E up, not Space and C, as Space is to hold for dragging on boards; Shift three times as fast; speed 0.4 of the distance to the orbit's center a second; flying moves the orbit's center along instead of a second camera style with a switch; up and down follow the scene's up, not the camera's.
 - **Downscaled textures** are said beside the model's name with their size now, not as a notice at every opening (the user called the old notice "slop"). Taken, not asked. Open: an information window (Ctrl+I) for models that lists them.
+- **A model in an archive** opens and has a preview as in a folder, and a `.gltf` there takes its `.bin` and textures from the entries beside it. Taken: it's read as a whole, so up to 256 MiB ("Can't read this model: files over 256 MiB can only be read from a disk."); the preview's limit of 64 MB is the same as on a disk. Open: PDFs and database tables in an archive still show only their name, as models did, because their readers take a path; and a web page doesn't open archives as folders at all.
 - **A model in a web page is drawn by the browser** (docs/models.md has the design; the user: "bandwidth AND latency????????", "consider downscaling textures + progressive streaming idk"). Four things in it are taken, not asked: (1) The parts arrive in order, the largest in the opening view first, and the textures small first and then sharp. There is no coarse stand-in for a huge mesh until a large model is seen to feel slow. (2) A model that is too heavy for the device shows a still picture from the computer, says so, and has the button "Load anyway" beside that note and in its menu (built; the coordinator's choice, as the user left it open: "up to u"). Too heavy is geometry above `max_web_page_geometry_mebibytes` (taken: 64, about two million triangles) under `model_limits`; textures in a page together stay below `max_web_page_texture_memory_mebibytes` (taken: 64). (3) Edges are smoothed by the browser's multisampling where `supersampling_per_axis` is above 1, not by drawing larger. (4) Nothing moves: animations aren't played, as in the windows. Is any of these wrong?
 - **How smooth a model's edges are** is `supersampling_per_axis` under `"model"` (1, 2 or 3 times the size in each direction, drawn and made smaller on the card). Taken by the agent that built it: 2 as usual, that it's left out while a slow picture is drawn smaller during turning, that the page gets what the computer's setting says, and that a picture too large for it (more than 2^25 pixels when enlarged, which is 256 MiB on the card; a 3840 x 2160 window still gets 2) gets the next smaller factor without a note.
 
@@ -215,6 +216,35 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **Which systemd units.** Taken: services and timers; sockets, mounts and targets not yet.
 - **Processes and services in the page shared with other devices.** Taken: not handed to them.
 
+## Character cards
+- **"Show as card" opens a window of its own** beside the picture, as "Show metadata" does, since a window can't change what shows its file. Taken: that. Open: whether a window should be able to switch between the picture and the card.
+- **`default_view.character_card = "card"`** opens a file with a card as the card. Taken: from that window the picture's own window can't be reached; the setting has to be changed back for that.
+- **"Show as card" is offered for every PNG and JSON file,** as the card in a PNG is after the pixels and isn't seen without reading the file. Taken: a file without a card says so.
+- **What the card shows:** name, creator, character version, tags, the long texts, alternate and group-only greetings, example messages. Taken: no picture, lorebook or extensions, which the info panel has.
+- **`{{user}}` is shown as "You",** `{{char}}` as the nickname or name. Taken: other placeholders, such as `{{time}}`, stay as written.
+- **A card field with the escapes `\r\n` as text** (a card that was escaped twice) shows them as text. Taken: left, as that is what the file says.
+- **Cards in the web page.** Taken: not there. A page can't read the bytes of a PNG, so the computer has to read the card for it.
+
+## Checking scripts, and running them
+
+- **A missing interpreter is a warning, not an error.** `#!/bin/bash` is right on most computers and wrong on this one. Taken: warning; a file that isn't executable is a hint.
+- **Checkers run when a file opens,** not only in edit mode, also in the side preview. Taken: yes, as they are shut in.
+- **Checkers are shut in by default** (`text_checking.confine_checkers`), which needs bubblewrap; without it they don't run, and nothing says so but the setting's description. A shut-in checker is handed the person's own settings files for it, which its entry names (`~/.shellcheckrc`, `shellcheckrc` and `shellcheck` in the XDG config folder), read-only. It doesn't see a checker installed below the home folder, or files that a script sources from outside the folder it was handed. Taken: that.
+- **Which folder a shut-in checker reads:** the nearest one from the file's upwards with its settings file, else the file's. The search stops below the home folder, so `~/.shellcheckrc` never makes the whole home folder readable.
+- **Sourced files:** ShellCheck follows them only if its settings say so (`external-sources=true`). Taken: its own default.
+- **The first line of a script is always checked;** only `problem_markers` turns its marks off. A switch of its own?
+- **ShellCheck itself wasn't run:** it isn't installed here. Built against shellcheck(1) (`--format=json1`), tried with a stand-in that prints one finding in that format.
+- **The web page** gets neither yet. The path exists (`everything/device_helpers.lua` gives a Helper by file name, `page/helped.js` marks what it finds). Needed: these Helpers added there, and a decision, as a device's text would be checked by programs of this computer: the first line tells the device which programs this computer has, and a checker would have to run with no folder at all.
+- **Run starts a file with all that the person may do,** not shut in: a script is run to do something on this computer. So "Run…" is only an action, never what opening a file does, and it asks first. A setting to shut runs in?
+- **The question is asked once per version of a file** (its size and times), and again after the app restarts. Enter is on Cancel. Taken: agreement isn't kept on disk. The question isn't marked as dangerous yet: that marking (`is_destructive`, commit 7704509e) isn't in `together`.
+- **What runs is the file on disk.** With unsaved changes the question says so and its button is "Save and run"; nothing is saved without that.
+- **A run ends with its window, and with the app.** The program is told that its terminal is gone, and ended 3 seconds later if it's still there. The keeper process that lets terminals outlive the app isn't used. Should a run go on when its window closes?
+- **A window that comes back after a restart starts nothing:** it says "Not running." and has "Run again", which asks.
+- **Which files get "Run…":** in a folder those that can be executed (their rights only, no file is read for a menu); in a file's own window also one whose first line starts with `#!`. No arguments, no `.desktop` entries, no file without a `#!` line that can't be executed.
+- **While a program runs, its window has the keyboard,** Ctrl+K too, as in any terminal; "Stop" is a button above the window. After the end the keys are the app's again.
+- **The web page** has no "Run…": it would start programs on this computer from a device.
+- **"Move to trash" and "Rename" are offered in a run's window** as in every window of a file, and mean the file.
+
 ## Texts that are long because the interface lacks something
 From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts was cut to the fact; what would let it be shorter, or say more where the person asks for it, isn't built. Most valuable first.
 
@@ -236,3 +266,26 @@ From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts 
 - **Upload progress in a web page is a sentence** with a percentage and "Press Esc to cancel." There is no progress bar and no Cancel button, which a phone needs, as it has no Esc. Taken: nothing built.
 - **A limit that was hit has no way to the setting.** "… Using the CPU instead." (the GPU setting), "some folders are rescanned every 15 minutes: inotify watch limit reached" (a system limit, with nowhere to say how to raise it), the model limits (`max_texture_memory_mebibytes` and the others), and a read-only settings file ("Changes apply and are kept, but not in this file.", with nowhere to say where they are kept). An action on the notice that opens the settings file at that setting would do for those that are settings. Taken: the texts name no setting.
 - **The link for a browser on this computer says when it expires in a sentence:** "It works once and expires after 5 minutes." A countdown beside the link would replace it. Taken: nothing built.
+
+## Audio played in a folder
+Built on the user's "we still cant play mp3s in file browser itself" (media.md, "Audio in a folder"). Taken without asking:
+
+- **Each folder window has its own player,** so two windows can play at once. Or one for the whole app, where starting a file anywhere stops the other?
+- **When a file ends** and `sound.after_playing` is `stop`, its row goes back to a plain row and the bar goes away. Paused, both stay.
+- **A file that plays in the folder and is then opened in its own window** plays twice: the folder doesn't stop its own. Taken: left so; stopping the folder's when the window opens needs the window to tell the folder.
+- **Keys in the folder:** only Space (and K) and M. Left, Right, Up, Down and Home keep moving through the folder, so seeking and volume are on the bar. Previous and next audio file have no keys yet.
+- **In the list layout** an audio file's cover isn't shown, as the control is in its place.
+- **The control is a character** (▶, ⏸), not the bar's drawn sign: a `ui.things` Button takes a text or a named picture.
+- **In a page:** nothing follows a file that ended and a file starts at full volume, as the computer's `sound` settings aren't sent to the page. Not confirmed that it plays there: the trial's pointer didn't reach Chromium, and Space on a chosen audio file did nothing.
+- **A renamed or moved file** that plays is stopped, as it's found by its name in the folder.
+
+## Model weights and programs
+- **What opening a .gguf, .safetensors, .exe or ELF file shows.** Taken: its metadata as a tree, since it has no other view (metadata.md). A program that is also an archive opens as the archive, and "Show metadata" shows the rest.
+- **A long text in the tree** (a chat template, a manifest) is shown whole and wrapped, as for image metadata. Taken: that; folding long texts would be a change to the tree for every file.
+- **The tensors' table** is reached with "Show as table" on the "Tensors" row, not shown at once. Taken: the facts first. Its totals are in the facts ("Parameters", "Tensor data"), not a row of the table.
+- **A vocabulary of 150,000 tokens** is in the tree as one folded row; making it took 0.28 s and 110 MB in a trial, in the app's own process. Taken: accepted. Reading it in another process, or leaving large arrays out until they are unfolded, would avoid the pause.
+- **`quantization` of a safetensors file** is the data type of most of its parameters ("F16"). Taken: yes, so one column and one search name cover both formats.
+- **The icon of a Windows program isn't in its info window,** only in folders. Taken: nothing built; the tree would need a row that is a picture.
+- **"Signed by"** names who the file says signed it. Taken: no check of the signature or the chain, and no word for "not verified" beside it.
+- **Programs on Linux have no ending,** so "Show metadata" isn't offered for them in a folder, where only the name is known; opening one shows it. Taken: left so.
+- **In a web page** none of this is shown: the page has no tree for data files and no image metadata either.

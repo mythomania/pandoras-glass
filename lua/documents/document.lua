@@ -13,12 +13,13 @@
 --   A Block is one of these, by `is`:
 --     "paragraph", "heading" (level: 1 is the highest; name: what a link inside the document calls it), "code" (language: nil if nobody says so): a text with marks
 --     "list": items: each has blocks. is_checked: nil if it has no box to check
---     "quote", "group": blocks. what: of a group, for people, such as "footer"
+--     "quote", "group": blocks. what: of a group, for people, such as "footer". A group "details" is folded until somebody unfolds it, except for a group "summary" that it begins with
 --     "table": rows of cells, which have blocks. columns, rows: how many it covers
 --     "line": a line across
 --     "unknown": something is there that the reader doesn't know. what: for people
 --   A Mark is something about the bytes from from_byte (0 is the first) to before to_byte of a text. If they are the same, it's at that place, and nothing of it is in the text:
---     "look": how it looks. "link": address, title. "code": of a single word or so
+--     "look": how it looks; "spoken" is what somebody says, with its quotation marks. "link": address, title. "code": of a single word or so
+--     "substituted": the text under it stands where the source has a placeholder. written: the placeholder, which is what copying gives
 --     "picture": address: how the source calls it; title. The text under it is what is said instead of it
 --     "formula": source: how it's written, in this notation. is_alone: on a line of its own
 --     "note": blocks. "citation": cited: what is cited, and what is said before and after it
@@ -51,7 +52,7 @@ local M = {}
 
 -- name: for people and to tell them apart. file_extension: without the dot
 --: Format = { name = String, file_extension = String }
---: LookOf = OneOf("emphasized", "strong", "struck", "underlined", "raised", "lowered", "highlighted")
+--: LookOf = OneOf("emphasized", "strong", "struck", "underlined", "raised", "lowered", "highlighted", "spoken")
 --: Notation = OneOf("TeX", "MathML", "Office")
 --: Look = { is = "look", from_byte = Number, to_byte = Number, look = LookOf }
 --: InlineCode = { is = "code", from_byte = Number, to_byte = Number }
@@ -66,8 +67,9 @@ local M = {}
 --: Comment = { is = "comment", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), text = results.Content(String) }
 --: Tag = { is = "tag", from_byte = Number, to_byte = Number, name = results.Content(String) }
 --: Embedded = { is = "embedded", from_byte = Number, to_byte = Number, address = results.Content(String) }
+--: Substituted = { is = "substituted", from_byte = Number, to_byte = Number, written = results.Content(String) }
 --: UnknownMark = { is = "unknown", from_byte = Number, to_byte = Number, what = results.Content(String) }
---: Mark = OneOf(Look, InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, Tag, Embedded, UnknownMark)
+--: Mark = OneOf(Look, InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, Tag, Embedded, Substituted, UnknownMark)
 --: Paragraph = { is = "paragraph", text = results.Content(String), marks = List(Mark) }
 --: Heading = { is = "heading", text = results.Content(String), marks = List(Mark), level = Number, name = Optional(String) }
 --: Code = { is = "code", text = results.Content(String), marks = List(Mark), language = Optional(String) }

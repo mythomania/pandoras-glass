@@ -460,7 +460,10 @@ function M.new(o)
 	end
 	local function value_of(one)
 		--: is(one, Entry)
-		return holds_others(one) and doc.between(one.value_from, one.value_to) or (o.language.typed_of(doc, one))
+		if holds_others(one) then return doc.between(one.value_from, one.value_to) end
+		-- A text with CR or another control character is typed as its source, and copied as what it says.
+		local said, _, text = o.language.typed_of(doc, one)
+		return text or said
 	end
 	--: is_function(value_of, { Entry }, { String })
 	-- Opens all that a byte is in, and goes there.
@@ -1064,6 +1067,8 @@ function M.new(o)
 		local source = begin_of(doc.between(one.value_from, one.value_to), long)
 		if one.kind ~= "text" then return source end
 		local said, is_source, lines = o.language.typed_of(doc, one)
+		-- CR LF and a lone CR end a line as LF does: only what is shown, the value keeps them.
+		if lines then lines = lines:gsub("\r\n?", "\n") end
 		if lines and not lines:find("[%z\1-\8\11-\31]") then return begin_of(lines:gsub("\n+$", ""), long) end
 		if is_source or said == "" or said:find("^%s") or said:find("%s$") then return source end
 		local _, would_be = o.language.source_of(said, "")
