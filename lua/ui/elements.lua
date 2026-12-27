@@ -67,10 +67,11 @@ local M = {}
 -- overlap its neighbors.
 -- under: drawn behind it at the size and position of the window, but only visible where the picture is.
 --: Under = { draw = Draw, args = List(Number) }
+-- ends_keys: a key that nothing in it handles isn't passed on to what is around it, only to what is bound for the whole window.
 -- begins: when a window opens and nothing has or requests the focus, the first focusable element in here gets it. last: drawn above all others. bare: its width when empty, in logical pixels.
 --: As = { under = Optional(Under), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(looks.Cut) }
 --: Clip = { border = Number, round = Number }
---: Group = { kind = "group", key = Optional(String), is = Optional(controls.Is), children = List(Element), arrange = Arrange, above = Optional(Above), one = Optional(Boolean), felt = Optional(Boolean), least = Optional(Number), bare = Optional(Number), clip = Optional(Clip), as = Optional(As), last = Optional(Boolean), begins = Optional(Boolean) }
+--: Group = { ends_keys = Optional(Boolean), kind = "group", key = Optional(String), is = Optional(controls.Is), children = List(Element), arrange = Arrange, above = Optional(Above), one = Optional(Boolean), felt = Optional(Boolean), least = Optional(Number), bare = Optional(Number), clip = Optional(Clip), as = Optional(As), last = Optional(Boolean), begins = Optional(Boolean) }
 -- place: the scroll position, from ui.kept, for views that share one; otherwise it has its own. bar: receives the visible range. waiting(index): the placeholder for an item that isn't loaded.
 -- grows: as high as its content, up to the available height, and as wide as its first item prefers.
 -- ends: has the height that it's given, and reports the content's height through content(), so that its surroundings are arranged again when that changes.

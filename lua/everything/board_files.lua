@@ -1,12 +1,18 @@
--- The files that lie on a board, as previews: finds them, and makes new previews when they change. In windows and in pages.
+-- The files that lie on a board: finds them, and makes new previews when they change. In windows and in pages. Where the window can nest things (way.Around's nest), a text file is shown live instead,
+-- by its own Way, so it's the same text as in a window of the file, with the same unsaved changes and the same history.
 --
 --   board_files.new(around, above, told) -> BoardFiles. above(at): the address of the folder that a file or a folder is in, or nil. told(): something about one of them is new. Paths are those of JSON Canvas: they begin at the vault, the closest folder above the board with M.VAULT in it; without one, at the folder of the board
 --     file(path) -> boards.painting's There, the same one until something about it is new. Looks for the file when it's asked for the first time
 --     look() -> whether something about one of them is new. Asks for the previews of those that were found. While something is drawn or described, so that whoever does it is told of new ones
 --     open(path): opens the file in a window of its own. close()
+--     held(wanted, scale) -> ui.plane's Held: the files that are shown live, for the plane of the board. wanted: the file items that aren't turned (Wanted). scale: logical pixels for a unit of the board
+--       Opens those that are seen and large enough, and closes those that aren't on the board any more. Call it before look(), which leaves out the preview of what is live
+--     enter(id) -> whether the item is live, and has the focus from now on. is_entered(): whether the focus is in one of them
 --     path_on(path, told): told(the path of JSON Canvas for the file with this path on the disk, or nil if it isn't in the vault or nobody knows where the board is; and whether there is a vault: without one, paths begin at the board's folder)
 local links = require("everything.links")
+local kinds = require("files.kinds")
 local painting = require("boards.painting")
+local planes = require("ui.plane")
 local percent = require("web.percent")
 local reaching = require("everything.reach")
 local results = require("results")
@@ -19,9 +25,23 @@ local M = {}
 M.VAULT = ".obsidian"
 -- How many folders above a board are looked at for a vault.
 local HIGHEST = 32
+-- How large an item has to be in the window for its file to be live there. Logical pixels. Starting values.
+local LIVE_WIDE, LIVE_HIGH = 96, 64
 
 --: One = { there = painting.There, thing = Optional(thing.Thing) }
---: BoardFiles = { file = Function({ String }, { painting.There }), look = Function({}, { Boolean }), open = Function({ String }, {}), close = Function({}, {}), path_on = Function({ String, Function({ Optional(String), Boolean }, {}) }, {}) }
+-- An item with a file. x, y, w, h: its place, in units of the plane. is_seen: some of it is in the visible part.
+--: Wanted = {
+--:   id = String,
+--:   path = String,
+--:   x = Number,
+--:   y = Number,
+--:   w = Number,
+--:   h = Number,
+--:   is_seen = Boolean,
+--: }
+-- What is nested for an item. nest: nil until it was asked for. is_failed: it can't be shown that way, so its preview stays.
+--: Live = { path = String, nest = Optional(way.Nest), is_failed = Boolean }
+--: BoardFiles = { held = Function({ List(Wanted), Number }, { List(planes.Held) }), enter = Function({ String }, { Boolean }), is_entered = Function({}, { Boolean }), file = Function({ String }, { painting.There }), look = Function({}, { Boolean }), open = Function({ String }, {}), close = Function({}, {}), path_on = Function({ String, Function({ Optional(String), Boolean }, {}) }, {}) }
 
 -- The names on the way to it. None can lead out of the vault.
 local function names_of(path)
@@ -110,7 +130,76 @@ function M.new(around, above, told)
 	end
 	--: is_function(find, { String, One }, {})
 
-	return { file = function(path)
+	-- lives: by the id of the item. shown: the paths of those whose live view is in the window now.
+	local lives, shown = {}, {} --: is(lives, Map(String, Live)); is(shown, Set(String))
+	local function let_go(live)
+		--: is(live, Live)
+		local nest = live.nest
+		live.nest, live.is_failed = nil, true
+		if nest then nest.close() end
+	end
+	--: is_function(let_go, { Live }, {})
+	local function begin(id, live, own)
+		--: is(id, String); is(live, Live); is(own, thing.Thing)
+		local nest = around.nest
+		if is_closed or lives[id] ~= live or not nest then return end
+		live.nest = nest(own, function(is_open)
+			if is_open then return end
+			let_go(live)
+			told()
+		end)
+		-- It was refused before there was anything to close.
+		if live.is_failed then let_go(live) end
+		told()
+	end
+	--: is_function(begin, { String, Live, thing.Thing }, {})
+
+	return { held = function(wanted, scale)
+		local out, still, now = {}, {}, {} --: is(out, List(planes.Held)); is(still, Set(String)); is(now, Set(String))
+		if not around.nest then return out end
+		for _, each in ipairs(wanted) do
+			local id, live, one = each.id, lives[each.id], all[each.path]
+			if live and live.path ~= each.path then
+				let_go(live)
+				live = nil
+			end
+			still[id] = true
+			local is_large, own = each.w * scale >= LIVE_WIDE and each.h * scale >= LIVE_HIGH, one and one.thing
+			if not live and is_large and each.is_seen and own and kinds.of(own.name) == "text" then
+				local new = { path = each.path, nest = nil, is_failed = false } --: is(new, Live)
+				lives[id], live = new, new
+				-- Not while the page is described.
+				around.timers:after(0, function() begin(id, new, own) end)
+			end
+			local nest = live and live.nest
+			local element = nest and nest.element()
+			if nest and element and is_large then
+				local room = painting.file_room({ x = each.x, y = each.y, w = each.w, h = each.h })
+				out[#out + 1] = { key = id, x = room.x, y = room.y, w = room.w, h = room.h, element = element, takes_pointer = nest.has_focus() }
+				now[each.path] = true
+			end
+		end
+		for id, live in pairs(lives) do
+			if not still[id] then
+				let_go(live)
+				lives[id] = nil
+			end
+		end
+		shown = now
+		return out
+	end, enter = function(id)
+		local live = lives[id]
+		local nest = live and live.nest
+		if not live or not nest or not shown[live.path] then return false end
+		nest.enter()
+		return true
+	end, is_entered = function()
+		for _, live in pairs(lives) do
+			local nest = live.nest
+			if nest and nest.has_focus() then return true end
+		end
+		return false
+	end, file = function(path)
 		local known = all[path]
 		if known then return known.there end
 		local one = { there = { name = path:match("[^/]+$") or path, image = nil, text = nil, why = nil }, thing = nil } --: is(one, One)
@@ -120,11 +209,14 @@ function M.new(around, above, told)
 		return one.there
 	end, look = function()
 		local is_new = false
-		for _, one in pairs(all) do
+		for path, one in pairs(all) do
 			local own, before = one.thing, one.there
 			local small = own and around.small(own)
-			if small and (small.picture ~= before.image or small.text ~= before.text or before.why) then
-				one.there = { name = before.name, image = small.picture, text = small.text, why = nil }
+			-- What is live is seen itself, on the card with its name.
+			local is_live = own ~= nil and shown[path] == true
+			local picture, text = not is_live and small and small.picture or nil, not is_live and small and small.text or nil
+			if (small or is_live) and (picture ~= before.image or text ~= before.text or before.why) then
+				one.there = { name = before.name, image = picture, text = text, why = nil }
 				is_new = true
 			end
 		end
@@ -148,7 +240,11 @@ function M.new(around, above, told)
 			local inside = texts.after(path, vault .. "/")
 			told(inside ~= "" and inside or nil, is_vault)
 		end)
-	end, close = function() is_closed, waiting = true, {} end }
+	end, close = function()
+		is_closed, waiting = true, {}
+		for _, live in pairs(lives) do let_go(live) end
+		lives = {}
+	end }
 end
 --: is_function(M.new, { way.Around, Function({ String }, { Optional(String) }), Function({}, {}) }, { BoardFiles })
 

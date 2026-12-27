@@ -8,6 +8,8 @@
 --   presentation.preview_beside(beside) -> the Options for open with a preview of what is chosen in the window; nil: not supported
 --     Beside: options: those without it. side: whether and how it's shown. things: of the View. window(): the window, once it's open. close(): something in the preview closes the window
 --       open(thing, presentation, told): shows the thing in that presentation. told(is_open, why)
+--   presentation.nest_in(inside) -> the Options for open with things nested in parts of the view, and nest(thing, told): what way.Around has as `nest`; nil: not supported
+--     NestIn: options, person, window(), close(): as Beside's. open(thing, presentation, told): shows the thing in that presentation. told(is_open, why, focus): focus(): gives it the focus; nil: nothing in it takes it
 --   presentation.REMEMBERED: the names of what it wants to have again after a new start (options.remembered), such as the position on the screen
 --   Options: view: what is shown. page(): its content, with what the layout puts around it. seen(): how it looks at the moment. first: its size to begin with
 --     controls(): what there is besides the content. Which side it's on, when it's visible, and which gesture does what is up to the presentation
@@ -72,6 +74,14 @@ local M = {}
 --: PaletteOptions = { title = String, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = bindings.Commands, hear = Optional(Function({ controls.Key }, { Boolean })), seen = Function({}, { seens.Seen }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given }, {}), closed = Function({ Optional(String) }, {}) }
 --: PaletteWindow = { close = Function({}, {}), copy = Function({ selections.Offered }, {}), pass_on = Function({}, {}) }
 --: Beside = { options = Options, side = way.SidePreview, things = way.Things, window = Function({}, { Optional(Window) }), person = elements.Person, close = Function({}, {}), open = Function({ thing.Thing, Presentation, Function({ Boolean, String }, {}) }, {}) }
---: Presentation = { preview_beside = Optional(Function({ Beside }, { Options })), REMEMBERED = List(String), open_palette = Function({ PaletteOptions }, { Optional(PaletteWindow), Optional(String) }), open = Function({ Options }, { Optional(Window), Optional(String) }) }
+--: NestIn = {
+--:   options = Options,
+--:   person = elements.Person,
+--:   window = Function({}, { Optional(Window) }),
+--:   close = Function({}, {}),
+--:   open = Function({ thing.Thing, Presentation, Function({ Boolean, String, Optional(Function({}, {})) }, {}) }, {}),
+--: }
+--: Nester = Function({ thing.Thing, Function({ Boolean, String }, {}) }, { Optional(way.Nest) })
+--: Presentation = { nest_in = Optional(Function({ NestIn }, { Options, Nester })), preview_beside = Optional(Function({ Beside }, { Options })), REMEMBERED = List(String), open_palette = Function({ PaletteOptions }, { Optional(PaletteWindow), Optional(String) }), open = Function({ Options }, { Optional(Window), Optional(String) }) }
 
 return M

@@ -369,6 +369,8 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 	before.fields = typed_before
 	local kept, beside_kept = keeping.new(before), keeping.new(nil)
 	local view, view_way, own, opened = nil, nil, nil, nil
+	-- What nests things in this window's view, once its options are made.
+	local nester = nil --: is(nester, Optional(presentations.Nester))
 	--: is(view, Optional(way.View)); is(view_way, Optional(way.Way)); is(own, Optional(Own)); is(opened, Optional(presentations.Window))
 	local noted = changes.new()
 	local function look_key(at)
@@ -383,6 +385,11 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		return program.look.seen(view_way and view_way.id, look_key(mine.at), least_opacity)
 	end
 	--: is_function(seen_now, {}, { seens.Seen })
+	local function stay_readable()
+		least_opacity = declared_settings.READABLE
+		noted:wrote("over")
+	end
+	--: is_function(stay_readable, {}, {})
 	local person_here = program.person_of(seen_now)
 	-- What ends with the window.
 	local stops = {} --: is(stops, List(Function({}, {})))
@@ -1935,10 +1942,7 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 			local window = opened
 			if not window then return 0, 0 end
 			return window.size()
-		end, is_over = function()
-			least_opacity = declared_settings.READABLE
-			noted:wrote("over")
-		end, as = as, against = against_at, text = function() return not as and new.text and new.text() or nil end, go_to_text = function()
+		end, is_over = stay_readable, as = as, against = against_at, text = function() return not as and new.text and new.text() or nil end, go_to_text = function()
 			if as then return nil end
 			local now, shows = new.text and new.text() or nil, new.go_to_text
 			return now or shows and shows() or nil
@@ -2001,7 +2005,7 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 			local window = opened
 			local replace = window and window.replace
 			if not replace then return nil end
-			return { preview_beside = place.windows.preview_beside, REMEMBERED = place.windows.REMEMBERED, open_palette = place.windows.open_palette, open = replace }
+			return { nest_in = place.windows.nest_in, preview_beside = place.windows.preview_beside, REMEMBERED = place.windows.REMEMBERED, open_palette = place.windows.open_palette, open = replace }
 		end, select = function(name) if new.things then new.things.came({ name }, nil) end end, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
 		own = now_own
 		local over_paths, over_x, over_y = {}, 0, 0 --: is(over_paths, List(String)); is(over_x, Number); is(over_y, Number)
@@ -2126,6 +2130,16 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		if side and preview_beside and open_inside and own_things then
 			options = preview_beside({ options = options, side = side, things = own_things, person = person_here, window = function() return opened end, close = now_own.close, open = function(one, windows, hear)
 				open_inside(one, windows, function(other, why) hear(other ~= nil, why) end)
+			end })
+		end
+		local nest_in = place.windows.nest_in
+		-- Not in what is nested itself: one level is enough.
+		if nest_in and open_inside and not inside then
+			options, nester = nest_in({ options = options, person = person_here, window = function() return opened end, close = now_own.close, open = function(one, windows, hear)
+				open_inside(one, windows, function(other, why)
+					local field = other and other.text()
+					hear(other ~= nil, why, field and function() field:ask() end or nil)
+				end)
 			end })
 		end
 		local window, why = present(options)
@@ -2390,7 +2404,10 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, arrange_all = function(kind, what)
 			local step, why = program.look.changes.arrange_all(look_key(mine.at), kind, what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
-		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, measure = program.measure, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()
+		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil, nest = not inside and program.open_inside ~= nil and place.windows.nest_in ~= nil and function(one, hear)
+			local now = nester
+			return now and now(one, hear)
+		end or nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, measure = program.measure, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()
 			local window = opened
 			if not window then return 0, 0 end
 			return window.size()

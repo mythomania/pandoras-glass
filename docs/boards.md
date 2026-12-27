@@ -41,13 +41,13 @@ What remains: moving all 20,000 takes the process from 240 to 400 MB, and after 
 
 ## The view
 
-The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel (Ctrl+wheel zooms), zoom keys and pinching work as in pictures. Dragging selects or moves. A double-click opens a file or an address in its own window.
+The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel (Ctrl+wheel zooms), zoom keys and pinching work as in pictures. Dragging selects or moves. A double-click goes into a file that is live on the board, and opens another file or an address in its own window.
 
 - **Reading** never takes the window's turn for long: 20,000 elements take 350 ms in 86 slices, the longest 4 ms (measured outside of the app). `opening_boards.lua` does it for windows. For the page, the computer reads (`reading_boards.lua`) and sends the board as JSON,
   since the readers work with positions in bytes, which JavaScript's strings don't have.
 - **Drawing:** `boards/painting.lua` decides what an item looks like, for both. `boards/drawn.lua` makes display lists of it, `page/boards/drawn.js` SVG elements. Each item is kept until it changes. What is new is made for at most 6 ms per drawing; the rest follows between frames, and is shown every 250 ms until all is there. Drawing all 20,000 again takes 15 ms.
 - **Colors:** on a dark background, Excalidraw's colors are turned around as in its dark mode. The background color in the file lies under the whole board as a layer of its own, turned around as well. It's opaque, unless the settings say how opaque windows are (for all, for boards or for this file): then it has that opacity, over the window's own background, so that together they are a little more opaque. Without a color in the file, and in JSON Canvas, the window's own background is seen.
-- **Files on it** are previews (`everything/board_files.lua`) and follow changes on the disk. In the page, a board in a folder or on a board has its text as its preview.
+- **Files on it** are previews (`everything/board_files.lua`) and follow changes on the disk; in a window, a text file on a JSON Canvas is live instead (see "Files and addresses on a board"). In the page, a board in a folder or on a board has its text as its preview.
 
 - **No edge:** around everything on the board is as much space as that takes itself, and at least 4,000 units. Fitting it into the window goes by what is on it. When it grows to the left or top, the position moves along, so nothing jumps. During a drag the plane stays as it is.
 
@@ -90,6 +90,23 @@ Not built yet: the order, dashes and rounded corners, typing without a separate 
 **Large boards.** Only things in the visible area are drawn. Finding them by going through all of them takes 0.07 ms for 20,000 (measured), so there is no index. The drawing over a plane gets the visible area (`Over.parted`); in the page, half as much again on each side, so that scrolling rarely draws.
 
 ## Files and addresses on a board
+
+**Built: one kind, a text file on a JSON Canvas, in windows.** The rest of this section is the design, with what the first text showed about it.
+
+- **What is live:** a file node whose name says text or code (`files/kinds.lua`), that isn't turned, is in the visible part, and is at least 96 by 64 logical pixels in the window (`board_files.lua`, starting values). It's opened by its own Way through `thing_window.open`, as the preview beside a folder is (`everything/nested.lua`), so a Markdown file is shown formatted, as in its window. It stays open until its node is gone or the board closes; there's no limit on how many yet. Everything else, and every file in the page, keeps its preview. Excalidraw has no file items (a file there is a rectangle with a link), so nothing is live on it.
+- **Where:** on the card below the name, in the place and size of the node. It's laid out at the size that it has at 100 % and drawn at the scale of the board, so zooming doesn't wrap its text differently. Moving, resizing, panning and zooming keep it in place, as it's a child of the plane: `ui.things`' `Plane` has `held`, elements at places (`ui/plane.lua`'s `Held`), which only windows show.
+- **Entering:** a click selects the node and the wheel moves the board, since the pointer doesn't reach a held element until it has the focus. A double-click or Enter gives it the focus: then the wheel scrolls it, and its keys are its own. It's viewed only, like its window; Ctrl+E ("Edit") in it begins editing. Escape ends editing, and once more leaves it, as does a click outside. "Entered" is nothing but the focus being in it.
+- **One text:** it has the same content, unsaved changes and undo history as a window of the file (`open_text.lua` has one text for each address), and what it says, its toolbar, "Done editing", Save and "Unsaved changes" are at its lower edge while the focus is in it (`nested.route`). For that, `program.open_inside` opens a file at the address by its path, as windows do: the address through the vault is another one, and then it was another text. The unsaved text is kept for the next start as that of a closed window.
+- **Opening it in a window** is the action "Open file in new window" for a selected file node.
+- **What the boundary lacked** (`presentation.lua`, `nested.lua`), and what was done:
+  - A view couldn't nest anything: only the folder's window could, with one fixed place beside it. Now a presentation can have `nest_in` (`everything/nested_parts.lua` for the desktop, none for the page), and a view gets `nest(thing, told)` from its window (`way.Around`) and places the element itself.
+  - A plane could only hold marks. `held` was added, with a cover that leaves the pointer to the plane.
+  - A nested thing got the focus only through a press on it or by asking for a text. `ui.state`'s `ask("")` in a guest now means the first element in it that can have the focus.
+  - A key that nothing nested handled went on to the plane (arrows moved the node, Escape unselected it). A group can end that (`ends_keys`). The board's own actions for items do nothing while the focus is in a file, and while the board is edited the tool in use doesn't get such a key either: Escape leaves the file and doesn't unselect its item or end the editing of the board.
+  - Escape in a nested thing hid the window's controls and counted as used, so the view never saw it. The nested thing gets a window whose `hide_controls` does nothing.
+  - A plane that was pressed while it had the focus kept asking for it, and took it back from what got it next (`plane:yield()`).
+  - `nested.route` shows the controls of every nested thing, the focused one first, and each takes the place of the window's control with the same id. With many on a board that isn't wanted, so only the one with the focus is routed. So unsaved changes of a text that the focus isn't in are not shown on the board.
+- **Not built, known:** a nested thing in the page (`nested.lua` makes elements of `ui.shown`, which a page doesn't have; the page would need its own `nest_in` with a nested `show()`); models and films; limits and closing what isn't visible; turned nodes; a sign on the card for unsaved changes; a key that the nested text doesn't use still reaches the window's bindings, as `nested.route` has it (not tried: Ctrl+S with nothing to save in the text).
 
 **A file is opened by the same code as in a window** (`thing_window.open`), with a *presentation* that puts it on the board. `everything/presentation.lua` is already the boundary for this: the desktop has one, the page another. Actions, editing, undo,
 unsaved changes and the marking menu then work without a second implementation.
@@ -165,8 +182,8 @@ Each ends with check/all and a trial in windows and in the page.
 1. **Model** (built): ids, edits as data, one place for the rules, writing only differences, the missing properties.
 2. **Viewing** (built): the Way, the plane without an edge, the painter, only what's visible, files as previews.
 3. **Editing:** selecting, moving, resizing, turning, typing, lines, undo, saving; the drawing tools for boards and pictures.
-4. **Live files,** first one text to see whether the presentation boundary holds, then models and films, then the limits by measuring.
+4. **Live files:** one text is built, to see whether the presentation boundary holds (it did, with the additions listed above); then models and films, then the limits by measuring.
 5. **Converting** between pictures with drawings and boards.
 
-`thing_window.lua` knows its window only through the presentation and the functions of the program that it gets, so stage 4 needs no split of it (read by its owner, not tried yet). The risk is one file shown twice: unsaved text, undo and what is being saved
-are kept once for each view today, but written down for each path. That is changed first. Until then, a file that is open elsewhere isn't shown live on a board.
+`thing_window.lua` knows its window only through the presentation and the functions of the program that it gets, so stage 4 needed no split of it. One file shown twice, on a board and in a window, is one text with one history, if both have the same address; that is what
+`program.open_inside` now sees to for files on the disk.

@@ -472,7 +472,7 @@ function M.new(around, voices, host, stage)
 		local now = current
 		local is_here = now ~= nil and now.key == key and not now.is_ended
 		local is_on = now ~= nil and is_here and is_playing(now)
-		return { sign = is_on and "pause" or "play", label = is_on and "Pause" or "Play", is_on = is_here, press = function() toggle(key) end }
+		return { sign = is_on and "pause" or "play", label = is_on and "Pause" or "Play", is_on = is_here, is_going = is_on, press = function() toggle(key) end }
 	end, progress = function(key)
 		local now = current
 		if not now or now.key ~= key or now.is_ended then return nil end

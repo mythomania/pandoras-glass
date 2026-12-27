@@ -178,6 +178,7 @@ M.people = {
 	cut_items = { label = "Cut items", words = "clipboard selection move", is_here = true },
 	paste_items = { label = "Paste items", words = "clipboard insert image text file", is_here = true },
 	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
+	open_item_file = { label = "Open file in new window", words = "item own separate node", is_here = true },
 	as_board = { label = "Show as board", slot_group = "view", words = "canvas excalidraw drawing", is_here = true },
 	as_picture = { label = "Show as image", slot_group = "view", words = "picture drawing", is_here = true },
 	as_formatted = { label = "Show formatted", slot_group = "view", is_here = true },
@@ -211,6 +212,8 @@ M.people = {
 	as_card = { label = "Show as card", slot_group = "view", is_here = true },
 	as_chat = { label = "Show as chat", slot_group = "view", is_here = true },
 	as_archive = { label = "Show as archive", slot_group = "view", is_here = true },
+	as_spectrogram = { label = "Show as spectrogram", slot_group = "view", is_here = true },
+	as_player = { label = "Show player", slot_group = "view", is_here = true },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -422,6 +425,8 @@ local WORDS = {
 	as_card = "character card description scenario greeting first message sillytavern tavern chub",
 	as_chat = "chat log conversation messages swipes sillytavern tavern jsonl",
 	as_archive = "contents inside zip layers files open folder krita kra openraster ora",
+	as_spectrogram = "frequency spectrum fft sonogram audio clipping cutoff lossy bitrate quality",
+	as_player = "audio cover visualization back",
 	copy_entry_path = "copy where the entry is key",
 	choose_schema = "json schema description validate",
 	show_unset = "possible optional properties defaults schema",
@@ -687,7 +692,7 @@ M.changes = { "save", "save_as", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
 -- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
 -- so what goes back is where the one was that led there. "next view" goes through those that show it otherwise in this order.
-M.offers = { "restart", "go_back", "go_forward", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_archive" }
+M.offers = { "restart", "go_back", "go_forward", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_archive", "as_spectrogram", "as_player" }
 --: is(M.offers, List(String))
 -- What is shown instead of the label on the button of a tool, as in ui.buttons.
 M.signs = {
@@ -738,6 +743,7 @@ M.groups = {
 		copy_items
 		paste_items
 		open_item_link
+		open_item_file
 		copy
 		take
 		put
@@ -828,6 +834,8 @@ M.groups = {
 		as_structure
 		as_table
 		as_graph
+		as_spectrogram
+		as_player
 		show_font
 		list_as_table
 		find_entry

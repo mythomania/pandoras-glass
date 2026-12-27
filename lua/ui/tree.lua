@@ -1665,6 +1665,13 @@ local function ask_guests(hub)
 		if node and state.w ~= node.w then state:resize(node.w) end
 		local wants = state.wanted
 		state.wanted = nil
+		-- "": the first element in the guest that can have the focus.
+		if wants == "" then
+			local inside = {} --: is(inside, List(String))
+			if node then stops(node, inside, nil) end
+			local first = inside[1]
+			wants = first and first:sub(#at + 1) or nil
+		end
 		if wants and may_ask(hub, at .. wants) then hub.wants = at .. wants end
 	end
 end

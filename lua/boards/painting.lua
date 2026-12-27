@@ -307,6 +307,14 @@ local function note(pen, text, box, color, is_far, is_middle)
 end
 --: is_function(note, { Pen, String, Box, Number, Boolean, Boolean }, {})
 
+-- Where on the card of a file its content is, below its name.
+function M.file_room(box)
+	--: is(box, Box)
+	local head = SMALL * 1.5
+	return inside({ x = box.x, y = box.y + head + CARD_EDGE, w = box.w, h = max(1, box.h - head - CARD_EDGE) }, CARD_EDGE, CARD_EDGE / 2)
+end
+--: is_function(M.file_room, { Box }, { Box })
+
 local function file(pen, item, box, colors, there, is_far)
 	--: is(pen, Pen); is(item, Item); is(box, Box); is(colors, Colors); is(there, There); is(is_far, Boolean)
 	local image = there.image
@@ -314,7 +322,7 @@ local function file(pen, item, box, colors, there, is_far)
 	if image and kinds.of(there.name) == "image" then return pen.picture(image, fitted(image, box), ALL, false, false) end
 	card(pen, box, item, colors)
 	local head = SMALL * 1.5
-	local below = inside({ x = box.x, y = box.y + head + CARD_EDGE, w = box.w, h = max(1, box.h - head - CARD_EDGE) }, CARD_EDGE, CARD_EDGE / 2)
+	local below = M.file_room(box)
 	write(pen, { text = there.name, size = SMALL, align = "left", is_wrapped = false, is_middle = false, is_cut = true, is_bare = true }, { x = box.x + CARD_EDGE, y = box.y + CARD_EDGE * 0.7, w = max(1, box.w - 2 * CARD_EDGE), h = head }, colors.ink, is_far)
 	if there.why then return note(pen, there.why, below, colors.pale, is_far, false) end
 	if image then return pen.picture(image, fitted(image, below), ALL, false, false) end
