@@ -15,7 +15,7 @@
 --   an index: from 1, into a list of the Scene. An optional index: 0 for none. A choice: the place of its name in a list below
 --   Scene: the lengths of nodes, meshes, materials, images, cameras, skins, animations and buffers; then the lists buffers,
 --     images, materials, cameras, meshes, skins, nodes, each without its length; then roots, places, animations without its
---     length, and lacks. The fields of each are in the order in which `write` puts them.
+--     length, lacks, and front. The fields of each are in the order in which `write` puts them.
 --
 -- What `read` checks, besides the form: every number is finite; every count, offset and size is whole, not negative and
 -- below 2^53; a list is no longer than the numbers that are left, so memory is only taken for what was sent; every index
@@ -277,6 +277,7 @@ function M.write(scene, to)
 		number(#lack.details)
 		for _, detail in ipairs(lack.details) do text(detail) end
 	end
+	number(scene.front)
 end
 --: is_function(M.write, { scenes.Scene, Putting }, {})
 
@@ -612,7 +613,7 @@ function M.read(from, most_made)
 	end
 
 	local scene = { nodes = nodes, roots = first_roots, places = places, meshes = meshes, materials = materials, images = images, cameras = cameras,
-		skins = skins, animations = animations, buffers = buffers, lacks = lacks }
+		skins = skins, animations = animations, buffers = buffers, lacks = lacks, front = number() }
 	--: is(scene, scenes.Scene)
 	return scene
 end
