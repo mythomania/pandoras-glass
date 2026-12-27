@@ -1232,7 +1232,7 @@ local function read_with(parts)
 	return function(texts)
 		--: is(texts, List(String))
 		local text, reading = texts[1] or "", source.reading()
-		if text:find("\0", 1, true) then return nil, "this isn't a text" end
+		if text:find("\0", 1, true) then return nil, "it isn't text" end
 		local lines = lines_of(text)
 		local begin, top = front(lines, reading, parts.is_front_certain == true), {}
 		--: is(top, List(Line))

@@ -22,7 +22,7 @@ function M.table(tools, listing, name)
 		end
 	end
 	local names = { "Table" }
-	if has_hidden then names[2] = "Seen" end
+	if has_hidden then names[2] = "Visibility" end
 	local columns = tables.columns(names, false)
 	local blocks = { size = math.max(1, #rows), guess = function() return #rows, true end, index_of = function(key) return at[key] end,
 		count = function(told) return results.later(tools, told, results.done(#rows)) end,
