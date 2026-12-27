@@ -32,6 +32,10 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **Code** has the editor's colors if its language is given and known, up to 256 KB each.
 - **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
 
+**Character cards** (`everything/ways/card.lua`, `lua/character_cards`): "Show as card" shows the card in a PNG (text chunk `ccv3` or `chara`) or a JSON file as a document, in a window of its own: the name, then each long text folded under a line such as "Description · 3,000 words". With `character_card = "card"` under `default_view`, such files open as the card. Not in the web page.
+
+- **The card becomes Markdown** (`character_cards/as_document.lua`), which the Way for documents shows, in the format `chat_markdown` (`lua/documents/chat_markdown.lua`): a line break is one, quoted speech has a color, `<details>` folds, and `{{char}}` and `{{user}}` show the values that the front matter names, underlined with dots. Copying gives the placeholder, and "Show as text" shows the Markdown as written.
+
 **PDF files** (`everything/ways/pdf.lua` in windows). PDFium reads them, in a locked process that gets nothing but the open file and a few fonts (`lua/pdf/work.lua`), so a file that is made to break it can't reach anything else. If it crashes, the process is started again without that page.
 
 - **The library** isn't in the repository. When a PDF is first opened, the window asks to download it (8 MB, github.com/bblanchon/pdfium-binaries, a third party's builds). `lua/pdf/libraries.lua` has the checksum of the download, `lua/bind/libraries.lua` that of what is kept, in `libraries` of the program's data. About half of the file is for debuggers and is left out. "Licenses" shows where it's from.

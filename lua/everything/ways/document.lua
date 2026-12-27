@@ -86,7 +86,7 @@ function M.new(o)
 	--: is(o, Options)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
-		local format = formatted.of(around.thing.name)
+		local format = around.format or formatted.of(around.thing.name)
 		if not format then return told(nil) end
 		local function wrap(view, bytes)
 			--: is(view, Optional(way.View)); is(bytes, Optional(Packed))
