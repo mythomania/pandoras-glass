@@ -4,6 +4,8 @@
 --     hyprland(again) -> wayland.hyprland, or nil. again: the compositor has been restarted
 --     other() -> another one, by wayland.placing, or nil
 --     stands() -> window.stands' Stands of the one that runs, or nil
+--     set_hidden(is_hidden, done): as window.stands' set_hidden, on every desktop that has a way: Hyprland, sway, KWin, and GNOME with the extension. done(false, why) where there is none; why: for a person,
+--       as the end of "Can't hide windows: "; nil: it's possible here and failed
 --     windows(told): told(the windows of all programs, as wayland.other_windows has them), or told(nil) where the desktop doesn't say them: only sway and Hyprland do
 local connections = require("linux.connections")
 local path = require("path")
@@ -25,7 +27,7 @@ local wire = require("wayland.wire")
 --: extends(connections.Connection, streams.Stream); extends(Files, kwin_desktop.Files)
 --: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, getenv = Function({ String }, { Optional(String) }), files = Files, is_alive = Function({ Number }, { Boolean }), now_ms = Function({}, { Number }), bus = Function({}, { services.Bus }), scripts = String, log = Function({ String }, {}) }
---: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}), stands = Function({}, { Optional(stands.Stands) }) }
+--: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}), stands = Function({}, { Optional(stands.Stands) }), set_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
 
 -- What is read of an answer at most.
 local MOST = 4 * 1024 * 1024
@@ -33,6 +35,9 @@ local MOST = 4 * 1024 * 1024
 local SWAY_MAGIC, SWAY_HEADER = "i3-ipc", 14
 -- The type of the message GET_TREE.
 local SWAY_TREE = 4
+
+-- Events of Hyprland that say nothing about where windows are.
+local QUIET = { windowtitle = true, windowtitlev2 = true, activelayout = true, submap = true, urgent = true, bell = true, screencast = true, openlayer = true, closelayer = true, configreloaded = true } --: is(QUIET, Set(String))
 
 local function desktops(o)
 	--: is(o, Options)
@@ -65,8 +70,21 @@ local function desktops(o)
 	end
 	--: is_function(find_hyprland, {}, { Optional(String) })
 
-	-- Hyprland's own socket: one question each, and its answer until it closes.
 	local signature = env("HYPRLAND_INSTANCE_SIGNATURE") --: is(signature, Optional(String))
+	-- Hyprland's event socket: a line "name>>data" for each thing that happens, as long as the connection is open (wiki.hypr.land, IPC). Moving or resizing a window isn't one (0.57).
+	local events, hearing = nil, {} --: is(events, Optional(streams.Link)); is(hearing, List(Function({}, {})))
+	local function listen()
+		if events or #hearing == 0 or not signature or not runtime_directory then return end
+		local stream = connect(runtime_directory .. "/hypr/" .. signature .. "/.socket2.sock")
+		if not stream then return end
+		events = streams.link(stream, { got = function(data)
+			--: is(data, String)
+			local is_about_windows = false
+			for name in data:gmatch("(%w+)>>[^\n]*") do is_about_windows = is_about_windows or not QUIET[name] end
+			if is_about_windows then for _, hear in ipairs(hearing) do hear() end end
+		end, ended = function() events = nil end })
+	end
+	--: is_function(listen, {}, {})
 	local function ask_hyprland(text, told)
 		--: is(text, String); is(told, Function({ Optional(String) }, {}))
 		local stream = signature and runtime_directory and connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock")
@@ -83,7 +101,11 @@ local function desktops(o)
 		end, ended = function() told(size < MOST and size > 0 and table.concat(pieces) or nil) end })
 	end
 	--: is(ask_hyprland, hyprland.Ask)
-	local desktop = runtime_directory and hyprland.new({ pid = c.getpid(), log = o.log, ask = ask_hyprland }) or nil
+	local desktop = runtime_directory and hyprland.new({ pid = c.getpid(), log = o.log, ask = ask_hyprland, changed = function(hear)
+		--: is(hear, Function({}, {}))
+		hearing[#hearing + 1] = hear
+		listen()
+	end }) or nil
 
 	-- One connection for each message. The header: SWAY_MAGIC, then the length and the type, 32 bits each.
 	local sway_at = env("SWAYSOCK") --: is(sway_at, Optional(String))
@@ -137,6 +159,7 @@ local function desktops(o)
 	return { hyprland = function(again)
 		-- The environment still names the instance from before. A new one has its lock file before it answers on Wayland.
 		if again or not signature then signature = find_hyprland() end
+		listen()
 		return signature and desktop or nil
 	end, other = function() return other end, windows = function(told)
 		if signature and runtime_directory then return ask_hyprland("j/clients", function(answer) told(answer and other_windows.of_hyprland(answer) or nil) end) end
@@ -145,6 +168,12 @@ local function desktops(o)
 	end, stands = function()
 		if signature and desktop then return desktop.stands end
 		return other_stands
+	end, set_hidden = function(so, done)
+		local set = signature and desktop and desktop.stands.set_hidden or other and other.set_hidden
+		if not set then return done(false, "not supported on this desktop") end
+		-- GNOME itself has no way to bring a window back; the extension has.
+		local needs = other and other.name == "GNOME" and "needs the app's GNOME Shell extension" or nil
+		set(so, function(ok) done(ok, not ok and needs or nil) end)
 	end }
 end
 --: is_function(desktops, { Options }, { Desktops })

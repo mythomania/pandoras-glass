@@ -1,8 +1,10 @@
 -- The lists that aren't folders (docs/lists.md): this and everything.starting.ways are the places that know which there are. Each has an address, a line in `begins` that hands out
 -- its listing (finding.listing), and an action that opens it. Its Way is in everything.starting.ways, what it shows in everything.list_kinds, and its types are among those of everything.start.
 --
---   lists({ sys, sounds, software, folder, interval_ms, open, reach, shipped, written }) -> { begins, tools, sources }. folder(path): a folder of the disk. interval_ms(): between two times of looking, for those that measure.
+--   lists({ sys, sounds, software, folder, interval_ms, open, reach, shipped, written }) -> { begins, tools, sources, history, named }. history: the record of the windows' steps (everything.history).
+--     named(places) -> places, with what the window of each list is called added by its address (everything.program's `places`) folder(path): a folder of the disk. interval_ms(): between two times of looking, for those that measure.
 --     sounds: nil, or everything.starting.sound_connections' `listed`: what gives and takes sound as a list
+--     trash: files.trash' Trash, which is a list if it can be listed
 --     software: nil, or what everything.starting.software gives: the installed software of all sources as a list
 --     open(at, title): shows what is at an address. shipped: everything.shipped. written(name, value): as everything.words writes a value
 --     begins: by address, as web.reaching has them. tools: actions that need no window, by the ids that everything.shipped has
@@ -15,6 +17,7 @@
 local PROGRAMS = "programs"
 local SERVICES = "services"
 local SOUNDS = "sounds"
+local HISTORY = require("everything.history").AT
 local SOFTWARE = "software"
 -- org.freedesktop.systemd1(5): the methods of the manager that polkit decides about, of those that schedules.systemd_service calls.
 local ASKS = { StartUnit = true, StopUnit = true, RestartUnit = true, EnableUnitFiles = true, DisableUnitFiles = true, Reload = true }
@@ -56,6 +59,12 @@ end
 
 return function(o)
 	local begins, tools, sources = {}, {}, {}
+	-- What the window of each list is called, by its address: a window that a new start restores has nothing else to be called by.
+	local titles = {}
+	local function add_tool(id, at, title)
+		titles[at] = title
+		tools[#tools + 1] = { id = id, run = function() o.open(at, title) end }
+	end
 	-- list(told): the listing's. said: what one row is. shows: the parts that tell rows with the same name apart.
 	local function add_source(at, kind, said, shows, list)
 		local named = o.shipped.sources[at]
@@ -73,7 +82,7 @@ return function(o)
 			return listing
 		end
 		begins[PROGRAMS] = function(side) return require("running.program_rows_carried").Listing(side).write(programs(), PROGRAMS) end
-		tools[#tools + 1] = { id = "running_programs", run = function() o.open(PROGRAMS, "Running programs") end }
+		add_tool("running_programs", PROGRAMS, "Running programs")
 		add_source(PROGRAMS, require("everything.list_kinds").programs, "Running program", { "process_number" }, function(told) return programs().list(told) end)
 	end
 	-- Only linux.system has buses, and the init systems that this knows are Linux's.
@@ -85,20 +94,35 @@ return function(o)
 			local carried = require("schedules.service_rows_carried")
 			return carried.Listing(side).write(listing, SERVICES)
 		end
-		tools[#tools + 1] = { id = "services", run = function() o.open(SERVICES, "Services") end }
+		add_tool("services", SERVICES, "Services")
 	end
 	local sounds = o.sounds
 	if sounds then
 		begins[SOUNDS] = function(side) return require("everything.sound_rows_carried").Listing(side).write(sounds.listing(), SOUNDS) end
-		tools[#tools + 1] = { id = "sounds", run = function() o.open(SOUNDS, "Audio apps and devices") end }
+		add_tool("sounds", SOUNDS, "Audio apps and devices")
 		add_source(SOUNDS, require("everything.list_kinds").sounds, "Audio", { "app" }, function(told) return sounds.listing().list(told) end)
 	end
 	local software = o.software
 	if software then
 		begins[SOFTWARE] = function(side) return require("software.software_rows_carried").Listing(side).write(software.listed().listing, SOFTWARE) end
-		tools[#tools + 1] = { id = "installed_software", run = function() o.open(SOFTWARE, "Installed software") end }
+		add_tool("installed_software", SOFTWARE, "Installed software")
 		-- From what was read last: every typed text would otherwise read all sources again.
 		add_source(SOFTWARE, require("everything.list_kinds").software, "Installed", { "version", "source" }, function(told) return software.listed().list_known(told) end)
 	end
-	return { begins = begins, tools = tools, sources = sources }
+	-- The trash, on a system whose trash can be listed (files.trash): a place like a folder, shown by everything.ways.trash.
+	local trashed = o.trash and require("files.listed_trash").new({ trash = o.trash, at = o.folder, tools = { now_ms = o.sys.now_ms, wake = o.sys.wake } })
+	if trashed then
+		local place = require("everything.trash_place")
+		begins[place.PLACE] = function(side) return require("files.trashed_carried").Listing(side).write(trashed, place.PLACE) end
+		tools[#tools + 1] = { id = "trash", run = function() o.open(place.PLACE, place.TITLE) end }
+	end
+	-- The steps of all windows. The windows are handed the same record (everything.program's `history`), which is why it's made here and given back.
+	local history = require("everything.history").new({ tools = { now_ms = o.sys.now_ms, wake = o.sys.wake }, unix_time = o.sys.unix_time })
+	begins[HISTORY] = function(side) return require("everything.history_rows_carried").Listing(side).write(history.listing(), HISTORY) end
+	add_tool("history", HISTORY, require("everything.history").TITLE)
+	add_source(HISTORY, require("everything.list_kinds").history, "Step", { "thing", "state" }, function(told) return history.listing().list(told) end)
+	return { begins = begins, tools = tools, sources = sources, history = history, named = function(places)
+		for at, title in pairs(titles) do places[at] = { name = title, empty = nil } end
+		return places
+	end }
 end

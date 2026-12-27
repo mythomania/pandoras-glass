@@ -65,6 +65,22 @@
 			return {};
 		},
 		front: () => ({program: active() && String(active().desktopFileName || active().resourceClass)}),
+		// last: the one with the keyboard, else the frontmost.
+		hide: () => {
+			const list = windows.filter(w => isOwn(w) && !w.minimized), used = active();
+			for (const w of list) w.minimized = true;
+			const last = used && list.includes(used) ? used : list[list.length - 1];
+			return {hidden: {ids: list.map(idOf), last: last ? idOf(last) : null}};
+		},
+		show: ({hidden}) => {
+			for (const id of hidden.ids) {
+				const w = own(id);
+				if (w) w.minimized = false;
+			}
+			const last = hidden.last && own(hidden.last);
+			if (last && isShown(last)) activate(last);
+			return {};
+		},
 		focus: ({id}) => {
 			const w = own(id);
 			if (!w) return {problem: "the window isn't there"};

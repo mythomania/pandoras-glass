@@ -5,7 +5,8 @@
 --     confirm(asked): everything.confirm's. shown(path): as displayed to users. count_unsaved(path): how many files there have unsaved changes in the app
 --     deleted(paths): these are gone, with everything in them, so nothing of them may be kept
 --     busy(by): 1 when it begins to delete, -1 when it's over. cancel_key(): how the key is called that stops it, or nil
---   Deleting: ask(items, from): asks, and deletes them if that's what the user wants. While it's asking, another ask is ignored, so a held key asks once
+--   Deleting: ask(items, from, as): asks, and deletes them if that's what the user wants. While it's asking, another ask is ignored, so a held key asks once
+--     as: how it's asked when the items aren't named one by one, as for emptying the trash: the question, the button that does it, and the first line below the question; nil: as for these items
 --     stop(from): stops what was started in that window -> whether there was anything. What is already deleted is gone
 --   Item: path, and told_by as displayed: it fails if something else is there now. through: the path of a link that it was opened by
 --
@@ -23,7 +24,12 @@ local M = {}
 -- The window that asked.
 --: From = { say = Function({ String }, {}) }
 --: Options = { folder = Function({ String }, { folders.Folder }), trash = trashes.Trash, file_system_of = Function({ String }, { Optional(Number) }), confirm = Function({ confirms.Asked }, {}), shown = Function({ String }, { String }), count_unsaved = Function({ String }, { Number }), deleted = Function({ List(String) }, {}), busy = Function({ Number }, {}), cancel_key = Function({}, { Optional(String) }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
---: Deleting = { ask = Function({ List(Item), From }, {}), stop = Function({ From }, { Boolean }) }
+--: As = {
+--:   question = String,
+--:   yes = String,
+--:   first = String,
+--: }
+--: Deleting = { ask = Function({ List(Item), From, Optional(As) }, {}), stop = Function({ From }, { Boolean }) }
 -- items: in the folders. kind: of the only one.
 --: Counted = { links = Number, files = Number, folders = Number, bytes = Number, kind = String, leads_to = String }
 --: Now = { from = From, running = results.Running }
@@ -175,11 +181,14 @@ function M.new(o)
 	end
 	--: is_function(counts_of, { Counted, Number }, { String })
 
-	local function about(items, sum)
-		--: is(items, List(Item)); is(sum, Counted)
+	local function about(items, sum, as)
+		--: is(items, List(Item)); is(sum, Counted); is(as, Optional(As))
 		local first, lines = items[1], {} --: is(lines, List(String))
 		if not first then return "" end
-		if #items == 1 then
+		if as then
+			lines[1] = as.first
+			lines[2] = "In total " .. counts_of(sum, sum.folders) .. ", " .. words.bytes(sum.bytes)
+		elseif #items == 1 then
 			local at = o.shown(first.path)
 			if sum.kind == "link" then
 				lines[1] = "This is a link: " .. at
@@ -202,9 +211,9 @@ function M.new(o)
 		lines[#lines + 1] = "This can't be undone."
 		return table.concat(lines, "\n")
 	end
-	--: is_function(about, { List(Item), Counted }, { String })
+	--: is_function(about, { List(Item), Counted, Optional(As) }, { String })
 
-	return { ask = function(items, from)
+	return { ask = function(items, from, as)
 		local first = items[1]
 		if is_asking or not first then return end
 		is_asking = true
@@ -212,16 +221,16 @@ function M.new(o)
 		local text, is_ready = "Counting…", false
 		local _, name = split(first.path)
 		local counting = count(items, sum, function(why)
-			text, is_ready = why or about(items, sum), why == nil
+			text, is_ready = why or about(items, sum, as), why == nil
 			noted:wrote("counted")
 		end)
-		o.confirm({ is_destructive = true, question = #items == 1 and "Delete “" .. (name or first.path) .. "” permanently?" or "Delete " .. #items .. " items permanently?", about = function()
+		o.confirm({ is_destructive = true, question = as and as.question or #items == 1 and "Delete “" .. (name or first.path) .. "” permanently?" or "Delete " .. #items .. " items permanently?", about = function()
 			noted:read("counted")
 			return text
 		end, is_ready = function()
 			noted:read("counted")
 			return is_ready
-		end, yes = "Delete", run = function() delete(items, from) end, closed = function()
+		end, yes = as and as.yes or "Delete", run = function() delete(items, from) end, closed = function()
 			is_asking = false
 			counting.stop()
 		end })

@@ -65,6 +65,14 @@ A program can be known as a package, as a desktop entry, as a running process, a
 - In the search, an application, its installed software and its running program are separate results.
 - rpm, Snap, Homebrew, winget, MSI, Steam and other shops, pipx, cargo, npm; anything outside Linux.
 
+### Tried, and not
+
+In the box, against the made-up system (21 rows from seven sources, six made-up programs running): "Installed software" typed in the search and opened; the columns and the icons; the filter's choices with their counts, "NixOS system", "dpkg" and "Requested" chosen; a row found by typing part of its name in the search, beside its running program; a row opened by a double click; in its page the link to its files (the folder opens), to its running process (the row of "Running programs" opens) and to a row it needs (that row's page opens, with "Needed by").
+
+Without a window, against this computer: the list and the pages of 40 rows are made without a loss; nothing of it was looked at beyond counts.
+
+Not tried: this computer's software in a window; the link to the settings folder; the list in the tiles view; sorting by another column; "Always open … with this filter" (the filter's chooser calls it "Always open this folder with this filter" here, which is the chooser's text, not this list's); a row whose software is gone when it's opened; a Nix database that is being written while it's read; a system with a real dpkg, pacman or apk database; a system-wide Flatpak installation written by Flatpak; `nix-env` profiles (`manifest.nix`); several thousand rows in a window.
+
 ## What installing, removing and updating takes, per source
 
 Design input for the next step. Nothing of this is built. Each fact has the page it comes from; "(memory)" marks what wasn't confirmed on a page when this was written (December 27, 2026). These sites refused automated reading, so their topics are mostly from memory: the Arch wiki, Fedora's docs, the openSUSE wiki, the Alpine wiki, Valve's developer wiki, the Guix manual, Canonical's snap reference.

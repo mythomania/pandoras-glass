@@ -225,13 +225,17 @@ function M.new(o)
 		end
 		--: is(told, doing.Done)
 		if verb == "take" then cutting.stop() end
-		if verb == "take" or verb == "move" then return move(things, folder_at, from, told) end
 		local many = o.many
+		if verb == "trash" then
+			if many then many.whole(things, function(all) work.remove(all, told) end) end
+			return
+		end
+		if verb == "take" or verb == "move" then return move(things, folder_at, from, told) end
 		if not many then return end
 		many.whole(things, function(all) if verb == "link" then work.link(all, folder_at, told) else copy(all, folder_at, from, told) end end)
 	end
 	--: is_function(put_list, { List(Thing), String, String, Optional(Own), Optional(String) }, {})
-	-- does: for things that were dragged, into a folder: "copy", "move" or "link"; nil: "move".
+	-- does: for things that were dragged, into a folder: "copy", "move" or "link"; nil: "move". "trash": into the trash (everything.trash_place), which moves them there.
 	local function put_things(text, folder_at, from, spot, does)
 		--: is(does, Optional(String))
 		--: is(spot, Optional(presentations.Spot))
@@ -251,7 +255,9 @@ function M.new(o)
 				if from then from.did(change, why) elseif why ~= "" then o.log(why) end
 			end
 			--: is(told, doing.Done)
-			if folder_at then
+			if verb == "trash" then
+				if #found > 0 then work.remove(found, told) end
+			elseif folder_at then
 				if verb == "take" then cutting.stop() end
 				if verb == "copy" then copy(found, folder_at, from, told) elseif verb == "link" then work.link(found, folder_at, told) else
 					local staying, moving, stays = {}, {}, o.stays --: is(staying, List(Thing)); is(moving, List(Thing))

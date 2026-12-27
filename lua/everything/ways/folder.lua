@@ -25,7 +25,7 @@ return function(o, voices, stage)
 		--: is(ask_again, Optional(Function({}, {})))
 		--: is(look_again, Optional(Function({ Optional(Function({}, {})) }, {})))
 		local list_folder = around.list or function(at, _, done) listed.list(reach, types, at, done) end
-		--: is_function(list_folder, { String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})
+		--: is_function(list_folder, { String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {})
 		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
 		local sample = around.sample
 		local playing = nil --: is(playing, Optional(playing_here.Playing))

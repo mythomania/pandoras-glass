@@ -55,7 +55,10 @@ M.people = {
 	rename = { label = "Rename", begins_with = "name", asks = "New name", of_interface = true },
 	move_to = { label = "Move to folder…", of_interface = true },
 	add_folder = { label = "New folder", sign = "new_folder", asks = "Folder name", is_here = true, of_interface = true },
-	remove = { label = "Move to trash", sign = "trash", shows_danger = true, only_chosen = true },
+	remove = { label = "Move to trash", sign = "trash", shows_danger = true, only_chosen = true, slot_group = "trash" },
+	-- Where "Move to trash" would be, for what is in the trash already.
+	put_back = { label = "Put back", words = "restore undelete recover untrash original location", only_chosen = true, slot_group = "trash" },
+	empty_trash = { label = "Empty trash…", words = "clear erase purge everything recycle bin", shows_danger = true, is_here = true, is_last = true },
 	delete_permanently = { label = "Delete permanently…", words = "delete remove erase destroy trash", shows_danger = true, only_chosen = true, is_last = true, is_apart = true },
 	copy = { label = "Copy", sign = "copy" },
 	take = { label = "Cut", sign = "cut", only_chosen = true },
@@ -291,6 +294,12 @@ M.people = {
 	clipboard_history = { label = "Clipboard history", words = "copies copied paste earlier manager", is_here = true },
 	waiting = { label = "Waiting for you", words = "asks asked apps programs questions answer pending editor", is_here = true },
 	shelf = { label = "Shelf", words = "drag drop collect gather hold temporary", is_here = true },
+	trash = { label = "Trash", words = "recycle bin deleted removed wastebasket rubbish restore", is_here = true },
+	connect_to_server = { label = "Connect to server…", about = "Opens a folder on another computer over SFTP.", words = "sftp ssh remote network folder address host mount scp", is_here = true },
+	save_server = { label = "Add to saved servers", about = "The search window offers this folder by its name. No password is kept.", words = "sftp remote bookmark remember keep favorite", is_here = true },
+	forget_server = { label = "Remove from saved servers", words = "sftp remote bookmark forget delete favorite", is_here = true },
+	reconnect_server = { label = "Reconnect", words = "sftp ssh remote server connection retry again log in", is_here = true },
+	disconnect_server = { label = "Disconnect from server", words = "sftp ssh remote connection close log out", is_here = true },
 	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
 	sound_connections = { label = "Sound connections", words = "audio routing patchbay pipewire mixer output input microphone speakers record plug", is_here = true },
 	disconnect_audio = { label = "Disconnect", words = "audio sound unplug remove connection line", is_here = true },
@@ -298,6 +307,10 @@ M.people = {
 	disconnect_audio_from_outputs = { label = "Disconnect from outputs", words = "audio sound stop hearing speakers headphones", is_here = true },
 	disconnect_audio_inputs = { label = "Disconnect inputs", words = "audio sound microphone remove", is_here = true },
 	sounds = { label = "Audio apps and devices", words = "sound playing recording list microphone speakers headphones output input", is_here = true },
+	history = { label = "History", words = "undo redo steps changes past earlier timeline actions done everything all", is_here = true },
+	show_history = { label = "Show history", words = "undo redo steps changes past earlier versions timeline", is_here = false },
+	go_to_step = { label = "Go to this step", words = "history undo redo jump back forward restore state", of_interface = true },
+	undo_from_step = { label = "Undo this step and later ones", words = "history take back revert jump", of_interface = true },
 	disconnect_all_audio = { label = "Disconnect from everything", words = "audio sound unplug remove connections all", of_interface = true },
 	show_idle_audio = { label = "Show idle audio", words = "sound connections everything all devices apps monitors", is_here = true, slot_group = "idle_audio" },
 	hide_idle_audio = { label = "Hide idle audio", words = "sound connections only active playing recording", is_here = true, slot_group = "idle_audio" },
@@ -360,7 +373,7 @@ M.people = {
 	previous_audio = { label = "Previous audio file", sign = "step_back", words = "sound song track back", is_here = true },
 	next_audio = { label = "Next audio file", sign = "step_forward", words = "sound song track skip", is_here = true },
 	close_player = { label = "Close player", words = "stop audio sound", is_here = true },
-	next_visualization = { label = "Next visualization", words = "spectrum oscilloscope waveform analyzer bars none", is_here = true },
+	next_visualization = { label = "Next visualization", words = "spectrum oscilloscope waveform analyzer bars smooth none", is_here = true },
 	louder = { label = "Increase volume", words = "sound louder up", is_here = true },
 	quieter = { label = "Decrease volume", words = "sound quieter down", is_here = true },
 	master_louder = { label = "Increase master volume", words = "sound louder everything app", is_here = true },
@@ -424,6 +437,8 @@ M.list_labels = {
 	software = { layout_for_all = "Always use this view for installed software", sort_for_all = "Always use this order for installed software", filter_always = "Always open installed software with this filter" },
 	services = { layout_for_all = "Always use this view for services", sort_for_all = "Always use this order for services", filter_always = "Always open services with this filter" },
 	sounds = { layout_for_all = "Always use this view for audio apps and devices", sort_for_all = "Always use this order for audio apps and devices", filter_always = "Always open audio apps and devices with this filter" },
+	trash = { layout_for_all = "Always use this view for the trash", sort_for_all = "Always use this order for the trash", filter_always = "Always open the trash with this filter" },
+	history = { layout_for_all = "Always use this view for the history", sort_for_all = "Always use this order for the history", filter_always = "Always open the history with this filter" },
 }
 --: is(M.list_labels, Map(String, Map(String, String)))
 
@@ -557,6 +572,8 @@ M.bindings = {
 	{ id = "hide_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "save_as", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
 	{ id = "convert", scope = "thing" },
+	-- Before "next_tab" and "previous_tab", which have the same keys: the first binding whose action is there gets a key, so in a file with several tables these are the
+	-- tables' (as in spreadsheet programs), and the tabs' everywhere else (as in browsers). Ctrl+Tab is the tabs' alone.
 	{ id = "next_table", scope = "thing", keys = { "ctrl+page_down" }, in_text = true },
 	{ id = "previous_table", scope = "thing", keys = { "ctrl+page_up" }, in_text = true },
 	-- While the window of a thing with a shape of its own is resized: it doesn't stay in shape.
@@ -720,7 +737,7 @@ M.bindings = {
 -- Where actions are in the marking menu until use or the person says otherwise: 1 is up, then clockwise. By what shows the thing; "" for all others.
 M.slots = {
 	[""] = { "copy_path", "rename", "redo", "close", "put", "remove", "undo", "find" },
-	thing = { "copy_path", "rename", "open_as", "open", "show_metadata", "remove", "undo", "find" },
+	thing = { "copy_path", "rename", "show_metadata", "open", "open_as", "remove", "undo", "find" },
 	folder = { "copy_path", "rename", "add_folder", "close", "put", "remove", "undo", "find" },
 	text = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 	document = { "copy_path", "rename", "as_formatted", "close", "edit", "remove", "undo", "find" },
@@ -741,6 +758,9 @@ M.slots = {
 	program = { "copy_path", "copy_value", "pause", "close", "open_parent", "end_now", "ask_to_end", "find" },
 	["schedules.service_rows.Row"] = { "start_service", "enable_service", "restart_service", "close", "open", "disable_service", "stop_service", "find" },
 	["everything.sound_rows.Row"] = { "copy_path", "rename", "disconnect_all_audio", "close", "open", "remove", "undo", "find" },
+	-- The trash itself, with nothing chosen in it.
+	trash = { "copy_path", "reload", "redo", "close", "filter", "sort", "undo", "find" },
+	["everything.history_rows.Row"] = { "copy_path", "rename", "go_to_step", "close", "open", "undo_from_step", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 
@@ -757,7 +777,7 @@ M.changes = { "save", "save_as", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
 -- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
 -- so what goes back is where the one was that led there. "next view" goes through those that show it otherwise in this order.
-M.offers = { "restart", "go_back", "go_forward", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_archive", "as_spectrogram", "as_player" }
+M.offers = { "restart", "go_back", "go_forward", "put_back", "empty_trash", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_archive", "as_spectrogram", "as_player" }
 --: is(M.offers, List(String))
 -- The colors that the drawing tools offer. The first is the one they begin with.
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
@@ -857,7 +877,9 @@ M.groups = {
 		put_on_shelf
 		remove_from_shelf
 		remove
+		put_back
 		delete_permanently
+		empty_trash
 	]] },
 	{ label = "Playback", ids = [[
 		play_pause
@@ -1118,8 +1140,10 @@ M.sources = {
 	waiting = { label = "Waiting for you", scope = { "asks", "asked" } },
 	notes = { label = "Notes", scope = { "note", "notes" } },
 	tasks = { label = "Tasks in notes", scope = { "task", "tasks", "todo" } },
+	servers = { label = "Servers", scope = { "server", "servers", "sftp" } },
 	programs = { label = "Running programs", scope = { "process", "processes" } },
 	sounds = { label = "Audio apps and devices", scope = { "audio", "sound" } },
+	history = { label = "History", scope = { "history", "undone", "steps" } },
 	software = { label = "Installed software", scope = { "software", "package", "packages" } },
 	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },
 } --: is(M.sources, Map(String, Source))

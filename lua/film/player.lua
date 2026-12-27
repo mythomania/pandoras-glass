@@ -525,7 +525,15 @@ local function turn(self)
 		if now >= rests_at then rested(self) else run_in(self, rests_at - now) end
 	end
 	if runs(self) then
-		local at, over_at = position(self), ends(self)
+		local at = position(self)
+		-- The sound is decoded on as the clock goes, also when nothing takes samples (without a sound server, or with one that is stuck, the clock runs by
+		-- itself): only the samples' end says where the file ends, and until then ends() doesn't know and the clock would run past it.
+		local sound = self.film.sounds[self.track or 0]
+		if sound then
+			self.used = max(self.used, floor(at * sound.rate))
+			want_sound(self)
+		end
+		local over_at = ends(self)
 		advance(self, at)
 		if over_at and at >= over_at then
 			stand(self)
