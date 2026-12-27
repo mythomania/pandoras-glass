@@ -75,6 +75,7 @@ return function(o)
 	end
 	local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, view_of, data_schemas, font_families)
 	local text_way = require("everything.ways.text")(coloring, nil, require("everything.text_place"))
+	local weights_ways = require("everything.ways.weights")({ data = data_way })
 	local ways = {
 		require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
 			local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -87,8 +88,11 @@ return function(o)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),
 		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
+		-- Before the Way for data: a safetensors file begins with JSON, though it isn't named as one.
+		weights_ways.shown,
 		data_way,
 		require("everything.ways.metadata")({ reading = metadata, data = data_way }),
+		weights_ways.asked,
 		require("everything.ways.link")(),
 		require("everything.ways.document").new({ text = text_way, view_of = view_of, web = loading and loading.way or nil, drawing = require("everything.drawn_document")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, colorer = coloring.colorer, languages = function() return sys.languages end,
 			path_of = on_disk.path_of, screen = function() return { w = 1920, h = 1080, density = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
@@ -115,5 +119,5 @@ return function(o)
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
-	return { list = ways, metadata = { read = metadata.read, properties = require("film.facts").found_by(metadata.properties) }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
+	return { list = ways, metadata = { read = metadata.read, properties = require("weights.reading").find_by(require("film.facts").found_by(metadata.properties)) }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
 end
