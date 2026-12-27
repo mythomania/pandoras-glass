@@ -244,12 +244,13 @@ return function(browser, parts)
 		return nil
 	end
 	--: is_function(find_window, { Optional(String) }, { Optional(Own) })
-	local function window_at(at)
-		--: is(at, String)
-		for _, one in ipairs(windows) do if one.own.thing.at == at then return one end end
+	-- as: the Way that was asked for (way.Way.asked), as "Show as card" does; nil: the window of the thing itself.
+	local function window_at(at, as)
+		--: is(at, String); is(as, Optional(String))
+		for _, one in ipairs(windows) do if one.own.thing.at == at and one.own.as == as then return one end end
 		return nil
 	end
-	--: is_function(window_at, { String }, { Optional(Open) })
+	--: is_function(window_at, { String, Optional(String) }, { Optional(Open) })
 
 	-- What each had, with those that are gone, by the address of the thing; and these addresses, the first one first.
 	local kept, order = {}, {} --: is(kept, Map(String, Json)); is(order, List(String))
@@ -272,6 +273,8 @@ return function(browser, parts)
 	local is_told = false
 	local function keep(own)
 		--: is(own, Own)
+		-- What is kept belongs to the window of the thing itself.
+		if own.as then return end
 		local at, out, typed = own.thing.at, own.out(), typed_in[own]
 		if kept[at] == nil then order[#order + 1] = at end
 		kept[at] = out
@@ -295,7 +298,7 @@ return function(browser, parts)
 		local open_now, all = {}, {} --: is(open_now, List(Json)); is(all, List(Json))
 		for _, one in ipairs(windows) do
 			keep(one.own)
-			open_now[#open_now + 1] = one.own.thing.at
+			if not one.own.as then open_now[#open_now + 1] = one.own.thing.at end
 		end
 		for _, at in ipairs(order) do all[#all + 1] = at end
 		local value = { is = "object", fields = { open = { is = "list", items = open_now }, order = { is = "list", items = all }, kept = { is = "object", fields = kept } } } --: is(value, Json)
@@ -305,7 +308,7 @@ return function(browser, parts)
 
 	local function name_of(at)
 		--: is(at, String)
-		local there = window_at(at)
+		local there = window_at(at, nil)
 		local _, name = thing.place_of(at)
 		return there and there.own.thing.name or name or first.name
 	end
@@ -328,11 +331,11 @@ return function(browser, parts)
 	end
 	--: is_function(above, { String }, { List(Above) })
 
-	local open_at = nil --: is(open_at, Optional(Function({ String, Optional(Function({ Optional(Own), String }, {})), Number }, {})))
+	local open_at = nil --: is(open_at, Optional(Function({ String, Optional(String), Optional(Function({ Optional(Own), String }, {})), Number }, {})))
 	-- Has the window of what is at that address in front, and makes it if there is none.
 	local function open(at, told)
 		--: is(at, String); is(told, Optional(Function({ Optional(Own), String }, {})))
-		if open_at then open_at(at, told, 0) end
+		if open_at then open_at(at, nil, told, 0) end
 	end
 	local function go(at)
 		--: is(at, String)
@@ -527,7 +530,7 @@ return function(browser, parts)
 			local one, out = not_saved.find(at), {} --: is(out, Map(String, fields.Saved))
 			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.version(content), anchor = 0, caret = 0, affinity = "down", done = {}, undone = {} } end
 			return out
-		end, adopt = function() end, open_look = function() end, open_licenses = nil, open_as = function() end, buttons = { signs = shipped.signs, most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
+		end, adopt = function() end, open_look = function() end, open_licenses = nil, open_as = function(one, as) if open_at then open_at(one.at, as, nil, 0) end end, buttons = { signs = shipped.signs, most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
 		doing = work, small = smalls.small, small_again = smalls.again, usage = usage, slots = slots.new({ is_apart = function(id)
 			local one = people[id]
 			return one ~= nil and one.is_apart == true
@@ -575,19 +578,19 @@ return function(browser, parts)
 		return to
 	end
 	--: is_function(target_of, { String, String }, { Optional(String) })
-	open_at = function(at, told, links)
-		local there = window_at(at)
+	open_at = function(at, as, told, links)
+		local there, key = window_at(at, as), as and at .. "?" .. as or at
 		if there then
 			shown.activate(there.id)
 			if told then told(there.own, "") end
 			return
 		end
-		if opening[at] then return end
-		opening[at] = true
+		if opening[key] then return end
+		opening[key] = true
 		local name = name_of(at)
 		local function fail(why)
 			--: is(why, String)
-			opening[at] = nil
+			opening[key] = nil
 			local message = name .. ": " .. why
 			log(message)
 			local node = document.createElement("p")
@@ -605,8 +608,8 @@ return function(browser, parts)
 				local to = type(leads_to) == "string" and target_of(at, leads_to) or nil
 				if not to then return fail("the link's target isn't shared with this device.") end
 				if links >= MOST_LINKS then return fail("too many levels of links.") end
-				opening[at] = nil
-				if open_at then open_at(to, told, links + 1) end
+				opening[key] = nil
+				if open_at then open_at(to, as, told, links + 1) end
 				return
 			end
 			count = count + 1
@@ -615,18 +618,22 @@ return function(browser, parts)
 				local own = find_window(id)
 				return above(own and own.thing.at or at)
 			end, takes_files = first.can_arrange and thing.part(types, one, "folders.folder.Folder") ~= nil })
-			local unsaved, out = not_saved.find(at), kept[at]
-			if out == nil and unsaved then out = unsaved.out end
+			local out = nil --: is(out, Optional(Json))
+			if not as then
+				local unsaved = not_saved.find(at)
+				out = kept[at]
+				if out == nil and unsaved then out = unsaved.out end
+			end
 			thing_windows.open(program, { at = at, seen = found.value.at, type = one.type, name = own_name, value = one.value, can = one.can }, out, function(own, why)
 				if not own then return fail(why) end
-				opening[at] = nil
+				opening[key] = nil
 				windows[#windows + 1] = { id = id, own = own }
 				-- Where only one is seen, the others are there so that going back takes no time.
 				local oldest = windows[1]
 				if shown.is_single() and #windows > MOST_HIDDEN and oldest then oldest.own.close() end
 				save()
 				if told then told(own, "") end
-			end)
+			end, as)
 		end)
 	end
 
