@@ -268,6 +268,8 @@ M.people = {
 	font_face = { label = "Font", words = "face collection ttc", is_here = true },
 	font_style = { label = "Style", words = "font weight instance variable bold", is_here = true },
 	font_features = { label = "OpenType features", words = "font ligatures figures small capitals stylistic", is_here = true },
+	install_font = { label = "Install…", words = "font add system", is_here = true },
+	uninstall_font = { label = "Uninstall…", words = "font remove delete system", is_here = true },
 	font_usual = { label = "Reset axes and features", words = "font default variable opentype", is_here = true },
 	turn_left = { label = "Turn left", words = "model rotate orbit", is_here = true },
 	model_light_stronger = { label = "Stronger directional light", words = "model brighter lighting sun", is_here = true },
@@ -719,6 +721,8 @@ M.groups = {
 		font_style
 		font_features
 		font_usual
+		install_font
+		uninstall_font
 		turn_left
 		turn_right
 		turn_up

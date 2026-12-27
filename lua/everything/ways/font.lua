@@ -1,6 +1,6 @@
 -- Shows a font file: what it says of itself, a text in it that can be changed, and its characters.
 --
---   ways.new(opener) -> a Way
+--   ways.new(opener, installing) -> a Way. installing: everything.installing_fonts'; nil: fonts can't be installed here
 --   Opener: everything.opening_fonts for windows
 --     open(around, hears, told): told(opened), or told(nil, why). small(side, told, of): as Way's
 --   Hears: set_axis(tag, value): the user has moved the slider of an axis
@@ -11,6 +11,7 @@ local choosers = require("ui.chooser")
 local elements = require("ui.elements")
 local features_of = require("font.features")
 local invoking = require("actions.invoking")
+local installings = require("everything.installing_fonts")
 local json = require("web.json")
 local kinds = require("files.kinds")
 local changes = require("things.changes")
@@ -75,8 +76,8 @@ local function json_of(numbers)
 end
 --: is_function(json_of, { Map(String, Number) }, { Json })
 
-function M.new(opener)
-	--: is(opener, Opener)
+function M.new(opener, installing)
+	--: is(opener, Opener); is(installing, Optional(installings.Installing))
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		if kinds.of(around.thing.name) ~= "font" then return told(nil) end
@@ -110,6 +111,14 @@ function M.new(opener)
 			local now = opened
 			if now then now.shown:set_text(read()) end
 		end })
+		-- Where this font is installed; nil: that can't be known.
+		local installed = nil --: is(installed, Optional(installings.Found))
+		local function look_installed()
+			local own, path = face, installing and installing.path_of(around.at())
+			installed = installing and own and path and installing.find(path, own.family, own.style) or nil
+			noted:wrote("")
+		end
+		--: is_function(look_installed, {}, {})
 		-- The text that the font brought along, which another face replaces as long as nobody has changed it.
 		local offered = "" --: is(offered, String)
 		local function show(new)
@@ -120,6 +129,7 @@ function M.new(opener)
 			offered = new.sample
 			local now = opened
 			if now then now.shown:set_text(field:text()) end
+			look_installed()
 			changed()
 		end
 		--: is_function(show, { readings.Face }, {})
@@ -213,6 +223,62 @@ function M.new(opener)
 			changed()
 		end } --: is(feature_chooser, choosers.Chooser)
 
+		-- The same change with words of its own.
+		local function called(change, text)
+			--: is(change, way.Change); is(text, String)
+			local function then_look(run)
+				--: is(run, Function({ Function({ Optional(String) }, {}) }, {}))
+				return function(hear) run(function(why)
+					look_installed()
+					hear(why)
+				end) end
+			end
+			--: is_function(then_look, { Function({ Function({ Optional(String) }, {}) }, {}) }, { Function({ Function({ Optional(String) }, {}) }, {}) })
+			local kept = change.kept
+			local new = { text = text, stop = change.stop, brought = change.brought, kept = kept and function()
+				local all = kept()
+				if type(all) == "table" and all.is == "object" then all.fields.text = text else return all end
+				return all
+			end or nil, back = then_look(change.back), forth = then_look(change.forth) } --: is(new, way.Change)
+			return new
+		end
+		--: is_function(called, { way.Change, String }, { way.Change })
+		local function heard(text)
+			--: is(text, String)
+			return function(change, why)
+				if change then around.did(called(change, text)) end
+				if why ~= "" then around.say(why) end
+				look_installed()
+			end
+		end
+		--: is_function(heard, { String }, { Function({ Optional(way.Change), String }, {}) })
+		local function can_install()
+			local now = installed
+			return installing ~= nil and now ~= nil and not now.own and not now.is_other_same and around.confirm ~= nil and around.change_files ~= nil and installing.can(around.thing.name)
+		end
+		--: is_function(can_install, {}, { Boolean })
+		local function can_uninstall() return installed ~= nil and installed.own ~= nil and around.confirm ~= nil and around.change_files ~= nil end
+		--: is_function(can_uninstall, {}, { Boolean })
+		local function install()
+			local own, confirm, files, to = face, around.confirm, around.change_files, installing
+			if not own or not confirm or not files or not to then return end
+			local name = "“" .. name_of(own) .. "”"
+			confirm({ question = "Install " .. name .. "?", about = "The file will be copied to " .. to.shown(to.free(around.thing.name)) .. ". Apps that are already open may need to be restarted to use the font.", yes = "Install", run = function()
+				local why = to.ready()
+				if why then return around.say("Can't install " .. name .. ": " .. why .. ".") end
+				files.copy(around.thing, to.folder, heard("install " .. name))
+			end })
+		end
+		--: is_function(install, {}, {})
+		local function uninstall()
+			local own, confirm, files, from = face, around.confirm, around.change_files, installing
+			local path = installed and installed.own
+			if not own or not confirm or not files or not from or not path then return end
+			local name = "“" .. name_of(own) .. "”"
+			confirm({ question = "Uninstall " .. name .. "?", about = from.shown(path) .. " will be moved to the trash.", yes = "Uninstall", run = function() files.remove(path, heard("uninstall " .. name)) end })
+		end
+		--: is_function(uninstall, {}, {})
+
 		local function about(own)
 			--: is(own, readings.Face)
 			local out = {} --: is(out, List(String))
@@ -242,6 +308,14 @@ function M.new(opener)
 					for _, pair in ipairs({ { "Designer", own.designer }, { "License", own.license ~= "" and own.license or own.license_url } }) do
 						if pair[2] ~= "" then top[#top + 1] = { kind = "text", key = pair[1], look = sheet.about, text = pair[1] .. ": " .. brief(pair[2]) } end
 					end
+					local now, to = installed, installing
+					if now and to then
+						local other = now.other
+						local where = now.own and "Installed: " .. to.shown(now.own) or other and (now.is_other_same and "Installed for all users: " or "Installed from another file: ") .. to.shown(other) or nil
+						if where then top[#top + 1] = { kind = "text", key = "installed", look = sheet.about, text = where } end
+						if can_install() then top[#top + 1] = { kind = "group", key = "buttons", look = sheet.buttons, children = { { kind = "button", key = "install", text = "Install…", look = sheet.choice, press = install } } }
+						elseif can_uninstall() then top[#top + 1] = { kind = "group", key = "buttons", look = sheet.buttons, children = { { kind = "button", key = "uninstall", text = "Uninstall…", look = sheet.choice, press = uninstall } } } end
+					end
 					top[#top + 1] = { kind = "field", key = "sample", label = "Sample text", field = field }
 				end
 				return { title = around.thing.name, look = sheet, top = top, main = { kind = "document", key = "font", document = "font", label = own and name_of(own) or around.thing.name } }
@@ -258,6 +332,14 @@ function M.new(opener)
 			end, out = function() return { is = "object", fields = { face = index, axes = json_of(axes), features = json_of(features) } } end, actions = function()
 				noted:read("")
 				local out = {} --: is(out, List(invoking.Action))
+				if can_install() then out[#out + 1] = { id = "install_font", needs = {}, run = function(_, context)
+					context.finish()
+					install()
+				end } end
+				if can_uninstall() then out[#out + 1] = { id = "uninstall_font", needs = {}, run = function(_, context)
+					context.finish()
+					uninstall()
+				end } end
 				if next(axes) or next(features) then
 					out[#out + 1] = { id = "font_usual", needs = {}, run = function(_, context)
 						axes, features = {}, {}
@@ -296,6 +378,6 @@ function M.new(opener)
 	local own = { id = "font", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
 	return own
 end
---: is_function(M.new, { Opener }, { way.Way })
+--: is_function(M.new, { Opener, Optional(installings.Installing) }, { way.Way })
 
 return M
