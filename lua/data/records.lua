@@ -275,7 +275,7 @@ function M.new(o)
 			local name = names[i]
 			if not name or tables.kind(value) == "nothing" then continue end
 			local kind = tables.kind(value)
-			if kind == "nested" then return nil, "Lists and records can't be pasted into a table." end
+			if kind == "nested" then return nil, "Arrays and objects can't be pasted into a table." end
 			local source = tables.text(value)
 			if type(value) == "string" then source = parts.quoted(value) elseif type(value) == "number" then source = ("%.17g"):format(value) end
 			if type(value) == "number" and tonumber(("%.15g"):format(value)) == value then source = ("%.15g"):format(value) end
@@ -359,7 +359,7 @@ function M.new(o)
 			--: is(doc, Doc); is(run_, Function({ Entry, Inside, Change }, { Optional(String) }))
 			for _, one in ipairs(all) do
 				local record = record_at(doc, at, key, one.index)
-				if not record then return "This row isn't a record." end
+				if not record then return "This row isn't an object." end
 				local why = run_(record, doc.inside(record.value_from, record.key), one)
 				if why then return why end
 			end
@@ -454,7 +454,7 @@ function M.new(o)
 			steps[#steps + 1] = function(doc)
 				--: is(doc, Doc)
 				local record = record_at(doc, at, key, one.index)
-				if not record then return nil, "This row isn't a record." end
+				if not record then return nil, "This row isn't an object." end
 				local inside = doc.inside(record.value_from, record.key)
 				local there = named(inside, name)
 				if is_nothing then

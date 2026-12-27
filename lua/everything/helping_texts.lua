@@ -45,7 +45,7 @@ return function(helper_of, tools)
 		if #content > LONGEST then return results.later(tools, told, results.failed("The file is too large.")) end
 		if count >= MOST_AT_ONCE then return results.later(tools, told, { is = "not now", why = "Too many files are being checked.", again_in_ms = AGAIN_MS }) end
 		local helper = helper_of(name)
-		if not helper then return results.later(tools, told, results.failed("Nothing is known about this kind of file.")) end
+		if not helper then return results.later(tools, told, results.failed("No language support for this file type.")) end
 		count = count + 1
 		local is_over, running = false, nil --: is(running, Optional(results.Running))
 		local too_long
@@ -59,12 +59,12 @@ return function(helper_of, tools)
 			told(result)
 		end
 		--: is(finish, results.Told(T))
-		function too_long() finish(results.failed("It takes too long.")) end
+		function too_long() finish(results.failed("Timed out.")) end
 		--: is_function(too_long, {}, {})
 		tools.wake(too_long, tools.now_ms() + LONGEST_MS)
 		local opening = helper.open({ name = name, content = content }, function(opened)
 			if is_over then return end
-			if opened.is ~= "done" then return finish(results.failed("The file can't be read.")) end
+			if opened.is ~= "done" then return finish(results.failed("Can't read the file.")) end
 			running = ask(opened.value, finish)
 		end)
 		if not is_over and not running then running = opening end
@@ -88,7 +88,7 @@ return function(helper_of, tools)
 	local function list_problems(what, told)
 		--: is(what, text_helping.NewText); is(told, results.Told(text_helping.Problems))
 		return with(what.name, what.text, told, function(text, told_one) return text.list_problems(function(result)
-			if result.is ~= "done" then return told_one(results.failed("The problems can't be listed.")) end
+			if result.is ~= "done" then return told_one(results.failed("Can't list the problems.")) end
 			local out = {} --: is(out, List(text_helping.Problem))
 			for i, one in ipairs(result.value) do
 				if i > MOST then break end
@@ -105,7 +105,7 @@ return function(helper_of, tools)
 		return with(place.name, place.text, told, function(text, told_one)
 			local current, is_stopped = nil, false --: is(current, Optional(results.Running))
 			current = text.list_problems(function(result)
-				if result.is ~= "done" then return told_one(results.failed("The problems can't be listed.")) end
+				if result.is ~= "done" then return told_one(results.failed("Can't list the problems.")) end
 				local here, out = {}, {} --: is(here, List(helpers.Problem)); is(out, List(text_helping.Choice))
 				for _, one in ipairs(result.value) do
 					if one.from_byte <= place.at_byte and place.at_byte <= one.to_byte then here[#here + 1] = one end
@@ -142,7 +142,7 @@ return function(helper_of, tools)
 			local ask = text.complete
 			if not ask then return results.later(tools, told_one, choices_of({})) end
 			return ask(place.at_byte, function(result)
-				if result.is ~= "done" then return told_one(results.failed("There are no suggestions.")) end
+				if result.is ~= "done" then return told_one(results.failed("No suggestions.")) end
 				local out = {} --: is(out, List(text_helping.Choice))
 				for _, one in ipairs(result.value) do
 					if #out >= MOST then break end
@@ -161,7 +161,7 @@ return function(helper_of, tools)
 			local ask = text.explain
 			if not ask then return results.later(tools, told_one, explained("")) end
 			return ask(place.at_byte, function(result)
-				if result.is == "done" then told_one(explained(result.value)) else told_one(results.failed("There's no explanation.")) end
+				if result.is == "done" then told_one(explained(result.value)) else told_one(results.failed("No explanation.")) end
 			end)
 		end)
 	end

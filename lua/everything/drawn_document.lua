@@ -176,7 +176,7 @@ return function(o)
 				local again = links.again(address)
 				if again then return try_again(again) end
 				-- A link inside a book leads to a part of this page, or to nothing.
-				if document and document.read_picture and not links.loaded(address) and not address:find("^%a[%w+.-]*:") then return around.say("This place isn't in the document.") end
+				if document and document.read_picture and not links.loaded(address) and not address:find("^%a[%w+.-]*:") then return around.say("The link's target isn't in the document.") end
 				local follow = around.follow_link
 				if follow then follow(address) end
 			end })
@@ -202,7 +202,7 @@ return function(o)
 			local before = last
 			if before then before.stop() end
 			local one = readers[format]
-			if not one then return ready("This format can't be read.") end
+			if not one then return ready("Unsupported format.") end
 			last = one.reader.read({ content = content, format = one.format }, function(result)
 				if is_closed then return end
 				if result.is ~= "done" then return ready(results.why(result)) end

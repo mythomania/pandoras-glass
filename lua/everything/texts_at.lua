@@ -98,10 +98,10 @@ function M.new(o)
 		folders.find(o.folder(path:match("^(.*)/[^/]*$") ~= "" and path:match("^(.*)/[^/]*$") or "/"), name_of(path), function(found)
 			if found.is ~= "done" then return told(nil, "", results.why(found)) end
 			local entry = found.value
-			if entry.is ~= "file" then return told(nil, "", "It isn't a file any more.") end
+			if entry.is ~= "file" then return told(nil, "", "It isn't a file anymore.") end
 			entry.file.read(function(got)
 				if got.is ~= "done" then return told(nil, "", results.why(got)) end
-				if not text_files.is_text(got.value) then return told(nil, "", "It isn't a text any more.") end
+				if not text_files.is_text(got.value) then return told(nil, "", "It isn't text anymore.") end
 				told(entry.file, got.value, nil)
 			end)
 		end)
@@ -221,7 +221,7 @@ function M.new(o)
 				close(path, in_file, false)
 				return told(nil)
 			end
-			if view.given ~= in_file and view.given ~= text_files.digest(in_file) then return told("Another program changed this file.") end
+			if view.given ~= in_file and view.given ~= text_files.digest(in_file) then return told("Another app changed this file.") end
 			local replace = file.replace
 			if not replace then return told("The file can't be changed.") end
 			local now = pieces.whole(saved.content)

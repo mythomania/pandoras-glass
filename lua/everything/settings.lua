@@ -131,14 +131,14 @@ function M.new(o)
 	--: is_function(text_now, {}, { String })
 	local function tell_ignored(faults)
 		--: is(faults, List(String))
-		if #faults > 0 then o.told("Mistake in " .. M.NAME .. ": " .. table.concat(faults, "; ") .. ".") end
+		if #faults > 0 then o.told("Error in " .. M.NAME .. ": " .. table.concat(faults, "; ") .. ".") end
 	end
 	-- is_told: whether to tell the user about problems.
 	local function apply(is_told)
 		--: is(is_told, Boolean)
 		local new, why = data_value.read(spoken, text_now())
 		if not new then
-			if is_told then o.told("Can't read " .. M.NAME .. ", so the settings are unchanged: " .. tostring(why)) end
+			if is_told then o.told("Can't read " .. M.NAME .. " (settings unchanged): " .. tostring(why)) end
 			return
 		end
 		local faults = {} --: is(faults, List(String))
@@ -168,7 +168,7 @@ function M.new(o)
 			local joined, both = setting.join(spoken, before, mine, text)
 			if joined then held = joined ~= text and joined or nil end
 			local first = both[1]
-			if first then o.told(M.NAME .. " was also changed by another program. Your change to “" .. table.concat(first.names, ".") .. "” is kept.") end
+			if first then o.told(M.NAME .. " was also changed by another app. Your change to “" .. table.concat(first.names, ".") .. "” is kept.") end
 			tell()
 		end
 		apply(not shown)
@@ -187,7 +187,7 @@ function M.new(o)
 		again()
 		local text = held
 		if not text then return end
-		if not is_readable(given or "") then return not_saved("Can't read " .. M.NAME .. ", so your changes aren't saved.") end
+		if not is_readable(given or "") then return not_saved("Can't read " .. M.NAME .. ": your changes aren't saved.") end
 		is_writing, given, base, held = true, text, text, nil
 		o.write(text, function(ok, why)
 			is_writing = false

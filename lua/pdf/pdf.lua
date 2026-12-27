@@ -60,7 +60,7 @@ M.SCRIPTS = { Jpan = 128, Kore = 129, Hans = 134, Hant = 136 } --: is(M.SCRIPTS,
 --: Question = { numbers = List(Number), text = String, most_ms = Number, page = Optional(Number), turn = Optional(Number), answered = Function({ Optional(List(Number)), Optional(String) }, {}) }
 --: Started = { process = processes.Process, file = files.File }
 
-local WRONG = "its reader answered wrongly"
+local WRONG = "the reader process sent invalid data"
 
 function M.reader(o)
 	--: is(o, Options)
@@ -70,7 +70,7 @@ function M.reader(o)
 	local function begin(path, password, fonts, told)
 		--: is(path, String); is(password, Optional(String)); is(fonts, List(Font)); is(told, Function({ Optional(Started), Number, Optional(String), Boolean }, {}))
 		local library = o.library()
-		if not library then return told(nil, 0, "there is no reader for it", false) end
+		if not library then return told(nil, 0, "PDFium isn't installed", false) end
 		local file, why = o.files.open(path)
 		if not file then return told(nil, 0, why or "it can't be read", false) end
 		local own = file
@@ -94,7 +94,7 @@ function M.reader(o)
 		local process, cause = o.start(work)
 		if not process then
 			own:close()
-			return told(nil, 0, cause or "its reader can't be started", false)
+			return told(nil, 0, cause or "the reader process can't be started", false)
 		end
 		local running = process
 		-- If this fails, the process has ended, which the next question tells.
@@ -107,9 +107,9 @@ function M.reader(o)
 			if numbers and numbers[1] == 1 and count >= 1 and count <= MOST_PAGES then return told({ process = running, file = own }, count, nil, false) end
 			running:close()
 			own:close()
-			if not numbers then return told(nil, 0, stops or "its reader failed", false) end
+			if not numbers then return told(nil, 0, stops or "the reader process failed", false) end
 			if numbers[1] == 1 then return told(nil, 0, count == 0 and "it has no pages" or "it has too many pages", false) end
-			told(nil, 0, count == NO_PDF and "it isn't a PDF file, or it's damaged" or "it's damaged or protected in a way that isn't supported", count == PASSWORD)
+			told(nil, 0, count == NO_PDF and "it isn't a PDF file, or it's damaged" or "it's damaged, or its encryption isn't supported", count == PASSWORD)
 		end)
 	end
 	--: is_function(begin, { String, Optional(String), List(Font), Function({ Optional(Started), Number, Optional(String), Boolean }, {}) }, {})

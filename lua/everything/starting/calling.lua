@@ -68,7 +68,7 @@ return function(o)
 			if not runs and not is_started then
 				is_started = true
 				if o.execute(("setsid -f %s %s </dev/null >/dev/null 2>&1"):format(quoted(o.source .. "/bin/everything"), state and quoted("state=" .. directory) or "")) ~= 0 then
-					trouble = "the program can't be started"
+					trouble = "the app can't be started"
 					break
 				end
 			end

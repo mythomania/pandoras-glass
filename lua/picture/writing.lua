@@ -44,7 +44,7 @@ function M.new(o)
 		--: is(what, What)
 		local library, missing = o.library()
 		if not library then return nil, missing end
-		if not FORMATS[what.format] then return nil, "no such file can be written" end
+		if not FORMATS[what.format] then return nil, "this format can't be written" end
 		local w, h = what.width, what.height
 		if w < 1 or h < 1 or w > MOST_SIDE or h > MOST_SIDE or w % 1 > 0 or h % 1 > 0 then return nil, "a picture of this size can't be written" end
 		local icc, exif, xmp = what.icc or "", what.exif or "", what.xmp or ""

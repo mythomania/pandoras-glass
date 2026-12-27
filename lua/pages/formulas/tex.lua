@@ -71,7 +71,7 @@ local function raw(p, what)
 	--: is(p, Parser); is(what, String)
 	local token, after = peek(p)
 	if not token then
-		fail(p, what .. " without what belongs to it")
+		fail(p, what .. " without an argument")
 		return ""
 	end
 	if token ~= "{" then
@@ -281,7 +281,7 @@ local function argument_atoms(p, state, what)
 		return atoms
 	end
 	if not one or one == "}" or one == "&" or one == "\\\\" or one == "^" or one == "_" then
-		fail(p, what .. " without what belongs to it")
+		fail(p, what .. " without an argument")
 		return {}
 	end
 	if one:find("^%d$") then
@@ -317,17 +317,17 @@ local function scripted(p, state, atom)
 		local one, after = peek(p)
 		if one == "^" then
 			p.at = after
-			if sup then fail(p, "two superscripts of the same thing") end
+			if sup then fail(p, "double superscript") end
 			sup = argument(p, in_script(state), "^")
 		elseif one == "_" then
 			p.at = after
-			if sub then fail(p, "two subscripts of the same thing") end
+			if sub then fail(p, "double subscript") end
 			sub = argument(p, in_script(state), "_")
 		elseif one == "'" or one == "’" then
-			if sup then fail(p, "two superscripts of the same thing") end
+			if sup then fail(p, "double superscript") end
 			p.at, primes = after, primes + 1
 		elseif one == "\\limits" or one == "\\nolimits" then
-			if atom.class ~= "op" then fail(p, "\\limits of what has none") end
+			if atom.class ~= "op" then fail(p, "\\limits not after an operator") end
 			p.at = after
 			atom.limits = one == "\\limits" and "always" or "never"
 		else break end
@@ -422,7 +422,7 @@ local function text_until(p, state, style, variant, out)
 	end
 	--: is_function(finish, {}, {})
 	p.deep = p.deep + 1
-	if p.deep > DEEPEST then fail(p, ("more than %d groups inside each other"):format(DEEPEST)) end
+	if p.deep > DEEPEST then fail(p, ("more than %d nested groups"):format(DEEPEST)) end
 	while true do
 		local source, at = p.source, p.at
 		local name, after = source:match("^(\\%a+)%s*()", at)
@@ -443,7 +443,7 @@ local function text_until(p, state, style, variant, out)
 			local close = name == "$" and "$" or "\\)"
 			local inner = with_style(state, math.max(1, state.style))
 			out[#out + 1] = row_of(spaced(p, inner, atoms_until(p, inner, close), nil))
-			if not next_is(p, close) then fail(p, "a $ in a text without a second one") end
+			if not next_is(p, close) then fail(p, "unclosed $ in text") end
 		elseif FORMS[command] or TEXT_VARIANTS[command] then
 			finish()
 			if not next_is(p, "{") then fail(p, name) end
@@ -489,7 +489,7 @@ local function table_until(p, how, close)
 			index = index + 1
 			local column = how.column(index)
 			if not column then
-				fail(p, "more columns than there may be")
+				fail(p, "too many columns")
 				break
 			end
 			local atoms = atoms_until(p, how.state, close)
@@ -617,7 +617,7 @@ local function environment(p, state)
 	local is_small = name == "smallmatrix"
 	local style = name == "darray" and 0 or kind.style
 	local element = table_until(p, { state = with_style(state, math.max(style, state.style >= 2 and state.style or 0)), attributes = style == 0 and { displaystyle = "true" } or {}, column = column }, "\\end")
-	if not next_is(p, "\\end") or raw(p, "\\end") ~= name then fail(p, "\\begin{" .. name .. "} without its \\end") end
+	if not next_is(p, "\\end") or raw(p, "\\end") ~= name then fail(p, "\\begin{" .. name .. "} without \\end") end
 	if is_small then element = around("mstyle", { scriptlevel = "1" }, { element }) end
 	if kind.open == "" and kind.close == "" then return new_atom("ord", element, nil, nil) end
 	local parts = {}
@@ -644,7 +644,7 @@ local function fence(p, what)
 	local one, after = peek(p)
 	local text = one and (FENCES[one] or (operators.known(one, "prefix") or operators.known(one, "postfix")) and one)
 	if not text then
-		fail(p, what .. (one and " " .. one or " without what belongs to it"))
+		fail(p, what .. (one and " " .. one or " without a delimiter"))
 		return ""
 	end
 	p.at = after
@@ -988,7 +988,7 @@ local function read_atoms(p, state, close)
 	local atoms = {}
 	--: is(atoms, List(Atom))
 	p.deep = p.deep + 1
-	if p.deep > DEEPEST then fail(p, ("more than %d groups inside each other"):format(DEEPEST)) end
+	if p.deep > DEEPEST then fail(p, ("more than %d nested groups"):format(DEEPEST)) end
 	while true do
 		local one, after = peek(p)
 		if not one or one == close or ENDS[one] then break end

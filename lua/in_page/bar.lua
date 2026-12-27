@@ -92,7 +92,7 @@ function M.changes(difference, go, rule)
 			break
 		end
 		local line = region.from_after + 1
-		local name = region.to_after > line and "Lines " .. line .. " to " .. region.to_after or "Line " .. line
+		local name = region.to_after > line and "Lines " .. line .. "–" .. region.to_after or "Line " .. line
 		local inside = { { kind = "button", key = "go", look = rule("bar_press"), text = name, press = function() go(line) end } } --: is(inside, List(things.Thing))
 		local function add(key, sign, lines, from, to)
 			--: is(key, String); is(sign, String); is(lines, List(String)); is(from, Number); is(to, Number)

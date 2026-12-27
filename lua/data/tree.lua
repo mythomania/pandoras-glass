@@ -326,7 +326,7 @@ function M.language(spec)
 				for i, one in ipairs(new) do
 					local name = one.name
 					if over.kind == "record" then
-						if not name then return nil, "Entries here need a name." end
+						if not name then return nil, "Items here need a key." end
 						local own, n = name, 2
 						while names[own] do own, n = name .. " " .. n, n + 1 end
 						names[own], name = true, own
@@ -418,7 +418,7 @@ function M.language(spec)
 			--: is(entry, Entry); is(name, String)
 			local node = node_of[entry.key]
 			local over = node and node.over
-			if not node or not over or over.kind ~= "record" then return nil, "List items have no name." end
+			if not node or not over or over.kind ~= "record" then return nil, "Array items have no key." end
 			for _, one in ipairs(over.items) do if one.entry.name == name and one ~= node then return nil, "“" .. name .. "” already exists." end end
 			local made, why = spec.rename(text, node, name)
 			if not made then return nil, why end

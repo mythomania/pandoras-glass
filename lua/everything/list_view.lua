@@ -646,7 +646,7 @@ function M.new(o, around, feed)
 					local own = copy_of(filter)
 					arrange_here({ sort = nil, filter = own, layout = nil })
 					noted:wrote("all")
-					around.say(next(own) and "This folder will open with this filter" or "This folder will open without a filter")
+					around.say(next(own) and "This folder now opens with this filter" or "This folder now opens without a filter")
 				end)
 			end
 		end

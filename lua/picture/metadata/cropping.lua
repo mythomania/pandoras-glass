@@ -133,8 +133,8 @@ function M.kept(read, w, h, way)
 	end
 	if is_turned then out[#out + 1] = M.turned(way or 1) end
 	local said = {} --: is(said, List(String))
-	if #left > 0 then said[1] = words.lines("Left out, as it may show what was cropped off: ", left) end
-	if #damaged > 0 then said[#said + 1] = words.lines("Left out, as it's damaged: ", damaged) end
+	if #left > 0 then said[1] = words.lines("Removed (could show the cropped area): ", left) end
+	if #damaged > 0 then said[#said + 1] = words.lines("Removed (damaged): ", damaged) end
 	return out, #said > 0 and table.concat(said, "\n") or nil
 end
 --: is_function(M.kept, { readings.Read, Number, Number, Optional(Number) }, { List(Part), Optional(String) })

@@ -46,7 +46,7 @@ return function(o)
 	end
 	local function remember_others(is_on)
 		if not changed(settings.now().clipboard_history.record_other_programs.to(is_on)) then return end
-		say(not is_on and "Copies from other programs are no longer remembered" or desktop and "Copies from other programs are remembered now" or "This desktop doesn't tell programs what other programs copy")
+		say(not is_on and "Copies from other apps are no longer remembered" or desktop and "Copies from other apps are now remembered" or "This desktop doesn't let apps see what other apps copy")
 	end
 	local function switch_clipboard(is_on) changed(settings.now().clipboard_history.enabled.to(is_on)) end
 	-- For how long what is copied now is kept, as far as the rules don't depend on what it is.
@@ -59,7 +59,7 @@ return function(o)
 		for _, one in ipairs(excluded.value) do if one:lower() ~= id:lower() then all[#all + 1] = one end end
 		if is_so then all[#all + 1] = id end
 		if not changed(excluded.to(#all > 0 and all or nil)) then return end
-		if not is_so and clipboard_rules.leaves_out(own_rules, id) then return say("A rule in " .. o.file_name .. " excludes this program. Change it there.") end
+		if not is_so and clipboard_rules.leaves_out(own_rules, id) then return say("A rule in " .. o.file_name .. " excludes this app. Change it there.") end
 		local name = sys.clipboards.name_of(id)
 		say(is_so and "Copies from " .. name .. " are no longer remembered" or "Copies from " .. name .. " are remembered again")
 	end

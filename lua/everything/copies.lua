@@ -189,7 +189,7 @@ function M.new(o)
 	local function pause_text()
 		local till = history.paused()
 		if not till then return nil end
-		return till == math.huge and "The clipboard history is paused" or "The clipboard history is paused until " .. o.time_text(till)
+		return till == math.huge and "Clipboard history paused" or "Clipboard history paused until " .. o.time_text(till)
 	end
 	--: is_function(pause_text, {}, { Optional(String) })
 	local function item(key, label, words, run)
@@ -220,7 +220,7 @@ function M.new(o)
 		local others = o.others
 		if not others then return end
 		local name = others.name_of(id)
-		o.confirm({ question = "Don't remember copies from " .. name .. "?", about = "Copies that are already in the history stay there." .. (is_guess and " This desktop doesn't say which program copied something, so the one whose window has the focus counts. If " .. name .. " copies something in the background, it may still be remembered." or ""),
+		o.confirm({ question = "Don't remember copies from " .. name .. "?", about = "Copies that are already in the history stay there." .. (is_guess and " The app is guessed from the focused window: a copy that " .. name .. " makes in the background is still remembered." or ""),
 			yes = "Don't remember", run = function() others.leave_out(id, true) end })
 	end
 	--: is_function(leave_out, { String, Boolean }, {})
@@ -236,9 +236,9 @@ function M.new(o)
 			seen[id] = true
 			local name = others.name_of(id)
 			if others.leaves_out(id) then
-				out[#out + 1] = item("program " .. id, "Remember copies from " .. name .. " again", "include program application " .. id:gsub("%p", " "), function() others.leave_out(id, false) end)
+				out[#out + 1] = item("program " .. id, "Remember copies from " .. name .. " again", "include app program application " .. id:gsub("%p", " "), function() others.leave_out(id, false) end)
 			else
-				out[#out + 1] = item("program " .. id, "Don't remember copies from " .. name .. "…", "exclude ignore block program application " .. id:gsub("%p", " "), function() leave_out(id, one.is_guess) end)
+				out[#out + 1] = item("program " .. id, "Don't remember copies from " .. name .. "…", "exclude ignore block app program application " .. id:gsub("%p", " "), function() leave_out(id, one.is_guess) end)
 			end
 		end
 		return out
@@ -248,13 +248,13 @@ function M.new(o)
 		--: is(is_on, Boolean)
 		o.switch.set(is_on)
 		if o.switch.is_on() ~= is_on then return end
-		o.say(is_on and "The clipboard history is on" or "The clipboard history is off, and nothing you copy is remembered.\nEarlier copies stay until they expire. To delete them now, search for “Clear clipboard history”.")
+		o.say(is_on and "Clipboard history on" or "Clipboard history off.\nEarlier copies stay until they expire. To delete them now: “Clear clipboard history”.")
 	end
 	--: is_function(set_on, { Boolean }, {})
 	local function clear()
-		o.confirm({ question = "Clear the clipboard history?", about = "All copies will be deleted permanently, except for what is on the shelf. This can't be undone.", yes = "Clear", run = function()
+		o.confirm({ question = "Clear the clipboard history?", about = "All copies are deleted permanently, except those on the shelf. This can't be undone.", yes = "Clear", run = function()
 			if history.last() then o.clear_clipboard() end
-			history.erase_all(function(why) o.say(why and "Can't clear the clipboard history: " .. why or "The clipboard history was cleared") end)
+			history.erase_all(function(why) o.say(why and "Can't clear the clipboard history: " .. why or "Clipboard history cleared") end)
 		end })
 	end
 	local function introduction(shortcut)
@@ -262,9 +262,9 @@ function M.new(o)
 		if not o.switch.is_on() then return nil end
 		local others, days = o.others, o.switch.days()
 		local has_others = others ~= nil and others.is_on()
-		return "Everything is also a clipboard manager.\nWhile it's running, what you copy" .. (has_others and " in any program" or " in it") .. " is remembered" .. (days and (" for %g days"):format(days) or "")
-			.. ".\nPasswords that are marked as secret aren't." .. (shortcut and "\n" .. shortcut .. " shows the clipboard history." or "") .. (has_others and others ~= nil and others.uses_x11() and "\nOn this desktop, that keeps XWayland running, which takes about 50 MB of memory." or "")
-			.. "\nTo turn it off, search for “Turn off clipboard history”."
+		return "Clipboard history is on.\nCopies" .. (has_others and " from any app" or " from this app") .. " are kept" .. (days and (" for %g days"):format(days) or "")
+			.. ".\nPasswords marked as secret aren't kept." .. (shortcut and "\n" .. shortcut .. " shows the clipboard history." or "") .. (has_others and others ~= nil and others.uses_x11() and "\nXWayland keeps running for it (about 50 MB of memory)." or "")
+			.. "\nTo turn it off: “Turn off clipboard history”."
 	end
 	--: is_function(introduction, { Optional(String) }, { Optional(String) })
 	local function commands()
@@ -273,14 +273,14 @@ function M.new(o)
 			--: is(seconds, Optional(Number))
 			return function()
 				history.pause(seconds)
-				o.say(pause_text() or "The clipboard history is on")
+				o.say(pause_text() or "Clipboard history on")
 			end
 		end
 		--: is_function(pause, { Optional(Number) }, { Function({}, {}) })
 		local is_on = o.switch.is_on()
 		if not is_on then
 			local on = item("on", "Turn on clipboard history", "remember start enable", function() set_on(true) end)
-			on.is_first, on.is_last, on.note = true, nil, "The clipboard history is off"
+			on.is_first, on.is_last, on.note = true, nil, "Clipboard history off"
 			out[1] = on
 		elseif history.paused() then
 			local resume = item("resume", "Resume clipboard history", "pause continue remember", pause(0))
@@ -295,10 +295,10 @@ function M.new(o)
 		out[#out + 1] = item("clear", "Clear clipboard history…", "delete remove erase all permanently", clear)
 		local others = is_on and o.others or nil
 		if others and others.is_on() then
-			out[#out + 1] = item("others", "Stop remembering copies from other programs", "all applications system desktop off", function() others.set(false) end)
+			out[#out + 1] = item("others", "Don't remember copies from other apps", "all applications programs system desktop off stop", function() others.set(false) end)
 		elseif others then
-			out[#out + 1] = item("others", "Remember copies from other programs…", "all applications system desktop on", function()
-				o.confirm({ question = "Remember copies from other programs?", about = "Whatever you copy in any program will be saved in the clipboard history, without encryption. Passwords are only left out if the program marks them as secret." .. (others.needs_x11() and " On this desktop, XWayland will also keep running, which takes about 50 MB of memory." or ""),
+			out[#out + 1] = item("others", "Remember copies from other apps…", "all applications programs system desktop on", function()
+				o.confirm({ question = "Remember copies from other apps?", about = "Everything you copy in any app is saved in the clipboard history, unencrypted. Passwords are left out only if the app marks them as secret." .. (others.needs_x11() and " XWayland also keeps running (about 50 MB of memory)." or ""),
 					yes = "Remember", run = function() others.set(true) end })
 			end)
 		end
@@ -311,7 +311,7 @@ function M.new(o)
 	local function show_history(inside)
 		--: is(inside, Optional(ui_windows.Inside))
 		local finder = nil --: is(finder, Optional(finders.Finder))
-		finder = o.open_list({ title = TITLE, help = "Text in a copy, or the name of a file", nothing = function(words) return words == "" and "Nothing has been copied yet" or "No copies with “" .. words .. "”" end, ask = function(words, add)
+		finder = o.open_list({ title = TITLE, help = "Copied text or file name", nothing = function(words) return words == "" and "No copies yet" or "No copies with “" .. words .. "”" end, ask = function(words, add)
 			local all = commands()
 			history.find("", function(every)
 			for _, one in ipairs(about_programs(every, words)) do all[#all + 1] = one end
@@ -382,11 +382,11 @@ function M.new(o)
 					-- A field takes only text, and the markup is text as well.
 					local as_text = type_ == "text/html" and { types = { [formats.TEXT] = true }, read = function(_, fn) given.read(type_, fn) end, take = given.take, done = given.done } or nil --: is(as_text, Optional(selections.Given))
 					local own = { types = only, read = given.read, take = given.take, done = given.done } --: is(own, selections.Given)
-					if not inside.paste(own) and not (as_text and inside.paste(as_text)) then o.say("This can't be pasted here as " .. label:lower()) end
+					if not inside.paste(own) and not (as_text and inside.paste(as_text)) then o.say("Can't paste here as " .. label:lower()) end
 				end)
 			end }
 		end
-		if #items == 0 then return o.say("The clipboard has nothing that can be pasted here") end
+		if #items == 0 then return o.say("Nothing on the clipboard can be pasted here") end
 		o.open_list({ title = "Paste as", help = "Format", nothing = function(words) return "No format with “" .. words .. "”" end, ask = function(words, add)
 			local out = {} --: is(out, List(palettes.Item))
 			for _, one in ipairs(items) do if (one.label .. " " .. (one.words or "")):lower():find(words:lower(), 1, true) then out[#out + 1] = one end end

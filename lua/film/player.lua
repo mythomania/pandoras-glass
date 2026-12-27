@@ -192,7 +192,7 @@ function want_sound(self)
 			if self.sound_good >= GOOD then self.sound_failures = 0 end
 		else
 			self.sound_failures, self.sound_good = self.sound_failures + 1, 0
-			failed(self, self.sound_failures, why or "there is no sound")
+			failed(self, self.sound_failures, why or "there is no audio")
 		end
 		start(self)
 		want_sound(self)
@@ -688,7 +688,7 @@ function Player:listen(n)
 	stand(self)
 	forget_sound(self)
 	self.track = n
-	if sound and sound.rate > MOST_RATE then self.track, self.problem = nil, "a sound with " .. sound.rate .. " samples per second can't be played" end
+	if sound and sound.rate > MOST_RATE then self.track, self.problem = nil, "a sample rate of " .. sound.rate .. " Hz can't be played" end
 	sound_from(self)
 	start(self)
 end

@@ -650,7 +650,7 @@ local function work(disk, memory, random, now_ms)
 		local path, before = text(given[1]), status_of(given[2])
 		return with_file(path, before, function(held)
 			local set = disk.set_changed
-			if not set then return nil, "times can't be set here" end
+			if not set then return nil, "timestamps can't be set here" end
 			local ok, why = set(held.path, number(given[3]), number(given[4]))
 			local now = held.status()
 			if not ok or not now then return nil, why end
@@ -779,12 +779,12 @@ local function work(disk, memory, random, now_ms)
 			if own.takes then own.made[#own.made + 1] = { path = target, is_folder = true } end
 			local all, trouble = disk.list(source)
 			if not all then miss(called, trouble) end
-			if own.takes and all and #all > 0 and not disk.can_write(source) then return called .. " is read-only, so nothing can be moved out of it" end
+			if own.takes and all and #all > 0 and not disk.can_write(source) then return called .. " is read-only" end
 			for _, one in ipairs(all or {}) do
 				local inside, there, path = at_path(source, one.name), at_path(target, one.name), called .. "/" .. one.name
 				local now, unknown = disk.status(inside)
 				if not now then miss(path, unknown)
-				elseif own.takes and now.kind == "dir" and now.device ~= before.device then return path .. " is on another file system, such as a mounted disk"
+				elseif own.takes and now.kind == "dir" and now.device ~= before.device then return path .. " is on another file system"
 				elseif now.kind == "dir" then why = copy_dir(inside, there, path, now)
 				elseif now.kind == "file" then why = copy_file(inside, there, path, now)
 				elseif now.kind == "link" then
@@ -902,7 +902,7 @@ local function work(disk, memory, random, now_ms)
 		end
 		if given[6] == true and not disk.can_write(from.path) then
 			close_both()
-			return nil, paths.dirname(path) .. " is read-only, so nothing can be moved out of it"
+			return nil, paths.dirname(path) .. " is read-only"
 		end
 		copy_count = copy_count + 1
 		local id = tostring(copy_count)

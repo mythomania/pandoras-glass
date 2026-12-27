@@ -110,9 +110,9 @@ return function(options)
 			--: is(body, String)
 			--: is(step, Number)
 			local port = address.port
-			if address.scheme ~= "http" and address.scheme ~= "https" or not port then return later(address.scheme .. ": addresses aren't supported") end
+			if address.scheme ~= "http" and address.scheme ~= "https" or not port then return later(address.scheme .. ": URLs aren't supported") end
 			local reach = options.reach_of(address.scheme, address.host, port)
-			if not reach then return later("nobody may go to " .. address.host .. " from here") end
+			if not reach then return later("access to " .. address.host .. " isn't allowed") end
 			local headers, is_same_place = {}, address.host == first.host and port == first.port and address.scheme == first.scheme
 			--: is(headers, List(http.Header))
 			for _, one in ipairs(options.headers) do headers[#headers + 1] = one end
@@ -133,13 +133,13 @@ return function(options)
 				local other = REDIRECTED[head.status] and leads_to and addresses.inside(address, leads_to)
 				if other then
 					if step >= MOST_STEPS then
-						next_ = function() finish(results.failed("it only leads on to other addresses")) end
+						next_ = function() finish(results.failed("too many redirects")) end
 						return
 					end
 					if not other.fragment then other.fragment = address.fragment end
 					local follows = options.follows
 					if follows and not follows(other) then
-						next_ = function() finish(results.failed("it leads to another address: " .. addresses.write(other))) end
+						next_ = function() finish(results.failed("it redirects to another URL: " .. addresses.write(other))) end
 						return
 					end
 					local keeps = head.status == 307 or head.status == 308
@@ -173,7 +173,7 @@ return function(options)
 		local function watch()
 			if is_over then return end
 			if tools.now_ms() - heard_ms < SILENT_MS then return tools.wake(watch, heard_ms + SILENT_MS) end
-			problem = problem or results.failed("the server doesn't answer")
+			problem = problem or results.failed("the server doesn't respond")
 			if running then running.stop() end
 		end
 		--: is_function(watch, {}, {})

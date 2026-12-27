@@ -74,7 +74,7 @@ local function searched(tools, look, others)
 			if not new then return results.later(tools, told, results.failed(why or "It isn't available.")) end
 			own, opened[asked.source] = new, new
 		end
-		if not own then return results.later(tools, told, results.failed("There is no such source.")) end
+		if not own then return results.later(tools, told, results.failed("No such source.")) end
 		local ask = own.ask
 		return in_parts(tools, told, function(add, ended)
 			return ask(asked.words, function(entries)

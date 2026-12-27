@@ -48,7 +48,7 @@ local SLOW_MS = 40
 -- After this time without a move (ms), the view is drawn at full size again.
 local RESTS_MS = 150
 -- Said above a picture that stands for the model (Shown.load), with the button that loads it.
-local STILL = "This model is large for this device, so this is a picture of it."
+local STILL = "Large model: shown as a picture."
 
 local function is_model(name)
 	--: is(name, String)

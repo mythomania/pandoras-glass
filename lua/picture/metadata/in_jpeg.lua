@@ -31,8 +31,8 @@ local function segments(s, failed)
 	while true do
 		-- Any number of 0xFF can be before a marker.
 		at = s:match("^\255*()\255[^\255]", at) or at
-		if at + 1 > #s then return fail("the file ends too early") end
-		if s:byte(at) ~= 0xFF then return fail("there is no marker where one should be") end
+		if at + 1 > #s then return fail("the file is truncated") end
+		if s:byte(at) ~= 0xFF then return fail("a JPEG marker is missing") end
 		local marker = s:byte(at + 1) or 0
 		if marker == EOI then
 			out[#out + 1] = { marker = marker, at = at, from = at + 2, to = at + 1 }
@@ -42,10 +42,10 @@ local function segments(s, failed)
 		else
 			local size = at + 3 <= #s and number(s, at + 2, 2, false) or 0
 			local to = at + 1 + size
-			if size < 2 or to > #s then return fail("the file ends too early") end
+			if size < 2 or to > #s then return fail("the file is truncated") end
 			if marker == SOS then
 				local stop = s:find("\255[^%z\255\208-\215]", to + 1)
-				if not stop then return fail("the file ends inside of the image") end
+				if not stop then return fail("the image data is truncated") end
 				to = stop - 1
 			end
 			out[#out + 1] = { marker = marker, at = at, from = at + 4, to = to }

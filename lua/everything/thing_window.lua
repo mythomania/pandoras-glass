@@ -763,7 +763,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local before = seen_now().background
 			ask_line(people.behind_picture and people.behind_picture.asks or "", before and before.file or "", function(text)
 				local file = text:match("^%s*(.-)%s*$") or ""
-				if not texts.starts(file, "/") and not texts.starts(file, "~/") then return say("Enter a path that begins with / or ~/") end
+				if not texts.starts(file, "/") and not texts.starts(file, "~/") then return say("Enter a path that starts with / or ~/") end
 				local step, why = changes.change(key, function(layer) return { layer.transparent_picture_background.to("picture"), layer.background_picture.path.to(file) } end)
 				did(step and look_change("“" .. plain_label("behind_picture") .. "”", step) or nil, why)
 			end)
@@ -794,7 +794,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 					local given = attempt(function() return json.read_any("[" .. (text:match("^%s*(.-)%s*$") or ""):gsub("[%s,]+", ",") .. "]") end) --: is(given, Optional(Json))
 					local items = type(given) == "table" and given.is == "list" and given.items or nil
 					for _, size in ipairs(items or {}) do if type(size) == "number" and size >= 0 and size <= declared_settings.MOST_EDGE and size % 1 == 0 then all[#all + 1] = size end end
-					if not items or #all ~= #items or #all ~= 0 and #all ~= 1 and #all ~= 4 then return say("Enter one whole number, or four: top, right, bottom, left") end
+					if not items or #all ~= #items or #all ~= 0 and #all ~= 1 and #all ~= 4 then return say("Enter 1 or 4 whole numbers: top, right, bottom, left") end
 					local one = all[1]
 					if #all == 1 and one then all = { one, one, one, one } end
 					local step, why = changes.change(key, function(layer) return { layer.picture.nine_patch_edges_pixels.to(#all == 4 and all or nil) } end)
@@ -895,7 +895,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		-- Each opens a window.
 		local function each(open)
 			--: is(open, Function({ Thing }, {}))
-			if count_of(what) > MOST_WINDOWS then return say(("That would open %d windows. Select at most %d items."):format(count_of(what), MOST_WINDOWS)) end
+			if count_of(what) > MOST_WINDOWS then return say(("Can't open %d windows at once. Select at most %d items."):format(count_of(what), MOST_WINDOWS)) end
 			for _, one in ipairs(what) do open(one) end
 		end
 		--: is_function(each, { Function({ Thing }, {}) }, {})
@@ -1160,7 +1160,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				is_done, preparing = true, nil
 				say("")
 				-- What was offered went by a few of them.
-				if not run(id, all, trigger, more) then say("Not all of the selected items allow that.") end
+				if not run(id, all, trigger, more) then say("Not available for all selected items.") end
 			end)
 			if not is_done then
 				preparing = stop
@@ -1800,13 +1800,13 @@ function M.open(program, first, saved, told, as, spot, inside)
 				-- The folders in it aren't watched.
 				if new.things then looked() end
 			end,
-			move_refused = function() say("This desktop doesn't move windows by their controls. Hold Super and drag the window instead.") end, used = program.save,
+			move_refused = function() say("This desktop can't move a window by its handle. Hold Super and drag the window.") end, used = program.save,
 			picks = function(paths)
 				local asked = program.asked
 				if not asked then return false end
 				local one = what_at(paths)[1]
 				local folder = one and thing.part(types, one, KIND)
-				if folder then asked.got(folder.seen) else say("That isn't a folder. To cancel, press " .. (bindings.shown(program.bindings, "cancel") or "Esc") .. ".") end
+				if folder then asked.got(folder.seen) else say("Not a folder. To cancel, press " .. (bindings.shown(program.bindings, "cancel") or "Esc") .. ".") end
 				return true
 			end,
 			passing = { under = function(paths, x, y)
@@ -1883,7 +1883,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 	local function ask_way(i)
 		--: is(i, Number)
 		local by = program.ways[i]
-		if not by then return told(nil, "Can't show “" .. mine.name .. "”: unsupported file type.") end
+		if not by then return told(nil, "Can't open “" .. mine.name .. "”: unsupported file type.") end
 		local part = thing.part(types, mine, by.shows)
 		if not part or (by.asked and by.id or nil) ~= as then
 			ask_way(i + 1)
@@ -1921,7 +1921,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				reach.call(at, "read", nil, function(got)
 					if got.is ~= "done" then return hear(got) end
 					local value = got.value.value
-					if type(value) ~= "string" then return hear(results.failed("It has no readable content.")) end
+					if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
 					exact_at = at
 					if one then own_thing.seen, own_thing.value = found.value.at, one.value end
 					hear(results.done(value))
@@ -1943,7 +1943,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 					reach.call(at, "read_part", { is = "object", fields = { from_byte = from, count_bytes = text_files.PART } }, function(got)
 						if got.is ~= "done" then return hear(got) end
 						local value = got.value.value
-						if type(value) ~= "string" then return hear(results.failed("It has no readable content.")) end
+						if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
 						from = from + text_files.PART
 						local is_last = type(size) ~= "number" or from >= size
 						local goes_on = take(value, is_last)
@@ -2130,7 +2130,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				reach.call(part.at, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)
 					if got.is ~= "done" then return hear(got) end
 					local value = got.value.value
-					if type(value) ~= "string" then return hear(results.failed("It has no readable content.")) end
+					if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
 					hear(results.done(value))
 				end)
 			end, read = read_once }, function(new)
