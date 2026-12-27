@@ -285,6 +285,7 @@ local memory = require("bind.memory")
 --: 	opendir = Function({ String }, { Optional(DIR), Optional(Number) }),
 --: 	pipe2 = Function({ Number }, { Optional(Descriptor), Optional(Descriptor), Optional(Number) }),
 --: 	poll = Function({ pollfd, Number }, { Optional(Number), Optional(Number) }),
+--: 	posix_getdents = Function({ Descriptor, Bytes, Number }, { Optional(Number), Optional(Number) }),
 --: 	posix_openpt = Function({ Number }, { Optional(Descriptor), Optional(Number) }),
 --: 	posix_spawn = Function({ String, Optional(posix_spawn_file_actions_t), Optional(posix_spawnattr_t), List(String), List(String) }, { Optional(Number), Optional(Number) }),
 --: 	posix_spawn_file_actions_addchdir_np = Function({ posix_spawn_file_actions_t, String }, { Boolean, Optional(Number) }),
