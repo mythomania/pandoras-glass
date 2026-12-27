@@ -45,7 +45,7 @@ return function(o)
 				if found.is ~= "done" then return fail(results.why(found)) end
 				local entry = found.value
 				if not names[i + 1] then return next_(entry, from) end
-				if entry.is ~= "folder" then return fail(name .. " isn't a folder.") end
+				if entry.is ~= "folder" then return fail("“" .. name .. "” isn't a folder.") end
 				go_on(entry, i + 1)
 			end))
 		end

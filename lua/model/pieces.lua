@@ -1,27 +1,27 @@
--- One picture of a scene as pieces of which each costs a known amount at most, so that the orders for a graphics card
+-- One frame of a scene as pieces of which each costs a known amount at most, so that the orders for the GPU
 -- can be filled up to a limit (model.card_drawer). A piece is a run of a draw's triangles and the rectangle of the
--- picture outside of which nothing of it is drawn (its scissor). What it costs at most is what `cost` says for that
+-- frame outside of which nothing of it is drawn (its scissor). What it costs at most is what `cost` says for that
 -- many vertices and pixels. Each triangle covers at most the rectangle, and all of them together at most what
 -- follows from their areas and perimeters in the mesh and the largest magnification within their box. Boxes and sizes
 -- are what scene.check_primitive calculated from the same bytes that are drawn.
 --
--- The card calculates where a corner is with 32-bit floats, and this with 64 bits. Far from the origin the card's
+-- The GPU calculates where a corner is with 32-bit floats, and this with 64 bits. Far from the origin the GPU's
 -- corners land on a coarse grid, so a triangle that is small here can be large there. So how far a corner can be off
 -- on the screen (from the sizes of all that is added up for it) widens each triangle and its rectangle, and where that
 -- isn't small, only the rectangle counts.
 --
---   pieces.new(draw_of, to_screen, w, h) -> a Walk through one picture of w x h pixels. draw_of(i): the ith of the draws, or nil, in the order in which
+--   pieces.new(draw_of, to_screen, w, h) -> a Walk through one frame of w x h pixels. draw_of(i): the ith of the draws, or nil, in the order in which
 --     they're drawn. to_screen: as model.camera's Projection has it
 --   walk.fill(cost, limit, work, add) -> goes on, and says why it stopped:
 --       "full": nothing more goes into this order. The next call is for the next order
 --       "more": it has calculated `work` boxes. The next call goes on with the same order
---       "done": that was all of the picture
+--       "done": that was all of the frame
 --       "stuck": a single triangle on a single pixel costs more than the limit
 --     cost(count, pixels) -> what count vertices cost at most whose triangles cover so many pixels in all, with what a draw costs
 --       besides. limit: the most that an order's pieces cost together. add(draw, first, count, x, y, w, h, pixels): this
 --       piece is in the order: of draw_of(draw), count vertices from vertex `first`, in this rectangle, for which at most so many fragments are calculated
 --
---   pieces.check(draw_of, to_screen) -> "fits", or why a card's 32-bit numbers can't hold this picture: "large" if a
+--   pieces.check(draw_of, to_screen) -> "fits", or why a GPU's 32-bit numbers can't hold this frame: "large" if a
 --     draw reaches too far in the scene, "small" if all of the scene is too near its origin, "far" if to_screen itself
 --     doesn't fit into 32-bit numbers, which no view does that the Way lets one zoom to
 --
@@ -36,7 +36,7 @@ local abs, floor, ceil, max, min, sqrt, huge = math.abs, math.floor, math.ceil, 
 local most_pixels = solid.most_pixels
 
 -- count: vertices. matrix: from the mesh's coordinates to the scene's. least, most, boxes, sizes: as a Primitive has them;
--- without them all of the picture is its rectangle.
+-- without them all of the frame is its rectangle.
 --: Drawn = { count = Number, matrix = List(Number), least = Optional(List(Number)), most = Optional(List(Number)), boxes = Optional(List(Number)), sizes = Optional(List(Number)) }
 --: Task = { draw = Number, first = Number, count = Number, x = Number, y = Number, w = Number, h = Number, pixels = Number }
 --: Cost = Function({ Number, Number }, { Number })
@@ -48,19 +48,19 @@ local most_pixels = solid.most_pixels
 local PART = 1 / 4
 -- Clip space's w below which a corner counts as behind the viewer.
 local BEHIND = 1e-6
--- How far off the card's sum of products can be, as a part of the sum of their sizes: the matrices are rounded to 24
+-- How far off the GPU's sum of products can be, as a part of the sum of their sizes: the matrices are rounded to 24
 -- bits, and so is each of about ten steps from a position to clip space.
 local OFF = 2 ^ -20
--- The ends of a 32-bit float's range. Above 2^127 a number is infinity on the card while it's finite here, so a box
--- whose largest possible product is above FAR can be anywhere. Below 2^-126 a card may make a number 0: each
+-- The ends of a 32-bit float's range. Above 2^127 a number is infinity on the GPU while it's finite here, so a box
+-- whose largest possible product is above FAR can be anywhere. Below 2^-126 a GPU may make a number 0: each
 -- coordinate, each entry of the two matrices and each product, which is less than 2^7 such numbers per corner, each
 -- of them multiplied by at most the largest of what follows it. NEAR times the largest product covers them.
 local FAR, NEAR = 2 ^ 100, 2 ^ -119
--- What the card's rounding to parts of a pixel adds (pixels).
+-- What the GPU's rounding to parts of a pixel adds (pixels).
 local SNAPS = 1 / 16
 
 -- scale: by how much the scene was made larger for the draws' matrices (model.on_card's fold). A scene that had to
--- be made larger by more than FAR is one whose stored numbers a card may take for 0.
+-- be made larger by more than FAR is one whose stored numbers a GPU may take for 0.
 function M.check(draw_of, to_screen, scale)
 	--: is(draw_of, Function({ Number }, { Optional(Drawn) })); is(to_screen, List(Number)); is(scale, Number)
 	if not (scale < FAR) then return "small" end
@@ -100,8 +100,8 @@ function M.new(draw_of, to_screen, w, h)
 	-- is_open: an order is being filled, of which `left` is free.
 	local left, is_used, is_open, worked = 0, false, false, 0
 
-	-- The rectangle around a box on the screen: x, y, w, h; w = 0 if nothing of it is in the picture. And how many times
-	-- longer than in the mesh a line in it can be on the screen, at most; and how far off a corner can be where the card
+	-- The rectangle around a box on the screen: x, y, w, h; w = 0 if nothing of it is in the frame. And how many times
+	-- longer than in the mesh a line in it can be on the screen, at most; and how far off a corner can be where the GPU
 	-- puts it (pixels).
 	local function rectangle(lx, ly, lz, mx, my, mz)
 		--: is(lx, Number); is(ly, Number); is(lz, Number); is(mx, Number); is(my, Number); is(mz, Number)
@@ -129,9 +129,9 @@ function M.new(draw_of, to_screen, w, h)
 				behind = behind + 1
 			end
 		end
-		-- Behind the viewer for the card too.
+		-- Behind the viewer for the GPU too.
 		if behind == 8 and farthest + off_w < 0 then return 0, 0, 0, 0, 0, 0 end
-		-- Where the card's w can be half of this one or less, or isn't a number, the box can be anywhere for it.
+		-- Where the GPU's w can be half of this one or less, or isn't a number, the box can be anywhere for it.
 		if behind == 8 or not (off_w < nearest / 2 and off_x < huge and off_y < huge) then return 0, 0, w, h, huge, huge end
 		-- A box that the viewer's plane goes through can be anywhere on the screen.
 		if behind > 0 or x0 ~= x0 or y0 ~= y0 or x1 ~= x1 or y1 ~= y1 then return 0, 0, w, h, huge, huge end
@@ -140,7 +140,7 @@ function M.new(draw_of, to_screen, w, h)
 		local off_down = (off_y + max(abs(y0), abs(y1)) * off_w) / nearest * h / 2
 		local off = sqrt(off_across * off_across + off_down * off_down) + SNAPS
 		if not (off < w + h) then return 0, 0, w, h, huge, huge end
-		-- One pixel more on each side, for what rounding does on the card.
+		-- One pixel more on each side, for what rounding does on the GPU.
 		local left_x, top = max(0, floor((x0 * 0.5 + 0.5) * w - off) - 1), max(0, floor((y0 * 0.5 + 0.5) * h - off) - 1)
 		local right, bottom = min(w, ceil((x1 * 0.5 + 0.5) * w + off) + 1), min(h, ceil((y1 * 0.5 + 0.5) * h + off) + 1)
 		if right <= left_x or bottom <= top then return 0, 0, 0, 0, 0, 0 end
@@ -188,7 +188,7 @@ function M.new(draw_of, to_screen, w, h)
 					local sum = 0
 					for k = 0, 3 do sum = sum + (to_screen[row + 4 * k] or 0) * (matrix[k + 1 + 4 * column] or 0) end
 					by[row + 4 * column] = sum
-					-- The card first goes to the scene with `matrix` and then to the screen, so what it adds up is as large as this.
+					-- The GPU first goes to the scene with `matrix` and then to the screen, so what it adds up is as large as this.
 					local size = 0
 					for k = 0, 3 do size = size + abs(to_screen[row + 4 * k] or 0) * abs(matrix[k + 1 + 4 * column] or 0) end
 					sizes_by[row + 4 * column] = size
@@ -238,7 +238,7 @@ function M.new(draw_of, to_screen, w, h)
 			local bx, by_y, bw, bh, by_times, by_off = box_of(boxes, triangle / scenes.BOX)
 			local more = min(scenes.BOX, triangles - triangle)
 			if bw == 0 then
-				-- What isn't in the picture ends the run, and isn't drawn.
+				-- What isn't in the frame ends the run, and isn't drawn.
 				triangle = triangle + more
 				break
 			end

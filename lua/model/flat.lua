@@ -1,5 +1,5 @@
 -- A Scene as a row of numbers and a row of bytes: how it gets from the locked process that read the file (model.work) to
--- the program (model.reading). The process may be in the hands of whoever made the file, so `read` believes nothing: what
+-- the app (model.reading). The process may be in the hands of whoever made the file, so `read` believes nothing: what
 -- it gives is a Scene as model.scene describes it, or it raises an error.
 --
 --   flat.write(scene, to): to: { put_number(number), put_text(text), put_bytes(bytes) }, called in the order of the format
@@ -19,7 +19,7 @@
 --
 -- What `read` checks, besides the form: every number is finite; every count, offset and size is whole, not negative and
 -- below 2^53; a list is no longer than the numbers that are left, so memory is only taken for what was sent; every index
--- names an item that exists; every View lies within its buffer as the Scene says its size (scene.is_within), and a picture
+-- names an item that exists; every View lies within its buffer as the Scene says its size (scene.is_within), and an image
 -- within its buffer; an attribute has as many elements as its primitive has vertices; names of other files have no part that is
 -- "", "." or ".." or contains a slash, a backslash or a NUL; texts for people are UTF-8; the nodes are a forest, in which each
 -- node is among the children of its parent exactly once; roots have no parent. `least` and `most` of a primitive don't cross: they are nil.

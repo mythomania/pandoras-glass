@@ -6,6 +6,10 @@
 --     feed: what the Way says of its list:
 --       kind: as everything.arranging has it. at_of(key): the address of the thing with this key. sample(keys): a list that stands for many things (way.Manys); nil: things are there anyway
 --       reload(done): reads everything again; done(nil), or done(why). ask(): something may have changed
+--       arranged(), arrange(new): the sort, filter and layout of this list, and writing them, where the settings have none for its kind; what is nil in them is as the kind says, or stays.
+--         nil: they are the settings' for folders, written by the window (way.Around's arrange)
+--       stays_at_beginning: a view that shows the beginning of the list goes on showing it when rows come before the first, as in a list whose rows change places by themselves.
+--         Else what is seen stays where it is, and what comes before it is above
 --   Has: what the list has now. supply: as everything.arranging has it. thing(key): made when it's asked for, so ask again rather than keep many
 --   Shown:
 --     view: the way.View. Hand it on once came() was called
@@ -60,6 +64,14 @@ local M = {}
 --:   sample = Optional(Function({ List(String) }, { List(Thing) })),
 --:   reload = Function({ Function({ Optional(String) }, {}) }, {}),
 --:   ask = Function({}, {}),
+--:   arranged = Optional(Function({}, { arranging.Arranged })),
+--:   arrange = Optional(Function({ arranging.Arranged }, {})),
+--:   stays_at_beginning = Optional(Boolean),
+--: }
+--: Said = {
+--:   sort = Map(String, String),
+--:   filter = Map(String, String),
+--:   layout = Map(String, String),
 --: }
 --: Has = {
 --:   supply = arranging.Supply,
@@ -101,6 +113,13 @@ function M.new(o, around, feed)
 	local types, kept, noted, kind = around.types, around.kept, changes.new(), feed.kind
 	local BEGINS_DOWN = {} --: is(BEGINS_DOWN, Set(String))
 	for _, one in ipairs(kind.parts) do if one.begins_down then BEGINS_DOWN[one.id] = true end end
+	local function said_now()
+		local own = feed.arranged and feed.arranged()
+		local seen = not own and around.seen(kind.id, around.thing) or nil
+		if seen then return { sort = seen.sort, filter = seen.filter, layout = seen.layout } end
+		return { sort = own and own.sort or kind.sort, filter = own and own.filter or {}, layout = own and own.layout or kind.layout }
+	end
+	--: is_function(said_now, {}, { Said })
 	local saved = around.saved
 	local was, scale = type(saved) == "table" and saved.is == "object" and saved.fields.scale or nil, 1
 	if type(was) == "number" then scale = was end
@@ -120,7 +139,7 @@ function M.new(o, around, feed)
 	local saved_filter = type(saved) == "table" and saved.is == "object" and saved.fields.filter or nil
 	if type(saved_filter) == "table" and saved_filter.is == "object" then
 		for key, one in pairs(saved_filter.fields) do if type(one) == "string" then filter[key] = one end end
-	else filter = copy_of(around.seen(kind.id, around.thing).filter) end
+	else filter = copy_of(said_now().filter) end
 	-- held: what is dragged over it, as an item that isn't there yet. held_key: its name, and a number if there is one of that name.
 	local held, held_key = nil, nil --: is(held, Optional(way.Held)); is(held_key, Optional(String))
 	local over = nil --: is(over, Optional(String))
@@ -146,10 +165,10 @@ function M.new(o, around, feed)
 	local source = { count = function()
 		noted:read("all")
 		return order.count()
-	end, key_at = function(i) return order.key_at(i) end, index_of = function(key) return order.index_of(key) end, name = function(key) return is_cut(key) and key .. ", cut" or key end, stays = function(key)
+	end, key_at = function(i) return order.key_at(i) end, index_of = function(key) return order.index_of(key) end, name = function(key) return has.supply.name(key) .. (is_cut(key) and ", cut" or "") end, stays = function(key)
 		if not stays_due then return nil, false end
 		stays_due = false
-		return order.stays(key)
+		return order.stays(key, feed.stays_at_beginning == true)
 	end } --: is(source, controls.Source)
 	local choice = kept:choice("all")
 	local list = nil --: is(list, Optional(lists.ListBox))
@@ -197,7 +216,7 @@ function M.new(o, around, feed)
 	-- layout, parts and wides are as the settings say: what is shown of each item, and how wide its columns are; wides: nil as tiles.
 	local layout, parts, wides = nil, {}, nil --: is(layout, Optional(Map(String, String))); is(parts, List(arranging.Part)); is(wides, Optional(List(Number)))
 	local function lay_out()
-		local wanted = around.seen(kind.id, around.thing).layout
+		local wanted = said_now().layout
 		if layout and is_same(layout, wanted) then return end
 		layout, parts, wides = copy_of(wanted), arranging.shown(kind, wanted), nil
 		if (wanted.as or kind.layout.as) ~= "list" then return end
@@ -258,8 +277,8 @@ function M.new(o, around, feed)
 		elseif small and (small.table and o.draw_table or small.drawn) then seen = { look = rule("card"), thing = { kind = "document", key = "cells", document = key, label = "" } }
 		elseif small and small.text then seen = { look = rule("words"), text = small.text }
 		else seen = { look = rule("other"), text = key:match("%.(%w+)$") or "" } end
-		local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)
-		if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = key, to = link_to(one) } } end
+		local link_to, title = around.link_to, { look = rule("title"), text = has.supply.name(key) } --: is(title, things.Cell)
+		if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } } end
 		local cells = { seen, title } --: is(cells, List(things.Cell))
 		local texts = {} --: is(texts, List(String))
 		for _, part in ipairs(parts) do
@@ -279,8 +298,8 @@ function M.new(o, around, feed)
 		if not is_unseen then small = small_of(key) end
 		if small and small.picture then icon = { kind = "group", key = "middle", look = rule("icon_middle"), children = { { kind = "picture", key = "picture", look = rule("icon_seen"), picture = key, label = "" } } }
 		elseif one and thing.part(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", look = rule("icon_place"), children = {} } end
-		local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)
-		if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = key, to = link_to(one) } } end
+		local link_to, title = around.link_to, { look = rule("title"), text = has.supply.name(key) } --: is(title, things.Cell)
+		if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } } end
 		local cells = { { look = rule("icon"), thing = icon }, title } --: is(cells, List(things.Cell))
 		for i, part in ipairs(parts) do cells[#cells + 1] = { look = rule("part_" .. i), text = text_of(part, key, small) } end
 		if parts[1] and is_missing(key) then cells[3] = { look = rule("part_1"), text = "Missing" } end
@@ -344,7 +363,7 @@ function M.new(o, around, feed)
 	local function arrange(is_chosen)
 		--: is(is_chosen, Boolean)
 		local now = clock()
-		sort, midnight = copy_of(around.seen(kind.id, around.thing).sort), now.midnight
+		sort, midnight = copy_of(said_now().sort), now.midnight
 		local how = arranging.filing(kind, function() return has.supply end, sort, filter, now)
 		filing = how
 		-- What isn't shown can't stay chosen. Those that stay, in the order they had.
@@ -375,7 +394,7 @@ function M.new(o, around, feed)
 		version = version + 1
 		for name in pairs(drawn) do if not is_there(name) then drawn[name] = nil end end
 		local new = {} --: is(new, List(String))
-		if filing ~= nil and is_same(sort, around.seen(kind.id, around.thing).sort) and midnight == clock().midnight then
+		if filing ~= nil and is_same(sort, said_now().sort) and midnight == clock().midnight then
 			if keys then new = order.changed(keys) else keys, new = order.came(has.supply) end
 			if held and held_key and is_there(held_key) then hold() end
 			stays_due = true
@@ -455,7 +474,7 @@ function M.new(o, around, feed)
 		local now = searching
 		if now and text then now.set_text(text) end
 	end
-	local arrange_here, look_for_folders = around.arrange, around.look_for_folders
+	local arrange_here, look_for_folders = feed.arrange or around.arrange, not feed.arrange and around.look_for_folders or nil
 	local function sort_by(f)
 		--: is(f, Function({ Map(String, String) }, {}))
 		if not arrange_here then return end
@@ -566,7 +585,7 @@ function M.new(o, around, feed)
 		return #out > 0 and table.concat(out, " ") or nil
 	end
 	--: is_function(toggled, { String, String }, { Optional(String) })
-	local function is_usual() return is_same(filter, around.seen(kind.id, around.thing).filter) end
+	local function is_usual() return is_same(filter, said_now().filter) end
 	--: is_function(is_usual, {}, { Boolean })
 	local filtering = { id = "filter", label = around.label("filter"), field = words, says = function()
 		noted:read("all")
@@ -675,7 +694,7 @@ function M.new(o, around, feed)
 		noted:read("all")
 		lay_out()
 		-- The settings were changed elsewhere, such as for all folders.
-		if not is_first and not is_due and not is_same(sort, around.seen(kind.id, around.thing).sort) then
+		if not is_first and not is_due and not is_same(sort, said_now().sort) then
 			is_due = true
 			kept:timers():after(0, function()
 				is_due = false

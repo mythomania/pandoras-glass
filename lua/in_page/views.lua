@@ -2,6 +2,7 @@
 --
 --   views.new(o, told): told(ways), or told(nil, why), once the computer has said what they need
 --     seen, reach: as in in_page.program. file_of(part) -> the files.File of a thing's part. blank: a picture that shows nothing. can_change: this device can change files. has_models: the computer can read 3D models. linked(from, address): where an address leads that is written in the thing at `from`, or nil. view_of(format): the computer's setting for how files of that format open, or nil
+local asking = require("in_page.asking")
 local browsers = require("web.browser")
 local carried = require("web.carried")
 local colorers = require("writing.colorer")
@@ -15,6 +16,7 @@ local fields = require("ui.field")
 local folder = require("everything.ways.folder")
 local opening_boards = require("in_page.opening_boards")
 local opening_models = require("in_page.opening_models")
+local opening_pictures = require("in_page.opening_pictures")
 local ids = require("boards.ids")
 local folder_carried = require("folders.folder_carried")
 local languages = require("writing.languages")
@@ -25,6 +27,7 @@ local links = require("everything.links")
 local outlines = require("writing.outlines")
 local paints = require("draw.paint")
 local picture = require("everything.ways.picture")
+local pictures = require("in_page.pictures")
 local picture_edits_carried = require("everything.picture_edits_carried")
 local rendered_texts = require("everything.rendered_texts")
 local rendered_texts_carried = require("everything.rendered_texts_carried")
@@ -46,7 +49,7 @@ local seens = require("everything.seen")
 
 local M = {}
 
---: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Side, reach = reaching.Reach, file_of = Function({ thing.Thing }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), blank = paints.Image, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.Types, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Side, buffers = Function({}, { asking.Buffers }), reach = reaching.Reach, file_of = Function({ thing.Thing }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), blank = paints.Image, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.Types, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 -- What the computer has under this name, for all who ask for it, once it's there.
 local function coming(name, kind, side, log)
@@ -113,9 +116,10 @@ function M.new(o, told)
 		local folder_kind, checkers = folder_carried.Folder(side), {} --: is(checkers, Map(String, paints.Image))
 		local palette = {} --: is(palette, List(color_choosers.Named))
 		for _, one in ipairs(shipped.palette) do palette[#palette + 1] = { label = one.label, color = one.color } end
+		local all_pictures = pictures.new({ browser = o.browser, tiles = found.value, bytes = parts.bytes, side = side })
 		ways[#ways + 1] = folder({ blank = o.blank })
 		ways[#ways + 1] = picture({ -- The ids of pages need no bytes.
-			draw = o.can_change and { palette = palette, new_id = function() return ids(function() return "" end) end } or nil, opener = parts.opening_pictures({ side = side, tiles = found.value, file_of = file_of, edits = o.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
+			draw = o.can_change and { palette = palette, new_id = function() return ids(function() return "" end) end } or nil, opener = opening_pictures({ browser = o.browser, all = all_pictures, bytes = parts.bytes, picture_at = parts.picture_at, side = side, file_of = file_of, edits = o.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
 			reach.find(at, function(there)
 				if there.is == "done" then told(folder_kind.read(there.value.value), "") else told(nil, results.why(there)) end
 			end)
@@ -130,7 +134,7 @@ function M.new(o, told)
 			return known
 		end })
 		ways[#ways + 1] = playing.new(o.browser, parts.put_there)
-		local model_buffers = parts.buffers()
+		local model_buffers = o.buffers()
 		if o.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = opening_models({ browser = o.browser, buffers = model_buffers, file_of = file_of, canvas_shown = parts.canvas_shown, picture_at = parts.picture_at, models = coming("models", model_views_carried.ModelViews(model_buffers.side), model_buffers.side, log) }) }) end
 		local text_way = text({ language = o.browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
 		ways[#ways + 1] = board_way.new({ text = text_way, view_of = o.view_of, opener = opening_boards({ palette = palette, boards = coming("boards", board_views_carried.BoardViews(side), side, log), side = side, image_of = parts.image_of, let_go = parts.let_go, file_of = function(one)
@@ -164,7 +168,7 @@ function M.new(o, told)
 				end)
 			end)
 		end } --: is(web, document_way.Web)
-		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, web = o.can_change and web or nil, drawing = parts.drawing_documents({ documents = documents, file_at = file_at, file_of = file_of, color = color, tiles = found.value, language_of = function(name)
+		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, web = o.can_change and web or nil, drawing = parts.drawing_documents({ documents = documents, file_at = file_at, file_of = file_of, color = color, pictures = all_pictures, language_of = function(name)
 			local one = languages.called(known_languages, name)
 			return one and one.name or nil
 		end, picture_at = function(from, address, told)

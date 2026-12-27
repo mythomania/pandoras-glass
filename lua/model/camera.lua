@@ -3,19 +3,20 @@
 --
 -- A View circles a point: `target` is looked at from `distance` away. `yaw` turns the viewer around the Y axis (0: on
 -- the +Z side, positive: toward +X) and `pitch` lifts it (positive: above). `field` is the angle from the bottom to
--- the top of the picture. `pose`: while it's there, the view is exactly that of a camera of the file, whose node has
+-- the top of the frame. `pose`: while it's there, the view is exactly that of a camera of the file, whose node has
 -- this matrix; turning lets go of it, moving and zooming keep it. `half`: while it's there, what is far is as large as
--- what is near (orthographic), and this is half of the height that the picture shows, in the scene's units.
+-- what is near (orthographic), and this is half of the height that the frame shows, in the scene's units.
 --
 --   camera.measure(least, most) -> the diagonal of the box between these corners, 2 for one without a size
 --   camera.frame(least, most) -> the View at opening: all of the box between these corners, from the front right, a bit above
 --   camera.stand(pose, field, least, most, half) -> the View of a camera of the file. half: of an orthographic one; then
 --     `field` only says how far away the viewer stands
 --   camera.turn(view, by_yaw, by_pitch) -> a View
---   camera.move(view, right, up) -> a View moved by these parts of the picture's height
+--   camera.move(view, right, up) -> a View moved by these parts of the frame's height
+--   camera.fly(view, right, up, forward) -> a View moved by these lengths in the scene's units: to the viewer's right, up in the scene (+Y) and along the view. The point it circles moves with it
 --   camera.zoom(view, by, x, y) -> a View `by` times closer (by > 1) toward what is at x, y: -1 to 1 from the middle,
 --     x to the right and y down, y in halves of the height and x in the same unit
---   camera.project(view, w, h, least, most) -> a Projection for a picture of w x h that cuts nothing of the box away
+--   camera.project(view, w, h, least, most) -> a Projection for a frame of w x h that cuts nothing of the box away
 local M = {}
 
 local sin, cos, tan, sqrt, max, min, pi = math.sin, math.cos, math.tan, math.sqrt, math.max, math.min, math.pi
@@ -37,7 +38,7 @@ local sin, cos, tan, sqrt, max, min, pi = math.sin, math.cos, math.tan, math.sqr
 local STEEPEST = pi / 2 - 0.01
 local FIELD = 0.6
 M.FIELD = FIELD
--- How much of the picture's height the box's sphere takes at opening.
+-- How much of the frame's height the box's sphere takes at opening.
 local FILLS = 0.9
 -- The nearest that is drawn, as a part of the farthest, where the viewer is inside the scene.
 local NEAREST = 1e-6
@@ -154,6 +155,13 @@ function M.move(view, right, up)
 	return moved(view, add(add(point(view.target, 1), size * right, across), size * up, above), view.distance, view.half)
 end
 --: is_function(M.move, { View, Number, Number }, { View })
+
+function M.fly(view, right, up, forward)
+	--: is(view, View); is(right, Number); is(up, Number); is(forward, Number)
+	local across, _, back = axes(view)
+	return moved(view, add(add(add(point(view.target, 1), right, across), up, { x = 0, y = 1, z = 0 }), -forward, back), view.distance, view.half)
+end
+--: is_function(M.fly, { View, Number, Number, Number }, { View })
 
 function M.zoom(view, by, x, y)
 	--: is(view, View); is(by, Number); is(x, Number); is(y, Number)

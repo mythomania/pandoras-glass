@@ -300,7 +300,7 @@ function M.apply(parts, edits)
 			local out, at = {}, 0
 			--: is(out, List(String))
 			for _, edit in ipairs(own) do
-				if edit.from_source < at then return nil, "two of these changes are about the same place" end
+				if edit.from_source < at then return nil, "two of these edits overlap" end
 				out[#out + 1] = text:sub(at + 1, edit.from_source)
 				out[#out + 1] = edit.text
 				at = edit.to_source

@@ -1,4 +1,4 @@
--- Textures made smaller, for a card or a device that can't hold them as large as they are. Colors aren't multiplied
+-- Textures downscaled, for a GPU or a device that can't hold them at full size. Colors aren't multiplied
 -- with alpha here.
 --
 --   smaller.halve(memory, image) -> one of half the width and height

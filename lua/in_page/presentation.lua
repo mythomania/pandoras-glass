@@ -1,6 +1,7 @@
 -- How the windows of things are shown in a page (everything.presentation): each is an `article`, and in_page.desk has their places.
 --
 --   presentation.new(browser, bridge, shared) -> a Shown (in_page.parts). bridge: what it needs that is still written in JavaScript
+local backdrops = require("in_page.backdrop")
 local bars = require("in_page.bar")
 local bindings = require("ui.bindings")
 local browsers = require("web.browser")
@@ -8,18 +9,24 @@ local changes = require("things.changes")
 local copying = require("in_page.copying")
 local desks = require("in_page.desk")
 local fonts = require("in_page.fonts")
+local controls = require("ui.control")
 local keys = require("in_page.keys")
 local looks = require("ui.looks")
 local markings = require("ui.marking")
 local offering = require("in_page.offering")
 local palettes = require("in_page.palette")
+local paints = require("draw.paint")
 local parts = require("in_page.parts")
+local pictures_of = require("in_page.pictures")
 local presentations = require("everything.presentation")
 local selections = require("window.selections")
 local sheets = require("in_page.sheets")
 local showing = require("in_page.showing")
 local styles = require("in_page.presentation_styles")
 local things = require("ui.things")
+local tiled = require("in_page.tiles")
+local transfer = require("in_page.transfer")
+local ways = require("everything.way")
 
 local M = {}
 
@@ -41,6 +48,23 @@ local function path_of(browser, id)
 end
 --: is_function(path_of, { browsers.Window, String }, { Optional(String) })
 
+local function picture_in(view, name)
+	--: is(view, ways.View); is(name, String)
+	local pictures, large = view.pictures, view.large
+	local own = pictures and pictures(name) or nil
+	if own then return own end
+	local seen = pictures_of.of(large and large(name) or nil)
+	return seen and seen.picture or nil
+end
+--: is_function(picture_in, { ways.View, String }, { Optional(paints.Image) })
+local function large_in(view, name)
+	--: is(view, ways.View); is(name, String)
+	local large = view.large
+	local seen = pictures_of.of(large and large(name) or nil)
+	return seen and seen.large or nil
+end
+--: is_function(large_in, { ways.View, String }, { Optional(tiled.Large) })
+
 local function pixels(length)
 	--: is(length, Number)
 	return math.floor(length + 0.5) .. "px"
@@ -53,7 +77,7 @@ function M.new(browser, bridge, shared)
 	own_sheet.replaceSync(styles.CSS)
 	document.adoptedStyleSheets.push(own_sheet)
 	local desk = desks.new(browser, shared.activated)
-	local bar = bars.new(bridge.picture_of)
+	local bar, put_backdrop = bars.new(bridge.picture_of), backdrops.new(browser)
 	-- copied: what was copied here last, as long as nothing else was. Browsers only tell what is on the clipboard when somebody pastes with their own keys or menu. pasted: what is being pasted right now.
 	local copied = nil --: is(copied, Optional(selections.Offered))
 	local pasted = nil --: is(pasted, Optional(selections.Given))
@@ -77,7 +101,7 @@ function M.new(browser, bridge, shared)
 		local data = e.dataTransfer
 		if e.defaultPrevented or not data then return end
 		for _, mime in ipairs(data.types) do
-			if mime == bridge.FILES then
+			if mime == transfer.FILES then
 				e.preventDefault()
 				data.dropEffect = "none"
 			end
@@ -127,11 +151,24 @@ function M.new(browser, bridge, shared)
 		local on_bar = nil --: is(on_bar, Optional(browsers.PointerEvent))
 		local moves = false
 
-		local function press(name, is_in_text, text, is_unused)
-			--: is(name, String); is(is_in_text, Boolean); is(text, Optional(String)); is(is_unused, Optional(Boolean))
-			return options.press(name, is_in_text, { is_held = false, text = text, is_unused = is_unused })
+		-- The keys of held bindings that are down in this view. key: the key that was pressed, for those.
+		local holding = bindings.holding()
+		local function press(name, is_in_text, text, is_unused, key)
+			--: is(name, String); is(is_in_text, Boolean); is(text, Optional(String)); is(is_unused, Optional(Boolean)); is(key, Optional(controls.Key))
+			return options.press(name, is_in_text, { is_held = false, text = text, is_unused = is_unused, holding = key and holding or nil, key = key and key.key, again = key and key.again })
 		end
-		--: is_function(press, { String, Boolean, Optional(String), Optional(Boolean) }, { Boolean })
+		--: is_function(press, { String, Boolean, Optional(String), Optional(Boolean), Optional(controls.Key) }, { Boolean })
+		-- The release comes to the document, also when the focus has left this view meanwhile.
+		-- settled: what was set going by a key that is held or let go begins, as in_page.showing has had its turn before.
+		local settled = function() end --: is(settled, Function({}, {}))
+		document.listen.keyup(function(e)
+			bindings.release(holding, keys.of(e).key)
+			settled()
+		end, { capture = true, signal = signal })
+		browser.listen.blur(function()
+			bindings.release(holding, nil)
+			settled()
+		end, { signal = signal })
 		-- What ends the offer of a field, if one is offered.
 		local function offered()
 			for _, one in ipairs(options.controls()) do if one.id == "typed" then return one.offer_ends end end
@@ -259,13 +296,13 @@ function M.new(browser, bridge, shared)
 			local seen, is_paper, style = options.seen(), view.is_paper == true, root.style
 			fonts.put(style, seen.font, seen.code_font)
 			style.setProperty("--edge", is_paper and looks.hex(seen.line) or "transparent")
-			bridge.put_backdrop(style, "backdrop", is_paper and seen.backdrop.window or {}, seen.window)
-			bridge.put_backdrop(style, "marking", seen.backdrop.marking, seen.marking_opacity)
-			bridge.put_backdrop(style, "panel", seen.backdrop.panel, seen.panel_opacity)
+			put_backdrop(style, "backdrop", is_paper and seen.backdrop.window or {}, seen.window)
+			put_backdrop(style, "marking", seen.backdrop.marking, seen.marking_opacity)
+			put_backdrop(style, "panel", seen.backdrop.panel, seen.panel_opacity)
 			style.setProperty("--round", seen.round.window .. "px")
 			root.classList.toggle("clear", not is_paper or seen.window == 0)
 			return put_on(now)
-		end, pictures = bridge.addressed(function(name) return bar.pictures(name) or bridge.picture_in(view, name) end), large = function(name) return bridge.large_in(view, name) end, drawn = function(name) return bridge.document_in(view, name) end, share = function() return 1 end, noted = function()
+		end, pictures = bridge.addressed(function(name) return bar.pictures(name) or picture_in(view, name) end), large = function(name) return large_in(view, name) end, drawn = function(name) return bridge.document_in(view, name) end, share = function() return 1 end, noted = function()
 			fit()
 			if timer then return end
 			timer = browser.setTimeout(function()
@@ -278,6 +315,7 @@ function M.new(browser, bridge, shared)
 			options.press("right:down", false, { x = own_x, y = own_y, is_held = false })
 		end })
 		entry.keep = shown.keep
+		settled = shown.settle
 
 		close = function(is_lost)
 			if signal.aborted then return end
@@ -340,8 +378,17 @@ function M.new(browser, bridge, shared)
 			local is_in_text, selected = bridge.is_text(e.target), browser.getSelection()
 			-- What is selected is the browser's to copy, and it says itself what is pasted.
 			if name == "ctrl+v" or name == "ctrl+c" and not (selected and selected.isCollapsed) then return end
+			-- Only a held binding can have a key that changes others.
+			local own = key.key
+			if bindings.is_modifier(key) and own then
+				if not key.again then press(own, is_in_text, nil, nil, key) end
+				return settled()
+			end
 			for _, one in ipairs(bindings.presses(key)) do
-				if press(one, is_in_text, key.text) then return e.preventDefault() end
+				if press(one, is_in_text, key.text, nil, key) then
+					settled()
+					return e.preventDefault()
+				end
 			end
 		end, { capture = true, signal = signal })
 		-- After what has the focus.
@@ -370,7 +417,7 @@ function M.new(browser, bridge, shared)
 			local data, focused = e.clipboardData, document.activeElement
 			local is_focused = focused ~= nil and focused ~= document.body
 			if not data or not root.contains(is_focused and focused or browser.Element.of(e.target)) then return end
-			pasted = bridge.given_of(data, nil)
+			pasted = transfer.given_of(browser, data, nil)
 			if press("ctrl+v", bridge.is_text(e.target)) then e.preventDefault() end
 			pasted = nil
 		end, { signal = signal })
@@ -398,9 +445,9 @@ function M.new(browser, bridge, shared)
 		root.listen.dragover(function(e)
 			local data = e.dataTransfer
 			if not data then return end
-			local given = bridge.given_of(data, e)
+			local given = transfer.given_of(browser, data, e)
 			-- Over what isn't a folder; otherwise takes() says it.
-			data.dropEffect = given.types[bridge.FILES] and "copy" or "move"
+			data.dropEffect = given.types[transfer.FILES] and "copy" or "move"
 			if not passing.takes(given, true) then return end
 			e.preventDefault()
 			passing.over(true)
@@ -410,7 +457,7 @@ function M.new(browser, bridge, shared)
 		root.listen.drop(function(e)
 			local data = e.dataTransfer
 			if not data then return end
-			local given = bridge.given_of(data, e)
+			local given = transfer.given_of(browser, data, e)
 			if not passing.takes(given, true) then return end
 			e.preventDefault()
 			desk.activate(id)
@@ -421,7 +468,7 @@ function M.new(browser, bridge, shared)
 		local tools = {} --: is(tools, List(presentations.Tool))
 		if named.takes_files then
 			tools[1] = { id = "upload", run = function()
-				bridge.pick_files(function(given)
+				transfer.pick(browser, function(given)
 					if passing.under then passing.under({}, 0, 0) end
 					take(given)
 				end)
@@ -473,7 +520,7 @@ function M.new(browser, bridge, shared)
 	end
 	--: is_function(open, { presentations.Options }, { Optional(Window), Optional(String) })
 
-	return { own = { preview_beside = nil, REMEMBERED = { "place" }, open = open, open_palette = function(options) return palettes.open(browser, bridge, shared.bindings, shared.log, options) end },
+	return { own = { preview_beside = nil, REMEMBERED = { "place" }, open = open, open_palette = function(options) return palettes.open(browser, bridge, put_backdrop, shared.bindings, shared.log, options) end },
 		activate = desk.activate, active = desk.active, is_single = desk.is_single, name = function(named) next_named = named end }
 end
 --: is_function(M.new, { browsers.Window, parts.Bridge, parts.Shared }, { parts.Shown })

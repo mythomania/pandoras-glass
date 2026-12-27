@@ -1,5 +1,5 @@
--- What the program begins with, as data, and the only place where any of it is said: what people can do and what that is called, by which keys and movements, where it is in the marking menu, and
--- what is around a thing. All of it a person can have otherwise: what they have changed is kept beside it and lies over it.
+-- The app's defaults, as data, and the only place that states them: the actions a person can run and their labels, their keys and pointer gestures, their slots in the marking menu, and
+-- what is around a thing. A person can change all of it: their changes are stored separately and override these.
 local bindings = require("ui.bindings")
 local color_choosers = require("ui.color_chooser")
 local declared = require("data.declared")
@@ -8,11 +8,11 @@ local values = require("web.values")
 
 local M = {}
 
--- What people do by hand, by the action's id: that of a function of an interface is its name, and the others are the program's and the Ways'. What isn't here is for programs, and nobody sees it.
---   label: what it's called. begins_with: the field of the thing that a text to be typed begins as. asks: what it is that is to be typed. only_chosen: by a key it's only for what is
---   chosen in something, and never for all of that. is_here: by a key or the wheel it's about the window, whatever is chosen in it. of_interface: it's a function of the interfaces, as they have it
---   is_apart: it never gets a place in the marking menu or among the buttons by itself, and is after everything else in the search
---   words: more words that the command palette finds it by, such as earlier labels. They aren't shown
+-- The actions a person runs by hand, by the action's id: for a function of an interface that is its name; the others belong to the app and the Ways. An action that isn't here is only for code, and nobody sees it.
+--   label: the action's label. begins_with: the field of the thing that the typed text starts as. asks: the prompt for the text to type. only_chosen: by a key it applies only to what is
+--   selected in something, never to all of it. is_here: by a key or the wheel it applies to the window, whatever is selected in it. of_interface: it's a function of the interfaces, as they have it
+--   is_apart: it never gets a slot in the marking menu or a button of its own, and comes after everything else in the search
+--   words: more search words that find it in the search window, such as earlier labels. They aren't shown
 --   is_destructive: what it takes away can't be had back afterwards, by undoing or from the trash, or is work that isn't saved. It's shown in the color `danger` wherever it's offered
 --: Person = { is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), words = Optional(String) }
 M.people = {
@@ -138,7 +138,7 @@ M.people = {
 	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
 	as_board = { label = "Show as board", words = "canvas excalidraw drawing", is_here = true },
 	as_formatted = { label = "Show formatted", is_here = true },
-	web_ask_again = { label = "Stop loading pictures from the web", words = "permission forget block remote images", is_here = true },
+	web_ask_again = { label = "Stop loading images from the web", words = "permission forget block remote images pictures", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
 	as_table = { label = "Show as table", is_here = true },
 	as_graph = { label = "Show as graph", is_here = true },
@@ -152,8 +152,8 @@ M.people = {
 	show_unset = { label = "Show unset fields", is_here = true },
 	hide_unset = { label = "Hide unset fields", is_here = true },
 	change_name = { label = "Rename", is_here = true },
-	add_entry = { label = "Add entry", is_here = true },
-	remove_entry = { label = "Delete entry", is_here = true },
+	add_entry = { label = "Add item", is_here = true },
+	remove_entry = { label = "Delete item", is_here = true },
 	entry_up = { label = "Move up", is_here = true },
 	entry_down = { label = "Move down", is_here = true },
 	make_text = { label = "Change to text", is_here = true },
@@ -161,7 +161,7 @@ M.people = {
 	copy_value = { label = "Copy value", is_here = true },
 	save_without_metadata = { label = "Save a copy without metadata", is_here = true },
 	show_metadata = { label = "Show metadata" },
-	copy_entry_path = { label = "Copy path to entry", is_here = true },
+	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
 	sort_up = { label = "Sort ascending", is_here = true },
@@ -182,7 +182,7 @@ M.people = {
 	next_table = { label = "Next table", is_here = true },
 	previous_table = { label = "Previous table", is_here = true },
 	show_tables = { label = "Show all tables", is_here = true },
-	keep_mine = { label = "Overwrite with my version", is_destructive = true },
+	keep_mine = { label = "Keep my version", is_destructive = true },
 	take_theirs = { label = "Load the version on disk", is_destructive = true },
 	reload = { label = "Reload", is_here = true },
 	go_to_symbol = { label = "Go to symbol…", words = "functions classes methods headings outline table of contents definitions list", is_here = true },
@@ -208,34 +208,38 @@ M.people = {
 	look_dark = { label = "Use dark theme", is_here = true },
 	look_light = { label = "Use light theme", is_here = true },
 	pick_color = { label = "Pick a color from the screen", words = "eyedropper color picker pipette hex rgb sample", is_here = true },
-	capture_screen = { label = "Take a screenshot", words = "screen capture picture print snip grab", is_here = true },
+	capture_screen = { label = "Take a screenshot", words = "screen capture picture image print snip grab", is_here = true },
 	clipboard_history = { label = "Clipboard history", words = "copies copied paste earlier manager", is_here = true },
-	waiting = { label = "Waiting for you", words = "asks asked programs questions answer pending editor", is_here = true },
+	waiting = { label = "Waiting for you", words = "asks asked apps programs questions answer pending editor", is_here = true },
 	shelf = { label = "Shelf", words = "drag drop collect gather hold temporary", is_here = true },
+	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
+	pause = { label = "Pause", words = "stop suspend freeze", of_interface = true },
+	go_on = { label = "Continue", words = "resume unfreeze", of_interface = true },
+	ask_to_end = { label = "End", words = "quit terminate close stop", of_interface = true },
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
 	paste_as = { label = "Paste as…", words = "plain text without formatting special", is_here = true },
-	delete_copy = { label = "Delete copy", words = "remove clipboard", only_chosen = true },
-	erase_copy = { label = "Delete copy permanently…", words = "erase remove clipboard history", is_destructive = true, only_chosen = true },
-	leave_out_program = { label = "Don't remember copies from this app…", words = "exclude ignore block application program clipboard history", only_chosen = true },
+	delete_copy = { label = "Delete item", words = "remove clipboard copy", only_chosen = true },
+	erase_copy = { label = "Delete item permanently…", words = "erase remove clipboard history copy", is_destructive = true, only_chosen = true },
+	leave_out_program = { label = "Don't remember clipboard items from this app…", words = "exclude ignore block application program clipboard history copies copy", only_chosen = true },
 	look_desktop = { label = "Use system theme", is_here = true },
-	background_color = { label = "Background color…", words = "behind transparent transparency solid fill picture", is_here = true },
-	behind_nothing = { label = "Show picture without background", is_here = true },
-	behind_color = { label = "Show picture on solid color", is_here = true },
-	behind_checkerboard = { label = "Show picture on checkerboard", is_here = true },
+	background_color = { label = "Background color…", words = "behind transparent transparency solid fill picture image", is_here = true },
+	behind_nothing = { label = "Show image without background", is_here = true },
+	behind_color = { label = "Show image on solid color", is_here = true },
+	behind_checkerboard = { label = "Show image on checkerboard", is_here = true },
 	click_through = { label = "Click through empty areas", words = "transparent clickthrough pass mouse pointer behind", is_here = true },
 	not_click_through = { label = "Don't click through empty areas", words = "transparent clickthrough pass mouse pointer behind solid", is_here = true },
-	behind_picture = { label = "Show picture on another picture…", words = "background wallpaper image", asks = "Path of the background picture", is_here = true },
-	mode_fit = { label = "Fit picture to window", words = "contain whole scale", is_here = true },
-	mode_cover = { label = "Fill window with picture", words = "cover crop zoom scale", is_here = true },
-	mode_stretch = { label = "Stretch picture to window", words = "fill distort scale", is_here = true },
-	mode_center = { label = "Center picture at original size", words = "actual 100% scale", is_here = true },
-	mode_tile = { label = "Tile picture", words = "repeat pattern wallpaper background", is_here = true },
-	mode_mirrored_tile = { label = "Tile picture mirrored", words = "repeat pattern reflect flip wallpaper background", is_here = true },
-	mode_nine_patch = { label = "Scale picture as nine-patch", words = "9-patch 9 slice border edges corners stretch", is_here = true },
-	mode_tiled_nine_patch = { label = "Scale picture as nine-patch with tiled edges", words = "9-patch 9 slice border repeat corners", is_here = true },
-	next_mode = { label = "Next picture mode", words = "fit fill cover stretch center tile scale nine-patch", is_here = true },
+	behind_picture = { label = "Show image on another image…", words = "background wallpaper image picture", asks = "Path of the background image", is_here = true },
+	mode_fit = { label = "Fit image to window", words = "contain whole scale picture", is_here = true },
+	mode_cover = { label = "Fill window with image", words = "cover crop zoom scale picture", is_here = true },
+	mode_stretch = { label = "Stretch image to window", words = "fill distort scale picture", is_here = true },
+	mode_center = { label = "Center image at original size", words = "actual 100% scale picture", is_here = true },
+	mode_tile = { label = "Tile image", words = "repeat pattern wallpaper background picture", is_here = true },
+	mode_mirrored_tile = { label = "Tile image mirrored", words = "repeat pattern reflect flip wallpaper background picture", is_here = true },
+	mode_nine_patch = { label = "Scale image as nine-patch", words = "9-patch 9 slice border edges corners stretch picture", is_here = true },
+	mode_tiled_nine_patch = { label = "Scale image as nine-patch with tiled edges", words = "9-patch 9 slice border repeat corners picture", is_here = true },
+	next_mode = { label = "Next image mode", words = "fit fill cover stretch center tile scale nine-patch picture", is_here = true },
 	nine_patch_edges = { label = "Nine-patch edges…", words = "9-patch 9 slice insets border", asks = "Edges in pixels: top, right, bottom, left", is_here = true },
 	look_for_type = { label = "Apply this appearance to all windows of this type", is_here = true },
 	look_for_all = { label = "Apply this appearance to all windows", is_here = true },
@@ -257,6 +261,9 @@ M.people = {
 	mute = { label = "Mute", words = "sound volume silent unmute", is_here = true },
 	louder = { label = "Increase volume", words = "sound louder up", is_here = true },
 	quieter = { label = "Decrease volume", words = "sound quieter down", is_here = true },
+	master_louder = { label = "Increase master volume", words = "sound louder everything app", is_here = true },
+	master_quieter = { label = "Decrease master volume", words = "sound quieter everything app", is_here = true },
+	use_as_default_volume = { label = "Use as default volume", words = "sound start new videos", is_here = true },
 	speed = { label = "Speed", words = "playback rate faster slower", is_here = true },
 	faster = { label = "Increase speed", words = "playback rate faster", is_here = true },
 	slower = { label = "Decrease speed", words = "playback rate slower slow motion", is_here = true },
@@ -316,8 +323,8 @@ local WORDS = {
 	list_as_table = "grid rows columns records",
 	change_value = "change the value",
 	change_name = "change the name",
-	add_entry = "new insert",
-	remove_entry = "remove",
+	add_entry = "new insert entry key",
+	remove_entry = "remove entry key",
 	entry_up = "entry up",
 	entry_down = "entry down",
 	make_text = "make the value a text",
@@ -325,13 +332,13 @@ local WORDS = {
 	copy_value = "copy text without quotes",
 	save_without_metadata = "remove strip clean exif location camera prompt privacy",
 	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
-	copy_entry_path = "copy where the entry is",
+	copy_entry_path = "copy where the entry is key",
 	choose_schema = "json schema description validate",
 	show_unset = "possible optional properties defaults schema",
 	hide_unset = "possible optional properties defaults schema",
 	find_entry = "search in this",
 	next_mistake = "mistake problem",
-	keep_mine = "write mine into the file",
+	keep_mine = "overwrite write mine into the file",
 	take_theirs = "show what the file has",
 	reload = "read again refresh",
 	more_clear = "see-through opacity transparency",
@@ -340,9 +347,9 @@ local WORDS = {
 	look_dark = "colors mode",
 	look_light = "colors mode",
 	look_desktop = "dark or light as the desktop is follow colors mode",
-	behind_nothing = "see what is behind transparent",
-	behind_color = "a color behind",
-	behind_checkerboard = "a checkerboard behind",
+	behind_nothing = "see what is behind transparent picture",
+	behind_color = "a color behind picture",
+	behind_checkerboard = "a checkerboard behind picture",
 	look_for_type = "let all of this kind look like one",
 	look_for_all = "let everything look like one",
 	look_usual = "let look like the others",
@@ -363,7 +370,7 @@ M.opens = "mp4 m4v mkv webm mov avi wmv flv mpg mpeg ts mts m2ts ogv 3gp mp3 m4a
 M.drops = { ctrl = "copy", shift = "move", alt = "link", ["ctrl+shift"] = "link" }
 --: is(M.drops, Map(String, String))
 
--- What only a window can do with a control beside a thing, for whoever points at the control.
+-- The tooltip of each control beside a thing that only a window offers: what the control does.
 M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window", copy_path = "Click to copy the path", show_metadata = "Click to show the metadata" }
 --: is(M.hands, Map(String, String))
 
@@ -391,7 +398,7 @@ M.bindings = {
 	{ id = "filter_rows", scope = "thing", keys = { "ctrl+shift+l" }, in_text = true },
 	{ id = "find_in_files", scope = "thing", keys = { "ctrl+shift+f" }, in_text = true },
 	{ id = "apply_changes", scope = "thing", keys = { "ctrl+enter" }, in_text = true },
-	-- What another program asks (docs/asking.md): the key that sends in most programs. After "apply_changes", which is only there while matches are shown.
+	-- What another app asks (docs/asking.md): the key that sends in most apps. After "apply_changes", which is only there while matches are shown.
 	{ id = "accept_ask", scope = "thing", keys = { "ctrl+enter" }, in_text = true },
 	{ id = "send_ask", scope = "thing", keys = { "ctrl+enter" }, in_text = true },
 	-- Only in a folder, where there is nothing else to save.
@@ -458,7 +465,7 @@ M.bindings = {
 	{ id = "next_tool", scope = "thing", keys = { "]" } },
 	{ id = "previous_tool", scope = "thing", keys = { "[" } },
 	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
-	-- As in mpv, VLC and browsers, as far as they agree. A click on the film plays or pauses and the wheel over it moves through it, as the user said. Not bound to anything yet: "content:double".
+	-- As in mpv, VLC and browsers, as far as they agree. A click on the video plays or pauses and the wheel over it moves through it, as the user said. Not bound to anything yet: "content:double".
 	{ id = "play_pause", scope = "thing", keys = { "space", "k" }, pointer = { "content:click" } },
 	{ id = "back", scope = "thing", keys = { "left" }, pointer = { "timeline:wheel:down", "wheel:down" } },
 	{ id = "forward", scope = "thing", keys = { "right" }, pointer = { "timeline:wheel:up", "wheel:up" } },
@@ -472,6 +479,9 @@ M.bindings = {
 	{ id = "mute", scope = "thing", keys = { "m" } },
 	{ id = "louder", scope = "thing", keys = { "up" }, pointer = { "volume:wheel:up" } },
 	{ id = "quieter", scope = "thing", keys = { "down" }, pointer = { "volume:wheel:down" } },
+	{ id = "master_louder", scope = "thing", keys = { "ctrl+up" } },
+	{ id = "master_quieter", scope = "thing", keys = { "ctrl+down" } },
+	{ id = "use_as_default_volume", scope = "thing" },
 	{ id = "faster", scope = "thing", keys = { "]", ">" } },
 	{ id = "slower", scope = "thing", keys = { "[", "<" } },
 	{ id = "usual_speed", scope = "thing", keys = { "backspace" } },
@@ -501,6 +511,14 @@ M.bindings = {
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
 	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
+	-- Flying through a model while these are held, as in games and model viewers (everything.ways.model). Each also applies with Shift held.
+	{ id = "fly forward", scope = "thing", keys = { "w" }, held = true },
+	{ id = "fly back", scope = "thing", keys = { "s" }, held = true },
+	{ id = "fly left", scope = "thing", keys = { "a" }, held = true },
+	{ id = "fly right", scope = "thing", keys = { "d" }, held = true },
+	{ id = "fly down", scope = "thing", keys = { "q" }, held = true },
+	{ id = "fly up", scope = "thing", keys = { "e" }, held = true },
+	{ id = "fly faster", scope = "thing", keys = { "shift" }, held = true },
 	-- What a drag from empty space does on a board (boards.selecting). Dragging an item moves it.
 	{ id = "select area", scope = "thing", pointer = { "content:drag", "content:shift+drag" } },
 	-- With Ctrl the wheel zooms every thing ("larger", "smaller"), a model too.
@@ -541,7 +559,7 @@ M.slots = {
 
 -- What stands beside a window, and where: "top_left", "top_right", "bottom_left", "bottom_end" (the right end of the bottom) or "bottom" (directly below the window and as wide; what is at the other two is then below that). Those with the same side stand next to each other, in this order. "name" is also where something is said or typed.
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
--- "changes" and "tools" come first on their sides: the others there come and go, and would move another button under the pointer. "ask" (what another program asks, docs/asking.md) is
+-- "changes" and "tools" come first on their sides: the others there come and go, and would move another button under the pointer. "ask" (what another app asks, docs/asking.md) is
 -- before them: it's there from the beginning, and its buttons are to be in reach where the window is narrow.
 M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
 --: is(M.beside, List({ id = String, side = String }))
@@ -661,6 +679,9 @@ M.groups = {
 		mute
 		louder
 		quieter
+		master_louder
+		master_quieter
+		use_as_default_volume
 		speed
 		usual_speed
 		faster
@@ -829,7 +850,7 @@ M.look = values.fields(json.read_any([[
 ]]))
 --: is(M.look, declared.Fields)
 
--- What the search window searches, by the source's id (everything.sources). label: what people call it. scope: the words that address a text to it, as in "calc 2^10"; in lower case
+-- What the search window searches, by the source's id (everything.sources). label: its name in the interface. scope: the prefixes that send a query to it, as in "calc 2^10"; in lower case
 --: Source = { label = String, scope = List(String) }
 M.sources = {
 	actions = { label = "Actions", scope = { "action", "actions" } },

@@ -24,12 +24,13 @@ undo = ["ctrl+z"]
 
 | Table | |
 |---|---|
-| (top) | `graphics_card`, `color_notation`, `max_drag_preview_megabytes`, `edited_jpeg_quality` |
+| (top) | `graphics_card`, `color_notation`, `live_list_interval_seconds`, `max_drag_preview_megabytes`, `edited_jpeg_quality` |
 | `appearance` | `color_scheme`, and the same settings in five layers, where later ones override earlier ones: `default`, `light` or `dark`, `by_type`, `by_path` |
 | `model_limits` | memory and time for 3D models |
 | `default_view`, `json_schemas` | how files open, by format, and what is known of data files |
 | `web_access` | what is loaded from the web without asking, and what never is: lists of conditions ([web_access.md](web_access.md)) |
 | `clipboard_history`, `sharing`, `search_index`, `notebooks` | |
+| `sound` | master volume, and the volume a video or sound starts with |
 | `desktop` | global shortcuts for search and the shelf, running without windows, drops on the desktop |
 | `key_bindings`, `pointer_bindings` | by action; they replace the default ones of that action, and an empty list removes them |
 

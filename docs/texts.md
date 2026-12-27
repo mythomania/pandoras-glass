@@ -22,7 +22,7 @@ That is right for a report and wrong for an interface, where the reader knows th
 ## Rules
 
 1. **Use the domain's term.** Whoever opens a glTF file knows texture, mesh and material; whoever opens a font knows glyph; a repository has
-   commits; a video has frames, a codec and a bitrate; a picture has a resolution. Don't paraphrase a term ("pictures on it", "less sharp",
+   commits; a video has frames, a codec and a bitrate; an image has a resolution. Don't paraphrase a term ("pictures on it", "less sharp",
    "address" for a URL, "graphics card's memory"). If a format's specification has a name for something, that is the name.
 2. **The fact first, and only the fact.** What happened, or what the control does. No clause that gives the app's reasons ("as…",
    "because…", "so that…", "which…"), no "may" where the app knows. A reason stays only when it is the fact the person needs: "Can't save:
@@ -35,7 +35,9 @@ That is right for a report and wrong for an interface, where the reader knows th
    at the end when the action asks for something before it acts. A pair that turns something on and off is "Show x" / "Hide x" or the same
    noun with a state, not "Stop doing x".
 5. **Numbers are digits with a unit.** "256 MB", "5 s", "2048 × 2048 px", "60%", "3 of 12". The unit's symbol, a space before it (none
-   before %), "×" between dimensions, "–" in ranges. Say a limit as a number, not as "too large".
+   before %), "×" between dimensions, "–" in ranges. Say a limit as a number, not as "too large". A file's size and disk space are in
+   decimal units (kB, MB, GB, as file managers show them); memory amounts and limits are in binary units (MiB, GiB, as the settings that
+   end in `_mebibytes`). The unit has to be the one the code divides by.
 6. **Singular and plural are both written out.** "1 texture" and "4 textures" are two strings chosen by the count. Never "(s)", never a
    sentence built so that it avoids the count, never "One …" for 1 and digits for the rest.
 7. **One term for one thing**, everywhere: see the vocabulary below. A new text uses the term that is there.
@@ -54,18 +56,19 @@ The app's term is on the left. Use it for that thing and for nothing else.
 
 | Term | Is | Not |
 |---|---|---|
-| picture | a raster or vector image file, and what it shows | image (except in a format's own names: "disk image", EXIF "Image width") |
-| frame | one picture of a video or an animation | picture, image |
+| image | a raster or vector image file, and what it shows. Ids and setting names still say `picture` | picture, photo, graphic |
+| frame | one image of a video or an animation | picture, image |
 | texture, mesh, material, node, animation, camera, light | the parts of a 3D model, as glTF names them | pictures on it, parts, shapes |
 | model | a 3D model; "3D model" where no model is in view (settings, search) | scene, object |
-| video | a file with moving pictures | film, movie, clip |
+| video | a file with moving images | film, movie, clip |
 | audio track, subtitles | a video's streams | sound track, captions |
-| resolution | a picture's or texture's size in pixels | sharpness, size (alone) |
+| resolution | an image's or texture's size in pixels | sharpness, size (alone) |
 | file, folder, item | "item" for a file or folder when it can be either | thing, entry, object, directory |
 | window | each open file has one | tab, view |
 | search window | the window that searches files and actions | palette, launcher |
 | marking menu | the radial menu on the right button | context menu, pie menu |
 | shelf | the place that holds files between drags | tray, basket |
+| clipboard item | one entry of the clipboard history; "item" where the clipboard is already named | copy, copies, clip, entry |
 | trash | where "Move to trash" puts files | bin, recycle bin |
 | app | Everything itself, and other programs | program, application |
 | desktop | the compositor or desktop environment | system, shell |

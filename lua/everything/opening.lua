@@ -51,16 +51,16 @@ local function opening(o)
 		--: is(steps, results.Steps); is(file, files.File); is(name, String); is(depth, Number)
 		--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ folders.Folder }, {}))
 		steps.now(insides.find_formats(o.formats, file, function(found)
-			if found.is == "failed" then return fail(results.failed(name .. ": " .. found.why)) end
+			if found.is == "failed" then return fail(results.failed("Can't open “" .. name .. "”: " .. found.why)) end
 			if found.is ~= "done" then return fail(found) end
 			local format = found.value[1]
-			if not format then return fail(results.failed(name .. (depth > 0 and " contains no supported archive." or " isn't a supported archive."))) end
+			if not format then return fail(results.failed("Can't open “" .. name .. (depth > 0 and "”: it contains no supported archive." or "”: not a supported archive."))) end
 			steps.now(format.look_inside(read_only(file), function(looked)
-				if looked.is ~= "done" then return fail(results.failed(name .. " (" .. format.name .. "): " .. results.why(looked))) end
+				if looked.is ~= "done" then return fail(results.failed("Can't open “" .. name .. "” (" .. format.name .. "): " .. results.why(looked))) end
 				local inside = looked.value
 				if inside.is == "folder" then return next_(inside.folder) end
-				if inside.is ~= "one content" then return fail(results.failed(name .. " contains no folders.")) end
-				if depth >= DEEPEST then return fail(results.failed(name .. " is nested too deeply.")) end
+				if inside.is ~= "one content" then return fail(results.failed("Can't open “" .. name .. "”: it contains no folders.")) end
+				if depth >= DEEPEST then return fail(results.failed("Can't open “" .. name .. "”: too many nested archives.")) end
 				look(steps, inside.file, name, depth + 1, fail, next_)
 			end))
 		end))
@@ -95,17 +95,17 @@ local function opening(o)
 		if not path then return results.later(o.tools, told, results.failed(why or "")) end
 		local kind = o.kind(path)
 		if not kind then return results.later(o.tools, told, results.failed(path .. " doesn't exist.")) end
-		if kind ~= "dir" then return results.later(o.tools, told, results.failed(path .. " isn't a folder.")) end
+		if kind ~= "dir" then return results.later(o.tools, told, results.failed("“" .. path .. "” isn't a folder.")) end
 		return results.later(o.tools, told, results.done(o.at(path)))
 	end, open_inside = function(where, told)
 		local path, why = path_of(where.path)
 		local parent, name = (path or ""):match("^(.*)/([^/]+)$")
-		if not path or not parent or not name then return results.later(o.tools, told, results.failed(why or where.path .. " isn't a file.")) end
+		if not path or not parent or not name then return results.later(o.tools, told, results.failed(why or "“" .. where.path .. "” isn't a file.")) end
 		local steps = results.steps()
 		steps.now(folders.find(o.at(parent == "" and "/" or parent), name, function(found)
 			if found.is ~= "done" then return told(found) end
 			local entry = found.value
-			if entry.is ~= "file" then return told(results.failed(path .. " isn't a file.")) end
+			if entry.is ~= "file" then return told(results.failed("“" .. path .. "” isn't a file.")) end
 			local told_by = entry.told_by
 			-- at: how many of `within` the folder is in. key: of that one.
 			local function go_on(folder, at, key)

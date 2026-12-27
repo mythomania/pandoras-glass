@@ -204,7 +204,7 @@ local begins = { open = function(side) return require("everything.opener_carried
 local shelf_folder = require("everything.shelf_folder").new({ history = history, folder_at = disk.at, path_of = on_disk.path_of, tools = tools_ })
 begins[require("everything.shelf").PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(shelf_folder.folder, require("everything.shelf").PLACE) end
 -- What an address can lead to: with more here, other kinds of things are there.
-local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types") })
+local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types") })
 
 -- Where things go that aren't put into a folder, and what is removed ------------------------------------
 
@@ -421,6 +421,8 @@ end, is_in_trash = trash.is_in, copies = copies.known, offered_of = copies.offer
 	say = function(text) program.say(text) end, later = function(fn) sys.wake(fn, sys.now_ms() + 1000) end })
 end
 tools[#tools + 1] = { id = "shelf", run = function() program.show_shelf(nil) end }
+local listings = require("everything.starting.lists")({ sys = sys, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end })
+for at, write in pairs(listings.begins) do begins[at] = write end
 for _, one in ipairs(copies.tools) do tools[#tools + 1] = one end
 tools[#tools + 1] = require("everything.font_shown")({ confirm = function(asked) program.confirm(asked) end, say = function(text) program.say(text) end, name_of = sys.fonts.name, shown = sys.files.shown })
 local pick = require("everything.eyedropper").new({ windows = windows, person = person, stands = sys.stands, take_screens = sys.take_screens, pick_elsewhere = sys.pick_color, picture_of = picture_of, style = ways.letters,
@@ -447,7 +449,7 @@ for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = ending
 
 local versions = require("everything.versions").new({ source = source, root = root, id_path = state .. "/newest", files = sys.files, execute = function(line) os.execute(line) end, wake = sys.wake, now_ms = sys.now_ms, own_state = own_state })
 program = require("everything.program").new({ versions = versions, stands = sys.stands, origin_of = require("everything.origins").new(sys.files), open_link = sys.open_address and function(address, told) sys.open_address(address, function(why) if why then told(why) end end) end,
-	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, palette = shipped.palette, pick_color = function(got) pick(function(color) if color then got(color) end end) end, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = { name = "Clipboard history", empty = nil }, [require("everything.shelf").PLACE] = { name = require("everything.shelf").TITLE, empty = "Drag files, pictures or text here" } }, shelf = shelf, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways.list, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, palette = shipped.palette, pick_color = function(got) pick(function(color) if color then got(color) end end) end, lists = listings.tools, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = { name = "Clipboard history", empty = nil }, [require("everything.shelf").PLACE] = { name = require("everything.shelf").TITLE, empty = "Drag files, images or text here" } }, shelf = shelf, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways.list, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
 		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = picture_of })
 	end,

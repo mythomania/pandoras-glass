@@ -9,7 +9,7 @@
 --     stop(from): stops what was started in that window -> whether there was anything. What is already deleted is gone
 --   Item: path, and told_by as displayed: it fails if something else is there now. through: the path of a link that it was opened by
 --
---   Links are deleted themselves, never what they lead to. Folders that contain another file system aren't deleted, since that may be a whole mounted disk.
+--   Links are deleted themselves, never their targets. Folders that contain a mount point aren't deleted, since that may be a whole disk.
 local changes = require("things.changes")
 local confirms = require("everything.confirm")
 local folders = require("folders.folder")
@@ -64,7 +64,7 @@ function M.new(o)
 			--: is(entry, folders.Entry); is(path, String); is(on, Optional(Number))
 			if entry.is == "folder" then
 				local own = o.file_system_of(path)
-				if on and own and own ~= on then return "“" .. o.shown(path) .. "” is a mount point. Unmount it first." end
+				if on and own and own ~= on then return "“" .. o.shown(path) .. "” is on another file system. Unmount it first." end
 				sum.folders = sum.folders + 1
 				left[#left + 1] = { path = path, folder = entry, on = own }
 			else

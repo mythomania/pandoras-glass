@@ -1,4 +1,4 @@
--- Models from files that come from anywhere. The description of one is read in a locked process (locked.process,
+-- Models from files that come from anywhere. The JSON of one is read in a locked process (locked.process,
 -- model.work), which gets that one file and nothing else, and what the process answers is checked again here (model.flat)
 -- before it's a Scene: a broken file may have taken the process over. docs/models.md, "Reading a file that comes from
 -- anywhere", has the reasons.
@@ -6,13 +6,13 @@
 --   readings(opts) -> { read }; opts: { start, memory, root, wake, now_ms }: as linux.system has them; start: locked.process'.
 --     Limits, each optional: most_made, most_described (bytes), most_memory (bytes), most_ms: see below
 --   read(file, done) -> { cancel }: file: the open file of the model (files.on_disk), which belongs to this from now on.
---     done(model, why) is called once, while the program waits for something: with the Model, or with nil and why there is
+--     done(model, why) is called once, while the app waits for something: with the Model, or with nil and why there is
 --     none, as a sentence for the user. cancel(): done is never called, and nothing is left
 --   Model: whoever has one closes it: it has an open file
 --     scene: model.scene's Scene. `least` and `most` of its primitives are nil. Its Views lie within their buffers as the
 --       Scene says their sizes, which needn't be what the files have: scene.check_primitive compares with the bytes
 --     read(at, into) -> whether `into` (bind.memory's Bytes) now has the bytes of the file from byte `at`. They are what the
---       file has at that moment: anything, and other bytes than the description was read from if somebody changed the file
+--       file has at that moment: anything, and other bytes than the JSON was read from if somebody changed the file
 --     close()
 --
 -- Nothing here waits. The process is ended as soon as its answer is here, so a model that is shown has none.
@@ -30,11 +30,11 @@ local START_MS, MOST_MS = 20000, 20000
 -- it long before the time does: 13 MB of JSON with 200,000 nodes took 2.1 s and more than 400 MiB.
 local MOST_MEMORY = 2 ^ 29
 -- The most bytes of "made" buffers, and of everything else that the process hands over. A Scene takes two to four times as
--- much memory in this program as its numbers and texts take on the way: 200,000 nodes with poses are 57 MB there.
+-- much memory in this app as its numbers and texts take on the way: 200,000 nodes with poses are 57 MB there.
 local MOST_MADE, MOST_DESCRIBED = 2 ^ 28, 2 ^ 26
 -- The most bytes of the sentence that says why there's no Scene.
 local MOST_REASON = 4096
--- For how long this side calculates until the program can do something else (ms), and after how many numbers it looks.
+-- For how long this side calculates until the app can do something else (ms), and after how many numbers it looks.
 local SLICE, LOOK = 4, 1024
 -- How many bytes are fetched from the process at once, and how many are fetched ahead for numbers and for texts.
 local PIECE, AHEAD = 2 ^ 22, 2 ^ 16
@@ -74,7 +74,7 @@ return function(opts)
 	--: is_function(new_model, { files.File, scenes.Scene }, { Model })
 
 	-- The Scene that the process has written: `count` numbers and then `size` bytes. Fetches each byte once, as the process
-	-- can change them at any time. rest: called wherever the program can do something else.
+	-- can change them at any time. rest: called wherever the app can do something else.
 	local function take_scene(process, count, size, rest)
 		--: is(process, processes.Process)
 		--: is(count, Number)
@@ -160,7 +160,7 @@ return function(opts)
 			if said == "it took too long" or said:find("not enough memory", 1, true) then return fail(TOO_LARGE) end
 			-- LuaJIT ends with 1 where it has no memory left even to say so. linux.programs and windows.locked have the words.
 			if said:find("^it ended") or said:find("^it was ended") or said:find("^signal %d+ ended it") then
-				return fail("Can't read this model: the reader process ran out of memory or crashed.")
+				return fail("Can't read this model: the reader process ended before it finished.")
 			end
 			fail("Can't read this model: " .. said .. ".")
 		end

@@ -81,7 +81,7 @@ function M.reader(tools)
 					end)
 					document.read_picture = function(picture, heard)
 						local at = its.marks[picture]
-						if not at then return results.later(tools, heard, results.failed("the picture isn't in this EPUB")) end
+						if not at then return results.later(tools, heard, results.failed("the image isn't in this EPUB")) end
 						return archive.read(path_from(paths[at.part] or "", picture.address), heard)
 					end
 				end }), none))

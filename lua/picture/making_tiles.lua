@@ -86,12 +86,12 @@ function M.new(o)
 		end
 		file.read_part({ from_byte = 0, count_bytes = recognizing.MOST_BYTES }, function(begins)
 			if begins.is ~= "done" then return tell(begins) end
-			if not recognizing.picture(begins.value) and (recognizing.film(begins.value) or (size or 0) > MOST_UNKNOWN) then return tell(results.failed("This isn't a picture.")) end
+			if not recognizing.picture(begins.value) and (recognizing.film(begins.value) or (size or 0) > MOST_UNKNOWN) then return tell(results.failed("This isn't an image.")) end
 			file.read(function(got)
 				if got.is ~= "done" then return tell(got) end
 				new.content = got.value
 				o.open_picture({ bytes = got.value }, function(opened, why)
-					if not opened then return tell(results.failed(why or "The picture can't be read.")) end
+					if not opened then return tell(results.failed(why or "The image can't be read.")) end
 					new.picture = opened
 					tell(results.done(new))
 				end)
@@ -166,7 +166,7 @@ function M.new(o)
 				size = { width = at.across, height = at.down }, is_mean = true }, function(image, why)
 				if is_over then return end
 				is_over = true
-				if not image then return tell(results.failed(why or "The picture can't be read.")) end
+				if not image then return tell(results.failed(why or "The image can't be read.")) end
 				own.now(written.write(image, function(made)
 					if made.is == "done" then
 						local bytes = made.value

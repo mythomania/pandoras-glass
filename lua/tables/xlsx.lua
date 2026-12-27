@@ -562,7 +562,7 @@ end
 --: is_function(read_between, { results.Tools, Book, Held, Number, Number, results.Told(Optional(List(tables.Row))) }, { results.Running })
 
 -- What a sheet has besides, by the names of its parts (18.3.1.99).
-local LEFT_OUT = { { "conditionalFormatting", "conditional formatting" }, { "drawing", "pictures and charts" }, { "legacyDrawing", "cell notes" }, { "dataValidation", "data validation" }, { "sheetProtection", "sheet protection" }, { "hyperlink", "links" }, { "autoFilter", "a filter" } }
+local LEFT_OUT = { { "conditionalFormatting", "conditional formatting" }, { "drawing", "images and charts" }, { "legacyDrawing", "cell notes" }, { "dataValidation", "data validation" }, { "sheetProtection", "sheet protection" }, { "hyperlink", "links" }, { "autoFilter", "a filter" } }
 --: is(LEFT_OUT, List(List(String)))
 local function shape_of(held)
 	--: is(held, Held)

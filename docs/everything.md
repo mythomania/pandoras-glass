@@ -239,6 +239,16 @@ The user went through docs/questions.md. Their words, by entry:
 - Character cards: "ooo btw for character cards, description, scenario, first message, alternate greetings, example messages could/should be rendered properly". In the info panel or as a view of its own: "up to u? on paper both should be supported no? like projections are just projections". "~/git/silliest/src/slices/chatbot-tools/ had tools to show sillytavern chats right?"; may the agent read those source files as reference: "ya". Chats shown in the app too: "sure, the thing would be detecting format". On "no ST in the everything app": "well rather st is super specific. ideally we'd have a fully general llm app someday but that's VERY difficult to design i think and my st fork is nowhere near fully general".
 - Every text a person sees in the app is written by [texts.md](texts.md). On its vocabulary questions (picture or image, and the like): "common sense plz up to u".
 - From using it: "ooh what about font file preview/install windows"; "foldable ranges are cool but wrong cursor, same with the ellipsis"; "ooo we could highlight the range that would be folded"; "ooh and see if the shebang would work by e.g. checking PATH"; "ooo and offer to run various files with shebangs"; "ohh and run e.g. shellcheck too".
+- From using it: "ooh how do i like re-open a window i accidentally closed"; "can ctrl+k factor in selection?"; "also file search feels a little expensive so maybe need to be configurable and/or explicitly triggered".
+- From using it: "sometimes closing image window takes a while idk why".
+- Custom actions, backlog: "eventually i'd want custom actions like e.g. ~/filekbd.js"; "part of automation mostly, and would need to be integrated better with our shortcuts, but can potentially go in backlog". That file is a userscript of theirs for the browser's file pages: keys that open a random image, video or folder of the current folder, step to the next or previous numbered file, go to the containing folder, copy the path, and open a web address built from a pattern in the file's name.
+- From using it: "oh yeah we still cant play mp3s in file browser itself i think"; asked whether that means playing a sound file from within the folder view, without it opening a window of its own: "ya". And: "also ctrl+l when".
+- From using it: "the hover text on file name should be in a different window maybe otherwise it reflows so i cant click the i".
+- From using it: "hmm ctrl+i doesnt display \r\n in character card fields properly i think possibly?". The hover text that reflows is on the name in the row with the window's controls: "ya the one at the bottom".
+- Backlog: "low prio: token count with various tokenizers".
+- Where the token count goes: "card's fields for now mostly probably".
+- "ooh gguf/safetensors metadata readers?"
+- From using it: "hmm opening glb in zip no worky?"
 
 ## Status, December 27, 2026
 

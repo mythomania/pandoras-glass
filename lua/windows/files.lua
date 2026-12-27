@@ -419,7 +419,7 @@ return function(c, memory)
 	function M.attributes(p)
 		--: is(p, String)
 		local list, code = c.win_open_note(named(p), "", c.WIN_READ)
-		if not list then return nil, message("cannot read the extended attributes of", p, code) end
+		if not list then return nil, message("cannot read the attributes of", p, code) end
 		local names, why = rest_of(opened(list, p, nil))
 		if not names then return nil, why end
 		local found = {}
@@ -456,7 +456,7 @@ return function(c, memory)
 
 	function M.set_rights(p, rights)
 		--: is(p, String); is(rights, Number)
-		return done("cannot change the permissions of", p, c.win_do(math.floor(rights / 128) % 2 == 1 and c.WIN_THAW or c.WIN_FREEZE, "", named(p)))
+		return done("cannot change the read-only attribute of", p, c.win_do(math.floor(rights / 128) % 2 == 1 and c.WIN_THAW or c.WIN_FREEZE, "", named(p)))
 	end
 	--: is_function(M.set_rights, { String, Number }, { Optional(Boolean), Optional(String) })
 	function M.can_write(p)

@@ -264,6 +264,15 @@ where a file brings no lights, or go.
   have, toward the pointer: Ctrl++, Ctrl+-, Ctrl+0 and Ctrl+wheel, through `View.zoom` [R]. Each of these is a pointer binding that can be replaced
   (`pointer_bindings` in the settings, as for films), and the window still moves by its handle. The arrow keys turn it too, as actions with bindings, so that nothing needs
   a drag (WCAG 2.5.7). "Reset view" is an action and a visible button. All bindings are data in `shipped.lua`, like the others.
+- **Flying:** while W, S, A or D is held the view moves forward, back, left or right, with Q down and E up (the scene's up), and three times as fast with Shift. Several keys add
+  up, and a diagonal is as fast as a straight line. A second moves by 0.4 of the distance to the point that the view circles, so zooming in makes it slower and a room and a ring
+  both move sensibly. The point that the view circles moves along, so dragging still turns around what is in front, also while flying. These are held bindings (`held = true` in
+  `shipped.lua`, ids "fly forward" and so on, "fly faster" on Shift), which `key_bindings` can change like the others: `ui.bindings` tells the view when the key goes down and when it
+  comes up (`View.hold`), from `key_up` and `modifier` of `window.window` and from keyup in a page. Losing the focus ends them all. In a page the keys count while the focus is in
+  the model's view, and Tab leaves it as anywhere. With an orthographic camera forward and back change nothing that is seen.
+- **Textures shown smaller than the file has them** (above `max_texture_size_pixels`, or halved to stay under `max_texture_memory_mebibytes`) are said in the line beside the
+  name, with the size they have now ("1 texture downscaled to 64 px"), and not as a notice at every opening. Which ones, from what size to what, is in the lack's details for an
+  information window, which models don't have yet. The page reduces textures on its own and doesn't say so yet.
 - **Dragging a picture moves its window or drags the file** when all of it is visible [R]. On a model the drag turns it, and the file is dragged by its
   name beside the window. That differs from pictures, and the user hasn't seen it.
 - **Background:** none, as for pictures ("i prefer transparent background"), and `transparent_picture_background` applies. Where nothing of the
@@ -277,7 +286,7 @@ where a file brings no lights, or go.
   is given back at once. Previews are only kept in memory today [R], so a model is drawn again after each start; keeping them on disk is open for
   pictures as well (media.md, "Thumbnails").
 - **A page in a browser** has the same Way. `model/opening.lua` opens a model by its path, and an Opener gives the Way its frames:
-  `everything/opening_models.lua` in windows, `page/everything/opening_models.js` in a page. The page has the camera and asks the computer for a
+  `everything/opening_models.lua` in windows, `lua/in_page/opening_models.lua` in a page. The page has the camera and asks the computer for a
   picture of each view (`everything/model_views.lua`), one at a time. A picture is a JPEG with the alpha as gray below the colors, and once the view rests, an
   exact PNG. A device can have 3 models open at once; one that nobody has looked at for 5 minutes is closed, and opened again by the next view. If
   only the model's file is shared, the files that it names aren't read. A WebGL drawer could take the place of the pictures behind the same Opener.

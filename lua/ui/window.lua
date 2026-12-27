@@ -339,14 +339,13 @@ local function open_one(system, o, where, heard, uses)
 		e.given.take(as)
 		passing.over(as ~= nil)
 	end
-	local shape = ""
+	-- has_pointer: the pointer is in this window, and not in something beside it (ui.near), which then says the shape itself.
+	local shape, has_pointer = "", false
 	-- After a frame, as only then it is known where things are.
 	local function show_cursor()
-		local hovered = ui.hub.hovered
-		local node = hovered and ui.hub.by_path[hovered]
-		local is = node and node.el.is
+		if not has_pointer then return end
 		local edge = (win.csd or win.own_edges) and not win.maximized and edge_at(input.x, input.y, ui.w, ui.h)
-		local wanted = edge and edge .. "_resize" or is and (is.cursor or is.edit and "text") or "default"
+		local wanted = edge and edge .. "_resize" or input:cursor()
 		local over = overlay
 		if over then wanted = over.cursor(wanted) end
 		if wanted ~= shape then
@@ -431,9 +430,11 @@ local function open_one(system, o, where, heard, uses)
 		elseif e.type == "pointer_move" then
 			-- While the desktop has the pointer for resizing, nothing of it comes here.
 			pulled = ""
+			has_pointer = true
 			input:move(e.x / win.scale, e.y / win.scale)
 			show_cursor()
 		elseif e.type == "pointer_leave" then
+			has_pointer = false
 			input:leave()
 		elseif e.type == "pointer_button" then
 			button(e)

@@ -3,8 +3,8 @@
 --
 --   json(options) -> a Language (data.language). has_lines: a value on each line. is_loose: a comma after the last one is fine, as it is wherever there are comments
 --
--- A long list is read where somebody looks: where its entries are is known from data.brackets. What is in brackets is passed over in the same way, so reading a list or record takes as long as it has entries, whatever is in these.
--- What is broken goes on at the next comma, line or bracket, so that a mistake takes only the entry that it's in: no text reaches beyond its line, and a bracket that is never closed is known as that.
+-- A long array is read where it's looked at: where its items are is known from data.brackets. What is in brackets is passed over in the same way, so reading an array or object takes as long as it has items, whatever is in these.
+-- What is broken goes on at the next comma, line or bracket, so that a syntax error takes only the item that it's in: no text reaches beyond its line, and a bracket that is never closed is known as that.
 local brackets = require("data.brackets")
 local edits = require("text.edit")
 local json = require("web.json")

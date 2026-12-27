@@ -58,7 +58,7 @@ function M.new(o)
 						if bytes == "" then return ask() end
 						-- As it will be called, and what is taken on the drop is the PNG.
 						local as = is_photo and own.given.types["image/png"] and "image/png" or mime
-						local shown = naming.of_bytes(name or mime:match(';name="([^"]+)"'), nil, as:find("^image/") and as or nil) or "Picture" .. naming.ending(as)
+						local shown = naming.of_bytes(name or mime:match(';name="([^"]+)"'), nil, as:find("^image/") and as or nil) or "Image" .. naming.ending(as)
 						o.small(shown, bytes:sub(1, way.BEGINS), bytes, function(small) if small and not own.is_gone then told(shown, small) end end)
 					end)
 				end

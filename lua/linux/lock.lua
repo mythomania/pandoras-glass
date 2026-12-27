@@ -58,7 +58,7 @@ local function lock(c, architecture, limits)
 	local function why(what, reason)
 		--: is(what, String)
 		--: is(reason, Optional(Number))
-		return what .. ": " .. (reason and c.strerror(reason) or "no reason given")
+		return what .. ": " .. (reason and c.strerror(reason) or "unknown error")
 	end
 
 	local function limit(which, most)

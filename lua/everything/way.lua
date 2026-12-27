@@ -37,6 +37,7 @@
 --     choosers(): settings that have a control of their own beside it, such as how it's sorted (ui.chooser). Each is an action, too, with its id
 --     places(): the places inside it that the command palette can jump to
 --     looked(): the thing may have been changed by others, so check again
+--     hold(id, is_down) -> whether it has a use for it: the key of a held binding (ui.bindings) went down or came up, such as one that moves while it's held. Each that it took comes up again
 --     says(): a message about how the view differs from the thing, such as that the file no longer exists, or nil
 --     notes(): a line shown beside the name like says(), but which alone keeps it visible only if the second result is true
 --     reload(told): reads everything again and keeps unsaved changes. told(nil) when done, or told(why). nil: there is nothing to read
@@ -268,6 +269,7 @@ M.STOPPED = "It was stopped."
 --:   unsaved = Optional(Function({}, { Boolean })),
 --:   out = Function({}, { Optional(Json) }),
 --:   says = Optional(Function({}, { Optional(String) })),
+--:   hold = Optional(Function({ String, Boolean }, { Boolean })),
 --:   notes = Optional(Function({}, { Optional(String), Boolean })),
 --:   given = Optional(Function({}, { Optional(Given) })),
 --:   large = Optional(Function({ String }, { Optional(shown.Large) })),

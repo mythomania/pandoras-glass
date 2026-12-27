@@ -124,7 +124,7 @@ function M.new(o)
 				local function put(image, why)
 					--: is(image, Optional(paints.Image)); is(why, Optional(String))
 					if is_closed then return end
-					new.image, new.why = image, image and "" or why or "This picture can't be read."
+					new.image, new.why = image, image and "" or why or "This image can't be read."
 					told()
 				end
 				local bytes = bytes_in(address)

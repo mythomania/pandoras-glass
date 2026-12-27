@@ -23,7 +23,7 @@ return function(o)
 	end
 	return function(action, given, state, more)
 		local directory = state and on_disk.written(state)
-		if state and not directory then refuse("No folder can be called " .. state .. ".") end
+		if state and not directory then refuse("Not a valid folder path for state=: " .. state .. ".") end
 		if not directory then
 			local state_home = o.environment("XDG_STATE_HOME") or ""
 			if state_home == "" then state_home = join(o.environment("HOME") or "/", ".local/state") end
@@ -86,7 +86,7 @@ return function(o)
 			-- If nobody took it, the next start isn't to do what this one gave up on.
 			if carried then on_disk.remove(carried) end
 			if has_input then on_disk.remove(input_path) end
-			log("No answer: " .. tostring(trouble or "it wasn't one"))
+			log("No answer: " .. tostring(trouble or "malformed reply"))
 			o.exit(asks.EXIT.unreachable)
 		end
 		-- What went wrong is for people; a result is for whoever called.

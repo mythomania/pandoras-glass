@@ -206,7 +206,7 @@ function M.new(o)
 		if bytes then
 			local name = naming.of_bytes(came.name, came.from, came.type)
 			local type_ = came.type or formats.of_name(name or "")
-			local own = name or "Picture" .. naming.ending(type_)
+			local own = name or "Image" .. naming.ending(type_)
 			return history.put(source_of({ type_ }, whole_of({ [type_] = bytes }), origin, nil), { name = own, title = came.title or own, only_copies = true, at = nil }, told)
 		end
 		if link then
