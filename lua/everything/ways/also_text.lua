@@ -103,6 +103,7 @@ return function(inner, o)
 					local wide, high = now.size(room_w, room_h)
 					if w > 0 and h > 0 and wide and high then left[key()] = { w = w, h = h, wide = wide, high = high } end
 				end
+				around.edited(false)
 				put(new)
 				local field = new.text and new.text()
 				if field then field:ask() end
@@ -131,10 +132,16 @@ return function(inner, o)
 			end
 			--: is_function(show_other, { Boolean }, {})
 			show = show_other
-			put(first)
-			told(view)
 			local saved = around.saved
-			if type(saved) == "table" and saved.is == "object" and saved.fields.as == "text" then show_other(true) else end
+			put(first)
+			if type(saved) ~= "table" or saved.is ~= "object" or saved.fields.as ~= "text" then return told(view) end
+			o.text.open(around, function(new)
+				if new then
+					text = new
+					put(new)
+				end
+				told(view)
+			end)
 		end
 		--: is_function(made, { way.View }, {})
 		inner.open(around, function(view)

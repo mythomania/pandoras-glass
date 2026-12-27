@@ -53,6 +53,7 @@
 --     give_up() -> whether an operation in progress was canceled. Earlier changes are kept
 --     press(key) -> whether the tool used this key (as in ui.bindings), before it means anything else in the window; nil: none
 --     stays: undo doesn't end the tool, because each use of it is one step
+--     yields_escape: Escape only ends it if nothing in the view has a use for that key, such as a search bar
 local arranging = require("everything.arranging")
 local choosers = require("ui.chooser")
 local confirms = require("everything.confirm")
@@ -131,6 +132,7 @@ M.STOPPED = "It was stopped."
 --   did(change): registers a change for undo. edited(so): turns editing on or off, as if the user had done it
 --   copy(offered): to the clipboard. copied(hear): the clipboard's content or nil, once the window has the keyboard focus
 --   click(p): the content was clicked where nothing else takes it; runs what is bound to "content:click" or "content:double"
+--   press(input) -> whether what is bound to this pointer input did something: "text:double" is a double click in a text that isn't being edited
 --   refuse(why): the Way is for this kind of thing and can't show this one. Said in the window for as long as another Way shows it; then the Way tells nil
 --   pick_color(got): lets the user pick a color from the screen (everything.eyedropper). got(color): 0xAARRGGBB; not called if it's canceled; nil: not supported
 --   drag_of(input): what a drag on the content is bound to: the id of the first binding for a pointer input such as "content:drag", "content:shift+drag" or "content:middle+drag", or nil. The View does it. among: only these count, as each kind of thing has its own; nil: all
@@ -169,6 +171,7 @@ M.STOPPED = "It was stopped."
 --:   version = Optional(Function({}, { Optional(String) })),
 --:   is_still = Optional(Function({ String, Function({ Boolean }, {}) }, {})),
 --:   begin_edit = Optional(Function({}, {})),
+--:   press = Optional(Function({ String }, { Boolean })),
 --:   click = Function({ controls.Press }, {}),
 --:   drag_of = Function({ String, Optional(List(String)) }, { Optional(String) }),
 --:   refuse = Function({ String }, {}),
@@ -233,7 +236,7 @@ M.STOPPED = "It was stopped."
 --: Files = { indexing = Optional(Indexing), path = String, texts = texts_at.Texts, open = Function({ String, fields.Place }, {}) }
 -- Something that a folder's window shows in place of its items (everything.finding_in_files). set_text(text): searches for this. ask(): it gets the keyboard. again(): the files or texts have changed
 --: Searching = { set_text = Function({ String }, {}), page = Function({ looks.Sheet }, { things.Page }), out = Function({}, { Json }), actions = Function({}, { List(invoking.Action) }), ask = Function({}, {}), again = Function({}, {}), close = Function({}, {}) }
---: Tool = { press = Optional(Function({ String }, { Boolean })), stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
+--: Tool = { yields_escape = Optional(Boolean), press = Optional(Function({ String }, { Boolean })), stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
 -- A selection of very many things (everything.many): a List(Thing) with a few of them stands for it. of(list): nil: the list is all there is.
 -- For moving many files at once, as in folders.on_disk's move_all.
 --: ToMove = { name = String, mark = String, to_name = String }

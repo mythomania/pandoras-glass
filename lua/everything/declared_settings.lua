@@ -307,6 +307,7 @@ function Layer.read(at)
 		corner_radius_scale = setting(at, "corner_radius_scale", number(0, 4), 1, "Corner radius, relative to normal. 0: square."),
 		text_outline_scale = optional(at, "text_outline_scale", number(0, 4), "Width of the outline around text, relative to normal. 0: none. Default: 1 where the text has too little contrast."),
 		click_through_empty_space = setting(at, "click_through_empty_space", SWITCH, false, "Clicks on empty space go to the window behind."),
+		edit_on_open = setting(at, "edit_on_open", SWITCH, false, "Open files ready to edit. Otherwise editing begins with Edit or a double click in the text."),
 		transparent_picture_background = setting(at, "transparent_picture_background", choice({ "nothing", "color", "checkerboard", "picture" }), "color", "What is behind transparent images. picture: the image in background_picture."),
 		opacity = Opacity.read(cascade(at, "opacity", "0: fully transparent, 1: opaque.")),
 		backdrop_effects = BackdropEffects.read(cascade(at, "backdrop_effects", "Effects on what is behind translucent windows and menus, such as blur, applied in order.")),

@@ -329,11 +329,16 @@ function M.new(o)
 
 		local show
 		local shown_view = nil --: is(shown_view, Optional(way.View))
-		-- A text has no tools.
+		local function tools_now()
+			if is_text then return text and text.tools end
+			return tools
+		end
+		--: is_function(tools_now, {}, { Optional(List(way.Tool)) })
 		local function switch(to_text)
 			--: is(to_text, Boolean)
+			around.edited(false)
 			is_text = to_text
-			if shown_view then shown_view.tools = not is_text and tools or nil end
+			if shown_view then shown_view.tools = tools_now() end
 		end
 		--: is_function(switch, { Boolean }, {})
 		local function made()
@@ -406,7 +411,7 @@ function M.new(o)
 				fields.edits = kept
 				fields.drawing = all.out()
 				return { is = "object", fields = fields }
-			end, tools = not is_text and tools or nil, choosers = function()
+			end, tools = tools_now(), choosers = function()
 				noted:read("as")
 				local own = other()
 				local of = own and own.choosers

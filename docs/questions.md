@@ -153,7 +153,7 @@ Taken by the app's agent, not settled by the user. The design and its reasons ar
 - **Closing the window** (the usual `"closing": "ends"`) answers with status 2 and the file as it is on disk; what was typed and not saved stays as unsaved changes, and isn't written. `"accepts"` writes it.
 - **One ask per thing.** A second ask about the same path is refused (status 4) while the first is open.
 - **A path where nothing is.** Taken by the coordinating agent: an empty text that is written there on Accept, as an editor does; nothing is created before.
-- **A Markdown file, or anything that doesn't open for typing,** opens with Edit on for an ask. Taken by the coordinating agent. It then opens that way the next time too, as a window remembers how it was. Open: whether an ask should leave that as it was.
+- **The thing that is asked about** opens with Edit on for an ask. Taken by the coordinating agent. It then opens that way the next time too, as a window remembers how it was. Open: whether an ask should leave that as it was.
 - **What was typed and not accepted** stays as unsaved changes of the file. When the asking program writes the file anew before it asks again, as `git commit` does after a commit that was aborted by closing the window, the old typing comes back inside the new content, at the place it had. Taken: left so, as nothing typed is thrown away anywhere in the app. Open: whether Give up, or closing, should discard what was typed for an ask.
 - **A file that is asked about opens with the cursor at the start,** and the size, place and view that its window had the last time are forgotten, unless it has unsaved typing. Taken: that; `git commit` writes its message file anew each time, and the remembered cursor landed inside its comment lines.
 - **A wrong `do ask` when the app isn't running** (status 4) still starts it, with the search window. Taken: left so.
@@ -259,3 +259,9 @@ From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts 
 - **Upload progress in a web page is a sentence** with a percentage and "Press Esc to cancel." There is no progress bar and no Cancel button, which a phone needs, as it has no Esc. Taken: nothing built.
 - **A limit that was hit has no way to the setting.** "… Using the CPU instead." (the GPU setting), "some folders are rescanned every 15 minutes: inotify watch limit reached" (a system limit, with nowhere to say how to raise it), the model limits (`max_texture_memory_mebibytes` and the others), and a read-only settings file ("Changes apply and are kept, but not in this file.", with nowhere to say where they are kept). An action on the notice that opens the settings file at that setting would do for those that are settings. Taken: the texts name no setting.
 - **The link for a browser on this computer says when it expires in a sentence:** "It works once and expires after 5 minutes." A countdown beside the link would replace it. Taken: nothing built.
+
+## Reading and editing
+
+- **Unbound letters in a text that is read** show "View only. Press Ctrl+E to edit.", as tables do. Taken: that, and no type-to-find, as Ctrl+F is there and letters can be bound.
+- **Delete in a text that is read** does the same and doesn't move the file to the trash, unlike in images. Taken: that, since somebody who selects a word and presses Delete means the word.
+- **Double click in a text that is read** begins editing, so it doesn't select a word there. Asked for so; selecting a word needs a drag then. Open: whether to select the word and leave editing to Ctrl+E.

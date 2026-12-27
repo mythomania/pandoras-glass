@@ -534,6 +534,9 @@ return function(browser, parts)
 		doing = work, small = smalls.small, small_again = smalls.again, usage = usage, slots = slots.new({ is_apart = function(id)
 			local one = people[id]
 			return one ~= nil and one.is_apart == true
+		end, group = function(id)
+			local one = people[id]
+			return one and one.slot_group
 		end, count = 8, usage = usage, state = {}, changed = function() end }), windows = shown.own,
 		person_of = parts.person_of, now_ms = now_ms, log = log, save = save, open = function(one) go(one.at) end, find = function(from) find(from, nil, nil) end, go_to_symbol = function(from)
 			local field = from.text()

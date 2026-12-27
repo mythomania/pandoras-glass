@@ -90,7 +90,7 @@ As built (step 2): `show` and `ask` are in `general_actions` (`everything/progra
 - **A new picture** is white, 1280 by 720.
 - `do` with `state=DIR` waits too, and starts its instance with that folder. A start whose instance never listened takes its action back, so the next start doesn't run it. An instance
   that was ending when it was told has taken nothing: the caller sees that the action's file is still there and goes on with the next instance.
-- **Markdown,** and any view that isn't typed or drawn into as it opens: an `ask` turns on Edit once the window is there (`begin_typing` in `everything/thing_window.lua`), since being
+- **Everything opens for reading** (docs/program.md), so an `ask` turns on Edit once the window is there (`begin_typing` in `everything/thing_window.lua`), since being
   asked is being asked to write. A `show` opens it as usual. The window remembers how it was, as always, so the file opens that way the next time too.
 - **A path where nothing is** (its folder must exist): an empty text opens as a draft with the path's name, and nothing is created. Accepting writes it at the path, drops the draft and
   answers with the path. Closed or given up, there is no file; closed, the draft stays in the app. `show` refuses such a path.

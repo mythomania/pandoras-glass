@@ -438,6 +438,9 @@ function M.new(o)
 	local by_use = slots.new({ is_apart = function(id)
 		local person = o.shipped.people[id]
 		return person ~= nil and person.is_apart == true
+	end, group = function(id)
+		local person = o.shipped.people[id]
+		return person and person.slot_group
 	end, count = markings.SLOTS, usage = usage, state = slot_state, changed = save })
 	-- Those who have this table look into it each time, so it stays the same one when the settings change.
 	local bound = bindings.bind(o.shipped.bindings, {}, nil)
@@ -1554,7 +1557,7 @@ function M.new(o)
 							again()
 						end }, fit = nil }
 					end
-					offers[#offers + 1] = { item = { is_offer = true, key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() add((name:gsub("/", " ")) .. ".txt", "", nil, from, nil) end }, fit = nil }
+					offers[#offers + 1] = { item = { is_offer = true, key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() add((name:gsub("/", " ")) .. ".txt", "", nil, from, function(own) if own then own.begin_typing() end end) end }, fit = nil }
 				end
 				give(offers)
 				ended()
