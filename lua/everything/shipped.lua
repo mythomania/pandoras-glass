@@ -38,6 +38,8 @@ M.people = {
 	key_anywhere = { label = "Open search with a key from anywhere", words = "global shortcut hotkey launcher summon desktop", is_here = true },
 	no_key_anywhere = { label = "Stop opening search with a key from anywhere", words = "global shortcut hotkey launcher", is_here = true },
 	shelf_key = { label = "Open the shelf with a key from anywhere", words = "global shortcut hotkey desktop drag", is_here = true },
+	capture_screen_key = { label = "Take a screenshot with a key from anywhere", words = "global shortcut hotkey print screen capture", is_here = true },
+	no_capture_screen_key = { label = "Stop taking a screenshot with a key from anywhere", words = "global shortcut hotkey print screen capture", is_here = true },
 	no_shelf_key = { label = "Stop opening the shelf with a key from anywhere", words = "global shortcut hotkey", is_here = true },
 	stay = { label = "Keep running when all windows are closed", words = "background launcher stay tray", is_here = true },
 	notes_here = { label = "Search this folder as notes", words = "notebook vault obsidian markdown", is_here = true },
@@ -104,6 +106,10 @@ M.people = {
 	draw_ellipse = { label = "Ellipse", words = "draw shape circle", is_here = true },
 	draw_arrow = { label = "Arrow", words = "draw shape line", is_here = true },
 	draw_text = { label = "Text", words = "draw write letters", is_here = true },
+	next_tool = { label = "Next tool", words = "edit draw switch", is_here = true },
+	previous_tool = { label = "Previous tool", words = "edit draw switch", is_here = true },
+	thicker = { label = "Thicker lines", words = "draw size width larger stroke", is_here = true },
+	thinner = { label = "Thinner lines", words = "draw size width smaller stroke", is_here = true },
 	stroke_color = { label = "Color", words = "drawing stroke line", is_here = true },
 	fill_color = { label = "Fill", words = "drawing background color", is_here = true },
 	stroke_size = { label = "Size", words = "drawing width thickness line font", is_here = true },
@@ -417,6 +423,11 @@ M.bindings = {
 	{ id = "smaller", scope = "thing", keys = { "ctrl+-" }, pointer = { "ctrl+wheel:down" }, in_text = true },
 	-- On French keyboards, à is on the key that types 0 with Shift.
 	{ id = "next_mode", scope = "thing", keys = { "s" } },
+	-- While a drawing tool is in use, as in qti's screenshot editor. With Ctrl the wheel still zooms ("larger", "smaller").
+	{ id = "thicker", scope = "thing", pointer = { "wheel:up" } },
+	{ id = "thinner", scope = "thing", pointer = { "wheel:down" } },
+	{ id = "next_tool", scope = "thing", keys = { "]" } },
+	{ id = "previous_tool", scope = "thing", keys = { "[" } },
 	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
 	-- As in mpv, VLC and browsers, as far as they agree. A click on the film plays or pauses and the wheel over it moves through it, as the user said. Not bound to anything yet: "content:double".
 	{ id = "play_pause", scope = "thing", keys = { "space", "k" }, pointer = { "content:click" } },
@@ -523,7 +534,8 @@ M.signs = {
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
 --: is(M.palette, List({ label = String, color = Number }))
 -- The key that is proposed to the desktop for an action that somebody wants a shortcut from anywhere for (desktop.global_shortcuts). The person or the desktop decides.
-M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false } }
+-- Each has two actions that turn it on and off: its id with "_key", and with "no_" before that.
+M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false } }
 --: is(M.anywhere, Map(String, { key = String, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }))
 -- The menu with all actions. Those that aren't here are in the first group.
 M.groups = {
@@ -541,6 +553,10 @@ M.groups = {
 		draw_arrow
 		draw_text
 		draw_erase
+		next_tool
+		previous_tool
+		thicker
+		thinner
 		stroke_color
 		fill_color
 		stroke_size

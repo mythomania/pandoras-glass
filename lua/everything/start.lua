@@ -4,7 +4,7 @@
 --   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
 --   bin/everything drop=FILE opens what was dropped on another program, such as the shell that draws the desktop, as everything.handed_over describes it; drop=- reads it from the input. If the program doesn't run yet, that
 --                            starts it as a program of its own and ends at once, so that it doesn't end with whoever called it
---   bin/everything show=shelf  opens the shelf (docs/shelf.md): something for a key of the desktop
+--   bin/everything do ACTION [ARGUMENTS]  does an action that needs no window, such as shelf or capture_screen: something for a key of the desktop. ARGUMENTS: a JSON object
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
 --   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
 --   bin/everything change=PATH  the same, and it can be changed there
@@ -21,7 +21,6 @@ end
 local state, on_web, on_web_changes
 local dropped, is_handed = nil, false --: is(dropped, Optional(String))
 local named, is_path = {}, false
-local shows --: is(shows, Optional(String))
 -- `do ID [ARGUMENTS]` is an action for the running program, or for this one.
 local action, action_args, arguments = require("everything.asked").action_in(arg)
 for _, one in ipairs(arguments) do
@@ -29,14 +28,7 @@ for _, one in ipairs(arguments) do
 	local shares = not is_path and one:match("^web=(.+)$")
 	local changes = not is_path and one:match("^change=(.+)$")
 	local from = not is_path and one:match("^drop=(.+)$")
-	local show = not is_path and one:match("^show=(.*)$")
 	if where then state = where
-	elseif show then
-		if show ~= "shelf" then
-			log("Can't show " .. show .. ". There is only show=shelf.")
-			os.exit(1)
-		end
-		shows = show
 	elseif from then
 		local file, trouble = io.stdin, nil
 		is_handed = from == "-"
@@ -49,7 +41,7 @@ for _, one in ipairs(arguments) do
 	elseif shares or changes then on_web, on_web_changes = shares or changes, changes ~= nil
 	elseif one == "--" and not is_path then is_path = true
 	elseif one:sub(1, 1) == "-" and not is_path then
-		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [show=shelf] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...], or everything do ACTION [ARGUMENTS as a JSON object]")
+		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...], or everything do ACTION [ARGUMENTS as a JSON object]")
 		os.exit(1)
 	else named[#named + 1] = one end
 end
@@ -73,9 +65,8 @@ if jit.os == "Linux" and not state and not on_web then
 	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
 		local asking = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random })
 		if action then is_passed = asking.put_action(action, action_args, token) == true
-		elseif #wanted > 0 or token and not dropped and not shows then is_passed = asking.put(wanted, token) == true end
+		elseif #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
 		if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
-		if shows and asking.put_shown(shows, token) then shows, is_passed = nil, true end
 		if (is_passed or #wanted == 0 and not token and not dropped and not action) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
 			for _, one in ipairs(not_there) do log(one) end
 			os.exit(#not_there == 0 and 0 or 1)
@@ -110,16 +101,12 @@ if dropped then
 	local ok, trouble = asked.put_given(dropped, token)
 	if not ok then log("Can't pass on what was dropped: " .. tostring(trouble)) end
 end
-if shows then
-	local ok, trouble = asked.put_shown(shows, token)
-	if not ok then log("Can't pass on what to show: " .. tostring(trouble)) end
-end
 -- Here no instance runs: it would have been told above.
 if is_handed and jit.os == "Linux" and #named == 0 and not own_state and not on_web and os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((sys.files.realpath(source .. "/bin/everything") or source .. "/bin/everything"):gsub("'", "'\\''"))) == 0 then os.exit(0) end
 if action and not is_passed then
 	local ok, trouble = asked.put_action(action, action_args, token)
 	if not ok then log("Can't pass on what to do: " .. tostring(trouble)) end
-elseif (#wanted > 0 or token and not shows) and not is_passed then
+elseif (#wanted > 0 or token) and not is_passed then
 	local ok, trouble = asked.put(wanted, token)
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
@@ -128,26 +115,24 @@ local program, sharing, indexes, windows
 -- done: called when the actions that were asked for allow other windows to open.
 local function hear_asked(is_start, done)
 	-- The same can have been asked for twice, such as by a start that failed.
-	local paths, by, is_given, is_in, is_shown, acts = {}, nil, false, {}, false, {}
+	local paths, by, is_given, is_in, acts = {}, nil, false, {}, {}
 	for _, one in ipairs(asked.take()) do
 		acts[#acts + 1] = one.action
 		for _, path in ipairs(one.paths) do
 			if not is_in[path] then paths[#paths + 1], is_in[path] = path, true end
 		end
 		by = one.token or by
-		if one.shown then is_shown = true end
 		if one.given then
 			is_given = true
 			local it, trouble = require("everything.handed_over").read(one.given, function(fn) sys.wake(fn, sys.now_ms()) end)
 			if it then program.dropped(it.given, it.spot) else program.say("Can't open what was dropped: " .. tostring(trouble)) end
 		end
 	end
-	if is_shown then program.show_shelf(by) end
-	if #paths > 0 or not is_start and not is_given and not is_shown and #acts == 0 then program.asked(paths, by) end
+	if #paths > 0 or not is_start and not is_given and #acts == 0 then program.asked(paths, by) end
 	local function go(i)
 		local one = acts[i]
 		if not one then return done() end
-		program.act(one.id, one.args, function() go(i + 1) end)
+		program.act(one.id, one.args, by, function() go(i + 1) end)
 	end
 	go(1)
 end
