@@ -1,6 +1,6 @@
 # Lists of things that aren't files
 
-A design. Built so far: steps 1 and 2 of the build order: the folder's view over rows that are filed by key, as described under "The view" with the names that it got, and the list of running programs, as described under "As built: lists and processes". The user's words are in everything.md ("task manager, disk usage, io usage?", "adapters? systemd/other init systems?", "no complaints about more general", and the two lines on the squares view). Everything else here was concluded by an LLM. Questions for the user are at the end and in [questions.md](questions.md).
+A design. Built so far: steps 1, 2 and 4 of the build order: the folder's view over rows that are filed by key, as described under "The view" with the names that it got, the list of running programs, as described under "As built: lists and processes", and the list of services, as described under "As built: services". The user's words are in everything.md ("task manager, disk usage, io usage?", "adapters? systemd/other init systems?", "no complaints about more general", and the two lines on the squares view). Everything else here was concluded by an LLM. Questions for the user are at the end and in [questions.md](questions.md).
 
 ## What is missing
 
@@ -67,7 +67,7 @@ To check when building: whether `tools/carried` generates for a type function li
 ## As built: lists and processes
 
 - **`lua/finding/listing.lua`** has `Row` (`key`, `name`, `properties`), `Changes` and `Listing`, without a type parameter: nothing in the code has one of its own. A kind of list declares its `Row` with the functions of its things directly on it, as a `PlacedFile` has `remove`, and a `Changes` and `Listing` of those: `lua/running/program_rows.lua`. The checker doesn't take those for a `finding.listing.Listing` (a list of rows of one kind could get another kind's row put in), so a Way is made per kind and reads the rows as they are carried, where they're the same.
-- **`listing.of`** isn't built: the processes don't come from a library's `list`. It comes with the services.
+- **`listing.of`** isn't built: the processes don't come from a library's `list`, and the services have rows of their own kind (`schedules.service_rows`), made by `schedules.listed_services`. A function for any library's `list` would need rows with a type parameter, which nothing has (above).
 - **`lua/everything/ways/list.lua`** is the Way: `list(o, { id, shows, row, kind })`. It follows first and lists then, keeps each row by key, and hands `everything.list_view` a `Supply` over the rows' properties. What is done to a row goes to the row with that key as it is now, not to the version that was shown.
 - **`lua/everything/ways/row.lua`** shows an opened row: `row({ id, shows, kind, gone, data })`, one Way for every kind of list. The row's properties become a JSON object that the Way for data shows as a tree, as the metadata Way does: each under the label of its column and written as the column writes it, then the properties without a column under their own names. The window follows the list, so the values are live and the list measures while only this window is open; "Reload" asks for the row again. A row that is gone shows nothing and says `gone` ("No longer running"); opening one fails with "Can't open “NAME”: no longer running." The row's functions are those of the window's thing and are kept current (Continue after Pause); they are in the search window, not in the marking menu.
 - **`lua/everything/list_kinds.lua`** has the kinds as data: for programs the columns, the default sort (processor, descending), and filter groups for state and memory. The id of a part is the property's name.
@@ -79,6 +79,18 @@ To check when building: whether `tools/carried` generates for a type function li
 - **Measured,** in a process namespace with 3,000 idle processes and 4 busy ones, on one core: listing `/proc` 3 to 5 ms; a pass 30 to 35 ms (3,770 files read, about 8 µs each, most of it the kernel making `stat`), in parts of 64 processes of under 1 ms each; 4 or 5 rows told. With the general way of reading a file (`linux.files.read_file`: five calls and a 64 KB buffer each) it was 90 to 130 ms, so `/proc` is read with one buffer in three calls. That is 1.5% of a core at 2 seconds and 3,000 processes, and 0.5% at 1,000, so the interval stays at 2 seconds and the sampler stays in the app's process.
 - **Carrying a row** to a follower (JSON and its hash) costs about 0.3 ms, far more than reading it. So rows are listed and told in parts of 32 (about 14 ms each), and the first two times, when every row is new or gets its first rates, take 0.3 s per 1,000 processes in all.
 - **Not built of what is below:** the search source (`in:processes`), the order standing still while a button is down or a menu is open, a view that keeps its place when scrolled down in a list that re-sorts (it follows rows that didn't move, as a folder does), tiles and squares for programs, `parent_key` shown as a tree, a page in the background that stops following.
+
+## As built: services
+
+"Services" (`everything do services`) lists the system's and the user's services in one list: name, state, whether it's enabled, scope ("system" or "user"), running since, description. It is sorted by name, with filter groups for state and scope. Tried with runit only, as busybox has it, in a namespace with a folder of services made for it; nothing of the systemd part has run (below).
+
+- **`lua/schedules/service_rows.lua`** has the row: `start_service`, `stop_service`, `restart_service`, `enable_service`, `disable_service`, each nil where it doesn't apply to the service as it is now, so that is what is offered. The names say "service" because a label in `shipped` is found by the function's name alone, and `restart` is the app's own.
+- **`lua/schedules/listed_services.lua`** makes the listing from sources, one per init system and scope (`lua/schedules/service_sources.lua`: `list`, and `follow` with what changed). A source that can't be listed is a loss of the list and the others are shown; with no source at all the list says "Can't list services: no systemd or runit found."
+- **systemd** (`lua/schedules/systemd_service_source.lua`): two calls list everything (`ListUnitsByPatterns`, `ListUnitFilesByPatterns`), and one more per running unit reads since when. Live by `PropertiesChanged` of all units through one match rule, `UnitNew` and `UnitRemoved`; after `UnitFilesChanged` or a reload the window lists again, as `UnitFileState` sends no signal. One rule per unit wasn't possible: a bus allows a connection a few hundred. `lua/schedules/systemd_service.lua` is one service, taken out of `systemd_services.lua`, which lists them as before.
+- **runit** (`schedules.runit_services` through `service_sources.of_services`): each service is asked with `sv status`, 8 at a time. `follow` is new there: the service is asked again when `supervise/status` changes, which runsv writes at each change. A service that is added or removed shows after "Reload": runit tells nobody.
+- **Authority** (`lua/everything/starting/lists.lua`): `org.freedesktop.systemd1` of the system bus and of the session bus, if `/run/systemd/system` is there; the program `sv` and the folder of services, if `sv` is installed: the first of `/var/service`, `/run/runit/service`, `/etc/service` as "system", and `$SVDIR` as "user". Calls that change a system service of systemd carry D-Bus's flag for interactive authorization (`lua/dbus/asking.lua`) and wait 5 minutes, so polkit asks with the desktop's dialog. What is refused is said with the reason that came back. Nothing can become root.
+- **A row's address leads to the row as it is now** (`keep_current` in `starting/lists.lua`): a changed row is also written at the address that the list gave it. Without that, what is done to a row goes to the row as it was listed, with the functions that it had then, and "Stop service" after "Start service" fails with "This isn't supported." The list of programs has that fault: "Continue" after "Pause" fails so there. It isn't turned on for programs, as it writes each changed row twice, which is most of the cost of a tick there.
+- **Not built:** memory, processor and I/O per service from the cgroup files (the second step below); Undo (`take_back`, build step 3); following a systemd that comes back after its bus connection was lost (the window has to be reloaded); the search source.
 
 ## As built: columns whose values are inside the files
 
@@ -211,8 +223,8 @@ Each of those still needs its own access handed in `start.lua` (a bus name, a se
 
 1. `things.ordered`, `everything.arranged`, `list_view.lua`; the folder Way on them with columns as data. No change in behavior, except that a change no longer sorts everything. *Built.*
 2. `finding.listing`, the `list` Way, `starting/lists.lua`; processes. *Built, without the search source.*
-3. `take_back`, and the question before `Destructive` functions.
-4. Services.
+3. `take_back`, and the question before `Destructive` functions. *The question is built, `take_back` isn't.*
+4. Services. *Built, without the measured values and without Undo.*
 5. `space_use` as a listing, `contained_bytes`, the squares layout.
 
 ## Open, for the user

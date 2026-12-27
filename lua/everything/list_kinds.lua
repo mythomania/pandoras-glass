@@ -1,7 +1,7 @@
 -- The kinds of lists that aren't folders, as data (everything.arranging's Kind): what each can show, be sorted by and be filtered by. The id of a part is the name of the property
--- that it shows (running.program_rows), and its name ends as everything.words writes its values.
+-- that it shows (running.program_rows, schedules.service_rows), and its name ends as everything.words writes its values.
 --
---   list_kinds.programs: what runs. list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
+--   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
 local arranging = require("everything.arranging")
 
 local M = {}
@@ -35,7 +35,23 @@ M.programs = { id = "programs", label = "Running programs", has_folders = false,
 	} }
 --: is(M.programs, arranging.Kind)
 
-M.all = { M.programs } --: is(M.all, List(arranging.Kind))
-M.every = { arranging.FOLDER, M.programs } --: is(M.every, List(arranging.Kind))
+M.services = { id = "services", label = "Services", has_folders = false, words_in = nil,
+	parts = {
+		{ id = "state", name = "state", label = "State", wide = 5.5, begins_down = false },
+		{ id = "starts_with_computer", name = "starts_with_computer", label = "Enabled", wide = 4.5, begins_down = true },
+		{ id = "scope", name = "scope", label = "Scope", wide = 4.5, begins_down = false },
+		{ id = "running_since", name = "running_since_unix_seconds", label = "Running since", wide = 10, begins_down = true },
+		{ id = "note", name = "note", label = "Description", wide = 24, begins_down = false },
+	},
+	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
+	layout = { as = "list", tiles = "state scope", list = "state starts_with_computer scope running_since note", preview = "false", preview_wide = "320" },
+	groups = {
+		{ id = "state", label = "State", name = "state", is = "text", choices = { choice("running", "Running", nil, nil), choice("stopped", "Stopped", nil, nil), choice("failed", "Failed", nil, nil), choice("starting", "Starting", nil, nil), choice("stopping", "Stopping", nil, nil), choice("restarting", "Restarting", nil, nil) } },
+		{ id = "scope", label = "Scope", name = "scope", is = "text", choices = { choice("system", "System", nil, nil), choice("user", "User", nil, nil) } },
+	} }
+--: is(M.services, arranging.Kind)
+
+M.all = { M.programs, M.services } --: is(M.all, List(arranging.Kind))
+M.every = { arranging.FOLDER, M.programs, M.services } --: is(M.every, List(arranging.Kind))
 
 return M

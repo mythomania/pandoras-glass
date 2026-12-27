@@ -238,6 +238,12 @@ M.people = {
 	pause = { label = "Pause", words = "stop suspend freeze", of_interface = true },
 	go_on = { label = "Continue", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", words = "quit terminate close stop", of_interface = true },
+	services = { label = "Services", words = "systemd runit units daemons background init system manager", is_here = true },
+	start_service = { label = "Start service", words = "run launch", of_interface = true },
+	stop_service = { label = "Stop service", words = "end quit", of_interface = true },
+	restart_service = { label = "Restart service", words = "stop start again reload", of_interface = true },
+	enable_service = { label = "Enable service", words = "autostart startup boot login start with computer", of_interface = true },
+	disable_service = { label = "Disable service", words = "autostart startup boot login start with computer", of_interface = true },
 	end_now = { label = "End now…", question = { "End ", " now?" }, about = "It ends at once, with all that it started. Unsaved work there is lost.", words = "kill force quit terminate stop", is_destructive = true, is_apart = true, of_interface = true },
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
@@ -344,6 +350,7 @@ end
 -- them as they are for folders.
 M.list_labels = {
 	programs = { layout_for_all = "Always use this view for running programs", sort_for_all = "Always use this order for running programs", filter_always = "Always open running programs with this filter" },
+	services = { layout_for_all = "Always use this view for services", sort_for_all = "Always use this order for services", filter_always = "Always open services with this filter" },
 }
 --: is(M.list_labels, Map(String, Map(String, String)))
 
@@ -624,6 +631,7 @@ M.slots = {
 	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
 	-- A row of a list that isn't a folder, by the type of its rows.
 	["running.program_rows.Row"] = { "go_on", "rename", "pause", "close", "open", "remove", "ask_to_end", "find" },
+	["schedules.service_rows.Row"] = { "start_service", "enable_service", "restart_service", "close", "open", "disable_service", "stop_service", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 
