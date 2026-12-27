@@ -74,7 +74,7 @@ local M = {}
 --   off: it does nothing at the moment. state: one of the program's own words, which the thing has in `states`; a check that
 --   is partly on has "mixed".
 --   within: something around it that has the rule of that name, or is of that kind, is so, instead of itself.
---   below, above: the window is narrower than that, or at least that wide. dark, still, no_hover: the person wants dark
+--   below, above: the page has less width than that, or at least that much. dark, still, no_hover: the person wants dark
 --   colors, or less movement; there is no pointer that can be over something without pressing.
 --   What the pointer and the keys do can't be asked of page and top, which are always there.
 -- usual: not said by the look, but by M.focus.

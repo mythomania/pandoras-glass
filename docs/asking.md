@@ -1,6 +1,6 @@
 # Another program asks the person through the app
 
-A design; nothing of it is built. The user's words: "a way for e.g. claude code to surface things to me? files etc? what about e.g a way for claude code to use this
+A design, built on Linux as the paragraphs "As built" say. The user's words: "a way for e.g. claude code to surface things to me? files etc? what about e.g a way for claude code to use this
 'everything' to show me an editor which i can send and when i press accept or whatever it returns to claude code with e.g. image path or file path or text content
 epending on e.g. length". Asked whether the app should decide what comes back, they said "probably not :)". Asked whether surfacing means a window or also a list of
 things waiting with notifications, they said "ya", read here as both.
@@ -57,7 +57,7 @@ Nothing is printed otherwise. Messages for a human go to standard error.
 | 1 | the person gave up |
 | 2 | the person closed the window without answering: what is printed is the thing as it then was |
 | 3 | the app ended, or couldn't be started or reached, before there was an answer |
-| 4 | the command was wrong: no such action, arguments that aren't its needs, a path that doesn't exist. Why is on standard error |
+| 4 | the command was wrong: no such action, arguments that aren't its needs, a path in a folder that doesn't exist, or for `show` a path that doesn't. Why is on standard error |
 
 What closing the window does is a need of `ask`, `closing`: `"ends"` (the usual: status 2), `"waits"` (the ask stays in the list), `"accepts"` or `"gives up"`. The
 user: "it can return the path BUT also make it clear that it was closed instead of saved. and/or configurable what closing would do".
@@ -75,7 +75,55 @@ open: the answer comes back over it, and a closed connection tells each side tha
 As built (step 1): the action itself still travels as a file, with a ticket; the caller then connects to `asked/answer.socket` in the state folder and sends the
 ticket, and the answer is the status, a newline and what to print (`linux/answering.lua`, `everything/starting/answers.lua`). That keeps one way in, and an action
 that came with a start is still done before the windows of the last run return. If no instance runs, `do` starts one that doesn't end with the caller (`setsid`),
-and waits for it. `do` with `state=DIR` doesn't wait yet.
+and waits for it.
+
+As built (step 2): `show` and `ask` are in `general_actions` (`everything/program.lua`), and the open asks are in `everything/asks.lua`, by the thing's path. The caller's side is
+`everything/starting/calling.lua`.
+
+- **Paths** are made absolute by the caller, which knows its working directory. **The standard input** is read by the caller if no `thing` and no `new` is given and it's neither a terminal nor
+  `/dev/null`, and handed over as a file beside the action's.
+- **Accepting** writes what isn't saved into the thing's own file and then answers. A text is saved as `save` does. A draft picture has no file that `save` writes, so the PNG that it would give
+  another program is written into the draft's file, and what its window kept of crop and drawing is forgotten. A view that can't save without asking (a table, a picture that has a file
+  and would lose data) says "save or discard the changes first".
+- **Closing** with `"ends"` answers 2 with the file as it is: what was typed and not saved isn't in it, and stays as unsaved changes. `"accepts"` saves first, and answers 2 if that fails.
+- **One ask per thing:** a second one for the same path gets 4 while the first waits.
+- **A new picture** is white, 1280 by 720.
+- `do` with `state=DIR` waits too, and starts its instance with that folder. A start whose instance never listened takes its action back, so the next start doesn't run it. An instance
+  that was ending when it was told has taken nothing: the caller sees that the action's file is still there and goes on with the next instance.
+- **Markdown,** and any view that isn't typed or drawn into as it opens: an `ask` turns on Edit once the window is there (`begin_typing` in `everything/thing_window.lua`), since being
+  asked is being asked to write. A `show` opens it as usual. The window remembers how it was, as always, so the file opens that way the next time too.
+- **A path where nothing is** (its folder must exist): an empty text opens as a draft with the path's name, and nothing is created. Accepting writes it at the path, drops the draft and
+  answers with the path. Closed or given up, there is no file; closed, the draft stays in the app. `show` refuses such a path.
+- **A file that is asked about opens as if for the first time,** with the cursor at the start and not where it was: the asker may have written it anew, as `git commit` does with its
+  message file. Only if something typed into it is still unsaved, it opens as it was.
+- **As `$EDITOR`:** `export EDITOR="$HOME/…/bin/everything do ask"` in the shell's profile. The program adds the path. Ctrl+Enter or "Accept" is the editor's save and quit; closing
+  the window answers 2, which `git commit` takes as a failed editor and aborts. So that closing the window accepts instead, the needs come before the path, quoted for the shell that
+  runs the editor: `export EDITOR="$HOME/…/bin/everything do ask '{\"closing\":\"accepts\"}'"`. The path, as it's the result, is printed on the standard output, where `git` shows it.
+
+As built (step 3): the row is a control beside the window (`ask` in `everything/thing_window.lua`, drawn by `everything/desktop_presentation.lua`), first at the bottom left and always
+visible while the ask is open: "*program*, in *folder*, asks", the question, and the buttons "Accept" and "Give up", or "Send" and "Don't send" for something new (`"new"`) that was made for the ask. Both are also actions of the window (`accept_ask`,
+`give_up_ask`; `send_ask`, `not_send_ask`), so
+they're in the search and can have keys; Accept and Send have Ctrl+Enter. Escape and Enter don't answer, unlike the design above: Escape closes too many other things first, and Enter types.
+After either answer the window closes.
+
+- **Who asks** (`everything/starting/asking.lua`): the process at the other end of the socket (`SO_PEERCRED`) is the start that waits, so the name is that of the process that started it
+  (`/proc/…/stat`, `comm`), passing over shells that run a command line (`sh -c`), as `git` starts an editor through one. The folder is where the start works (`/proc/…/cwd`). Wrappers
+  such as `env`, `sudo` or `timeout` aren't passed over. If nothing can be read: "Another program asks".
+- **A killed caller:** the row says "*program* asked and is gone" and has no buttons; the window and what was typed stay.
+- **`show`** has the row "*program* shows this" with the question as its line, and no buttons.
+
+As built (step 4):
+
+- **The list** is the action "Waiting for you" (`waiting`), which opens the search window with only these rows, like the clipboard history: the name of the thing, who asks, the
+  question, since when, the oldest first. Enter brings the window (or opens one, if it was closed with `"closing": "waits"`). It isn't a folder like the shelf: there is nothing in
+  it to move, copy or delete. It has no key by default.
+- **The search** has the same rows as a source of its own, "Waiting for you" (`asks` or `asked` before the words limits it to them), found by the thing's name, the program or
+  the question. Such a row replaces the row of the thing's open window.
+- **The notification** (`everything/ask_notices.lua`, through `notifications/desktop.lua` on the session bus) comes one second after an ask began, if its window hasn't been in front
+  by then; with Everything as the program, the row's line as the title, and the question and the thing's name as the text. A click on it brings the window. It's closed when the ask is
+  answered, when the caller is gone, when the window has been in front, and when the app ends. Each ask is told once. A `show` is in the list until its window has been in front, and
+  has no notification. Without a session bus or a program that shows notifications, nothing is told, and the list still has it.
+- A window that the app opens gets the focus or not as the compositor decides; the app only doesn't ask for it.
 
 ## What the person sees
 
@@ -95,8 +143,9 @@ and waits for it. `do` with `state=DIR` doesn't wait yet.
 - **One list:** a place like the shelf and the clipboard history, "Waiting for you", with each open ask as a row: who, the question, the thing, since when. Opening a
   row brings its window. The search lists them too, as it lists open windows and drafts [C]. A `show` is in the list until its window has been in front once.
 - **How they hear of it:** through `notifications/notifier.lua` [C], whose desktop implementation shows the system's notifications and whose `ntfy` one reaches a
-  phone [C, not read further]. Text: who asks and the question. Clicking opens the window. It's taken back when the ask is answered or the caller is gone, which the
-  interface has (`take_back`) [C]. No notification when the window came to the front by itself.
+  phone [C, not read further]. Text: who asks and the question. Clicking opens the window. It's taken away when the ask is answered or the caller is gone: on the
+  desktop by stopping the running `show`, which closes the notification; `take_back` is only for one that was handed on to where nobody says what became of it, such
+  as a phone. No notification when the window came to the front by itself.
 - `lua/agent_sessions/waiting.lua` already uses notifications for agents that wait [C: it names them, not read]. Whether that becomes a caller of this is for whoever
   owns it.
 
@@ -133,6 +182,7 @@ side that docs/capture.md plans for the file chooser (its steps 6 to 8). Not des
    `"path"` or `"content"` and nothing in between; a caller that cares about length asks for the path and looks.
 5. **May a window come to the front by itself** when the caller has no token to give? The user: "up to u." Taken: no. A notification and the list.
 6. **Notifications for `show`.** *I'd take:* none unless the caller asks with a need `"notify": true`; an agent that shows ten files shouldn't ring ten times.
+   Built: none; the need `notify` isn't built.
 7. **Several things in one ask** ("look at these three files, then accept"). *I'd take:* not now; one ask, one thing.
 8. **A thing that only the person may see** and the caller may not get back, such as a question with choices but no thing. *I'd take:* later, as a need with
    choices, which the Ask can show already [C].
