@@ -5,6 +5,8 @@
 --     takes_planes: film.player's
 --     path_of(at): everything.disk's. beside(path): the files with subtitles for this film
 --     facts(at, told): told(film.facts' Facts of the file there), or told(nil); nil: nothing is said about the film
+--     volumes: nil: a film begins as loud as it is. first(): the volume of one that is opened for the first time; master(): what everything is multiplied by; both from 0 to 1.
+--       set_master(volume), set_first(volume): write the settings
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
@@ -29,7 +31,8 @@ local values = require("web.values")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Options = { open = Function({ films.From, films.Opened }, {}), play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }), small = Function({ films.From, Number, Function({ Optional(raster.Image) }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), beside = Function({ String }, { List(Beside) }), facts = Optional(Function({ String, Function({ Optional(film_facts.Facts) }, {}) }, {})), memory = memories.Memory, takes_planes = Optional(Function({}, { Boolean })) }
+--: Options = { open = Function({ films.From, films.Opened }, {}), play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }), small = Function({ films.From, Number, Function({ Optional(raster.Image) }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), beside = Function({ String }, { List(Beside) }), facts = Optional(Function({ String, Function({ Optional(film_facts.Facts) }, {}) }, {})), volumes = Optional(Volumes), memory = memories.Memory, takes_planes = Optional(Function({}, { Boolean })) }
+--: Volumes = { first = Function({}, { Number }), master = Function({}, { Number }), set_master = Function({ Number }, {}), set_first = Function({ Number }, {}) }
 --: Named = { title = String, language = String }
 --: extends(films.Sound, Named); extends(films.Text, Named)
 -- tag: what its name has between that of the film and the ending, such as "en".
@@ -116,7 +119,8 @@ return function(o)
 			if begins.is ~= "done" or not recognizing.film(begins.value) or recognizing.picture(begins.value) then return told(nil) end
 			local noted, all, now_ms, last_kept = changes.new(), around.kept:timers(), around.now_ms, kept_of(around.saved)
 			-- Without it, the user has just opened the film, and it plays.
-			local state = last_kept or { at = 0, volume = 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
+			local volumes = o.volumes
+			local state = last_kept or { at = 0, volume = volumes and volumes.first() or 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
 			local plays = last_kept == nil and not around.starts_still
 			local film, player, trouble, gone, is_closed = nil, nil, nil, nil, false
 			--: is(film, Optional(films.Film)); is(player, Optional(players.Player)); is(trouble, Optional(String)); is(gone, Optional(String)); is(is_closed, Boolean)
@@ -539,6 +543,14 @@ return function(o)
 					end, volume_says)
 					add("louder", function() set_volume(state.volume + LOUDER, true) end, volume_says)
 					add("quieter", function() set_volume(state.volume - LOUDER, true) end, volume_says)
+					local all = volumes
+					if all then
+						local function master_says() return "Master volume: " .. percent(all.master()) end
+						--: is_function(master_says, {}, { String })
+						add("master_louder", function() all.set_master(min(1, all.master() + LOUDER)) end, master_says)
+						add("master_quieter", function() all.set_master(max(0, all.master() - LOUDER)) end, master_says)
+						add("use_as_default_volume", function() all.set_first(state.volume) end, function() return "Default volume: " .. percent(state.volume) end)
+					end
 				end
 				local function speed_says() return "Speed: " .. speed_text(state.speed) end
 				--: is_function(speed_says, {}, { String })

@@ -452,6 +452,16 @@ function Notebook.read(at)
 	}, Notebook)
 end
 
+local Sound = {}
+Sound.__index = Sound
+function Sound.read(at)
+	--: is(at, At)
+	return setmetatable({
+		master_volume_percent = setting(at, "master_volume_percent", whole(0, 100), 100, "Scales everything the app plays. The system's volume isn't changed."),
+		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
+	}, Sound)
+end
+
 local Desktop = {}
 Desktop.__index = Desktop
 function Desktop.read(at)
@@ -491,6 +501,7 @@ function Settings.read(at)
 		sharing = Sharing.read(section(at, "sharing", "Sharing with other devices.")),
 		search_index = SearchIndex.read(section(at, "search_index", "Search in file contents.")),
 		notebooks = named(at, "notebooks", Notebook.read, {}, "Folders with notes, with the path as the name."),
+		sound = Sound.read(section(at, "sound", "Volume of videos and sounds.")),
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),
 		key_bindings = entries(at, "key_bindings", TEXTS, commands, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Default: the built-in keys."),
 		pointer_bindings = entries(at, "pointer_bindings", TEXTS, commands, "The same for pointer inputs, such as [\"right:down\"]."),
