@@ -5,7 +5,10 @@
 local arranging = require("everything.arranging")
 local list_view = require("everything.list_view")
 local listed = require("everything.listed")
+local measuring = require("everything.measuring")
 local one_playing = require("everything.one_playing")
+local results = require("results")
+local space_use = require("disks.space_use")
 local paced = require("everything.paced")
 local playing_here = require("everything.playing_here")
 local thing = require("everything.thing")
@@ -26,8 +29,48 @@ return function(o, voices, stage)
 		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
 		local sample = around.sample
 		local playing = nil --: is(playing, Optional(playing_here.Playing))
-		local shown = list_view.new(o, around, { control = voices and function(key) return playing and playing.control(key) end or nil, progress = voices and function(key) return playing and playing.progress(key) end or nil, kind = arranging.FOLDER, at_of = function(key) return thing.in_folder(reach, folder_at, key) end,
+		local function at_of(key)
+			--: is(key, String)
+			local at = folder_at
+			for name in key:gmatch("[^/]+") do at = thing.in_folder(reach, at, name) end
+			return at
+		end
+		--: is_function(at_of, { String }, { String })
+		local tools = { now_ms = around.now_ms, wake = function(run) around.timers:after(0, run) end } --: is(tools, results.Tools)
+		local told_measured = function() end --: is_function(told_measured, {}, {})
+		-- On a disk of this computer its process measures; anything else is measured through its lists, with what is hidden.
+		local space = measuring.new({ listing_of = function(key)
+			local measure = around.measure
+			local here = measure and measure(at_of(key))
+			if here then return here end
+			return space_use.listing(function(hear)
+				return space_use.walk(tools, space_use.SHARE, space_use.MOST_DEPTH, function(inner, told)
+					listed.list(reach, types, at_of(key == "" and inner or inner == "" and key or key .. "/" .. inner), function(all)
+						if not all then return told(nil) end
+						local out = {} --: is(out, List(space_use.Listed))
+						for i, name in ipairs(all.names) do out[i] = { name = name, is_folder = all.is_folder(i), bytes = all.size(i) or 0 } end
+						told(out)
+					end, true)
+				end, hear)
+			end)
+		end, changed = function() told_measured() end, written = around.written })
+		-- below: the last folder in this one that was listed for a thing in it.
+		local below = nil --: is(below, Optional({ key = String, all = listed.Listed }))
+		local function find(key, got)
+			--: is(key, String); is(got, Function({ Optional(thing.Thing) }, {}))
+			local parent, name = key:match("^(.*)/([^/]+)$")
+			if not parent or not name then return got(all_now.thing(key)) end
+			local known = below
+			if known and known.key == parent then return got(known.all.thing(name)) end
+			list_folder(at_of(parent), nil, function(all)
+				if all then below = { key = parent, all = all } end
+				got(all and all.thing(name) or nil)
+			end)
+		end
+		--: is_function(find, { String, Function({ Optional(thing.Thing) }, {}) }, {})
+		local shown = list_view.new(o, around, { measured = space, find = find, control = voices and function(key) return playing and playing.control(key) end or nil, progress = voices and function(key) return playing and playing.progress(key) end or nil, kind = arranging.FOLDER, at_of = function(key) return thing.in_folder(reach, folder_at, key) end,
 			sample = sample and function(names) return sample(names, all_now, folder_at) end or nil, reload = function(done)
+				space.again()
 				hearers[#hearers + 1] = done
 				if look_again then look_again() end
 			end, ask = function() if ask_again then ask_again() end end })
@@ -83,6 +126,24 @@ return function(o, voices, stage)
 		end
 		--: is_function(read_of, { listed.Listed }, { Optional(arranging.Read) })
 
+		-- What was last said of each thing's bytes with its contents; the view is told those that are different, at most every 100 ms.
+		local said_bytes, is_saying = {}, false --: is(said_bytes, Map(String, Number))
+		told_measured = function()
+			if is_saying then return end
+			is_saying = true
+			around.timers:after(100, function()
+				is_saying = false
+				if shown.is_closed() then return end
+				local keys = {} --: is(keys, List(String))
+				for _, name in ipairs(all_now.names) do
+					local use = space.use(name)
+					local bytes = use and use.bytes or -1
+					if bytes ~= (said_bytes[name] or -1) then keys[#keys + 1], said_bytes[name] = name, bytes end
+				end
+				shown.changed(keys)
+			end)
+		end
+
 		look_again = function(done)
 			token = token + 1
 			local mine = token
@@ -94,7 +155,7 @@ return function(o, voices, stage)
 				local trouble = not all and why or nil
 				local now = all or listed.of({})
 				all_now = now
-				shown.came({ supply = arranging.supply(now, read_of(now)), thing = now.thing }, trouble)
+				shown.came({ supply = measuring.supply(arranging.supply(now, read_of(now)), space, around.written), thing = now.thing }, trouble)
 				if done then done() end
 				local heard = hearers
 				hearers = {}

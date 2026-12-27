@@ -76,6 +76,7 @@ local elements = require("ui.elements")
 local invoking = require("actions.invoking")
 local json = require("web.json")
 local listed = require("everything.listed")
+local listing = require("finding.listing")
 local keeping = require("ui.kept")
 local paints = require("draw.paint")
 local planes = require("ui.plane")
@@ -169,6 +170,7 @@ M.STOPPED = "It was stopped."
 --:   summary = String,
 --: }
 --: Applied = { description = descriptions.Description, problem = Function({}, { Optional(String) }), copied = Function({ String, String }, { Optional(selections.Offered), List(String) }), open = Function({ Shown }, { Applying }) }
+-- measure(folder_at) -> a finding.listing Listing of what takes up the space below the folder there (disks.space_use's); nil, or no such function: it's measured through `list`
 -- is_cut(thing): it was cut and hasn't been pasted yet. sample(names, listed, folder_at): a list that stands for many things (Many); nil: things are there anyway
 --: Content = OneOf(String, Function({ String, String, Function({ Optional(String) }, {}) }, {}))
 -- is_missing(thing): whether it's a link to something that isn't there; nil: that isn't known here
@@ -202,6 +204,7 @@ M.STOPPED = "It was stopped."
 --:   timers = timers.Timers,
 --:   files = Optional(Files),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
+--:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   is_cut = Optional(Function({ String }, { Boolean })),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(thing.Thing) })),
 --:   arrange = Optional(Function({ String, arranging.Arranged }, {})),

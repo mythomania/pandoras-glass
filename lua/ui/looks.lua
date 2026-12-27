@@ -285,7 +285,10 @@ function M.check(kind, rule)
 		if kind == "plane" and (w.lay or w.across or w.down or w.before or w.after or w.top or w.bottom) then
 			error(name .. ": what is on a plane has its place there, up to the edge", 0)
 		end
-		if (kind == "mark" or kind == "draft") and (w.lay or w.across or w.down or w.before or w.after or w.top or w.bottom or w.least_w or w.most_w or w.least_h or w.most_h) then
+		if (kind == "mark" or kind == "draft") and (w.lay or w.least_w or w.most_w or w.least_h or w.most_h) then
+			error(name .. ": it is as large as it is on its plane, and at most a text is in it", 0)
+		end
+		if kind == "draft" and (w.across or w.down or w.before or w.after or w.top or w.bottom) then
 			error(name .. ": it is as large as it is on its plane, and there is nothing in it", 0)
 		end
 		if (kind == "mark" or kind == "draft") and not w.within and (w.active or w.open or w.off) then

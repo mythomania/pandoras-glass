@@ -361,11 +361,6 @@ function M.new(browser, native, o)
 		end
 		update_dialogs()
 		is_updating = false
-		-- Drawing can set one, and so can an answer, without anything being pressed.
-		if #timers.new > 0 then
-			browser.clearTimeout(timer)
-			timer = browser.setTimeout(done, 0)
-		end
 		local noted = o.noted
 		if noted then noted() end
 	end
@@ -386,6 +381,16 @@ function M.new(browser, native, o)
 		asking:answer()
 		-- A menu that closes gives the focus back.
 		if is_due or all_menus.is_any() then update() end
+	end
+	-- Drawing can set a timer, and so can an answer of the computer, without anything being pressed. One that is set while they run is seen to there.
+	local is_new_timer = false
+	timers.added = function()
+		if is_new_timer then return end
+		is_new_timer = true
+		browser.queueMicrotask(function()
+			is_new_timer = false
+			if #timers.new > 0 and not signal.aborted then settle() end
+		end)
 	end
 
 	-- What is done with the pointer -------------------------------------------------------------------------------------------

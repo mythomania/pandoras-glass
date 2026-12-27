@@ -386,6 +386,11 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 			extras_group = { of = "group", lay = { kind = "places", gap = 0.375, columns = { { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { "control", "progress" } } } },
 			progress = { of = "range" },
 			title_group = { of = "group", lay = { kind = "down", gap = 0.125 } },
+			-- The layout "squares" (everything.squares). "target": where going in leads, which looks as under the pointer.
+			squares = { of = "plane", when = { { active = true, ring = looks.NONE } } },
+			square_inside = { of = "mark", fill = color("place", thin(accent, 0.2 * tint)), line = color("place-line", thin(accent, 0.5 * edge)), round = 0.25 * round, size = 0.6875, across = 0.25, down = 0.0625, when = { { state = "target", fill = soft }, { chosen = true, fill = chosen, shadows = chosen_around } } },
+			square = { of = "mark", fill = color("other", thin(ink, OVER * tint)), line = lined, round = 0.25 * round, size = 0.6875, across = 0.25, down = 0.0625, when = { { state = "target", fill = soft }, { chosen = true, fill = chosen, shadows = chosen_around } } },
+			square_more = { of = "mark", line = lined, round = 0.25 * round, size = 0.6875, color = palest, across = 0.25, down = 0.0625 },
 		} --: is(rules, looks.Sheet)
 		if wides and head_lay then
 			rules.icon = { of = "cell", least_h = ICON, most_h = ICON }
