@@ -603,6 +603,19 @@ function Input:cancel()
 	self:hover()
 end
 
+-- The pointer's shape: that of the innermost element that takes a press there. What began in it, such as selecting text, keeps the element's own.
+function Input:cursor()
+	local node = node_of(self, self.ui.hub.hovered)
+	local is = is_of(node)
+	if not node or not is then return "default" end
+	local at, own = is.cursor_at, is.cursor or is.edit and "text" or "default"
+	local gesture = self.gesture
+	if not at or gesture and gesture.selecting then return own end
+	local x, y = tree.place_in(node, self.x, self.y)
+	return at(x - node.sx + (is.edit and tree.slide_of(node) or 0), y - node.sy) or own
+end
+--: is_function(Input.cursor, { Input }, { String })
+
 function Input:leave()
 	self.inside = false
 	self:hover()
