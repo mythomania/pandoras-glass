@@ -61,9 +61,10 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 local KEPT = 256
 -- 3: after the pairs a bit for each (film.film's Peaks.clipped), and then the pairs as int16 (Peaks.fine). A file with another head is measured again.
 local HEAD = "everything peaks 3"
--- A tile's waveform is as high as the tile where the file is as loud as in the loudest of its stretches but this share of them: one click doesn't make the
--- rest flat. And it is enlarged at most so many times (60 dB), so that the noise of a silent recording isn't shown as sound.
-local SHARE_ABOVE, MOST_GAIN = 0.01, 1000
+-- A tile's waveform is enlarged so that its loudest stretch just reaches the tile's edge, so nothing of it is cut off. Only where that stretch is more than
+-- CUT_FROM times as loud as what all stretches but SHARE_ABOVE of them stay below, such as a click in quiet material, the scale is by those, and what is
+-- louder ends at the edge. And it is enlarged at most MOST_GAIN times (60 dB), so that the noise of a silent recording isn't shown as sound.
+local SHARE_ABOVE, CUT_FROM, MOST_GAIN = 0.01, 2, 1000
 -- The share of the limit that is left after files were removed, so that not each new file removes another.
 local LEFT = 0.9
 -- In seconds.
@@ -85,8 +86,7 @@ end
 --: is_function(M.is_clipped, { films.Peaks, Number }, { Boolean })
 
 -- Their picture, `w` times `h` pixels, in that color (0xAARRGGBB, not multiplied by its alpha) on nothing, for a tile. The levels aren't the true ones, as a
--- timeline's are: they are enlarged by one factor for the whole file, so that the shape fills the height (SHARE_ABOVE, MOST_GAIN). What is louder than that
--- ends at the edge.
+-- timeline's are: they are enlarged by one factor for the whole file, so that the shape fills the height (SHARE_ABOVE, CUT_FROM, MOST_GAIN).
 function M.picture(memory, peaks, w, h, color)
 	--: is(memory, memories.Memory); is(peaks, films.Peaks); is(w, Number); is(h, Number); is(color, Number)
 	local px, fine, count = memory.UInt32s(w * h), peaks.fine, peaks.count
@@ -111,8 +111,9 @@ function M.picture(memory, peaks, w, h, color)
 		loudness[at + 1] = max(-low, high)
 	end
 	table.sort(loudness)
-	-- What fills the height: the loudness that all stretches but SHARE_ABOVE of them stay below.
-	local whole = max(loudness[max(1, ceil(count * (1 - SHARE_ABOVE)))] or 0, 32767 / MOST_GAIN)
+	-- What fills the height: the loudest stretch, or, if that is far above the rest, the loudness that all stretches but SHARE_ABOVE of them stay below.
+	local most, usual = loudness[count] or 0, loudness[max(1, ceil(count * (1 - SHARE_ABOVE)))] or 0
+	local whole = max(most > CUT_FROM * usual and usual or most, 32767 / MOST_GAIN)
 	local middle = (h - 1) / 2
 	for x = 0, w - 1 do
 		local low, high = 32767, -32767
