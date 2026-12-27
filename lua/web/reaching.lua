@@ -67,6 +67,17 @@ local function look(self, way)
 end
 --: is_function(look, { Reached, String }, { Optional(Given) })
 
+-- So that the next one who goes there asks for it anew. Returns whether that can lead to it again: not to a result that is only kept here, nor to what is being written.
+local function forget(self, way)
+	--: is(self, Reached)
+	--: is(way, String)
+	if way:find("/~", 1, true) or self.begins[way] or self.writing[way] then return false end
+	local own = kept_for(self, way)
+	own.now[way], own.before[way] = nil, nil
+	return true
+end
+--: is_function(forget, { Reached, String }, { Boolean })
+
 function M.new(o)
 	--: is(o, Options)
 	local function kept(most)
@@ -262,10 +273,19 @@ local function ask(self, at, name, given, change_way, hear)
 	local steps = results.steps_with_progress()
 	local function fail(trouble) hear(trouble, false) end
 	--: is_function(fail, { results.Trouble }, {})
-	go_to_all(self, at, given, steps, fail, function(entry, is_dated)
+	local is_again = false
+	local go_there = function() end --: is(go_there, Function({}, {}))
+	local function act(entry, is_dated)
+		--: is(entry, carried.Entry)
+		--: is(is_dated, Boolean)
 		if name == "" then return hear({ is = "done", value = entry.text, holds = entry.holds }, false) end
 		local call = entry.calls[name]
-		if not call then return fail(results.failed("This isn't supported.")) end
+		if not call then
+			-- An address without a hash is of whatever is there now, and what is kept of it can be from before: a program that has been paused since can go on.
+			if is_again or at:find("#", 1, true) or not forget(self, at) then return fail(results.failed("This isn't supported.")) end
+			is_again = true
+			return go_there()
+		end
 		local way = change_way
 		-- What a change is given can be a whole file, and isn't in its address.
 		if call.does == "reads" then way = ways.way_of(entry.at, name, given) end
@@ -287,7 +307,10 @@ local function ask(self, at, name, given, change_way, hear)
 			self.log("something that was asked for failed: " .. (why or "unknown error"))
 			fail(results.failed("Invalid request."))
 		end
-	end)
+	end
+	--: is_function(act, { carried.Entry, Boolean }, {})
+	go_there = function() go_to_all(self, at, given, steps, fail, act) end
+	go_there()
 	return steps.running
 end
 --: is_function(ask, { Reached, String, String, Optional(Json), Optional(String), Function({ carried.Told, Boolean }, {}) }, { results.Running })
