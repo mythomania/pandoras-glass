@@ -275,7 +275,7 @@ function M.new(inner, o)
 			end)
 		end)
 	end
-	local own = { id = inner.id, shows = inner.shows, open = open, small = inner.small, asked = inner.asked } --: is(own, way.Way)
+	local own = { id = inner.id, shows = inner.shows, open = open, small = inner.small, keeps_small = inner.keeps_small, asked = inner.asked } --: is(own, way.Way)
 	return own
 end
 --: is_function(M.new, { way.Way, Options }, { way.Way })

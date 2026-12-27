@@ -215,7 +215,7 @@ KB transferred for opening a file in a 1200×800 window, enlarging it to 1920×1
 
 ### Thumbnails
 
-Small versions for lists are kept on disk (`lua/picture/looks.lua`). On Linux they follow freedesktop.org's **Thumbnail Managing Standard** 0.9.0 (`lua/picture/thumbnails.lua`), so they're shared with the file managers of GNOME and KDE. On Windows they're in our own folder, only for files on the same disk. Using Explorer's cache (`IThumbnailCache`) isn't built. *The user hasn't confirmed sharing them.*
+Small versions for lists are kept on disk (`lua/picture/looks.lua`). On Linux they follow freedesktop.org's **Thumbnail Managing Standard** 0.9.0 (`lua/picture/thumbnails.lua`), but in `thumbnails/` of the app's own cache folder: sharing them with the file managers of GNOME and KDE takes only `root` in `linux.system`'s `small_looks`. On Windows they're also in our own folder, only for files on the same disk. Kept are images and video frames (`Way.keeps_small`), not what depends on settings; audio files have `peaks/`. Using Explorer's cache (`IThumbnailCache`) isn't built. *The user hasn't confirmed sharing them.*
 
 - **Sizes** are 128, 256, 512 and 1024 pixels. The smallest one with at least 3/4 of the requested size is used, if its address, modification time and file size match. Otherwise one is created. Pictures that fit in the requested size have none.
 - They're decoded in the sandbox like other files, since any program can write them.
