@@ -1,5 +1,6 @@
 -- The waveform of whole audio files on a disk (film.film's Peaks), for a timeline and a tile: measured once in a decoding process of its own, one file at a
--- time, and kept in the cache folder by the file's path, size and modification time.
+-- time, and kept in the cache folder by the file's path, size and modification time. A long file, which is whole after its first round (film.peaks), gives way
+-- to files of which nothing is known yet: its measuring is ended and begun anew when no such file waits, and what is shown of it meanwhile stays.
 --
 --   sound_peaks.new({ open, files, memory, place_of, cache, most_bytes, unix_time, log }) -> Service
 --     open: linux.system's open_film. cache: the app's cache folder, or nil: nothing is kept. place_of: linux.system's: nothing is kept of a file on an
@@ -9,7 +10,7 @@
 --   sound_peaks.picture(memory, peaks, w, h, color) -> their picture, for a tile, as high as the file's own loudness allows (see there). color: 0xAARRGGBB,
 --     not multiplied by its alpha
 --   sound_peaks.is_clipped(peaks, i) -> whether a sample that was looked at in the i-th stretch (0 is the first) was at full scale
---   Service.of(path, hear) -> Peaks, or nil while nothing is known. It may cover only the beginning of the file until is_complete. The same table is given until more is
+--   Service.of(path, hear) -> Peaks, or nil while nothing is known. Until is_complete it may cover only the beginning of the file, or all of it coarsely (is_whole). The same table is given until more is
 --     known. Also: whether nothing more will come, which without Peaks means that the file can't be read. hear (optional): called each time more of this
 --     file is known, and when nothing more will come
 local films = require("film.film")
@@ -133,6 +134,9 @@ function M.new(o)
 	local entries, count, uses = {}, 0, 0 --: is(entries, Map(String, Entry)); is(count, Number); is(uses, Number)
 	-- Paths that wait, the last one first: that is what the person looks at now.
 	local waiting, is_busy = {}, false --: is(waiting, List(String)); is(is_busy, Boolean)
+	-- Paths whose whole waveform is known coarsely and whose measuring gave way, the first one first. give_way: ends the measuring that goes on now, if
+	-- it is of such a file, and puts it there.
+	local coarse, give_way = {}, nil --: is(coarse, List(String)); is(give_way, Optional(Function({}, {})))
 
 	local function name_of(path)
 		--: is(path, String)
@@ -228,7 +232,7 @@ function M.new(o)
 		if head ~= HEAD or of ~= path or its ~= stamp or not each or not a_second or not pairs or not from then return nil end
 		local bits = ceil(pairs / 8)
 		if each < 1 or a_second < 1 or pairs > 4096 or #bytes - from + 1 ~= 6 * pairs + bits then return nil end
-		local found = { pairs = bytes:sub(from, from + 2 * pairs - 1), clipped = bytes:sub(from + 2 * pairs, from + 2 * pairs + bits - 1), fine = bytes:sub(from + 2 * pairs + bits), count = pairs, per = each, rate = a_second, is_complete = true } --: is(found, films.Peaks)
+		local found = { pairs = bytes:sub(from, from + 2 * pairs - 1), clipped = bytes:sub(from + 2 * pairs, from + 2 * pairs + bits - 1), fine = bytes:sub(from + 2 * pairs + bits), count = pairs, per = each, rate = a_second, is_complete = true, is_whole = true, decoded = pairs } --: is(found, films.Peaks)
 		local before, now = all()[name], o.unix_time()
 		if not before or now - before.seen_at >= A_DAY then note(name, { bytes = #bytes, seen_at = now }) end
 		return found
@@ -281,26 +285,43 @@ function M.new(o)
 			if go_on then go_on() end
 		end
 		if not entry or entry.is_settled then return settle() end
+		-- is_over: this measuring has ended, or was ended to give way.
+		local is_over = false
 		o.open({ path = path, bytes = nil }, function(film, why)
 			if not film or not film.sounds[1] then
 				if film then film:close() end
 				if why then o.log("can't read the waveform of " .. path .. ": " .. why) end
 				return settle()
 			end
-			film:peaks(1, function(peaks, trouble)
-				if peaks then entry.peaks = peaks end
+			local request = film:peaks(1, function(peaks, trouble)
+				if is_over then return end
+				-- A measuring that was begun anew is coarser at first than what is known from the one before.
+				local known = entry.peaks
+				local is_more = peaks and (peaks.is_complete or not known or not known.is_whole or peaks.is_whole and peaks.decoded > known.decoded)
+				if peaks and is_more then entry.peaks = peaks end
 				if not peaks or peaks.is_complete then
+					is_over, give_way = true, nil
 					film:close()
 					if peaks then keep(path, entry.stamp, peaks) elseif trouble then o.log("can't read the waveform of " .. path .. ": " .. trouble) end
 					return settle()
 				end
-				tell(entry)
+				if is_more then tell(entry) end
+				if peaks.is_whole and waiting[1] and give_way then give_way() end
 			end)
+			give_way = function()
+				local known = entry.peaks
+				if is_over or not known or not known.is_whole then return end
+				is_over, give_way, is_busy = true, nil, false
+				request:cancel()
+				film:close()
+				coarse[#coarse + 1] = path
+				if go_on then go_on() end
+			end
 		end)
 	end
 	go_on = function()
 		if is_busy then return end
-		local path = table.remove(waiting)
+		local path = table.remove(waiting) or table.remove(coarse, 1)
 		if not path then return end
 		is_busy = true
 		measure(path)
@@ -328,6 +349,7 @@ function M.new(o)
 			if count > KEPT then forget_oldest() end
 			if not found then
 				waiting[#waiting + 1] = path
+				if give_way then give_way() end
 				if go_on then go_on() end
 			end
 		end

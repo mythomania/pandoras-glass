@@ -60,7 +60,8 @@
 --   Peaks: pairs: `count` times two bytes, the least and the largest sample (int8, -127 to 127, all channels mixed) of each stretch of `per` samples from the start on;
 --     rate: samples a second. count is at most 4096. clipped: a bit for each stretch, the first the lowest of the first byte: one of the samples that were looked
 --     at in it was at full scale in a channel (film.peaks' FULL; everything.sound_peaks' is_clipped reads it). fine: the same pairs as int16 (the low byte
---     first, -32767 to 32767), four bytes a stretch. Before is_complete it has the beginning of a short track, and all of a long one coarsely (film.peaks)
+--     first, -32767 to 32767), four bytes a stretch. Before is_complete it has the beginning of a short track, and all of a long one coarsely (film.peaks):
+--     is_whole says that the pairs cover the whole track, and `decoded` how many of the stretches were decoded; the others have the values of the one before
 --   Picture: { px, w, h }, as draw.list's image takes them, and { at, length }:
 --     when it is seen and for how long, or nil; has_alpha: whether it can have transparent pixels.
 --     With `planes`, it's draw.planes' Planes, already with the turn that the film needs, and px are their words
@@ -475,6 +476,8 @@ end
 --:   per = Number,
 --:   rate = Number,
 --:   is_complete = Boolean,
+--:   is_whole = Boolean,
+--:   decoded = Number,
 --: }
 --: Measured = Function({ Optional(Peaks), Optional(String) }, {})
 
@@ -502,7 +505,7 @@ function Film:peaks(n, told)
 			end
 			local is_complete = numbers[4] == 1
 			if is_complete then stop(worker) end
-			told({ pairs = room:text(0, 2 * count), clipped = room:text(2 * count, bits), fine = room:text(2 * count + bits, 4 * count), count = count, per = per, rate = rate, is_complete = is_complete })
+			told({ pairs = room:text(0, 2 * count), clipped = room:text(2 * count, bits), fine = room:text(2 * count + bits, 4 * count), count = count, per = per, rate = rate, is_complete = is_complete, is_whole = is_complete or numbers[4] == 2, decoded = numbers[6] or count })
 			if not is_complete and not request.is_cancelled then some() end
 		end)
 	end
