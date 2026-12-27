@@ -469,8 +469,8 @@ return function(browser, parts)
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
 	local program = { reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
-		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
-		restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
+		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
+		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
 		-- The things of a folder are all there anyway (everything.many).
 		many = nil, sample = nil,
 		-- A page's fields can't show the text of another one yet.
@@ -525,7 +525,7 @@ return function(browser, parts)
 			for _, one in ipairs(windows) do if one.own.folder() then many = many + 1 end end
 			return many
 		end, asked = nil, download = downloads.add, take = take, drops = drops, offer = function(things, verb)
-			if verb == "carry" then drops.carry(things, "move") end
+			if verb == "carry" then drops.carry(things, "move", true) end
 			return offering.offer(things, verb, parts.dragged(types, things))
 		end, takes = function(given)
 			if not first.can_arrange then return nil end

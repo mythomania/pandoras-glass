@@ -4,6 +4,7 @@
 --     path_of(file): where one of the files that the device got is, or nil. is_alone: only that file is shared with it, and not those that it names
 --     kept: of M.kept(), what this device's models are sent from: it stays when the page is loaded again
 --     most_bytes(): of the buffers of one model, which are in memory while it's sent
+--     page_limits(): what the settings say a web page loads and holds of one model
 --     set_of(path), opens(set): the settings of a model, and how it opens with them (everything.ways.model), for previews
 local cameras = require("model.camera")
 local memories = require("bind.memory")
@@ -29,7 +30,7 @@ local UNREAD = "Can't read this model."
 --: Held = { key = String, opened = Optional(model_opening.Opened), sent = Optional(sent.Sent), waits = List(Function({ Optional(Held), Optional(String) }, {})), used_ms = Number }
 --: All = { held = List(Held), is_watching = Boolean }
 --: Options = { tools = results.Tools, memory = memories.Memory, opening = model_opening.Opening, written = written_of.Written, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All,
---:     most_bytes = Function({}, { Number }),
+--:     most_bytes = Function({}, { Number }), page_limits = Function({}, { views.Limits }),
 --:     set_of = Function({ String }, { Map(String, Number) }), opens = Function({ Map(String, Number) }, { cameras.How }) }
 
 function M.kept() return { held = {}, is_watching = false } end
@@ -193,7 +194,9 @@ function M.new(o)
 	end
 	--: is_function(names, { Held, Number }, { Boolean })
 
-	local own = { describe = function(file, told)
+	local own = { limits = function(told)
+		return results.later(tools, told, results.done(o.page_limits()))
+	end, describe = function(file, told)
 		hold(file, function(one, why)
 			local out = one and described(one)
 			told(out and results.done(out) or results.failed(why or UNREAD))

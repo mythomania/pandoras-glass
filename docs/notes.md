@@ -43,7 +43,7 @@ Peculiarities:
 
 ## Boards and flashcards
 
-A **Board** (`lua/boards/board.lua`; JSON Canvas, Excalidraw) is a value like a Document: items on a plane and lines between them. Where an app keeps boards among its notes, as Obsidian does, `page.board` contains one.
+A **Board** (`lua/boards/board.lua`; JSON Canvas, Excalidraw) is a value: items on a plane and lines between them, see [boards](boards.md). Where an app keeps boards among its notes, as Obsidian does, `page.board` contains one.
 
 A **Deck** (`lua/learning/deck.lua`; Anki, or cards in notes) schedules flashcards. It's a separate interface because the schedule isn't part of any note. Anki uses its own scheduler; cards in notes use the algorithm and
 comments of Obsidian's Spaced Repetition plugin. A card that was graded since it was read isn't graded again.

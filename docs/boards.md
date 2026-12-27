@@ -1,6 +1,6 @@
 # Boards
 
-Design, not built. The user asked for Excalidraw and tldraw files and "our own infinite and/or finite canvas". A format of our own is optional for now, so the app edits `.excalidraw` files and JSON Canvas (`.canvas`)
+The model is built (stage 1), the rest is a design. The user asked for Excalidraw and tldraw files and "our own infinite and/or finite canvas". A format of our own is optional for now, so the app edits `.excalidraw` files and JSON Canvas (`.canvas`)
 in place. Collaboration isn't planned, but every change is data, so it could be sent elsewhere later.
 
 `lua/boards` reads and writes both formats today, without a view (see [notes](notes.md)).
@@ -11,20 +11,23 @@ in place. Collaboration isn't planned, but every change is data, so it could be 
 - **There's one model (`Board`), one painter and one set of tools.** What differs is saving: a picture gets the drawing burned in, a board file keeps the objects.
 - **A file on a board is a window whose surroundings are the board** instead of the desktop.
 
-## The model has to change first
+## The model
 
-| Now | Problem | Then |
-|---|---|---|
-| An Edit names a thing by its Lua table | it can't be stored or sent, and after a change all things are new tables, so the selection is lost | things and lines have an `id`, and edits name that |
-| Each change rewrites the text and reads it again | 5,000 elements: 243 ms and 145 MB per change; 20,000: 0.9 s and 580 MB (measured) | an edit makes a new Board that shares all other things; the text is only written when saving |
-| Each format has its own rules for what an edit does, such as lines that follow | done twice, and the picture tools would be the third | `board.lua` applies edits; a format only reads, and writes the things that differ |
-| Things and lines are two lists | what is in front is lost | one order |
-| A line has only its ends; no fill, line width, opacity or text size | drawing needs them | added. An edit can set them, change the order, and reshape lines and strokes |
+`lua/boards/board.lua`: a `Board` is a list of items, what is behind first. Each has an id, a place, a look, what it belongs to, and what it is (text, shape, file, line, …). Boards and edits are plain data; nothing in them refers to this process.
 
-- **Edits:** add, remove, set (place, text, style, points), order. Each has an inverse, so undo is an edit as well, and unsaved edits are kept across a restart as the picture edits are.
-- **Saving** reads the places in the text once more and changes only the bytes of things that differ, as now.
-- **If another program changed the file,** the unsaved edits are applied to the new content. Those that no longer fit are named.
+- **An edit says what is the case afterwards** for one item: added, removed, or another place, look, content, group or order. `change` returns the new board, the edits that undo it, and those that didn't fit. It shares all other items with the old board.
+- **What goes along with a change is decided in one place,** `boards/changing.lua`, as more edits: lines follow the things they hold on to, frames take what's in them along, strokes grow with their box. So whoever gets the edits needs no rules.
+- **Formats only read and write** (`excalidraw.lua`, `canvas.lua`). Writing compares the new board with the text it came from and changes only the bytes of what differs.
+- **Edits as JSON** are read and written by `board_carried.lua`, which is generated from the types.
 - **`holds`** says what a format can contain. JSON Canvas has no shapes, strokes or rotation, so those tools aren't offered there.
+- **If another program changed the file** (stage 3), the unsaved edits are applied to the new content. Those that no longer fit are named.
+
+| Elements of Excalidraw | a change, before | a change | memory, before | memory | reading | saving |
+|---|---|---|---|---|---|---|
+| 5,000 | 243 ms | 0.4 ms | 145 MB | 5 MB | 270 ms | 250 ms |
+| 20,000 | 881 ms | 1.7 ms | 581 MB | 21 MB | 1.1 s | 1.3 s |
+
+Known limits: how large a text is depends on the font, so the writer estimates it for a text in a shape or on a line. Reading and saving a very large file stops the window for as long as the table says.
 
 ## The view
 
@@ -116,10 +119,11 @@ Reading it to view or convert to Excalidraw is worthwhile before editing it in p
 
 Each ends with check/all and a trial in windows and in the page.
 
-1. **Model:** ids, edits as data, one place for the rules, writing only differences, the missing properties.
+1. **Model** (built): ids, edits as data, one place for the rules, writing only differences, the missing properties.
 2. **Viewing:** the Way, the plane without an edge, the painter, only what's visible, files as previews. The readers have to compile to JavaScript for the page, which they never had to.
 3. **Editing:** selecting, moving, resizing, turning, typing, lines, undo, saving; the drawing tools for boards and pictures.
 4. **Live files,** first one text to see whether the presentation boundary holds, then models and films, then the limits by measuring.
 5. **Converting** between pictures with drawings and boards.
 
-Risk: stage 4 depends on `thing_window.lua` working without a window of its own. If it doesn't, the part that opens and holds a view is split from the part with the window; the design stays the same.
+`thing_window.lua` knows its window only through the presentation and the functions of the program that it gets, so stage 4 needs no split of it (read by its owner, not tried yet). The risk is one file shown twice: unsaved text, undo and what is being saved
+are kept once for each view today, but written down for each path. That is changed first. Until then, a file that is open elsewhere isn't shown live on a board.

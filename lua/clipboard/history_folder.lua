@@ -18,7 +18,7 @@ local function shown(copy)
 	local first, text = copy.formats[1], copy.text
 	local as_text = nil --: is(as_text, Optional(shelves.Format))
 	for _, one in ipairs(copy.formats) do if one.type == formats.TEXT then as_text = one end end
-	if first and (formats.is_picture(first.type) or first.type:find("^audio/") or not text) then return first end
+	if first and (first.type == formats.LINK or formats.is_picture(first.type) or first.type:find("^audio/") or not text) then return first end
 	local all = text or ""
 	return as_text or { type = formats.TEXT, size = #all, read = function(at, count) return all:sub(at + 1, at + count), nil end }
 end

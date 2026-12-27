@@ -4,6 +4,7 @@
 --   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
 --   bin/everything drop=FILE opens what was dropped on another program, such as the shell that draws the desktop, as everything.handed_over describes it; drop=- reads it from the input. If the program doesn't run yet, that
 --                            starts it as a program of its own and ends at once, so that it doesn't end with whoever called it
+--   bin/everything show=shelf  opens the shelf (docs/shelf.md): something for a key of the desktop
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
 --   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
 --   bin/everything change=PATH  the same, and it can be changed there
@@ -20,12 +21,20 @@ end
 local state, on_web, on_web_changes
 local dropped, is_handed = nil, false --: is(dropped, Optional(String))
 local named, is_path = {}, false
+local shows --: is(shows, Optional(String))
 for _, one in ipairs(arg) do
 	local where = not is_path and one:match("^state=(.+)$")
 	local shares = not is_path and one:match("^web=(.+)$")
 	local changes = not is_path and one:match("^change=(.+)$")
 	local from = not is_path and one:match("^drop=(.+)$")
+	local show = not is_path and one:match("^show=(.*)$")
 	if where then state = where
+	elseif show then
+		if show ~= "shelf" then
+			log("Can't show " .. show .. ". There is only show=shelf.")
+			os.exit(1)
+		end
+		shows = show
 	elseif from then
 		local file, trouble = io.stdin, nil
 		is_handed = from == "-"
@@ -38,7 +47,7 @@ for _, one in ipairs(arg) do
 	elseif shares or changes then on_web, on_web_changes = shares or changes, changes ~= nil
 	elseif one == "--" and not is_path then is_path = true
 	elseif one:sub(1, 1) == "-" and not is_path then
-		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]")
+		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [show=shelf] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]")
 		os.exit(1)
 	else named[#named + 1] = one end
 end
@@ -57,8 +66,9 @@ if jit.os == "Linux" and not state and not on_web then
 	local wanted, not_there = asks.files_in(named, on_disk)
 	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
 		local asking = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random })
-		if #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
+		if #wanted > 0 or token and not dropped and not shows then is_passed = asking.put(wanted, token) == true end
 		if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
+		if shows and asking.put_shown(shows, token) then shows, is_passed = nil, true end
 		if (is_passed or #wanted == 0 and not token and not dropped) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
 			for _, one in ipairs(not_there) do log(one) end
 			os.exit(#not_there == 0 and 0 or 1)
@@ -93,9 +103,13 @@ if dropped then
 	local ok, trouble = asked.put_given(dropped, token)
 	if not ok then log("Can't pass on what was dropped: " .. tostring(trouble)) end
 end
+if shows then
+	local ok, trouble = asked.put_shown(shows, token)
+	if not ok then log("Can't pass on what to show: " .. tostring(trouble)) end
+end
 -- Here no instance runs: it would have been told above.
 if is_handed and jit.os == "Linux" and #named == 0 and not own_state and not on_web and os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((sys.files.realpath(source .. "/bin/everything") or source .. "/bin/everything"):gsub("'", "'\\''"))) == 0 then os.exit(0) end
-if (#wanted > 0 or token) and not is_passed then
+if (#wanted > 0 or token and not shows) and not is_passed then
 	local ok, trouble = asked.put(wanted, token)
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
@@ -103,19 +117,21 @@ end
 local program, sharing, indexes, windows
 local function hear_asked(is_start)
 	-- The same can have been asked for twice, such as by a start that failed.
-	local paths, by, is_given, is_in = {}, nil, false, {}
+	local paths, by, is_given, is_in, is_shown = {}, nil, false, {}, false
 	for _, one in ipairs(asked.take()) do
 		for _, path in ipairs(one.paths) do
 			if not is_in[path] then paths[#paths + 1], is_in[path] = path, true end
 		end
 		by = one.token or by
+		if one.shown then is_shown = true end
 		if one.given then
 			is_given = true
 			local it, trouble = require("everything.handed_over").read(one.given, function(fn) sys.wake(fn, sys.now_ms()) end)
 			if it then program.dropped(it.given, it.spot) else program.say("Can't open what was dropped: " .. tostring(trouble)) end
 		end
 	end
-	if #paths > 0 or not is_start and not is_given then program.asked(paths, by) end
+	if is_shown then program.show_shelf(by) end
+	if #paths > 0 or not is_start and not is_given and not is_shown then program.asked(paths, by) end
 end
 -- Until the program is there, what is asked for waits in its folder.
 local free, why = sys.only_one("everything " .. state, function() if program then hear_asked(false) end end)
@@ -181,6 +197,8 @@ local history = require("clipboard.history").new({ disk = keeper and require("cl
 	end, now_ms = sys.now_ms, wake = sys.wake, log = log })
 local begins = { open = function(side) return require("everything.opener_carried").Opener(side).write(opener, "open") end,
 	[copying.PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(require("clipboard.history_folder").folder(history, tools_), copying.PLACE) end }
+local shelf_folder = require("everything.shelf_folder").new({ history = history, folder_at = disk.at, path_of = on_disk.path_of, tools = tools_ })
+begins[require("everything.shelf").PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(shelf_folder.folder, require("everything.shelf").PLACE) end
 -- What an address can lead to: with more here, other kinds of things are there.
 local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types") })
 
@@ -699,6 +717,7 @@ local function begin_shared(now, gives, device, is_private)
 		open_models[device] = open_models[device] or drawing_models.kept()
 		model_writer = model_writer or require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) })
 		return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device], most_bytes = function() return model_limit("max_geometry_mebibytes", 256) * 2 ^ 20 end,
+			page_limits = function() return { geometry_bytes = model_limit("max_web_page_geometry_mebibytes", 64) * 2 ^ 20, texture_bytes = model_limit("max_web_page_texture_memory_mebibytes", 64) * 2 ^ 20 } end,
 			set_of = function(path) return look.seen("model", path).model end, opens = require("everything.ways.model").opens })
 	end
 	local function documents_of(shared)
@@ -866,11 +885,10 @@ local names = require("everything.known_names").new({ tools = { now_ms = sys.now
 		return nil
 	end })
 
--- Another lens (lens.lens) is another line here.
-local lenses = { require("lens.kinds.magnifier").kind, require("lens.kinds.fisheye").kind, require("lens.kinds.glass").kind, require("lens.kinds.gravity").kind }
 local people, tools = {}, {}
 for id, one in pairs(shipped.people) do people[id] = one end
-for i, kind in ipairs(lenses) do
+-- Another lens (lens.lens) is another line here.
+for i, kind in ipairs({ require("lens.kinds.magnifier").kind, require("lens.kinds.fisheye").kind, require("lens.kinds.glass").kind, require("lens.kinds.gravity").kind }) do
 	people[kind.id] = { label = kind.label, words = kind.words, is_here = true }
 	tools[i] = require("lens.over_windows")({ windows = windows, stands = sys.stands, person = person, now_ms = sys.now_ms, wake = sys.wake, log = log }, kind)
 end
@@ -880,7 +898,6 @@ for _, one in ipairs(shipped.bindings) do keys[#keys + 1] = one end
 for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
 for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
 
-local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
 copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):gsub(".", function(c) return ("%02x"):format(c:byte()) end), others = sys.clipboards and { is_on = function() return own_rules.other_programs end, needs_x11 = function() return desktop == nil end, uses_x11 = function() return is_x11 end, set = remember_others, name_of = sys.clipboards.name_of, leaves_out = function(id) return clipboard_rules.leaves_out(own_rules, id) end, leave_out = leave_out } or nil,
 	switch = { is_on = function() return own_rules.is_on end, set = switch_clipboard, days = days_kept }, history = history, reach = reach, path_of = on_disk.path_of, shown = sys.files.shown, read_file = sys.files.read_file, file_with = function(name, content)
 		local path = file_with(name, content)
@@ -892,8 +909,28 @@ copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):
 		local today = days.parts(zones.clock(zone, sys.unix_time()))
 		local text = ("%d:%02d"):format(hour, minute)
 		if day.year == today.year and day.month == today.month and day.day == today.day then return text end
+		local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
 		return MONTHS[day.month] .. " " .. day.day .. (day.year ~= today.year and ", " .. day.year or "") .. ", " .. text
 	end, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time })
+local shelf
+do
+-- Where files are put for a short time: other programs, or a restart, can remove them.
+local TEMPORARY = { "/tmp/", "/var/tmp/", (os.getenv("TMPDIR") or "/tmp"):gsub("/*$", "/") .. "" }
+shelf = require("everything.shelf").new({ history = history, folder = shelf_folder, reach = reach, place_of = function(path) return sys.place_of(path, state) end, kind = sys.files.kind, size = function(path)
+	local there = sys.files.status(path)
+	return there and there.size or 0
+end, read_file = sys.files.read_file, lasts = function(path)
+	if given and path:sub(1, #given + 1) == given .. "/" then return "removed" end
+	for _, one in ipairs(TEMPORARY) do if path:sub(1, #one) == one then return "unsure" end end
+	-- What a sandboxed program gives through the document portal is there as long as that allows it.
+	return path:find("^/run/user/%d+/doc/") and "unsure" or "stays"
+end, is_in_trash = trash.is_in, copies = copies.known, offered_of = copies.offered_of, file_with = function(name, content)
+	local path = file_with(name, content)
+	return path and require("loose.handing").address_of(path)
+end, offer = function(things, verb) return require("everything.handed").offer(things, verb, on_disk.path_of, sys.files.shown, sys.files.read_file) end,
+	say = function(text) program.say(text) end, later = function(fn) sys.wake(fn, sys.now_ms() + 1000) end })
+end
+tools[#tools + 1] = { id = "shelf", run = function() program.show_shelf(nil) end }
 for _, one in ipairs(copies.tools) do tools[#tools + 1] = one end
 tools[#tools + 1] = require("everything.font_shown")({ confirm = function(asked) program.confirm(asked) end, say = function(text) program.say(text) end, name_of = sys.fonts.name, shown = sys.files.shown })
 local pick = require("everything.eyedropper").new({ windows = windows, person = person, stands = sys.stands, take_screens = sys.take_screens, pick_elsewhere = sys.pick_color, picture_of = picture_of, style = letters,
@@ -916,11 +953,9 @@ watch_desktop(true)
 local endings = shipped.opens
 for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
 
--- Downloads are held in memory until they're complete.
-local MOST_DOWNLOADED = 256 * 1024 * 1024
 local versions = require("everything.versions").new({ source = source, root = root, id_path = state .. "/newest", files = sys.files, execute = function(line) os.execute(line) end, wake = sys.wake, now_ms = sys.now_ms, own_state = own_state })
 program = require("everything.program").new({ versions = versions, stands = sys.stands, origin_of = require("everything.origins").new(sys.files), open_link = sys.open_address and function(address, told) sys.open_address(address, function(why) if why then told(why) end end) end,
-	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = MOST_DOWNLOADED }), target_of = target_of, pick_color = function(got) pick(function(color) if color then got(color) end end) end, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = "Clipboard history" }, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, pick_color = function(got) pick(function(color) if color then got(color) end end) end, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = { name = "Clipboard history", empty = nil }, [require("everything.shelf").PLACE] = { name = require("everything.shelf").TITLE, empty = "Drag files, images or text here" } }, shelf = shelf, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
 		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = picture_of })
 	end,
@@ -943,12 +978,14 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 	anywhere = (function()
 		-- Starting the program again calls up the search window, which every desktop can bind a key to. Nothing is written into a desktop's settings from here.
 		local command = sys.files.realpath(source .. "/bin/everything") or source .. "/bin/everything"
+		local shelf_hint = "To open the shelf from anywhere, set a key for this command in your desktop's keyboard settings: " .. command .. " show=shelf"
 		local hint = "To open search from anywhere, set a key for this command in your desktop's keyboard settings: " .. command
 		-- Hyprland reads hyprland.lua from 0.55, and hyprland.conf no more from 0.57 (hypr.land/news/update55, update57).
 		if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") then
 			hint = "To open search from anywhere, add a line such as this to your Hyprland configuration.\nIn hyprland.lua (Hyprland 0.55 and later): hl.bind(\"SUPER + space\", hl.dsp.exec_cmd(\"" .. command .. "\"))\nIn hyprland.conf (before 0.57): bind = SUPER, space, exec, " .. command
+			shelf_hint = "To open the shelf from anywhere, add this line to your Hyprland configuration.\nIn hyprland.lua (Hyprland 0.55 and later): hl.bind(\"CTRL + ALT + S\", hl.dsp.exec_cmd(\"" .. command .. " show=shelf\"))\nIn hyprland.conf (before 0.57): bind = CTRL ALT, S, exec, " .. command .. " show=shelf"
 		end
-		return { keys = sys.keys, hint = hint }
+		return { keys = sys.keys, hint = hint, shelf_hint = shelf_hint }
 	end)(),
 	sources = (function()
 		local out = reading_sources()

@@ -1,6 +1,22 @@
 # Shelf
 
-A place to put things during a drag, and to drag them out of later. A design from December 27, 2026; nothing of it is built. Asked whether they want one, the user said "probably", after asking for "a clipboard 'area' i can drag files into instead of ctrl+x ctrl+v".
+A place to put things during a drag, and to drag them out of later. Built on December 27, 2026, except for what "Not built" names. Asked whether they want one, the user said "probably", after asking for "a clipboard 'area' i can drag files into instead of ctrl+x ctrl+v".
+
+## As built
+
+- **Files:** `everything/shelf.lua` has what can be done with the shelf: putting things there, taking them from it, and following files that are moved. `everything/shelf_folder.lua` lists it as a folder. Neither knows about windows, so something else could show the shelf too.
+- **Keys:** "Shelf" (Ctrl+Alt+S) in every window and in the search window. "Open the shelf with a key from anywhere" in the search window asks the desktop for the same key (`desktop.global_shelf_shortcut`), or says what to write into its configuration.
+- **It opens on the current workspace.** If it's open already, it's closed and opened again there.
+- **Actions:** "Put on shelf" for files, folders and copies in the history, "Remove from shelf" (Delete) and "Clear shelf", all with Undo. Pasting into the shelf works as well.
+- **Without dragging:** "Cut" on the shelf and "Paste" in a folder moves, "Copy" and "Paste" copies. The design had "Move here" and "Copy here" instead; these are the usual commands for the same.
+- **At most 150 items.** For more, put their folder there.
+
+**Not built:**
+
+- A folder in an archive, or a file above 64 MiB in one, can't be put there; the message says to extract it first. Smaller files are kept as a copy of their content.
+- A temporary file above 64 MiB stays a reference, without a note about that.
+- Undoing a move after a restart brings the file back, but not onto the shelf.
+- If another program moves a file that was dragged to it with Shift, the file counts as gone.
 
 ## In short
 
@@ -31,14 +47,14 @@ Things can be put there in three ways:
 
 - **During a drag:** press the key, the shelf opens, drop. This works for drags from any program.
 - **Before a drag:** open it like any other folder and leave it open.
-- **Without dragging:** "Put on shelf" is an action on every thing and copy. "Move here" and "Copy here" in a folder take what is selected on the shelf. Dragging must not be the only way (WCAG 2.5.7), and a touchscreen has no key to press.
+- **Without dragging:** "Put on shelf" is an action on every thing and copy. Cut or copy on the shelf and paste in a folder. Dragging must not be the only way (WCAG 2.5.7), and a touchscreen has no key to press.
 
 The key is a system-wide shortcut where the desktop offers them to programs (KDE, GNOME 48 and later, Hyprland, Windows). Elsewhere, for example in Sway, a shortcut of the desktop runs `bin/everything show=shelf`.
 
 | Desktop | A key during a drag |
 |---|---|
 | Sway 1.12 | Works. Tried: the shortcut opened a new window, and the drop arrived in it |
-| Hyprland 0.57.2 | A window opened during a drag, and got the drop (tried). The shortcut itself couldn't be tried with a simulated keyboard. In the source, only Escape ends a drag, and shortcuts are handled as usual |
+| Hyprland 0.57.2 | A window opened during a drag, and got the drop (tried). The line for the shortcut is accepted, but the key itself couldn't be tried with a simulated keyboard. In the source, only Escape ends a drag, and shortcuts are handled as usual |
 | GNOME (Mutter 51.1) | From the source: shortcuts are handled before the drag sees the key, and only Escape ends it. Not tried |
 | KDE (KWin 6.6.6) | From the source: the same. Not tried |
 | Windows | Not tried. There is no reason known why `RegisterHotKey` wouldn't work |
@@ -52,12 +68,12 @@ The key is a system-wide shortcut where the desktop offers them to programs (KDE
 
 ## What is on it
 
-- **Files and folders:** the address. Several files dropped together become several entries, all selected, so they can be dragged on together.
+- **Files and folders:** the address. Several files dropped together become several entries.
 - **Text, images and links from other programs:** the content in all formats, as in the history.
-- **Files in temporary folders,** such as from archive managers and the document portal: a copy of the content, because the file will soon be gone. Up to the history's limit per format (64 MiB); above that, only a reference, and the entry says that the file is temporary.
+- **Files in temporary folders,** such as from archive managers and the document portal: a copy of the content, because the file will soon be gone. Up to the history's limit per format (64 MiB); above that, only a reference.
 - **Files on encrypted or removable disks:** remembered only until the program ends, as in the history.
 
-**If a file changes,** the shelf shows and gives the file as it is now. **If our program moves or renames it,** the entry follows. **If it's gone,** the entry stays, is shown as unavailable, and can't be dragged. It works again when the file or its disk is back. A file that another program renamed counts as gone; nothing is guessed.
+**If a file changes,** the shelf shows and gives the file as it is now. **If our program moves or renames it,** the entry follows. **If it's gone,** the entry stays, faded and marked "Missing", as is any link in a folder whose target is gone. Opening it says that it no longer exists. It works again when the file or its disk is back. A file that another program renamed counts as gone; nothing is guessed.
 
 **It survives a restart,** like the history.
 
@@ -92,12 +108,9 @@ The key is a system-wide shortcut where the desktop offers them to programs (KDE
 2. **Does a key suffice for opening it during a drag, or should an edge of the screen do it too?** Taken: the key. Which one is open as well; proposed is Ctrl+Alt+S, changeable.
 3. **Should a file that was dragged from another program be moved when it leaves the shelf?** Taken: yes, if that program allowed it, since the shelf is meant to replace Ctrl+X and Ctrl+V.
 4. **Does an entry stay after it was copied somewhere?** Taken: yes. Yoink removes it.
-5. **Ctrl and Shift for copying and moving, in every drag of ours?** Taken: yes, as a step of its own.
+5. **Ctrl and Shift for copying and moving, in every drag of ours?** Taken: yes, built for every drag (program.md).
 
-## Order of work
+## Still to do
 
-1. The mark in the history's store, the folder `shelf`, "Put on shelf", and dragging several entries out. `copies.offered` only gives one at the moment.
-2. Drops on it, references that follow our own moves, unavailable entries.
-3. The key and `bin/everything show=shelf`. First try the key on Hyprland with a real keyboard, and on GNOME, KDE and Windows.
-4. Ctrl and Shift for all drags.
-5. If wanted, the strip at the edge.
+1. Try the key with a real keyboard on Hyprland, and on GNOME, KDE and Windows.
+2. If wanted, the strip at the edge.
