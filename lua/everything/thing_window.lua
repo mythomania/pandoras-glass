@@ -49,6 +49,7 @@ local finders = require("everything.finder")
 local pendings = require("actions.pending")
 local presentations = require("everything.presentation")
 local reaching = require("everything.reach")
+local recently_closed = require("everything.recently_closed")
 local results = require("results")
 local selections = require("window.selections")
 local shipped = require("everything.shipped")
@@ -171,6 +172,7 @@ local M = {}
 --:   delete = Optional(Function({ List(Thing), Own }, {})),
 --:   held = Optional(helds.Held),
 --:   restart = Optional(Function({}, { Optional(Function({}, {})) })),
+--:   reopen_closed = Optional(Function({}, { Optional(recently_closed.Last) })),
 --:   origin_of = Optional(Function({ String }, { Optional(Origin) })),
 --:   open_link = Optional(Function({ String, Function({ String }, {}) }, {})),
 --:   download_from = Optional(Function({ String, String, Own, Boolean }, {})),
@@ -1143,6 +1145,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 		end
 		local restart = program.restart and program.restart()
 		if restart then add("restart", now(restart)) end
+		local last_closed = program.reopen_closed and program.reopen_closed()
+		if last_closed then add("reopen_closed", now(last_closed.run)) end
 		add("quit", now(program.quit))
 		add("close", now(function()
 			local now_open = opened
@@ -1191,6 +1195,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 		local label = own_label and own_label(id) or person and person.label or id
 		-- What is taken back has to be seen before it is.
 		local what = id == "undo" and step_of(false) or id == "redo" and step_of(true) or id == "give_up_step" and failed and "“" .. failed.text .. "”" or nil
+		local last_closed = id == "reopen_closed" and program.reopen_closed and program.reopen_closed()
+		if last_closed then what = "“" .. last_closed.name .. "”" end
 		return what and label .. " " .. what or label
 	end
 	--: is_function(label_of, { String }, { String })

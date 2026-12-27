@@ -39,6 +39,7 @@ M.people = {
 	switch_window = { label = "Switch window…", words = "open windows list tabs go to", is_here = true },
 	switch_same = { label = "Switch to another window of this type…", words = "open windows list texts tabs go to", is_here = true },
 	restart = { label = "Restart to update", words = "new version upgrade quit reopen", is_here = true },
+	reopen_closed = { label = "Reopen closed window", about = "Repeat for more", words = "undo close recently closed restore tab back", is_here = true },
 	quit = { label = "Quit", is_here = true, is_last = true },
 	-- These are in the search window only, as they're about no window.
 	key_anywhere = { label = "Enable global shortcut for search", words = "key from anywhere open hotkey launcher summon desktop", is_here = true },
@@ -417,6 +418,8 @@ M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the m
 M.bindings = {
 	{ id = "quit", scope = "thing", keys = { "ctrl+q" }, in_text = true },
 	{ id = "quit", scope = "palette", keys = { "ctrl+q" }, in_text = true },
+	{ id = "reopen_closed", scope = "thing", keys = { "ctrl+shift+t" }, in_text = true },
+	{ id = "reopen_closed", scope = "palette", keys = { "ctrl+shift+t" }, in_text = true },
 	{ id = "cancel", scope = "thing", keys = { "escape" }, in_text = true },
 	{ id = "cancel", scope = "thing", keys = { "escape" }, in_text = true, if_unused = true },
 	-- The key that begins it is the first, as it also ends it where Enter has a use of its own.
@@ -935,6 +938,7 @@ M.sources = {
 	program = { label = "App", scope = { "program", "setting", "settings" } },
 	calculator = { label = "Calculator", scope = { "calc", "=" } },
 	units = { label = "Unit conversion", scope = { "unit", "units", "convert" } },
+	closed = { label = "Recently closed", scope = { "closed" } },
 	windows = { label = "Open windows", scope = { "window", "windows", "win" } },
 	drafts = { label = "Drafts", scope = { "draft", "drafts" } },
 	waiting = { label = "Waiting for you", scope = { "asks", "asked" } },

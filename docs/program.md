@@ -244,6 +244,8 @@ PanelWindow { // one per screen, such as an existing background window
 
 There is one process. "Quit" ends it, and the next start restores the windows, with the last used one in front. Starting it again opens the search window (`only_one`), so a system shortcut can be assigned to that.
 
+**A closed window can be reopened** with "Reopen closed window" (Ctrl+Shift+T), again and again for the ones closed before it, or from "Recently closed" in the search (`closed ` lists all). It returns with what a start restores: place, workspace, size, view, selection and undo steps. The last 25 are kept for 60 days, also across restarts (`everything/recently_closed.lua`). Not in the list: windows that "Quit" ends, as the next start restores them; windows whose file was permanently deleted; and answered questions of other apps. Opening the file again in another way takes its window off the list. Browsers keep Ctrl+Shift+T for their own tabs, so a page has the action without a key.
+
 **`bin/everything PATH...`** opens files and folders in the running instance, or starts with them (`everything/asked.lua`). Each start writes its request into `asked/` in the state folder before checking for a running instance, and then only notifies it. So nothing is lost if several are started at once, and other users of the computer can't make it open files, only the search window.
 The desktop's token for bringing a window to the front (`XDG_ACTIVATION_TOKEN`) is passed along.
 
