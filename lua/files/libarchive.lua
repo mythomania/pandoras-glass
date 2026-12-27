@@ -61,7 +61,7 @@ return function(tools, start)
 			--: is(told, results.Told(Got))
 			uses = uses + 1
 			local own, is_stopped = uses, false
-			if not library or is_closed then return results.later(tools, told, results.failed(trouble and "libarchive, which reads this format, can't be used: " .. trouble or "the archive was closed")) end
+			if not library or is_closed then return results.later(tools, told, results.failed(trouble and "libarchive can't be used: " .. trouble or "the archive was closed")) end
 			library:call(name, given, function(got, why)
 				if why then
 					close()

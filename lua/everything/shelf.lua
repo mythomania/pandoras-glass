@@ -230,7 +230,7 @@ function M.new(o)
 		if many then
 			given.done()
 			local count = manys.count(many)
-			return put_all(count, function(_, hear) hear(nil, "it's too much") end, nil, told)
+			return put_all(count, function(_, hear) hear(nil, "too many items") end, nil, told)
 		end
 		if given.types[handed.OWN] then
 			return given.read(handed.OWN, function(text)

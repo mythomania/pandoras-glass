@@ -68,7 +68,7 @@ export default function opening_pictures({ tiles, file_of, edits, folder_at, sid
 	const replaces = (own, id, { reach, types, thing: whole, part }) => (told) => reach.find(whole.at, (found) => {
 		// As it is by now, as each save makes another version of it.
 		const one = found.is === "done" && thing.read(types, found.value.type, found.value.value), now = one && thing.part(types, one, part.type);
-		if (!now) return told(undefined, "The file isn't there anymore.");
+		if (!now) return told(undefined, "The file no longer exists.");
 		own.replace({ id, file: file_of(now) }, (done) => done.is === "done" ? told(replaces(own, done.value.id, { reach, types, thing: whole, part }), done.value.is_in_trash ? "The original is in the trash." : "") : told(undefined, why_of(done)));
 	});
 	/**

@@ -86,8 +86,8 @@ function M.answer(message, id)
 	--: is(id, Number)
 	if #message < 12 or two(message, 1) ~= id or (byte(message, 3) or 0) < 128 then return nil, nil end
 	local code = (byte(message, 4) or 0) % 16
-	if code == 3 then return nil, "there is no host of that name" end
-	if code ~= 0 then return nil, "the name server failed (" .. code .. ")" end
+	if code == 3 then return nil, "host not found" end
+	if code ~= 0 then return nil, "the DNS server failed (" .. code .. ")" end
 	local at, found = 13, {}
 	--: is(found, List(String))
 	for _ = 1, two(message, 5) do at = after_name(message, at) + 4 end

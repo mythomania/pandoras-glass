@@ -49,7 +49,7 @@ M.PIECE = 8 * 2 ^ 20
 
 function M.problem_of_size(bytes)
 	--: is(bytes, Number)
-	if bytes > M.MOST_AT_ONCE then return ("it has %.0f bytes, which is too much to load at once"):format(bytes) end
+	if bytes > M.MOST_AT_ONCE then return ("it's too large to load at once (%.0f bytes)"):format(bytes) end
 	return nil
 end
 --: is_function(M.problem_of_size, { Number }, { Optional(String) })

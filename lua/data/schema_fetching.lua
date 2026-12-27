@@ -15,7 +15,7 @@ return function(o)
 	local function fetch(address, is_entered, follows, told)
 		--: is(address, String); is(is_entered, Boolean); is(follows, Function({ String }, { Boolean })); is(told, Function({ Optional(String), Optional(String), Optional(String) }, {}))
 		local goal, leads_to, no = addresses.read(address), nil, nil --: is(leads_to, Optional(String)); is(no, Optional(String))
-		if not goal then return told(nil, "it isn't an address", nil) end
+		if not goal then return told(nil, "it isn't a URL", nil) end
 		local visitor = visiting({ tools = o.tools, keeps_cookies = false, headers = { { "Accept", "application/schema+json, application/json, */*;q=0.5" } }, reach_of = function(scheme, host, port)
 			local is_it = is_entered and scheme == goal.scheme and host == goal.host and port == goal.port
 			if scheme == "https" then

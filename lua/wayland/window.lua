@@ -299,11 +299,11 @@ local function problem_on(conn, reads_tags, where)
 	local layer_shell = conn:global(layers.INTERFACE)
 	local why = nil --: is(why, Optional(String))
 	if not layer_shell and conn:global(tagged.INTERFACE) then
-		why = places.problem(where) or where.is == "pinned" and not (reads_tags and reads_tags()) and "GNOME can only pin something to the screen with the extension \"Pinning for Everything\", which isn't running" or nil
+		why = places.problem(where) or where.is == "pinned" and not (reads_tags and reads_tags()) and "on GNOME, this needs the extension \"Pinning for Everything\", which isn't running" or nil
 	else why = layers.problem(layer_shell, where) end
 	if why or where.is == "ordinary" or not where.screen then return why end
 	local output = conn:global("wl_output")
-	if output and output.version < 4 then return "this desktop doesn't say what its screens are called" end
+	if output and output.version < 4 then return "this desktop doesn't name its screens" end
 	return nil
 end
 --: is_function(problem_on, { Connection, Optional(Function({}, { Boolean })), Where }, { Optional(String) })

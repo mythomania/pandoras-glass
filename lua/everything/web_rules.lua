@@ -50,7 +50,7 @@ function M.read_blocks(value, wrong)
 	local is_wrong = false
 	local out = read_rules(value, function(why)
 		is_wrong = true
-		wrong("everything is blocked until this is corrected: " .. why)
+		wrong("everything is blocked until this is fixed: " .. why)
 	end)
 	if is_wrong then out[#out + 1] = {} end
 	return out
@@ -79,7 +79,7 @@ local RULES = { is = "list", of = { is = "record", fields = {
 	condition("scheme", { is = "text", choices = { "https", "http" } }, "https: only encrypted."),
 	condition("host", TEXT, "One host, such as img.example.org."),
 	condition("domain", TEXT, "A domain with all hosts below it, such as example.org."),
-	condition("path", TEXT, "The beginning of the path, up to a “/” or all of it, such as /badges."),
+	condition("path", TEXT, "A path prefix of whole segments, such as /badges."),
 	condition("kind", { is = "text", choices = { "picture", "schema" } }, "What is loaded."),
 } } } --: is(RULES, types.Type)
 local function told(wrong)

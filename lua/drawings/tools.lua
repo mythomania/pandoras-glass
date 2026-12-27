@@ -321,7 +321,7 @@ function M.new(o)
 			local a, b = now.points[1], now.points[#now.points]
 			if now.is == "text" then if a then write_new(a.x, a.y) end
 			elseif now.is == "pen" or a and b and max(abs(a.x - b.x), abs(a.y - b.y)) >= TINY * at.unit then
-				if now.is == "arrow" and not boards.can_have(board, "free ends") and not (now.from and now.to) then o.say("An arrow has to go from one item to another here.") else
+				if now.is == "arrow" and not boards.can_have(board, "free ends") and not (now.from and now.to) then o.say("Arrows must connect two items here.") else
 					local item = made(o.new_id(), now, board)
 					if item then add(item, TEXTS[now.is] or "") end
 				end

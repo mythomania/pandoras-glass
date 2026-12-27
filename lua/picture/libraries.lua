@@ -20,12 +20,12 @@ function M.find(o)
 	--: is(o, Options)
 	return function()
 		local build, folder = BUILDS[o.architecture], o.folder
-		if not build or not folder then return nil, "WebP, AVIF and GIF can't be written on this kind of computer yet." end
+		if not build or not folder then return nil, "Writing WebP, AVIF and GIF isn't supported on this platform." end
 		-- What it consists of was compared when it was put there. lua/bind looks at all of it again whenever it's loaded.
 		local path = folder .. "/" .. build.sha256 .. ".so"
 		local there = o.files.stat(path)
 		if there and there.size == build.size then return "write=" .. path end
-		return nil, "WebP, AVIF and GIF need a library that isn't installed. To build it, run " .. o.files.shown((o.files.realpath(o.root) or o.root) .. "/tools/pictures.sh") .. ". That takes a minute."
+		return nil, "WebP, AVIF and GIF need a library that isn't installed. To build it, run " .. o.files.shown((o.files.realpath(o.root) or o.root) .. "/tools/pictures.sh") .. "."
 	end
 end
 --: is_function(M.find, { Options }, { Function({}, { Optional(String), Optional(String) }) })

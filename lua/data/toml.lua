@@ -24,14 +24,14 @@ local M = {}
 
 local find, max, sub = string.find, math.max, string.sub
 local part, FAILED = parts.part, parts.FAILED
-local TABLES_LAST = "In TOML, values come before tables."
+local TABLES_LAST = "Keys must come before tables."
 
 -- Writing ------------------------------------------------------------------------------------------
 
 -- style: tree.Node's, of what was there.
 local function text_source(text, style)
 	--: is(text, String); is(style, String)
-	if not json.is_utf8(text) then return nil, "It isn't UTF-8." end
+	if not json.is_utf8(text) then return nil, "Not UTF-8." end
 	local has_control = find(text, "[%z\1-\8\11-\31\127]") ~= nil
 	if style == "'" and not has_control and not find(text, "['\n]") then return "'" .. text .. "'", nil end
 	if style == "'''" and not has_control and not find(text, "'''", 1, true) and not find(text, "'$") then return "'''" .. (find(text, "\n", 1, true) and "\n" or "") .. text .. "'''", nil end
@@ -72,7 +72,7 @@ local function inline(node)
 	elseif node.kind == "nothing" then return nil, "TOML has no null."
 	elseif node.kind == "same" then
 		local other = node.same
-		if not other then return nil, "TOML has nothing like *" .. node.value .. "." end
+		if not other then return nil, "TOML has no aliases: *" .. node.value .. "." end
 		return inline(other)
 	elseif node.kind == "yes or no" then return node.value:lower(), nil
 	elseif node.kind == "number" then
@@ -91,7 +91,7 @@ local function value(source)
 	local one = top and top.items[1]
 	local wrong = read.mistakes[1]
 	if wrong then return nil, wrong.why, 0 end
-	if not top or not one or #top.items ~= 1 then return nil, "Only one value can be here.", 0 end
+	if not top or not one or #top.items ~= 1 then return nil, "Only one value is allowed here.", 0 end
 	return one, nil, #read.comments
 end
 --: is_function(value, { String }, { Optional(Node), Optional(String), Number })
@@ -284,7 +284,7 @@ end, add = function(text, holder, after, new)
 		local blocks = {} --: is(blocks, List(String))
 		for i, one in ipairs(new) do
 			local node = value(one.source)
-			if not node or node.kind ~= "record" then return nil, after, "Items here have to be tables: { name = \"…\" }." end
+			if not node or node.kind ~= "record" then return nil, after, "Items here must be tables: { key = \"…\" }." end
 			local lines, why = lines_of(node)
 			if not lines then return nil, after, why end
 			blocks[i] = "[[" .. path .. "]]" .. (lines ~= "" and "\n" .. lines or "")
@@ -328,7 +328,7 @@ end, add = function(text, holder, after, new)
 			lines[#lines + 1] = margin .. prefix .. name .. " = " .. fit
 		end
 	end
-	if #lines > 0 and #tables > 0 then return nil, after, "Paste values and tables one after the other here." end
+	if #lines > 0 and #tables > 0 then return nil, after, "Paste keys and tables separately here." end
 	if #tables > 0 then
 		local _, last = region(holder)
 		if holder.style == "root" then last = #text - #(text:match("%s*$") or "") end
@@ -387,7 +387,7 @@ end, source_of = function(typed, kind)
 		if reader.is_number(bare) then return bare, "number" end
 		return nil, "“" .. typed .. "” isn't a valid number."
 	end
-	if bare == "null" then return nil, "TOML has no null. Delete the entry instead." end
+	if bare == "null" then return nil, "TOML has no null. Delete the key instead." end
 	local new, why, comments = value(bare)
 	if bare ~= "" and new and comments == 0 then return bare, new.kind end
 	-- What looks like more than a text was meant as more.
@@ -427,7 +427,7 @@ end, pieces = function(given, needs_names)
 	local read = reader.read(pasted, nil)
 	local top = alone or read.root.items[1]
 	if not top or not alone and #read.mistakes > 0 then return nil, "Can't paste: this isn't TOML." end
-	if needs_names and top.kind ~= "record" then return nil, "Can't paste here: entries need a name." end
+	if needs_names and top.kind ~= "record" then return nil, "Can't paste here: items need a key." end
 	for _, one in ipairs(needs_names and top.items or { top }) do
 		local own, why = inline(one)
 		if not own then return nil, why end

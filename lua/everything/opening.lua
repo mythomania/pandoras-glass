@@ -54,13 +54,13 @@ local function opening(o)
 			if found.is == "failed" then return fail(results.failed(name .. ": " .. found.why)) end
 			if found.is ~= "done" then return fail(found) end
 			local format = found.value[1]
-			if not format then return fail(results.failed(name .. (depth > 0 and " has no archive in it that can be read." or " isn't an archive that can be read."))) end
+			if not format then return fail(results.failed(name .. (depth > 0 and " contains no supported archive." or " isn't a supported archive."))) end
 			steps.now(format.look_inside(read_only(file), function(looked)
 				if looked.is ~= "done" then return fail(results.failed(name .. " (" .. format.name .. "): " .. results.why(looked))) end
 				local inside = looked.value
 				if inside.is == "folder" then return next_(inside.folder) end
-				if inside.is ~= "one content" then return fail(results.failed(name .. " has no folders in it.")) end
-				if depth >= DEEPEST then return fail(results.failed(name .. " is packed too many times.")) end
+				if inside.is ~= "one content" then return fail(results.failed(name .. " contains no folders.")) end
+				if depth >= DEEPEST then return fail(results.failed(name .. " is nested too deeply.")) end
 				look(steps, inside.file, name, depth + 1, fail, next_)
 			end))
 		end))

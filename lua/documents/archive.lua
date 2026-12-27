@@ -31,7 +31,7 @@ local function open_folder(tools, file, told)
 	return zips(tools).look_inside(file, function(looked)
 		if looked.is ~= "done" then return told(looked) end
 		local inside = looked.value
-		if inside.is ~= "folder" then return told(results.failed("there is no folder in it")) end
+		if inside.is ~= "folder" then return told(results.failed("it isn't a ZIP archive")) end
 		told(results.done(inside.folder))
 	end)
 end

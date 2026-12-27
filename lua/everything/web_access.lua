@@ -164,7 +164,7 @@ function M.new(o)
 			local read = addresses.read(address)
 			local rule = {} --: is(rule, Rule)
 			if scope == "host" then
-				if not read then return done("it isn't an address") end
+				if not read then return done("it isn't a URL") end
 				rule.host = read.host
 			end
 			local why = o.allow(rule)
@@ -178,7 +178,7 @@ function M.new(o)
 			if path == "" then path = "/" end
 		end
 		local entry, status = find(path, is_folder), o.files.status(path)
-		if not status then return done("it isn't there any more") end
+		if not status then return done("it no longer exists") end
 		if not entry then
 			local new = { is_folder = is_folder, path = path, device = status.device, number = status.number, born = status.born, allow = {}, block = {} } --: is(new, Entry)
 			entry, entries[#entries + 1] = new, new

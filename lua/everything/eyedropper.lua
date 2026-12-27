@@ -354,7 +354,7 @@ function M.new(o)
 			if close then return end
 			local elsewhere = o.pick_elsewhere
 			if not elsewhere then
-				o.say("This desktop doesn't let programs read the screen")
+				o.say("This desktop doesn't let apps read the screen")
 				return done(nil, nil)
 			end
 			elsewhere(function(color, trouble)

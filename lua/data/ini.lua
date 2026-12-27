@@ -169,13 +169,13 @@ return function(o)
 			entry.value_to = max(value_from - 1, stop)
 			entry.to = max(entry.value_to, name_to)
 			entry.last = entry.to
-			if name_to < name_from then why = "Missing name." elseif not equals and o.is_shell and p == name_from then why = "Missing = and value." end
+			if name_to < name_from then why = "Missing key." elseif not equals and o.is_shell and p == name_from then why = "Missing = and value." end
 			local rest = find(text, "[^ \t\r]", stop + 1)
 			if o.is_shell and rest and rest <= last then
 				if sub(text, rest, rest) == "#" then
 					local comment = { from = rest - 1, to = trimmed_end(text, rest, last) } --: is(comment, Span)
 					comments[#comments + 1], now.comments[#now.comments + 1] = comment, comment
-				else why = why or "Only one value can be here." end
+				else why = why or "Only one value is allowed here." end
 			end
 			entry.why = why
 			node.over = now
@@ -201,8 +201,8 @@ return function(o)
 	local function trouble(text)
 		--: is(text, String)
 		if o.is_shell then return nil end
-		if find(text, "[\r\n]") then return "A value here can only have one line." end
-		if find(text, "^%s") or find(text, "%s$") then return "This format loses spaces at the beginning or end." end
+		if find(text, "[\r\n]") then return "Multiline values aren't supported here." end
+		if find(text, "^%s") or find(text, "%s$") then return "Leading and trailing spaces aren't kept in this format." end
 		if o.continues and find(text, "\\$") then return "A value here can't end with \\." end
 		return nil
 	end
@@ -242,7 +242,7 @@ return function(o)
 		--: is(text, String); is(node, Node); is(source, String)
 		local entry = node.entry
 		if node.kind == "record" then return nil, FAILED end
-		if node.style == "lines" then return nil, "This value has several lines. Edit the file as text." end
+		if node.style == "lines" then return nil, "Multiline value. Edit the file as text." end
 		local why = trouble(source)
 		if why then return nil, why end
 		local own = o.is_shell and shell_source(source, node.style == "" and "plain" or node.style) or source
@@ -253,11 +253,11 @@ return function(o)
 		local is_wrong = name == "" or find(name, "[\r\n]") or find(name, "^%s") or find(name, "%s$")
 		if node.kind == "record" then is_wrong = is_wrong or find(name, "]", 1, true)
 		else is_wrong = is_wrong or find(name, "^[%[" .. o.comments .. "]") or find(name, "[" .. o.separators .. "]") or o.is_shell and not find(name, "^[%w_.%-]+$") end
-		if is_wrong then return nil, "“" .. name .. "” can't be a name in this format." end
+		if is_wrong then return nil, "“" .. name .. "” isn't a valid key in this format." end
 		return { part(text, node.entry.name_from, node.entry.name_to, name) }, nil
 	end, move = function(text, a, b)
 		--: is(text, String); is(a, Node); is(b, Node)
-		if (a.kind == "record") ~= (b.kind == "record") then return nil, "Values without a section come before the sections." end
+		if (a.kind == "record") ~= (b.kind == "record") then return nil, "Keys without a section must come before the first section." end
 		local x, y = a.spans[1], b.spans[1]
 		if not x or not y or x.to > y.from then return nil, FAILED end
 		return { part(text, x.from, x.to, sub(text, y.from + 1, y.to)), part(text, y.from, y.to, sub(text, x.from + 1, x.to)) }, nil
@@ -289,8 +289,8 @@ return function(o)
 		for _, one in ipairs(new) do
 			local name = one.name or ""
 			if one.source:sub(1, #SECTION) == SECTION or only_sections then
-				if holder.style ~= "root" or not o.sections then return nil, after, "A section can't be in another." end
-				if one.source == "" then one.source = SECTION elseif one.source:sub(1, #SECTION) ~= SECTION then return nil, after, "Only sections can be here. Leave the value empty to add one." end
+				if holder.style ~= "root" or not o.sections then return nil, after, "Sections can't be nested." end
+				if one.source == "" then one.source = SECTION elseif one.source:sub(1, #SECTION) ~= SECTION then return nil, after, "Only sections are allowed here. Leave the value empty to add one." end
 				sections[#sections + 1] = "[" .. name .. "]\n" .. one.source:sub(#SECTION + 1)
 			else
 				local why = trouble(one.source)
@@ -298,7 +298,7 @@ return function(o)
 				lines[#lines + 1] = margin .. name .. gap .. (o.is_shell and shell_source(one.source, "plain") or one.source)
 			end
 		end
-		if #lines > 0 and #sections > 0 then return nil, after, "Paste values and sections one after the other here." end
+		if #lines > 0 and #sections > 0 then return nil, after, "Paste keys and sections separately here." end
 		if #sections > 0 then
 			local all, next_ = table.concat(sections, "\n"):gsub("\n+$", ""), holder.items[after + 1]
 			local span = next_ and next_.kind == "record" and next_.spans[1]
@@ -324,7 +324,7 @@ return function(o)
 		return { part(text, #text, #text, (find(text, "[^\n]$") and "\n" or "") .. all .. "\n") }, 0, nil
 	end, goes_with = function(node) return node end, source_of = function(typed, kind)
 		--: is(typed, String); is(kind, String)
-		if kind == "number" then return nil, "All values are text in this format." end
+		if kind == "number" then return nil, "All values are strings in this format." end
 		local why = trouble(typed)
 		if why then return nil, why end
 		return typed, "text"
@@ -348,7 +348,7 @@ return function(o)
 		if #now.mistakes > 0 then return nil, "Can't paste: " .. (now.mistakes[1] and now.mistakes[1].why or "") end
 		for i, one in ipairs(top and top.items or {}) do
 			local entry = one.entry
-			if one.kind == "nothing" then return nil, "Can't paste here: entries need a name and a value." end
+			if one.kind == "nothing" then return nil, "Can't paste here: items need a key and a value." end
 			if one.kind == "record" then
 				local first = line_end(pasted, entry.name_to + 1)
 				out[i] = { name = entry.name, source = SECTION .. sub(pasted, first + 2, entry.value_to) .. "\n" }

@@ -394,7 +394,7 @@ function M.new(o)
 			--: is_function(beside, { Number, Boolean }, {})
 			local index = own and index_of(own)
 			if index then return beside(index, true) end
-			if not own or #asked.conditions == 0 then return told(results.failed("this row isn't there any more")) end
+			if not own or #asked.conditions == 0 then return told(results.failed("this row no longer exists")) end
 			if #asked.order == 0 then
 				local low, high = 1, all + 1
 				while low < high do
@@ -405,7 +405,7 @@ function M.new(o)
 			end
 			find(steps, {}, asked.order, steps.tell_progress, told, function(every)
 				local at = every.place_of[own]
-				if not at then return told(results.failed("this row isn't there any more")) end
+				if not at then return told(results.failed("this row no longer exists")) end
 				while every.at[at] and not index_of(every.at[at] or 0) do at = at + 1 end
 				beside(index_of(every.at[at] or 0) or all + 1, false)
 			end)

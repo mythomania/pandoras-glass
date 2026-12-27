@@ -64,7 +64,7 @@ function M.new(o)
 			--: is(entry, folders.Entry); is(path, String); is(on, Optional(Number))
 			if entry.is == "folder" then
 				local own = o.file_system_of(path)
-				if on and own and own ~= on then return "“" .. o.shown(path) .. "” is on another file system, such as a mounted disk. Unmount it first." end
+				if on and own and own ~= on then return "“" .. o.shown(path) .. "” is a mount point. Unmount it first." end
 				sum.folders = sum.folders + 1
 				left[#left + 1] = { path = path, folder = entry, on = own }
 			else
@@ -93,7 +93,7 @@ function M.new(o)
 			local item = items[i]
 			if not item then return look() end
 			local parent, name = split(item.path)
-			if not parent or not name then return counted("The outermost folder can't be deleted.") end
+			if not parent or not name then return counted("The root folder can't be deleted.") end
 			steps.now(folders.find_seen(o.folder(parent), name, seen_of(item), function(found)
 				if found.is == "stopped" then return end
 				if found.is ~= "done" then return counted(results.why(found)) end
@@ -122,7 +122,7 @@ function M.new(o)
 			is_over = true
 			for i, one in ipairs(now) do if one == own then table.remove(now, i) break end end
 			local done = #gone == #items and "Deleted" or "Deleted " .. #gone .. " of " .. #items
-			if was_stopped then from.say("Stopped. What was already deleted can't be restored.")
+			if was_stopped then from.say("Stopped. Deleted items can't be restored.")
 			elseif why then from.say("Can't delete everything: " .. why)
 			else from.say(done .. " permanently") end
 			-- This can close the window that was told.
@@ -183,16 +183,16 @@ function M.new(o)
 			local at = o.shown(first.path)
 			if sum.kind == "link" then
 				lines[1] = "This is a link: " .. at
-				lines[2] = "Only the link is deleted. What it leads to stays: " .. sum.leads_to
+				lines[2] = "Only the link is deleted, not its target: " .. sum.leads_to
 			elseif sum.kind == "folder" then
 				lines[1] = at
 				local inside = counts_of(sum, sum.folders - 1)
-				lines[2] = inside == "" and "The folder is empty." or "With everything in it: " .. inside .. ", " .. words.bytes(sum.bytes)
+				lines[2] = inside == "" and "The folder is empty." or "Including its contents: " .. inside .. ", " .. words.bytes(sum.bytes)
 			else
 				lines[1] = at
 				lines[2] = words.bytes(sum.bytes)
 			end
-			if first.through then lines[#lines + 1] = "You opened it by the link " .. o.shown(first.through) .. ". The original is deleted, and the link stays but leads nowhere." end
+			if first.through then lines[#lines + 1] = "Opened through the link " .. o.shown(first.through) .. ". The original is deleted; the link stays and is broken." end
 		else
 			lines[1] = "In total " .. counts_of(sum, sum.folders) .. ", " .. words.bytes(sum.bytes)
 		end

@@ -46,11 +46,11 @@ export function uploading({ reach, doing, now_ms }) {
 		running.set(from, state);
 		/** @param {number} bytes */
 		function sent(bytes) {
-			if (state.is_stopped) throw new Error("Uploading was stopped.");
+			if (state.is_stopped) throw new Error("Upload canceled.");
 			done += bytes;
 			if (now_ms() - said < PROGRESS_MS) return;
 			said = now_ms();
-			from.say(`Uploading ${files.length === 1 ? `“${files[0]?.name}”` : `${files.length} items`}: ${Math.floor(100 * done / Math.max(1, total))} %. To stop, press Esc.`);
+			from.say(`Uploading ${files.length === 1 ? `“${files[0]?.name}”` : `${files.length} items`}: ${Math.floor(100 * done / Math.max(1, total))}%. Press Esc to cancel.`);
 		}
 		/**
 		 * @param {string} at
@@ -74,7 +74,7 @@ export function uploading({ reach, doing, now_ms }) {
 			}
 			const writing = await call(at, "add_file_in_pieces", object({ name, size_bytes: file.size }));
 			const own_at = typeof writing === "object" && writing.is === "object" ? writing.fields.get("at") : undefined;
-			if (typeof own_at !== "string") throw new Error("The computer answered with something that this page doesn't know.");
+			if (typeof own_at !== "string") throw new Error("Unexpected response from the computer.");
 			try {
 				for (let from = 0; from < file.size; from += PIECE) {
 					const piece = file.slice(from, from + PIECE);

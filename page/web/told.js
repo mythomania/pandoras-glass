@@ -117,7 +117,7 @@ function open() {
 		deal(data);
 	});
 	own.addEventListener("close", ({ code }) => {
-		if (socket === own) broke(code === NOT_LET_IN ? "This device isn't connected any more. Open a new link from the computer." : NO_CONNECTION);
+		if (socket === own) broke(code === NOT_LET_IN ? "This device is no longer connected. Open a new link from the computer." : NO_CONNECTION);
 	});
 }
 

@@ -142,7 +142,7 @@ function M.read(name, bytes)
 		return own[1] or 0, own[2] or 0, own[3] or 0, own[4] or 0, own[5] or 0, own[6] or 0
 	end
 	--: is_function(counts, { Number }, { Number, Number, Number, Number, Number, Number })
-	if bytes:sub(1, 4) ~= "TZif" then return nil, "it isn't a file of the time zone database" end
+	if bytes:sub(1, 4) ~= "TZif" then return nil, "not a TZif file" end
 	local at, size = 1, 4
 	local is_utc, is_standard, leaps, times, kinds, letters = counts(at)
 	if (bytes:byte(5) or 0) >= 0x32 then
