@@ -28,7 +28,7 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **Previews** in tiles show the beginning formatted (`everything/document_previews.lua`), without pictures. Of text only the first 4 KB are read for it, of EPUB, Word and OpenDocument files all. For a web page, the computer reads the beginning (`read_beginning` of `everything/rendered_texts.lua`) and the browser lays it out.
 - **Links** (`everything/links.lua`): to a heading, to a file seen from this one (an address that begins with `/` begins at the root of the file system, in a web page at the shared folder), or on the web, which opens in the browser. Other schemes do nothing.
 - **Pictures** are files that the text names, read when they come into view. A picture on the web is only loaded if a rule allows it (web_access.md), as its server learns when the file is opened and from which network address. Otherwise a link stands there, which offers to load it once, or always
-  for the file, the folder, the host or everything. SVG pictures, which many badges are, can't be shown in windows yet.
+  for the file, the folder, the host or everything.
 - **Code** has the editor's colors if its language is given and known, up to 256 KB each.
 - **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
 
@@ -72,7 +72,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Save, Save a copy | Ctrl+S, Ctrl+Shift+S | |
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |
 | Show changes since last commit | | the same for the last commit of the Git repository. Lines that differ are also marked beside the text (documents.md) |
-| Show as text, tree, table or graph | Ctrl+T | for structured data and tables; the graph for ComfyUI workflows |
+| Show as text, tree, table or graph | Ctrl+T | for structured data and tables; the graph for ComfyUI workflows. For SVG: Show as text, Show as image |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Next picture mode, or a mode by name | S | how a picture fills its window, see below |
 | Rename, Move to trash | F2, Delete | |

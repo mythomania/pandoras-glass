@@ -135,6 +135,7 @@ M.people = {
 	delete_items = { label = "Delete", words = "remove erase items", is_here = true },
 	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
 	as_board = { label = "Show as board", words = "canvas excalidraw drawing", is_here = true },
+	as_picture = { label = "Show as image", words = "picture drawing", is_here = true },
 	as_formatted = { label = "Show formatted", is_here = true },
 	web_ask_again = { label = "Stop loading images from the web", words = "permission forget block remote images pictures", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
@@ -382,6 +383,7 @@ M.bindings = {
 	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_board", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "as_picture", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
@@ -684,6 +686,7 @@ M.groups = {
 		as_formatted
 		as_text
 		as_board
+		as_picture
 		as_structure
 		as_table
 		as_graph
