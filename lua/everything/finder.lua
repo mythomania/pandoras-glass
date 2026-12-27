@@ -17,6 +17,7 @@ local seens = require("everything.seen")
 local paints = require("draw.paint")
 local presentations = require("everything.presentation")
 local palettes = require("ui.palette")
+local recently_closed = require("everything.recently_closed")
 local results = require("results")
 local selections = require("window.selections")
 local sources = require("everything.sources")
@@ -27,7 +28,7 @@ local M = {}
 --: Known = { at = String, name = String, is_folder = Boolean, note = String }
 -- title: of the window. help: what can be typed. nothing(words): said if there is nothing. ask: as of ui.palette
 --: Listed = { title = String, help = String, nothing = Function({ String }, { String }), ask = palettes.Ask }
---: Options = { message = Optional(String), list = Optional(Listed), wants = String, words = String, selects = Optional(Boolean), show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), sources = List(sources.Source), chosen = Optional(sources.Chosen), wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
+--: Options = { message = Optional(String), list = Optional(Listed), wants = String, words = String, selects = Optional(Boolean), show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), reopen = Optional(Function({}, { Optional(recently_closed.Last) })), sources = List(sources.Source), chosen = Optional(sources.Chosen), wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
 --:   seen = Function({}, { seens.Seen }), blank = paints.Image, now_ms = Function({}, { Number }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
 --: Finder = { words = Function({}, { Optional(String) }), close = Function({}, {}), copy = Function({ selections.Offered }, {}) }
 
@@ -195,6 +196,11 @@ function M.open(o)
 	local commands = palette.commands()
 	local quit = o.quit
 	if quit then commands.quit = bindings.does(quit) end
+	local reopen = o.reopen and o.reopen()
+	if reopen then commands.reopen_closed = bindings.does(function()
+		reopen.run()
+		finish(nil)
+	end) end
 	commands["palette close"] = bindings.does(function() finish(nil) end)
 	local window, why = o.show({ title = title, kept = kept, page = palette.page, pictures = palette.pictures, commands = commands, seen = o.seen, takes = function(given)
 		return not (wants_folder or list) and o.takes(given) or nil

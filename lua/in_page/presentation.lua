@@ -6,6 +6,7 @@ local bars = require("in_page.bar")
 local bindings = require("ui.bindings")
 local browsers = require("web.browser")
 local changes = require("things.changes")
+local color_dialog = require("in_page.color_dialog")
 local copying = require("in_page.copying")
 local desks = require("in_page.desk")
 local fonts = require("in_page.fonts")
@@ -527,7 +528,7 @@ function M.new(browser, bridge, shared)
 	end
 	--: is_function(open, { presentations.Options }, { Optional(Window), Optional(String) })
 
-	return { own = { preview_beside = nil, REMEMBERED = { "place" }, open = open, open_palette = function(options) return palettes.open(browser, bridge, put_backdrop, shared.bindings, shared.log, options) end },
+	return { colors = color_dialog.new(browser), own = { preview_beside = nil, REMEMBERED = { "place" }, open = open, open_palette = function(options) return palettes.open(browser, bridge, put_backdrop, shared.bindings, shared.log, options) end },
 		activate = desk.activate, active = desk.active, is_single = desk.is_single, name = function(named) next_named = named end }
 end
 --: is_function(M.new, { browsers.Window, parts.Bridge, parts.Shared }, { parts.Shown })
