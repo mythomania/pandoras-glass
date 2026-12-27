@@ -35,6 +35,8 @@ Objects of the browser have the names that they have in JavaScript, and null bec
 | `browser.Blob.new(parts, options)` | `new browser.Blob(parts, options)` |
 | `browser.Element.of(e.target)` | `e.target` if it's `instanceof Element`, or else `undefined` |
 | `document.listen.click(hear, options)`, `unlisten` | `document.addEventListener("click", hear, options)`, `removeEventListener`; each event has its own type |
+| `bytes.put(i, v)`, `bytes.at(i)` for a typed array | `bytes[i] = v`, `bytes.at(i)`; indices count from 0, as in the browser |
+| `promise["then"](done, failed)` | `promise.then(done, failed)`; there is no `await` |
 | `storage.getItem(name)` | `storage.getItem(name) ?? undefined` |
 | `local now = performance.now` | refused: a function of the browser needs its object |
 

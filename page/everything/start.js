@@ -1,7 +1,7 @@
 // Starts the program in a browser (lua/in_page/program.lua) with `window`, and with what is written in JavaScript here.
 import start from "../in_page/program.js";
 import { FILES } from "../window/transfer.js";
-import { side } from "../web/asking.js";
+import { buffers, side } from "../web/asking.js";
 import { dragged, downloading } from "./downloading.js";
 import opening_models from "./opening_models.js";
 import opening_pictures from "./opening_pictures.js";
@@ -11,7 +11,7 @@ import { uploading } from "./uploading.js";
 
 /** @type {any} Where what is here has other fields than what Lua has under that name: pictures have an address instead of pixels, and a text field has its text as a string. */
 const parts = {
-	FILES, side, downloading, dragged, presentation,
+	FILES, side, buffers, downloading, dragged, presentation,
 	picture_of: (/** @type {string} */ svg, /** @type {number} */ w, /** @type {number} */ h) => ({ address: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), w, h }),
 	// Texts are as large as the fonts of the settings make them; the browser has the rest.
 	person_of: (/** @type {() => import("./seen.js").Seen} */ seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) }),

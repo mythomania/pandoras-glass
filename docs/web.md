@@ -223,6 +223,8 @@ Off until the user turns it on. `everything/sharing.lua` keeps the configuration
 ### Loading
 
 - The page's program has a hash in its address and is cached permanently. Files and image tiles have the time of their last change in the address and are cached permanently, too (`results.Lasting`).
+- Answers of `results.Content` are sent as bytes, without JSON. In the page they become a text. For large contents that aren't texts, such as a model's geometry, `Parts.buffers()` gives a `Side` that keeps the browser's `ArrayBuffer` instead (`page/web/asking.js`).
+- Only JSON is compressed, not bytes. `lua/deflate.lua` makes geometry 27 to 52 % of its size, at 7 to 14 MB/s: up to 0.5 s for a piece of 4 MiB, during which the computer's app would stand still. That is faster only below about 40 to 75 Mbit/s, so it would have to be done in parts, and only for slow connections.
 - Folder listings appear from the cache immediately and are then checked; if nothing changed, the answer is an empty 304.
 - Opening the page without a connection comes later, with a service worker. Until then nothing may prevent it: no addresses that work only once, and no data that only exists in the first HTML.
 
