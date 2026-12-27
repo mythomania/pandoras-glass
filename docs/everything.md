@@ -394,6 +394,18 @@ The user went through docs/questions.md. Their words, by entry:
   mind is. how concepts are related in a mind". On concepts being linked more strongly the more often they occurred together:
   "'shortcuts' between multiple concepts", and: "'shortcut' = 'composition' = 'function definition'"
 
+- "maybe doing at a high enough level IS programming". Of spreadsheet formulas, which many people write: "which are intractable".
+  "i think the question then is: 'why don't people program'". What stops the user from writing a program for something:
+  "having to learn apis???", and: "also choosing between apis. this unmaintained one, or this untyped one, or this one that would
+  work but interacts badly with this other library"
+- On "people are good with examples and poor with cases that aren't present": "i think this can be dissected". "firstly: what
+  happens if someone has more than one example. secondly: 'with cases that aren't present', some part of it may be 'with cases
+  that aren't relevant'". On several examples: "with a large enough sample size it IS a function. or close enough that we
+  can/maybe should surface them". On people not thinking of the odd cases: "part is correct, part is not thinking about it. we'd
+  have to think how to surface the special cases, since imo if there are special cases surely that means there is *some* property
+  that can distinguish the apart". On the type checker accounting for every case: "we dont do refinement types so we probably
+  wouldnt catch a lot of the logic errors. also good luck catching boolean logic errors"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
