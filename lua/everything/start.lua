@@ -364,7 +364,7 @@ end
 local models = require("everything.starting.models")({ sys = sys, look = look, settings = settings, path_of = on_disk.path_of })
 local character_names = require("everything.character_names")({ read_file = function(path) return (sys.files.read_file(path)) end, memory = sys.memory, root = root })
 local ways = require("everything.starting.ways")({ sys = sys, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
-	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped,
+	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped, wave_color = function() return look.seen(nil, nil).colors.pale end, log = log,
 	run_way = require("everything.starting.running")({ sys = sys, path_of = on_disk.path_of }),
 	text_help = require("everything.starting.checkers")({ sys = sys, settings = settings, languages = sys.languages, path_of = on_disk.path_of, getenv = os.getenv }),
 	above = function(at)
@@ -463,9 +463,10 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 	share = function(path, bound)
 		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = open_settings, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
-	list = lists.list, measure = require("everything.starting.space")(disk), move_all = disk.move_all, smalls = require("everything.smalls")({ glance = lists.glance, reach = reach, types = types, ways = ways.list, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
-		-- Only a model's preview depends on settings.
+	list = lists.list, measure = require("everything.starting.space")(disk), move_all = disk.move_all, smalls = require("everything.smalls")({ kept = require("everything.starting.thumbnails")({ sys = sys, settings = settings, log = log, path_of = on_disk.path_of, ways = ways.list }), glance = lists.glance, reach = reach, types = types, ways = ways.list, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
+		-- A model's preview depends on settings, and the waveform of an audio file without a cover has the look's color (wave_color of starting.ways).
 		local name = one.name:lower()
+		if require("files.kinds").of(name) == "audio" then return ("%08x"):format(look.seen(nil, nil).colors.pale) end
 		if not models.way or not (name:find("%.glb$") or name:find("%.gltf$")) then return "" end
 		local how = require("everything.ways.model").opens(look.seen("model", on_disk.path_of(one.at) or one.at).model)
 		local all = {}

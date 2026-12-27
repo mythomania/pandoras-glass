@@ -1176,6 +1176,9 @@ function M.new(o)
 				local is = list and list:grid() or { role = "table", name = el.name }
 				--: is(is, controls.Is)
 				is.columns = names
+				-- Gray is seen on everything that text with a halo can be on.
+				local line, halo = ink.color.value, ink.halo and ink.halo.color
+				if list then is.frame = list:frame(halo and 0x50808080 or line % 2 ^ 24 + 0x28 * 2 ^ 24, line, halo) end
 				-- What was asked for together with showing something else, such as by an undo that ends a search.
 				local now = tables[path]
 				if now then

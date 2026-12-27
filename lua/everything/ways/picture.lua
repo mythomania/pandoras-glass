@@ -2,7 +2,7 @@
 -- provides the edited version.
 --
 --   picture({ checkers, opener, draw }) -> a Way. draw: what the tools for drawing over it need (drawings.on_picture): the colors that are offered, and boards.ids; nil: it can't be drawn on. checkers(one, other) -> an image of 2 by 2 squares in these colors
---   Opener: first(around, told): the image in the file, or nil if it isn't one. of_content(content, told): the image for this file content, or nil. small: as in Way. fill_behind: of everything.on_plane
+--   Opener: first(around, told): the image in the file, or nil if it isn't one. of_content(content, told): the image for this file content, or nil. small, keeps_small: as in Way. fill_behind: of everything.on_plane
 --   Opened: content: of the file. is_png: whether it's a PNG without animation. can_save(): whether an edited version can be saved in the format of the file. close(): the image is no longer shown
 --     grid: where the edges of an area can be so that the file isn't encoded again when it's saved; nil: that makes no difference
 --     show(part or nil, timers, told) -> Showing: that part, or the whole image. told(): `solid` is available now
@@ -51,7 +51,7 @@ local way = require("everything.way")
 --: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, format = Optional(String), lost = Optional(String), replace = Optional(Replace) }
 -- problem: what of the file isn't shown as it is meant, a sentence, or nil. shows_preview: it's only a small preview of the image, so `problem` stays in sight
 --: Opened = { shows_preview = Optional(Boolean), problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.Filled }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(boards.Item), Number, Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
---: Opener = { fill_behind = on_plane.FillBehind, first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})) }
+--: Opener = { keeps_small = Optional(Function({ String, String }, { Boolean })), fill_behind = on_plane.FillBehind, first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})) }
 --: extends(drawings.Tool, way.Tool)
 --: extends(pictures.Part, steps.Part)
 --: Draw = { palette = List(color_choosers.Named), new_id = Function({}, { String }) }
@@ -668,6 +668,6 @@ return function(o)
 					end, tools = tools, again = again, looked = function() look_again(false, way.nothing) end, reload = function(done) look_again(true, done) end })
 		end)
 	end
-	local own = { id = "picture", shows = "files.file.File", open = open, small = o.opener.small } --: is(own, way.Way)
+	local own = { id = "picture", shows = "files.file.File", open = open, small = o.opener.small, keeps_small = o.opener.keeps_small } --: is(own, way.Way)
 	return own
 end

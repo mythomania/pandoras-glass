@@ -67,7 +67,7 @@ Node.__index = Node
 --   pass: the number of times it was filled. due: it has to be filled again; filling: that is in progress. reveal: the key of an item to scroll into view.
 --   sheet, sized: elements.View's holds, and hub.sized, at the time when it got its height. over, under: as in elements.Room. is_moved: it's being placed so that its content stays in place, even beyond its beginning or end. has_gone: it's being filled because it was scrolled.
 --   past_end: somebody scrolled a text further than its estimated end; it stays at the end while the lines there turn out higher.
---: Seen = { high = heights.Heights, wide = Number, past_end = Boolean, sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
+--: Seen = { framed = Optional(Framed), high = heights.Heights, wide = Number, past_end = Boolean, sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
 
 -- Paths and names --------------------------------------------------------------
 
@@ -93,6 +93,8 @@ end
 -- Nodes --------------------------------------------------------------------------
 
 -- The position where something was last drawn.
+-- What is drawn over a view while items are chosen with a frame: at: relative to the view.
+--: Framed = { at = Drawn, list = display.DisplayList }
 --: Drawn = { x = Number, y = Number, w = Number, h = Number }
 -- State of editable texts. slide: how far the text is scrolled to the left to show the caret, or less than 0 for line numbers; top, bottom: which part of a multiline
 -- text is in the node's list. stamp: of the field when the caret was last scrolled into view.
@@ -2248,6 +2250,8 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 			elseif clip and child.el.kind == "drawing" then walk(hub, on, child, owner, x, y, a, b, c, d, false)
 			else walk(hub, on, child, owner, x, y, x0, y0, x1, y1, false) end
 		end
+		local framed = node.seen and node.seen.framed
+		if framed then on.leaves[#on.leaves + 1] = { x = x, y = y, list = framed.list, x0 = x0, y0 = y0, x1 = x1, y1 = y1 } end
 		on.corners = corners
 	end
 end
@@ -2675,6 +2679,36 @@ function M.show_drop(node, at)
 	typing.drop, node.list, node.hub.stale = at, nil, true
 end
 --: is_function(M.show_drop, { Node, Optional(Number) }, {})
+
+-- Draws a frame over a view (controls.Frame), from one corner to the other, in coordinates of the UI; nil: none any more.
+function M.show_frame(node, frame, from_x, from_y, to_x, to_y)
+	--: is(node, Node); is(frame, Optional(controls.Frame)); is(from_x, Number); is(from_y, Number); is(to_x, Number); is(to_y, Number)
+	local seen, hub, x, y = node.seen, node.hub, node.sx, node.sy
+	if not seen then return end
+	local before = seen.framed
+	if before then spoil(hub, { x = x + before.at.x, y = y + before.at.y, w = before.at.w, h = before.at.h }) end
+	seen.framed = nil
+	if not frame then return end
+	local left, top = max(0, min(from_x, to_x) - x), max(0, min(from_y, to_y) - y)
+	local at = { x = left, y = top, w = min(node.w, max(from_x, to_x) - x) - left, h = min(node.h, max(from_y, to_y) - y) - top } --: is(at, Drawn)
+	if at.w <= 0 or at.h <= 0 then return end
+	local list = display.new()
+	list:fill(at.x, at.y, at.w, at.h, frame.fill)
+	local function outline(by, color)
+		--: is(by, Number); is(color, Number)
+		local w, h = at.w - 2 * by, at.h - 2 * by
+		if w <= 2 or h <= 2 then return end
+		list:fill(at.x + by, at.y + by, w, 1, color)
+		list:fill(at.x + by, at.y + by + h - 1, w, 1, color)
+		list:fill(at.x + by, at.y + by + 1, 1, h - 2, color)
+		list:fill(at.x + by + w - 1, at.y + by + 1, 1, h - 2, color)
+	end
+	outline(0, frame.line)
+	if frame.halo then outline(1, frame.halo) end
+	seen.framed = { at = at, list = list }
+	spoil(hub, { x = x + at.x, y = y + at.y, w = at.w, h = at.h })
+end
+--: is_function(M.show_frame, { Node, Optional(controls.Frame), Number, Number, Number, Number }, {})
 
 -- How far the text of a field is scrolled to the left to show its caret; less than 0 if there are line numbers beside it.
 function M.slide_of(node)

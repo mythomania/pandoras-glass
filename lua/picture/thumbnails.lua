@@ -3,7 +3,7 @@
 --
 --   thumbnails.new({ files, memory, tools, unix_time, place_of, staying, root, own, name, most_bytes, log }) -> a Looks
 --     root: $XDG_CACHE_HOME/thumbnails; with any other folder it's only ours. own: a folder that only this program has, for the list of what it made. name: what this program is called there.
---     place_of: finding.indexed's PlaceOf. Nothing is left behind of what is encrypted, can be taken away, or of which nobody knows that. staying: which disks stay, as the person says (files.staying)
+--     place_of: finding.indexed's PlaceOf. Nothing is left behind of what is encrypted, can be taken away, or of which nobody knows that. staying: which disks stay, as the person says (files.staying); nil: nobody said it of any
 --     most_bytes(): of what this program made, above which goes what nobody has looked at for the longest
 --
 -- The files are small, so they're read and written at once.
@@ -22,7 +22,7 @@ local staying = require("files.staying")
 
 local M = {}
 
---: Options = { files = on_disk.Files, memory = memories.Memory, tools = results.Tools, unix_time = Function({}, { Number }), place_of = indexed.PlaceOf, staying = staying.Staying, root = String, own = String, name = String, most_bytes = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { files = on_disk.Files, memory = memories.Memory, tools = results.Tools, unix_time = Function({}, { Number }), place_of = indexed.PlaceOf, staying = Optional(staying.Staying), root = String, own = String, name = String, most_bytes = Function({}, { Number }), log = Function({ String }, {}) }
 -- seen_at: when it was last looked at (Unix seconds), as noted once a day. disk: what it goes with, once the person takes back that this disk stays, or "-".
 --: Own = { bytes = Number, seen_at = Number, disk = String }
 
@@ -177,7 +177,8 @@ function M.new(o)
 		local place = o.place_of(path, directory == "" and "/" or directory, o.staying)
 		if place.is_encrypted ~= false or place.is_removable ~= false or place.needs_password ~= false then return nil end
 		local disk = place.disk
-		return disk and o.staying.has(disk) and disk or "-"
+		local stays = o.staying
+		return disk and stays and stays.has(disk) and disk or "-"
 	end
 	--: is_function(kept_from, { String }, { Optional(String) })
 
@@ -188,7 +189,8 @@ function M.new(o)
 		local now = reader or changes.reader(function() look_at_disks() end)
 		reader = now
 		changes.reading(now, function()
-			for _, one in ipairs(o.staying.list()) do stays[one.disk] = true end
+			local said = o.staying
+			for _, one in ipairs(said and said.list() or {}) do stays[one.disk] = true end
 			return true
 		end)
 		local names = {} --: is(names, List(String))

@@ -519,10 +519,13 @@ function Sound.read(at)
 		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
 		after_playing = setting(at, "after_playing", choice({ "stop", "next", "repeat" }), "stop", "After an audio file played in a folder ends. next: the folder's next audio file plays. repeat: the same file plays again."),
 		visualization = setting(at, "visualization", choice({ "spectrum", "oscilloscope", "none" }), "spectrum", "What moves with the audio that plays. none: nothing is computed."),
+		max_waveform_cache_mebibytes = setting(at, "max_waveform_cache_mebibytes", number(0, 65536), 128, "Disk space limit for the waveforms kept of audio files. Above it, the least recently used are deleted. 0: none are kept."),
 		spectrum_bars = setting(at, "spectrum_bars", whole(4, 128), 24, "Number of bars of the spectrum."),
 		spectrum_scale = setting(at, "spectrum_scale", choice({ "log", "mel" }), "log", "Frequency scale of the spectrum, 40 Hz–16 kHz."),
 		spectrum_fall_ms = setting(at, "spectrum_fall_ms", whole(0, 5000), 500, "Time a bar of the spectrum takes to fall from the top, in milliseconds. 0: bars don't fall slowly."),
 		spectrum_hold_ms = setting(at, "spectrum_hold_ms", whole(0, 5000), 700, "Time a peak mark of the spectrum stays before it falls, in milliseconds."),
+		spectrogram_scale = setting(at, "spectrogram_scale", choice({ "log", "mel", "linear" }), "log", "Frequency scale of the spectrogram, up to half the sample rate. log: from 40 Hz."),
+		spectrogram_colors = setting(at, "spectrogram_colors", choice({ "magma", "viridis", "gray" }), "magma", "Color map of the spectrogram, from −120 dB to 0 dB."),
 	}, Sound)
 end
 
@@ -556,6 +559,7 @@ function Settings.read(at)
 		model_limits = ModelLimits.read(section(at, "model_limits", "Limits for 3D models.")),
 		live_list_interval_seconds = setting(at, "live_list_interval_seconds", number(0.5, 60), 2, "How often a list that measures, such as the running programs, looks again while it's open, in seconds."),
 		most_files_read_to_sort = setting(at, "most_files_read_to_sort", whole(0, 10000000), 5000, "Sorting a folder by something that is inside its files, such as length, reads them. More files than this are only read when asked: “Read all”."),
+		max_thumbnails_megabytes = setting(at, "max_thumbnails_megabytes", number(0, 1048576), 500, "Thumbnails of images and videos kept on the disk. Above this, those not viewed for the longest are deleted. 0: none are kept."),
 		max_drag_preview_megabytes = setting(at, "max_drag_preview_megabytes", number(0, 512), 16, "Largest image that is previewed in a folder while it's dragged from another app. 0: never."),
 		edited_jpeg_quality = optional(at, "edited_jpeg_quality", whole(1, 100), "Quality of an edited JPEG that has to be re-encoded, such as after cropping its left or top edge. 100: best, largest.", { unset = "as the file" }),
 		appearance = Appearance.read(section(at, "appearance", "Colors, fonts, transparency and views. by_type overrides default, and by_path overrides by_type.")),

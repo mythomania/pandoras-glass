@@ -356,3 +356,10 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **What is typed in the older file and not saved** isn't compared; what is on the disk is.
 - **One file with one from elsewhere** can't be chosen yet: both have to be selected in the same list. "Compare with…" could ask for the second.
 - **Images** aren't compared. **In a web page** there is no "Compare", as a file has one window there.
+
+## Thumbnails on the disk
+
+- **Where.** Taken: in the app's own cache folder. The desktop's standard folder (`~/.cache/thumbnails`) would share them with other file managers, both ways: theirs appear here at once, ours there. It would also mean that permanently deleting a file here deletes other apps' thumbnails of it, as the standard asks. Should they be shared?
+- **How much.** Taken: up to 500 MB (`max_thumbnails_megabytes`; 0 keeps none).
+- **Nothing is kept** of files on an encrypted or removable disk, unless the cache is on the same disk.
+- Permanently deleting a folder doesn't delete the thumbnails of the files in it yet; they go once the limit is reached.

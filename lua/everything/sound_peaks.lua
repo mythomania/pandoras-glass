@@ -1,16 +1,15 @@
 -- The waveform of whole audio files on a disk (film.film's Peaks), for a timeline and a tile: measured once in a decoding process of its own, one file at a
 -- time, and kept in the cache folder by the file's path, size and modification time.
 --
---   sound_peaks.new({ open, files, memory, place_of, cache, log }) -> Service
+--   sound_peaks.new({ open, files, memory, place_of, cache, most_bytes, unix_time, log }) -> Service
 --     open: linux.system's open_film. cache: the app's cache folder, or nil: nothing is kept. place_of: linux.system's: nothing is kept of a file on an
 --       encrypted or removable disk, as with thumbnails
+--     most_bytes(): the limit for the cache folder's files together. Above it the least recently used are removed; 0: none are kept
 --   Service.wave(path, length, hear) -> the same as ui.toolbar's Wave, for a slider that goes through `length` seconds
---   sound_peaks.picture(memory, peaks, w, h, color) -> their picture, for a tile
+--   sound_peaks.picture(memory, peaks, w, h, color) -> their picture, for a tile. color: 0xAARRGGBB, not multiplied by its alpha
 --   Service.of(path, hear) -> Peaks, or nil while nothing is known. It may cover only the beginning of the file until is_complete. The same table is given until more is
 --     known. Also: whether nothing more will come, which without Peaks means that the file can't be read. hear (optional): called each time more of this
 --     file is known, and when nothing more will come
---
--- TODO: the files in the cache folder are never removed. 8 kB each; thumbnails (picture.thumbnails) have a limit and a list of what was last looked at.
 local films = require("film.film")
 local hash = require("web.hash")
 local indexed = require("finding.indexed")
@@ -29,6 +28,8 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   memory = memories.Memory,
 --:   place_of = indexed.PlaceOf,
 --:   cache = Optional(String),
+--:   most_bytes = Function({}, { Number }),
+--:   unix_time = Function({}, { Number }),
 --:   log = Function({ String }, {}),
 --: }
 --: Service = {
@@ -47,9 +48,19 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   wave_length = Number,
 --: }
 
+-- A file of the cache folder. seen_at: when it was last read or written (Unix seconds), as noted at most once a day.
+--: Kept = {
+--:   bytes = Number,
+--:   seen_at = Number,
+--: }
+
 -- How many files' peaks stay in memory (8 kB each).
 local KEPT = 256
 local HEAD = "everything peaks 1"
+-- The share of the limit that is left after files were removed, so that not each new file removes another.
+local LEFT = 0.9
+-- In seconds.
+local A_DAY = 86400
 
 -- What ui.toolbar's Slider draws of them, in a file of `length` seconds.
 function M.wave(peaks, length)
@@ -59,10 +70,18 @@ function M.wave(peaks, length)
 end
 --: is_function(M.wave, { films.Peaks, Number }, { toolbars.Wave })
 
--- Their picture, `w` times `h` pixels, in that color (as draw.raster has them, multiplied by its alpha) on nothing, for a tile.
+-- Their picture, `w` times `h` pixels, in that color (0xAARRGGBB, not multiplied by its alpha) on nothing, for a tile.
 function M.picture(memory, peaks, w, h, color)
 	--: is(memory, memories.Memory); is(peaks, films.Peaks); is(w, Number); is(h, Number); is(color, Number)
 	local px, pairs, count = memory.UInt32s(w * h), peaks.pairs, peaks.count
+	-- A raster.Image has its pixels multiplied by their alpha.
+	local alpha = floor(color / 0x1000000) % 256
+	local function part(shift)
+		--: is(shift, Number)
+		return floor(floor(color / shift) % 256 * alpha / 255 + 0.5) * shift
+	end
+	--: is_function(part, { Number }, { Number })
+	color = alpha * 0x1000000 + part(0x10000) + part(0x100) + part(1)
 	local middle = (h - 1) / 2
 	for x = 0, w - 1 do
 		local low, high = 127, -127
@@ -89,15 +108,98 @@ function M.new(o)
 		--: is(path, String)
 		return hash.hex(hash.md5(path))
 	end
+	-- The cache folder's files by name, in a list of its own (peaks/list: a line "<name> <bytes> <seen_at>" each; the last line about a name counts, and 0 bytes
+	-- mean that it's gone), so that a read or a write costs one line, and the folder is only gone through when there is no list.
+	local known, total, list, is_tried = nil, 0, nil, false
+	--: is(known, Optional(Map(String, Kept))); is(total, Number); is(list, Optional(on_disk.File)); is(is_tried, Boolean)
+	local function line(name, bytes, seen_at)
+		--: is(name, String); is(bytes, Number); is(seen_at, Number)
+		return ("%s %d %d\n"):format(name, bytes, floor(seen_at))
+	end
+	local function all()
+		local there = known
+		if there then return there end
+		local out = {} --: is(out, Map(String, Kept))
+		local text = folder and files.read_file(folder .. "/list")
+		if text then
+			for name, bytes, seen_at in text:gmatch("(%x+) (%d+) (%d+)\n") do
+				local count, when = tonumber(bytes), tonumber(seen_at)
+				if name and count and when then out[name] = count > 0 and { bytes = count, seen_at = when } or nil end
+			end
+		elseif folder then
+			-- Files from before there was a list, or whose list is lost.
+			for _, one in ipairs(files.list(folder) or {}) do
+				local status = #one.name == 32 and not one.name:find("%X") and files.status(folder .. "/" .. one.name)
+				if status then out[one.name] = { bytes = status.size, seen_at = status.mtime } end
+			end
+		end
+		for _, one in pairs(out) do total = total + one.bytes end
+		known = out
+		return out
+	end
+	--: is_function(all, {}, { Map(String, Kept) })
+	-- The list, open at its end, once per run: written anew without the lines that later ones replaced.
+	local function open_list()
+		if is_tried or not folder then return list end
+		is_tried = true
+		local lines = {} --: is(lines, List(String))
+		for name, one in pairs(all()) do lines[#lines + 1] = line(name, one.bytes, one.seen_at) end
+		local new = folder .. "/list.new"
+		local ok, why = files.make_private(folder)
+		local file = nil --: is(file, Optional(on_disk.File))
+		if ok then
+			if files.status(new) then files.remove(new) end
+			file, why = files.create(new)
+		end
+		if file then
+			ok, why = file:write(o.memory.view(table.concat(lines)))
+			if ok then ok, why = files.rename(new, folder .. "/list") end
+			if ok then list = file else file:close() end
+		end
+		if not list then o.log("can't save the list of waveforms: " .. tostring(why)) end
+		return list
+	end
+	--: is_function(open_list, {}, { Optional(on_disk.File) })
+	local function note(name, one)
+		--: is(name, String); is(one, Optional(Kept))
+		-- Opened before the change, as opening writes what is known.
+		local there, file = all(), open_list()
+		local before = there[name]
+		there[name], total = one, total - (before and before.bytes or 0) + (one and one.bytes or 0)
+		if file then file:write(o.memory.view(line(name, one and one.bytes or 0, one and one.seen_at or 0))) end
+	end
+	-- made: the name of the file that was just written, which stays.
+	local function make_room(made)
+		--: is(made, Optional(String))
+		local most, there = o.most_bytes(), all()
+		if total <= most or not folder then return end
+		local names = {} --: is(names, List(String))
+		for name in pairs(there) do names[#names + 1] = name end
+		table.sort(names, function(a, b)
+			local one, other = there[a], there[b]
+			return (one and one.seen_at or 0) < (other and other.seen_at or 0)
+		end)
+		for _, name in ipairs(names) do
+			if total <= most * LEFT then return end
+			if name ~= made then
+				files.remove(folder .. "/" .. name)
+				note(name, nil)
+			end
+		end
+	end
+
 	local function kept(path, stamp)
 		--: is(path, String); is(stamp, String)
-		local bytes = folder and files.read_file(folder .. "/" .. name_of(path))
+		local name = name_of(path)
+		local bytes = folder and files.read_file(folder .. "/" .. name)
 		if not bytes then return nil end
 		local head, of, its, per, rate, pairs_count, from = bytes:match("^([^\n]*)\n([^\n]*)\n([^\n]*)\n(%d+) (%d+) (%d+)\n()")
 		local each, a_second, pairs = tonumber(per), tonumber(rate), tonumber(pairs_count)
 		if head ~= HEAD or of ~= path or its ~= stamp or not each or not a_second or not pairs or not from then return nil end
 		if each < 1 or a_second < 1 or pairs > 4096 or #bytes - from + 1 ~= 2 * pairs then return nil end
 		local found = { pairs = bytes:sub(from), count = pairs, per = each, rate = a_second, is_complete = true } --: is(found, films.Peaks)
+		local before, now = all()[name], o.unix_time()
+		if not before or now - before.seen_at >= A_DAY then note(name, { bytes = #bytes, seen_at = now }) end
 		return found
 	end
 	--: is_function(kept, { String, String }, { Optional(films.Peaks) })
@@ -105,9 +207,13 @@ function M.new(o)
 		--: is(path, String); is(stamp, String); is(peaks, films.Peaks)
 		local cache = o.cache
 		if not folder or not cache then return end
+		if o.most_bytes() <= 0 then return make_room(nil) end
 		local place = o.place_of(path, cache, nil)
 		if place.is_encrypted ~= false or place.is_removable ~= false or place.needs_password ~= false then return end
-		local to = folder .. "/" .. name_of(path)
+		local name = name_of(path)
+		-- Read before the file is there: without a list, the folder's files are what is known, and this one is noted below.
+		all()
+		local to, bytes = folder .. "/" .. name, ("%s\n%s\n%s\n%d %d %d\n"):format(HEAD, path, stamp, peaks.per, peaks.rate, peaks.count) .. peaks.pairs
 		local ok, why = files.make_private(folder)
 		local file = nil --: is(file, Optional(on_disk.File))
 		if ok then
@@ -115,12 +221,14 @@ function M.new(o)
 			file, why = files.create(to .. ".new")
 		end
 		if file then
-			ok, why = file:write(o.memory.view(("%s\n%s\n%s\n%d %d %d\n"):format(HEAD, path, stamp, peaks.per, peaks.rate, peaks.count) .. peaks.pairs))
+			ok, why = file:write(o.memory.view(bytes))
 			file:close()
 			if ok then ok, why = files.rename(to .. ".new", to) end
 			if not ok then files.remove(to .. ".new") end
 		end
-		if not file or not ok then o.log("can't save a waveform: " .. tostring(why)) end
+		if not file or not ok then return o.log("can't save a waveform: " .. tostring(why)) end
+		note(name, { bytes = #bytes, seen_at = o.unix_time() })
+		make_room(name)
 	end
 
 	local function tell(entry)

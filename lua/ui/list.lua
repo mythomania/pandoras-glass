@@ -23,14 +23,15 @@ local huge = math.huge
 -- first(e): called before the list processes a key; returns whether it was handled. keeps(e): as in controls.Is. copy, paste: for the selected items, as in controls.Is.
 -- level(key) -> the level of a row in the tree, and whether it's open; nil if it can't be opened. pressed(key, press): called before the list processes a press on a row; returns whether it was handled.
 -- opens(press): whether this press on an item opens it; nil: a double press does. opens_at_once: a single press opens, too, as in what is only there for something to be picked from.
---: Options = { opens = Optional(Function({ controls.Press }, { Boolean })), opens_at_once = Optional(Boolean), name = String, source = controls.Source, asked = asking.Asked, choice = choices.Choice, open = Function({ List(String) }, {}), key = Optional(Function({ controls.Key }, { Boolean })), first = Optional(Function({ controls.Key }, { Boolean })), keeps = Optional(Function({ controls.Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), level = Optional(Function({ String }, { Optional(controls.Level), Optional(Boolean) })), pressed = Optional(Function({ String, controls.Press }, { Boolean })) }
+-- frames(how): whether a drag from between the items chooses with a frame, as controls.Frame's begins; nil: it doesn't. With "ctrl+" or "shift+", what is chosen already stays so.
+--: Options = { frames = Optional(Function({ String }, { Boolean })), opens = Optional(Function({ controls.Press }, { Boolean })), opens_at_once = Optional(Boolean), name = String, source = controls.Source, asked = asking.Asked, choice = choices.Choice, open = Function({ List(String) }, {}), key = Optional(Function({ controls.Key }, { Boolean })), first = Optional(Function({ controls.Key }, { Boolean })), keeps = Optional(Function({ controls.Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), level = Optional(Function({ String }, { Optional(controls.Level), Optional(Boolean) })), pressed = Optional(Function({ String, controls.Press }, { Boolean })) }
 
 local ListBox = {}
 ListBox.__index = ListBox
 
 function M.new(o)
 	--: is(o, Options)
-	return setmetatable({ o = o, ahead = type_ahead.new(), asks = false }, ListBox)
+	return setmetatable({ o = o, ahead = type_ahead.new(), asks = false, framed_with = {} }, ListBox)
 end
 
 local function active_now(self)
@@ -188,6 +189,25 @@ function ListBox:option(key)
 	}
 end
 --: is_function(ListBox.option, { ListBox, String }, { controls.Is })
+
+-- For the view, in these colors, or nil.
+function ListBox:frame(fill, line, halo)
+	--: is(fill, Number); is(line, Number); is(halo, Optional(Number))
+	local choice, frames, stays = self.o.choice, self.o.frames, false
+	if not frames then return nil end
+	return { fill = fill, line = line, halo = halo, begins = function(how)
+		stays = how ~= ""
+		return frames(how)
+	end, chosen = function(keys, is_start)
+		if is_start then self.framed_with = stays and all_chosen(self) or {} end
+		local all, has = {}, {} --: is(all, List(String)); is(has, Set(String))
+		for _, some in ipairs({ self.framed_with, keys }) do
+			for _, key in ipairs(some) do if not has[key] then all[#all + 1], has[key] = key, true end end
+		end
+		choice:choose(all)
+	end }
+end
+--: is_function(ListBox.frame, { ListBox, Number, Number, Optional(Number) }, { Optional(controls.Frame) })
 
 function ListBox:grid()
 	local is = self:is()

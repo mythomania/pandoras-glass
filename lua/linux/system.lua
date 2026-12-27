@@ -88,7 +88,7 @@
 --     hear_stillness(told) -> stop. told(is_still): whether the desktop is set to show fewer animations, after each change; false before the first call
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
 --     staying(path, saving) -> files.staying's Staying: which disks stay, as the person says, kept in that file
---     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above. most_bytes(): so much of what this program made stays
+--     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above, or nil. most_bytes(): so much of what this program made stays
 --     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
 --     process_rows(interval_ms) -> a running.program_rows.Listing of all processes that this user can see (linux.running_rows); interval_ms(): between two times of looking
 --     disk_folders(is_low) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
@@ -617,10 +617,10 @@ return function(opts)
 		end,
 		zone = zone,
 		small_looks = function(o)
-			--: is(o, { staying = staying.Staying, most_bytes = Function({}, { Number }) })
+			--: is(o, { staying = Optional(staying.Staying), most_bytes = Function({}, { Number }) })
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
-			return thumbnails.new({ files = on_disk, place_of = place_of, staying = o.staying, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = path.join(base("cache"), "thumbnails"), own = own .. "/small looks",
+			return thumbnails.new({ files = on_disk, place_of = place_of, staying = o.staying, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = own .. "/thumbnails", own = own .. "/small looks",
 				name = opts.app_id, most_bytes = o.most_bytes, log = log })
 		end,
 		power = capacity.power,

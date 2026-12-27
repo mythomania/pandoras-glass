@@ -20,10 +20,11 @@
 local controls = require("ui.control")
 local fields = require("ui.field")
 local tree = require("ui.tree")
+local timers = require("ui.timer")
 local typing = require("ui.typing")
 local selections = require("window.selections")
 
-local abs, floor, max, huge = math.abs, math.floor, math.max, math.huge
+local abs, floor, max, min, huge = math.abs, math.floor, math.max, math.min, math.huge
 
 local M = {}
 
@@ -52,7 +53,9 @@ Input.__index = Input
 -- was: the initial position of the pressed element, nil if it wasn't there. is_loose: it can move among its siblings, like an item;
 -- the press then only counts while the element is at `at`, the position after the press took effect.
 -- lifting: the field whose selected text was pressed. The selection is only changed on release if the pointer hasn't moved.
---: Gesture = { lifting = Optional(String), how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number, was = Optional(controls.Box), at = Optional(controls.Box), is_loose = Boolean }
+-- Items are being chosen with a frame. x, y: where it began, which moves along with the items. boxes: where they were the last time. has: those that it touches; one that has been scrolled out of sight stays as it was.
+--: Framing = { path = String, x = Number, y = Number, boxes = Map(String, controls.Box), has = Map(String, Boolean), timer = Optional(timers.Timer) }
+--: Gesture = { framing = Optional(Framing), lifting = Optional(String), how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number, was = Optional(controls.Box), at = Optional(controls.Box), is_loose = Boolean }
 
 function M.new(ui, now_ms, clipboard, dragged)
 	--: is(ui, tree.UI)
@@ -481,7 +484,7 @@ function Input:down(x, y, button, how)
 	local field = is and is.edit
 	local lifts = node and field and self.dragged and self.last_count == 1 and not how.shift and is_on_selected(node, field, x, y)
 	if node and field and not lifts then press_field(node, field, x, y, self.last_count, how.shift, how.alt) end
-	local gesture = { lifting = lifts and path or nil, how = how, x = x, y = y, last_y = y, paths = paths, selecting = nil, scrolling = nil,
+	local gesture = { framing = nil, lifting = lifts and path or nil, how = how, x = x, y = y, last_y = y, paths = paths, selecting = nil, scrolling = nil,
 		dragging = is and is.drag and not is.press and not is.disabled and path or nil, over = false,
 		count = self.last_count, was = before, at = nil, is_loose = false }
 	--: is(gesture, Gesture)
@@ -527,15 +530,61 @@ local function claim(self, gesture, x, y)
 		end
 	end
 	local path, is = pressable(self, gesture.paths)
-	local can, what = is and is.can_drag, { text = nil, paths = gesture.paths }
+	local frame, can, what = is and is.frame, is and is.can_drag, { text = nil, paths = gesture.paths }
 	--: is(what, Dragged)
 	if is and is.drag and not is.disabled and not (can and not can()) then
 		gesture.dragging = path
 		drag(node_of(self, path), gesture.x, gesture.y, true, gesture.how)
+	elseif path and frame and not touch and frame.begins(gesture.how.ctrl and "ctrl+" or gesture.how.shift and "shift+" or "") then
+		gesture.framing = { path = path, x = gesture.x, y = gesture.y, boxes = {}, has = {}, timer = nil }
+		frame.chosen({}, true)
 	elseif dragged and not touch and dragged(what) then
 		self.gesture = nil
 	end
 end
+
+-- How far beyond the edge of a view a frame scrolls it, and how often (ms).
+local FRAME_EDGE, FRAME_EVERY = 24, 16
+
+local function end_frame(self, framing)
+	--: is(self, Input); is(framing, Framing)
+	local node, timer = node_of(self, framing.path), framing.timer
+	if timer then self.ui.hub.kept:timers():stop(timer) end
+	framing.timer = nil
+	if node then tree.show_frame(node, nil, 0, 0, 0, 0) end
+end
+local function frame_to(self, framing)
+	--: is(self, Input); is(framing, Framing)
+	catch_up(self)
+	local node = node_of(self, framing.path)
+	local is, seen, x, y = is_of(node), node and node.seen, self.x, self.y
+	local frame = is and is.frame
+	if not node or not seen or not frame then return end
+	local boxes, moved = {}, false --: is(boxes, Map(String, controls.Box)); is(moved, Boolean)
+	for key, item in pairs(seen.items) do
+		local at = tree.laid(item)
+		if at then
+			local before = framing.boxes[key]
+			if before and not moved then framing.x, framing.y, moved = framing.x + at.x - before.x, framing.y + at.y - before.y, true end
+			boxes[key] = at
+		end
+	end
+	framing.boxes = boxes
+	local left, top, right, bottom = min(framing.x, x), min(framing.y, y), max(framing.x, x), max(framing.y, y)
+	for key, at in pairs(boxes) do framing.has[key] = at.x < right and at.x + at.w > left and at.y < bottom and at.y + at.h > top or nil end
+	tree.show_frame(node, frame, framing.x, framing.y, x, y)
+	local keys = {} --: is(keys, List(String))
+	for key in pairs(framing.has) do keys[#keys + 1] = key end
+	frame.chosen(keys, false)
+	local beyond = y < node.sy + FRAME_EDGE and y - node.sy - FRAME_EDGE or y > node.sy + node.h - FRAME_EDGE and y - node.sy - node.h + FRAME_EDGE or 0
+	if beyond ~= 0 and not framing.timer then
+		framing.timer = self.ui.hub.kept:timers():after(FRAME_EVERY, function()
+			framing.timer = nil
+			if self.ui:scroll(framing.path, max(-60, min(60, beyond / 2))) then frame_to(self, framing) end
+		end)
+	end
+end
+--: is_function(frame_to, { Input, Framing }, {})
 
 function Input:move(x, y)
 	--: is(x, Number)
@@ -584,12 +633,13 @@ function Input:move(x, y)
 	end
 	if gesture.over then return end
 	catch_up(self)
-	if not gesture.selecting and not gesture.scrolling and not gesture.dragging
+	if not gesture.selecting and not gesture.scrolling and not gesture.dragging and not gesture.framing
 		and max(abs(x - gesture.x), abs(y - gesture.y)) >= (SLOP[gesture.how.device] or 4) then
 		claim(self, gesture, x, y)
 		-- Once the system handles the drag, this UI ignores it.
 		if not self.gesture then return self:leave() end
 	end
+	if gesture.framing then return frame_to(self, gesture.framing) end
 	if gesture.dragging then
 		drag(node_of(self, gesture.dragging), x, y, false, gesture.how)
 		self:hover()
@@ -631,6 +681,10 @@ function Input:up(x, y, button)
 	if button and button ~= "left" then return end
 	local gesture = self.gesture
 	self.gesture = nil
+	if gesture and gesture.framing then
+		end_frame(self, gesture.framing)
+		return self:hover()
+	end
 	if gesture and gesture.dragging and not gesture.over then drag(node_of(self, gesture.dragging), x, y, false, gesture.how, true) end
 	if not gesture or gesture.over or gesture.scrolling or gesture.dragging then
 		self:hover()
@@ -654,7 +708,8 @@ end
 
 -- The system canceled the gesture.
 function Input:cancel()
-	local pointing = self.pointing
+	local pointing, gesture = self.pointing, self.gesture
+	if gesture and gesture.framing then end_frame(self, gesture.framing) end
 	self.gesture, self.pointing, self.panned = nil, nil, nil
 	-- An element that got the press would otherwise wait for its release.
 	if pointing then point_at(node_of(self, pointing.path), pointing_of("release", self.x, self.y, pointing.button, pointing.how, 0, 0, 0)) end

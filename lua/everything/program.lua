@@ -1846,6 +1846,7 @@ function M.new(o)
 		end)
 		for i = #recent, 1, -1 do if is_gone((recent[i] or { path = "" }).path) then table.remove(recent, i) end end
 		if indexes then for _, path in ipairs(paths) do indexes.folders.deleted(path) end end
+		o.smalls.forget(paths)
 		save()
 	end
 	--: is_function(gone, { List(String) }, {})

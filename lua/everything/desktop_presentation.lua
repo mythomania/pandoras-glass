@@ -986,7 +986,7 @@ local function open_window(o, options)
 			local win = inside and inside.win
 			stays_here = win ~= nil and not win:begin_move()
 			return win ~= nil
-		end, drag = function(offered, on)
+		end, maximize = function() if inside then inside.win:maximize(nil) end end, drag = function(offered, on)
 			local near = on and beside and beside:near(on)
 			return inside ~= nil and inside.drag(offered, near and near.popup or nil)
 		end, tools = tools }, nil

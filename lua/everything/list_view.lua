@@ -9,7 +9,9 @@
 --       kind: as everything.arranging has it. Its sort, filter and layout are the settings' for lists of this kind (everything.seen's lists), written by the window (way.Around's arrange). at_of(key): the address of the thing with this key. key_of(thing): the key of a thing of this list; nil: its name is. sample(keys): a list that stands for many things (way.Manys); nil: things are there anyway
 --       reload(done): reads everything again; done(nil), or done(why). ask(): something may have changed
 --       control(key): something to press on the row of this item, such as what plays it: a sign of SIGNS, what it's called, and what a press does, which neither chooses nor opens the item.
---         It's seen while the pointer is over the row, the row is chosen, or it's on (is_on); nil: this row has none
+--         It's seen while the pointer is over the row, the row is chosen, or it's on (is_on); nil: this row has none. is_going: what it controls runs now. Over a
+--         row's picture in the list layout, the control is then seen only while the pointer is over the row, and a small mark on the picture otherwise; there
+--         it isn't seen for a chosen row either, so that the picture is
 --       progress(key): how far something has come with this item, from 0 to 1, shown on its row; seek(share, is_dragged): the person wants it elsewhere; nil: nothing goes on
 --       find(key, got): got(the thing with a key that isn't directly in the list, as those of the squares that are in others), or got(nil); nil: there are none
 --       measured: what the things take up with all that they contain (everything.measuring), for a kind with parts that are `measured`. It's asked to measure once such a part is shown or sorted by; nil: nothing is
@@ -88,6 +90,7 @@ local M = {}
 --:   sign = String,
 --:   label = String,
 --:   is_on = Boolean,
+--:   is_going = Boolean,
 --:   press = Function({}, {}),
 --: }
 --: RowProgress = {
@@ -126,7 +129,7 @@ local NONE = {} --: is(NONE, looks.Rule)
 -- How wide a character in a square is on average, in sizes of the usual text: the look writes them at 0.6875 of that, and a character is about half as wide as high.
 local SQUARE_LETTER = 0.6875 * 0.55
 -- HELD: not dropped yet. AWAY: it would go into a folder that is here, but keeps its space, as otherwise that folder would move away from the pointer.
-local ON = { "on" } --: is(ON, List(String))
+local ON, GOING = { "on" }, { "on", "going" } --: is(ON, List(String)); is(GOING, List(String))
 local OVER, CUT, HELD, AWAY, NO_STATES = { "over" }, { "cut" }, { "held" }, { "away" }, {} --: is(HELD, List(String)); is(AWAY, List(String)); is(OVER, List(String)); is(CUT, List(String)); is(NO_STATES, List(String))
 -- What a control shows. TODO: ui.toolbar's drawn signs, once a ui.things Button can have one.
 local SIGNS = { play = "▶", pause = "⏸", again = "↻" } --: is(SIGNS, Map(String, String))
@@ -260,7 +263,7 @@ function M.new(o, around, feed)
 		return out
 	end
 	--: is_function(chosen, {}, { List(Thing) })
-	local made = lists.new({ name = around.thing.name, source = source, asked = kept:asking():of(source), choice = choice, opens = around.opens, open = function(keys)
+	local made = lists.new({ name = around.thing.name, source = source, asked = kept:asking():of(source), choice = choice, frames = function(how) return around.drag_of("content:" .. how .. "drag", { "select area" }) ~= nil end, opens = around.opens, open = function(keys)
 		local all = {} --: is(all, List(Thing))
 		for _, key in ipairs(keys) do
 			local one = thing_at(key)
@@ -397,15 +400,15 @@ function M.new(o, around, feed)
 		return arranging.text(part, has.supply, key, around.written, small and small.count)
 	end
 	--: is_function(text_of, { arranging.Part, String, Optional(way.Small) }, { String })
-	-- look: of its rule; nil: "control".
+	-- look: of its rule; nil: "control". Also: whether it is_going.
 	local function control_of(key, look)
 		--: is(key, String); is(look, Optional(String))
 		local control = feed.control and feed.control(key)
-		if not control then return nil end
-		local button = { kind = "button", key = "control", look = rule(look or "control"), states = control.is_on and ON or nil, text = SIGNS[control.sign] or control.sign, label = control.label, press = control.press } --: is(button, things.Thing)
-		return button
+		if not control then return nil, false end
+		local button = { kind = "button", key = "control", look = rule(look or "control"), states = control.is_going and GOING or control.is_on and ON or nil, text = SIGNS[control.sign] or control.sign, label = control.label, press = control.press } --: is(button, things.Thing)
+		return button, control.is_going
 	end
-	--: is_function(control_of, { String, Optional(String) }, { Optional(things.Thing) })
+	--: is_function(control_of, { String, Optional(String) }, { Optional(things.Thing), Boolean })
 	local function progress_of(key)
 		--: is(key, String)
 		local progress = feed.progress and feed.progress(key)
@@ -455,11 +458,13 @@ function M.new(o, around, feed)
 		local small = nil --: is(small, Optional(way.Small))
 		if not is_unseen then small = small_of(key) end
 		local pictured, progress = small ~= nil and small.picture ~= nil, progress_of(key)
-		local control = control_of(key, pictured and "icon_over" or nil)
+		local control, is_going = control_of(key, pictured and "icon_over" or nil)
 		if pictured then
-			-- The control is over the picture, where the arrangement of icon_middle has it.
+			-- The control is over the picture, where the arrangement of icon_middle has it, and so is the mark, below the control.
 			local layers = { { kind = "picture", key = "picture", look = rule("icon_seen"), picture = key, label = "" } } --: is(layers, List(things.Thing))
-			if control then layers[2] = control end
+			if is_going then layers[2] = { kind = "group", key = "going", look = rule("icon_going"), children = { { kind = "group", key = "sign", look = rule("icon_going_sign"), children = {
+				{ kind = "group", key = "low", look = rule("icon_going_low"), children = {} }, { kind = "group", key = "high", look = rule("icon_going_high"), children = {} }, { kind = "group", key = "middle", look = rule("icon_going_middle"), children = {} } } } } } end
+			if control then layers[#layers + 1] = control end
 			icon = { kind = "group", key = "middle", look = rule("icon_middle"), children = layers }
 		elseif control then icon = { kind = "group", key = "box", look = rule("icon_control"), children = { control } }
 		elseif one and thing.part(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", look = rule("icon_place"), children = {} } end

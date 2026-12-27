@@ -229,6 +229,6 @@ return function(o)
 		return new
 	end
 	--: is(fill_behind, on_plane.FillBehind)
-	local opener = { first = first, of_content = of_content, small = small, fill_behind = fill_behind } --: is(opener, views.Opener)
+	local opener = { first = first, of_content = of_content, small = small, keeps_small = function(begins) return recognized.is(begins, "picture") end, fill_behind = fill_behind } --: is(opener, views.Opener)
 	return opener
 end

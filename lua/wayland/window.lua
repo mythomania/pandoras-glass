@@ -1053,8 +1053,13 @@ function Window:show_menu(x, y)
 end
 
 function Window:maximize(whether)
-	--: is(whether, Boolean)
-	local toplevel = self.toplevel
+	--: is(whether, Optional(Boolean))
+	local toplevel, own = self.toplevel, self.placer
+	if whether == nil then
+		-- Hyprland says "maximized" to every window, but has no position for one that really is.
+		if self.own and own then return own.place(function(now) self:maximize(now ~= nil) end) end
+		whether = not self.maximized
+	end
 	if toplevel then self.conn:send(toplevel, whether and 9 or 10) end -- set_maximized or unset_maximized
 end
 

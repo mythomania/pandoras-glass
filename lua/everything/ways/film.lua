@@ -9,6 +9,7 @@
 --       set_master(volume), set_first(volume): write the settings
 --     display(), show(kind): the settings of what moves with the sound of an audio file (everything.moving_levels' Display), and writes its kind; nil: nothing moves
 --     stage: everything.one_playing's; nil: none. A file that plays in a folder goes on in the window that opens it, where it is
+--     shared(around, playing): called when a view is open, with what another view of the file in the same window does with what plays here (everything.ways.spectrogram's Playing); nil: there is none
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
@@ -35,6 +36,7 @@ local turned = require("film.turned")
 local values = require("web.values")
 local way = require("everything.way")
 local sound_peaks = require("everything.sound_peaks")
+local spectrograms = require("everything.ways.spectrogram")
 local kinds = require("files.kinds")
 
 --: local Json = json.Json
@@ -52,7 +54,9 @@ local kinds = require("files.kinds")
 --:   display = Optional(Function({}, { moving_levels.Display })),
 --:   show = Optional(Function({ String }, {})),
 --:   peaks_of = Optional(Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean })),
+--:   wave_color = Optional(Function({}, { Number })),
 --:   peaks = Optional(Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Wave) })),
+--:   shared = Optional(Function({ way.Around, spectrograms.Playing }, {})),
 --: }
 --: Volumes = { first = Function({}, { Number }), master = Function({}, { Number }), set_master = Function({ Number }, {}), set_first = Function({ Number }, {}) }
 --: Named = { title = String, language = String }
@@ -85,7 +89,7 @@ local MOST = 7680 * 4320
 local PLAIN_W, PLAIN_H = 360, 72
 -- An audio file without a cover that shows what moves with its sound (logical pixels), and the share of a cover's height that it takes at the bottom.
 local LEVELS_W, LEVELS_H, OVER_COVER = 480, 160, 0.3
--- The color of a waveform on a tile: a gray that is seen on light and on dark, multiplied by its alpha of 0.8.
+-- The color of a waveform on a tile where nothing says the look's: a gray that is seen on light and on dark (0xAARRGGBB).
 local WAVE = 0xCC666C76
 
 local floor, max, min = math.floor, math.max, math.min
@@ -421,7 +425,7 @@ return function(o)
 					--: is(is_on, Boolean)
 					local now = player
 					if not now or now.is_playing == is_on then return end
-					if is_on then now:play() else now:pause() end
+					if is_on then play(now) else now:pause() end
 					changed()
 				end
 				--: is_function(set_playing, { Boolean }, {})
@@ -821,6 +825,15 @@ return function(o)
 					done()
 				end, is_paper = is_plain } --: is(view, way.View)
 				offered = view
+				local share = o.shared
+				if share then
+					local playing = { view = view, changes = noted, open = open_film, length = length, position = position, go = go_to, is_playing = function() return player ~= nil and player.is_playing end,
+						track = function()
+							local own = film
+							return own and not own.pictures and own.sounds[state.sound + 1] and state.sound + 1 or nil
+						end } --: is(playing, spectrograms.Playing)
+					share(around, playing)
+				end
 				told(view)
 			end)
 		end)
@@ -841,7 +854,7 @@ return function(o)
 				local peaks, is_settled = peaks_of(path, hear)
 				if is_told or not is_settled then return end
 				is_told = true
-				told(peaks and { picture = sound_peaks.picture(o.memory, peaks, side, floor(side / 2), WAVE), is_shaped = true } or nil)
+				told(peaks and { picture = sound_peaks.picture(o.memory, peaks, side, floor(side / 2), o.wave_color and o.wave_color() or WAVE), is_shaped = true } or nil)
 			end
 			look(function() look(nil) end)
 		end
@@ -855,6 +868,6 @@ return function(o)
 			o.small({ path = nil, bytes = content.value }, side, got)
 		end)
 	end
-	local own = { id = "film", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
+	local own = { id = "film", shows = "files.file.File", open = open, small = small, keeps_small = function(begins, name) return recognized.is(begins, "film") and kinds.of(name) ~= "audio" end } --: is(own, way.Way)
 	return own
 end

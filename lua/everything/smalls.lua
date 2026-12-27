@@ -1,13 +1,15 @@
 -- Previews of things for lists. Each is made when it's first shown, by the first Way that supports it, a few at a time. Only a limited number is kept.
 --
---   smalls({ reach, types, ways, side, most_bytes, target_of }) -> { small, small_at, of_bytes, again }
+--   smalls({ reach, types, ways, side, most_bytes, target_of }) -> { small, small_at, of_bytes, again, forget }
 --     of_bytes(name, begins, bytes, told): the preview of a file with this content (begins: its first way.BEGINS bytes) that doesn't exist yet: told(small), or told(nil)
 --     small(thing) -> its preview, or nil if it isn't ready or there is none. Whoever calls it while drawing is notified when it's ready
 --     small_at(at): the same for the thing with that address
 --     again(things): makes new previews, and shows the old ones until then. For links, it looks at what they lead to again
+--     forget(paths): these files were permanently deleted, so what is kept of them is, too
 --     side(): the maximum size of a picture, in device pixels. most_bytes: only the beginning of larger files is read
 --     target_of(at): as in everything.program: a link looks like what it leads to
 --     glance: of everything.listed_here; nil: folders are listed
+--     kept: where the pictures of Ways with keeps_small are kept on the disk between two starts (everything.starting.thumbnails), or nil
 --   Folders aren't watched for their previews: there is a new preview once the list with a folder was read again and its date is another one.
 local changes = require("things.changes")
 local described = require("web.described")
@@ -20,11 +22,12 @@ local thing = require("everything.thing")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Options = { glance = Optional(Function({ String, Number, Function({ Optional(listed.Glance) }, {}) }, {})), reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, target_of = Function({ String }, { String }),
+--: Kept = { around = Function({ String, Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}) }, { Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}) }), forget = Function({ List(String) }, {}) }
+--: Options = { kept = Optional(Kept), glance = Optional(Function({ String, Number, Function({ Optional(listed.Glance) }, {}) }, {})), reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, target_of = Function({ String }, { String }),
 --:     looked = Function({ thing.Thing }, { String }), follow_look = Function({ Function({}, {}) }, { Function({}, {}) }) }
 -- looked(one): the settings that its preview depends on, as a text; "" for none. follow_look(hear): hear() when settings changed.
 --: One = { at = String, small = Optional(way.Small), number = Number, ask = Optional(Function({}, {})) }
---: Smalls = { of_bytes = Function({ String, String, String, Function({ Optional(way.Small) }, {}) }, {}), small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
+--: Smalls = { forget = Function({ List(String) }, {}), of_bytes = Function({ String, String, String, Function({ Optional(way.Small) }, {}) }, {}), small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
 
 local KEPT, AT_ONCE = 600, 4
 -- The maximum number of names in the preview of a folder.
@@ -102,12 +105,17 @@ return function(o)
 				local small = own.small
 				local part = thing.part(o.types, one, own.shows)
 				if not small or not part then return ask() end
-				small(begins, read, o.side(), function(found)
+				local of = { at = one.at, name = one.name, reach = reach, types = o.types, part = part } --: is(of, way.SmallOf)
+				local function got(found)
+					--: is(found, Optional(way.Small))
 					if not found then return ask() end
 					found.way = own.id
 					told(found)
 					done()
-				end, { at = one.at, name = one.name, reach = reach, types = o.types, part = part })
+				end
+				local kept = o.kept
+				if kept and own.keeps_small and own.keeps_small(begins, one.name) then small = kept.around(one.at, small) end
+				small(begins, read, o.side(), got, of)
 			end
 			--: is_function(ask, {}, {})
 			ask()
@@ -237,7 +245,10 @@ return function(o)
 		ask()
 	end
 	--: is_function(of_bytes, { String, String, String, Function({ Optional(way.Small) }, {}) }, {})
-	local smalls = { of_bytes = of_bytes, small = small_of, small_at = small_at, again = function(all)
+	local smalls = { forget = function(paths)
+		local kept = o.kept
+		if kept then kept.forget(paths) end
+	end, of_bytes = of_bytes, small = small_of, small_at = small_at, again = function(all)
 		for _, one in ipairs(all) do
 			local to = leads[one.at]
 			leads[one.at] = nil
