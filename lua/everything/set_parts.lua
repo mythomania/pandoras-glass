@@ -3,31 +3,35 @@
 -- has is read when somebody looks at such a part of it, or sorts or filters by it, a few things at a time.
 --
 --   set_parts.id(name) -> the id of the part for this name: "set_" and the name, without blanks. set_parts.name(id) -> the name, or nil if it isn't such a part
---   set_parts.more({ names, kind_of, of, follow }) -> the arranging.More of all this, for a Way that lists things. names(), kind_of(name), of(thing), follow(hear): as
---     everything.set_properties has them. A name that comes while a list is open is a part of it from then on
+--   set_parts.more({ names, kind_of, of, follow, suggest }) -> the arranging.More of all this, for a Way that lists things. names(), kind_of(name), of(thing), follow(hear): as
+--     everything.set_properties has them; suggest: what its suggest(false, nil) gives, for the filter's text; nil: nothing is offered there. A name that comes while a list is open is a part of it from then on
 --     A word of the filter that is the name of such a part, a colon and a value is compared as the search compares it (everything.typed_search): rating:>3, tag:blue, due:
+--     and for:"the harbor project"
 --   The parts of it:
 --   set_parts.kind(base, names) -> the arranging.Kind that has these parts besides its own
 --   set_parts.new({ of, came, at_once }) -> Read. of(key) -> the Settable of the thing with this key of the list, or nil. came(key): what it has is known now, later
 --     at_once: so many are read at the same time
 --     Read: known(key) -> its properties; nil: not read yet. want(key, is_first): reads it unless it's known or on its way. is_first: before those that wait
 --       again(keys): these may have others now; nil: all. They stay known as they were until they're read. stop(): what waits isn't read
---   set_parts.supply(inner, read, kind, kind_of, typed) -> the arranging.Supply that also has the parts of a `kind` made here. typed: its `conditions`
+--   set_parts.supply(inner, read, kind, kind_of, pieces, suggest) -> the arranging.Supply that also has the parts of a `kind` made here. pieces: its `pieces`. suggest: its `suggest`
 local arranging = require("everything.arranging")
 local percent = require("web.percent")
 local property = require("finding.property")
 local property_kind = require("finding.property_kind")
 local settable = require("finding.settable")
 local thing = require("everything.thing")
+local typed_names = require("everything.typed_names")
 
 local M = {}
 
 --: local KindOf = Function({ String }, { Optional(property_kind.Kind) })
+--: local Pieces = Function({ String }, { List(arranging.TypedPiece) })
 --: MoreOptions = {
 --:   names = Function({}, { List(String) }),
 --:   kind_of = KindOf,
 --:   of = Function({ thing.Thing }, { settable.Settable }),
 --:   follow = Function({ Function({}, {}) }, { Function({}, {}) }),
+--:   suggest = Optional(Function({ String, Number }, { List(arranging.Suggestion) })),
 --: }
 
 --: Options = {
@@ -131,8 +135,8 @@ function M.new(o)
 end
 --: is_function(M.new, { Options }, { Read })
 
-function M.supply(inner, read, kind, kind_of, typed)
-	--: is(inner, arranging.Supply); is(read, Read); is(kind, arranging.Kind); is(kind_of, KindOf); is(typed, arranging.Typed)
+function M.supply(inner, read, kind, kind_of, pieces, suggest)
+	--: is(inner, arranging.Supply); is(read, Read); is(kind, arranging.Kind); is(kind_of, KindOf); is(pieces, Pieces); is(suggest, Optional(Function({ String, Number }, { List(arranging.Suggestion) })))
 	-- The kind gets parts while the list is open, and a name another declared kind.
 	local names, count = {}, 0 --: is(names, Map(String, String))
 	local function name_of(part)
@@ -183,10 +187,10 @@ function M.supply(inner, read, kind, kind_of, typed)
 	end, want = function(key, part)
 		if name_of(part) then return read.want(key, true) end
 		if inner_want then inner_want(key, part) end
-	end, there = inner.there, reading = inner.reading, is_read = inner.is_read, is_least = inner.is_least, conditions = typed } --: is(own, arranging.Supply)
+	end, there = inner.there, reading = inner.reading, is_read = inner.is_read, is_least = inner.is_least, pieces = pieces, suggest = suggest } --: is(own, arranging.Supply)
 	return own
 end
---: is_function(M.supply, { arranging.Supply, Read, arranging.Kind, KindOf, arranging.Typed }, { arranging.Supply })
+--: is_function(M.supply, { arranging.Supply, Read, arranging.Kind, KindOf, Pieces, Optional(Function({ String, Number }, { List(arranging.Suggestion) })) }, { arranging.Supply })
 
 function M.more(o)
 	--: is(o, MoreOptions)
@@ -221,8 +225,26 @@ function M.more(o)
 			local plain = { value == "" and { is = "has", name = name } or { is = "text has", name = name, text = value } } --: is(plain, List(property.Condition))
 			return plain
 		end
-		--: is(typed, arranging.Typed)
-		local opened = { supply = function(inner) return M.supply(inner, read, kind, o.kind_of, typed) end, again = read.again, close = function()
+		--: is_function(typed, { String }, { Optional(List(property.Condition)) })
+		-- The text is read as the search reads one (everything.typed_names), so a name, its colon and its value are one piece, also where quotation marks keep the
+		-- words of the value together. Outside of a condition they keep nothing together.
+		local function pieces(text)
+			--: is(text, String)
+			local out = {} --: is(out, List(arranging.TypedPiece))
+			for _, piece in ipairs(typed_names.pieces(text)) do
+				local name, whole = piece.typed, text:sub(piece.from, piece.to - 1)
+				local own = typed(name and name .. ":" .. piece.value or whole)
+				if own then out[#out + 1] = { from = piece.from, to = piece.to, colon = piece.from + (whole:find(":", 1, true) or 0), conditions = own, word = whole }
+				else
+					for from, word, to in whole:gmatch("()(%S+)()") do
+						if type(from) == "number" and type(word) == "string" and type(to) == "number" then out[#out + 1] = { from = piece.from + from - 1, to = piece.from + to - 1, colon = nil, conditions = nil, word = word } end
+					end
+				end
+			end
+			return out
+		end
+		--: is(pieces, Pieces)
+		local opened = { supply = function(inner) return M.supply(inner, read, kind, o.kind_of, pieces, o.suggest) end, again = read.again, close = function()
 			stop()
 			read.stop()
 		end } --: is(opened, arranging.Opened)

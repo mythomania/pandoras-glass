@@ -13,6 +13,8 @@
 --     color(): the color that is set, shown instead of its sign; 0: none. A Choice can have a color, too, which is shown beside its label
 --     is_brief: its button only has a sign, if it has one
 --     field: text that is part of the setting. Its owner hears changes through ui.kept
+--     fills(): how what is being typed in the field could go on, now: listed right below it, as the list of ARIA's combobox is, and reached from the field with Down
+--       fill(id): one of them was pressed: its owner puts it in the text and gives the keyboard back to the field. The panel stays open. nil: nothing is offered
 --     groups(): the choices now. pick(id): one of them was pressed
 --   Group: is: "one": exactly one choice is set. "any": any number. "do": actions.
 --     is_segmented: of a group "one" whose choices should all stay in sight: they stand in place of the button as joined segments, each with its sign and the set one marked, followed by a
@@ -36,7 +38,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 --: Choice = { is_destructive = Optional(Boolean), color = Optional(Number), id = String, label = String, note = Optional(String), is_on = Boolean, sign = Optional(String), hint = Optional(String) }
 --: Group = { label = String, is = OneOf("one", "any", "do"), choices = List(Choice), is_segmented = Optional(Boolean) }
---: Chooser = { color = Optional(Function({}, { Number })), id = String, label = String, says = Function({}, { Optional(String) }), is_kept = Function({}, { Boolean }), clear = Optional(Function({}, {})), is_brief = Optional(Boolean), field = Optional(fields.Field), groups = Function({}, { List(Group) }), pick = Function({ String }, {}) }
+--: Chooser = { color = Optional(Function({}, { Number })), id = String, label = String, says = Function({}, { Optional(String) }), is_kept = Function({}, { Boolean }), clear = Optional(Function({}, {})), is_brief = Optional(Boolean), field = Optional(fields.Field), fills = Optional(Function({}, { List(Choice) })), fill = Optional(Function({ String }, {})), groups = Function({}, { List(Group) }), pick = Function({ String }, {}) }
 --: Most = { w = Number, h = Number }
 --: Options = { person = elements.Person, colors = markings.Colors, is_open = Boolean, press = Function({}, {}), sign = Optional(String), shows = Optional(String), over = Optional(Function({ Optional(String) }, {})), room = Optional(Number), most = Optional(Most), bar = Optional(bars.Bar) }
 
@@ -312,6 +314,20 @@ function M.panel(own, o)
 		local ed = typing.wear(field, style)
 		children[1] = { kind = "group", key = "text", arrange = ENTRY, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { 0, colors.pale, colors.round } },
 			{ kind = "text", key = "field", text = field.on:text(), style = style, color = colors.ink, halo = colors.halo, editor = ed, stamp = field:shown(), selection = colors.marked, selection_line = colors.marked_line, caret = colors.ink, is = typing.edit({ name = own.label, field = field }) } } }
+	end
+	local fills, fill = own.fills, own.fill
+	local offered = field and fills and fill and fills() or {}
+	if fill and #offered > 0 then
+		local rows = {} --: is(rows, List(elements.Element))
+		for i, one in ipairs(offered) do
+			local is = behaviors.button({ name = one.note and one.label .. ", " .. one.note or one.label, press = function() fill(one.id) end }) --: is(is, controls.Is)
+			is.role, is.cursor = "option", "pointer"
+			local children = { sign("none", colors.ink, colors.halo), { kind = "text", text = one.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.halo } } --: is(children, List(elements.Element))
+			local note = one.note
+			if note then children[#children + 1] = { kind = "text", text = note, style = o.person.style(LETTERS - 2), color = colors.pale, halo = colors.halo } end
+			rows[i] = { kind = "group", key = one.id, is = is, arrange = ENTRY, children = { { kind = "drawing", w = 0, h = 0, draw = row_back, args = { colors.round, colors.active, colors.ink } }, { kind = "group", arrange = ROW, children = children } } }
+		end
+		children[#children + 1] = { kind = "group", key = "fills", is = { role = "listbox", name = "Suggestions" }, arrange = ROWS, children = rows }
 	end
 	local groups = own.groups()
 	for _, group in ipairs(groups) do
