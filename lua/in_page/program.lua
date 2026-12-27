@@ -674,7 +674,7 @@ return function(browser, parts)
 	-- What the computer does for the views -------------------------------------------------------------------------------
 
 	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.is == "done" then searching.set_there(found.value) else log(results.why(found)) end end)
-	views.new({ browser = browser, parts = parts, side = side, buffers = asker.buffers, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, view_of = function(format)
+	views.new({ browser = browser, parts = parts, side = side, buffers = asker.buffers, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, sound = { first_volume = function() return settings.sound.default_volume_percent.value / 100 end, after = function() return settings.sound.after_playing.value end }, view_of = function(format)
 		local one = settings.default_view[format]
 		return one and one.value or nil
 	end, types = types, now_ms = now_ms, log = log }, function(all_ways, why)

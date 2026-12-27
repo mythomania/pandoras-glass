@@ -310,13 +310,11 @@ From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts 
 ## Audio played in a folder
 Built on the user's "we still cant play mp3s in file browser itself" (media.md, "Audio in a folder"). Taken without asking:
 
-- **Each folder window has its own player,** so two windows can play at once. Or one for the whole app, where starting a file anywhere stops the other?
-- **When a file ends** and `sound.after_playing` is `stop`, its row goes back to a plain row and the bar goes away. Paused, both stay.
-- **A file that plays in the folder and is then opened in its own window** plays twice: the folder doesn't stop its own. Taken: left so; stopping the folder's when the window opens needs the window to tell the folder.
-- **Keys in the folder:** only Space (and K) and M. Left, Right, Up, Down and Home keep moving through the folder, so seeking and volume are on the bar. Previous and next audio file have no keys yet.
+- **A video or audio file in its own window and a file that a folder plays** can play at the same time; only the folders' files end each other, and the window of the same file takes it over. Or does starting anything pause everything else?
+- **Keys in the folder:** Space (and K), M, and the media keys while a window of the app has the keyboard. Left, Right, Up, Down and Home keep moving through the folder, so seeking and volume are on the bar. **MPRIS** (media keys when another window has the keyboard, and the desktop's display of what plays) is not built: see media.md.
 - **In the list layout** an audio file's cover isn't shown, as the control is in its place.
 - **The control is a character** (▶, ⏸), not the bar's drawn sign: a `ui.things` Button takes a text or a named picture.
-- **In a page:** nothing follows a file that ended and a file starts at full volume, as the computer's `sound` settings aren't sent to the page. Not confirmed that it plays there: the trial's pointer didn't reach Chromium, and Space on a chosen audio file did nothing.
+- **In a page** nothing moves with the sound yet (an AnalyserNode behind `Voice.look()` is missing), and a visualization chosen there couldn't be kept in the computer's settings.
 - **A renamed or moved file** that plays is stopped, as it's found by its name in the folder.
 
 ## Model weights and programs

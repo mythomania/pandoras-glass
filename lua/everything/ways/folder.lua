@@ -1,16 +1,18 @@
 -- Shows a folder as its items with previews, not as a table of names. The view is everything.list_view's; this lists the folder for it, again whenever it changes.
 --
---   folder({ blank, draw_table, search, values }, voices) -> a Way: as everything.list_view has them. voices: what plays an audio file in the folder (everything.playing_here); nil: nothing does
+--   folder({ blank, draw_table, search, values }, voices, stage) -> a Way: as everything.list_view has them. voices: what plays an audio file in the folder (everything.playing_here); nil: nothing does.
+--     stage: everything.one_playing's, the same for all that play
 local arranging = require("everything.arranging")
 local list_view = require("everything.list_view")
 local listed = require("everything.listed")
+local one_playing = require("everything.one_playing")
 local paced = require("everything.paced")
 local playing_here = require("everything.playing_here")
 local thing = require("everything.thing")
 local way = require("everything.way")
 
-return function(o, voices)
-	--: is(o, list_view.Options); is(voices, Optional(playing_here.Voices))
+return function(o, voices, stage)
+	--: is(o, list_view.Options); is(voices, Optional(playing_here.Voices)); is(stage, one_playing.Stage)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
@@ -38,7 +40,7 @@ return function(o, voices)
 				local keys = {} --: is(keys, List(String))
 				for i, one in ipairs(things and things.chosen() or {}) do keys[i] = one.name end
 				return keys
-			end })
+			end }, stage)
 			playing = player
 			view.toolbars = player.toolbars
 			view.actions = function()
