@@ -7,6 +7,7 @@
 --   own:unfold(at) -> whether it opened the fold below the line with the byte `at`. own:toggle(at): one or the other, only for the lines below that line
 --   own:fold_all(), own:unfold_all()
 --   own:follow_carets(): opens what a caret or a selection has reached. To be called before folds are shown
+--   own:reach(at, most) -> where what is folded with the line that begins at `at` begins and ends, up to the byte `most`, or nil. own:hidden(at) -> the Fold below that line, or nil
 --   own:can_fold(at) -> whether there is something to fold below the line that begins at the byte `at`
 --   own:out() -> for the next start: where the lines begin below which it is folded. own:back(these): folds them again, in the same text
 --   own.stamp: another number after each change. own:close()
@@ -227,6 +228,35 @@ local function below(self, start)
 	return nil
 end
 --: is_function(below, { Folding, Number }, { Optional(Fold) })
+
+function Folding:hidden(at)
+	--: is(at, Number)
+	return below(self, at)
+end
+--: is_function(Folding.hidden, { Folding, Number }, { Optional(Fold) })
+
+function Folding:reach(at, most)
+	--: is(at, Number); is(most, Number)
+	local own, from, to, is_first = nil, nil, at, true --: is(own, Optional(Number)); is(from, Optional(Number))
+	local is_done = lines_from(self.on.content, at, function(start, indent)
+		if is_first then
+			own, is_first = indent, false
+			return own == nil
+		end
+		from = from or start
+		if indent and own and indent <= own or start > most then return true end
+		-- Empty lines at the end aren't folded: they only count if an indented one follows.
+		if indent then to = start end
+		return false
+	end)
+	local begins = from
+	if not own or not begins or to < begins then return nil end
+	-- `to` is where the last line begins.
+	local content = self.on.content
+	local after = pieces.line_start(content, (pieces.before(content, to, pieces.lines)[1] or 0) + 2)
+	return { from = begins, to = after > to and after or is_done and to or content.bytes, lines = 0 }
+end
+--: is_function(Folding.reach, { Folding, Number, Number }, { Optional(Fold) })
 
 function Folding:fold(at)
 	--: is(at, Number)

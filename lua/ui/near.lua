@@ -103,10 +103,7 @@ function Near:event(e)
 		if is_new then told("enter", e.x, e.y) end
 		if not told("move", e.x, e.y) then
 			input:move(e.x / popup.scale, e.y / popup.scale)
-			local hovered = self.ui.hub.hovered
-			local node = hovered and self.ui.hub.by_path[hovered]
-			local is = node and node.el.is
-			self.o.cursor(is and (is.cursor or is.edit and "text") or "default")
+			self.o.cursor(input:cursor())
 		end
 	elseif e.type == "pointer_leave" then
 		self.is_inside = false
