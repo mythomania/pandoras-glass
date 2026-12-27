@@ -911,7 +911,7 @@ function M.new(o, around, feed)
 		if arrange_all and not is_usual() then out[#out + 1] = { label = "", is = "do", choices = choices_of({ "filter_always" }) } end
 		return out
 	end, pick = function(id)
-		local what, one = id:match("^(%a+) (.*)$")
+		local what, one = id:match("^(%S+) (.*)$")
 		local group = nil --: is(group, Optional(arranging.Group))
 		for _, each in ipairs(kind.groups) do if each.id == what then group = each end end
 		if not group or not one then return around.run(id, { around.thing }) end
