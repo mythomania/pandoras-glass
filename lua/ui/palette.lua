@@ -175,7 +175,8 @@ function M.new(o)
 	end, again = function() ask(field:text(), false) end, changed = function() noted:wrote("all") end, page = function()
 		noted:read("all")
 		local look = o.look()
-		local main = { kind = "table", key = "all", look = look.table, row_look = look.row, name = o.label, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, source = source, row = row, list = list } --: is(main, things.Thing)
+		local like = { { look = look.small or NONE, thing = { kind = "picture", key = "picture", look = look.seen, picture = "", label = "" } }, { look = look.label or NONE, text = "" }, { look = look.note or NONE, text = "" }, { look = look.hint or NONE, text = "" } } --: is(like, List(things.Cell))
+		local main = { kind = "table", key = "all", like = like, look = look.table, row_look = look.row, name = o.label, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, source = source, row = row, list = list } --: is(main, things.Thing)
 		if #order == 0 then main = { kind = "text", key = "nothing", look = look.nothing, text = o.nothing(field:text()), live = "status" } end
 		local top = { { kind = "field", key = "words", look = look.words, label = o.label, field = field } } --: is(top, List(things.Thing))
 		if field:text() == "" then top[2] = { kind = "text", key = "help", look = look.help, text = o.help } end

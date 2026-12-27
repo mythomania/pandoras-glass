@@ -880,14 +880,19 @@ local function uses_of(page)
 			use(el.row_look, "row")
 			has.menus = has.menus or el.menu ~= nil
 			local source = el.source
-			for i = 1, math.min(ROWS, source.count()) do
-				local id = source.key_at(i)
-				for _, cell in ipairs(id and el.row(id, false) or {}) do
+			local function use_cells(cells)
+				--: is(cells, List(things.Cell))
+				for _, cell in ipairs(cells) do
 					use(cell.look, "cell")
 					local inside = cell.thing
 					if inside then walk(inside) end
 				end
 			end
+			for i = 1, math.min(ROWS, source.count()) do
+				local id = source.key_at(i)
+				if id then use_cells(el.row(id, false)) end
+			end
+			use_cells(el.like or {})
 		elseif el.kind == "unfold" then walk(el.inside)
 		elseif el.kind == "button" then has.menus = has.menus or el.menu ~= nil
 		elseif el.kind == "plane" then
