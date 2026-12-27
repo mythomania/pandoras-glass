@@ -10,7 +10,7 @@ local streams = require("net.streams")
 return function(sys)
 	--: is(sys, companions.Inside)
 	local read, is_gone = apart_values.reader(), false
-	local work = disk_work.work(sys.files, sys.memory, sys.random)
+	local work = disk_work.work(sys.files, sys.memory, sys.random, sys.now_ms)
 	local link = nil
 	--: is(link, Optional(streams.Link))
 	link = streams.link(sys.parent, { got = function(data)

@@ -1024,8 +1024,8 @@ function M.new(o)
 	--: is_function(go_to_symbol, { Own }, { Optional(Function({}, {})) })
 
 	-- The actions for a copy in the clipboard history, in addition to those for any file.
-	local with_copies = { actions_of = function(all_of_them, tell)
-		local out = work.actions_of(all_of_them, tell)
+	local with_copies = { actions_of = function(all_of_them, tell, mover)
+		local out = work.actions_of(all_of_them, tell, mover)
 		for _, one in ipairs(o.copies.actions_of(all_of_them, tell)) do out[#out + 1] = one end
 		return out
 	end, move = work.move, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
@@ -1144,7 +1144,7 @@ function M.new(o)
 					if trouble ~= "" and front then front.say(trouble) end
 				end)
 			end } or nil
-		end, cut = pasted.cut, held = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
+		end, cut = pasted.cut, move = pasted.move, held = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
 			local path = disk.path_of(at)
 			return path and o.origin_of and o.origin_of(path) or nil
 		end, open_link = o.open_link, download_from = pasted.download, stop_copying = function(own)

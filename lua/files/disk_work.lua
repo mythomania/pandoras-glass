@@ -1,6 +1,6 @@
 -- The disk operations of folders.on_disk. They block, so they run in a separate process (files.disks). Steps that must not be separated, such as checking and renaming, are one operation.
 --
---   disk_work(files, memory, random) -> does(name, given) -> values, or nil and why not. files: files.on_disk's Files
+--   disk_work(files, memory, random, now_ms) -> does(name, given) -> values, or nil and why not. files: files.on_disk's Files
 --     STATUS: the status of a listed item, as Fields. Operations apply to exactly that item, and fail if another one has replaced it. FOLDER: two values: its path, and its STATUS, or
 --       disk_work.OUTERMOST for the root that a user chose by path. The status can't be omitted
 --     list(FOLDER): Items of Fields: a Status with a name, and leads_to for a link. find_one(FOLDER, name): one of these, or NONE
@@ -14,6 +14,8 @@
 --     begin_copy(path, STATUS, FOLDER, name) -> id: of a file, or of a folder with everything in it, with its permissions, times, attributes and links. go_on_copying(id) -> done or not, files, bytes, and
 --       when it's done Status, Items of Fields: what, why: what couldn't be read or kept. Each call does a part. Until all of it is on the disk, it's called NAME.part, also if the program is killed.
 --       stop_copying(id): what was copied so far stays, for a folder
+--     begin_copy(path, STATUS, FOLDER, name, true): moves between file systems. The originals are only removed when all of it was copied, is on the disk, and nothing of them has changed since; otherwise
+--       the copy is removed. Rights, times and attributes that the other file system can't keep are only reported. go_on_copying(id) -> its 4th value: whether it's too late to stop
 --     properties(path, STATUS): Items of Fields: name, text, as in files.named_texts. change_properties(path, STATUS, how, name, text): how: "set", "add another" or "remove"
 --
 -- Another item could take the place of the checked one before the operation. So operations on a file's content use a handle (files.hold), and folders are held while something in them
@@ -39,8 +41,8 @@ local NONE = apart_values.NONE
 local LEAST = 4096
 -- Used in place of a STATUS.
 local OUTERMOST = "outermost"
--- How much is copied before it can be stopped, in bytes, and what counts as so much.
-local COPIED_AT_ONCE = 4 * 2 ^ 20
+-- How much is read at once while copying, in bytes, and how long one step of it takes at least, unless it's the last (ms).
+local COPIED_AT_ONCE, STEP_MS = 4 * 2 ^ 20, 100
 
 local function text(value)
 	--: is(value, Optional(Value))
@@ -105,7 +107,8 @@ end
 -- status: of the temporary file, checked before it's removed. before: of the file that it replaces; nil: the name must be free
 --: Writing = { file = on_disk.File, folder = Held, folder_path = String, name = String, part = String, status = Status, before = Optional(Status) }
 
-local function work(disk, memory, random)
+local function work(disk, memory, random, now_ms)
+	--: is(now_ms, Function({}, { Number }))
 	--: is(disk, on_disk.Files)
 	--: is(memory, memories.Memory)
 	--: is(random, Function({ Number }, { String }))
@@ -529,7 +532,10 @@ local function work(disk, memory, random)
 		end)
 	end
 
-	--: Copying = { go_on = Function({}, { Boolean }), files = Number, bytes = Number, now = Optional(Status), lost = List(Value), why = Optional(String), give_up = Function({}, {}) }
+	-- folder, name: where the original is. count: of what is in a folder. target: its copy
+	--: Taken = { folder = String, name = String, status = Status, called = String, count = Number }
+	-- takes: whether the originals go. all: these, what is inside a folder before it. made: the copies, in the order they were made. missing: why something has no copy
+	--: Copying = { takes = Boolean, is_removing = Boolean, all = List(Taken), made = List({ path = String, is_folder = Boolean }), missing = Optional(String), undo = Function({}, {}), go_on = Function({}, { Boolean }), files = Number, bytes = Number, now = Optional(Status), lost = List(Value), why = Optional(String), give_up = Function({}, {}) }
 	local copying, copy_count = {}, 0 --: is(copying, Map(String, Copying))
 	local sync_all = disk.make_unsynced_dir and disk.make_unsynced_link and disk.sync_file_system or nil
 	local make_dir, make_link = sync_all and disk.make_unsynced_dir or disk.make_dir, sync_all and disk.make_unsynced_link or disk.make_link
@@ -547,18 +553,31 @@ local function work(disk, memory, random)
 	-- from, to: held folders, as others may rename them meanwhile
 	local function copy(own, from, from_name, to, name, before, pause)
 		--: is(own, Copying); is(from, Held); is(from_name, String); is(to, Held); is(name, String); is(before, Status); is(pause, Function({}, {}))
-		local since = 0
+		local began = now_ms()
+		-- Lets what was asked meanwhile happen, such as stopping. By time, since the program may take long to go on, while a step is a few files on one disk and thousands on another.
+		local function rest()
+			if now_ms() - began < STEP_MS then return end
+			pause()
+			began = now_ms()
+		end
+		--: is_function(rest, {}, {})
 		-- Returns why nothing more can be written.
 		local function copy_file(source, target, called, status)
 			--: is(source, String); is(target, String); is(called, String); is(status, Status)
 			local function lose(why) own.lost[#own.lost + 1] = { kind = "fields", fields = { what = called, why = why or "" } } end
 			--: is_function(lose, { Optional(String) }, {})
+			local function miss(why)
+				--: is(why, Optional(String))
+				own.missing = own.missing or called .. ": " .. (why or "can't be read")
+				lose(why)
+			end
+			--: is_function(miss, { Optional(String) }, {})
 			-- As something else, such as a pipe, may be there by now.
 			local held, trouble = disk.hold(source, false)
 			local now = held and held.status()
 			if not held or not now or now.kind ~= "file" then
 				if held then held.close() end
-				lose(trouble or "it was replaced meanwhile")
+				miss(trouble or "it was replaced meanwhile")
 				return nil
 			end
 			local function end_with(why)
@@ -569,7 +588,7 @@ local function work(disk, memory, random)
 			--: is_function(end_with, { Optional(String) }, { Optional(String) })
 			local input, cannot = disk.open(held.path)
 			if not input then
-				lose(with_name(cannot, held.path, called))
+				miss(with_name(cannot, held.path, called))
 				return end_with(nil)
 			end
 			local output, why = disk.create(target)
@@ -577,12 +596,13 @@ local function work(disk, memory, random)
 				input:close()
 				return end_with(why or "")
 			end
+			if own.takes then own.made[#own.made + 1] = { path = target, is_folder = false } end
 			-- Providing memory for more takes longer than copying a small file. One byte more than there should be, to notice when it has grown.
 			local at_once = math.min(COPIED_AT_ONCE, now.size + 1)
 			while true do
 				local piece, unread = input:read(at_once)
 				if not piece then
-					lose(with_name(unread, held.path, called))
+					miss(with_name(unread, held.path, called))
 					input:close()
 					output:close()
 					disk.remove(target)
@@ -597,11 +617,8 @@ local function work(disk, memory, random)
 						return end_with(full or "")
 					end
 				end
-				own.bytes, since = own.bytes + #piece, since + #piece
-				if since >= COPIED_AT_ONCE then
-					since = 0
-					pause()
-				end
+				own.bytes = own.bytes + #piece
+				rest()
 				if #piece < at_once then break end
 				at_once = COPIED_AT_ONCE
 			end
@@ -615,7 +632,9 @@ local function work(disk, memory, random)
 				local kept_time, untimed = disk.set_changed(target, now.mtime, now.mtime_ns)
 				if not kept_time then lose(untimed) end
 			end
-			own.files, since = own.files + 1, since + COPIED_AT_ONCE / 100
+			own.files = own.files + 1
+			rest()
+			if own.takes then own.all[#own.all + 1] = { folder = paths.dirname(source), name = name_of(source), status = now, called = called, count = 0 } end
 			return end_with(nil)
 		end
 		--: is_function(copy_file, { String, String, String, Status }, { Optional(String) })
@@ -623,41 +642,99 @@ local function work(disk, memory, random)
 			--: is(source, String); is(target, String); is(called, String); is(status, Status)
 			local function lose(what, why) own.lost[#own.lost + 1] = { kind = "fields", fields = { what = what, why = why or "" } } end
 			--: is_function(lose, { String, Optional(String) }, {})
+			local function miss(what, why)
+				--: is(what, String); is(why, Optional(String))
+				own.missing = own.missing or what .. ": " .. (why or "can't be read")
+				lose(what, why)
+			end
+			--: is_function(miss, { String, Optional(String) }, {})
 			local ok, why = make_dir(target)
 			if not ok then return why or "" end
+			if own.takes then own.made[#own.made + 1] = { path = target, is_folder = true } end
 			local all, trouble = disk.list(source)
-			if not all then lose(called, trouble) end
+			if not all then miss(called, trouble) end
+			if own.takes and all and #all > 0 and not disk.can_write(source) then return called .. " is read-only, so nothing can be moved out of it" end
 			for _, one in ipairs(all or {}) do
 				local inside, there, path = at_path(source, one.name), at_path(target, one.name), called .. "/" .. one.name
 				local now, unknown = disk.status(inside)
-				if not now then lose(path, unknown)
+				if not now then miss(path, unknown)
+				elseif own.takes and now.kind == "dir" and now.device ~= before.device then return path .. " is on another file system, such as a mounted disk"
 				elseif now.kind == "dir" then why = copy_dir(inside, there, path, now)
 				elseif now.kind == "file" then why = copy_file(inside, there, path, now)
 				elseif now.kind == "link" then
 					local leads_to, unread = disk.read_link(inside)
 					local made, unmade = false, unread --: is(made, Optional(Boolean))
 					if leads_to then made, unmade = make_link(leads_to, there) end
-					if not made then lose(path, unmade) end
-				else lose(path, "it's neither a file, a folder nor a link") end
+					if not made then miss(path, unmade)
+					elseif own.takes then
+						own.made[#own.made + 1] = { path = there, is_folder = false }
+						own.all[#own.all + 1] = { folder = source, name = one.name, status = now, called = path, count = 0 }
+					end
+				else miss(path, "it's neither a file, a folder nor a link") end
 				if why then return why end
-				since = since + COPIED_AT_ONCE / 1000
-				if since >= COPIED_AT_ONCE then
-					since = 0
-					pause()
-				end
+				rest()
 			end
 			-- Last, since nothing can be added to a folder that is read-only.
 			copy_what_is_known(source, target, status, function(cause) lose(called, cause) end)
+			if disk.set_changed then
+				local kept_time, untimed = disk.set_changed(target, status.mtime, status.mtime_ns)
+				if not kept_time then lose(called, untimed) end
+			end
+			if own.takes then own.all[#own.all + 1] = { folder = paths.dirname(source), name = name_of(source), status = status, called = called, count = #(all or {}) } end
 			return nil
 		end
 		--: is_function(copy_dir, { String, String, String, Status }, { Optional(String) })
 		local part = name .. ".part"
 		if disk.status(at(to, part)) then part = name .. "." .. hash.hex(random(4)) .. ".part" end
+		-- Whether nothing was changed, added or taken away since it was copied.
+		local function is_unchanged()
+			for _, one in ipairs(own.all) do
+				local path = at_path(one.folder, one.name)
+				if not is_still(disk.status(path), one.status) then return false, one.called end
+				if one.status.kind == "dir" and #(disk.list(path) or {}) ~= one.count then return false, one.called end
+				rest()
+			end
+			return true, ""
+		end
+		--: is_function(is_unchanged, {}, { Boolean, String })
+		local function remove_originals()
+			own.is_removing = true
+			local held, held_path, is_told = nil, "", false --: is(held, Optional(Held))
+			for _, one in ipairs(own.all) do
+				if one.folder ~= held_path then
+					if held then held.close() end
+					held, held_path = disk.hold(one.folder, true), one.folder
+				end
+				local gone, trouble = nil, one.folder .. " can't be opened" --: is(gone, Answer); is(trouble, Optional(String))
+				if held then gone, trouble = take_out(held, one.name, one.status, one.status.kind == "dir" and disk.remove_dir or disk.remove) end
+				-- What is left in a folder also keeps those around it.
+				if not gone and not is_told then
+					is_told = true
+					own.lost[#own.lost + 1] = { kind = "fields", fields = { what = one.called, why = "it was copied, but the original can't be removed: " .. (trouble or "") } }
+				end
+				rest()
+			end
+			if held then held.close() end
+			disk.sync_dir(from.path)
+		end
+		--: is_function(remove_originals, {}, {})
 		local source, target, why = at(from, from_name), at(to, part), nil --: is(why, Optional(String))
+		-- Of what this has made, nothing else.
+		function own.undo()
+			for _, one in ipairs(own.made) do if one.is_folder then disk.set_rights(one.path, 448) end end
+			for i = #own.made, 1, -1 do
+				local one = own.made[i]
+				if one and one.is_folder then disk.remove_dir(one.path) elseif one then disk.remove(one.path) end
+			end
+		end
 		if before.kind == "dir" then why = copy_dir(source, target, name, before) else why = copy_file(source, target, name, before) end
 		if not why and sync_all then
 			local ok, unsaved = sync_all(to.path)
 			if not ok then why = unsaved or "" end
+		end
+		if not why and own.takes then
+			local is_so, called = is_unchanged()
+			why = own.missing or not is_so and called .. " was changed while it was copied" or nil
 		end
 		if not why then
 			local ok, cannot = disk.rename_to_free(target, at(to, name))
@@ -666,10 +743,13 @@ local function work(disk, memory, random)
 		if not why then
 			local values, unsaved = kept(to, name)
 			own.now, why = values and to_status(values[1]) or nil, not values and (unsaved or "") or nil
+			if not why and own.takes then remove_originals() end
+		elseif own.takes then
+			own.undo()
 		end
 		-- The one of a folder that is stopped has something in it that may be of use.
 		if why and before.kind ~= "dir" and disk.status(target) then disk.remove(target) end
-		own.why = why
+		own.why = with_name(why, target, name)
 	end
 	--: is_function(copy, { Copying, Held, String, Held, String, Status, Function({}, {}) }, {})
 	function does.begin_copy(given)
@@ -694,9 +774,13 @@ local function work(disk, memory, random)
 			close_both()
 			return taken(name)
 		end
+		if given[6] == true and not disk.can_write(from.path) then
+			close_both()
+			return nil, paths.dirname(path) .. " is read-only, so nothing can be moved out of it"
+		end
 		copy_count = copy_count + 1
 		local id = tostring(copy_count)
-		local own = { go_on = function() return true end, files = 0, bytes = 0, now = nil, lost = {}, why = nil, give_up = function() end } --: is(own, Copying)
+		local own = { takes = given[6] == true, is_removing = false, all = {}, made = {}, missing = nil, undo = function() end, go_on = function() return true end, files = 0, bytes = 0, now = nil, lost = {}, why = nil, give_up = function() end } --: is(own, Copying)
 		own.go_on = in_pieces(function(pause) copy(own, from, from_name, to, name, before, pause) end)
 		own.give_up = close_both
 		copying[id] = own
@@ -711,18 +795,25 @@ local function work(disk, memory, random)
 			is_done = own.go_on()
 			return true
 		end)
-		if not ran then is_done, error_of = true, wrong end
-		if not is_done then return { false, own.files, own.bytes }, nil end
+		if not ran then
+			is_done, error_of = true, wrong
+			if own.takes and not own.is_removing then own.undo() end
+		end
+		if not is_done then return { false, own.files, own.bytes, own.is_removing }, nil end
 		own.give_up()
 		copying[id] = nil
 		local now, why = own.now, own.why or error_of
 		if not now then return nil, why end
+		if error_of then own.lost[#own.lost + 1] = { kind = "fields", fields = { what = "it", why = "it was copied, but not all originals were removed: " .. error_of } } end
 		return { true, own.files, own.bytes, to_value(now), { kind = "items", items = own.lost } }, nil
 	end
 	function does.stop_copying(given)
 		local id = text(given[1])
 		local own = copying[id]
-		if own then own.give_up() end
+		if own then
+			if own.takes and not own.is_removing then own.undo() end
+			own.give_up()
+		end
 		copying[id] = nil
 		return {}, nil
 	end
@@ -767,6 +858,6 @@ local function work(disk, memory, random)
 		return own(given)
 	end
 end
---: is_function(work, { on_disk.Files, memories.Memory, Function({ Number }, { String }) }, { Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }) })
+--: is_function(work, { on_disk.Files, memories.Memory, Function({ Number }, { String }), Function({}, { Number }) }, { Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }) })
 
 return { work = work, to_value = to_value, to_status = to_status, is_same = is_same, OUTERMOST = OUTERMOST }
