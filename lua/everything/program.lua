@@ -493,8 +493,8 @@ function M.new(o)
 	-- Those who have this table look into it each time, so it stays the same one when the settings change.
 	local bound = bindings.bind(o.shipped.bindings, {}, nil)
 	o.settings.follow(function(settings)
-		local own_keys = settings.key_bindings.value
-		local new = bindings.bind(key_setting.with_own(o.shipped.bindings, own_keys, function(id) return o.shipped.people[id] ~= nil end), own_keys, settings.pointer_bindings.value)
+		local own_keys, own_pointer = settings.key_bindings.value, settings.pointer_bindings.value
+		local new = bindings.bind(key_setting.with_own(o.shipped.bindings, key_setting.named(own_keys, own_pointer), function(id) return o.shipped.people[key_setting.action_of(id)] ~= nil end), own_keys, own_pointer)
 		bound.by_press, bound.by_id, bound.in_text, bound.held, bound.with_key = new.by_press, new.by_id, new.in_text, new.held, new.with_key
 		typing.bind(own_keys)
 		return {}

@@ -15,6 +15,7 @@
 --     offered: the supply says whether it has it at all (its `offers`), as only a folder in a repository has a status there; nil: every list of the kind has it
 --     whole: of a summed part: the id of the measured part that is the same with all that a thing contains. A sum takes that where it's known, and is "at least" where a thing
 --       that contains others has none
+--     set: it's a property that people set (finding.settable). Such a part comes from a More; it's read when somebody looks at it, sorts by it or filters by it (Supply's want)
 --   Group: choices of the filter, of which one or several can be on. id: what the filter calls it. name: the property that they are about
 --     is: "text": the property is one of the chosen. Each choice is shown with how many things have it, and those that none has aren't shown.
 --       "time": it's from `days` days before today on, and before `to_days`. "number": it's from `from` to `to`, both inclusive. Of these, one choice is on at most
@@ -31,6 +32,11 @@
 --     want, there, reading, is_read: nil: nothing has to be read
 --     is_least(key, part): what value(key, part) says is a lower bound, as of a folder with parts that can't be read; nil: never
 --     offers(part): whether it has the part with this id, for a part that is `offered`; nil: none of them
+--     conditions(word): what a word of the filter compares if the supply knows it as more than a word, such as "rating:>3" for a part that people set; nil: it's a word
+--   More: parts that the kind doesn't say, as somebody else has them of the things of a list: the properties that people set (everything.set_parts)
+--     kind(base) -> the Kind with them, for one list. label(id): what the action "sort_by_" or "show_" with the id of such a part is called; nil: it isn't one
+--     open(kind, thing_of, came) -> an Opened, for a list that is shown. thing_of(key): the thing with this key of the list, or nil. came(key): what it has is known now
+--     Opened: supply(inner) -> the Supply that also has these parts. again(keys): these may have others now; nil: all. close()
 --   Read: what was read of the things of one list: known(key), want(key, is_first), stop(): as files.read_values has them, by the list's keys
 --   arranging.supply(listed, read) -> the Supply of what is in a folder (everything.listed), with its names as keys. read: a Read; nil: nothing is read
 --   arranging.offered(kind, supply) -> the parts that it has something for
@@ -59,6 +65,7 @@ local json = require("web.json")
 local listed = require("everything.listed")
 local property = require("finding.property")
 local texts = require("unicode.texts")
+local thing = require("everything.thing")
 
 local M = {}
 
@@ -78,6 +85,7 @@ local M = {}
 --:   bar = Optional(Boolean),
 --:   summed = Optional(Boolean),
 --:   whole = Optional(String),
+--:   set = Optional(Boolean),
 --:   offered = Optional(Boolean),
 --: }
 --: Choice = {
@@ -110,6 +118,7 @@ local M = {}
 --:   words_in = Optional(String),
 --:   squares_by = Optional(String),
 --: }
+--: Typed = Function({ String }, { Optional(List(property.Condition)) })
 --: Reading = {
 --:   left = Function({ String }, { Number }),
 --:   all = Function({ String }, {}),
@@ -135,6 +144,7 @@ local M = {}
 --:   reading = Optional(Reading),
 --:   is_read = Optional(Function({ String }, { Boolean })),
 --:   is_least = Optional(Function({ String, String }, { Boolean })),
+--:   conditions = Optional(Typed),
 --:   offers = Optional(Function({ String }, { Boolean })),
 --: }
 --: extends(Supply, arranged.Contents)
@@ -146,6 +156,16 @@ local M = {}
 --:   kinds = String,
 --:   lines = List(Line),
 --:   unread = List(String),
+--: }
+--: Opened = {
+--:   supply = Function({ Supply }, { Supply }),
+--:   again = Function({ Optional(List(String)) }, {}),
+--:   close = Function({}, {}),
+--: }
+--: More = {
+--:   kind = Function({ Kind }, { Kind }),
+--:   label = Function({ String }, { Optional(String) }),
+--:   open = Function({ Kind, Function({ String }, { Optional(thing.Thing) }), Function({ String }, {}) }, { Opened }),
 --: }
 --: Written = Function({ String, Optional(Json) }, { Optional(String) })
 -- What the look of a folder says of this.
@@ -554,10 +574,13 @@ end
 --: is_function(M.summed, { Kind, Supply, List(String), Optional(Written) }, { Summed })
 
 local DAY = 86400
-function M.conditions(kind, filter, clock)
-	--: is(kind, Kind); is(filter, Map(String, String)); is(clock, Clock)
+function M.conditions(kind, filter, clock, typed)
+	--: is(kind, Kind); is(filter, Map(String, String)); is(clock, Clock); is(typed, Optional(Typed))
 	local out = {} --: is(out, List(property.Condition))
-	for word in (filter.text or ""):gmatch("%S+") do out[#out + 1] = { is = "text has", name = kind.words_in, text = word } end
+	for word in (filter.text or ""):gmatch("%S+") do
+		local own = typed and typed(word)
+		if own then for _, one in ipairs(own) do out[#out + 1] = one end else out[#out + 1] = { is = "text has", name = kind.words_in, text = word } end
+	end
 	for _, group in ipairs(kind.groups) do
 		local chosen = filter[group.id] or ""
 		if group.is == "text" then
@@ -580,14 +603,47 @@ function M.conditions(kind, filter, clock)
 	end
 	return property.folded_conditions(out)
 end
---: is_function(M.conditions, { Kind, Map(String, String), Clock }, { List(property.Condition) })
+--: is_function(M.conditions, { Kind, Map(String, String), Clock, Optional(Typed) }, { List(property.Condition) })
+
+-- Whether a condition compares the property of this name.
+local function is_about(condition, name)
+	--: is(condition, property.Condition); is(name, String)
+	if condition.is == "not" then return is_about(condition.condition, name) end
+	if condition.is == "any of" then
+		for _, one in ipairs(condition.conditions) do if is_about(one, name) then return true end end
+		return false
+	end
+	return condition.name == name
+end
+--: is_function(is_about, { property.Condition, String }, { Boolean })
 
 function M.filing(kind, supply, sort, filter, clock)
 	--: is(kind, Kind); is(supply, Function({}, { Supply })); is(sort, Map(String, String)); is(filter, Map(String, String)); is(clock, Clock)
 	local by, is_plain, is_first = sort.by or kind.sort.by or "name", sort.names == "plain", kind.has_folders and sort.folders == "first"
 	local is_part = false
 	for _, part in ipairs(kind.parts) do is_part = is_part or part.id == by end
-	local conditions = M.conditions(kind, filter, clock)
+	local conditions, typed_by = M.conditions(kind, filter, clock, nil), nil --: is(typed_by, Optional(Typed))
+	-- The parts that people set which the list is sorted by, and which the filter compares: they're read of each thing that is asked about.
+	local set_by, set_in = nil, {} --: is(set_by, Optional(String)); is(set_in, List(String))
+	for _, part in ipairs(kind.parts) do if part.set and part.id == by then set_by = part.id end end
+	-- What the supply makes of the filter's words is known once it's there, and is another with another supply.
+	local function conditions_of(now)
+		--: is(now, Supply)
+		local typed = now.conditions
+		if typed == typed_by then return conditions end
+		typed_by, conditions, set_in = typed, M.conditions(kind, filter, clock, typed), {}
+		for _, part in ipairs(kind.parts) do
+			if not part.set then continue end
+			for _, one in ipairs(conditions) do
+				if is_about(one, part.name) then
+					set_in[#set_in + 1] = part.id
+					break
+				end
+			end
+		end
+		return conditions
+	end
+	--: is_function(conditions_of, { Supply }, { List(property.Condition) })
 	-- The kinds of files whose insides the filter is about: one that wasn't read yet doesn't fit, whatever is chosen.
 	local read_kinds = M.read_kinds(kind, { by = "name" }, filter)
 	local function is_known(now, key)
@@ -602,10 +658,14 @@ function M.filing(kind, supply, sort, filter, clock)
 		local is_folder = is_first and now.is_folder(key)
 		-- The name is the value where it's sorted by, so that it goes the other way round too.
 		if not is_part then return is_folder, name, "" end
+		local want = now.want
+		if want and set_by then want(key, set_by) end
 		return is_folder, now.sorts(key, by), name
 	end, fits = function(key)
 		local now = supply()
-		return #conditions == 0 or is_known(now, key) and property.fits_folded(property.folded(now.properties(key)), conditions) == true
+		local all, want = conditions_of(now), now.want
+		if want then for _, id in ipairs(set_in) do want(key, id) end end
+		return #all == 0 or is_known(now, key) and property.fits_folded(property.folded(now.properties(key)), all) == true
 	end } --: is(own, arranged.Filing)
 	return own
 end

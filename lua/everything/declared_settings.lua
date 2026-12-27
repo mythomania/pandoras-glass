@@ -120,13 +120,21 @@ function ListSettings.read(at, kind)
 	--: is(at, At); is(kind, arranging.Kind)
 	local ids = {} --: is(ids, List(String))
 	for i, one in ipairs(kind.parts) do ids[i] = one.id end
-	local parts = list(choice(ids)) --: is(parts, declared.Kind(List(String)))
+	-- A property that people set is a part as well (everything.set_parts), under a name that only the store knows.
+	local function part(among)
+		--: is(among, List(String))
+		local is_among = {} --: is(is_among, Set(String))
+		for _, id in ipairs(among) do is_among[id] = true end
+		return declared.text({ is = "text", choices = among }, function(text) return is_among[text] == true or text:find("^set_%S+$") ~= nil end, "one of " .. table.concat(among, ", ") .. ", or set_ and the name of a property")
+	end
+	--: is_function(part, { List(String) }, { declared.Kind(String) })
+	local parts = list(part(ids)) --: is(parts, declared.Kind(List(String)))
 	local sort, layout, wide, preview_wide = kind.sort, kind.layout, json.read(kind.layout.preview_wide or ""), 320
 	if type(wide) == "number" then preview_wide = wide end
 	local folder_position = nil --: is(folder_position, Optional(declared.Setting(String)))
 	if kind.has_folders then folder_position = setting(at, "folder_position", FOLDER_POSITION, sort.folders or "mixed", "mixed: folders among files. first: folders before files.") end
 	return setmetatable({
-		sort_by = setting(at, "sort_by", choice(arranging.orders(kind, nil)), sort.by or "name", "What the list is sorted by."),
+		sort_by = setting(at, "sort_by", part(arranging.orders(kind, nil)), sort.by or "name", "What the list is sorted by."),
 		direction = setting(at, "direction", DIRECTION, sort.direction or "ascending", ""),
 		name_order = setting(at, "name_order", NAME_ORDER, sort.names or "natural", "natural: 2 before 10. plain: 10 before 2."),
 		folder_position = folder_position,
@@ -629,7 +637,7 @@ function Settings.read(at)
 		magnifier = Magnifier.read(section(at, "magnifier", "The magnifier.")),
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),
 		tabs = Tabs.read(section(at, "tabs", "Tabs: several files and folders in one window.")),
-		key_bindings = entries(at, "key_bindings", TEXTS, commands, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Default: the built-in keys."),
+		key_bindings = entries(at, "key_bindings", TEXTS, commands, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Default: the built-in keys. A command can have arguments: \"set_property name=rating value=5\"."),
 		pointer_bindings = entries(at, "pointer_bindings", TEXTS, commands, "The same for pointer inputs, such as [\"right:down\"]."),
 	}, Settings)
 end

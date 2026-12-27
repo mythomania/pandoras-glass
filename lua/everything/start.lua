@@ -369,7 +369,23 @@ local function picture_of(list, w, h, scale)
 end
 local models = require("everything.starting.models")({ sys = sys, look = look, settings = settings, path_of = on_disk.path_of })
 local character_names = require("everything.character_names")({ read_file = function(path) return (sys.files.read_file(path)) end, memory = sys.memory, root = root })
-local ways = require("everything.starting.ways")({ sys = sys, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
+-- Properties that people set (docs/properties.md). Without the store there is nowhere for those that a thing can't keep itself, so nothing is offered.
+-- Searches saved as places (everything.saved_searches), kept in the same store. They search as the search window does, which the program has once it's there.
+local saved_searches
+local set_properties
+if clipboard.keeper then
+	local kept = require("finding.settable_in_store")({ store = clipboard.keeper.person, tools = tools_ })
+	-- With the actions that import bookmarks into the same store (docs/bookmarks.md).
+	set_properties = require("everything.starting.bookmarks")({ files = sys.files, random = sys.random, open_database = sys.open_database, cache = sys.own_path("cache"), home = home, config = os.getenv("XDG_CONFIG_HOME"), tools = tools_,
+		kept = kept, store = clipboard.keeper.person, path_of = on_disk.path_of,
+		properties = require("everything.set_properties").new({ kept = kept, path_of = on_disk.path_of, folder = disk.at, kinds = require("finding.kinds_in_store")({ store = clipboard.keeper.person }),
+			changed = function() if saved_searches then saved_searches.changed() end end }) })
+end
+saved_searches = clipboard.keeper and require("everything.saved_searches").new({ store = clipboard.keeper.person, tools = tools_, look = function(words, add, ended, reads) return program.search(words, add, ended, reads) end,
+	in_store = set_properties and set_properties.find_kept or nil, path_of = on_disk.path_of, folder = disk.at, roots = function() return program.searched_folders() end,
+	begin = function(at, listing) begins[at] = function(side) return require("everything.search_rows_carried").Listing(side).write(listing, at) end end }) or nil
+local kind_of = set_properties and set_properties.kind_of or nil
+local ways = require("everything.starting.ways")({ sys = sys, properties = set_properties, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
 	open = function(at, title) program.open(at, title) end, at_of_path = function(path) return on_disk.at_of(reach, path) end,
 	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped, wave_color = function() return look.seen(nil, nil).colors.pale end, log = log,
 	run_way = require("everything.starting.running")({ sys = sys, path_of = on_disk.path_of }),
@@ -415,21 +431,6 @@ copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):
 		local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
 		return MONTHS[day.month] .. " " .. day.day .. (day.year ~= today.year and ", " .. day.year or "") .. ", " .. text
 	end, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time })
--- Properties that people set (docs/properties.md). Without the store there is nowhere for those that a thing can't keep itself, so nothing is offered.
--- Searches saved as places (everything.saved_searches), kept in the same store. They search as the search window does, which the program has once it's there.
-local saved_searches
-local set_properties
-if clipboard.keeper then
-	local kept = require("finding.settable_in_store")({ store = clipboard.keeper.person, tools = tools_ })
-	-- With the actions that import bookmarks into the same store (docs/bookmarks.md).
-	set_properties = require("everything.starting.bookmarks")({ files = sys.files, random = sys.random, open_database = sys.open_database, cache = sys.own_path("cache"), home = home, config = os.getenv("XDG_CONFIG_HOME"), tools = tools_,
-		kept = kept, store = clipboard.keeper.person, path_of = on_disk.path_of,
-		properties = require("everything.set_properties").new({ kept = kept, path_of = on_disk.path_of, folder = disk.at,
-			changed = function() if saved_searches then saved_searches.changed() end end }) })
-end
-saved_searches = clipboard.keeper and require("everything.saved_searches").new({ store = clipboard.keeper.person, tools = tools_, look = function(words, add, ended, reads) return program.search(words, add, ended, reads) end,
-	in_store = set_properties and set_properties.find_kept or nil, path_of = on_disk.path_of, folder = disk.at, roots = function() return program.searched_folders() end,
-	begin = function(at, listing) begins[at] = function(side) return require("everything.search_rows_carried").Listing(side).write(listing, at) end end }) or nil
 local shelf
 do
 -- Where files are put for a short time: other programs, or a restart, can remove them.
@@ -523,7 +524,7 @@ program = require("everything.program").new({ history = listings.history, versio
 				local roots = {}
 				for i, one in ipairs(notebooks.folders()) do roots[i] = { at = on_disk.at_of(reach, one.path), name = one.name, folder = disk.at(one.path), path = one.path } end
 				return roots
-			end, read_properties = nil, folder_at = disk.at, index = index_of, names = indexes.names, titled = true })
+			end, read_properties = nil, folder_at = disk.at, index = index_of, names = indexes.names, titled = true, kind_of = kind_of })
 			local function read(folder, paths, told) return require("notes.in_folder").read(tools, disk.at(folder.path), paths, told) end
 			local function open(at, title) program.open(at, title) end
 			for _, one in ipairs(sources.notes({ folders = notebooks.folders, look = look, has_texts = function(path) return has_index(path) end, path_of = on_disk.path_of, read = read, open = open })) do out[#out + 1] = one end
@@ -587,7 +588,7 @@ program = require("everything.program").new({ history = listings.history, versio
 	end, shown = sys.files.shown, file_with = given.file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	open_place = function(address, told) return remote_places.place(address, told) end,
 	open_inside = opener.open_inside, packing = require("everything.starting.packing")(sys), given_place = given.place, room = function(path) return sys.room and sys.room(path) or nil end,
-	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = ways.metadata.properties, folder_at = disk.at, index = index_of, names = indexes.names }) end })
+	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = ways.metadata.properties, folder_at = disk.at, index = index_of, names = indexes.names, kind_of = kind_of }) end })
 
 local page
 if on_web then

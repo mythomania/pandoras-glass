@@ -1,9 +1,10 @@
 -- Shows a folder as its items with previews, not as a table of names. The view is everything.list_view's; this lists the folder for it, again whenever it changes.
 --
---   folder({ blank, draw_table, search, values }, voices, stage, repositories) -> a Way: as everything.list_view has them. voices: what plays an audio file in the folder (everything.playing_here); nil: nothing does.
+--   folder({ blank, draw_table, search, values }, voices, stage, repositories, more) -> a Way: as everything.list_view has them. voices: what plays an audio file in the folder (everything.playing_here); nil: nothing does.
 --     stage: everything.one_playing's, the same for all that play
 --     repositories: what says of a folder how it stands in its repository (everything.repository_signs' Following); nil: nothing does. It's asked once the folder's list
 --       is shown, and again whenever the folder is listed again
+--     more: parts of the list besides the folder's own (everything.arranging's More), such as the properties that people set; nil: none
 local arranging = require("everything.arranging")
 local list_view = require("everything.list_view")
 local listed = require("everything.listed")
@@ -19,8 +20,8 @@ local way = require("everything.way")
 
 --: extends(repository_signs.Sign, list_view.RowSign)
 
-return function(o, voices, stage, repositories)
-	--: is(o, list_view.Options); is(voices, Optional(playing_here.Voices)); is(stage, one_playing.Stage); is(repositories, Optional(repository_signs.Following))
+return function(o, voices, stage, repositories, more)
+	--: is(o, list_view.Options); is(voices, Optional(playing_here.Voices)); is(stage, one_playing.Stage); is(repositories, Optional(repository_signs.Following)); is(more, Optional(arranging.More))
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
@@ -33,6 +34,11 @@ return function(o, voices, stage, repositories)
 		--: is_function(list_folder, { String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {})
 		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
 		local sample = around.sample
+		local kind = more and more.kind(arranging.FOLDER) or arranging.FOLDER
+		local told_more = function(_) end --: is_function(told_more, { String }, {})
+		local more_here = more and more.open(kind, function(key) return all_now.thing(key) end, function(key) told_more(key) end) or nil
+		-- The mark that each thing had when the folder was listed last: with another one it may have others of what `more` knows.
+		local marks = {} --: is(marks, Map(String, String))
 		local playing = nil --: is(playing, Optional(playing_here.Playing))
 		local function at_of(key)
 			--: is(key, String)
@@ -77,7 +83,7 @@ return function(o, voices, stage, repositories)
 		local shown = list_view.new(o, around, { measured = space, find = find, sign = repositories and function(key)
 			local status = signs and signs.status(key)
 			return status and repository_signs.sign(status) or nil
-		end or nil, control = voices and function(key) return playing and playing.control(key) end or nil, progress = voices and function(key) return playing and playing.progress(key) end or nil, kind = arranging.FOLDER, at_of = function(key) return thing.in_folder(reach, folder_at, key) end,
+		end or nil, control = voices and function(key) return playing and playing.control(key) end or nil, progress = voices and function(key) return playing and playing.progress(key) end or nil, kind = kind, at_of = function(key) return thing.in_folder(reach, folder_at, key) end,
 			sample = sample and function(names) return sample(names, all_now, folder_at) end or nil, reload = function(done)
 				space.again()
 				hearers[#hearers + 1] = done
@@ -110,6 +116,15 @@ return function(o, voices, stage, repositories)
 			end
 		end
 
+		if more and more_here then
+			local view = shown.view
+			local own_label, own_close = view.label, view.close
+			view.label = function(id) return more.label(id) or own_label and own_label(id) end
+			view.close = function(done)
+				more_here.close()
+				own_close(done)
+			end
+		end
 		if repositories then
 			local view = shown.view
 			local own_notes, own_close = view.notes, view.close
@@ -147,6 +162,7 @@ return function(o, voices, stage, repositories)
 			end)
 		end
 		--: is_function(came, { String }, {})
+		told_more = came
 		local function read_of(now)
 			--: is(now, listed.Listed)
 			if not values then return nil end
@@ -193,6 +209,17 @@ return function(o, voices, stage, repositories)
 				local supply = measuring.supply(arranging.supply(now, read_of(now)), space, around.written)
 				local signs_now = signs
 				if signs_now then supply = repository_signs.supply(supply, signs_now) end
+				if more_here then
+					local others, new = {}, {} --: is(others, List(String)); is(new, Map(String, String))
+					for i, name in ipairs(now.names) do
+						local mark = now.mark(i)
+						if marks[name] and marks[name] ~= mark then others[#others + 1] = name end
+						new[name] = mark
+					end
+					marks = new
+					more_here.again(others)
+					supply = more_here.supply(supply)
+				end
 				shown.came({ supply = supply, thing = now.thing }, trouble)
 				if done then done() end
 				local heard = hearers
