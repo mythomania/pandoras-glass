@@ -14,7 +14,7 @@ input b4d1db01a8e158aa lua/bind/checks.lua
 input 0f60301b575fa9bc lua/bind/claims.lua
 input 029f2c68b1063028 lua/bind/comments.lua
 input ba94c6ecb19ff040 lua/bind/core.lua
-input 7b203e1f35790653 lua/bind/declarations.lua
+input 92fa740d707e77a8 lua/bind/declarations.lua
 input 1f4476b2568e2441 lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
 input 45c308858b4c1198 lua/bind/expressions.lua

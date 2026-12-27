@@ -1801,6 +1801,29 @@
 --      On success, 0 is returned.
 --: end
 
+-- The name of the calling thread, which for the first thread is the process's in /proc/PID/stat and `ps`.
+--: function c.prctl.PR_SET_NAME(op, name)
+--:   is_case(op, PR_SET_NAME)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_NAME.2const:22-25")
+--      int prctl(PR_SET_NAME, const char *name);
+--:   has_type(name, "const char *")
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_NAME.2const:22-25")
+--      int prctl(PR_SET_NAME, const char *name);
+--:   is_string(name)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_NAME.2const:37-41")
+--      If the length of the string, including the terminating null byte,
+--:   takes_any(name)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_NAME.2const:40-41")
+--      exceeds 16 bytes, the string is silently truncated.
+--:   keeps_nothing(name)
+--:     seen_in_code("linux 7.3.5", "kernel/sys.c:2608-2611")
+--      if (strncpy_from_user(comm, (char __user *)arg2, sizeof(me->comm) - 1) < 0)
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_zero_on_success(result)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_NAME.2const:54-55")
+--      On success, 0 is returned.
+--: end
+
 -- A filter decides which system calls of this process fail, and with what. A call that fails is what everything has to
 -- expect. SECCOMP_RET_ERRNO without a number is a call that says it worked, and gives 0: memory at address 0, say. So that
 -- number is in no filter, and a filter can't calculate one, as only these instructions are allowed:
