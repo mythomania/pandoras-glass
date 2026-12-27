@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "e514f6a7"
+local VERSION = "62d827f6"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Levels_of = weak.create() --: is(Levels_of, weak.Weak(carried.Entry, sound_views.Levels))
@@ -114,6 +114,26 @@ function M.Kept(side)
 	return { write = write, read = read, key = key, version = VERSION }
 end
 --: is_function(M.Kept, { carried.Side }, { carried.Carried(sound_views.Kept) })
+
+function M.Remembering(side)
+	--: is(side, carried.Side)
+	local function write(value, way)
+		--: is(value, sound_views.Remembering)
+		--: is(way, String)
+		return "{" .. carried.join({ carried.field("kept", M.Kept(side).write(value.kept, way .. "/kept")), carried.field("is_new", carried.boolean.write(value.is_new, way .. "/is_new")) }) .. "}"
+	end
+	--: is_function(write, { sound_views.Remembering, String }, { String })
+	local function read(value)
+		--: is(value, Optional(json.Json))
+		local f = values.fields(value)
+		return { kept = M.Kept(side).read(f.kept), is_new = carried.boolean.read(f.is_new) }
+	end
+	--: is_function(read, { Optional(json.Json) }, { sound_views.Remembering })
+	local function key() return nil end
+	--: is_function(key, { sound_views.Remembering }, { Optional(String) })
+	return { write = write, read = read, key = key, version = VERSION }
+end
+--: is_function(M.Remembering, { carried.Side }, { carried.Carried(sound_views.Remembering) })
 
 function M.Graph(side)
 	--: is(side, carried.Side)
@@ -293,7 +313,12 @@ function M.SoundViews(side)
 		local own_remember = value.remember
 		calls["remember"] = { does = "can repeat", call = function(given, own_way, hear)
 			local own_given = M.Pair(side).read(given)
-			return carried.give(function(told) return own_remember(own_given, told) end, carried.nothing, own_way, hear)
+			return carried.give(function(told) return own_remember(own_given, told) end, M.Remembering(side), own_way, hear)
+		end }
+		local own_remember_kept = value.remember_kept
+		calls["remember_kept"] = { does = "can repeat", call = function(given, own_way, hear)
+			local own_given = M.Kept(side).read(given)
+			return carried.give(function(told) return own_remember_kept(own_given, told) end, carried.nothing, own_way, hear)
 		end }
 		local own_forget = value.forget
 		calls["forget"] = { does = "can repeat", call = function(given, own_way, hear)
@@ -326,7 +351,8 @@ function M.SoundViews(side)
 			follow = function(follower) return carried.follow(side, at, "follow", M.SomethingChanged(side), follower) end,
 			connect = function(given, told) return carried.ask(side, at, "connect", "can repeat", M.Pair(side).write(given, ""), carried.nothing, told) end,
 			disconnect = function(given, told) return carried.ask(side, at, "disconnect", "can repeat", M.Pair(side).write(given, ""), carried.nothing, told) end,
-			remember = function(given, told) return carried.ask(side, at, "remember", "can repeat", M.Pair(side).write(given, ""), carried.nothing, told) end,
+			remember = function(given, told) return carried.ask(side, at, "remember", "can repeat", M.Pair(side).write(given, ""), M.Remembering(side), told) end,
+			remember_kept = function(given, told) return carried.ask(side, at, "remember_kept", "can repeat", M.Kept(side).write(given, ""), carried.nothing, told) end,
 			forget = function(given, told) return carried.ask(side, at, "forget", "can repeat", M.Kept(side).write(given, ""), carried.nothing, told) end,
 			levels = can["levels"] and function(given, told) return carried.ask(side, at, "levels", "reads", M.Keys(side).write(given, ""), M.Levels(side), told) end or nil,
 		} --: is(own, sound_views.SoundViews)

@@ -15,6 +15,17 @@ silent line is thin and still, and a line that the session manager made is faint
   disconnect the giver from output devices and input devices from the taker, each named ("Disconnect “Trial Game” from “Trial Speakers”").
 - **Remembered:** a connection made in this view is remembered and made again whenever both its ends are there, with or without the view open; see below.
 - **"Forget this connection"**, with a remembered line selected, ends that. Disconnect doesn't: the connection comes back when one of its programs starts its audio again.
+- **Keys:** Up and Down go through the tiles of a column, or from line to line (by where their giver is, then their taker). Right and Left follow the sound: from a
+  tile to its first line on that side, or to the nearest tile there if it has none; from a line to the tile at that end. Home and End: the first and the last tile.
+  Moving selects. Delete disconnects the selected lines, Escape unselects.
+- **Connecting with the keys:** Enter on a tile begins it. The tiles that can take it are outlined, the line that would be made is drawn, and the window says
+  "Connect “Trial Game” to “Trial Voice Chat · game capture”: Enter. Cancel: Escape." The arrows go through those tiles, beginning at the first that it isn't
+  connected with; Enter connects and selects the new line; Escape gives up.
+- **What the keys are on** has a ring in the text's color (a tile) or a halo (a line), from the first key until the pointer is pressed.
+- **Undo** (Ctrl+Z) and Redo take back and repeat a connect, a disconnect, a forget and a moved end, each as one step of the window's own undo
+  ("Undone: connect “Trial Game” to “Trial Voice Chat · game capture”"). Undoing a connect also forgets it if it was remembered because of that connect; undoing a
+  forget remembers it again. A step holds the keys of the things as they were: once a program has started its audio again, the step can't be undone and the window
+  says so. Steps aren't kept across a restart of the app.
 - **"Show idle audio" / "Hide idle audio"** shows everything, including monitors and apps' level meters. The choice is kept with the window.
 
 ## What a tile says
@@ -80,5 +91,5 @@ change of level changes their speed without a jump.
 
 ## Not built
 
-Window titles on compositors other than sway and Hyprland; the desktop's icon theme; the things as a list with rows in the search; Undo; choosing a line
-by keyboard; the page; stopping the following for a tab that is behind was written but not tried.
+Window titles on compositors other than sway and Hyprland; the desktop's icon theme; the things as a list with rows in the search; moving a line's end with the keys;
+selecting several things with the keys (Shift and Ctrl with the arrows); what a screen reader is told while connecting; the page; stopping the following for a tab that is behind was written but not tried.

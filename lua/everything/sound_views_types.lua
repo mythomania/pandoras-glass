@@ -55,6 +55,13 @@ local own = {
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
+	["everything.sound_views.Remembering"] = { is = "record",
+		fields = {
+			{ name = "kept", kind = { is = "type", name = "everything.sound_views.Kept" } },
+			{ name = "is_new", kind = { is = "yes or no" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
 	["everything.sound_views.Graph"] = { is = "record",
 		fields = {
 			{ name = "things", kind = { is = "list", of = { is = "type", name = "everything.sound_views.Thing" } } },
@@ -106,7 +113,8 @@ local own = {
 			{ name = "follow", does = "reads", destroys = false, way = "followed", takes = nil, gives = { is = "type", name = "everything.sound_views.SomethingChanged" }, is_optional = false },
 			{ name = "connect", does = "can repeat", destroys = false, way = "called", takes = { is = "type", name = "everything.sound_views.Pair" }, gives = { is = "nothing" }, is_optional = false },
 			{ name = "disconnect", does = "can repeat", destroys = false, way = "called", takes = { is = "type", name = "everything.sound_views.Pair" }, gives = { is = "nothing" }, is_optional = false },
-			{ name = "remember", does = "can repeat", destroys = false, way = "called", takes = { is = "type", name = "everything.sound_views.Pair" }, gives = { is = "nothing" }, is_optional = false },
+			{ name = "remember", does = "can repeat", destroys = false, way = "called", takes = { is = "type", name = "everything.sound_views.Pair" }, gives = { is = "type", name = "everything.sound_views.Remembering" }, is_optional = false },
+			{ name = "remember_kept", does = "can repeat", destroys = false, way = "called", takes = { is = "type", name = "everything.sound_views.Kept" }, gives = { is = "nothing" }, is_optional = false },
 			{ name = "forget", does = "can repeat", destroys = false, way = "called", takes = { is = "type", name = "everything.sound_views.Kept" }, gives = { is = "nothing" }, is_optional = false },
 			{ name = "levels", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.sound_views.Keys" }, gives = { is = "type", name = "everything.sound_views.Levels" }, is_optional = true },
 		},

@@ -5,7 +5,8 @@
 --   SoundViews:
 --     look(told), follow(follower): as SoundGraph's. The graph also has what the keeper remembers (Graph.remembered), and the follower hears when that is different
 --     connect(pair, told), disconnect(pair, told): as SoundGraph's, from pair.from to pair.to
---     remember(pair, told): the keeper's remember, of the things with these keys as they are now. forget(kept, told): the keeper's forget
+--     remember(pair, told): the keeper's remember, of the things with these keys as they are now; told(what is remembered of them, and whether it wasn't before).
+--     forget(kept, told): the keeper's forget. remember_kept(kept, told): the keeper's add, for what was forgotten
 --   Remembered: from, to: what is remembered of the two ends, as sounds.remembered_connections' Identity. from_keys, to_keys: the keys of the things that fit them now;
 --     none: that end isn't there
 --     levels(keys, told): told(Levels) of these things that give. Levels.follow(follower): how loud they are, while it's followed and only then, as SoundGraph's follow_levels.
@@ -59,6 +60,10 @@ local M = {}
 --:   from = Identity,
 --:   to = Identity,
 --: }
+--: Remembering = {
+--:   kept = Kept,
+--:   is_new = Boolean,
+--: }
 --: Graph = {
 --:   things = List(Thing),
 --:   lines = List(Line),
@@ -87,7 +92,8 @@ local M = {}
 --:   follow = results.ReadOnly(Function({ results.Follower(SomethingChanged) }, { Running })),
 --:   connect = results.Idempotent(Function({ Pair, results.Told(Nothing) }, { Running })),
 --:   disconnect = results.Idempotent(Function({ Pair, results.Told(Nothing) }, { Running })),
---:   remember = results.Idempotent(Function({ Pair, results.Told(Nothing) }, { Running })),
+--:   remember = results.Idempotent(Function({ Pair, results.Told(Remembering) }, { Running })),
+--:   remember_kept = results.Idempotent(Function({ Kept, results.Told(Nothing) }, { Running })),
 --:   forget = results.Idempotent(Function({ Kept, results.Told(Nothing) }, { Running })),
 --:   levels = Optional(results.Lasting(Function({ Keys, results.Told(Levels) }, { Running }))),
 --: }
@@ -158,10 +164,17 @@ function M.of(tools, graph, keeper)
 					if thing.key == pair.to then to = thing end
 				end
 				if not from or not to then return told(results.failed("it is no longer there")) end
+				local before = #keeper.list()
 				keeper.remember(from, to, looked.value)
 				tell_all()
-				told(results.nothing)
+				local remembering = { kept = { from = identity_of(remembered_connections.identity_of(from, looked.value)), to = identity_of(remembered_connections.identity_of(to, looked.value)) }, is_new = #keeper.list() > before } --: is(remembering, Remembering)
+				told(results.done(remembering))
 			end)
+		end,
+		remember_kept = function(kept, told)
+			keeper.add({ from = kept_identity_of(kept.from), to = kept_identity_of(kept.to) })
+			tell_all()
+			return results.later(tools, told, results.nothing)
 		end,
 		forget = function(kept, told)
 			keeper.forget({ from = kept_identity_of(kept.from), to = kept_identity_of(kept.to) })
