@@ -249,6 +249,7 @@ The user went through docs/questions.md. Their words, by entry:
 - Where the token count goes: "card's fields for now mostly probably".
 - "ooh gguf/safetensors metadata readers?"
 - From using it: "hmm opening glb in zip no worky?"
+- From using it: "whats the difference between save as and save a copy as (as opposed to save vs save as)"; on renaming "Save a copy as…" so that it says it converts: "up to u". "maybe magnifier could show % and go below 100%".
 
 ## Status, December 27, 2026
 
