@@ -1142,7 +1142,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 	local function contexts_of(what)
 		--: is(what, List(Thing))
 		local one = what[1]
-		local id = what[1] == mine and view_way and view_way.id or one and thing.part(types, one, KIND) and what[1] == mine and "folder" or "thing"
+		-- A thing inside this one has the slots of its type where shipped has some, as a running app has other actions than a file.
+		local id = what[1] == mine and view_way and view_way.id or one and thing.part(types, one, KIND) and what[1] == mine and "folder" or one and program.first_slots[one.type] and one.type or "thing"
 		return { "type:" .. id, "everywhere" }, id
 	end
 	--: is_function(contexts_of, { List(Thing) }, { List(String), String })

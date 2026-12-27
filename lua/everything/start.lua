@@ -425,6 +425,8 @@ end
 tools[#tools + 1] = { id = "shelf", run = function() program.show_shelf(nil) end }
 local listings = require("everything.starting.lists")({ sys = sys, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end })
 for at, write in pairs(listings.begins) do begins[at] = write end
+-- In every window's search too, as the shelf is.
+for _, one in ipairs(listings.tools) do tools[#tools + 1] = one end
 for _, one in ipairs(copies.tools) do tools[#tools + 1] = one end
 tools[#tools + 1] = require("everything.font_shown")({ confirm = function(asked) program.confirm(asked) end, say = function(text) program.say(text) end, name_of = sys.fonts.name, shown = sys.files.shown })
 local pick = require("everything.eyedropper").new({ windows = windows, person = person, stands = sys.stands, take_screens = sys.take_screens, pick_elsewhere = sys.pick_color, picture_of = picture_of, style = ways.letters,
