@@ -1,0 +1,249 @@
+-- New archives of files and folders, written once from the first byte to the last, so that nothing has to hold all of one (docs/archives.md, "Compress…").
+--
+--   packing({ tools, libarchive }) -> Packing. tools: { now_ms, wake, unix_time(), memory: bind.memory }. libarchive: files.libarchive's, or nil where the system has none
+--     formats: what can be written here, in the order in which it's offered. id: such as "tar.gz"; ending: of the archive's name, with the dot; label: what people call it
+--     writer(id) -> a Writer, or nil for a format that isn't in `formats`
+--     write(writer, items, total_bytes, take, told) -> a Running with progress in bytes of content: everything in `items`, folders with all that is in them, then the end of the
+--       archive. take(bytes, told): appends them to the archive. told: what couldn't be in it. After any result the writer is used up. Links are stored as links
+--   Writer: each tells the bytes that follow in the archive, which can be "". One call at a time.
+--     add(head, told): the next item. A file is followed by its content in calls of piece(text, told), as many bytes as the head says, and then end_file(told)
+--     finish(told): what ends the archive. close(): abandons it
+--
+-- ZIP is as files.formats.zip writes it: "deflate", sizes behind the content, ZIP64 where it's needed. tar is POSIX ustar with pax headers (files.formats.tar_heads),
+-- inside gzip of our own or what libarchive packs.
+local deflates = require("deflate")
+local files = require("files.file")
+local folders = require("folders.folder")
+local gzip_packer = require("files.formats.gzip_packer")
+local heads = require("files.formats.tar_heads")
+local inflates = require("inflate")
+local libarchives = require("files.libarchive")
+local memories = require("bind.memory")
+local one_content = require("files.one_content")
+local parts = require("files.formats.zip_parts")
+local results = require("results")
+local unpacked = require("files.unpacked")
+
+--: local Running = results.Running
+--: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
+--: extends(Tools, results.Tools)
+--: extends(Tools, gzip_packer.Tools)
+--: Options = { tools = Tools, libarchive = Optional(libarchives.Libarchive) }
+--: Format = { id = String, ending = String, label = String }
+-- size_bytes: of a file. leads_to: of a link. seconds: when it was last changed, or nil for now.
+--: Head = { is = OneOf("file", "folder", "link"), path = String, seconds = Optional(Number), size_bytes = Optional(Number), is_program = Optional(Boolean), leads_to = Optional(String) }
+--: Writer = { add = Function({ Head, results.Told(String) }, { Running }), piece = Function({ String, results.Told(String) }, { Running }), end_file = Function({ results.Told(String) }, { Running }), finish = Function({ results.Told(String) }, { Running }), close = Function({}, {}) }
+-- What a format makes of the items, before anything packs all of it. Each returns the bytes, or nil and why not.
+--: Raw = { add = Function({ Head }, { Optional(String), Optional(String) }), piece = Function({ String }, { String }), end_file = Function({}, { String }), finish = Function({}, { String }) }
+--: Item = { path = String, entry = folders.Entry }
+--: Packing = { formats = List(Format), writer = Function({ String }, { Optional(Writer) }), write = Function({ Writer, List(Item), Optional(Number), Function({ String, results.Told(results.Nothing) }, { Running }), results.Told(List(results.Loss)) }, { Running }) }
+
+return function(o)
+	--: is(o, Options)
+	local tools, libarchive = o.tools, o.libarchive
+	local deflate, crc32 = deflates(tools.memory), inflates(tools.memory).crc32
+
+	local function tar()
+		local size = 0
+		local out = { add = function(head)
+			local seconds = math.floor(head.seconds or tools.unix_time())
+			if head.is == "folder" then return heads.write_head(heads.new_header(heads.FOLDER, 493, 0, seconds), {}, head.path .. "/", nil), nil end
+			if head.is == "link" then return heads.write_head(heads.new_header(heads.LINK, 511, 0, seconds), {}, head.path, head.leads_to or ""), nil end
+			local bytes = head.size_bytes
+			if not bytes then return nil, "the size of “" .. head.path .. "” isn't known" end
+			size = bytes
+			local records = {} --: is(records, Map(String, String))
+			if bytes > heads.LARGEST then records.size = ("%.0f"):format(bytes) end
+			return heads.write_head(heads.new_header(heads.FILE, head.is_program and 493 or 420, bytes, seconds), records, head.path, nil), nil
+		end, piece = function(text) return text end, end_file = function() return heads.padding(size) end,
+			-- Two empty blocks end it.
+			finish = function() return ("\0"):rep(2 * heads.BLOCK) end } --: is(out, Raw)
+		return out
+	end
+	--: is_function(tar, {}, { Raw })
+
+	local function zip()
+		-- at: how many bytes of the archive there are; all of them come from here.
+		local at, count, listed = 0, 0, {} --: is(listed, List(String))
+		local entry, from, is_long = nil, 0, false --: is(entry, Optional(parts.Entry))
+		local two, four, eight = parts.two, parts.four, parts.eight
+		local function put(text)
+			--: is(text, String)
+			at = at + #text
+			return text
+		end
+		--: is_function(put, { String }, { String })
+		local out = { add = function(head)
+			local is_folder = head.is == "folder"
+			local path = is_folder and head.path .. "/" or head.path
+			if #path > parts.ALL_ONES_16 then return nil, "the name “" .. head.path .. "” is too long for a ZIP archive" end
+			local seconds = math.floor(head.seconds or tools.unix_time())
+			local when, extra = parts.written_time(seconds), "UT" .. two(5) .. "\1" .. four(seconds % 2 ^ 32)
+			local mode = is_folder and parts.FOLDER + 493 or head.is == "link" and parts.LINK + 511 or parts.FILE + (head.is_program and 493 or 420)
+			-- 4.4.15: the lower half of the outer attributes is for MS-DOS, where 16 says that it's a folder
+			local outer = mode * 65536 + (is_folder and 16 or 0)
+			local flags = parts.utf8_flag(path)
+			from = at
+			if head.is ~= "file" then
+				-- As it is: a folder has nothing, and a link has where it leads.
+				local content = head.is == "link" and head.leads_to or ""
+				local stored = { path = path, made_by = parts.UNIX, needs = parts.PLAIN, flags = flags, method = parts.STORED, when = when, crc = crc32(0, content) % 2 ^ 32, packed_bytes = #content, size = #content, extra = extra, comment = "", inner = 0, outer = outer, at = 0, next_at = 0 } --: is(stored, parts.Entry)
+				count = count + 1
+				listed[#listed + 1] = parts.listed(stored, path, from)
+				return put(parts.ENTRY .. two(parts.PLAIN) .. two(flags) .. two(parts.STORED) .. when .. four(stored.crc) .. four(#content) .. four(#content) .. two(#path) .. two(#extra) .. path .. extra .. content), nil
+			end
+			-- Its sizes are only known at the end, and are behind it (4.3.9). They have 8 bytes if the head has the field for them.
+			is_long = (head.size_bytes or parts.ALL_ONES) > parts.ROOM_64
+			local long = is_long and "\1\0" .. two(16) .. ("\0"):rep(16) or ""
+			local ones = is_long and four(parts.ALL_ONES) or four(0)
+			local new = { path = path, made_by = parts.UNIX, needs = is_long and parts.NEEDS_64 or parts.PLAIN, flags = parts.HAS_SIZES_AFTER + flags, method = parts.DEFLATED, when = when, crc = 0, packed_bytes = 0, size = 0, extra = extra, comment = "", inner = 0, outer = outer, at = 0, next_at = 0 } --: is(new, parts.Entry)
+			entry = new
+			return put(parts.ENTRY .. two(new.needs) .. two(new.flags) .. two(parts.DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra), nil
+		end, piece = function(text)
+			local now = assert(entry)
+			local packed = deflate.pack(text, false)
+			now.crc, now.size, now.packed_bytes = crc32(now.crc, text) % 2 ^ 32, now.size + #text, now.packed_bytes + #packed
+			return put(packed)
+		end, end_file = function()
+			local now = assert(entry)
+			local last = deflate.pack("", true)
+			now.packed_bytes = now.packed_bytes + #last
+			count = count + 1
+			listed[#listed + 1] = parts.listed(now, now.path, from)
+			return put(last .. parts.AFTER .. four(now.crc) .. (is_long and eight(now.packed_bytes) .. eight(now.size) or four(now.packed_bytes) .. four(now.size)))
+		end, finish = function() return parts.ending(count, table.concat(listed), at, "") end } --: is(out, Raw)
+		return out
+	end
+	--: is_function(zip, {}, { Raw })
+
+	-- is_slow: what the format does with content takes long enough that other tasks run in between. packer: what all of it goes through, or nil.
+	local function writer_of(raw, is_slow, packer)
+		--: is(raw, Raw); is(is_slow, Boolean); is(packer, Optional(one_content.Packer))
+		local function through(text, told)
+			--: is(text, Optional(String)); is(told, results.Told(String))
+			if not text or not packer or text == "" then return results.later(tools, told, results.done(text or "")) end
+			return packer.piece(text, told)
+		end
+		--: is_function(through, { Optional(String), results.Told(String) }, { Running })
+		local out = { add = function(head, told)
+			local text, why = raw.add(head)
+			if not text then return results.later(tools, told, results.failed(why or "")) end
+			return through(text, told)
+		end, piece = function(text, told)
+			if not is_slow then return through(raw.piece(text), told) end
+			local own, made = results.steps(), {} --: is(made, List(String))
+			tools.wake(function()
+				unpacked.slowly(tools, own, text, function(slice)
+					made[#made + 1] = raw.piece(slice)
+					return nil
+				end, function()
+					if own.is_stopped() then return told({ is = "stopped" }) end
+					own.now(through(table.concat(made), told))
+				end)
+			end, tools.now_ms())
+			return own.running
+		end, end_file = function(told) return through(raw.end_file(), told) end, finish = function(told)
+			if not packer then return results.later(tools, told, results.done(raw.finish())) end
+			local own = results.steps()
+			own.now(packer.piece(raw.finish(), function(last)
+				if last.is ~= "done" then return told(last) end
+				own.now(packer.finish(function(ended)
+					if ended.is ~= "done" then return told(ended) end
+					told(results.done(last.value .. ended.value))
+				end))
+			end))
+			return own.running
+		end, close = function() if packer then packer.close() end end } --: is(out, Writer)
+		return out
+	end
+	--: is_function(writer_of, { Raw, Boolean, Optional(one_content.Packer) }, { Writer })
+
+	local formats = { { id = "zip", ending = ".zip", label = "ZIP" }, { id = "tar.gz", ending = ".tar.gz", label = "tar.gz" } } --: is(formats, List(Format))
+	if libarchive then formats[#formats + 1] = { id = "tar.zst", ending = ".tar.zst", label = "tar.zst" } end
+
+	local function writer(id)
+		--: is(id, String)
+		if id == "zip" then return writer_of(zip(), true, nil) end
+		if id == "tar.gz" then return writer_of(tar(), false, gzip_packer(tools, deflate.pack, crc32, nil, nil)) end
+		if id == "tar.zst" and libarchive then return writer_of(tar(), false, libarchive.packer("zstd")) end
+		return nil
+	end
+	--: is_function(writer, { String }, { Optional(Writer) })
+
+	local function write(to, items, total, take, told)
+		--: is(to, Writer); is(items, List(Item)); is(total, Optional(Number))
+		--: is(take, Function({ String, results.Told(results.Nothing) }, { Running })); is(told, results.Told(List(results.Loss)))
+		local steps, losses, before = results.steps_with_progress(), {}, 0 --: is(losses, List(results.Loss))
+		-- The next one is the last.
+		local waiting = {} --: is(waiting, List(Item))
+		for i = #items, 1, -1 do waiting[#waiting + 1] = items[i] end
+		local function fail(trouble)
+			--: is(trouble, results.Trouble)
+			to.close()
+			told(trouble)
+		end
+		--: is_function(fail, { results.Trouble }, {})
+		local function put(get, next_)
+			--: is(get, Function({ results.Told(String) }, { Running })); is(next_, Function({}, {}))
+			steps.now(get(function(got)
+				if got.is ~= "done" then return fail(got) end
+				if got.value == "" then return next_() end
+				steps.now(take(got.value, function(taken)
+					if taken.is ~= "done" then return fail(taken) end
+					next_()
+				end))
+			end))
+		end
+		--: is_function(put, { Function({ results.Told(String) }, { Running }), Function({}, {}) }, {})
+		local function go_on()
+			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			local item = table.remove(waiting)
+			if not item then return put(to.finish, function() told(results.done(losses)) end) end
+			local entry, path = item.entry, item.path
+			if entry.is == "folder" then
+				return steps.now(results.list_all(entry.list, function(listed)
+					--: is(listed, results.Result(List(folders.Entry)))
+					if listed.is ~= "done" then return fail(listed) end
+					local all = listed.value
+					table.sort(all, function(a, b) return a.name > b.name end)
+					for _, one in ipairs(all) do waiting[#waiting + 1] = { path = path .. "/" .. one.name, entry = one } end
+					put(function(got) return to.add({ is = "folder", path = path, seconds = entry.changed_at_unix_seconds }, got) end, go_on)
+				end))
+			end
+			if entry.is == "link" then return put(function(got) return to.add({ is = "link", path = path, leads_to = entry.leads_to }, got) end, go_on) end
+			if entry.is ~= "file" then
+				losses[#losses + 1] = { what = "a special file", content = path, why = "only files, folders and links can be in an archive" }
+				return tools.wake(go_on, tools.now_ms())
+			end
+			local file = entry.file
+			put(function(got) return to.add({ is = "file", path = path, seconds = file.changed_at_unix_seconds, size_bytes = file.size_bytes, is_program = file.is_program }, got) end, function()
+				local read = 0
+				local reading = files.read_in_pieces(file, files.PIECE, function(piece, taken)
+					local own = results.steps()
+					own.now(to.piece(piece, function(got)
+						if got.is ~= "done" then return taken(got) end
+						if got.value == "" then return taken(results.nothing) end
+						own.now(take(got.value, taken))
+					end))
+					return own.running
+				end, function(result)
+					if result.is ~= "done" then return fail(result) end
+					before = before + read
+					put(to.end_file, go_on)
+				end)
+				local follow = reading.follow_progress
+				if follow then follow(function(progress)
+					read = progress.done
+					steps.tell_progress({ done = before + read, total = total, unit = "bytes" })
+				end) end
+				steps.now(reading)
+			end)
+		end
+		--: is_function(go_on, {}, {})
+		tools.wake(go_on, tools.now_ms())
+		return steps.running
+	end
+
+	local out = { formats = formats, writer = writer, write = write } --: is(out, Packing)
+	return out
+end
