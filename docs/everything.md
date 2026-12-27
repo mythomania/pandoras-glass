@@ -230,6 +230,7 @@ The user went through docs/questions.md. Their words, by entry:
 - "can i paste clipboard into a folder?". On deleting look.json, which nothing reads anymore: "sure :)". An idea, nothing ordered: "task manager, disk usage, io usage?".
 - An idea, nothing ordered: "disk space squares view with scroll going one step towards selected square? and temporary 'pinning' of the hovered folder while the mouse hasn't moved? hmm or rather hover as a backup selection and scroll should use that idk".
 - On ordering, instead of a task manager, the one missing piece (a list of things that don't come from a folder, shown and searched like a folder): "no complaints about more general".
+- On "hover as a backup selection" in the squares view: "what i mean is like scrolling in shouldn't change selection".
 
 ## Status, December 27, 2026
 
