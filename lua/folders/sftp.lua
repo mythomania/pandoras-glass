@@ -1,6 +1,7 @@
 -- A folder on another machine, over SFTP (net.sftp).
 --
---   sftp_folder({ tools, connection, path }) -> a folder.Folder. path: on the server; "." is the login directory
+--   sftp_folder({ tools, connection, path }) -> a folder.Folder, and at(path) -> the Folder at another path of the same server. path: on the server; "." is the login directory
+--     Things are only moved between folders that come from one call: a folder from another call counts as another server
 --
 -- Writes go to a temporary file ".NAME.part-..." in the same folder, which remains if the connection is lost. SFTP times are in whole seconds, so a change within the same second that keeps
 -- the size isn't detected. Changes can't be followed.
@@ -485,5 +486,9 @@ return function(options)
 	end
 	--: is_function(M.folder, { String, Optional(String) }, { folders.Folder })
 
-	return M.folder(options.path, nil)
+	-- The second: other folders of the same server, which it can move things to and from.
+	return M.folder(options.path, nil), function(path)
+		--: is(path, String)
+		return M.folder(path, nil)
+	end
 end

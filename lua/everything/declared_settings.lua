@@ -527,6 +527,15 @@ function Notebook.read(at)
 	}, Notebook)
 end
 
+local SavedServer = {}
+SavedServer.__index = SavedServer
+function SavedServer.read(at)
+	--: is(at, At)
+	return setmetatable({
+		address = setting(at, "address", TEXT, "", "Address of the folder, such as sftp://user@host/path. Passwords are never kept here."),
+	}, SavedServer)
+end
+
 local Magnifier = {}
 Magnifier.__index = Magnifier
 function Magnifier.read(at)
@@ -612,6 +621,7 @@ function Settings.read(at)
 		sharing = Sharing.read(section(at, "sharing", "Sharing with other devices.")),
 		search_index = SearchIndex.read(section(at, "search_index", "Search in file contents.")),
 		notebooks = named(at, "notebooks", Notebook.read, {}, "Folders with notes, with the path as the name."),
+		saved_servers = named(at, "saved_servers", SavedServer.read, {}, "Folders on servers that the search window offers, with the name as shown."),
 		sound = Sound.read(section(at, "sound", "Volume of videos and sounds.")),
 		magnifier = Magnifier.read(section(at, "magnifier", "The magnifier.")),
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),

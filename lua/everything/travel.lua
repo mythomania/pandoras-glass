@@ -14,6 +14,7 @@
 --     above(at) -> the address and the name of such a place, if it has what is at this address directly in it; nil: the folder above it on the disk does
 --   A place that is gone to has the selection and scroll position that it was left with: by Back and Forward the ones of that visit, else those of its last window.
 local described = require("web.described")
+local addresses = require("folders.remote_address")
 local disk = require("everything.disk")
 local json = require("web.json")
 local reaching = require("everything.reach")
@@ -64,7 +65,7 @@ function M.new(o)
 	local function is_place(own)
 		--: is(own, Own)
 		local at, is_other = own.thing.at, o.is_place
-		return own.is_place() and (disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil or is_other ~= nil and is_other(at))
+		return own.is_place() and (disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil or disk.place_of(at) ~= nil or is_other ~= nil and is_other(at))
 	end
 	--: is_function(is_place, { Own }, { Boolean })
 
@@ -143,6 +144,18 @@ function M.new(o)
 			if path == "/" then return nil, "", "" end
 			local up = path:match("^(.+)/[^/]+$") or "/"
 			return disk.at_of(o.reach, up), name_of(up), name_of(path)
+		end
+		local place = disk.place_of(at)
+		if place then
+			local names = place.names
+			local opened = addresses.read(place.address, true)
+			if #names > 1 then return (thing.place_of(at)), names[#names - 1] or "", names[#names] or "" end
+			if not opened then return nil, "", "" end
+			if #names == 1 then return disk.place_at(o.reach, place.address), addresses.name_of(opened), names[1] or "" end
+			-- From the folder that was opened to the one around it on the server. The folder that the login leads to has none that the address tells.
+			local up = addresses.above(opened)
+			if not up then return nil, "", "" end
+			return disk.place_at(o.reach, addresses.write(up)), addresses.name_of(up), addresses.name_of(opened)
 		end
 		if not inside then return nil, "", "" end
 		local names, within = inside.names, inside.within

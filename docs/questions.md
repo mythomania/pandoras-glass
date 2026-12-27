@@ -12,6 +12,19 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **A link to something in the same folder** gets a number, like a copy ("a 2.txt"). Taken: that; other file managers write "Link to a.txt".
 - **Opening many files at once.** Taken: at most 50 windows by "Open" or by dropping; more are refused with a message, instead of asking first. The number is `MOST_WINDOWS` in lua/everything/thing_window.lua, not a setting.
 
+## Folders on servers
+- **How a server is reached.** Taken: through the installed `ssh` program, so keys, agent, `~/.ssh/config` and `known_hosts` are ssh's own, instead of an SSH client in the app that reads the config by its specification. Without `ssh` installed, there are no folders on servers.
+- **Passwords** are asked for at each login and never kept. Taken: that, as the keyring code (`lua/secrets`) couldn't be tried here: no keyring service runs without a desktop session. Open: keep them in the keyring, behind a checkbox in the question?
+- **Delete on a server.** Servers have no trash. Taken: "Move to trash" (Delete) says so and names "Delete permanently…" (Shift+Delete), which asks. Open: should Delete ask to delete permanently there right away?
+- **A server that is gone** stays gone until "Reconnect". Taken: no reconnecting by itself, since it could ask for a password out of nowhere. Open: reconnect by itself when the login needs no question (a key in the agent)?
+- **A long folder on a server** appears once all of it is read (it can be stopped, and other windows go on working). Showing it as it comes isn't a small change, so it isn't built. It takes three: (1) `net.sftp`'s `list` answers after the last READDIR; it has to tell each batch (`part`), and `folders.sftp`'s `list` has to hand out a `results.Part` with `list_more` per batch. (2) `thing.list` and `everything.listed` collect all parts before they tell anybody; they have to tell each part and whether it's the last. (3) The list view (`lua/everything/list_view.lua`) takes a whole listing from its feed: it has to add rows to what is shown, sort them in, keep the selection and the scroll position, and say "Reading… To stop, press Esc." until the end.
+- **Logging in.** Only "Connect to server…", a saved server and "Reconnect" start a login. Anything else that leads to a server that isn't connected (a window of the last run, a recent item) shows "Not connected to “host”." with "Reconnect", and asks nothing. A file on a server isn't opened again at the start, only folders are.
+- **Undo on a server.** Rename and moves are undone. A copy to a server can't be undone, as that would move the copy to a trash: the window says so and names "Delete permanently…". Open: undo it by deleting, when the copy is unchanged?
+- **Dragging between a server and this computer** moves, as between two folders of this computer. Taken: left so, and it's undone like any move. Open: copy instead, as other file managers do between devices?
+- **Saved servers** are in the settings (`saved_servers`), by name, as that is what somebody chooses and may want to write by hand. Open: or with the app's state?
+- **"host:path" and a host alone** count as addresses only in "Connect to server…", since in the search window they are also words ("in:games"). `sftp://…` and `user@host:path` work in both.
+- **Above the login folder.** A folder that was opened without a full path ("host:Documents") has parents up to the login folder, not above it. Taken: left so. Open: ask the server for the full path and go on from there.
+
 ## Texts and code
 - **HTML in a Markdown file** is shown as far as it can be read (tables, pictures, `<details>`, `<kbd>`), not as source text. Taken: sizes, alignment, sound, video and comments are left out without a message.
 - **A link in a Markdown file that begins with `/`** starts at the root of the file system, in a web page at the shared folder. Taken: yes, though on GitHub it starts at the repository.

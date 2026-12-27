@@ -277,6 +277,17 @@ PanelWindow { // one per screen, such as an existing background window
 **Undo** is separate for each window, continues after a restart, and says what was undone. If a step can't be undone, the window says why, and "Skip step" removes it. A text's own undo comes first.
 
 **"History"** lists the steps of all open windows, and "Show history" those of one thing; a row goes back or forward to its step ([history.md](history.md)).
+### Folders on servers
+
+"Connect to server…" in the search window takes an address: `sftp://[user@]host[:port][/path]`, `[user@]host:path` as `scp` writes it, or a host alone for the folder that the login leads to. An address with `sftp://` or `user@host:path` also works in the search window itself. The folder opens like any other, at the address `open/open_place={"address":…}/list/NAME…`, so a restart opens it again, saying "Not connected" until "Reconnect": only "Connect to server…", a saved server and "Reconnect" log in.
+
+The connection is the installed `ssh` program (`ssh -s … sftp`), one per server and user, so keys, the agent, `~/.ssh/config` and `known_hosts` are ssh's own, and a host name from the config is an address. Forwarding is off. What ssh asks (an unknown host key with its fingerprint, a password, a key's passphrase) comes through `bin/everything-askpass` to a question window; nothing that is typed there is kept. `lua/folders/remote.lua` keeps the logins, `lua/everything/starting/remote.lua` starts them.
+
+A server that stops answering is noticed within about a minute. Its windows say so, and nothing is asked of it again until "Reconnect", so that a window that reloads doesn't ask for a password by itself. "Disconnect from server" ends a login.
+
+Servers have no trash: "Move to trash" says so, and "Delete permanently…" asks and deletes. Copying and moving between a server and this computer, or between two servers, goes through this computer in pieces (`lua/everything/files_between.lua`), tells its progress and can be stopped; a folder is called `NAME.part` until it's complete. Within one server, the server moves.
+
+"Add to saved servers" keeps a folder's name and address in the settings (`saved_servers`), and the search window offers it by name.
 
 ## Windows and starting
 

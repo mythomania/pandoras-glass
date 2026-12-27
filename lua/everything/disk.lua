@@ -6,6 +6,8 @@
 --   disk.inside_at(reach, path, within) -> the address of what a file on the disk contains, as a folder (everything.opener, open_inside)
 --   disk.inside_at_of(reach, at) -> the address of what the file at this address contains, whether the file is on the disk or in an archive itself; nil: it's neither
 --   disk.inside_of(at) -> where a thing in such a folder is: path, within, and names: those that lead to it from the top of the innermost archive; none for the folder itself. nil: it isn't in one
+--   disk.place_at(reach, address) -> the address of a folder on another machine (everything.opener, open_place). address: as folders.remote_address writes it
+--   disk.place_of(at) -> where a thing on another machine is: address: of the folder that was opened, and names: those that lead to the thing from there. nil: it isn't on one
 local percent = require("web.percent")
 local json = require("web.json")
 local reaching = require("everything.reach")
@@ -15,6 +17,7 @@ local values = require("web.values")
 local M = {}
 
 --: Inside = { path = String, within = List(String), names = List(String) }
+--: Place = { address = String, names = List(String) }
 
 function M.folder_at(reach, path)
 	--: is(reach, reaching.Reach)
@@ -76,6 +79,29 @@ function M.inside_of(at)
 	return { path = path, within = within, names = names }
 end
 --: is_function(M.inside_of, { String }, { Optional(Inside) })
+
+function M.place_at(reach, address)
+	--: is(reach, reaching.Reach); is(address, String)
+	return reach.way_of("open", "open_place", { is = "object", fields = { address = address } })
+end
+--: is_function(M.place_at, { reaching.Reach, String }, { String })
+
+function M.place_of(at)
+	--: is(at, String)
+	local opened, rest = at:match("^open/open_place=([^/#]*)([^#]*)")
+	if not opened or not rest then return nil end
+	local given = json.read_any(percent.decoded(opened))
+	local names = {} --: is(names, List(String))
+	local address = attempt(function() return values.text(values.fields(given).address) end)
+	if not address then return nil end
+	while rest ~= "" do
+		local name, more = rest:match("^/list/([^/]+)(.*)$")
+		if not name or not more then return nil end
+		names[#names + 1], rest = percent.decoded(name), more
+	end
+	return { address = address, names = names }
+end
+--: is_function(M.place_of, { String }, { Optional(Place) })
 
 function M.inside_at_of(reach, at)
 	--: is(reach, reaching.Reach); is(at, String)
