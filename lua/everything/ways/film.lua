@@ -190,8 +190,27 @@ return function(o)
 			local look, shows_levels, display = nil, false, o.display --: is(look, Optional(Function({}, { Optional(moving_levels.Look) })))
 			-- Whether it played when hear() last looked: what moves is only made when it's drawn, so it's drawn when playing begins.
 			local was_playing = false
-			local moving = display and moving_levels.new({ timers = all, now_ms = now_ms, display = display, look = function() return look and look() or nil end, sounds = function() return player ~= nil and player.is_playing end,
-				changed = function() seen_changes:wrote("") end }) or nil
+			-- The same file may play elsewhere, as in the folder beside its side preview: then what moves here is of that sound. There it has another address.
+			local function is_this(at)
+				--: is(at, String)
+				local here = around.at()
+				if at == here then return true end
+				local path = o.path_of(at)
+				return path ~= nil and path == o.path_of(here)
+			end
+			--: is_function(is_this, { String }, { Boolean })
+			local moving = display and moving_levels.new({ timers = all, now_ms = now_ms, display = display, look = function()
+				local own = look
+				return own and own() or stage and stage.look(is_this) or nil
+			end, sounds = function() return player ~= nil and player.is_playing or stage ~= nil and stage.sounds(is_this) end, changed = function() seen_changes:wrote("") end }) or nil
+			-- Drawn when it begins or ends there, as nothing here says so.
+			local sounds_elsewhere = false
+			local stop_watching = stage and moving and stage.watch(function()
+				local sounds = stage.sounds(is_this)
+				if sounds == sounds_elsewhere then return end
+				sounds_elsewhere = sounds
+				seen_changes:wrote("")
+			end) or nil
 			-- As it's seen: the film's own size, turned.
 			local wide, high = 1, 1
 			-- Whether an audio file without a cover shows what moves, by the setting as it is now: the window is the small one with the name while the kind is none.
@@ -270,6 +289,9 @@ return function(o)
 				hear()
 				noted:wrote("now")
 				around.keep()
+			end, look = function()
+				local own = look
+				return own and own() or nil
 			end } --: is(holder, one_playing.Holder)
 			local function play(now)
 				--: is(now, players.Player)
@@ -827,6 +849,7 @@ return function(o)
 					local told = remote_told
 					remote_told = nil
 					if told then told.leave() end
+					if stop_watching then stop_watching() end
 					close_film()
 					if tip_film then tip_film:close() end
 					done()
