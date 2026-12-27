@@ -24,6 +24,8 @@ local controls = require("ui.control")
 local SETTLED_MS = 120
 -- Logical pixels. EDGE: how wide what is dragged between the two is.
 local LEAST, EDGE = 80, 7
+-- The name, in what a window remembers (presentation.REMEMBERED), of what it grew by for a preview.
+local GREW = "preview_grew"
 -- So many chosen things are each shown by their Way; more are shown as tiles.
 local MOST = 4
 -- Of several things: how much of the height what is said below their previews may take.
@@ -160,22 +162,35 @@ return function(o)
 	end
 
 	-- The window grows by the width of the preview, and gives that back afterwards if nobody has changed its size.
-	local was_shown, grown = side.wide() ~= nil, nil --: is(grown, Optional({ w = Number, by = Number }))
+	-- What it grew by is the window's (GREW in options.remembered: w: how wide it was then; by: of that, what it grew by; false: nothing), not this folder's: the next folder
+	-- that is shown in the window has it too, so that a preview there takes that room instead of more, and hiding one gives it back.
+	local was_shown = side.wide() ~= nil
+	local function grown()
+		local kept = options.remembered[GREW]
+		if type(kept) == "table" and kept.is == "object" then
+			local w, by = kept.fields.w, kept.fields.by
+			if type(w) == "number" and type(by) == "number" then return { w = w, by = by } end
+		else end
+		return nil
+	end
+	--: is_function(grown, {}, { Optional({ w = Number, by = Number }) })
 	local function resize(by)
 		--: is(by, Number)
 		local window = o.window()
 		if not window then return end
 		local before_w, before_h = window.size()
-		local last = grown
-		grown = nil
+		local last = grown()
+		local has_room = last ~= nil and math.abs(last.w - before_w) <= 1
+		if by > 0 and has_room then return end
+		if last then options.remember(GREW, false) end
 		if by < 0 then
-			if not last or math.abs(last.w - before_w) > 1 then return end
+			if not last or not has_room then return end
 			by = -last.by
 		end
 		window.reshape(function(room)
 			local w = by < 0 and before_w + by or math.max(before_w, math.min(before_w + by, room.w))
 			if w == before_w then return nil end
-			if by > 0 then grown = { w = w, by = w - before_w } end
+			if by > 0 then options.remember(GREW, { is = "object", fields = { w = w, by = w - before_w } }) end
 			return { x = by > 0 and math.min(0, math.max(room.x, room.x + room.w - w)) or 0, y = 0, w = w, h = before_h }
 		end, function() end)
 	end
