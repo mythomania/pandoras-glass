@@ -1,8 +1,8 @@
--- Asking for whatever is at an address on the web, wherever that leads.
+-- Fetches a URL, following redirects.
 --
 --   visiting(options) -> a Visitor. options: { tools, reach_of, headers, keeps_cookies }
---     tools: net.http's, with unix_time. reach_of(scheme, host, port) -> a Reach, or nil: whoever visits may not go there. Redirections go through it, too
---     follows(address): whether it goes on there after a redirection; nil: always
+--     tools: net.http's, with unix_time. reach_of(scheme, host, port) -> a Reach, or nil: access there isn't allowed. Redirections go through it, too
+--     follows(address): whether a redirect to it is followed; nil: always
 --     headers: sent everywhere, such as { "User-Agent", ... }. keeps_cookies: whether it's told again to a site what it wanted to be told, as long as this is
 --   Visitor:
 --     ask(request, hearing) -> a Running. request: { method, address, headers, body }: an addresses' Address. hearing: { head(address, head), body(bytes),

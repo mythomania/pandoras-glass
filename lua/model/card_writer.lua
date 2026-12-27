@@ -1,11 +1,11 @@
--- Where model.card_drawer writes an order for the process that has the graphics card (gpu.orders), as draw.on_card
+-- Where model.card_drawer writes an order for the GPU process (gpu.orders), as draw.on_card
 -- does for windows. Whoever has the process sends what `finish` gives.
 --
 --   card_writer.new(memory, costs) -> a Writer
---     costs: gpu.solid's, of the card. An order whose triangles could cost more than their `longest` is refused, and
+--     costs: gpu.solid's, of the GPU. An order whose triangles could cost more than their `longest` is refused, and
 --       the process ends
 --     steps: the list that orders.code adds to
---     new_id() -> a number for a picture or for records, which no other has in this process
+--     new_id() -> a number for a frame, a texture or records, which no other has in this process
 --     give(words) -> the word of the order's memory at which these begin. They aren't copied: nothing may write to
 --       them until the order is sent
 --     finish() -> the order, and the Writer is empty again

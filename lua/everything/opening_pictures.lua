@@ -109,7 +109,7 @@ return function(o)
 				if now.value == bytes and not is_anew then return hear(out) end
 				open(now.value, function(new)
 					-- A file that is still being written can't be opened yet. Its next change will be reported too.
-					out.opened, out.why = new, not new and "Can't read the picture." or nil
+					out.opened, out.why = new, not new and "Can't read the image." or nil
 					hear(out)
 				end)
 			end)
@@ -172,7 +172,7 @@ return function(o)
 					picture:close()
 				end
 			else
-				new.why = "Can't read the picture."
+				new.why = "Can't read the image."
 				if not is_over then o.unreadable(file) end
 			end
 			new.changes:wrote("")

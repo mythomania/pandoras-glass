@@ -1,15 +1,15 @@
--- Makes a file of a part of a picture (docs/metadata.md, "Pixels"): of a JPEG another JPEG, of which only the blocks are encoded again that have to be, and otherwise a PNG with the pixels as they are in the file, with their
+-- Makes a file from a crop of an image (docs/metadata.md, "Pixels"): of a JPEG another JPEG, of which only the blocks that need it are re-encoded, and otherwise a PNG with the pixels as they are in the file, with their
 -- bit depth and color profile.
 --
---   crop_file.new({ memory, reading, now_ms, wake, quality, write }) -> Cropping. write: a picture.writing, for the other formats; nil: there are none. reading: picture.metadata.reading's. quality() -> 1 to 100 for a JPEG of which all blocks are encoded again, or nil: as the file has it
+--   crop_file.new({ memory, reading, now_ms, wake, quality, write }) -> Cropping. write: a picture.writing, for the other formats; nil: there are none. reading: picture.metadata.reading's. quality() -> 1 to 100 for a JPEG that is re-encoded as a whole, or nil: as the file has it
 --   look(bytes) -> a Jpeg, or nil if this isn't one, or not one whose blocks can be copied
 --   is_jpeg(bytes)
 --   grid(picture, jpeg) -> x, y: where an area can begin and end so that blocks are copied and nothing outside of it is: each a Step (picture.turned). The edges of the picture are always possible
 --   crop(wanted, told): told(new), or told(nil, why). It never blocks for long
---     Wanted: picture: that of `bytes`, which stays open until then. part: as it's seen. jpeg: what look() said. is_png: it has to be a PNG. is_jpeg: it has to be a JPEG, whatever the file is: transparent areas become white. format: "webp", "avif" or "gif": it has to be that, with all its images if it's an animation. quality: for a JPEG or one of these that isn't as the file or as the usual one; nil: blocks are copied where they can be. is_bare: without any metadata, and without any pixel that can't be seen. over: drawn over it, or nil
+--     Wanted: picture: that of `bytes`, which stays open until then. part: as it's seen. jpeg: what look() said. is_png: it has to be a PNG. is_jpeg: it has to be a JPEG, whatever the file is: transparent areas become white. format: "webp", "avif" or "gif": it has to be that, with all its frames if it's an animation. quality: for a JPEG or one of these that isn't as the file or as the usual one; nil: blocks are copied where they can be. is_bare: without any metadata, and without any pixel that can't be seen. over: drawn over it, or nil
 --     Over: over(area) -> the pixels to put over this area of the picture, one for each of its own: premultiplied 0xAARRGGBB in sRGB
 --       Quality: step: "closest", "smaller" or "smallest", or "exact" for WebP. most_bytes: the largest that the file may be; told(nil, why) if none of it is that small. number: the format's own
---         quality as its usual programs have it: 1 to 100 for JPEG, 0 to 100 for WebP and AVIF
+--         quality as the format's usual encoders have it: 1 to 100 for JPEG, 0 to 100 for WebP and AVIF
 --   formats() -> the other formats that can be written now
 --     new: bytes, is_png, format: "png", "jpeg" or what was asked for. lost: what the new file doesn't have, for the user, or nil
 local colors = require("picture.colors")
@@ -131,7 +131,7 @@ function M.new(o)
 			local its = { x = part.x, y = part.y + y, width = part.width, height = high } --: is(its, pictures.Part)
 			local wanted = { part = its, size = { width = part.width, height = high }, is_stored = true, is_deep = is_deep } --: is(wanted, pictures.Wanted)
 			picture:read(wanted, function(image, why)
-				if not image then return told(why or "the picture can't be read") end
+				if not image then return told(why or "the image can't be read") end
 				run(function(pause) each(image, pause) end, function(trouble)
 					if trouble then told(trouble) else band(y + high) end
 				end)
@@ -178,7 +178,7 @@ function M.new(o)
 	local function doubt_of(picture)
 		--: is(picture, pictures.Picture)
 		if not picture.numbers or picture.numbers == "1 13" or picture.profile then return nil end
-		return "Drawn colors can look different: the picture's color space isn't sRGB."
+		return "Drawn colors can look different: the image's color space isn't sRGB."
 	end
 	--: is_function(doubt_of, { pictures.Picture }, { Optional(String) })
 
@@ -328,7 +328,7 @@ function M.new(o)
 					if #list == 0 then return band(top + high) end
 					local request = { part = its, size = { width = its.width, height = its.height }, is_stored = true, is_deep = is_deep } --: is(request, pictures.Wanted)
 					picture:read(request, function(image, why)
-						if not image then return done(why or "the picture can't be read") end
+						if not image then return done(why or "the image can't be read") end
 						local deep, px = image.deep, image.px
 						local from = deep and 65535 or 255
 						local scale = form.most / from
@@ -493,7 +493,7 @@ function M.new(o)
 		local function fail(trouble)
 			--: is(trouble, Optional(String))
 			job.drop()
-			told(nil, trouble or "the picture can't be read")
+			told(nil, trouble or "the image can't be read")
 		end
 		--: is_function(fail, { Optional(String) }, {})
 		local function image(number_)

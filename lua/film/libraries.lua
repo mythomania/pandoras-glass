@@ -1,4 +1,4 @@
--- Where FFmpeg is. There are two builds of it (tools/native.sh): the small one comes with the program and reads pictures and songs. Films need the full
+-- Where FFmpeg is. There are two builds of it (tools/native.sh): the small one comes with the app and reads images and music. Videos need the full
 -- one, which is too large for that: tools/films.sh builds it, or it's downloaded, and then it's in the person's data folder.
 --
 --   libraries.find({ files, root, architecture, folder }) -> a Libraries. root: the directory that holds native/. folder: where the full one is put; nil: nowhere
@@ -47,14 +47,14 @@ function M.find(o)
 			if there and there.size == build.size then return "ffmpeg=" .. path end
 		end
 		if o.files.kind(native .. "ffmpeg.so") then return "ffmpeg=" .. native .. "ffmpeg.so" end
-		return nil, "Videos need FFmpeg, which isn't installed. To build it, run " .. script() .. "."
+		return nil, "FFmpeg isn't installed. To build it, run " .. script() .. "."
 	end
 	--: is_function(full, {}, { Optional(String), Optional(String) })
 	local function broken(library, why)
 		--: is(library, String); is(why, String)
 		local name = library:match("[^/]*$") or library
 		local at = why:find(name .. ": ", 1, true)
-		if at then return "Can't load FFmpeg (" .. why:sub(at) .. "). To rebuild it, run " .. script() .. "." end
+		if at then return "FFmpeg can't be loaded (" .. why:sub(at) .. "). To rebuild it, run " .. script() .. "." end
 		local signal = why:match("^signal (%d+) ended it$")
 		return signal and "FFmpeg crashed (signal " .. signal .. "). If it crashes on every video, rebuild it: run " .. script() .. "." or nil
 	end

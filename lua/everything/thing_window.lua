@@ -1313,6 +1313,14 @@ function M.open(program, first, saved, told, as, spot, inside)
 				return #what > 0 and run(id, what, { via = event.on and "control" or "key", at = nil }, nil)
 			end }
 		end
+		-- What a key does while it's held is the view's, as what a drag does (Around.drag_of).
+		for id in pairs(program.bindings.held) do
+			out[id] = { run = function(event)
+				local hold, is_down = view and view.hold, event.is_down
+				if not hold or is_down == nil or typed or editing then return false end
+				return hold(id, is_down)
+			end }
+		end
 		out.menu = { run = function(event)
 			end_offer()
 			return open_menu(event)
@@ -1726,13 +1734,13 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local given = program.is_draft(mine.at) and new.given and new.given() or nil
 			if given then
 				return given.write(function(bytes)
-					if not bytes then return told("its content can't be made", false) end
+					if not bytes then return told("the window returned no content", false) end
 					reach.find(mine.at, function(found)
 						if found.is ~= "done" then return told(results.why(found), false) end
 						local one = thing.read(types, found.value.type, found.value.value)
 						local now = one and thing.part(types, one, by.shows)
 						local at = now and now.value.at
-						if type(at) ~= "string" then return told("its file was replaced by something else", false) end
+						if type(at) ~= "string" then return told("its path no longer points to a file", false) end
 						reach.call(at, "replace", bytes, function(got) told(got.is ~= "done" and results.why(got) or nil, true) end)
 					end)
 				end)
@@ -1917,7 +1925,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local own_thing = mine
 			find_now(function(at, found, one)
 				if found.is ~= "done" then return hear(found) end
-				if not at then return hear(results.failed("The file was replaced by something else.")) end
+				if not at then return hear(results.failed("The path no longer points to a file.")) end
 				reach.call(at, "read", nil, function(got)
 					if got.is ~= "done" then return hear(got) end
 					local value = got.value.value
@@ -1936,7 +1944,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local own_thing = mine
 			find_now(function(at, found, one)
 				if found.is ~= "done" then return hear(found) end
-				if not at then return hear(results.failed("The file was replaced by something else.")) end
+				if not at then return hear(results.failed("The path no longer points to a file.")) end
 				local now = one and thing.part(types, one, by.shows)
 				local size, from = now and now.value.size_bytes, 0
 				local function go_on()
@@ -1975,7 +1983,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				if begun.is ~= "done" then return hear(begun) end
 				local value = begun.value.value
 				local writing = type(value) == "table" and value.is == "object" and value.fields.at or nil
-				if type(writing) ~= "string" then return hear(results.failed("It can't be written in parts.")) end
+				if type(writing) ~= "string" then return hear(results.failed("Large files can't be saved here.")) end
 				local function give_up(result)
 					--: is(result, results.Result(Boolean))
 					reach.call(writing, "give_up", nil, function() hear(result) end)

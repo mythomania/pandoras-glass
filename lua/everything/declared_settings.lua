@@ -1,9 +1,9 @@
--- What can be in settings.toml: each setting once, with its type, its usual value and what it means. The program reads the settings through this, and the settings window, the messages about the file and the schema for editors
+-- What can be in settings.toml: each setting once, with its type, its default and its description. The app reads the settings through this, and the settings window, the messages about the file and the schema for editors
 -- are made from it (data.declared). docs/settings.md has the rules for names, and how layers and `default` work together.
 --
 --   read(at) -> Settings. read_layer(at) -> Layer: one table of `appearance`. NONE: the Settings of an empty file, to change settings with: NONE.desktop.keep_running_without_windows.to(true)
 --   MOST_EDGE: the widest edge of a nine-patch, in pixels. READABLE: the least opacity of the marking menu and similar panels, unless it's set for them: they're over the text of the window
--- at.known has the names that only the running program knows: "commands", "types" (of files) and "graphics_cards".
+-- at.known has the names that only the running app knows: "commands", "types" (of files) and "graphics_cards".
 local arranging = require("everything.arranging")
 local cameras = require("model.camera")
 local clipboard_rules = require("clipboard.rule_kind")
@@ -208,7 +208,7 @@ end
 
 local MODES = "fit: scaled to fit inside the window. cover: scaled to fill the window, edges cropped. stretch: stretched to the window. center: original size. tile: repeated. mirrored_tile: repeated, every second copy mirrored. "
 	.. "nine_patch: corners keep their size, the rest is stretched. tiled_nine_patch: corners keep their size, the rest is repeated."
-local EDGES = "Nine-patch edge widths, in pixels of the picture: top, right, bottom, left. Default: the marks of a .9.png file, otherwise a third of the shorter side."
+local EDGES = "Nine-patch edge widths, in pixels of the image: top, right, bottom, left. Default: the marks of a .9.png file, otherwise a third of the shorter side."
 local MODE, FOUR_EDGES = choice(filling.MODES), list(whole(0, M.MOST_EDGE), 4, 4) --: is(FOUR_EDGES, declared.Kind(List(Number)))
 
 local Picture = {}
@@ -226,9 +226,9 @@ BackgroundPicture.__index = BackgroundPicture
 function BackgroundPicture.read(at)
 	--: is(at, At)
 	return setmetatable({
-		path = optional(at, "path", TEXT, "Path of the picture, absolute or starting with ~/."),
+		path = optional(at, "path", TEXT, "Path of the image, absolute or starting with ~/."),
 		scaling_mode = setting(at, "scaling_mode", MODE, "cover", MODES),
-		scale = setting(at, "scale", number(1 / 64, 32), 1, "Scale of the picture in the modes center, tile, mirrored_tile, nine_patch and tiled_nine_patch. 1: original size."),
+		scale = setting(at, "scale", number(1 / 64, 32), 1, "Scale of the image in the modes center, tile, mirrored_tile, nine_patch and tiled_nine_patch. 1: original size."),
 		nine_patch_edges_pixels = optional(at, "nine_patch_edges_pixels", FOUR_EDGES, EDGES),
 	}, BackgroundPicture)
 end
@@ -253,7 +253,7 @@ function Model.read(at)
 		ambient_light_intensity = setting(at, "ambient_light_intensity", number(0, 10), 1, "Intensity of the ambient light."),
 		directional_light_azimuth_degrees = setting(at, "directional_light_azimuth_degrees", number(-180, 180), -33.7, "Azimuth of the directional light. 0: from the front of the scene (+z). Positive: from the right. Negative: from the left."),
 		directional_light_elevation_degrees = setting(at, "directional_light_elevation_degrees", number(-90, 90), 48, "Elevation of the directional light above the horizon."),
-		camera_vertical_field_of_view_degrees = setting(at, "camera_vertical_field_of_view_degrees", number(1, 170), math.floor(cameras.FIELD * 180 / math.pi * 1000 + 0.5) / 1000, "Vertical field of view of the free camera."),
+		camera_vertical_field_of_view_degrees = setting(at, "camera_vertical_field_of_view_degrees", number(1, 170), math.floor(cameras.FIELD * 180 / math.pi * 1000 + 0.5) / 1000, "Vertical field of view of the orbit camera."),
 		open_at_first_file_camera = setting(at, "open_at_first_file_camera", SWITCH, true, "Open a model at the first camera of its file."),
 		supersampling_per_axis = setting(at, "supersampling_per_axis", whole(1, 3), 2, "Antialiasing by supersampling. 1: off. 2: 4 samples per pixel. 3: 9 samples per pixel, slowest."),
 	}, Model)
@@ -307,7 +307,7 @@ function Layer.read(at)
 		corner_radius_scale = setting(at, "corner_radius_scale", number(0, 4), 1, "Corner radius, relative to normal. 0: square."),
 		text_outline_scale = optional(at, "text_outline_scale", number(0, 4), "Width of the outline around text, relative to normal. 0: none. Default: 1 where the text has too little contrast."),
 		click_through_empty_space = setting(at, "click_through_empty_space", SWITCH, false, "Clicks on empty space go to the window behind."),
-		transparent_picture_background = setting(at, "transparent_picture_background", choice({ "nothing", "color", "checkerboard", "picture" }), "color", "What is behind transparent pictures. picture: the picture in background_picture."),
+		transparent_picture_background = setting(at, "transparent_picture_background", choice({ "nothing", "color", "checkerboard", "picture" }), "color", "What is behind transparent images. picture: the image in background_picture."),
 		opacity = Opacity.read(cascade(at, "opacity", "0: fully transparent, 1: opaque.")),
 		backdrop_effects = BackdropEffects.read(cascade(at, "backdrop_effects", "Effects on what is behind translucent windows and menus, such as blur, applied in order.")),
 		folder_sort = FolderSort.read(whole_section(at, "folder_sort", "How folders are sorted.")),
@@ -316,9 +316,9 @@ function Layer.read(at)
 		typing_help = TypingHelp.read(cascade(at, "typing_help", "Help while editing text.")),
 		text_editor = TextEditor.read(section(at, "text_editor", "Text and code.")),
 		window_controls = WindowControls.read(cascade(at, "window_controls", "Controls beside windows. Hidden ones stay available in the marking menu, by key and in the search window.")),
-		picture = Picture.read(section(at, "picture", "Pictures in their own windows.")),
-		background_picture = BackgroundPicture.read(section(at, "background_picture", "The picture behind transparent pictures, if transparent_picture_background is \"picture\".")),
-		crop_tool = CropTool.read(section(at, "crop_tool", "Cropping pictures.")),
+		picture = Picture.read(section(at, "picture", "Images in their own windows.")),
+		background_picture = BackgroundPicture.read(section(at, "background_picture", "The image behind transparent images, if transparent_picture_background is \"picture\".")),
+		crop_tool = CropTool.read(section(at, "crop_tool", "Cropping images.")),
 		model = Model.read(section(at, "model", "3D models.")),
 		colors = Colors.read(section(at, "colors", "Colors such as #1d2127.")),
 		minimum_text_contrast = MinimumTextContrast.read(cascade(at, "minimum_text_contrast", "Text with less contrast than this gets an outline.")),
@@ -359,7 +359,7 @@ function ModelLimits.read(at)
 		max_draw_seconds_per_frame = setting(at, "max_draw_seconds_per_frame", number(1, 600), 10, "Time limit for drawing one frame of a 3D model."),
 		max_texture_size_pixels = setting(at, "max_texture_size_pixels", whole(1, 8192), 2048, "Longest side of a 3D model's texture. Larger textures are downscaled."),
 		max_texture_memory_mebibytes = setting(at, "max_texture_memory_mebibytes", MEBIBYTES, 256, "Memory limit for all textures of a 3D model. Above it, the largest textures are downscaled."),
-		max_web_page_geometry_mebibytes = setting(at, "max_web_page_geometry_mebibytes", MEBIBYTES, 64, "Geometry limit for loading a 3D model in a web page. Above it, the page shows a picture of the model and offers to load it."),
+		max_web_page_geometry_mebibytes = setting(at, "max_web_page_geometry_mebibytes", MEBIBYTES, 64, "Geometry limit for loading a 3D model in a web page. Above it, the page shows an image of the model and offers to load it."),
 		max_web_page_texture_memory_mebibytes = setting(at, "max_web_page_texture_memory_mebibytes", MEBIBYTES, 64, "Memory limit for all textures of a 3D model in a web page. Above it, the largest textures are downscaled."),
 	}, ModelLimits)
 end
@@ -404,7 +404,7 @@ WebAccess.__index = WebAccess
 function WebAccess.read(at)
 	--: is(at, At)
 	local block = setting(at, "block", web_rules.BLOCKED, {}, "Never loaded, even if “allow” matches. An error in it blocks everything until it's fixed.")
-	local allow = setting(at, "allow", web_rules.ALLOWED, {}, "Loaded from the web without asking, such as pictures in a document. An empty entry, {}: everything.")
+	local allow = setting(at, "allow", web_rules.ALLOWED, {}, "Loaded from the web without asking, such as images in a document. An empty entry, {}: everything.")
 	-- What isn't known may be a misspelled `block`.
 	if declared.has_mistake(at, "everything is blocked until this is fixed") then block.value = { {} } end
 	return setmetatable({ allow = allow, block = block }, WebAccess)
@@ -417,9 +417,9 @@ function ClipboardHistory.read(at)
 	return setmetatable({
 		enabled = setting(at, "enabled", SWITCH, true, "Remember what is copied."),
 		record_other_programs = setting(at, "record_other_programs", SWITCH, true, "Also what is copied in other apps."),
-		excluded_programs = setting(at, "excluded_programs", TEXTS, {}, "IDs of apps whose copies are never remembered, such as org.keepassxc.KeePassXC."),
-		max_format_mebibytes = setting(at, "max_format_mebibytes", number(0, 65536), 64, "Larger copies aren't remembered."),
-		max_total_mebibytes = setting(at, "max_total_mebibytes", number(0, 1048576), 2048, "Above this, the oldest copies are deleted."),
+		excluded_programs = setting(at, "excluded_programs", TEXTS, {}, "IDs of apps whose clipboard items are never remembered, such as org.keepassxc.KeePassXC."),
+		max_format_mebibytes = setting(at, "max_format_mebibytes", number(0, 65536), 64, "Larger items aren't remembered."),
+		max_total_mebibytes = setting(at, "max_total_mebibytes", number(0, 1048576), 2048, "Above this, the oldest items are deleted."),
 		rules = setting(at, "rules", list(clipboard_rules.KIND), clipboard_rules.USUAL, "What is remembered, and for how long. The first matching rule applies. Replaces the default rules."),
 	}, ClipboardHistory)
 end
@@ -475,6 +475,16 @@ function Notebook.read(at)
 	}, Notebook)
 end
 
+local Sound = {}
+Sound.__index = Sound
+function Sound.read(at)
+	--: is(at, At)
+	return setmetatable({
+		master_volume_percent = setting(at, "master_volume_percent", whole(0, 100), 100, "Scales everything the app plays. The system's volume isn't changed."),
+		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
+	}, Sound)
+end
+
 local Desktop = {}
 Desktop.__index = Desktop
 function Desktop.read(at)
@@ -503,7 +513,8 @@ function Settings.read(at)
 		graphics_card = setting(at, "graphics_card", card, "none", "GPU that draws windows. none: the CPU draws them. auto: the GPU that the desktop uses. Or the PCI ID of a GPU."),
 		color_notation = setting(at, "color_notation", choice(NOTATIONS), notations.by_id(nil).id, "Notation of picked colors: " .. table.concat(SHOWN, ", ") .. "."),
 		model_limits = ModelLimits.read(section(at, "model_limits", "Limits for 3D models.")),
-		max_drag_preview_megabytes = setting(at, "max_drag_preview_megabytes", number(0, 512), 16, "Largest picture that is previewed in a folder while it's dragged from another app. 0: never."),
+		live_list_interval_seconds = setting(at, "live_list_interval_seconds", number(0.5, 60), 2, "How often a list that measures, such as the running programs, looks again while it's open, in seconds."),
+		max_drag_preview_megabytes = setting(at, "max_drag_preview_megabytes", number(0, 512), 16, "Largest image that is previewed in a folder while it's dragged from another app. 0: never."),
 		edited_jpeg_quality = optional(at, "edited_jpeg_quality", whole(1, 100), "Quality of an edited JPEG that has to be re-encoded, such as after cropping its left or top edge. 100: best, largest.", { unset = "as the file" }),
 		appearance = Appearance.read(section(at, "appearance", "Colors, fonts, transparency and views. by_type overrides default, and by_path overrides by_type.")),
 		default_view = read_views(section(at, "default_view", "How files open, by format.")),
@@ -514,6 +525,7 @@ function Settings.read(at)
 		sharing = Sharing.read(section(at, "sharing", "Sharing with other devices.")),
 		search_index = SearchIndex.read(section(at, "search_index", "Search in file contents.")),
 		notebooks = named(at, "notebooks", Notebook.read, {}, "Folders with notes, with the path as the name."),
+		sound = Sound.read(section(at, "sound", "Volume of videos and sounds.")),
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),
 		key_bindings = entries(at, "key_bindings", TEXTS, commands, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Default: the built-in keys."),
 		pointer_bindings = entries(at, "pointer_bindings", TEXTS, commands, "The same for pointer inputs, such as [\"right:down\"]."),

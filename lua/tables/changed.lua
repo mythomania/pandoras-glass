@@ -488,7 +488,7 @@ function Changed:set(what, puts, added)
 	for _, put in ipairs(puts) do
 		local column, row = self.source.columns[put.column], put.row
 		if not column then return nil, "there is no such column" end
-		if column.is_fixed then return nil, column.name .. " is calculated and can't be changed" end
+		if column.is_fixed then return nil, "“" .. column.name .. "” is a calculated column" end
 		problem = tables.problem_of(self.source.name, self.source.kinds, { put.value })
 		if problem then return nil, problem end
 		if row.unsaved and row.unsaved.is == "removed" then return nil, "this row will be removed" end

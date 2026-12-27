@@ -1,13 +1,17 @@
--- Plays films, and files with sound alone. docs/media.md, "Films in the app", has the reasons.
+-- Plays videos, and audio files. docs/media.md, "Films in the app", has the reasons.
 --
 --   film({ open, play, small, path_of, beside, memory, takes_planes }) -> a Way
---     open, play: linux.system's open_film and play_film. small(from, side, told): told(a picture of the film, at most `side` device pixels large, or nil)
+--     open, play: linux.system's open_film and play_film. small(from, side, told): told(a frame of the video, at most `side` device pixels large, or nil)
 --     takes_planes: film.player's
---     path_of(at): everything.disk's. beside(path): the files with subtitles for this film
+--     path_of(at): everything.disk's. beside(path): the subtitle files for this video
+--     facts(at, told): told(film.facts' Facts of the file there), or told(nil); nil: nothing is said about the video
+--     volumes: nil: a video begins as loud as it is. first(): the volume of one that is opened for the first time; master(): what everything is multiplied by; both from 0 to 1.
+--       set_master(volume), set_first(volume): write the settings
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local display_list = require("draw.list")
+local film_facts = require("film.facts")
 local films = require("film.film")
 local invoking = require("actions.invoking")
 local json = require("web.json")
@@ -27,7 +31,8 @@ local values = require("web.values")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Options = { open = Function({ films.From, films.Opened }, {}), play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }), small = Function({ films.From, Number, Function({ Optional(raster.Image) }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), beside = Function({ String }, { List(Beside) }), memory = memories.Memory, takes_planes = Optional(Function({}, { Boolean })) }
+--: Options = { open = Function({ films.From, films.Opened }, {}), play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }), small = Function({ films.From, Number, Function({ Optional(raster.Image) }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), beside = Function({ String }, { List(Beside) }), facts = Optional(Function({ String, Function({ Optional(film_facts.Facts) }, {}) }, {})), volumes = Optional(Volumes), memory = memories.Memory, takes_planes = Optional(Function({}, { Boolean })) }
+--: Volumes = { first = Function({}, { Number }), master = Function({}, { Number }), set_master = Function({ Number }, {}), set_first = Function({ Number }, {}) }
 --: Named = { title = String, language = String }
 --: extends(films.Sound, Named); extends(films.Text, Named)
 -- tag: what its name has between that of the film and the ending, such as "en".
@@ -114,7 +119,8 @@ return function(o)
 			if begins.is ~= "done" or not recognizing.film(begins.value) or recognizing.picture(begins.value) then return told(nil) end
 			local noted, all, now_ms, last_kept = changes.new(), around.kept:timers(), around.now_ms, kept_of(around.saved)
 			-- Without it, the user has just opened the film, and it plays.
-			local state = last_kept or { at = 0, volume = 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
+			local volumes = o.volumes
+			local state = last_kept or { at = 0, volume = volumes and volumes.first() or 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
 			local plays = last_kept == nil and not around.starts_still
 			local film, player, trouble, gone, is_closed = nil, nil, nil, nil, false
 			--: is(film, Optional(films.Film)); is(player, Optional(players.Player)); is(trouble, Optional(String)); is(gone, Optional(String)); is(is_closed, Boolean)
@@ -154,7 +160,9 @@ return function(o)
 				return at
 			end
 			--: is_function(position, {}, { Number })
-			local function length() return film and film.length or 0 end
+			-- What the container says: the length where the library knows none, as of a WebM that was recorded, and what is said about the film.
+			local facts = nil --: is(facts, Optional(film_facts.Facts))
+			local function length() return film and (film.length or facts and facts.length_seconds) or 0 end
 			--: is_function(length, {}, { Number })
 			-- Something may be different: what is seen, or what the controls say.
 			local function hear()
@@ -535,6 +543,14 @@ return function(o)
 					end, volume_says)
 					add("louder", function() set_volume(state.volume + LOUDER, true) end, volume_says)
 					add("quieter", function() set_volume(state.volume - LOUDER, true) end, volume_says)
+					local all = volumes
+					if all then
+						local function master_says() return "Master volume: " .. percent(all.master()) end
+						--: is_function(master_says, {}, { String })
+						add("master_louder", function() all.set_master(min(1, all.master() + LOUDER)) end, master_says)
+						add("master_quieter", function() all.set_master(max(0, all.master() - LOUDER)) end, master_says)
+						add("use_as_default_volume", function() all.set_first(state.volume) end, function() return "Default volume: " .. percent(state.volume) end)
+					end
 				end
 				local function speed_says() return "Speed: " .. speed_text(state.speed) end
 				--: is_function(speed_says, {}, { String })
@@ -563,7 +579,7 @@ return function(o)
 					end
 					close_film()
 					film, trouble, size, picture, image, lines, texts = new, nil, nil, nil, nil, {}, {}
-					if not new then trouble = why or "The file can't be read."
+					if not new then trouble = why or "it can't be read"
 					else
 						for i, one in ipairs(new.texts) do
 							local text = { id = "own " .. i, label = name_of(one) or "Track " .. i, n = i, path = nil } --: is(text, Text)
@@ -604,6 +620,13 @@ return function(o)
 			local offered = nil --: is(offered, Optional(way.View))
 			load(function()
 				if is_closed then return end
+				if o.facts then
+					o.facts(around.at(), function(found)
+						if is_closed then return end
+						facts = found
+						noted:wrote("")
+					end)
+				end
 				local is_plain = not has_picture()
 				local view = { page = function()
 					noted:read("")
@@ -619,10 +642,20 @@ return function(o)
 				end, zoom = not is_plain and placed.zoom or nil, large = function()
 					noted:read("")
 					return has_picture() and large or nil
+				end, about = function()
+					noted:read("")
+					local known = facts
+					if not known then return nil end
+					local out = {} --: is(out, List(String))
+					local seconds, w, h, codec = known.length_seconds, known.width_px, known.height_px, known.video_codec or known.audio_codec
+					if seconds then out[#out + 1] = film_facts.clock(seconds) end
+					if w and h then out[#out + 1] = w .. " × " .. h end
+					if codec then out[#out + 1] = codec end
+					return out[1] and table.concat(out, " · ") or nil
 				end, toolbars = function() return player and { bar } or {} end, choosers = settings, actions = actions, label = label, says = function()
 					noted:read("")
 					noted:read("now")
-					return gone or trouble and "Can't play the file: " .. trouble or player and player.problem and "Some of it can't be played: " .. player.problem or nil
+					return gone or trouble and "Can't play the file: " .. trouble .. (trouble:find("%.%s*$") and "" or ".") or player and player.problem and "Some of it can't be played: " .. player.problem .. (player.problem:find("%.%s*$") and "" or ".") or nil
 				end, out = function()
 					state.at = position()
 					-- Near the end, there's nothing left to go on with.

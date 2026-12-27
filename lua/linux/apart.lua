@@ -45,7 +45,7 @@ local function apart(c, memory, tools)
 		if ok then id, why = ending.spawn(path, actions, attributes, arguments, environment) end
 		c.posix_spawn_file_actions_destroy(actions)
 		c.posix_spawnattr_destroy(attributes)
-		if not id then return nil, why and c.strerror(why) or "no reason given" end
+		if not id then return nil, why and c.strerror(why) or "unknown error" end
 		running[#running + 1] = id
 		tools.wake(look, tools.now_ms() + LOOK_MS)
 		return true, nil

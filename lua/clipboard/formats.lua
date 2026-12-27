@@ -112,7 +112,7 @@ function M.label(type_)
 	if type_ == "text/uri-list" or type_ == "application/x-everything-things" then return "Files" end
 	if type_ == "application/x-everything-cells" then return "Table" end
 	local picture = type_:match("^image/([%w]+)")
-	if picture then return "Picture (" .. (picture == "jpeg" and "JPEG" or picture:upper()) .. ")" end
+	if picture then return "Image (" .. (picture == "jpeg" and "JPEG" or picture:upper()) .. ")" end
 	return nil
 end
 --: is_function(M.label, { String }, { Optional(String) })

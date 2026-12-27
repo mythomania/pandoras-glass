@@ -115,7 +115,7 @@ return function(memory)
 			--: is(which, Number); is(zeros, Number); is(v, Number)
 			local size, rest = 0, v < 0 and -v or v
 			while rest > 0 do size, rest = size + 1, rshift(rest, 1) end
-			if size > most then error("the picture is damaged", 0) end
+			if size > most then error("the image is damaged", 0) end
 			sink(which, zeros * 16 + size, v < 0 and v + lshift(1, size) - 1 or v, size)
 		end
 		return function(i, values, from)

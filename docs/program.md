@@ -59,7 +59,7 @@ These present the actions, and can be replaced without changing things, Ways or 
 - **Controls next to the thing** (`ui/beside.lua`): the name and handles. They appear on hover, can be outside of the window, and stay while the pointer moves to them (WCAG 1.4.13). The name is for renaming, and dragging it copies or moves the file. Dragging the handle moves the window.
 - **Layout around the thing** (`everything/around.lua`): a function that receives the page and the actions. Currently it adds nothing. A toolbar, menu bar or tabs would be another function there, selected by `shipped.around`.
 
-**Defaults are data in `everything/shipped.lua`:** labels, shortcuts, menu positions and the look. A text's own actions are in `ui/text_commands.lua`. The user's changes are saved separately and override them. There's no settings page for shortcuts yet, only `keys` and `pointer` in the state file.
+**Defaults are data in `everything/shipped.lua`:** labels, shortcuts, menu positions and the look. Every text a person sees (labels, notices, errors, prompts, tooltips, setting descriptions) is worded to [texts.md](texts.md). A text's own actions are in `ui/text_commands.lua`. The user's changes are saved separately and override them. There's no settings page for shortcuts yet, only `keys` and `pointer` in the state file.
 
 Differences from ~/git/interact: actions report their end by a callback, since there are no promises here, and pending work is an object with `cancel` (`actions/pending.lua`). The menu only appears after a third of a second, or on a click. Bindings have no releases, holds, sequences or gamepads. Search results aren't ranked by use, only actions are.
 
