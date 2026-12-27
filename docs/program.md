@@ -99,6 +99,9 @@ If another program has changed the file, it isn't overwritten: the window offers
 - Nothing is overwritten. If a name is taken, a number is added. The system call guarantees this, even if another program creates the file at the same moment.
 - **Moving to another file system** copies everything, checks that nothing was changed meanwhile, and only then removes the originals (`files/disk_work.lua`). If it fails or is stopped before that, the copy is removed. It isn't built for Windows.
 - While a folder keeps changing, it's listed again more seldom the longer that takes (`everything/paced.lua`).
+- **A folder window keeps a name and about 100 bytes of status per file** (`everything/listed.lua`). The rest is made for the rows that are drawn, and for what is selected. With 30,000 files, that's 13 MB more than an empty folder. Selecting all of them takes about 5 s and 300 MB, because the actions need each thing.
+- **A folder's tile has a count and the first 12 names,** and isn't watched. It's made again when its folder's date has changed, which the window looks at when it gets the keyboard. In a web page, it needs "Reload".
+- **Several items are moved one after the other,** about 100 per second.
 - Read-only files aren't replaced.
 - Deleted files go to the system's trash (`files/trash.lua`).
 - "Delete permanently" (`deleting.lua`) counts what goes before it can be confirmed, and also removes unsaved changes, undo steps and index entries of it. Links are deleted themselves, except in a window that was opened through one: there the original is deleted, and the question says so. Folders that contain another file system are refused.

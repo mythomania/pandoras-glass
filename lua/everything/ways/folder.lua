@@ -82,7 +82,8 @@ return function(o)
 		-- held: what is dragged over it, as an item that isn't there yet. held_key: its name, and a number if there is one of that name.
 		local held, held_key = nil, nil --: is(held, Optional(way.Held)); is(held_key, Optional(String))
 		local over = nil --: is(over, Optional(String))
-		local look_again, is_told = nil, false
+		local look_again, ask_again, is_told = nil, nil, false
+		--: is(ask_again, Optional(Function({}, {})))
 		--: is(look_again, Optional(Function({ Optional(Function({}, {})) }, {})))
 		local list_folder = around.list or function(at, _, done) listed.list(reach, types, at, done) end
 		--: is_function(list_folder, { String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})
@@ -122,18 +123,24 @@ return function(o)
 		local choice = kept:choice("all")
 		local list = nil --: is(list, Optional(lists.ListBox))
 		-- The last answer, since it's asked for several times in a row, and making thousands of things takes seconds.
-		local last_all, last_keys, last_chosen = nil, {}, {} --: is(last_all, Optional(listed.Listed)); is(last_keys, List(String)); is(last_chosen, List(Thing))
+		local last_all, last_keys, last_chosen, last_marks = nil, {}, {}, {} --: is(last_all, Optional(listed.Listed)); is(last_marks, Map(String, String)); is(last_keys, List(String)); is(last_chosen, List(Thing))
 		local function chosen()
 			local keys = list and list:chosen() or {}
 			local is_known = last_all == all_now and #keys == #last_keys
 			if is_known then for i, key in ipairs(keys) do if last_keys[i] ~= key then is_known = false end end end
 			if is_known then return last_chosen end
-			local out = {} --: is(out, List(Thing))
+			-- After the folder was read again, those that are still the same needn't be made again.
+			local before = {} --: is(before, Map(String, Thing))
+			for _, one in ipairs(last_chosen) do before[one.name] = one end
+			local out, names, marks = {}, {}, {} --: is(out, List(Thing)); is(names, List(String)); is(marks, Map(String, String))
 			for _, key in ipairs(keys) do
-				local one = thing_at(key)
+				local at, there = all_now.index[key], before[key]
+				local mark = at and all_now.mark(at)
+				local one = there and mark and mark == last_marks[key] and there or thing_at(key)
 				if one then out[#out + 1] = one end
+				marks[key], names[#names + 1] = mark, key
 			end
-			last_all, last_keys, last_chosen = all_now, keys, out
+			last_all, last_keys, last_chosen, last_marks = all_now, names, out, marks
 			return out
 		end
 		--: is_function(chosen, {}, { List(Thing) })
@@ -680,7 +687,8 @@ return function(o)
 					if one and one.type == thing.LINK then links[#links + 1] = one end
 				end
 				if #links > 0 then around.small_again(links) end
-				if look_again then look_again() end
+				-- Called after each of thousands of files that are moved.
+				if ask_again then ask_again() end
 			end, reload = function(done)
 				local now = searching
 				if now then now.again() end
@@ -763,6 +771,7 @@ return function(o)
 			end)
 		end
 		local pace = paced.new({ now_ms = around.now_ms, after = function(ms, run) around.timers:after(ms, run) end }, function(done) if look_again then look_again(done) end end)
+		ask_again = pace.ask
 		pace.ask()
 		around.follow(folder_at, nil, pace.ask)
 	end
