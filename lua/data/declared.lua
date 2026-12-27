@@ -3,8 +3,7 @@
 --   A table of settings is a function read(at) -> a record with a Setting for each line, made with these:
 --     setting(at, name, kind, usual, about, more) -> Setting. optional(at, name, kind, about, more) -> the same, whose value is nil if it isn't set
 --     entries(at, name, kind, known, about, more) -> Entries: a table whose names aren't settings. known: the names that people are offered
---     section(at, name, about) -> the `at` for a table inside: colors = Colors.read(section(at, "colors", "Colors.")). whole_section(...): the same for one that doesn't mix with the same table of a lower layer
---       whole_table(at) -> Table, inside such a declaration: is_there: whether a layer has it. to_empty, drop: Changes, as an empty one counts, too
+--     section(at, name, about) -> the `at` for a table inside: colors = Colors.read(section(at, "colors", "Colors."))
 --     cascade(...): as section, for one whose lines are all of one kind. A line that isn't there is as the line `default` of the same table, if that is there
 --     named(at, name, read, known, about) -> Named: a table with any number of tables, by the names that people give them
 --     has_mistake(at, so) -> whether the table isn't one or has names that aren't declared; for a declaration that has to be careful then, after its last line. so: what follows from that, for the person
@@ -30,7 +29,6 @@ local M = {}
 --: local Json = json.Json
 --: Fields = Map(String, Json)
 --: Change = { names = List(String), value = Optional(Json) }
---: Table = { is_there = Boolean, to_empty = Change, drop = Change }
 --: Known = { name = String, about = Optional(String) }
 -- is_one: it doesn't mix with the same table of a lower layer. gone_with: by line, the lines that hide it if a higher layer has them
 --: Rule = { is_one = Boolean, gone_with = Map(String, List(String)) }
@@ -318,15 +316,8 @@ end
 --: is_function(within, { At, String, String, Boolean, Boolean }, { At })
 function M.section(at, name, about) return within(at, name, about, false, false) end
 --: is_function(M.section, { At, String, String }, { At })
-function M.whole_section(at, name, about) return within(at, name, about, true, false) end
---: is_function(M.whole_section, { At, String, String }, { At })
 function M.cascade(at, name, about) return within(at, name, about, false, true) end
 --: is_function(M.cascade, { At, String, String }, { At })
-function M.whole_table(at)
-	--: is(at, At)
-	return { is_there = #at.layers > 0, to_empty = { names = at.names, value = object({}) }, drop = { names = at.names, value = nil } }
-end
---: is_function(M.whole_table, { At }, { Table })
 
 function M.entries(at, name, kind, known, about, more)
 	--: is(at, At); is(name, String); is(kind, Kind(T)); is(known, List(Known)); is(about, String); is(more, Optional(More(T)))

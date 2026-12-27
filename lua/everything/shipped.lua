@@ -18,7 +18,9 @@ local M = {}
 --   about: what it does, for a label that doesn't tell it from another one: shown while the pointer is over its button, and beside it in the search
 --   words: more search words that find it in the search window, such as earlier labels. They aren't shown
 --   is_destructive: what it takes away can't be had back afterwards, by undoing or from the trash, or is work that isn't saved. It's shown in the color `danger` wherever it's offered
---: Person = { about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
+--   question: for a function of a thing that is_destructive: what is asked before it's called (everything.confirm): the text before and the text after the thing's name in quotes, or how many there are.
+--     `about` is what the question says below it
+--: Person = { question = Optional(List(String)), about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
@@ -238,6 +240,7 @@ M.people = {
 	pause = { label = "Pause", words = "stop suspend freeze", of_interface = true },
 	go_on = { label = "Continue", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", words = "quit terminate close stop", of_interface = true },
+	end_now = { label = "End now…", question = { "End ", " now?" }, about = "It ends at once, with all that it started. Unsaved work there is lost.", words = "kill force quit terminate stop", is_destructive = true, is_apart = true, of_interface = true },
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
@@ -283,6 +286,8 @@ M.people = {
 	mute = { label = "Mute", words = "sound volume silent unmute", is_here = true },
 	previous_audio = { label = "Previous audio file", words = "sound song track back", is_here = true },
 	next_audio = { label = "Next audio file", words = "sound song track skip", is_here = true },
+	close_player = { label = "Close player", words = "stop audio sound", is_here = true },
+	next_visualization = { label = "Next visualization", words = "spectrum oscilloscope waveform analyzer bars none", is_here = true },
 	louder = { label = "Increase volume", words = "sound louder up", is_here = true },
 	quieter = { label = "Decrease volume", words = "sound quieter down", is_here = true },
 	master_louder = { label = "Increase master volume", words = "sound louder everything app", is_here = true },
@@ -519,7 +524,7 @@ M.bindings = {
 	{ id = "previous_tool", scope = "thing", keys = { "[" } },
 	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
 	-- As in mpv, VLC and browsers, as far as they agree. A click on the video plays or pauses and the wheel over it moves through it, as the user said. Not bound to anything yet: "content:double".
-	{ id = "play_pause", scope = "thing", keys = { "space", "k" }, pointer = { "content:click" } },
+	{ id = "play_pause", scope = "thing", keys = { "space", "k", "media_play" }, pointer = { "content:click" } },
 	{ id = "back", scope = "thing", keys = { "left" }, pointer = { "timeline:wheel:down", "wheel:down" } },
 	{ id = "forward", scope = "thing", keys = { "right" }, pointer = { "timeline:wheel:up", "wheel:up" } },
 	{ id = "back_short", scope = "thing", keys = { "shift+left" } },
@@ -530,8 +535,10 @@ M.bindings = {
 	{ id = "previous_picture", scope = "thing", keys = { "," } },
 	{ id = "next_picture", scope = "thing", keys = { "." } },
 	{ id = "mute", scope = "thing", keys = { "m" } },
-	{ id = "previous_audio", scope = "thing" },
-	{ id = "next_audio", scope = "thing" },
+	{ id = "previous_audio", scope = "thing", keys = { "media_previous" } },
+	{ id = "next_audio", scope = "thing", keys = { "media_next" } },
+	{ id = "close_player", scope = "thing" },
+	{ id = "next_visualization", scope = "thing" },
 	{ id = "louder", scope = "thing", keys = { "up" }, pointer = { "volume:wheel:up" } },
 	{ id = "quieter", scope = "thing", keys = { "down" }, pointer = { "volume:wheel:down" } },
 	{ id = "master_louder", scope = "thing", keys = { "ctrl+up" } },

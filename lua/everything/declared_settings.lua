@@ -218,10 +218,10 @@ function WindowControls.read(at)
 		playback_speed = setting(at, "playback_speed", SWITCH, true, "The playback speed."),
 		audio_track = setting(at, "audio_track", SWITCH, true, "The audio track."),
 		subtitles = setting(at, "subtitles", SWITCH, true, "The subtitles."),
-		folder_filter = setting(at, "folder_filter", SWITCH, true, "The folder filter."),
+		list_filter = setting(at, "list_filter", SWITCH, true, "The filter of folders and other lists."),
 		table_filter = setting(at, "table_filter", SWITCH, true, "The table filter."),
 		sort_order = setting(at, "sort_order", SWITCH, true, "The sort order of folders and tables."),
-		folder_layout = setting(at, "folder_layout", SWITCH, true, "The view switch: tiles or list."),
+		list_layout = setting(at, "list_layout", SWITCH, true, "The view switch of folders and other lists: tiles or list."),
 	}, WindowControls)
 end
 
@@ -516,6 +516,11 @@ function Sound.read(at)
 		master_volume_percent = setting(at, "master_volume_percent", whole(0, 100), 100, "Scales everything the app plays. The system's volume isn't changed."),
 		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
 		after_playing = setting(at, "after_playing", choice({ "stop", "next", "repeat" }), "stop", "After an audio file played in a folder ends. next: the folder's next audio file plays. repeat: the same file plays again."),
+		visualization = setting(at, "visualization", choice({ "spectrum", "oscilloscope", "none" }), "spectrum", "What moves with the audio that plays. none: nothing is computed."),
+		spectrum_bars = setting(at, "spectrum_bars", whole(4, 128), 24, "Number of bars of the spectrum."),
+		spectrum_scale = setting(at, "spectrum_scale", choice({ "log", "mel" }), "log", "Frequency scale of the spectrum, 40 Hz–16 kHz."),
+		spectrum_fall_ms = setting(at, "spectrum_fall_ms", whole(0, 5000), 500, "Time a bar of the spectrum takes to fall from the top, in milliseconds. 0: bars don't fall slowly."),
+		spectrum_hold_ms = setting(at, "spectrum_hold_ms", whole(0, 5000), 700, "Time a peak mark of the spectrum stays before it falls, in milliseconds."),
 	}, Sound)
 end
 

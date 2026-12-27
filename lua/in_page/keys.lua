@@ -7,7 +7,7 @@ local texts = require("unicode.texts")
 
 local M = {}
 
-local NAMES = { ArrowUp = "up", ArrowDown = "down", ArrowLeft = "left", ArrowRight = "right", PageUp = "page_up", PageDown = "page_down", Home = "home", End = "end", Enter = "enter", Escape = "escape", Tab = "tab", Backspace = "backspace",
+local NAMES = { ArrowUp = "up", ArrowDown = "down", ArrowLeft = "left", ArrowRight = "right", PageUp = "page_up", MediaPlayPause = "media_play", MediaTrackPrevious = "media_previous", MediaTrackNext = "media_next", PageDown = "page_down", Home = "home", End = "end", Enter = "enter", Escape = "escape", Tab = "tab", Backspace = "backspace",
 	Delete = "delete", Insert = "insert", [" "] = "space" } --: is(NAMES, Map(String, String))
 local ALONG = { left = true, right = true, home = true, ["end"] = true } --: is(ALONG, Set(String))
 local ACROSS = { up = true, down = true, page_up = true, page_down = true } --: is(ACROSS, Set(String))

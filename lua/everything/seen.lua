@@ -109,7 +109,7 @@ local function hidden_by(controls)
 	local shows = {
 		name = controls.title.value, handle = controls.move_handle.value, copy_path = controls.copy_path_button.value, info = controls.metadata_button.value, actions = controls.action_buttons.value, more = controls.menu_button.value,
 		tools = controls.editing_tools.value, changes = controls.unsaved_changes_buttons.value, player = controls.playback_controls.value, speed = controls.playback_speed.value, sound_track = controls.audio_track.value,
-		subtitles = controls.subtitles.value, filter = controls.folder_filter.value, filter_rows = controls.table_filter.value, sort = controls.sort_order.value, layout = controls.folder_layout.value,
+		subtitles = controls.subtitles.value, filter = controls.list_filter.value, filter_rows = controls.table_filter.value, sort = controls.sort_order.value, layout = controls.list_layout.value,
 	} --: is(shows, Map(String, Boolean))
 	return function(id) return shows[id] == false end
 end
