@@ -418,9 +418,6 @@ copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):
 -- Properties that people set (docs/properties.md). Without the store there is nowhere for those that a thing can't keep itself, so nothing is offered.
 -- Searches saved as places (everything.saved_searches), kept in the same store. They search as the search window does, which the program has once it's there.
 local saved_searches
-saved_searches = clipboard.keeper and require("everything.saved_searches").new({ store = clipboard.keeper.person, tools = tools_, look = function(words, add, ended, reads) return program.search(words, add, ended, reads) end,
-	in_store = set_properties and set_properties.find_kept or nil, path_of = on_disk.path_of, folder = disk.at, roots = function() return program.searched_folders() end,
-	begin = function(at, listing) begins[at] = function(side) return require("everything.search_rows_carried").Listing(side).write(listing, at) end end }) or nil
 local set_properties
 if clipboard.keeper then
 	local kept = require("finding.settable_in_store")({ store = clipboard.keeper.person, tools = tools_ })
@@ -430,6 +427,9 @@ if clipboard.keeper then
 		properties = require("everything.set_properties").new({ kept = kept, path_of = on_disk.path_of, folder = disk.at,
 			changed = function() if saved_searches then saved_searches.changed() end end }) })
 end
+saved_searches = clipboard.keeper and require("everything.saved_searches").new({ store = clipboard.keeper.person, tools = tools_, look = function(words, add, ended, reads) return program.search(words, add, ended, reads) end,
+	in_store = set_properties and set_properties.find_kept or nil, path_of = on_disk.path_of, folder = disk.at, roots = function() return program.searched_folders() end,
+	begin = function(at, listing) begins[at] = function(side) return require("everything.search_rows_carried").Listing(side).write(listing, at) end end }) or nil
 local shelf
 do
 -- Where files are put for a short time: other programs, or a restart, can remove them.
