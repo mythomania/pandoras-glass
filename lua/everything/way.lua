@@ -148,7 +148,7 @@ M.STOPPED = "It was stopped."
 --   follow_link(address): somebody pressed a link in the thing. A web address opens in the browser, everything else is a file, seen from the thing. nil: nothing can be opened
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
 -- change_model(f): f(its settings for models) -> the Change of one. nil: nothing can be written here.
--- arrange(arranged): what the settings say of this folder; what is nil in it stays. look_for_folders(what): what it says of that ("sort", "filter" or "layout") holds for all folders from now on. nil: nothing can be written here. clock(): nil: nobody knows it
+-- arrange(kind, arranged): what the settings say of this list, whose kind has that id (everything.list_kinds); what is nil in it stays. arrange_all(kind, what): what they say of that ("sort", "filter" or "layout") for this list holds for all lists of its kind from now on. nil: nothing can be written here. clock(): nil: nobody knows it
 -- A file that the program itself uses, such as its settings. While a window shows it, the text in the window applies, even if it isn't saved yet.
 --   description: the allowed content
 --   problem(): why it can't be written, or nil
@@ -197,9 +197,9 @@ M.STOPPED = "It was stopped."
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
 --:   is_cut = Optional(Function({ String }, { Boolean })),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(thing.Thing) })),
---:   arrange = Optional(Function({ arranging.Arranged }, {})),
+--:   arrange = Optional(Function({ String, arranging.Arranged }, {})),
+--:   arrange_all = Optional(Function({ String, OneOf("sort", "filter", "layout") }, {})),
 --:   change_model = Optional(Function({ Function({ declared_settings.Model }, { declared.Change }) }, {})),
---:   look_for_folders = Optional(Function({ OneOf("sort", "filter", "layout") }, {})),
 --:   clock = Optional(Function({}, { arranging.Clock })),
 --:   written = Optional(arranging.Written),
 --:   opens = Function({ controls.Press }, { Boolean }),
