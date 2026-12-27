@@ -6,18 +6,14 @@
 --     sandbox.lua's in_pieces has it
 local bit = require("bit")
 local memories = require("bind.memory")
+local blocks_of = require("picture.jpeg_blocks")
 local raster = require("draw.raster")
 
 local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
 local floor, max, min = math.floor, math.max, math.min
 
--- Of what annex K divides by, as libjpeg counts quality: 80.
-local SCALE = 40
--- Annex K.1 and K.2, by rows.
-local LIGHT = { 16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62,
-	18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99 }
-local COLOR = { 17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, 99, 99, 99, 99, 99, 99,
-	99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99 }
+-- As libjpeg counts it.
+local QUALITY = 80
 -- Annex K.3: how many codes there are of 1 to 16 bits, and what they are for.
 local LIGHT_DC = { counts = "\0\1\5\1\1\1\1\1\1\0\0\0\0\0\0\0", symbols = "\0\1\2\3\4\5\6\7\8\9\10\11" } --: is(LIGHT_DC, Huffman)
 local COLOR_DC = { counts = "\0\3\1\1\1\1\1\1\1\1\1\0\0\0\0\0", symbols = "\0\1\2\3\4\5\6\7\8\9\10\11" } --: is(COLOR_DC, Huffman)
@@ -32,30 +28,6 @@ local COLOR_AC = { counts = "\0\2\1\2\4\4\3\4\7\5\4\4\0\1\2\119",
 return function(memory)
 	--: is(memory, memories.Memory)
 
-	-- For each place in the zigzag of figure 5, the place in a block.
-	local zigzag = memory.Int32s(64)
-	do
-		local x, y, is_up = 0, 0, true
-		for i = 0, 63 do
-			zigzag:set(i, y * 8 + x)
-			if is_up then
-				if x == 7 then y, is_up = y + 1, false elseif y == 0 then x, is_up = x + 1, false else x, y = x + 1, y - 1 end
-			else
-				if y == 7 then x, is_up = x + 1, true elseif x == 0 then y, is_up = y + 1, true else x, y = x - 1, y + 1 end
-			end
-		end
-	end
-	-- Annex A.3.3, one direction: by frequency, then by place.
-	local cosines = memory.Doubles(64)
-	for u = 0, 7 do
-		for x = 0, 7 do cosines:set(u * 8 + x, (u == 0 and 0.5 ^ 0.5 or 1) / 2 * math.cos((2 * x + 1) * u * math.pi / 16)) end
-	end
-	local function divisors(table_of)
-		--: is(table_of, List(Number))
-		local all = memory.Doubles(64)
-		for i, n in ipairs(table_of) do all:set(i - 1, max(1, min(255, floor((n * SCALE + 50) / 100)))) end
-		return all
-	end
 	-- Annex C.2
 	local function codes(huffman)
 		--: is(huffman, Huffman)
@@ -72,9 +44,11 @@ return function(memory)
 		end
 		return all
 	end
-	local light_divisors, color_divisors = divisors(LIGHT), divisors(COLOR)
+	local shared = blocks_of(memory)
+	local light_table, color_table = shared.tables(QUALITY)
+	local light_divisors, color_divisors = shared.divisors(light_table), shared.divisors(color_table)
 	local light_dc, color_dc, light_ac, color_ac = codes(LIGHT_DC), codes(COLOR_DC), codes(LIGHT_AC), codes(COLOR_AC)
-	local values, half, block = memory.Doubles(64), memory.Doubles(64), memory.Int32s(64)
+	local block = memory.Int16s(64)
 
 	local function two(n) return string.char(floor(n / 256), n % 256) end
 	--: is_function(two, { Number }, { String })
@@ -83,13 +57,14 @@ return function(memory)
 		--: is(data, String)
 		return "\255" .. mark .. two(#data + 2) .. data
 	end
-	local function in_zigzag(all)
-		--: is(all, memories.Doubles)
-		local out = {}
-		--: is(out, List(String))
-		for i = 0, 63 do out[i + 1] = string.char(all:get(zigzag:get(i))) end
+
+	local function digits(list)
+		--: is(list, List(Number))
+		local out = {} --: is(out, List(String))
+		for i, n in ipairs(list) do out[i] = string.char(n) end
 		return table.concat(out)
 	end
+	--: is_function(digits, { List(Number) }, { String })
 
 	return function(image, pause)
 		--: is(image, raster.Image)
@@ -154,25 +129,7 @@ return function(memory)
 				larger:copy(0, bytes, 0, count)
 				bytes, room = larger, room * 2
 			end
-			for i = 0, 7 do
-				local at = (y + i) * row + x
-				for u = 0, 7 do
-					local sum = 0
-					for k = 0, 7 do sum = sum + plane:get(at + k) * cosines:get(u * 8 + k) end
-					half:set(i * 8 + u, sum)
-				end
-			end
-			for u = 0, 7 do
-				for v = 0, 7 do
-					local sum = 0
-					for k = 0, 7 do sum = sum + half:get(k * 8 + u) * cosines:get(v * 8 + k) end
-					values:set(v * 8 + u, sum)
-				end
-			end
-			for i = 0, 63 do
-				local at = zigzag:get(i)
-				block:set(i, floor(values:get(at) / by:get(at) + 0.5))
-			end
+			shared.turn(plane, y * row + x, row, by, 0, block)
 			local first, zeros = block:get(0), 0
 			put_value(dc, 0, first - last)
 			for i = 1, 63 do
@@ -201,7 +158,7 @@ return function(memory)
 			if pause then pause() end
 		end
 		if kept_bits > 0 then put(lshift(1, 8 - kept_bits) - 1, 8 - kept_bits) end
-		return "\255\216" .. segment("\224", "JFIF\0\1\2\0\0\1\0\1\0\0") .. segment("\219", "\0" .. in_zigzag(light_divisors) .. "\1" .. in_zigzag(color_divisors))
+		return "\255\216" .. segment("\224", "JFIF\0\1\2\0\0\1\0\1\0\0") .. segment("\219", "\0" .. digits(light_table) .. "\1" .. digits(color_table))
 			.. segment("\192", "\8" .. two(h) .. two(w) .. "\3\1\34\0\2\17\1\3\17\1")
 			.. segment("\196", "\0" .. LIGHT_DC.counts .. LIGHT_DC.symbols .. "\16" .. LIGHT_AC.counts .. LIGHT_AC.symbols .. "\1" .. COLOR_DC.counts .. COLOR_DC.symbols .. "\17" .. COLOR_AC.counts .. COLOR_AC.symbols)
 			.. segment("\218", "\3\1\0\2\17\3\17\0\63\0") .. bytes:text(0, count) .. "\255\217"

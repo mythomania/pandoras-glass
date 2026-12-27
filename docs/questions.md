@@ -4,6 +4,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 ## Editing and cropping
 - **Dropping a cropped, unsaved image onto a folder** moves the uncropped original. Taken: left as it is.
+- **An edited JPEG that is encoded again** loses a little quality each time it's saved. Taken: it isn't announced, and the quality follows the file unless `jpeg_quality` is set.
 
 
 ## Texts and code

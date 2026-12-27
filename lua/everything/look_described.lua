@@ -194,6 +194,7 @@ return function(ids, cards)
 			field("textures_mb", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most that all pictures on a 3D model take, in MB. Above it the largest are shown less sharp. Usually 256."),
 		}), "Limits for 3D models."),
 		field("preview_drops_mb", { is = "number", is_whole = false, least = 0, most = 512 }, "Largest picture, in MB, that is previewed in a folder while it's dragged from another application. 0: never."),
+		field("jpeg_quality", { is = "number", is_whole = true, least = 1, most = 100 }, "Quality of an edited JPEG picture that has to be encoded again as a whole, as when its left or top edge was cropped. 100: best, and largest. Not set: as the file was."),
 		field("as", { is = "text", choices = { "dark", "light" } }, "Theme. Not set: as the system."),
 		field("all", partial, "Everywhere."),
 		field("light", partial, "Only with the light theme."),
