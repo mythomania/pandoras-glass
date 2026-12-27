@@ -646,6 +646,12 @@ return function(browser, parts)
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
 	local program = { reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
+		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
+		restart = nil, open_with = nil, share = nil, held = nil,
+		-- What is shared can only be moved to the trash from another device.
+		delete = nil,
+		-- What a page doesn't have yet: where a file is from on the web, search in files, picking a color, the next file in the same window.
+		origin_of = nil, open_link = nil, download_from = nil, find_around = nil, pick_color = nil, switch = nil,
 		look = { seen = seen, is_dark = look.is_dark, by = here.by, again_from = function() return nil end, clearer = here.clearer, set_editor = here.set_editor, has_own = here.has_own, said = here.said, change = here.change, change_all = here.change_all, for_type = here.for_type, for_all = here.for_all, usual = here.usual, for_folders = here.for_folders },
 		link_to = function(one) return link_to(one.at) end, applied = function() return nil end, path_of = function() return nil end, says_of = function(at) return is_removed(at) and "In the trash" or nil end, file_with = function() return nil end, files_at = function() return nil end, indexing_of = function() return nil end,
 		confirm = function(asked)
@@ -692,7 +698,7 @@ return function(browser, parts)
 			end
 			save()
 			return true
-		end, quit = function() end, left = function() end, restored = function() end, came_forward = function() end } --: is(program, thing_windows.Program)
+		end, quit = function() end, left = function() end, restored = function() end, came_forward = function() end } --: is_whole(program, thing_windows.Program)
 
 	-- Opening ------------------------------------------------------------------------------------------------------------
 

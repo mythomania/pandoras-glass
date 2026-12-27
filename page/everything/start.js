@@ -1,5 +1,5 @@
-// Starts the program in a browser (lua/everything/page_program.lua) with `window`, and with what is written in JavaScript here.
-import start from "./page_program.js";
+// Starts the program in a browser (lua/in_page/program.lua) with `window`, and with what is written in JavaScript here.
+import start from "../in_page/program.js";
 import { FILES } from "../window/transfer.js";
 import { side } from "../web/asking.js";
 import { dragged, downloading } from "./downloading.js";
@@ -11,7 +11,7 @@ import { presentation } from "./page_presentation.js";
 import { there } from "./reach.js";
 import { unsaved } from "./unsaved.js";
 import { uploading } from "./uploading.js";
-/** @import { Parts } from "./page_program.js" */
+/** @import { Parts } from "../in_page/program.js" */
 
 /** @type {any} Where what is here has other fields than what Lua has under that name: pictures have an address instead of pixels, and a text field has its text as a string. */
 const parts = {
@@ -20,7 +20,7 @@ const parts = {
 	// Texts are as large as the fonts of the settings make them; the browser has the rest.
 	person_of: (/** @type {() => import("./seen.js").Seen} */ seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) }),
 	letters: (/** @type {number} */ size) => ({ size }),
-	colorer: (/** @type {import("./page_program.js").Color} */ color) => ({ open: (/** @type {string} */ language, /** @type {unknown} */ _, /** @type {string | undefined} */ around) => ({ ask: (/** @type {string} */ text, /** @type {any} */ told) => color({ language, around, text }, told) }) }),
+	colorer: (/** @type {import("../in_page/program.js").Color} */ color) => ({ open: (/** @type {string} */ language, /** @type {unknown} */ _, /** @type {string | undefined} */ around) => ({ ask: (/** @type {string} */ text, /** @type {any} */ told) => color({ language, around, text }, told) }) }),
 	help_with: (/** @type {import("../ui/field.js").Field} */ field, /** @type {any} */ helping) => field.help_with(helping),
 	offer: (/** @type {any} */ things, /** @type {string} */ verb, /** @type {any} */ types) => offer(things, verb, dragged(types, things)),
 	unsaved(/** @type {string} */ share) {
