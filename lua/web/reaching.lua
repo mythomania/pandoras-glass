@@ -7,6 +7,8 @@
 --     JSON, if it takes something. All else in it only makes the address another one for a browser
 --   Answer: status, type and body as HTTP has them; lasts: the same address gives the same for good, as the function is results.Lasting, and each thing that it's
 --     about has a hash in its address with the time of its last change in it; holds: what is in it, by what results.Content and Password mark; again_in_seconds: only for a 503
+--   reached:content(at, told) -> a Running: told(a Result of a Stream), of a thing that has read_part, such as a file. It's asked for each time, so that it's only found while the device may see it.
+--     size_bytes: nil if unknown. tag: names this content for good, or nil. read(from_byte, count_bytes, told): fewer bytes only at its end
 --   For whoever shows things in this very program:
 --   reached:find(at, told): the Entry of what is there by now, for which the last function on the way is called again. reached:call(at, name, given, hear) -> a Running: any function; given: what it takes, or nil. What comes of one that changes something is at
 --     "calls/…", which is there as long as it's kept, and the way to it is never gone again, as that would change something again
@@ -38,6 +40,7 @@ local DIGITS = 12
 --: local Json = json.Json
 --: Beginnings = Map(String, Function({ carried.Side }, { String }))
 --: Answer = { status = Number, type = String, body = String, holds = carried.Holds, lasts = Boolean, again_in_seconds = Optional(Number) }
+--: Stream = { size_bytes = Optional(Number), tag = Optional(String), read = Function({ Number, Number, results.Told(String) }, { results.Running }) }
 --: Options = { begins = Beginnings, log = Function({ String }, {}), change_key = Optional(Function({}, { String })) }
 -- is_dated: when it was changed is in the hash.
 --: Given = { entry = carried.Entry, hash = String, is_dated = Boolean }
@@ -318,6 +321,30 @@ function Reached:get(at, name, query, hear)
 	return ask(self, at, name, with, nil, tell)
 end
 --: is_function(Reached.get, { Reached, String, String, String, Function({ Answer }, {}) }, { results.Running })
+
+function Reached:content(at, told)
+	--: is(self, Reached); is(at, String); is(told, results.Told(Stream))
+	local steps = results.steps()
+	go(self, at, steps, function(found)
+		if found.is ~= "done" then return told(found) end
+		local entry = found.value
+		local call = entry.calls.read_part
+		if not call or call.does ~= "reads" then return told(results.failed("This isn't supported.")) end
+		local value, given = json.read_any(entry.text), look(self, at:match("^[^#]*") or "")
+		local size = type(value) == "table" and value.is == "object" and value.fields.size_bytes or nil
+		local stream = { size_bytes = type(size) == "number" and size or nil, tag = given and given.is_dated and given.hash ~= "" and given.hash or nil, read = function(from, count, hear)
+			-- Bytes have no things in them, which would need an address.
+			return call.call({ is = "object", fields = { from_byte = from, count_bytes = count } }, "", function(part)
+				if part.is == "bytes" then return hear(results.done(part.bytes)) end
+				if part.is == "done" then return hear(results.failed("It isn't a content.")) end
+				hear(part)
+			end)
+		end } --: is(stream, Stream)
+		told(results.done(stream))
+	end)
+	return steps.running
+end
+--: is_function(Reached.content, { Reached, String, results.Told(Stream) }, { results.Running })
 
 -- What is at an address is given out without being asked for there, and its JSON returned: as if the list that it's in had been read. write: of the kind's Carried.
 function Reached:put(way, write)

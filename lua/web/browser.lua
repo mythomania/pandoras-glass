@@ -32,14 +32,19 @@
 --: NodeList = { length = Number, item = Function({ Number }, { Optional(Element) }) }
 --: FocusOptions = { preventScroll = Optional(Boolean) }
 --: Element = { role = Optional(String), textContent = Optional(String), closest = Function({ String }, { Optional(Element) }), getAttribute = Function({ String }, { Optional(String) }), append = Function({ Element }, {}), remove = Function({}, {}), replaceChildren = Function({ Rest(Element) }, {}), listen = NodeEvents,
---:   id = String, className = String, classList = DOMTokenList, style = Style, hidden = Boolean, tabIndex = Number, parentElement = Optional(Element), children = NodeList, setAttribute = Function({ String, String }, {}), contains = Function({ Optional(Element) }, { Boolean }), querySelector = Function({ String }, { Optional(Element) }), querySelectorAll = Function({ String }, { NodeList }),
+--:   id = String, className = String, classList = DOMTokenList, style = Style, hidden = Boolean, tabIndex = Number, parentElement = Optional(Element), children = NodeList, setAttribute = Function({ String, String }, {}), removeAttribute = Function({ String }, {}), contains = Function({ Optional(Element) }, { Boolean }), querySelector = Function({ String }, { Optional(Element) }), querySelectorAll = Function({ String }, { NodeList }),
 --:   focus = Function({ FocusOptions }, {}), getBoundingClientRect = Function({}, { DOMRect }), setPointerCapture = Function({ Number }, {}), clientWidth = Number, offsetTop = Number, offsetHeight = Number, scrollTop = Number }
 --: extends(Element, EventTarget)
 --: HTMLDialogElement = { showModal = Function({}, {}), close = Function({}, {}) }
 --: Dialogs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLDialogElement) }) }
 -- href: the whole address, also of a relative one.
---: HTMLAnchorElement = { href = String }
+--: HTMLAnchorElement = { href = String, download = String, click = Function({}, {}) }
 --: Anchors = { of = Function({ Optional(EventTarget) }, { Optional(HTMLAnchorElement) }) }
+--: PlayerEvents = { loadedmetadata = Listen(Event), play = Listen(Event), pause = Listen(Event), volumechange = Listen(Event), error = Listen(Event) }
+-- In seconds. videoWidth, videoHeight: 0 until it's known, and without pictures. readyState: 0 until its metadata is there. play(): fails if the browser doesn't let it.
+--: HTMLVideoElement = { src = String, controls = Boolean, preload = String, muted = Boolean, paused = Boolean, ended = Boolean, currentTime = Number, readyState = Number, videoWidth = Number, videoHeight = Number, error = Optional(MediaError), play = Function({}, { Promise(Boolean) }), pause = Function({}, {}), load = Function({}, {}), listen = PlayerEvents }
+--: MediaError = { code = Number }
+--: Videos = { of = Function({ Optional(EventTarget) }, { Optional(HTMLVideoElement) }) }
 --: Selection = { isCollapsed = Boolean }
 --: ResizeObserver = { observe = Function({ Element }, {}), disconnect = Function({}, {}) }
 --: ResizeObservers = { new = Function({ Function({}, {}) }, { ResizeObserver }) }
@@ -151,12 +156,12 @@
 --: StorageEvent = { key = Optional(String) }
 --: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(Listening) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Listen(Event), resize = Listen(Event), copy = Listen(ClipboardEvent) }
 --: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
---:   AbortController = AbortControllers, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLAnchorElement = Anchors, ResizeObserver = ResizeObservers,
+--:   AbortController = AbortControllers, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, ResizeObserver = ResizeObservers,
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,
 --:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),
 --:   Element = Elements, IntersectionObserver = IntersectionObservers, Blob = Blobs, TextEncoder = TextEncoders, URL = Urls, Date = Dates, Intl = Intl,
---:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
+--:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), encodeURIComponent = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
 --:   setTimeout = Function({ Function({}, {}), Number }, { Timer }), clearTimeout = Function({ Optional(Timer) }, {}) }
 
 return {}

@@ -35,6 +35,7 @@ local unknown = require("everything.ways.unknown")
 local way = require("everything.way")
 local files = require("files.file")
 local in_page = require("in_page.parts")
+local playing = require("in_page.playing")
 local reaching = require("everything.reach")
 local seens = require("everything.seen")
 
@@ -125,6 +126,7 @@ function M.new(o, told)
 			end
 			return known
 		end })
+		ways[#ways + 1] = playing.new(o.browser, parts.put_there)
 		local model_buffers = parts.buffers()
 		if o.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = opening_models({ browser = o.browser, buffers = model_buffers, file_of = file_of, canvas_shown = parts.canvas_shown, picture_at = parts.picture_at, models = coming("models", model_views_carried.ModelViews(model_buffers.side), model_buffers.side, log) }) }) end
 		local text_way = text({ language = o.browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)

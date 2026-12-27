@@ -87,6 +87,7 @@ M.BASE = [[
 	/* It's as large as its place, whatever it has in it. All that fingers do there is up to the script. */
 	canvas { display: block; width: 100%; height: 100%; min-height: 0; contain: size; touch-action: none; }
 	[role=document] { height: 100%; min-height: 0; contain: size; overflow: auto; }
+	video { display: block; width: 100%; height: 100%; object-fit: contain; }
 	body:has(> header + main + aside) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 22rem; }
 	body:has(> aside) > header { grid-column: 1 / -1; }
 	aside { overflow: auto; align-content: start; }
