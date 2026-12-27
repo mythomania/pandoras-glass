@@ -182,7 +182,7 @@ M.people = {
 	stop_program = { label = "Stop", is_here = true },
 	as_card = { label = "Show as card", slot_group = "view", is_here = true },
 	as_chat = { label = "Show as chat", slot_group = "view", is_here = true },
-	show_as_archive = { label = "Show as archive" },
+	as_archive = { label = "Show as archive", slot_group = "view", is_here = true },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -373,7 +373,7 @@ local WORDS = {
 	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
 	as_card = "character card description scenario greeting first message sillytavern tavern chub",
 	as_chat = "chat log conversation messages swipes sillytavern tavern jsonl",
-	show_as_archive = "contents inside zip layers files open folder krita kra openraster ora",
+	as_archive = "contents inside zip layers files open folder krita kra openraster ora",
 	copy_entry_path = "copy where the entry is key",
 	choose_schema = "json schema description validate",
 	show_unset = "possible optional properties defaults schema",
@@ -431,14 +431,8 @@ M.bindings = {
 	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, pointer = { "text:double" }, in_text = true },
 	-- In a text that is only read, where nothing else is bound to the key.
 	{ id = "say how to edit", scope = "thing", keys = { "character", "backspace", "delete", "enter" }, in_text = true, if_unused = true },
-	{ id = "as_formatted", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	-- Before as_text: in a tree with a graph, it's the next view.
-	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_board", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_picture", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	-- Whichever of the actions with the slot_group "view" comes next.
+	{ id = "next view", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
 	{ id = "layout_tiles", scope = "thing", keys = { "ctrl+2" } },
 	{ id = "side_preview", scope = "thing", keys = { "alt+p" }, in_text = true },
@@ -470,9 +464,6 @@ M.bindings = {
 	{ id = "unpack", scope = "thing" },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" }, pointer = { "info:click" } },
-	{ id = "as_card", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_chat", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "show_as_archive", scope = "thing" },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- As browsers search tabs. Ctrl+Tab leaves what uses Tab itself (ui.control).
 	{ id = "show_wrap", scope = "thing", keys = { "alt+z" }, in_text = true },
@@ -633,8 +624,8 @@ M.most_buttons = 5
 M.changes = { "save", "save_as", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
 -- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
--- so what goes back is where the one was that led there.
-M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_text", "as_graph", "as_card", "as_chat" }
+-- so what goes back is where the one was that led there. "next view" goes through those that show it otherwise in this order.
+M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_archive" }
 --: is(M.offers, List(String))
 -- What is shown instead of the label on the button of a tool, as in ui.buttons.
 M.signs = {
@@ -718,7 +709,7 @@ M.groups = {
 		stop_program
 		as_card
 		as_chat
-		show_as_archive
+		as_archive
 		unpack
 		share
 		save

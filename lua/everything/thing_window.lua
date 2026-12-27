@@ -1229,6 +1229,14 @@ function M.open(program, first, saved, told, as, spot, inside)
 	end
 	--: is_function(contexts_of, { List(Thing) }, { List(String), String })
 
+	-- The action that led to the view that is shown. nil: it's the one it opened with.
+	local shown_as = nil --: is(shown_as, Optional(String))
+	local function is_view(id)
+		--: is(id, String)
+		local person = people[id]
+		return person ~= nil and person.slot_group == "view"
+	end
+	--: is_function(is_view, { String }, { Boolean })
 	local run
 	function run(id, what, trigger, more)
 		--: is(id, String)
@@ -1260,6 +1268,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		for i, one in ipairs(what) do all[i] = one.at end
 		for name, value in pairs(more or {}) do given[name] = value end
 		given.what = { is = "list", items = all }
+		if is_view(id) and what[1] == mine then shown_as = id end
 		invoke(action, given, trigger)
 		return true
 	end
@@ -1361,9 +1370,24 @@ function M.open(program, first, saved, told, as, spot, inside)
 	end
 	--: is_function(offered_now, {}, { List(Offered) })
 
+	-- Each view offers all others, so the next one is the first after it that is offered.
+	local function next_view()
+		local actions, offers, at = actions_for({ mine }), program.buttons.offers, 0
+		-- If it's still offered, going there was refused.
+		for i, id in ipairs(offers) do if id == shown_as and not actions[id] then at = i end end
+		for i = 1, #offers do
+			local id = offers[(at + i - 1) % #offers + 1]
+			if id and is_view(id) and actions[id] then return id end
+		end
+		return nil
+	end
+	--: is_function(next_view, {}, { Optional(String) })
 	local function key_of(id)
 		--: is(id, String)
-		return bindings.shown(program.bindings, id, view ~= nil and view.text ~= nil and view.text() ~= nil)
+		local is_in_text = view ~= nil and view.text ~= nil and view.text() ~= nil
+		local own = bindings.shown(program.bindings, id, is_in_text)
+		if not own and is_view(id) and id == next_view() then return bindings.shown(program.bindings, "next view", is_in_text) end
+		return own
 	end
 	--: is_function(key_of, { String }, { Optional(String) })
 	local function open_menu(event)
@@ -1487,6 +1511,10 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local key = key_of("edit")
 			say(not tools and "This file is read-only" or key and "View only. Press " .. key .. " to edit." or "View only. Choose “" .. label_of("edit") .. "” to edit.")
 			return true
+		end }
+		out["next view"] = { run = function()
+			local id = next_view()
+			return id ~= nil and run(id, { mine }, { via = "key", at = nil }, nil)
 		end }
 		out["say nothing to save"] = { run = function()
 			local unsaved = view and view.unsaved

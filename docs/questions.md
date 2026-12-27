@@ -193,7 +193,8 @@ Taken by the agent that built it (docs/media.md, "Files with a flattened image i
 - **Which image for what.** Taken: `mergedimage.png` wherever the image is looked at; `preview.png` only for thumbnails and tiles that ask for at most 4/3 of its size (it's 256 px at most).
 - **A file without the full image** (`.krz`). Taken: its preview opens as the image, 256 px, with "Preview only: the file has no full-size image." kept beside the name. Open: whether it should rather open as an archive.
 - **A layer is one line:** "Paint layer · visible · 100% · normal". Taken: that. Open: whether kind, visibility, opacity and blend mode should be separate entries, which is four times the lines.
-- **"Show as archive" opens a window of its own,** as "Show metadata" does, and is offered by the file's ending. Taken: that. It has no key.
+- **A board opens for reading, as everything else.** Items can be selected and copied, links open, and a double click on an item or "Edit" (Ctrl+E) begins changing it; the first tool is "Select". Taken: that (before, a drag moved an item at once, and "Edit" only showed the tools). Open: whether boards should be an exception, as they are in Excalidraw.
+- **"Show as archive" is a view in the file's own window,** as "Show as text" is, on Ctrl+T with the other views, and is offered by the content. Taken: that (it was a second window before).
 - **Blend modes are shown as the file names them** (`normal`, `svg:multiply`), not translated.
 - **A full image over 256 MB** isn't shown, and the preview isn't shown instead. Taken: that, as the preview would pass for the image.
 - **A file whose full image can't be decoded** opens as an archive with the reason. Taken: that, not the preview.
