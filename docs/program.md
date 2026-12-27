@@ -134,6 +134,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 ### Links
 
 A link opens what it leads to, with that path, so saving never replaces a link by a file. The folder's own functions never follow links (`lua/folders/folder.lua`); only the program does, for what the user opens and for previews.
+- **Selecting with a frame.** A drag from the space between the items of a list draws a frame, which selects what it touches; with Ctrl or Shift, what is selected already stays selected. Beyond the edge the list scrolls. It is the binding of `select area` ("content:drag"), as on boards and images. The frame begins only where no item is: a drag on an item carries it. A finger scrolls instead, and the page doesn't have it.
 
 ## Appearance
 

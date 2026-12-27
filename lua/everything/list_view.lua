@@ -260,7 +260,7 @@ function M.new(o, around, feed)
 		return out
 	end
 	--: is_function(chosen, {}, { List(Thing) })
-	local made = lists.new({ name = around.thing.name, source = source, asked = kept:asking():of(source), choice = choice, opens = around.opens, open = function(keys)
+	local made = lists.new({ name = around.thing.name, source = source, asked = kept:asking():of(source), choice = choice, frames = function(how) return around.drag_of("content:" .. how .. "drag", { "select area" }) ~= nil end, opens = around.opens, open = function(keys)
 		local all = {} --: is(all, List(Thing))
 		for _, key in ipairs(keys) do
 			local one = thing_at(key)
