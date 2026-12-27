@@ -204,7 +204,7 @@ local begins = { open = function(side) return require("everything.opener_carried
 local shelf_folder = require("everything.shelf_folder").new({ history = history, folder_at = disk.at, path_of = on_disk.path_of, tools = tools_ })
 begins[require("everything.shelf").PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(shelf_folder.folder, require("everything.shelf").PLACE) end
 -- What an address can lead to: with more here, other kinds of things are there.
-local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types"), require("everything.sound_views_types"), require("everything.sound_rows_types") })
+local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types"), require("sounds.sound_graph_types"), require("sounds.connection_keeper_types"), require("everything.sound_rows_types") })
 
 -- Where things go that aren't put into a folder, and what is removed ------------------------------------
 

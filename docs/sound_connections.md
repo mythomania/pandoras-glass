@@ -73,9 +73,8 @@ A line is shown if both its ends are.
 
 ## Parts
 
-- `lua/everything/sound_views.lua`: `SoundGraph` in a shape that can be carried to a view (one value per call, kinds as texts, levels as a thing that is followed), and
-  what the view needs of the keeper: `remember`, `forget`, and the remembered connections in what `look` tells, each with the keys of the things that fit its ends
-  now. It exists because `sounds.sound_graph` can't be carried as it is; it goes when that can.
+- `lua/sounds/sound_graph.lua` (`SoundGraph`) and `lua/sounds/connection_keeper.lua` (`Keeper`: what is remembered, and its `graph`) are both carried to a view as they
+  are (`tools/carried`). The view's address has the Keeper; the graph is its field, at `<address>/graph`. There is no adapter between them and the view.
 - `lua/everything/sound_connections.lua`: what is shown, where (columns; a tile keeps its row while the view is open), which things are one tile, the path of a selection, the curve of a line.
 - `lua/everything/ways/sound_connections.lua`: the Way. A plane with a mark per tile, the lines and meters drawn over it, and the plane's Hand for the pointer. The
   selection is a `ui.choice` with a `ui.list`, as in the squares.
@@ -93,4 +92,4 @@ change of level changes their speed without a jump.
 ## Not built
 
 Window titles on compositors other than sway and Hyprland; the desktop's icon theme; moving a line's end with the keys;
-selecting several things with the keys (Shift and Ctrl with the arrows); what a screen reader is told while connecting; the page; stopping the following for a tab that is behind was written but not tried.
+selecting several things with the keys (Shift and Ctrl with the arrows); what a screen reader is told while connecting; the page (questions.md, "Sound connections: not in the page"); stopping the following for a tab that is behind was written but not tried.
