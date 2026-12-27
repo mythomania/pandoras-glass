@@ -377,6 +377,16 @@ The user went through docs/questions.md. Their words, by entry:
 - What comes next from the breadth list: "hmm. feel free to put that on hold, there's no rush so i might as well think carefully
   about it"
 
+- On what the app covers: "huh... i guess we have a lot of file stuff. but... but not everything is a file. probably very
+  little". Told that running programs, services, software, sound connections, history steps, settings and clipboard entries are in
+  as lists: "but a lot of them are still *things*. what people do on a computer is... *doing*". Asked where doing goes wrong today,
+  on any computer: "everything is all over the place". Asked which of three readings (the things one doing needs are scattered;
+  the ways of doing differ from program to program; where one was and what is half done is scattered): "all"
+- The thumbnail of an audio file: "audio waveform in the folder item preview kinda really small"; which preview: "thumbnail; it
+  might be very quiet but still tiny line not super useful". And: "we might want to make sure we can preview even for 1gb audio
+  file"
+- "maybe size could have logarithmic bars on their columns?"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
