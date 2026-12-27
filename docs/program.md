@@ -162,7 +162,7 @@ By their signs: Close, Back, Forward, Up to parent, Search, New folder, Move to 
 ### Links
 
 A link opens what it leads to, with that path, so saving never replaces a link by a file. The folder's own functions never follow links (`lua/folders/folder.lua`); only the program does, for what the user opens and for previews.
-- **Selecting with a frame.** A drag from the space between the items of a list draws a frame, which selects what it touches; with Ctrl or Shift, what is selected already stays selected. Beyond the edge the list scrolls. It is the binding of `select area` ("content:drag"), as on boards and images. The frame begins only where no item is: a drag on an item carries it. A finger scrolls instead, and the page doesn't have it.
+- **Selecting with a frame.** A drag from the space between the items of a list draws a frame, which selects what it touches; with Ctrl or Shift, what is selected already stays selected. Beyond the edge the list scrolls. It is the binding of `select area` ("content:drag"), as on boards and images. The frame begins only where no item is: a drag on an item carries it. In the list layout a row reaches across the window, so there the frame also begins in a row, left or right of what it shows: a drag that starts at the height of the row but beside its picture, name and other texts draws a frame, and one that starts on them carries the item. A finger scrolls instead, and the page doesn't have it.
 
 ## Appearance
 

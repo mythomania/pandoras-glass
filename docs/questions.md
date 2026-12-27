@@ -383,6 +383,8 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 ## Folders in one window (December 27, 2026)
 
 - **Settings of a folder, such as its side preview,** stay the folder's: going from one with a preview to one without hides it, and the window keeps its width. Taken: that.
+- **What a window grew by for a side preview** is the window's, not the folder's (`preview_grew` in what the window remembers). The user hasn't said. Taken: going to a folder without a preview leaves the window as wide as it is; a preview that is then shown, there or in the folder gone back to, takes that room instead of making the window wider again; hiding a preview gives the room back, in whichever folder. After that, Back to a folder with a preview brings back the wider window of that visit, and hiding the preview there doesn't narrow it. Should the window get narrower already when a folder without a preview is gone to?
+- **A frame from within a row of the list layout** begins left or right of what the row shows, at any height of the row: beside the picture, the name and the other texts. Taken: only how far across counts, as a name is 16 pixels high in a row of 30, and only where rows reach across the window; a tile is carried from anywhere in it, as before.
 - **Backspace** goes to the parent folder, as on Windows. Moving to the trash is Delete only, as before.
 - **A folder that is open in another window already** is shown in both when it's gone to; that other window doesn't come forward.
 
