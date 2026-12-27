@@ -4,7 +4,9 @@
 --     taken: a year, month or day, or two of them with ".." between, one of which can be left out. It means the local time where the picture was taken
 --     length, width, height, fps: of a film (film.facts): a number, two with ".." between, one of which can be left out, or one behind > or <. length:10min.. length:<90s length:1:30..2:00 width:1920 fps:>50
 --       A length is in seconds, with "min" or "h" behind it in these, or as on a clock. codec: of its pictures or its sound
---     Without a value, such as "camera:", it finds all files that have the property. Anything else with a colon is a normal word
+--     Without a value, such as "camera:", it finds all files that have the property.
+--     Any other name with a colon is the property that is called so, as it is typed: tag:blue, for:harbor, for:"the harbor project". A property of any name can be set on a thing
+--       (finding.settable), so the names can't be listed here. What begins with a slash behind the colon, such as an address (https://…), is a normal word
 local days = require("times.days")
 local property = require("finding.property")
 
@@ -98,6 +100,10 @@ return function(text)
 		local typed_name, after = text:match("^(%a+):()", from)
 		local key = type(typed_name) == "string" and typed_name:lower() or ""
 		local name = NAMES[key] or NUMBERS[key] and NUMBERS[key].name or key == "codec" and "video_codec" or nil
+		if not name then
+			local own_name, own_after = text:match("^([%a_][%w_.%-]*):()", from)
+			if type(own_name) == "string" and type(own_after) == "number" and text:sub(own_after, own_after) ~= "/" then name, after = own_name, own_after end
+		end
 		local begins = name and type(after) == "number" and after or from
 		-- Quotes keep words together. The last one can be missing while it's typed.
 		local value, stop = text:match('^"([^"]*)"?()', begins)

@@ -1,0 +1,294 @@
+-- Setting and removing properties of things, as actions: any name with any value, on one thing or on all that are chosen, each as one step that Undo takes back
+-- (finding.settable; docs/properties.md).
+--
+--   set_properties.new(options) -> SetProperties; options:
+--     kept: a finding.settable_in_store InStore, which has the properties of what can't keep them itself, and what was set recently
+--     path_of(at) -> the path on a disk of this computer, or nil. folder(path): the folder there (folders.folder)
+--   SetProperties:
+--     of(thing) -> its Settable: of a file on a disk its own properties, and the kept ones for what the file doesn't take; of anything else the kept ones, by its address
+--     actions_of(things, told) -> "set_property" and "remove_property" for these things. told: everything.doing's Done
+--       set_property takes `name` and `value`. Without a value the property is only there, which finding.property calls a tag with this name; one that is there stays.
+--       With a value it replaces what the thing has under that name, but a "tag", of which a thing has any number
+--       remove_property takes `name`: every property of that name goes, and the one without a value that is called so
+--     source(id, label, scope, open) -> a Source of the search window (everything.sources): the things whose properties are kept in the store, found by them as typed
+--       (everything.typed_search). open(at, name): shows what is at an address
+local doing = require("everything.doing")
+local folders = require("folders.folder")
+local invoking = require("actions.invoking")
+local palettes = require("ui.palette")
+local percent = require("web.percent")
+local property = require("finding.property")
+local results = require("results")
+local settable = require("finding.settable")
+local settable_in_store = require("finding.settable_in_store")
+local sources = require("everything.sources")
+local thing = require("everything.thing")
+local typed_search = require("everything.typed_search")
+
+local M = {}
+
+--: local Thing = thing.Thing
+--: local Running = results.Running
+--: local Nothing = results.Nothing
+--: Options = {
+--:   kept = settable_in_store.InStore,
+--:   path_of = Function({ String }, { Optional(String) }),
+--:   folder = Function({ String }, { folders.Folder }),
+--: }
+--: SetProperties = {
+--:   of = Function({ Thing }, { settable.Settable }),
+--:   actions_of = Function({ List(Thing), doing.Done }, { List(invoking.Action) }),
+--:   source = Function({ String, String, List(String), Function({ String, String }, {}) }, { sources.Source }),
+--: }
+-- One thing's part of a step: what it lost and what it got.
+--: Step = {
+--:   on = settable.Settable,
+--:   taken = List(property.Property),
+--:   put = List(property.Property),
+--: }
+
+local TAG = property.names.tag
+local NO_FILE = "it can't keep properties itself"
+-- So many of what the store keeps are offered for a text.
+local MOST_FOUND = 20
+
+-- As people read one: "to read", "for: the harbor project".
+function M.said(one)
+	--: is(one, property.Property)
+	if one.is == "text" then return one.name == TAG and one.text or one.name .. ": " .. one.text
+	elseif one.is == "number" then return one.name .. ": " .. tostring(one.number)
+	elseif one.is == "time" then return one.name .. ": " .. tostring(one.unix_seconds)
+	else return one.name .. ": " .. (one.is_so and "yes" or "no") end
+end
+--: is_function(M.said, { property.Property }, { String })
+
+-- The property that a name and a value mean, and whether a thing can have several of that name.
+function M.meant(name, value)
+	--: is(name, String); is(value, String)
+	if value == "" then return property.tag(name), true end
+	return { is = "text", name = name, text = value }, name == TAG
+end
+--: is_function(M.meant, { String, String }, { property.Property, Boolean })
+
+function M.new(o)
+	--: is(o, Options)
+	local kept = o.kept
+
+	-- The file is looked up for each call: a change of its attributes makes it another version, which the one that was found before isn't.
+	local function own_of(path)
+		--: is(path, String)
+		local place, name = path:match("^(.*)/([^/]+)/*$")
+		local function with_file(told, run)
+			--: is(told, Function({ results.Trouble }, {})); is(run, Function({ folders.PlacedFile }, { Running }))
+			local running = { stop = function() end } --: is(running, Running)
+			if not place or not name then
+				told(results.failed(NO_FILE))
+				return running
+			end
+			running = o.folder(place == "" and "/" or place).find_one(name, function(found)
+				if found.is ~= "done" then return told(found) end
+				local entry = found.value
+				if not entry or entry.is ~= "file" then return told(results.failed(NO_FILE)) end
+				running = run(entry)
+			end)
+			return { stop = function() running.stop() end }
+		end
+		--: is_function(with_file, { Function({ results.Trouble }, {}), Function({ folders.PlacedFile }, { Running }) }, { Running })
+		local function changing(how)
+			--: is(how, String)
+			local function change(this_property, told)
+				--: is(this_property, property.Property); is(told, results.Told(Nothing))
+				return with_file(function(trouble) told(trouble) end, function(entry)
+					local file = entry.file
+					local set, add, remove = file.set_property, file.add_another_property, file.remove_property
+					if how == "set" and set then return set(this_property, told) end
+					if how == "add another" and add then return add(this_property, told) end
+					if how == "remove" and remove then return remove(this_property, told) end
+					told(results.failed(NO_FILE))
+					return { stop = function() end }
+				end)
+			end
+			--: is(change, settable.Change)
+			return change
+		end
+		--: is_function(changing, { String }, { settable.Change })
+		local own = { list = function(told)
+			return with_file(function(trouble) told(trouble) end, function(entry)
+				local list = entry.file.list_properties
+				if not list then
+					told(results.failed(NO_FILE))
+					return { stop = function() end }
+				end
+				return list(told)
+			end)
+		end, set = changing("set"), add_another = changing("add another"), remove = changing("remove") } --: is(own, settable.Settable)
+		return own
+	end
+	--: is_function(own_of, { String }, { settable.Settable })
+
+	local function of(one)
+		--: is(one, Thing)
+		local path, beside = o.path_of(one.at), kept.of(one.at)
+		if not path then return beside end
+		return settable.either(own_of(path), beside)
+	end
+	--: is_function(of, { Thing }, { settable.Settable })
+
+	local function called(things)
+		--: is(things, List(Thing))
+		local first = things[1]
+		return #things == 1 and first and "“" .. first.name .. "”" or #things .. " items"
+	end
+	--: is_function(called, { List(Thing) }, { String })
+
+	-- Does the steps one after the other, each: first what it takes, then what it puts; or the other way round and from the last to the first, to take a step back.
+	local function walk(steps, is_back, hear)
+		--: is(steps, List(Step)); is(is_back, Boolean); is(hear, Function({ Optional(String) }, {}))
+		local function go_on(i)
+			--: is(i, Number)
+			local step = steps[is_back and #steps + 1 - i or i]
+			if not step then return hear(nil) end
+			local gone, come = is_back and step.put or step.taken, is_back and step.taken or step.put
+			local function put(j)
+				--: is(j, Number)
+				local one = come[j]
+				if not one then return go_on(i + 1) end
+				step.on.add_another(one, function(done) if done.is == "done" then put(j + 1) else hear(results.why(done)) end end)
+			end
+			--: is_function(put, { Number }, {})
+			local function take(j)
+				--: is(j, Number)
+				local one = gone[j]
+				if not one then return put(1) end
+				step.on.remove(one, function(done) if done.is == "done" then take(j + 1) else hear(results.why(done)) end end)
+			end
+			--: is_function(take, { Number }, {})
+			take(1)
+		end
+		--: is_function(go_on, { Number }, {})
+		go_on(1)
+	end
+	--: is_function(walk, { List(Step), Boolean, Function({ Optional(String) }, {}) }, {})
+
+	-- plan(now) -> what a thing with these properties loses and gets. text: what the step is called, for Undo.
+	local function run(things, text, plan, told, finish)
+		--: is(things, List(Thing)); is(text, String); is(told, doing.Done); is(finish, Function({}, {}))
+		--: is(plan, Function({ List(property.Property) }, { List(property.Property), List(property.Property) }))
+		local steps = {} --: is(steps, List(Step))
+		local function read(i)
+			--: is(i, Number)
+			local one = things[i]
+			if not one then
+				return walk(steps, false, function(why)
+					if why then told(nil, "Can't " .. text .. ": " .. why) else told({ text = text, back = function(hear) walk(steps, true, hear) end, forth = function(hear) walk(steps, false, hear) end }, "") end
+					finish()
+				end)
+			end
+			local on = of(one)
+			on.list(function(listed)
+				if listed.is ~= "done" then
+					told(nil, "Can't read the properties of “" .. one.name .. "”: " .. results.why(listed))
+					return finish()
+				end
+				local taken, put = plan(listed.value)
+				if #taken + #put > 0 then steps[#steps + 1] = { on = on, taken = taken, put = put } end
+				read(i + 1)
+			end)
+		end
+		--: is_function(read, { Number }, {})
+		read(1)
+	end
+	--: is_function(run, { List(Thing), String, Function({ List(property.Property) }, { List(property.Property), List(property.Property) }), doing.Done, Function({}, {}) }, {})
+
+	local function as_typed(words)
+		--: is(words, String)
+		local text = words:match("^%s*(.-)%s*$") or ""
+		local out = {} --: is(out, List(invoking.Choice))
+		if text ~= "" then out[1] = { value = text, label = text } end
+		return out
+	end
+	--: is_function(as_typed, { String }, { List(invoking.Choice) })
+
+	local function actions_of(things, told)
+		--: is(things, List(Thing)); is(told, doing.Done)
+		local out = {} --: is(out, List(invoking.Action))
+		if #things == 0 then return out end
+		local names, values, is_name, is_value = {}, { { value = "", label = "No value" } }, {}, {}
+		--: is(names, List(invoking.Choice)); is(values, List(invoking.Choice)); is(is_name, Set(String)); is(is_value, Set(String))
+		for _, one in ipairs(kept.recent()) do
+			if one.is ~= "text" then continue
+			else
+				local name = one.name == TAG and one.text or one.name
+				if not is_name[name] then names[#names + 1], is_name[name] = { value = name, label = name, note = one.name == TAG and "No value" or nil }, true end
+				if one.name ~= TAG and not is_value[one.text] then values[#values + 1], is_value[one.text] = { value = one.text, label = one.text, note = one.name }, true end
+			end
+		end
+		out[1] = { id = "set_property", needs = { { name = "name", wants = "property name", label = "Property name", choices = names, typed = as_typed }, { name = "value", wants = "property value", label = "Value", choices = values, typed = as_typed } }, run = function(given, context)
+			local name, value = given.name, given.value
+			if type(name) ~= "string" or name == "" or type(value) ~= "string" then return context.finish() end
+			local new, is_one_of_many = M.meant(name, value)
+			kept.note_used(new)
+			run(things, "set “" .. M.said(new) .. "” on " .. called(things), function(now)
+				local taken = {} --: is(taken, List(property.Property))
+				for _, one in ipairs(now) do
+					if settable.is_same(one, new) then return {}, {} end
+					if one.name == new.name and not is_one_of_many then taken[#taken + 1] = one end
+				end
+				return taken, { new }
+			end, told, context.finish)
+		end }
+		out[2] = { id = "remove_property", needs = { { name = "name", wants = "property name", label = "Property name", choices = names, typed = as_typed } }, run = function(given, context)
+			local name = given.name
+			if type(name) ~= "string" or name == "" then return context.finish() end
+			run(things, "remove “" .. name .. "” from " .. called(things), function(now)
+				local taken = {} --: is(taken, List(property.Property))
+				for _, one in ipairs(now) do if one.name == name and one.name ~= TAG or one.name == TAG and M.said(one) == name then taken[#taken + 1] = one end end
+				return taken, {}
+			end, told, context.finish)
+		end }
+		return out
+	end
+	--: is_function(actions_of, { List(Thing), doing.Done }, { List(invoking.Action) })
+
+	-- Files on a disk are found by their own properties where files are searched (everything.looking). What the store keeps isn't on any file, so it's asked here.
+	local function source(id, label, scope, open)
+		--: is(id, String); is(label, String); is(scope, List(String)); is(open, Function({ String, String }, {}))
+		local found = { id = id, label = label, scope = scope, asked = "always", open = function(_)
+			return { ask = function(words, add, ended)
+				--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
+				local conditions = typed_search(words)
+				if #conditions == 0 then
+					ended()
+					return nil
+				end
+				local is_stopped = false
+				kept.list_all(function(all)
+					if is_stopped then return end
+					local out = {} --: is(out, List(sources.Entry))
+					for _, held in ipairs(all) do
+						local at = held.key
+						local _, last = thing.place_of(at)
+						local name = percent.decoded(last or at:match("([^/]*)$") or at)
+						local known, said = { property.title(name) }, {} --: is(known, List(property.Property)); is(said, List(String))
+						for _, one in ipairs(held.properties) do known[#known + 1], said[#said + 1] = one, M.said(one) end
+						if #out < MOST_FOUND and property.fits(known, conditions) == true then
+							local item = { key = "set " .. at, label = name, note = table.concat(said, " · "), run = function() open(at, name) end } --: is(item, palettes.Item)
+							out[#out + 1] = { item = item, fit = 5, opens = at }
+						end
+					end
+					add(out)
+					ended()
+				end)
+				return { stop = function() is_stopped = true end }
+			end }, nil
+		end } --: is(found, sources.Source)
+		return found
+	end
+	--: is_function(source, { String, String, List(String), Function({ String, String }, {}) }, { sources.Source })
+
+	local own = { of = of, actions_of = actions_of, source = source } --: is(own, SetProperties)
+	return own
+end
+--: is_function(M.new, { Options }, { SetProperties })
+
+return M

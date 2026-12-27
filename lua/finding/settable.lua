@@ -1,0 +1,115 @@
+-- The properties of a thing that a person can set, change and remove (finding.property): any name with any value. What kind of thing it is, and where the properties are kept, is
+-- the implementation's: with the thing itself, as the extended attributes of a file on a disk are, or beside it, as finding.settable_in_store keeps them.
+--
+--   Settable:
+--     list(told): those that are set now
+--     set(property, told): replaces all of that name. add_another(property, told): keeps them; done if it's there already, and fails where a name can only be there once
+--     remove(property, told): exactly this one; done if it isn't there
+--     All three fail for a property that can't be kept there, and then nothing is written.
+--   settable.either(own, kept) -> a Settable of a thing whose own storage can't keep everything: what `own` refuses, or can't be asked for, `kept` has. Listed are those of both
+local property = require("finding.property")
+local results = require("results")
+
+local M = {}
+
+--: local Running = results.Running
+--: local Nothing = results.Nothing
+--: List_ = results.ReadOnly(Function({ results.Told(List(property.Property)) }, { Running }))
+--: Change = Function({ property.Property, results.Told(Nothing) }, { Running })
+--: Settable = {
+--:   list = List_,
+--:   set = Change,
+--:   add_another = Change,
+--:   remove = Change,
+--: }
+
+local function is_same(one, other)
+	--: is(one, property.Property); is(other, property.Property)
+	if one.name ~= other.name then return false end
+	if one.is == "text" then return other.is == "text" and one.text == other.text
+	elseif one.is == "number" then return other.is == "number" and one.number == other.number
+	elseif one.is == "time" then return other.is == "time" and one.unix_seconds == other.unix_seconds
+	else return other.is == "yes or no" and one.is_so == other.is_so end
+end
+--: is_function(is_same, { property.Property, property.Property }, { Boolean })
+M.is_same = is_same
+
+function M.either(own, kept)
+	--: is(own, Settable); is(kept, Settable)
+	local function list(told)
+		--: is(told, results.Told(List(property.Property)))
+		local running = { stop = function() end } --: is(running, Running)
+		running = own.list(function(first)
+			running = kept.list(function(second)
+				if second.is ~= "done" then return told(second) end
+				local all = {} --: is(all, List(property.Property))
+				for _, one in ipairs(first.is == "done" and first.value or {}) do all[#all + 1] = one end
+				for _, one in ipairs(second.value) do
+					local is_there = false
+					for _, other in ipairs(all) do is_there = is_there or is_same(one, other) end
+					if not is_there then all[#all + 1] = one end
+				end
+				told(results.done(all))
+			end)
+		end)
+		return { stop = function() running.stop() end }
+	end
+	--: is(list, List_)
+	-- What `kept` has under the name goes when the thing itself takes a new value for it, so that the name has the one value that was set.
+	local function set(this_property, told)
+		--: is(this_property, property.Property); is(told, results.Told(Nothing))
+		local running = { stop = function() end } --: is(running, Running)
+		running = own.set(this_property, function(done)
+			if done.is == "stopped" then return told(done) end
+			if done.is ~= "done" then
+				running = kept.set(this_property, told)
+				return
+			end
+			running = kept.list(function(listed)
+				local left = {} --: is(left, List(property.Property))
+				for _, one in ipairs(listed.is == "done" and listed.value or {}) do if one.name == this_property.name then left[#left + 1] = one end end
+				local function go_on(i)
+					--: is(i, Number)
+					local one = left[i]
+					if not one then return told(results.nothing) end
+					running = kept.remove(one, function() go_on(i + 1) end)
+				end
+				--: is_function(go_on, { Number }, {})
+				go_on(1)
+			end)
+		end)
+		return { stop = function() running.stop() end }
+	end
+	--: is(set, Change)
+	local function add_another(this_property, told)
+		--: is(this_property, property.Property); is(told, results.Told(Nothing))
+		local running = { stop = function() end } --: is(running, Running)
+		running = own.add_another(this_property, function(done)
+			if done.is == "done" or done.is == "stopped" then return told(done) end
+			running = kept.add_another(this_property, told)
+		end)
+		return { stop = function() running.stop() end }
+	end
+	--: is(add_another, Change)
+	local function remove(this_property, told)
+		--: is(this_property, property.Property); is(told, results.Told(Nothing))
+		local running = { stop = function() end } --: is(running, Running)
+		running = kept.remove(this_property, function(done)
+			if done.is ~= "done" then return told(done) end
+			-- Only what the thing has itself is removed from it: one that can't be written to would fail for a property that it never had.
+			running = own.list(function(listed)
+				local has = false
+				for _, one in ipairs(listed.is == "done" and listed.value or {}) do has = has or is_same(one, this_property) end
+				if not has then return told(results.nothing) end
+				running = own.remove(this_property, told)
+			end)
+		end)
+		return { stop = function() running.stop() end }
+	end
+	--: is(remove, Change)
+	local both = { list = list, set = set, add_another = add_another, remove = remove } --: is(both, Settable)
+	return both
+end
+--: is_function(M.either, { Settable, Settable }, { Settable })
+
+return M
