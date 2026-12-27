@@ -87,6 +87,7 @@ return function(o)
 				sys.read_picture({ path = path }, { fit = fit }, done)
 			end, picture_of = function(bytes, fit, done) sys.read_picture({ bytes = bytes }, { fit = fit }, done) end }) }),
 		text_way,
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "programs", shows = "running.program_rows.Listing", row = "running.program_rows.Row", kind = require("everything.list_kinds").programs }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
