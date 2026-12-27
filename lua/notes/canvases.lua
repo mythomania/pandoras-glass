@@ -79,7 +79,7 @@ function M.read(tools, reader, content, parts)
 	reading.blocks = blocks
 	return board, document, reading, links, nil
 end
---: is_function(M.read, { results.Tools, readers.Reader, String, markdown.Parts }, { Optional(boards.Board), Optional(documents.Document), Optional(source.Reading), Optional(List(keepings.RawLink)), Optional(String) })
+--: is_function(M.read, { results.Tools, readers.Reader, String, markdown.Parts }, { Optional(boards.File), Optional(documents.Document), Optional(source.Reading), Optional(List(keepings.RawLink)), Optional(String) })
 
 function M.is_card(written) return written:sub(1, 1) == "{" end
 --: is_function(M.is_card, { String }, { Boolean })
