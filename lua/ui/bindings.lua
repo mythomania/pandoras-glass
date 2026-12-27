@@ -26,7 +26,7 @@
 --   bindings.holding() -> a Holding. bindings.is_down(holding, key): whether a held binding has this key now
 --   bindings.release(holding, key): the key came up: each command that it holds is told (is_down false), and then the press that waited for it is run, unless one of them used the hold.
 --     key nil: all of them, as when the focus is lost or the window closes; no press is run then
---   bindings.of_press(press) -> the notation of a press on something, such as "mouse:double"
+--   bindings.of_press(press) -> the notation of a press on something, such as "mouse:double" or "mouse:ctrl+double"
 --   A key of the user's that types or edits doesn't apply in a text, also if the default keys of its command do
 --   bindings.name_of(key) -> a key of this notation as shown to users: "Ctrl+Shift+Z"
 --   bindings.shown(bound, id, is_in_text) -> the key of the command as shown to users, or nil. is_in_text: while a text is typed; a key that belongs to the text then, such as Delete, isn't shown
@@ -68,7 +68,7 @@ end
 
 function M.of_press(p)
 	--: is(p, controls.Press)
-	return p.device .. (p.count == 2 and ":double" or ":click")
+	return p.device .. ":" .. (p.ctrl and "ctrl+" or "") .. (p.shift and "shift+" or "") .. (p.count == 2 and "double" or "click")
 end
 --: is_function(M.of_press, { controls.Press }, { String })
 

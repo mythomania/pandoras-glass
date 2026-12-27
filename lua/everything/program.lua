@@ -748,8 +748,10 @@ function M.new(o)
 	end
 	--: is_function(open_inside, { Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})
 	-- into: the presentation that shows it, instead of a window of its own (Own.again_here)
-	local function open_at(at, name, before, told, as, spot, is_again, into, wanted)
+	-- onto: the window it was dropped on. The end of a drag gives no window the keyboard: one that shows it already only comes forward, and nothing happens if that is `onto` itself.
+	local function open_at(at, name, before, told, as, spot, is_again, into, onto, wanted)
 		--: is(wanted, Optional(thing_windows.Wanted))
+		--: is(onto, Optional(Own))
 		--: is(into, Optional(presentations.Presentation))
 		--: is(is_again, Optional(Boolean))
 		--: is(spot, Optional(presentations.Spot))
@@ -766,6 +768,10 @@ function M.new(o)
 		for _, one in ipairs(all) do
 			if path and not is_again and not before and one.as == as and not one.against and disk.path_of(one.thing.at) == path then
 				one.through = through
+				if onto then
+					if one ~= onto then one.come_forward() end
+					return told(one, "")
+				end
 				one.come_forward()
 				if wanted and wanted.view then one.show_as(wanted.view) end
 				-- Hyprland and sway only mark it as urgent then.
@@ -820,11 +826,11 @@ function M.new(o)
 			thing_windows.open(now, one, was, finish, as, spot, nil, into, wanted)
 		end)
 	end
-	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean), Optional(presentations.Presentation), Optional(thing_windows.Wanted) }, {})
+	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean), Optional(presentations.Presentation), Optional(Own), Optional(thing_windows.Wanted) }, {})
 
 	local find_for_tab = function(own) end --: is(find_for_tab, Function({ Own }, {}))
 	-- Required here, as this function is at LuaJIT's limit of 60 upvalues.
-	local tab_groups = require("everything.tabs").new({ open = function(at, name, state, into, told, wanted) open_at(at, name, state, told, nil, nil, true, into, wanted) end, find = function(own) find_for_tab(own) end,
+	local tab_groups = require("everything.tabs").new({ open = function(at, name, state, into, told, wanted) open_at(at, name, state, told, nil, nil, true, into, nil, wanted) end, find = function(own) find_for_tab(own) end,
 		own_of = function(id)
 			for _, one in ipairs(all) do if one.id == id then return one end end
 			return nil
@@ -840,7 +846,7 @@ function M.new(o)
 		open_at(at, name, state, function(new, why)
 			if new then tab_groups.take(slot, new) end
 			told(new, why)
-		end, nil, nil, true, into, wanted)
+		end, nil, nil, true, into, nil, wanted)
 	end, before = function(at) return done_in.before(key_of(at)) end, took = function(at) done_in.took(key_of(at)) end, quietly = function(own, is_quiet) is_passing[own.id] = is_quiet or nil end })
 
 	-- Opens a closed window again, as it was.
@@ -943,7 +949,7 @@ function M.new(o)
 	local pasted = pasting.new({ stays = o.shelf.stays, many = many, download = o.download, reach = reach, types = o.types, work = work, key = function(at)
 		at = o.shelf.real_at(at)
 		return disk.path_of(at) or at
-	end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function(by) opening = opening + by end, log = o.log, wake = o.wake, now_ms = o.now_ms, own_folder = own_folder, open = function(at, name, told, spot) open_at(at, name, nil, told, nil, spot) end })
+	end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function(by) opening = opening + by end, log = o.log, wake = o.wake, now_ms = o.now_ms, own_folder = own_folder, open = function(at, name, told, spot, onto) open_at(at, name, nil, told, nil, spot, nil, nil, onto) end })
 	local add, copy = pasted.add, pasted.copy
 	local dropping_here = dropping.new({ keys = o.shipped.drops, can_link = true, holds = o.shelf.holds })
 	local function small_of(path, told)
@@ -2106,7 +2112,7 @@ function M.new(o)
 		open = function(one, view) open_at(one.at, one.name, nil, function(_, trouble)
 			local front = all[#all]
 			if trouble ~= "" and front then front.say(trouble) end
-		end, nil, nil, nil, nil, view and { view = view } or nil) end, views_of = function(one, hear)
+		end, nil, nil, nil, nil, nil, view and { view = view } or nil) end, views_of = function(one, hear)
 			--: is(one, Thing); is(hear, Function({ List(String), String }, {}))
 			local at, now = o.target_of(o.shelf.real_at(one.at)), program
 			find_thing(at, one.name, function(found, why)
@@ -2134,7 +2140,7 @@ function M.new(o)
 			open_at(one.at, one.name, nil, function(new, trouble)
 				if trouble ~= "" and by then by.say(trouble) end
 				if new and by and (new.folder() or by.thing.at == new.thing.at) then put_next_to(by, new) end
-			end, nil, nil, true, nil, view and { view = view } or nil)
+			end, nil, nil, true, nil, nil, view and { view = view } or nil)
 		end, open_as = function(one, as, by)
 			local count = opened_count
 			open_at(one.at, one.name, nil, function(new, trouble)

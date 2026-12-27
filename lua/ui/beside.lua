@@ -8,6 +8,9 @@
 --     told(what, key, x, y): pointer events on a control: "enter", "over" when it moves and "leave"; for `raw` controls also "press", then "drag" when it has moved far enough and "move" from then on, and at the end "drop", or "click" if it hasn't been dragged
 --   Control: key. side: "top", "right", "bottom", "left", or a corner such as "top_right". at: the box in the window that `side` refers to, instead of the whole window (logical pixels). make: creates its content. is_kept: it's shown wherever the pointer is
 --   beside:over(is_over): whether the pointer is over the content, each time that it moves. beside:rest(): they disappear until it moves again. beside:hide(): until the pointer enters again. beside:call(): shows the controls without a pointer
+--   While the pointer is in a row, and until it has been away from it for THAW_MS, no control of that row changes its place or its width, so that what the pointer is on, or goes to, is still there
+--     when the button is pressed: one that is no longer among controls() keeps its room, one whose content takes another width keeps its own (ui.near's hold) unless nothing follows it, and a new one
+--     comes at once only if it's after all that are there. Not while is_open(): then the person is at work there, as typing a filter, and sees what that does
 --   beside:event(e) -> whether it was for one of them. beside:moved(): has to be called when the window's size has changed. beside:near(key)
 --   beside:run(): opens and closes controls that are due. show(), is_drawn(), next_ms(), close(): for all of them
 local elements = require("ui.elements")
@@ -22,6 +25,8 @@ local abs, max, min = math.abs, math.max, math.min
 
 -- Delays in ms before they appear, so that a pointer passing over the window doesn't trigger them, and before they disappear, so that the pointer can reach them. SLOP: how far the pointer has to move to start dragging (logical pixels).
 local COME_MS, GO_MS, SLOP = 180, 500, 4
+-- How long the pointer has to be away from a row before its controls move again: longer than crossing the gap between two of them takes.
+local THAW_MS = 400
 
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Control = { key = String, side = String, at = Optional(Box), make = Function({ String }, { elements.Element }), raw = Boolean, is_kept = Boolean }
@@ -32,6 +37,8 @@ local COME_MS, GO_MS, SLOP = 180, 500, 4
 -- no_room: the one that it stands below leaves no room for it; above_y: where that was then.
 --: One = { above_y = Optional(Number), no_room = Boolean, near = nears.Near, side = String, dx = Number, dy = Number }
 --: Pressed = { key = String, x = Number, y = Number, is_dragged = Boolean }
+-- The row that the pointer is in. keys: its controls in their order, with those that are no longer asked for. was: each as it was asked for last. away_ms: since when the pointer isn't in it.
+--: Frozen = { row = String, keys = List(String), was = Map(String, Control), away_ms = Optional(Number) }
 
 -- The controls are asked for once in this time at most: the main loop can turn thousands of times a second, and asking takes up to a millisecond.
 local FRESH_MS = 16
@@ -44,11 +51,77 @@ Beside.__index = Beside
 
 function M.new(o)
 	--: is(o, Options)
-	local self = setmetatable({ o = o, all = {}, is_over = false, on = nil, since = 0, is_called = false, is_hidden = false, pressed = nil, are_shown = false, is_resting = false, was_open = false, controls = {}, fresh_until = 0, is_due = false }, Beside)
-	--: is(self.controls, List(Control)); is(self.fresh_until, Number)
+	local self = setmetatable({ o = o, all = {}, is_over = false, on = nil, since = 0, is_called = false, is_hidden = false, pressed = nil, are_shown = false, is_resting = false, was_open = false, controls = {}, placed = {}, frozen = nil, fresh_until = 0, is_due = false }, Beside)
+	--: is(self.controls, List(Control)); is(self.placed, List(Control)); is(self.frozen, Optional(Frozen)); is(self.fresh_until, Number)
 	--: is(self.all, Map(String, One)); is(self.on, Optional(String)); is(self.since, Number); is(self.pressed, Optional(Pressed))
 	return self
 end
+
+-- With a box of its own, a control has nothing to do with those of the window.
+local function row_of(control)
+	--: is(control, Control)
+	local at = control.at
+	return at and ("%s %d %d"):format(control.side, at.x, at.y) or control.side
+end
+--: is_function(row_of, { Control }, { String })
+
+local function thaw(self)
+	--: is(self, Beside)
+	local frozen = self.frozen
+	if not frozen then return end
+	for _, key in ipairs(frozen.keys) do
+		local one = self.all[key]
+		if one then one.near:hold(false) end
+	end
+	self.frozen = nil
+end
+--: is_function(thaw, { Beside }, {})
+
+-- The pointer has come onto a control.
+local function freeze(self, key)
+	--: is(self, Beside); is(key, String)
+	local frozen, row = self.frozen, nil --: is(row, Optional(String))
+	for _, control in ipairs(self.placed) do if control.key == key then row = row_of(control) end end
+	if not row then return end
+	if frozen and frozen.row == row then
+		frozen.away_ms = nil
+		return
+	end
+	thaw(self)
+	local new = { row = row, keys = {}, was = {}, away_ms = nil } --: is(new, Frozen)
+	for _, control in ipairs(self.placed) do
+		if row_of(control) == row and self.all[control.key] then new.keys[#new.keys + 1], new.was[control.key] = control.key, control end
+	end
+	self.frozen = new
+end
+--: is_function(freeze, { Beside, String }, {})
+
+-- The controls to place: those that are asked for, and for the row that the pointer is in, those that were there, in the order they had, and of the new ones only those after them.
+local function hold_row(self)
+	--: is(self, Beside)
+	local frozen = self.frozen
+	if not frozen then return self.controls end
+	local now, last = {}, 0 --: is(now, Map(String, Control))
+	for i, control in ipairs(self.controls) do
+		if row_of(control) == frozen.row then
+			now[control.key] = control
+			if frozen.was[control.key] then last = i end
+		end
+	end
+	local out = {} --: is(out, List(Control))
+	for _, key in ipairs(frozen.keys) do
+		local control = now[key] or frozen.was[key]
+		if control then frozen.was[key], out[#out + 1] = control, control end
+	end
+	for i, control in ipairs(self.controls) do
+		if row_of(control) ~= frozen.row then out[#out + 1] = control
+		elseif i > last and not frozen.was[control.key] then
+			frozen.keys[#frozen.keys + 1], frozen.was[control.key], out[#out + 1] = control.key, control, control
+		end
+	end
+	return out
+end
+--: is_function(hold_row, { Beside }, { List(Control) })
 
 local function wants(self) return self.are_shown and self.o.is_open() or not self.is_hidden and (self.is_over or self.on ~= nil or self.is_called or self.pressed ~= nil) end
 --: is_function(wants, { Beside }, { Boolean })
@@ -121,7 +194,10 @@ end
 --: is_function(pointer_of, { Beside, String }, { nears.Pointer })
 
 -- Has to be called when the system takes over the drag.
-function Beside:let_go() self.pressed, self.on = nil, nil end
+function Beside:let_go()
+	self.pressed, self.on = nil, nil
+	thaw(self)
+end
 
 function Beside:backs(out)
 	--: is(out, List(behinds.Back))
@@ -144,7 +220,7 @@ end
 
 function Beside:moved()
 	for _, one in pairs(self.all) do one.near:close() end
-	self.all = {}
+	self.all, self.frozen = {}, nil
 end
 
 function Beside:run()
@@ -160,17 +236,21 @@ function Beside:run()
 	if now >= self.fresh_until then
 		self.controls, self.fresh_until, self.is_due = self.o.controls(), now + FRESH_MS, false
 	else self.is_due = true end
-	for _, control in ipairs(self.controls) do
-		if self.are_shown or control.is_kept then
+	local frozen, on = self.frozen, self.on
+	if frozen and (is_open or self.is_hidden or frozen.away_ms and now - frozen.away_ms >= THAW_MS) then thaw(self) end
+	if on and not is_open and not self.is_hidden then freeze(self, on) end
+	frozen = self.frozen
+	if frozen and not on and not frozen.away_ms then frozen.away_ms = now end
+	self.placed = hold_row(self)
+	for _, control in ipairs(self.placed) do
+		if self.are_shown or control.is_kept or frozen and frozen.row == row_of(control) then
 			still[control.key] = true
 			local there = self.all[control.key]
 			if there and (there.side ~= control.side or there.near.gone) then
 				there.near:close()
 				there = nil
 			end
-			-- With a box of its own, it has nothing to do with those of the window.
-			local at = control.at
-			local row = at and ("%s %d %d"):format(control.side, at.x, at.y) or control.side
+			local at, row = control.at, row_of(control)
 			-- A control's popup reaches over those that follow it in its row (near's lead), and Hyprland gives the pointer to the popup that was opened last wherever its box is,
 			-- whatever its input region says. So one that follows a new one is opened anew, after it: otherwise a control that was there first, as one that is kept while the
 			-- window loads, lies under its neighbors and takes no clicks.
@@ -209,6 +289,13 @@ function Beside:run()
 			if there then last[row] = there.near end
 		end
 	end
+	if frozen then
+		-- The last one moves nothing when its width changes.
+		for i, key in ipairs(frozen.keys) do
+			local one = self.all[key]
+			if one then one.near:hold(i < #frozen.keys) end
+		end
+	end
 	for key, one in pairs(self.all) do
 		if not still[key] then
 			one.near:close()
@@ -218,8 +305,8 @@ function Beside:run()
 	end
 	-- The edge of the screen has to move a whole row, instead of one control onto the other.
 	local taken = {} --: is(taken, Map(String, Number))
-	for i = #self.controls, 1, -1 do
-		local control = self.controls[i]
+	for i = #self.placed, 1, -1 do
+		local control = self.placed[i]
 		local one = control and self.all[control.key]
 		if control and one and FROM_LEFT[control.side] and not control.at then
 			local by = taken[control.side] or 0
@@ -244,6 +331,9 @@ function Beside:next_ms()
 	local wanted = wants(self)
 	if wanted ~= self.are_shown then least = max(0, self.since + (wanted and COME_MS or GO_MS) - self.o.now_ms()) end
 	if self.is_due then least = min(least or FRESH_MS, max(0, self.fresh_until - self.o.now_ms())) end
+	local frozen = self.frozen
+	local away_ms = frozen and frozen.away_ms
+	if away_ms then least = min(least or THAW_MS, max(0, away_ms + THAW_MS - self.o.now_ms())) end
 	for _, one in pairs(self.all) do
 		local other = one.near:next_ms()
 		if other then least = min(least or other, other) end

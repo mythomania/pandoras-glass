@@ -556,8 +556,8 @@ M.bindings = {
 	{ id = "go_to_symbol", scope = "thing", keys = { "ctrl+shift+o" }, in_text = true },
 	{ id = "switch_window", scope = "thing", keys = { "ctrl+shift+a" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
-	{ id = "open_again", scope = "thing", keys = { "shift+enter" } },
-	{ id = "open_in_new_tab", scope = "thing", keys = { "ctrl+enter" }, pointer = { "item:middle" } },
+	{ id = "open_again", scope = "thing", keys = { "shift+enter" }, pointer = { "mouse:shift+double", "pen:shift+double" } },
+	{ id = "open_in_new_tab", scope = "thing", keys = { "ctrl+enter" }, pointer = { "item:middle", "mouse:ctrl+double", "pen:ctrl+double" } },
 	{ id = "open_as", scope = "thing", keys = { "ctrl+shift+enter" } },
 	-- Ctrl+T is "next view" here, so a new tab has the key that opens something new elsewhere.
 	{ id = "new_tab", scope = "thing", keys = { "ctrl+n" }, in_text = true },
