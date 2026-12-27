@@ -27,9 +27,12 @@ return function(o)
 		if not library or not network or running then return end
 		local web = network
 		trouble = nil
+		local no = nil --: is(no, Optional(String))
 		local visitor = visiting({ tools = web.tools, keeps_cookies = false, headers = {}, reach_of = function(scheme, host, port)
 			if scheme ~= "https" then return nil end
-			return (web.secure(host, port, dns.is_public))
+			local reach, why = web.secure(host, port, dns.is_public)
+			no = why
+			return reach
 		end, follows = function(address)
 			--: is(address, addresses.Address)
 			-- Where GitHub has its files. What comes is compared with what it has to be, wherever it's from.
@@ -37,7 +40,7 @@ return function(o)
 		end })
 		running = libraries.fetch({ visitor = visitor, saving = o.saving, tools = o.tools, library = library }, function(result)
 			running = nil
-			trouble = result.is == "failed" and result.why or nil
+			trouble = result.is ~= "done" and result.is ~= "stopped" and (no or results.why(result)) or nil
 			noted:wrote("")
 		end)
 		noted:wrote("")

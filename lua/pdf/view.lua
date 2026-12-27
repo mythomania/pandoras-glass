@@ -39,8 +39,10 @@ local MOST_TILES = 2 ^ 26
 local MOST_LETTERED = 64
 -- How often it scrolls on while something is dragged beyond its edge (ms), and how much of that way at once.
 local STEP_MS, STEP_PART = 30, 0.2
--- For so long it looks through the text until something else can happen (ms), and so much is said on each side of what was found (bytes).
+-- So much is said on each side of what was found (bytes).
 local AROUND = 40
+-- Logical pixels per arrow key to the side.
+local ACROSS = 60
 local SELECTED, FOUND, EDGE = 0x663584E4, 0x66F5C211, 0x30000000
 
 --: Screen = { w = Number, h = Number, density = Number }
@@ -74,6 +76,8 @@ function M.new(options)
 		arranges = arranges, texts = texts, found = found, wanted = "", looked = 0, looking = false, seeks = nil, origin = nil, own_scale = nil, w = 0, h = 0, wide = 0, clock = 0, is_busy = false, is_due = false, is_closed = false,
 		from = nil, to = nil, start = nil, timer = nil, asks = false, own = nil, is = nil, searched = nil, marks = 0, sizes = 0 }, View)
 	--: is(self.own_scale, Optional(Number)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.start, Optional(Point)); is(self.timer, Optional(timers.Timer)); is(self.own, Optional(elements.Element)); is(self.is, Optional(controls.Is)); is(self.searched, Optional(searching.Searched)); is(self.origin, Optional(Point)); is(self.seeks, Optional(Point)); is(self.is_still, Optional(Boolean))
+	local place = options.kept:place("pdf")
+	if not place.key and place.index == 1 and place.offset == 0 then place:set({ key = nil, index = 1, offset = MARGIN, x = nil }) end
 	self.searched = searched(self)
 	self.document.changed(function()
 		self.sizes = self.sizes + 1
@@ -120,20 +124,25 @@ end
 
 -- Sizes ---------------------------------------------------------------------------------------------------------------------------
 
-function View:scale()
+-- Without a scale of its own, each page is as wide as the window, so that one wide drawing doesn't make the others small.
+local function scale_of(self, page)
+	--: is(self, View); is(page, Number)
 	local scale = self.own_scale
 	if scale then return scale end
-	-- As wide as the page that is read. All of them together would make a document with one wide drawing small.
-	local w = self.document.size(self:page())
+	local w = self.document.size(page)
 	return max(LEAST_SCALE, min(MOST_SCALE, max(1, self.w - 2 * MARGIN) / w))
 end
+--: is_function(scale_of, { View, Number }, { Number })
+-- That of the page that is read.
+function View:scale() return scale_of(self, self:page()) end
 
-local function size_of(self, page, scale)
-	--: is(self, View); is(page, Number); is(scale, Number)
+local function size_of(self, page)
+	--: is(self, View); is(page, Number)
 	local w, h = self.document.size(page)
+	local scale = scale_of(self, page)
 	return max(1, floor(w * scale + 0.5)), max(1, floor(h * scale + 0.5))
 end
---: is_function(size_of, { View, Number, Number }, { Number, Number })
+--: is_function(size_of, { View, Number }, { Number, Number })
 
 function View:page()
 	local place = place_of(self)
@@ -155,18 +164,18 @@ end
 
 local function zoom_at(self, by, x, y)
 	--: is(self, View); is(by, Number); is(x, Number); is(y, Number)
-	local before = self:scale()
-	local scale = max(LEAST_SCALE, min(MOST_SCALE, before * by))
-	if scale == before then return end
 	local best, spot = nil, nil --: is(best, Optional(Number)); is(spot, Optional(Spot))
 	for page, one in pairs(self.spots) do if not spot or max(one.y - y, y - one.y - one.h, 0) < max(spot.y - y, y - spot.y - spot.h, 0) then best, spot = page, one end end
+	local before = scale_of(self, best or self:page())
+	local scale = max(LEAST_SCALE, min(MOST_SCALE, before * by))
+	if scale == before then return end
 	self.own_scale = scale
 	if not best or not spot then return self:refill() end
 	-- The point of the page that is at x, y stays there.
-	local w, h = size_of(self, best, scale)
+	local w, h = size_of(self, best)
 	local left, top = x - (x - spot.x) / spot.w * w, y - (y - spot.y) / spot.h * h
-	local widest = size_of(self, best, scale) + 2 * MARGIN
-	for page in pairs(self.spots) do widest = max(widest, (size_of(self, page, scale)) + 2 * MARGIN) end
+	local widest = w + 2 * MARGIN
+	for page in pairs(self.spots) do widest = max(widest, (size_of(self, page)) + 2 * MARGIN) end
 	local wide = max(self.w, widest)
 	move(self, best, top, max(self.w - wide, min(0, left - floor((wide - w) / 2))))
 end
@@ -189,7 +198,7 @@ end
 local function show(self, page, y, lead)
 	--: is(self, View); is(page, Number); is(y, Number); is(lead, Number)
 	page = max(1, min(self.document.count, page))
-	local _, h = size_of(self, page, self:scale())
+	local _, h = size_of(self, page)
 	move(self, page, lead - y * h, nil)
 end
 --: is_function(show, { View, Number, Number, Number }, {})
@@ -425,13 +434,24 @@ function View:offered()
 		local function next_page(page)
 			--: is(page, Number)
 			if page > last.page then return give(table.concat(out, "\n")) end
+			-- Not one within the other for thousands of pages.
+			local function go_on(at) self.options.kept:timers():after(0, function() next_page(at) end) end
+			--: is_function(go_on, { Number }, {})
+			if (page > first.page or first.letter == 0) and (page < last.page or last.letter == huge) then
+				-- Whole pages, whose text is there without where each letter is, which is many times faster.
+				return self.document.words(page, function(more)
+					local count = min(more and #more or 0, last.page - page + (last.letter == huge and 1 or 0))
+					for i = 1, count do out[#out + 1] = letters.written(more and more[i] or "") end
+					-- A page that can't be read has nothing.
+					go_on(page + max(1, count))
+				end)
+			end
 			with_letters(self, page, function()
 				local own = self.lettered[page]
 				local count = own and #own.letters.codes or 0
 				if own then out[#out + 1] = letters.text(own.letters, page == first.page and min(count, first.letter) or 0, page == last.page and min(count, last.letter) or count) end
 				forget(self)
-				-- Not one within the other for thousands of pages.
-				self.options.kept:timers():after(0, function() next_page(page + 1) end)
+				go_on(page + 1)
 			end)
 		end
 		--: is_function(next_page, { Number }, {})
@@ -817,18 +837,17 @@ local COLUMN = arrange.grid(nil, 0, MARGIN, MARGIN - GAP)
 local function fill(self, items, room, index, offset)
 	--: is(self, View); is(items, elements.Items); is(room, elements.Room); is(index, Number); is(offset, Number)
 	self.w, self.h = room.w, room.h or 0
-	-- Before the old places are gone, as the scale can go by the page that is read.
-	local scale, spots = self:scale(), {} --: is(spots, Map(Number, Spot))
+	local spots = {} --: is(spots, Map(Number, Spot))
 	-- As wide as the pages near by: how wide the others are makes no difference here.
 	local wide = room.w
-	for page = max(1, index - 2), min(items.count, index + 8) do wide = max(wide, (size_of(self, page, scale)) + 2 * MARGIN) end
+	for page = max(1, index - 2), min(items.count, index + 8) do wide = max(wide, (size_of(self, page)) + 2 * MARGIN) end
 	local x = max(room.w - wide, min(0, room.x or 0))
-	room.x = x
+	room.x, self.wide = x, wide
 	local own = { count = items.count, at = function(page)
 		--: is(page, Number)
 		local known = spots[page]
 		if not known then
-			local w, h = size_of(self, page, scale)
+			local w, h = size_of(self, page)
 			known = { x = floor((wide - w) / 2) + x, y = huge, w = w, h = h } --: is(known, Spot)
 			spots[page] = known
 		end
@@ -877,6 +896,14 @@ function View:element(key)
 		end
 		if e.key == "escape" and selection(self) then
 			select(self, nil, nil)
+			return true
+		end
+		if (e.key == "left" or e.key == "right") and not e.shift and self.wide > self.w then
+			local place = place_of(self)
+			local at = place:out()
+			at.x = max(self.w - self.wide, min(0, (at.x or 0) + (e.key == "left" and ACROSS or -ACROSS)))
+			place:set(at)
+			place.changes:wrote("")
 			return true
 		end
 		if e.key == "home" and not e.shift then

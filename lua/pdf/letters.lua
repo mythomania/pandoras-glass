@@ -3,6 +3,7 @@
 --   letters.text(own, from, to) -> what the letters after `from` up to `to` say, for the clipboard: a word that is divided at the end of a line is whole
 --   letters.searchable(own) -> text, of: the same as words() of a page after letters.plain. of[byte]: the letter that this byte of the text is from
 --   letters.plain(text) -> the text as it's searched, with single spaces, also where there are line ends
+--   letters.written(text) -> a text of words() for the clipboard, as text() would have it
 --   letters.at(own, x, y) -> how many letters are before this place, and whether it's right on one. All places are parts of the size of the page. wide: how much wider than high the page is
 --   letters.word(own, at), letters.line(own, at) -> from, to
 --   letters.rects(own, from, to) -> the rectangles that these letters cover, one per line or column
@@ -52,6 +53,12 @@ function M.plain(text)
 	return (text:gsub("[\2\r]", ""):gsub("\239\191\190%s*", ""):gsub("\194\160", " "):gsub("%s+", " "))
 end
 --: is_function(M.plain, { String }, { String })
+
+function M.written(text)
+	--: is(text, String)
+	return (text:gsub("\r\n", "\n"):gsub("\r", "\n"):gsub("\2\n?", ""):gsub("\239\191\190%s*", ""))
+end
+--: is_function(M.written, { String }, { String })
 
 function M.searchable(own)
 	--: is(own, Letters)

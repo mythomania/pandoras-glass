@@ -51,7 +51,7 @@ function M.find(o)
 	local own = build
 	local folder = o.folder .. "/pdfium-" .. VERSION
 	local path = folder .. "/" .. own.file
-	return { build = own, folder = folder, bytes = own.bytes, host = HOST, licenses = folder .. "/licenses", address = { scheme = "https", host = HOST, path = RELEASES .. own.name .. ".tgz" },
+	return { build = own, folder = folder, bytes = own.bytes, host = HOST, licenses = folder .. "/licenses", address = { scheme = "https", host = HOST, port = 443, path = RELEASES .. own.name .. ".tgz" },
 		path = function()
 			-- What it consists of was compared before it was put there, and lua/bind looks at all of it whenever it's loaded.
 			local there = o.files.stat(path)
@@ -99,12 +99,13 @@ local function untar(wanted, file)
 				rest, at = rest .. piece, at + #piece
 				if #rest == BLOCK then
 					local size = tonumber(rest:sub(125, 135):match("^[0-7]+") or "0", 8) or 0
-					member = { path = rest:match("^[^%z]*") or "", left = size, padding = -size % BLOCK, parts = {} }
-					rest = ""
+					local new = { path = rest:match("^[^%z]*") or "", left = size, padding = -size % BLOCK, parts = {} } --: is(new, Member)
+					member, rest = new, ""
 				end
 			end
-			if now and now.left == 0 and now.padding == 0 then
-				if wanted(now.path) then file(now.path, table.concat(now.parts)) end
+			local after = member
+			if after and after.left == 0 and after.padding == 0 then
+				if wanted(after.path) then file(after.path, table.concat(after.parts)) end
 				member = nil
 			end
 		end
