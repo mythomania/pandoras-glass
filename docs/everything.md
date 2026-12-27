@@ -464,6 +464,12 @@ The user went through docs/questions.md. Their words, by entry:
   question...", and what every way means: "'every way' as in like... any source/target, any direction, any method of
   reconciliation (for example)"
 
+- "was ~/git/paragarden/legacy/public/content/world/lumen-* ~/git/pad/ at all relevant" (pad: anything captured becomes an object
+  with its source, annotations, tags and typed edges to other objects; thin adapters around a core; a browser extension that
+  talks to a local daemon. Lumen: a made-up personal information manager whose author decides each feature for everyone). On
+  the people using Lumen still not being able to change it: "well. because lumen still is software. only the truly insane would
+  even conceptualize of 'ah yes we shall make anti-software'"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
