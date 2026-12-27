@@ -15,7 +15,8 @@
 --     least and then the largest sample of each of some stretches of equal length, from -127 to 127; a window doesn't look at them
 --     text: widest: one that is as wide as it can get, so that nothing moves when it changes
 --     levels: something that moves with the sound, `wide` logical pixels wide. kind: "spectrum": values() are bars from 0 to 1, from left to right, followed by as many marks of
---       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `action`, or else `id`
+--       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `action`, or else `id`. values is the same function for as long as it's the same display, and
+--       notes what it reads (things.changes) itself: only the display is made anew when that is written, so parts() shouldn't read it
 --   Tip: text, picture: optional
 --   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders. toolbar.wave_groove(wave): like groove, with that waveform
 local arranges = require("ui.arrange")
@@ -181,6 +182,32 @@ end
 local function levels(list, w, h, args) M.draw_levels(list, 0, 0, w, h, args[1] == 1 and "spectrum" or "oscilloscope", args[2] or 0, args[3] or 0, args, 3) end
 --: is(levels, elements.Draw)
 
+-- Makes the drawing of a `levels` part from "kind ink line wide". The same function for the same values, so that the part is only made anew when they say so.
+--: Moving = {
+--:   values = Function({}, { List(Number) }),
+--:   make = Function({ String }, { elements.Element }),
+--: }
+local movings, MOST_MOVINGS = {}, 8 --: is(movings, List(Moving))
+local function moving(values)
+	--: is(values, Function({}, { List(Number) }))
+	for _, one in ipairs(movings) do
+		if one.values == values then return one.make end
+	end
+	local function make(given)
+		--: is(given, String)
+		local kind, ink, line, wide = given:match("^(%S+) (%d+) (%d+) (%d+)$")
+		local args = { kind == "spectrum" and 1 or 0, tonumber(ink) or 0, tonumber(line) or 0 } --: is(args, List(Number))
+		for _, value in ipairs(values()) do args[#args + 1] = value end
+		local drawing = { kind = "drawing", w = tonumber(wide) or 0, h = HIGH - 10, draw = levels, args = args } --: is(drawing, elements.Element)
+		return drawing
+	end
+	--: is_function(make, { String }, { elements.Element })
+	if #movings >= MOST_MOVINGS then table.remove(movings, 1) end
+	movings[#movings + 1] = { values = values, make = make }
+	return make
+end
+--: is_function(moving, { Function({}, { List(Number) }) }, { Function({ String }, { elements.Element }) })
+
 local function fixed(w, h, most)
 	--: is(w, Number); is(h, Number); is(most, Boolean)
 	return { widths = function() return w, w end, place = function(children, room)
@@ -276,11 +303,10 @@ function M.shown(bar, o)
 			local id, wide, action = part.id, part.wide, part.action or part.id
 			local is = behaviors.button({ name = part.label, press = function() o.run(action) end }) --: is(is, controls.Is)
 			is.cursor = "pointer"
-			local args = { part.kind == "spectrum" and 1 or 0, colors.ink, colors.line } --: is(args, List(Number))
-			for _, value in ipairs(part.values()) do args[#args + 1] = value end
 			local arrange = slid[wide] or fixed(wide, HIGH - 4, false)
 			slid[wide] = arrange
-			children[#children + 1] = { kind = "group", key = id, is = is, arrange = arrange, children = { { kind = "drawing", w = wide, h = HIGH - 10, draw = levels, args = args } } }
+			-- A part of its own: what moves is made anew many times a second, and nothing else of the toolbar is.
+			children[#children + 1] = { kind = "group", key = id, is = is, arrange = arrange, children = { elements.part("levels", moving(part.values), ("%s %d %d %d"):format(part.kind, colors.ink, colors.line, wide)) } }
 		else
 			children[#children + 1] = { kind = "group", key = part.id, arrange = WIDEST, children = { text(part.text), text(part.widest) } }
 		end

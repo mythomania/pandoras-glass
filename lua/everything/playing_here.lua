@@ -418,9 +418,15 @@ function M.new(around, voices, host, stage)
 		local now = current
 		if now then set_volume(now, value, not is_dragged) end
 	end, tip = function(value) return { text = percent(value), picture = nil } end, least = 330 } --: is(volume, toolbars.Slider)
-	local bar = { id = "player", label = "Player", is_idle_hidden = function() return false end, parts = function()
+	-- Only what draws them reads "levels" (ui.toolbar's `levels`), so nothing else is made anew with them.
+	local function levels_now()
+		-- "now": after a pause nothing moves, until it plays again.
 		noted:read("now")
 		noted:read("levels")
+		return moving.values()
+	end
+	local bar = { id = "player", label = "Player", is_idle_hidden = function() return false end, parts = function()
+		noted:read("now")
 		local now = current
 		if not now then return {} end
 		local whole = clock(length(now))
@@ -432,7 +438,7 @@ function M.new(around, voices, host, stage)
 		-- A click on what moves plays or pauses, as in the file's own window; the button beside it goes to the next kind, also from none.
 		local kind = voices.display().kind
 		if kind ~= "none" then
-			table.insert(out, #out - 1, { is = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", kind = kind, wide = WIDE, values = moving.values, least = 760 })
+			table.insert(out, #out - 1, { is = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", kind = kind, wide = WIDE, values = levels_now, least = 760 })
 		end
 		table.insert(out, #out - 1, button("next_visualization", "levels", around.label("next_visualization"), 560))
 		return out
