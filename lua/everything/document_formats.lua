@@ -7,6 +7,7 @@ local docx = require("documents.docx")
 local epub = require("documents.epub")
 local html = require("documents.html")
 local markdown = require("documents.markdown")
+local odt = require("documents.odt")
 local org = require("documents.org")
 local zips = require("files.formats.zip")
 
@@ -17,7 +18,8 @@ local M = {}
 function M.readers(tools)
 	--: is(tools, zips.Tools)
 	local out = { markdown = { reader = markdown.reader(tools, nil), format = markdown.FORMAT }, html = { reader = html.reader(tools), format = html.FORMAT }, org = { reader = org.reader(tools), format = org.FORMAT },
-		docx = { reader = docx.reader(tools), format = docx.FORMAT }, epub = { reader = epub.reader(tools), format = epub.FORMAT } } --: is(out, Map(String, Reading))
+		docx = { reader = docx.reader(tools), format = docx.FORMAT }, epub = { reader = epub.reader(tools), format = epub.FORMAT },
+		odt = { reader = odt.reader(tools), format = odt.FORMAT } } --: is(out, Map(String, Reading))
 	return out
 end
 --: is_function(M.readers, { zips.Tools }, { Map(String, Reading) })

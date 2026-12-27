@@ -4,7 +4,7 @@ What docs/interfaces.md says holds here, too. This is what is particular to them
 
 | Interface | What it is for | Impls |
 |---|---|---|
-| `documents.document`: Reader, Document, Writer | what a text says and how it's built, changing it, making a new one | Markdown, HTML, Org, plain text, docx, epub (all ours); pandoc; pdftotext; Tesseract |
+| `documents.document`: Reader, Document, Writer | what a text says and how it's built, changing it, making a new one | Markdown, HTML, Org, plain text, docx, epub, odt (all ours; odt is only read); pandoc; pdftotext; Tesseract |
 | `documents.converter`: Converter | from one format to another | pandoc, LibreOffice, any Reader with any Writer |
 | `documents.syntax`: SyntaxReader | how a program is built | tree-sitter, our own parser of Lua |
 | `writing.helper`: Helper | mistakes, completion, definitions, renaming | language servers, Hunspell |
@@ -32,7 +32,7 @@ changed, is refused.
 **Nothing is changed blindly.** After each change the new source is read again. If a text doesn't say what it should then, for example since
 the new text would be a list in Markdown, the change fails and says so. This is one function for all of them (`documents/source.lua`).
 
-**What can't be changed in place has no `change`.** That is nil for what pandoc, pdftotext and Tesseract read, as they don't know where something came from.
+**What can't be changed in place has no `change`.** That is nil for what pandoc, pdftotext and Tesseract read, as they don't know where something came from, and for odt, whose reader does but has no writer yet.
 What's left is making a new one: `writer.write`. Its name says that nothing of the old file comes along that isn't in the blocks. Nothing falls back from
 the one to the other.
 

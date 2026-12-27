@@ -24,6 +24,7 @@
 --
 -- For Languages:
 --   source.texts(part) -> a Builder: add(text, from_source, to_source, is_exact, run), mark(mark, from_source, inner_from, inner_to, to_source), length(), pieces, text(), marks, place(), trim(sign): a last " " or "\n" isn't there
+--   source.looks(builder) -> looks_now(looks): what is added from now on has these looks, of documents.LookOf and "code", and no others. looks_now({}) at the end
 --   source.covered(place, from_byte, to_byte) -> what of the source a part of a text comes from, as Pieces
 --   source.around(parts, block, place, mark, opening, closing): Edits that put these around a part of a text, or nil and why if it's only a part of what another mark is on
 --   source.instead(...): the same, but written there instead of the text
@@ -99,6 +100,32 @@ function M.texts(part, places)
 	end, place = function(kind, empty_at, before) return { pieces = pieces, part = part, empty_at = empty_at, kind = kind, before = before } end }
 end
 --: is_function(M.texts, { Number, Map(Mark, MarkPlace) }, { Builder })
+
+local LOOKS = { "emphasized", "strong", "struck", "underlined", "raised", "lowered", "highlighted" } --: is(LOOKS, List(documents.LookOf))
+function M.looks(own)
+	--: is(own, Builder)
+	-- Since where each of them is on.
+	local active = {} --: is(active, Map(String, Number))
+	local function looks_now(looks)
+		--: is(looks, Set(String))
+		for _, look in ipairs(LOOKS) do
+			local from_byte = active[look]
+			if from_byte and not looks[look] then
+				active[look] = nil
+				if own.length() > from_byte then own.marks[#own.marks + 1] = { is = "look", from_byte = from_byte, to_byte = own.length(), look = look } end
+			end
+		end
+		local code = active.code
+		if code and not looks.code then
+			active.code = nil
+			if own.length() > code then own.marks[#own.marks + 1] = { is = "code", from_byte = code, to_byte = own.length() } end
+		end
+		for one in pairs(looks) do active[one] = active[one] or own.length() end
+	end
+	--: is_function(looks_now, { Set(String) }, {})
+	return looks_now
+end
+--: is_function(M.looks, { Builder }, { Function({ Set(String) }, {}) })
 
 function M.covered(place, from_byte, to_byte)
 	--: is(place, TextPlace); is(from_byte, Number); is(to_byte, Number)

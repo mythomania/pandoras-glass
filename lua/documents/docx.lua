@@ -177,33 +177,12 @@ local function read(parts)
 		local text, own = parts[number] or "", source.texts(number, reading.marks)
 		local properties = child(element, "pPr")
 		local style = value_of(properties, "pStyle") or usual
-		local active, name, is_line = {}, nil, false
-		--: is(active, Map(String, Number)); is(name, Optional(String))
+		local looks_now, name, is_line = source.looks(own), nil, false
+		--: is(name, Optional(String))
 		local fields, comment_from = {}, {}
 		--: is(fields, List(Field)); is(comment_from, Map(String, Element)); 
 		local begun = {}
 		--: is(begun, Map(String, Number))
-
-		local function looks_now(looks)
-			--: is(looks, Set(String))
-			local names = {}
-			--: is(names, List(String))
-			for one in pairs(active) do if not looks[one] then names[#names + 1] = one end end
-			table.sort(names)
-			for _, one in ipairs(names) do
-				local from_byte = active[one] or 0
-				active[one] = nil
-				if own.length() > from_byte then
-					if one == "code" then own.marks[#own.marks + 1] = { is = "code", from_byte = from_byte, to_byte = own.length() }
-					else
-						local look = one == "strong" and "strong" or one == "struck" and "struck" or one == "underlined" and "underlined" or one == "raised" and "raised" or one == "lowered" and "lowered" or one == "highlighted" and "highlighted" or "emphasized"
-						--: is(look, documents.LookOf)
-						own.marks[#own.marks + 1] = { is = "look", from_byte = from_byte, to_byte = own.length(), look = look }
-					end
-				end
-			end
-			for one in pairs(looks) do if not active[one] then active[one] = own.length() end end
-		end
 
 		local function end_field(field, from, to)
 			--: is(field, Field); is(from, Number); is(to, Number)
