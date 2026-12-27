@@ -7,7 +7,7 @@
 --     own_of(id): the window with that id, if it's open. takes(given), take(given, own): whether files that are dragged can be opened, and opens them as tabs of that window
 --     quietly(own): its tab closes next without the person closing it, as it goes elsewhere
 --     changed(): something is different that is to be there after a new start
---   Tabs: tabbing: what thing_window's Program has as `tabs`. open_at(at, name, own): opens what is there as a new tab of that window
+--   Tabs: tabbing: what thing_window's Program has as `tabs`. open_at(at, name, own, steps): opens what is there as a new tab of that window, with the stepping of the place that it's opened from
 --     join(new, with, index): `new`, opened in the window of `with` (Own.tab_here), is its tab from now on, at that place; nil: after `with`
 --     left(own): it's closed. hold(own) -> its place, for take(place, new): `new` is shown there instead, as when a folder is gone to in the same tab
 --     state(own, out) -> out with what a new start needs: which window it's in, where, and whether it's the one shown; and the window's place, which only the shown tab is told
@@ -19,6 +19,7 @@ local json = require("web.json")
 local presentations = require("everything.presentation")
 local selections = require("window.selections")
 local thing = require("everything.thing")
+local stepping = require("everything.stepping")
 local thing_window = require("everything.thing_window")
 local values = require("web.values")
 
@@ -53,7 +54,7 @@ local M = {}
 --: }
 --: Tabs = {
 --:   tabbing = thing_window.Tabbing,
---:   open_at = Function({ String, String, Own }, {}),
+--:   open_at = Function({ String, String, Own, Optional(stepping.Stepping) }, {}),
 --:   join = Function({ Own, Own, Optional(Number) }, {}),
 --:   left = Function({ Own }, {}),
 --:   hold = Function({ Own }, { Optional(Slot) }),
@@ -217,15 +218,16 @@ function M.new(o)
 		end, can_move = nil --[=[ it's no file ]=], keeps = nil --[=[ never on the clipboard ]=] })
 	end
 	--: is_function(drag, { Own }, {})
-	-- view: as thing_window's Wanted has it.
-	local function open_in(at, name, own, view)
-		--: is(at, String); is(name, String); is(own, Own); is(view, Optional(String))
+	-- steps: of the place that it's opened from (everything.stepping). view: as thing_window's Wanted has it.
+	local function open_in(at, name, own, steps, view)
+		--: is(at, String); is(name, String); is(own, Own); is(steps, Optional(stepping.Stepping)); is(view, Optional(String))
 		local into = own.tab_here()
 		o.open(at, name, nil, into, function(new, why)
+			if new and steps then new.hand(steps) end
 			if new and into then join(new, own, nil) elseif not new and why ~= "" then own.say(why) end
 		end, view and { view = view } or nil)
 	end
-	--: is_function(open_in, { String, String, Own, Optional(String) }, {})
+	--: is_function(open_in, { String, String, Own, Optional(stepping.Stepping), Optional(String) }, {})
 	-- What a tab's state has besides its own: its place among the tabs, and the window's place.
 	local function added_for(own)
 		--: is(own, Own)
@@ -258,7 +260,7 @@ function M.new(o)
 			local own = text and o.own_of(tonumber(text) or -1)
 			if own then move_to(own, onto, index) end
 		end)
-	end, show = show, opens_in = o.opens_in, closes = closes, open = function(one, own, view) open_in(one.at, one.name, own, view) end, actions = function(own)
+	end, show = show, opens_in = o.opens_in, closes = closes, open = function(one, own, steps, view) open_in(one.at, one.name, own, steps, view) end, actions = function(own)
 		local out, all = {}, all_of(own) --: is(out, List(thing_window.TabAction))
 		local function add(id, run)
 			--: is(id, String); is(run, Function({}, {}))
@@ -281,7 +283,7 @@ function M.new(o)
 		end)
 		return out
 	end } --: is(tabbing, thing_window.Tabbing)
-	return { tabbing = tabbing, open_at = function(at, name, own) open_in(at, name, own, nil) end, join = join, left = left, hold = function(own)
+	return { tabbing = tabbing, open_at = function(at, name, own, steps) open_in(at, name, own, steps, nil) end, join = join, left = left, hold = function(own)
 		local group, at = place_of(own)
 		return group and { group = group, index = at } or nil
 	end, take = function(slot, new)

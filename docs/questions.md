@@ -398,6 +398,19 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **What is seen while a tab is dragged** is a small picture of the window's content, as for a dragged file, not the tab.
 - **With the strip above the controls** (`strip_position = "above_controls"`), where the strip stands while the controls are hidden has not been looked at.
 
+## Next item, previous item
+The user's words are in everything.md; these were taken while building and nobody has said anything on them.
+- **Keys:** Alt+Page Down and Alt+Page Up in every view; Right and Left where the view has no use for them.
+- **The order and filter are those of the moment of opening.** Sorting the folder's window otherwise afterwards doesn't change where an open image steps to; opening another one from it does.
+- **A folder that is opened from a list** is handed nothing, as it is a place itself: only files (archives among them) get "Next item". Stepping from a file still arrives at a folder that is its neighbor, and goes on from there.
+- **A file whose window exists already** and is opened again from another place steps through that place from then on.
+- **From the command line and a typed path** only files are handed the folder that their path names; a folder that is named is the place itself. The path is taken as it was typed, so a link steps through the folder that the link is in.
+- **After a restart and "Reopen closed window":** a folder's stepping is made again from its address, sort and filter; if the folder is gone, there is no next item. A search's results aren't kept.
+- **The slider opens the item when the drag ends,** not while it rests on one. Reason: the row with the slider belongs to the content of the window, and each step replaces that content and makes its controls anew, so a drag that opened something on the way would lose its slider. Opening while it rests needs the slider to live outside of the content.
+- **While the slider is dragged, only the name is shown,** no small picture: a folder that isn't shown has none loaded, and the app's previews read the file when asked.
+- **A count that grows:** the search window closes when something is picked and ends its search, so the count stays "at least" for that window. No place is followed while it still searches.
+- **The audio player's next and previous** weren't changed: they act on the folder's own window and skip what isn't audio.
+
 ## Sound connections: the sound server
 - **How the app talks to PipeWire.** Taken: PipeWire's own protocol over its socket, in Lua (`lua/sounds/pipewire_native.lua`), for what there is, connecting and disconnecting; no library and no `pw-link`. Levels come through the PulseAudio protocol that PipeWire also serves, as a volume meter gets them. On PulseAudio alone nothing can be connected, and the view says so.
 - **"Plug the game into the voice chat" is plain connections.** PipeWire mixes everything that is connected to an input, so nothing is put between: the game is connected to the voice chat beside the microphone. Taken: no virtual microphone. A voice chat that cancels noise or echo may treat the game as noise; not tried with a real one.
@@ -469,3 +482,25 @@ From public sources, nothing run against a real client. The official client's pa
 - **The official Discord client** records a shared stream's audio with one recording stream for each thing that plays through the PulseAudio protocol (`application.name` "discord_capture", `media.name` "game capture"), only while a share with audio runs; its voice input is "WEBRTC VoiceEngine" / "recStream". So it already takes every PulseAudio-protocol program, and misses programs that talk to PipeWire directly. Taken: the two names belong to one program by its process, the captures show as one inlet, and a game dragged onto it is connected to one of them. Not known: whether Discord would make its captures anew and drop the connection, and whether its noise suppression touches the stream.
 - **Vesktop (venmic)** makes two devices after sources were picked in its own dialog, "vencord-sink" and a made-up microphone "vencord-screen-share", and records from the latter; it never removes connections that it didn't make. Taken: these show as devices, and a game dragged onto "vencord-screen-share" should be in the stream; "vencord-sink" is muted until Vesktop unmutes it.
 - **A remembered connection into such an inlet** is made again when the inlet appears, to one capture per process.
+
+## Sound connections: the things as a list (December 27, 2026)
+"Audio apps and devices" (lists.md, "As built: audio apps and devices") was ordered by the coordinator, not by the user, whose words on lists of sound are "too hard to read" for a list with a target per stream and "ditto" for "Send to…". Taken without asking:
+
+- **What it is for.** Finding a thing in the search and seeing what it's connected to; a row leads to the view. It has no way to connect.
+- **A row per tile of the view, not per stream:** with "Show idle audio" on, so idle apps, devices and monitors too; not the app's own level meters, and not the end of a remembered connection that isn't there.
+- **Columns:** App, Direction ("plays", "records", "both"), Connected to, Active; Type (app, device, monitor) is there and hidden. A speaker "plays" and a microphone "records", as an app that gives or takes sound does; a monitor has no direction. No level.
+- **Opening a row** opens "Sound connections" in a window of the row, with the thing selected and shown though it may be idle; not a window with the row's properties, as for a running program.
+- **"Disconnect from everything"** is the one thing offered on a row, without a question and without Undo (the lists have none). Open: whether it should be there at all, as the session manager connects an app's audio to the usual device again when it starts playing anew.
+- **Its names:** "Audio apps and devices" for the list and the search source (`audio`, `sound`), while the view is called "Sound connections".
+- **The search finds a row by its name only,** as it does a running program: "Level 1" is found, its app "Trial Game" isn't, unless the name has it.
+- **A window title that changes** shows in the list with the next change of the sound server, not by itself: the view asks for titles every 2 s while it's drawn, the list asks nothing between changes.
+
+## Signs on controls (December 27, 2026)
+Taken without asking; each is one line to change.
+- **Which actions have a sign** is in program.md ("Signs"). Edit, New tab, Maximize, Reset zoom, Side preview and Delete permanently stay words, as their signs would read as something else beside the others.
+- **Close is an X in the row beside a window,** next to the trash of "Move to trash". Both are what everybody knows, but side by side the X could be read as "delete". Taken: both signs; the name is under the pointer.
+- **"Squares"** has a sign (one large and two small rectangles) so that the three layouts are one control; alone it could be read as a side panel. Taken: the sign, with its name under the pointer.
+- **Copy and "Copy path"** look alike: the control below a window that copies its path draws two sheets, as the sign of Copy does.
+- **The setting is `button_content`** (`icon`, `label`, `icon_and_label`) in `appearance`. The player's bar always shows signs, as its labels change with what plays.
+- **The search window (Ctrl+K) shows no signs yet:** its first cell takes pictures, not drawn shapes. The marking menu has them.
+- **In the page** the signs are pictures made from the same shapes in the colors of the settings, as its other signs already were, not shapes in the text's own color.

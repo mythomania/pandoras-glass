@@ -79,6 +79,7 @@ A line is shown if both its ends are.
 - `lua/everything/sound_connections.lua`: what is shown, where (columns; a tile keeps its row while the view is open), which things are one tile, the path of a selection, the curve of a line.
 - `lua/everything/ways/sound_connections.lua`: the Way. A plane with a mark per tile, the lines and meters drawn over it, and the plane's Hand for the pointer. The
   selection is a `ui.choice` with a `ui.list`, as in the squares.
+- `lua/everything/sound_rows.lua`, `lua/everything/listed_sounds.lua`: the same things as a list, "Audio apps and devices" (lists.md, "As built: audio apps and devices"): a row per tile, found in the search; opening one opens this view with it selected.
 - `lua/everything/starting/sound_connections.lua`: the address, the action, `sys.sound_graph`, the keeper and its file, and what the Way gets of the computer: icons, desktop entries' names, windows. On a system without one the view says "Can't show sound connections: PipeWire is required."
 
 ## Levels
@@ -91,5 +92,5 @@ change of level changes their speed without a jump.
 
 ## Not built
 
-Window titles on compositors other than sway and Hyprland; the desktop's icon theme; the things as a list with rows in the search; moving a line's end with the keys;
+Window titles on compositors other than sway and Hyprland; the desktop's icon theme; moving a line's end with the keys;
 selecting several things with the keys (Shift and Ctrl with the arrows); what a screen reader is told while connecting; the page; stopping the following for a tab that is behind was written but not tried.

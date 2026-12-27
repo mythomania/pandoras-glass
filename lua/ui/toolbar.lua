@@ -2,6 +2,7 @@
 --
 --   toolbar.shown(toolbar, options) -> an element, `wide` logical pixels wide. Options: person, colors (ui.marking's), wide, run(id): runs that action,
 --     over(tip): the pointer is over a slider that says something about the place, or no longer over it (nil)
+--     hint(label): the pointer is over a button, which only shows a sign, or no longer over one (nil)
 --     wheel(id): the wheel was turned over that slider
 --   Toolbar: id, label: as of an action. is_idle_hidden(): whether the controls go away when the pointer rests on the content, as while a film plays
 --     parts(): what is in it now, from left to right
@@ -54,10 +55,10 @@ local floor, max, min = math.floor, math.max, math.min
 --: }
 --: Part = OneOf(Button, Slider, Text, Levels)
 --: Toolbar = { id = String, label = String, is_idle_hidden = Function({}, { Boolean }), parts = Function({}, { List(Part) }) }
---: Options = { person = elements.Person, colors = markings.Colors, wide = Number, run = Function({ String }, {}), over = Function({ Optional(Function({}, { Tip })) }, {}), wheel = Function({ String }, {}) }
+--: Options = { person = elements.Person, colors = markings.Colors, wide = Number, run = Function({ String }, {}), over = Function({ Optional(Function({}, { Tip })) }, {}), hint = Optional(Function({ Optional(String) }, {})), wheel = Function({ String }, {}) }
 
 -- Logical pixels. LEAST: the slider that gets the remaining space. KNOB: the radius of what is dragged; the ends of the groove are that far from the ends of the slider.
-local LETTERS, HIGH, SIGN, LEAST, KNOB, GROOVE = 13, 30, 16, 60, 6, 4
+local LETTERS, HIGH, SIGN, LEAST, KNOB, GROOVE = 13, 30, signs.SIDE, 60, 6, 4
 
 local function plate(list, w, h, args) list:round_rect(0, 0, w, h, args[3] or 0, args[1], 1, args[2]) end
 --: is(plate, elements.Draw)
@@ -65,19 +66,6 @@ local function back(list, w, h, args, status)
 	if status.hovered then list:round_rect(0, 0, w, h, args[1] or 0, args[2]) end
 end
 --: is(back, elements.Draw)
-
--- args: the color, and that of the outline or 0. In a square of SIGN. solid: closed shapes, that are filled by strokes from side to side.
-local function lines(strokes, wide)
-	--: is(strokes, List(List(Number))); is(wide, Number)
-	return function(list, _, _, args)
-		local color, outline = args[1] or 0, args[2] or 0
-		if outline ~= 0 then for _, one in ipairs(strokes) do list:stroke(one, wide + 2.5, outline) end end
-		for _, one in ipairs(strokes) do list:stroke(one, wide, color) end
-	end
-end
---: is_function(lines, { List(List(Number)), Number }, { elements.Draw })
-local SIGNS = {} --: is(SIGNS, Map(String, elements.Draw))
-for name, one in pairs(signs.SIGNS) do SIGNS[name] = lines(one.strokes, one.wide) end
 
 -- args: the value, its color, that of the rest, and that of the outline or 0.
 local function groove(list, w, h, args, status)
@@ -291,11 +279,15 @@ function M.shown(bar, o)
 	for _, part in ipairs(bar.parts()) do
 		if part.least and o.wide < part.least then continue end
 		if part.is == "button" then
-			local id = part.id
-			local is = behaviors.button({ name = part.label, press = function() o.run(id) end }) --: is(is, controls.Is)
+			local id, label, hint = part.id, part.label, o.hint
+			local is = behaviors.button({ name = label, press = function() o.run(id) end }) --: is(is, controls.Is)
 			is.cursor = "pointer"
+			if hint then
+				is.entered = function() hint(label) end
+				is.left = function() hint(nil) end
+			end
 			children[#children + 1] = { kind = "group", key = id, is = is, arrange = BUTTON, children = { { kind = "drawing", w = 0, h = 0, draw = back, args = { colors.round, colors.active } },
-				{ kind = "drawing", w = SIGN, h = SIGN, draw = SIGNS[part.sign] or plate, args = { colors.ink, colors.halo and colors.halo.color or 0 } } } }
+				signs.shown(part.sign, colors.ink, colors.halo and colors.halo.color or 0) or { kind = "drawing", w = SIGN, h = SIGN, draw = plate, args = { colors.ink, colors.halo and colors.halo.color or 0 } } } }
 		elseif part.is == "slider" then
 			children[#children + 1] = slider(part, o)
 			if not part.wide then flexible = #children end

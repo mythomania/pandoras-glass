@@ -11,7 +11,7 @@
 --     open(at, name): for a path that was completed. picked(at): only for "folder"; nil: canceled
 --     take(given, is_read): something was pasted into this window. It closes once is_read is called. small(at): the preview of a thing. closed(lost)
 --     keys: for giving the actions here other keys: shown(id): its key now; listen: everything.key_setting's. nil: that can't be done here
---   Finder: close(). copy(offered): to the clipboard; also works while one of its items runs
+--   Finder: close(). copy(offered): to the clipboard; also works while one of its items runs. listed() -> the items that are listed, in their order, and whether a search for more was still going on when it closed
 local bindings = require("ui.bindings")
 local controls = require("ui.control")
 local keeping = require("ui.kept")
@@ -34,7 +34,7 @@ local M = {}
 --: Keys = { shown = Function({ String }, { Optional(String) }), listen = Function({ String }, { key_setting.Listening }) }
 --: Options = { keys = Optional(Keys), message = Optional(String), list = Optional(Listed), wants = String, words = String, selects = Optional(Boolean), show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), reopen = Optional(Function({}, { Optional(recently_closed.Last) })), sources = List(sources.Source), chosen = Optional(sources.Chosen), wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
 --:   seen = Function({}, { seens.Seen }), blank = paints.Image, now_ms = Function({}, { Number }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
---: Finder = { words = Function({}, { Optional(String) }), close = Function({}, {}), copy = Function({ selections.Offered }, {}) }
+--: Finder = { listed = Function({}, { List(palettes.Item), Boolean }), words = Function({}, { Optional(String) }), close = Function({}, {}), copy = Function({ selections.Offered }, {}) }
 
 -- Actions are only matched from the start of their words, so that “move” doesn't find “Remove”.
 local function begins(text, words)
@@ -270,7 +270,7 @@ function M.open(o)
 	end })
 	if not window then return nil, why end
 	opened = window
-	return { copy = window.copy, close = function() finish(nil) end, words = function()
+	return { copy = window.copy, close = function() finish(nil) end, listed = function() return palette.items(), is_searching end, words = function()
 		if is_over or list or wants_folder then return nil end
 		return palette.text()
 	end }, nil

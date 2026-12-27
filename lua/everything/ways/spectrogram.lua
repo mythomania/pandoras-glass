@@ -116,7 +116,7 @@ return function(o)
 				opens = around.opens, link_to = around.link_to, follow_link = around.follow_link, confirm = around.confirm, frame = around.frame, make_room = around.make_room, window_size = around.window_size,
 				press = around.press, thing = around.thing, part = around.part, saved = also.saved_of(around, "spectrogram"), reach = around.reach, types = around.types, person = around.person,
 				kept = around.kept:under("spectrogram"), now_ms = around.now_ms, log = around.log, say = around.say, begins = around.begins, read = around.read, read_again = around.read_again,
-				replace = around.replace, note = around.note, label = around.label, key = around.key, at = around.at, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash,
+				replace = around.replace, note = around.note, label = around.label, key = around.key, sign = around.sign, at = around.at, follow = around.follow, add = around.add, put_in_trash = around.put_in_trash,
 				seen = around.seen, small = around.small, small_again = around.small_again, did = around.did, keep = around.keep, copy = around.copy, copied = around.copied, edited = around.edited,
 				run = around.run } --: is(derived, way.Around)
 			local on = on_plane.new(derived, "film", nil)

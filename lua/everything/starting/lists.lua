@@ -1,7 +1,8 @@
 -- The lists that aren't folders (docs/lists.md): this and everything.starting.ways are the places that know which there are. Each has an address, a line in `begins` that hands out
 -- its listing (finding.listing), and an action that opens it. Its Way is in everything.starting.ways, what it shows in everything.list_kinds, and its types are among those of everything.start.
 --
---   lists({ sys, folder, interval_ms, open, reach, shipped, written }) -> { begins, tools, sources }. folder(path): a folder of the disk. interval_ms(): between two times of looking, for those that measure.
+--   lists({ sys, sounds, folder, interval_ms, open, reach, shipped, written }) -> { begins, tools, sources }. folder(path): a folder of the disk. interval_ms(): between two times of looking, for those that measure.
+--     sounds: nil, or everything.starting.sound_connections' `listed`: what gives and takes sound as a list
 --     open(at, title): shows what is at an address. shipped: everything.shipped. written(name, value): as everything.words writes a value
 --     begins: by address, as web.reaching has them. tools: actions that need no window, by the ids that everything.shipped has
 --     sources: of the search window (everything.sources), one for each list that shipped.sources names by the list's address: its rows, found by their names
@@ -12,6 +13,7 @@
 --   runit: the program `sv` and the folder of services, which `sv` and the files' permissions let this user change or not.
 local PROGRAMS = "programs"
 local SERVICES = "services"
+local SOUNDS = "sounds"
 -- org.freedesktop.systemd1(5): the methods of the manager that polkit decides about, of those that schedules.systemd_service calls.
 local ASKS = { StartUnit = true, StopUnit = true, RestartUnit = true, EnableUnitFiles = true, DisableUnitFiles = true, Reload = true }
 -- sd_booted(3): systemd is the init system where this folder is.
@@ -82,6 +84,12 @@ return function(o)
 			return carried.Listing(side).write(listing, SERVICES)
 		end
 		tools[#tools + 1] = { id = "services", run = function() o.open(SERVICES, "Services") end }
+	end
+	local sounds = o.sounds
+	if sounds then
+		begins[SOUNDS] = function(side) return require("everything.sound_rows_carried").Listing(side).write(sounds.listing(), SOUNDS) end
+		tools[#tools + 1] = { id = "sounds", run = function() o.open(SOUNDS, "Audio apps and devices") end }
+		add_source(SOUNDS, require("everything.list_kinds").sounds, "Audio", { "app" }, function(told) return sounds.listing().list(told) end)
 	end
 	return { begins = begins, tools = tools, sources = sources }
 end

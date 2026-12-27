@@ -2,35 +2,44 @@
 -- what is being sorted. A Way offers them as View.choosers, and the presentation decides where they are.
 --
 --   chooser.button(chooser, options), chooser.panel(chooser, options) -> elements. Options: person, colors (ui.marking's), is_open: whether the panel is shown; press(): the button was pressed, or something of a group "do"
+--     sign: one of ui.signs' that stands before what the button says; nil: none. shows: what a control with a sign shows, as in ui.buttons. over(hint): the pointer is over something that only shows a sign, or no longer (nil)
+--     room: how wide the button can be (logical pixels); nil: any width
 --   Chooser: id, label: as of an action, such as "sort", "Sort"
 --     says(): what is set now, such as "Size ↓" or "12 of 340 · images"; nil: nothing
 --     is_kept(): the button is visible even when the pointer is elsewhere, because otherwise something about the content would be misleading, such as files missing
 --     clear: sets it back to nothing; nil: that isn't possible now
 --     color(): the color that is set, shown instead of its sign; 0: none. A Choice can have a color, too, which is shown beside its label
---     is_brief: its button only has a sign
+--     is_brief: its button only has a sign, if it has one
 --     field: text that is part of the setting. Its owner hears changes through ui.kept
 --     groups(): the choices now. pick(id): one of them was pressed
 --   Group: is: "one": exactly one choice is set. "any": any number. "do": actions.
+--     is_segmented: of a group "one" whose choices should all stay in sight: they stand in place of the button as joined segments, each with its sign and the set one marked, followed by a
+--     segment that opens the panel. With more than MOST_SEGMENTS choices, one without a sign, too little room or `shows` other than "icon", the button is there as for any chooser
+--   Choice: sign: one of ui.signs': before its label in a group "do", and alone on a segment. hint: said with its label while the pointer is over its segment, such as its key
 --   Groups with a label stand side by side, the others below them
 local arranges = require("ui.arrange")
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
+local display = require("draw.list")
 local elements = require("ui.elements")
 local fields = require("ui.field")
 local markings = require("ui.marking")
+local signs = require("ui.signs")
 local typing = require("ui.typing")
 
 local M = {}
 
 local floor, max = math.floor, math.max
 
---: Choice = { is_destructive = Optional(Boolean), color = Optional(Number), id = String, label = String, note = Optional(String), is_on = Boolean }
---: Group = { label = String, is = OneOf("one", "any", "do"), choices = List(Choice) }
+--: Choice = { is_destructive = Optional(Boolean), color = Optional(Number), id = String, label = String, note = Optional(String), is_on = Boolean, sign = Optional(String), hint = Optional(String) }
+--: Group = { label = String, is = OneOf("one", "any", "do"), choices = List(Choice), is_segmented = Optional(Boolean) }
 --: Chooser = { color = Optional(Function({}, { Number })), id = String, label = String, says = Function({}, { Optional(String) }), is_kept = Function({}, { Boolean }), clear = Optional(Function({}, {})), is_brief = Optional(Boolean), field = Optional(fields.Field), groups = Function({}, { List(Group) }), pick = Function({ String }, {}) }
---: Options = { person = elements.Person, colors = markings.Colors, is_open = Boolean, press = Function({}, {}) }
+--: Options = { person = elements.Person, colors = markings.Colors, is_open = Boolean, press = Function({}, {}), sign = Optional(String), shows = Optional(String), over = Optional(Function({ Optional(String) }, {})), room = Optional(Number) }
 
 -- Logical pixels: the size of the letters, the space around a control, and the size of the signs.
-local LETTERS, ACROSS, DOWN, SIGN = 14, 10, 5, 14
+local LETTERS, ACROSS, DOWN, SIGN = 14, 10, 5, signs.SIDE
+-- More choices than this aren't shown as segments. The space beside the sign of a segment, and of the segment that opens the panel (logical pixels).
+local MOST_SEGMENTS, SEGMENT, OPENER = signs.MOST_JOINED, 5, 2
 
 local function plate(list, w, h, args, status)
 	list:round_rect(0, 0, w, h, args[3] or 0, status.hovered and args[4] or args[1], 1, args[2])
@@ -47,44 +56,25 @@ end
 local function line(list, w, h, args) list:fill(0, floor(h / 2), w, 1, args[1] or 0) end
 --: is(line, elements.Draw)
 
--- args: the color, and the color of the outline or 0.
-local function sign_of(strokes)
-	--: is(strokes, List(List(Number)))
-	return function(list, _, _, args)
-		local color, outline = args[1] or 0, args[2] or 0
-		if outline ~= 0 then for _, one in ipairs(strokes) do list:stroke(one, 4, outline) end end
-		for _, one in ipairs(strokes) do list:stroke(one, 1.6, color) end
-	end
+-- The mark of the one that is set, of those of which exactly one is. args: the color, and the color of the outline or 0.
+local function dot(list, w, h, args)
+	if (args[2] or 0) ~= 0 then list:round_rect(w / 2 - 4.5, h / 2 - 4.5, 9, 9, 4.5, args[2]) end
+	list:round_rect(w / 2 - 3, h / 2 - 3, 6, 6, 3, args[1])
 end
---: is_function(sign_of, { List(List(Number)) }, { elements.Draw })
--- In a square of SIGN.
-local SIGNS = {
-	sort = sign_of({ { 4, 12, 4, 2, 1.5, 4.5 }, { 4, 2, 6.5, 4.5 }, { 10, 2, 10, 12, 7.5, 9.5 }, { 10, 12, 12.5, 9.5 } }),
-	filter = sign_of({ { 1.5, 2.5, 12.5, 2.5, 8.5, 7.5, 8.5, 12, 5.5, 10.5, 5.5, 7.5, 1.5, 2.5 } }),
-	clear = sign_of({ { 3, 3, 11, 11 }, { 11, 3, 3, 11 } }),
-	tick = sign_of({ { 2, 7.5, 5.5, 11, 12, 3 } }),
-	none = sign_of({}),
-	dot = function(list, w, h, args)
-		if (args[2] or 0) ~= 0 then list:round_rect(w / 2 - 4.5, h / 2 - 4.5, 9, 9, 4.5, args[2]) end
-		list:round_rect(w / 2 - 3, h / 2 - 3, 6, 6, 3, args[1])
-	end,
-} --: is(SIGNS, Map(String, elements.Draw))
-SIGNS.filter_rows = SIGNS.filter
-SIGNS.more = sign_of({ { 1.5, 3, 12.5, 3 }, { 1.5, 7, 12.5, 7 }, { 1.5, 11, 12.5, 11 } })
-SIGNS.layout = sign_of({ { 2, 3, 3.5, 3 }, { 6, 3, 12.5, 3 }, { 2, 7, 3.5, 7 }, { 6, 7, 12.5, 7 }, { 2, 11, 3.5, 11 }, { 6, 11, 12.5, 11 } })
-SIGNS.speed = sign_of({ { 1.5, 10.5, 1.5, 7.5, 3, 4.5, 5.5, 3, 8.5, 3, 11, 4.5, 12.5, 7.5, 12.5, 10.5 }, { 7, 10, 9.5, 6.5 } })
-SIGNS.stroke_size = sign_of({ { 1.5, 2.5, 12.5, 2.5 }, { 1.5, 6.5, 12.5, 6.5 }, { 1.5, 7, 12.5, 7 }, { 1.5, 10.5, 12.5, 10.5 }, { 1.5, 11.5, 12.5, 11.5 }, { 1.5, 12, 12.5, 12 } })
-SIGNS.sound_track = sign_of({ { 1.5, 5.5, 3.5, 5.5, 6.5, 3, 6.5, 11, 3.5, 8.5, 1.5, 8.5, 1.5, 5.5 }, { 9, 5, 9.8, 7, 9, 9 }, { 11, 3.5, 12.5, 7, 11, 10.5 } })
-SIGNS.subtitles = sign_of({ { 1.5, 3, 12.5, 3, 12.5, 11, 1.5, 11, 1.5, 3 }, { 3.5, 8.5, 6, 8.5 }, { 8, 8.5, 10.5, 8.5 } })
-local function sign(name, colors, color)
-	--: is(name, String); is(colors, markings.Colors); is(color, Number)
-	return { kind = "drawing", w = SIGN, h = SIGN, draw = SIGNS[name] or line, args = { color, colors.halo and colors.halo.color or 0 } }
+--: is(dot, elements.Draw)
+-- The sign with that name, or as much empty space. halo: of the letters in that color.
+local function sign(name, color, halo)
+	--: is(name, String); is(color, Number); is(halo, Optional(display.Halo))
+	local outline = halo and halo.color or 0
+	if name == "dot" then return { kind = "drawing", w = SIGN, h = SIGN, draw = dot, args = { color, outline } } end
+	return signs.shown(name, color, outline) or { kind = "drawing", w = SIGN, h = SIGN, draw = function() end, args = {} }
 end
---: is_function(sign, { String, markings.Colors, Number }, { elements.Element })
+--: is_function(sign, { String, Number, Optional(display.Halo) }, { elements.Element })
 
 -- A round sample. args: the color, the line around it, and that around the line. Half of a color that can be seen through is shown without that; none is crossed out.
+local SAMPLE = 14
 local function sample(list, w, h, args)
-	local r, color, edge, halo = SIGN / 2, args[1] or 0, args[2] or 0, args[3] or 0
+	local r, color, edge, halo = SAMPLE / 2, args[1] or 0, args[2] or 0, args[3] or 0
 	local x, y = w / 2 - r, h / 2 - r
 	if halo ~= 0 then list:round_rect(x - 1, y - 1, 2 * r + 2, 2 * r + 2, r + 1, nil, 1, halo) end
 	if color >= 2 ^ 24 then
@@ -97,7 +87,7 @@ end
 --: is(sample, elements.Draw)
 local function sample_of(color, colors)
 	--: is(color, Number); is(colors, markings.Colors)
-	return { kind = "drawing", w = SIGN, h = SIGN, draw = sample, args = { color, colors.pale, colors.halo and colors.halo.color or 0 } }
+	return { kind = "drawing", w = SAMPLE, h = SAMPLE, draw = sample, args = { color, colors.pale, colors.halo and colors.halo.color or 0 } }
 end
 --: is_function(sample_of, { Number, markings.Colors }, { elements.Element })
 
@@ -118,7 +108,7 @@ local function around(across, down)
 end
 --: is_function(around, { Number, Number }, { elements.Arrange })
 -- Of a sign without text, as high as one with text.
-local BRIEF = around(ACROSS - 2, DOWN + 3)
+local BRIEF = around(SEGMENT, SEGMENT)
 local CONTROL, SMALL, ENTRY, PANEL = around(ACROSS, DOWN), around(7, DOWN + 2), around(6, 4), around(ACROSS, ACROSS)
 
 -- Side by side, from the same top.
@@ -142,21 +132,107 @@ end, place = function(children, room)
 end } --: is(COLUMNS, elements.Arrange)
 local ROW, BESIDE, PAIR, ROWS, PARTS = arranges.row(8, { [2] = 1 }), arranges.row(6), arranges.row(3), arranges.column(1), arranges.column(2)
 
+-- A sign with this much space beside it, as high as a control with text, on the first child.
+local function segment(beside)
+	--: is(beside, Number)
+	local wide, high = SIGN + 2 * beside, SIGN + 2 * SEGMENT
+	return { widths = function() return wide, wide end, place = function(children)
+		children.at(2):measure(SIGN, SIGN)
+		children.at(2):put(beside, SEGMENT)
+		children.at(1):measure(wide, high)
+		children.at(1):put(0, 0)
+		return wide, high
+	end }
+end
+--: is_function(segment, { Number }, { elements.Arrange })
+local ONE, OPENS, JOINED, WHOLE = segment(SEGMENT), segment(OPENER), arranges.row(0), around(0, 0)
+-- A segment: marked if it's the set one, and otherwise only under the pointer. args: 1 if it's set, the roundness, its fill and line when set, the fill under the pointer, the color of the focus.
+local function part_back(list, w, h, args, status)
+	local r = max(0, (args[2] or 0) - 2)
+	if args[1] == 1 then list:round_rect(2, 2, w - 4, h - 4, r, args[3], 1, args[4])
+	elseif status.hovered then list:round_rect(2, 2, w - 4, h - 4, r, args[5]) end
+	if status.focused and status.by_key then list:round_rect(2, 2, w - 4, h - 4, r, nil, 1.5, args[6]) end
+end
+--: is(part_back, elements.Draw)
+
+-- The group that stands as segments, if there is one and it can.
+local function segmented(own, o)
+	--: is(own, Chooser); is(o, Options)
+	if (o.shows or "icon") ~= "icon" then return nil end
+	local room = o.room
+	for _, group in ipairs(own.groups()) do
+		if group.is_segmented and group.is == "one" then
+			local count = #group.choices
+			if count < 2 or count > MOST_SEGMENTS or room and count * (SIGN + 2 * SEGMENT) + SIGN + 2 * OPENER > room then return nil end
+			for _, one in ipairs(group.choices) do if not signs.SIGNS[one.sign or ""] then return nil end end
+			return group
+		end
+	end
+	return nil
+end
+--: is_function(segmented, { Chooser, Options }, { Optional(Group) })
+
+local function segments(own, group, o)
+	--: is(own, Chooser); is(group, Group); is(o, Options)
+	local colors, over, parts = o.colors, o.over, {} --: is(parts, List(elements.Element))
+	local function hinted(is, hint)
+		--: is(is, controls.Is); is(hint, String)
+		is.cursor = "pointer"
+		if over then
+			is.entered = function() over(hint) end
+			is.left = function() over(nil) end
+		end
+		return is
+	end
+	--: is_function(hinted, { controls.Is, String }, { controls.Is })
+	for i, one in ipairs(group.choices) do
+		local id, hint = one.id, one.hint
+		local is = hinted(behaviors.button({ name = one.label, press = function() own.pick(id) end }), hint and one.label .. " · " .. hint or one.label)
+		is.role, is.checked = "radio", tostring(one.is_on)
+		parts[i] = { kind = "group", key = id, is = is, arrange = ONE, children = { { kind = "drawing", w = 0, h = 0, draw = part_back, args = { one.is_on and 1 or 0, colors.round, colors.active, colors.active_line or colors.ink, colors.active, colors.ink } },
+			sign(one.sign or "", colors.ink, colors.halo) } }
+	end
+	local name = own.label .. " options"
+	local opens = hinted(behaviors.button({ name = name, press = o.press }), name)
+	opens.expanded = o.is_open
+	parts[#parts + 1] = { kind = "group", key = "open", is = opens, arrange = OPENS, children = { { kind = "drawing", w = 0, h = 0, draw = part_back, args = { 0, colors.round, colors.active, colors.line, colors.active, colors.ink } }, sign("more_choices", colors.pale, colors.halo) } }
+	return { kind = "group", key = "segments", arrange = WHOLE, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round }, ground = colors.round },
+		{ kind = "group", key = "choices", is = { role = "radiogroup", name = group.label ~= "" and group.label or own.label }, arrange = JOINED, children = parts } } }
+end
+--: is_function(segments, { Chooser, Group, Options }, { elements.Element })
+
 function M.button(own, o)
 	--: is(own, Chooser); is(o, Options)
-	local colors, says, clear = o.colors, own.says(), own.clear
-	local is = behaviors.button({ name = says and own.label .. ": " .. says or own.label, press = o.press }) --: is(is, controls.Is)
-	is.expanded, is.cursor = o.is_open, "pointer"
+	local colors, says, clear, shows, over = o.colors, own.says(), own.clear, o.shows or "icon", o.over
 	local args = { colors.fill, colors.line, colors.round, colors.active, colors.ink }
-	local color_now = own.color
-	local content = { color_now and sample_of(color_now(), colors) or sign(own.id, colors, own.is_brief and colors.ink or colors.pale) } --: is(content, List(elements.Element))
-	if not own.is_brief then content[2] = { kind = "text", text = says or own.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.halo } end
-	local shown = { kind = "group", key = "open", is = is, arrange = own.is_brief and BRIEF or CONTROL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args, ground = colors.round },
-		{ kind = "group", arrange = BESIDE, children = content } } } --: is(shown, elements.Element)
+	local group = segmented(own, o)
+	local shown = nil --: is(shown, Optional(elements.Element))
+	if group then
+		shown = segments(own, group, o)
+	else
+		local name = says and own.label .. ": " .. says or own.label
+		local is = behaviors.button({ name = name, press = o.press }) --: is(is, controls.Is)
+		is.expanded, is.cursor = o.is_open, "pointer"
+		local color_now, named = own.color, shows ~= "label" and o.sign or nil --: is(named, Optional(String))
+		-- What is set says more than the chooser's own sign, where each choice has one.
+		for _, each in ipairs(own.groups()) do
+			if each.is_segmented and shows ~= "label" then for _, one in ipairs(each.choices) do if one.is_on and one.sign then named = one.sign end end end
+		end
+		local is_alone = own.is_brief == true and (color_now ~= nil or named ~= nil and shows == "icon")
+		local content = {} --: is(content, List(elements.Element))
+		if color_now then content[1] = sample_of(color_now(), colors) elseif named then content[1] = sign(named, is_alone and colors.ink or colors.pale, colors.halo) end
+		if not is_alone then content[#content + 1] = { kind = "text", text = says or own.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.halo } end
+		if is_alone and over then
+			is.entered = function() over(name) end
+			is.left = function() over(nil) end
+		end
+		shown = { kind = "group", key = "open", is = is, arrange = is_alone and BRIEF or CONTROL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args, ground = colors.round },
+			{ kind = "group", arrange = BESIDE, children = content } } }
+	end
 	if not clear or not own.is_kept() then return shown end
 	local away = behaviors.button({ name = "Remove " .. own.label:lower(), press = clear }) --: is(away, controls.Is)
 	away.cursor = "pointer"
-	return { kind = "group", key = "both", arrange = PAIR, children = { shown, { kind = "group", key = "clear", is = away, arrange = SMALL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args, ground = colors.round }, sign("clear", colors, colors.ink) } } } }
+	return { kind = "group", key = "both", arrange = PAIR, children = { shown, { kind = "group", key = "clear", is = away, arrange = SMALL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args, ground = colors.round }, sign("clear", colors.ink, colors.halo) } } } }
 end
 --: is_function(M.button, { Chooser, Options }, { elements.Element })
 
@@ -170,8 +246,12 @@ local function row_of(own, group, one, o)
 	is.cursor = "pointer"
 	if group.is ~= "do" then is.role, is.checked = group.is == "one" and "radio" or "checkbox", tostring(one.is_on) end
 	if group.is == "any" then is.set = function() own.pick(one.id) end end
-	local children = { sign(one.is_on and (group.is == "one" and "dot" or "tick") or "none", colors, colors.ink),
-		{ kind = "text", text = one.label, style = o.person.style(LETTERS), color = one.is_destructive and colors.danger or colors.ink, halo = one.is_destructive and colors.danger_halo or colors.halo } } --: is(children, List(elements.Element))
+	local ink, halo = colors.ink, colors.halo
+	if one.is_destructive then ink, halo = colors.danger, colors.danger_halo end
+	local before = one.is_on and (group.is == "one" and "dot" or "tick") or "none"
+	if group.is == "do" then before = one.sign or "none" end
+	local children = { sign(before, ink, halo),
+		{ kind = "text", text = one.label, style = o.person.style(LETTERS), color = ink, halo = halo } } --: is(children, List(elements.Element))
 	local note, color = one.note, one.color
 	local mark = children[1]
 	if color and mark then children[1] = { kind = "group", arrange = BESIDE, children = { mark, sample_of(color, colors) } } end
