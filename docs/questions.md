@@ -390,6 +390,13 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **The strip is always there** while a window has more than one tab, also without the pointer over it; the other controls still come with the pointer. Taken: that, as otherwise nothing says that there are tabs.
 - **In a window with several tabs no tab sets the size or shape:** a picture is shown inside the window as it is, and zooming it scrolls instead of resizing the window. With one tab left, the window follows that again from its next zoom or resize.
 - **A plain open of a file** gets a window of its own (`open_file_in`, `new_window` by default); the same tab is for going into places, folders and what is gone through like one (`open_folder_in`, `same_tab`). The user: "wtf, it was about opening folders no??? who made it about everything", "its about folders and folder-like things bc what if you wanted to open something 7 levels deep". For a day the default for files was the same tab, by a wrong reading. On a new tab by mouse the user: "???? new tab should be ctrl+click no?", "possibly both yes. whatever's intuitive right?". Taken: Ctrl+double click and middle click for a new tab, Shift+double click for a new window, as Ctrl+click and Shift+click choose. In the squares view the two double clicks with a modifier aren't bound yet.
+- **What counts as a place** is what is shown as one, not a list of file endings: a folder, a link to a folder, and a file whose view is its contents. The user on files that are both: ".kra are both images and folders no? not sure how to open as image vs poen as folder". Taken: a plain open shows such a file as itself, in a window of its own; shown as an archive ("Show as archive" in its window, "Open as…" from a folder) it's a place from then on. No gesture of its own. Open:
+  - **`.jar` and `.apk` open as their contents** today, as no other Way shows them, so a plain open goes into them like into a ZIP. The "Open as…" default per kind decides this once it's there.
+  - **A window that was left showing a file as an archive** opens that way again (its state is kept), and then a plain open goes into it in the same tab. Whether that should stick is the user's "should depend on what users are actually doing", and nothing measures it yet.
+  - **What the search finds, asked from a folder's window,** goes on in that window if it's a place and has no window yet. Before, it always got a window of its own. Is that wanted, or is the search for jumping elsewhere?
+  - **With `open_folder_in` other than `same_tab`,** an archive opens where `open_file_in` says, as it isn't known to be a place before it's opened.
+  - **In a web page** (another device) a folder still opens a window of its own: the page has no Back yet (`travel = nil` in `in_page/program.lua`).
+  - **The trash and a list of disks** have no view of their own in the app; as plain folders they go in the same tab.
 - **With `open_file_in = "same_tab"`, a file in a folder's place keeps the folder's window size:** an image is shown inside it. Taking the image's shape and returning to the folder's size and place on Back comes with "Next item".
 - **What is dropped on a window that doesn't take it as a file to put somewhere only opens.** Taken: if a window shows it already, that window comes forward as the desktop allows and gets no keyboard focus from the app; dropped on its own window, nothing happens. Going to a window from the search still focuses it, and the pointer stays where it is.
 - **A tab that isn't shown** still follows changes of its file or folder. Decoding, drawing and timers stop.
@@ -436,6 +443,23 @@ What the first version of the view took (docs/sound_connections.md); the user ha
 - **Movement:** stripes in the meters' blue run along a line, wider and faster the louder it is (by dB); a silent line is a thin still line; each tile has a meter. Taken: wider, not denser, as stripes that change their spacing jump. Pulses may read better.
 - **Keys.** Before, no key chose anything in the view: a plane gives keys to its tool only. Taken: Right and Left follow the sound (tile, its line, the tile at the other end), Up and Down stay within a column or among the lines; Enter on a tile, the arrows and Enter again connect, as a drag's two ends chosen one after the other (ARIA has no pattern for connecting two things; its listbox keys are what moving and selecting follow). A ring or halo shows where the keys are only after a key was used, as browsers do. Is "Right goes onto the line" what a person expects, or should Right go to the next tile and lines be reached another way?
 - **The page** doesn't have the view: devices aren't handed the computer's sound.
+
+## Windows in a state: unfocused, over another window (December 27, 2026)
+
+The user: "is it possible to make stacked windows non transparent", "not opaque just more opaque (configurable)", "also potentially configurable transparency or other effect(s) for unfocused windows", "also considering clipping windows below", "only if image counts as ui that would make things unreadable!", "every possible interpretation should be possible, and a lot of what we're implementing would be stepping stones to full generality". Built: [settings.md](settings.md), "Windows in a state".
+
+- **Defaults.** Taken: a window that shows text (a folder, a text, a table, a document) and lies over another window is halfway more opaque (0.75 becomes 0.875), and a window of the app under it is half as strong there. An image, video or model on top changes nothing. Nothing changes for unfocused windows unless the settings say so. Open: whether half and half is the right "mild".
+- **"Over" is any overlap,** even of a few pixels, with a window of any app that is lower in the desktop's order. Taken: that, without a setting for a least share. With a tiled window behind every floating one, each of the app's floating windows is always over one, so a folder there is always the more opaque one.
+- **Where the app knows it:** Hyprland and Sway. On KDE and GNOME the app can only ask where one of its own windows is by a script for each question, which is too slow to follow a move. Taken: no window is ever "over" there.
+- **How it follows.** Hyprland tells when windows open, close, change order or workspace, not when one is moved. Taken: the app looks then, when one of its windows gets or loses the keyboard, is resized or the pointer enters it, and about 30 times a second while one of its own windows is being moved, until all have been still for a second. A window of another app that is dragged with the desktop's own binding is only seen at the next of those. On Sway only the app's own events lead to a look; its `window` events (which do tell moves) aren't listened to yet.
+- **Not built, the further steps:**
+  - Regions. A view can say where in its window the text is (`readable(w, h)` of a View, which the states already take), so that only those parts count and only what is under them fades; no view says it yet, so it's the whole window. The gain in opacity is still for the whole window, as opacity is one number per window.
+  - Shapes. What fades under a window is its rectangle, also under a window with round corners or a shape of its own.
+  - Other states: the pointer over the window, hidden behind another, on a workspace that isn't shown, fullscreen, tiled or floating.
+  - Other effects for a state than the appearance settings: a transition instead of a jump, a tint, less color.
+  - The search window, menus and the controls beside a window are in no state.
+  - Several things in one window (a preview beside a list, nested parts): only the window's own thing takes the states.
+  - A web page has no states.
 
 ## Painting a value (December 27, 2026)
 
@@ -509,3 +533,23 @@ Taken without asking; each is one line to change.
 - **How large a panel of choices can be.** The menu with all actions was larger than the screen (from a folder 1369 × 1350 logical pixels on 1920 × 1080). Taken: every panel is at most 720 wide and half as high as a window can be on its screen, and scrolls; groups that don't fit side by side continue below the others. Both numbers are constants, not settings.
 - **Group headings scroll away with their entries.** Taken: not kept in sight, as the groups stand in several rows of columns once the width is limited, so there is no single heading that belongs at the top.
 - **Typing doesn't narrow the menu with all actions.** Taken: not built. The search (Ctrl+K) lists the same actions and narrows them; what the menu itself becomes is undecided.
+
+## Several selected, and "Compress…"
+Taken by the agent that built them, not settled by the user.
+
+- **Two to four previews** are laid out in a grid that fits the pane (two beside each other, four as two by two), not always in one row.
+- **"Read all" in the side preview** reads the selected files that weren't read, not the whole folder.
+- **Texts of a column** are only said when all selected share one; numbers and dates as "from – to".
+- **In the squares layout and in search results** the side preview only says how many are selected. Open: the grid and the sums there too.
+- **Formats of "Compress…":** ZIP, tar.gz, and tar.zst through the system's libarchive. 7z isn't offered, as the app can't write it. tar.xz and tar.bz2 would come with the same libarchive; left out, as nobody asked.
+- **tar.zst is only offered where libarchive can be loaded,** which is asked once, when the formats are first listed. No tar.zst has been written in a trial: the trial box (NixOS, no `LD_LIBRARY_PATH`) can't load libarchive, so there the format isn't in the list; the tar stream is the one that tar.gz writes, and the packer is the one `files/formats/packed.lua` already used.
+- **The proposed name:** one item gives its name without the ending ("clip.mp4" gives "clip.zip"), several give the name of their folder. Open: the ending kept ("clip.mp4.zip").
+- **Two questions,** the format and then the name. Open: one question with both.
+- **Everything is packed with "deflate",** also films and pictures that don't get smaller. Taken: simple; about 8 MB a second here.
+- **Owners and exact modes aren't kept,** only whether a file is a program; links are stored as links; special files are left out and counted in what is said afterwards.
+- **Where the archive goes** when the selection is from several folders (search results): beside the first. Two items of the same name stop it with a message.
+
+## What is drawn as dangerous (December 27, 2026)
+The user: "also idk why 'move to trash' isnt marked as destructive", and "clearly for normal people its basically delete right?". The coordinator decided: "Move to trash" is drawn in the danger color and still doesn't ask. In `shipped.people`, `shows_danger` is the color and `question` is the asking, apart from each other.
+- **Also drawn so, taken by the agent that built it:** "Delete item" of the clipboard history (it reads as deleting, though Undo brings the item back), "Uninstall…" of a font (its file goes to the trash), and "End" of a running program (it can't be undone, and the program may lose what it had).
+- **Not drawn so:** Cut; deleting items, rows or matches inside a document (an edit with Undo, and nothing is written before Save); "Remove from shelf" and "Clear shelf" (the items stay in the clipboard history); the "Disconnect" actions and "Forget this connection" of sound (connecting again brings all of it back); "Stop" of a run in its own window (closing the window does the same); Close and Quit (unsaved changes are kept).

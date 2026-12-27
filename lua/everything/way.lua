@@ -23,6 +23,7 @@
 --     again(data): restores a change from Change.kept, after a restart
 --     tools: editing tools, the first one is the default; nil: it's read-only, or always editable, like a text
 --     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names, told): the user has just added these, so they get selected once they exist; told() then, unless the user has selected something else since. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to). hover(paths): what is shown beside the pointer while it rests there; nil: nothing. steps(): the everything.stepping through them as they are shown now, which goes along with what is opened from there; nil: none
+--     is_place: it shows what is in the thing as a folder is shown, so the thing is gone through like one: what is opened from it goes on in the same window (everything.travel)
 --     history: only for views with their own undo, such as texts
 --     behind(): the background for transparent parts, as in everything.look; nil: the thing isn't transparent
 --     mode(): how it fills its window (ui.filling), if that can be changed now; nil: it can't
@@ -33,7 +34,9 @@
 --     point(box_of, x, y): a menu is about to open at this position in the window, so actions should apply to what is there. box_of(is_it): the box of the element with a matching path
 --     label(id): a more specific label for one of its actions than the usual one, or nil
 --     zoom(by): multiplies the scale; nil: resets it. No zoom: the size is fixed
---     is_paper: it has a plain background, so it needs an outline to stand out from what is behind it. Pictures don't
+--     is_paper: it has a plain background, so it needs an outline to stand out from what is behind it. Pictures don't. Such a view also shows text that has to stay readable over other
+--       windows, unless the settings say otherwise (`stacking.needs_readable_background`)
+--     readable(w, h): where in a window of that size, in logical pixels, it shows what has to stay readable; nil: everywhere. No view says it yet
 --     toolbars(): controls for what goes on in it, such as playing (ui.toolbar). Their buttons run its actions
 --     choosers(): settings that have a control of their own beside it, such as how it's sorted (ui.chooser). Each is an action, too, with its id
 --     places(): the places inside it that the command palette can jump to
@@ -289,7 +292,23 @@ M.STOPPED = "It was stopped."
 -- has(thing): it's one of the chosen ones.
 --: Things = { steps = Optional(Function({}, { Optional(stepping.Stepping) })), has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String), Optional(Function({}, {})) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}), hover = Optional(Function({ List(String) }, { Optional(Hovered) })) }
 -- A preview beside the thing, of what is chosen in it. wide(): in logical pixels; nil: it's hidden. set_wide(wide): the user has changed it.
---: SidePreview = { wide = Function({}, { Optional(Number) }), set_wide = Function({ Number }, {}) }
+-- several(): what the view says of the chosen things while they're more than one; nil: nothing, or the view never does. Whoever describes something with it is told when it's different.
+--: SidePreview = {
+--:   wide = Function({}, { Optional(Number) }),
+--:   set_wide = Function({ Number }, {}),
+--:   several = Optional(Function({}, { Optional(Several) })),
+--: }
+-- count: how many are chosen. tiles(): a table of their previews, all of them, in the order of the view; look: the sheet that it's written for; pictures, documents: what its
+-- names stand for, as ui.shown's. summed(): what they have together (arranging.summed). read(keys): reads what is inside the things with these keys, for what that has as unread
+--: Several = {
+--:   count = Number,
+--:   tiles = Function({}, { things.Thing }),
+--:   look = looks.Sheet,
+--:   pictures = Function({ String }, { Optional(paints.Image) }),
+--:   documents = Function({ String }, { shown.Shown }),
+--:   summed = Function({}, { arranging.Summed }),
+--:   read = Function({ List(String) }, {}),
+--: }
 --: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, { Boolean }), text = String }
 -- rects(): the area that takes the pointer, in whole logical pixels.
 -- says: a key that changes whenever rects would. is_part: instead, the boxes of the elements at these paths. If all are nil, the region is computed from what the window shows.
@@ -331,6 +350,7 @@ M.STOPPED = "It was stopped."
 --:   again = Optional(Function({ Json }, { Optional(Change) })),
 --:   label = Optional(Function({ String }, { Optional(String) })),
 --:   things = Optional(Things),
+--:   is_place = Optional(Boolean),
 --:   history = Optional(History),
 --:   zoom = Optional(Function({ Optional(Number) }, {})),
 --:   behind = Optional(Function({}, { String })),
@@ -340,6 +360,7 @@ M.STOPPED = "It was stopped."
 --:   shows_as = Optional(Function({}, { Optional(String) })),
 --:   reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})),
 --:   is_paper = Optional(Boolean),
+--:   readable = Optional(Function({ Number, Number }, { List({ x = Number, y = Number, w = Number, h = Number }) })),
 --:   side_preview = Optional(SidePreview),
 --: }
 -- control: the id of the control beside the window that does the same (everything.shipped, `beside`); nil: none.

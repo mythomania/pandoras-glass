@@ -7,21 +7,21 @@ local texts = require("unicode.texts")
 
 local M = {}
 
--- one: for one file, after its ending
---: Kind = { id = String, label = String, one = String }
+-- one: for one file, after its ending. counted, counted_many: what one and several of the kind are called after their count: "1 image", "9 images"
+--: Kind = { id = String, label = String, one = String, counted = String, counted_many = String }
 
 M.all = {
-	{ id = "folder", label = "Folders", one = "folder" },
-	{ id = "image", label = "Images", one = "image" },
-	{ id = "video", label = "Videos", one = "video" },
-	{ id = "audio", label = "Audio", one = "audio" },
-	{ id = "document", label = "Documents", one = "document" },
-	{ id = "table", label = "Spreadsheets and tables", one = "table" },
-	{ id = "text", label = "Text and code", one = "file" },
-	{ id = "archive", label = "Archives", one = "archive" },
-	{ id = "model", label = "3D models", one = "3D model" },
-	{ id = "font", label = "Fonts", one = "font" },
-	{ id = "other", label = "Other files", one = "file" },
+	{ id = "folder", label = "Folders", one = "folder", counted = "folder", counted_many = "folders" },
+	{ id = "image", label = "Images", one = "image", counted = "image", counted_many = "images" },
+	{ id = "video", label = "Videos", one = "video", counted = "video", counted_many = "videos" },
+	{ id = "audio", label = "Audio", one = "audio", counted = "audio file", counted_many = "audio files" },
+	{ id = "document", label = "Documents", one = "document", counted = "document", counted_many = "documents" },
+	{ id = "table", label = "Spreadsheets and tables", one = "table", counted = "table", counted_many = "tables" },
+	{ id = "text", label = "Text and code", one = "file", counted = "text file", counted_many = "text files" },
+	{ id = "archive", label = "Archives", one = "archive", counted = "archive", counted_many = "archives" },
+	{ id = "model", label = "3D models", one = "3D model", counted = "3D model", counted_many = "3D models" },
+	{ id = "font", label = "Fonts", one = "font", counted = "font", counted_many = "fonts" },
+	{ id = "other", label = "Other files", one = "file", counted = "other file", counted_many = "other files" },
 }
 --: is(M.all, List(Kind))
 

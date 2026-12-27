@@ -193,7 +193,7 @@ function M.new(inner, o)
 				now = new
 				view.about, view.zoom, view.says, view.notes, view.choosers, view.shape, view.given, view.behind = new.about, new.zoom, new.says, new.notes, new.choosers, new.shape, new.given, new.behind
 				view.mode, view.is_shaped, view.takes, view.tools, view.again, view.reload, view.is_paper, view.text = new.mode, new.is_shaped, new.takes, new.tools, new.again, new.reload, new.is_paper, new.text
-				view.things, view.places, view.find_in_files, view.point = new.things, new.places, new.find_in_files, new.point
+				view.things, view.is_place, view.places, view.find_in_files, view.point = new.things, new.is_place, new.places, new.find_in_files, new.point
 				view.history, view.is_shared, view.cancel, view.label, view.toolbars, view.hold, view.keep_still = new.history, new.is_shared, new.cancel, new.label, new.toolbars, new.hold, new.keep_still
 			end
 			local function switch(new, other)
