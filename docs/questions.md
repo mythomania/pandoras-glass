@@ -732,6 +732,17 @@ The shape is the coordinator's, from the user's "'tags' are a subset of arbitrar
 - **The words are the search's name.** Taken by the agent: no name of its own, and the same words can't be saved twice. Open: renaming.
 - **Undo of "set" on several things** takes it back from all of them as one step. A property that another program changed in between is removed or put back as the step recorded it.
 
+
+### Conditions as tokens (December 27, 2026)
+The user: "are we gonna get airtable/discord style pills? tbf sounds a bit difficult to get the ux right", then "up to u". Built by the coordinator's pick (properties.md, "Conditions as tokens"). Taken by the agent that built it, where the patterns it was to follow (Discord's search, the ARIA Authoring Practices) are silent or disagree:
+
+- **A token is text, not a thing in the text.** The Practices have no pattern for tokens in a text field, and nothing public says what Discord's keys do. Taken: arrow keys go through a token by characters, Backspace deletes a character, and a token is edited where it stands. Open: Backspace that first selects a whole token and then deletes it (as mail programs do with recipients), or arrows that step over one.
+- **Where suggestions are listed.** Taken: in the list that the field already has (the search window's items, the filter panel's rows), not in a popup of their own at the caret, which would cover the first results.
+- **In the search window Enter takes the first item,** so a value offered for a typed name (`status:` → `status:open`) is put in by Enter before anything is opened; the Practices' "manual selection" would leave the text alone until something is picked. A name offered for a word never comes before the things whose names begin with it.
+- **A date is picked from a list of days** (today, yesterday, this month, …), not from a calendar.
+- **Values offered are those set lately,** not all that exist on any item.
+- **In a filter, `for:"the harbor project"` is now one condition,** as in the search; before, quotation marks kept nothing together there.
+
 ### Importing bookmarks (December 27, 2026)
 Built as [bookmarks.md](bookmarks.md) says. The outline is the coordinator's; these were taken by the agent that built it and are the user's to decide:
 

@@ -5,6 +5,7 @@
 --     kept: a finding.settable_in_store InStore, which has the properties of what can't keep them itself, and what was set recently
 --     path_of(at) -> the path on a disk of this computer, or nil. at_of(path) -> the address of what is at a path. folder(path): the folder there (folders.folder)
 --     kinds: the kinds declared for names (finding.kinds_in_store); nil: every value is a text
+--     today() -> the day it is where the person is, for offering days; nil: none are offered
 --   SetProperties:
 --     key_of(at) -> what the properties of the thing at this address are kept under: the same for all addresses of a thing. What is on a disk has many addresses
 --       (as an item of its folder, or of a folder further out), so its key is the one address that its path has; anything else has its address
@@ -17,12 +18,14 @@
 --       remove_property takes `name`: every property of that name goes, and the one without a value that is called so
 --       With `kinds`: the value of a name with a declared kind is asked and read as that kind says, and "set_property_kind" declares one (everything.property_kinds)
 --     kind_of(name) -> the declared Kind, or nil. names() -> the names that a person may want to see of things: those with a kind, and those that were set lately
+--     suggest(knows_metadata, scopes) -> how a condition about them that is being typed could go on (everything.typed_conditions.new, with these names)
 --     follow(hear) -> stops it. hear(keys): the properties of the things with these keys (key_of) are different now, whoever changed them here: an action, Undo, an
 --       import, a move. nil: of any, such as after a kind was declared
 --     source(id, label, scope, open) -> a Source of the search window (everything.sources): the things whose properties are kept in the store, found by them as typed
 --       (everything.typed_search). open(at, name): shows what is at an address
 --     find_kept(words, told, among): told(all): the address and name of each thing whose properties in the store fit the words, as that source finds them, without a limit.
 --       among: only of the things with these keys; nil: of all that the store has
+local days = require("times.days")
 local doing = require("everything.doing")
 local folders = require("folders.folder")
 local invoking = require("actions.invoking")
@@ -39,6 +42,8 @@ local settable_in_store = require("finding.settable_in_store")
 local sorted_texts = require("finding.sorted_texts")
 local sources = require("everything.sources")
 local thing = require("everything.thing")
+local finders = require("everything.finder")
+local typed_conditions = require("everything.typed_conditions")
 local typed_search = require("everything.typed_search")
 
 local M = {}
@@ -52,6 +57,7 @@ local M = {}
 --:   at_of = Function({ String }, { String }),
 --:   folder = Function({ String }, { folders.Folder }),
 --:   kinds = Optional(kinds_in_store.Kinds),
+--:   today = Optional(Function({}, { days.Day })),
 --: }
 --: Kept = {
 --:   at = String,
@@ -67,6 +73,7 @@ local M = {}
 --:   kind_of = Function({ String }, { Optional(property_kind.Kind) }),
 --:   names = Function({}, { List(String) }),
 --:   follow = Function({ Function({ Optional(List(String)) }, {}) }, { Function({}, {}) }),
+--:   suggest = Function({ Boolean, Optional(Function({}, { List(String) })) }, { finders.Conditions }),
 --: }
 -- One thing's part of a step: what it lost and what it got.
 --: Step = {
@@ -447,17 +454,19 @@ function M.new(o)
 	end
 	--: is_function(find_kept, { String, Function({ List(Kept) }, {}), Optional(List(String)) }, {})
 
-	local own = { of = of, key_of = key_of, moved = moved, actions_of = actions_of, source = source, find_kept = find_kept, kind_of = kind_of, names = function()
+	local function names()
 		local out, has = kinds and kinds.names() or {}, {} --: is(has, Set(String))
 		for _, name in ipairs(out) do has[name] = true end
 		for _, one in ipairs(kept.recent()) do if not has[one.name] then out[#out + 1], has[one.name] = one.name, true end end
 		if not has[TAG] then out[#out + 1] = TAG end
 		table.sort(out)
 		return out
-	end, follow = function(hear)
+	end
+	--: is_function(names, {}, { List(String) })
+	local own = { of = of, key_of = key_of, moved = moved, actions_of = actions_of, source = source, find_kept = find_kept, kind_of = kind_of, names = names, follow = function(hear)
 		hearers[hear] = true
 		return function() hearers[hear] = nil end
-	end } --: is(own, SetProperties)
+	end, suggest = function(knows_metadata, scopes) return typed_conditions.new({ names = names, kind_of = kind_of, recent = kept.recent, today = o.today, knows_metadata = knows_metadata, scopes = scopes }) end } --: is(own, SetProperties)
 	return own
 end
 --: is_function(M.new, { Options }, { SetProperties })

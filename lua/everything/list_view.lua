@@ -40,6 +40,7 @@ local controls = require("ui.control")
 local elements = require("ui.elements")
 local invoking = require("actions.invoking")
 local json = require("web.json")
+local editors = require("text.editor")
 local keeping = require("ui.kept")
 local listed = require("everything.listed")
 local lists = require("ui.list")
@@ -710,6 +711,17 @@ function M.new(o, around, feed)
 		arrange(true)
 		around.keep()
 	end })
+	-- A name with its value that the filter compares is shown as a token; the text stays what is typed and kept.
+	words:mark_tokens(function(text)
+		local pieces, out = has.supply.pieces, {} --: is(out, List(editors.Token))
+		for _, piece in ipairs(pieces and pieces(text) or {}) do
+			local colon = piece.colon
+			if colon then out[#out + 1] = { from = piece.from - 1, colon = colon - 1, to = piece.to - 1 } end
+		end
+		return out
+	end)
+	-- How the piece at the caret could go on, as the filter's panel listed it last.
+	local offered = {} --: is(offered, List(arranging.Suggestion))
 	local function filter_by(new)
 		--: is(new, Map(String, String))
 		filter = new
@@ -909,6 +921,15 @@ function M.new(o, around, feed)
 		for _, one in ipairs(kind.parts) do by_read = by_read or one.id == said("by") and one.of ~= nil end
 		if to_read > 0 and not by_read then stop_reading() end
 		filter_by({})
+	end, fills = function()
+		words:shown()
+		local suggest, _, caret = has.supply.suggest, words:selection()
+		offered = suggest and suggest(words:text(), caret) or {}
+		local out = {} --: is(out, List(choosers.Choice))
+		for i, one in ipairs(offered) do out[i] = { id = tostring(i), label = one.label, note = one.note, is_on = false } end
+		return out
+	end, fill = function(id)
+		for i, one in ipairs(offered) do if tostring(i) == id and words:replace(one.from_byte, one.to_byte, one.text) then words:ask() end end
 	end, groups = function()
 		noted:read("all")
 		local out = {} --: is(out, List(choosers.Group))

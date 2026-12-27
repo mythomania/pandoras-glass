@@ -41,7 +41,7 @@ function M.wear(one, style)
 		ed:compare(one.comparison)
 		ed.differs = one.marks
 		ed:fold_with(one.folding)
-		ed.help, ed.coloring, ed.emphasis, ed.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.on.can_change
+		ed.help, ed.coloring, ed.emphasis, ed.pairs, ed.tokens = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.on.can_change, one.tokens
 		one.worn, ed.wants_sight, one.sought = { style = style, editor = ed }, one.sought, false
 		local begins, parts = one.begins, ed.parts
 		if begins and parts then parts:begin_at(begins) end
@@ -54,7 +54,7 @@ function M.wear(one, style)
 	known.editor:compare(one.comparison)
 	known.editor.differs = one.marks
 	known.editor:fold_with(one.folding)
-	known.editor.help, known.editor.coloring, known.editor.emphasis, known.editor.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.on.can_change
+	known.editor.help, known.editor.coloring, known.editor.emphasis, known.editor.pairs, known.editor.tokens = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.on.can_change, one.tokens
 	return known.editor
 end
 --: is_function(M.wear, { field.Field, layouts.Wanted }, { editor.Editor })
