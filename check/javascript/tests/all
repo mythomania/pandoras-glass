@@ -114,7 +114,11 @@ part() {
 				return 1
 			}
 			unpack "$dir/all" "$dir"
-			cp -r page/lua.js page/unicode "$dir/"
+			# Only what a random module imports, as TypeScript reads every file here: the others of page/unicode import
+			# unicode/encoding_lists.js, which only a page build makes.
+			mkdir -p "$dir/unicode"
+			cp page/lua.js "$dir/"
+			cp page/unicode/texts.js "$dir/unicode/"
 			cp check/javascript/tests/package.json "$dir/"
 			if [ -f "$dir/expected.txt" ]; then
 				node check/javascript/tests/run.mjs "$dir" random.js > "$dir/js.txt"
