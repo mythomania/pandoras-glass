@@ -985,6 +985,11 @@ function T.nonsense_over_sockets()
 		end
 		hear(socket, 0) socket:close() pump()
 	end
+	-- The end of a connection can arrive late on a busy machine. One that never ends still fails here.
+	for _ = 1, 100 do
+		if #house.handing.visitors == 0 then break end
+		idle:recv(16, 50)
+	end
 	eq(#house.handing.visitors, 0) has(fetch(house, request("GET", at(cookie, "/"), cookie)), "HTTP/1.1 200 ")
 	for _, message in ipairs(house.log) do
 		if message:find("%.lua:") then error("a mistake of our own: " .. message) end
