@@ -290,6 +290,32 @@ for _, before in ipairs(levels) do
 end
 expect_errors("--: List = 1", { { "List", assigned } })
 
+-- Tables ------------------------------------------------------------------------------------------------------------
+-- A key that is written twice is refused at every level, inside and outside.
+for _, before in ipairs(levels) do
+	for _, file in ipairs({ "lua/a.lua", "lua/start.lua" }) do
+		for _, case in ipairs({
+			{ "{ a = 1, a = 1 }", "a" }, { "{ a = nil, b = 1, ['a'] = 2 }", "'a'", "a" }, { "{ 'x', [1] = 'y' }", "1" }, { "{ [2] = 'x', 'y', 'z' }", "'z'", "2" },
+			{ "{ [1] = 'x', [1.0] = 'y' }", "1.0", "1" }, { "{ [true] = 1, [true] = 2 }", "true" }, { "{ [false] = 1, [false] = 2 }", "false" }, { "{ [-1] = 1, [-1] = 2 }", "-1" },
+			{ "{ a = { b = 1 }, b = { a = 1, a = 2 } }", "a" },
+		}) do
+			expect_errors(before .. "local X = " .. case[1], { { case[2], "the key '" .. (case[3] or case[2]) .. "' is in this table twice" } }, file)
+		end
+		expect_errors(before .. "local X = { a = 1, a = 2, a = 3 }", { { "a", "twice" }, { "a", "twice" } }, file)
+		for _, source in ipairs({ "{ a = 1, b = { a = 1 } }", "{ a = { a = 1 }, b = { a = 1 } }", "{ 'x', ['1'] = 'y', [2] = 'z', ['true'] = 1, [true] = 2, [false] = 3 }", "{ [1] = 1, [1LL] = 2, [-1] = 3 }",
+			"{ [-1] = 1, [-1LL] = 2, [~1] = 3, [-(1)] = 4, [2 - 3] = 5 }" }) do
+			expect_errors(before .. "local X = " .. source, {}, file)
+		end
+	end
+end
+
+-- The first one is shown, too: its key, or all of it if it has none.
+for source, first in pairs({ ["return { a = 1, ['a'] = 2 }"] = "a", ["return { ['a'] = 1, a = 2 }"] = "'a'", ["return { 'x', [1] = 'y' }"] = "'x'" }) do
+	local _, errors = check(source)
+	local place = errors[1].places[1]
+	expect(source, source:sub(place.from, place.to) == first, "the first is shown as " .. source:sub(place.from, place.to))
+end
+
 -- Data that contradicts itself.
 do
 	local both = setmetatable({ annotation_names = { type = true } }, { __index = data })

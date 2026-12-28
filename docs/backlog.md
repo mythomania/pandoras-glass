@@ -106,7 +106,6 @@ might as well think carefully about it".
 - `bin/luajit` and `bin/everything` as shell made from Lua: open obstacles.
 - "Who uses this" and "what else changed when a similar feature was added" worked as lookups; asking for a place with all it is
   linked to didn't (45 % of what a change needed).
-- The checker should refuse a table with the same key twice (`lua/everything/thing_window.lua` has one).
 - Password fields are written into a page as ordinary text; whether a page can reach one wasn't checked.
 - The compressed files in `data/x11-locale/` differ in bytes, not in content, when made anew.
 - The workflows in `.github/workflows/` have never run.

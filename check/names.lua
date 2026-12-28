@@ -123,6 +123,9 @@ local function checker(data, inside, files)
 	-- are types or errors, which is known at the end of the file. are_values[node]: a Name that `is` says something of, so it
 	-- is no type
 	local types, unresolved, are_values
+	-- For the keys of a table: in which round each was seen last, and as which item. A new round forgets them all without
+	-- a table of its own for each that is looked at.
+	local round, key_round, key_index
 
 	-- declaration?: the first byte of the declaration of the name that `node` is
 	local function report(node, message, declaration)
@@ -180,6 +183,37 @@ local function checker(data, inside, files)
 			report(node, message, declaration)
 		end
 		return nil
+	end
+
+	-- Refuses a table with a key that is there twice: LuaJIT keeps one of the values, and not always the last. Only for keys that are
+	-- written as they are; what a name or a call gives isn't known here.
+	local function find_repeated(items)
+		local position = 0
+		round = round + 1
+		for index = 1, #items do
+			local item = items[index]
+			local key, value = item.key, nil
+			if not key then
+				position = position + 1
+				value = position
+			elseif key.type == "String" or key.type == "Number" and not key.suffix then
+				value = key.value
+			elseif key.type == "True" or key.type == "False" then
+				value = key.type == "True"
+			elseif key.type == "Unary" and key.op == "-" and key.operand.type == "Number" and not key.operand.suffix then
+				value = -key.operand.value
+			end
+			if value ~= nil then
+				if key_round[value] == round then
+					local first = items[key_index[value]]
+					local shown = key or item
+					errors[#errors + 1] = { from = shown.from, to = shown.to, message = "the key '" .. tostring(value) .. "' is in this table twice", places = {
+						{ from = (first.key or first).from, to = (first.key or first).to, text = "first here" } } }
+				else
+					key_round[value], key_index[value] = round, index
+				end
+			end
+		end
 	end
 
 	-- The Name of the type that an Assign or a FunctionDecl in an annotation declares, or nil.
@@ -378,6 +412,9 @@ local function checker(data, inside, files)
 		end,
 		Table = function(node)
 			local items = node.items
+			if #items > 1 then
+				find_repeated(items)
+			end
 			for index = 1, #items do
 				local item = items[index]
 				if item.key and not item.named then
@@ -549,6 +586,7 @@ local function checker(data, inside, files)
 		count, names, levels, declared, libraries, visible, shadowed = 0, {}, {}, {}, {}, {}, {}
 		around, around_count = {}, 0
 		types, unresolved, are_values = {}, {}, {}
+		round, key_round, key_index = 0, {}, {}
 		statements(chunk.body)
 		for _, found in ipairs(unresolved) do
 			local type_name = types[found.node.name]
@@ -562,7 +600,7 @@ local function checker(data, inside, files)
 		sort(requires, by_call)
 		local result, found = { declarations = declarations, requires = requires }, errors
 		declarations, requires, errors, names, declared, libraries, visible, around = nil, nil, nil, nil, nil, nil, nil, nil
-		types, unresolved, are_values = nil, nil, nil
+		types, unresolved, are_values, key_round, key_index = nil, nil, nil, nil, nil
 		return result, found
 	end
 	return check, function(file, name)
