@@ -2,7 +2,7 @@
 -- what; that's things.store, the only one that should have this. docs/store.md says what is promised.
 --
 --   kept.open({ library, memory, path, random, clock, now_ms, is_helped }) -> kept, or nil and why
---     library: c.rows; random(count) -> bytes that nobody can guess; clock() -> seconds since 1970; now_ms(): a clock of which only
+--     library: c.sqlite; random(count) -> bytes that nobody can guess; clock() -> seconds since 1970; now_ms(): a clock of which only
 --     differences count; is_helped: another process does what
 --     `tidy` does, and waits for the disk, so this one doesn't
 --   Things, fields and programs are numbers in here: kept:find(id), kept:id(thing); kept:name(text) -> number, or nil if it was never used.
@@ -20,7 +20,7 @@
 --     what was changed is filed anew in kept.values (finding.by_value), which finds things by what they say. Until then, kept:is_unread(thing)
 --     the things of a kind are sorted by another field for the first time. Until then, not kept:is_sorted(kind, field)
 local by_value = require("finding.by_value")
-local c_rows = require("c.rows")
+local c_sqlite = require("c.sqlite")
 local changes = require("things.changes")
 local memories = require("bind.memory")
 local packed = require("things.packed")
@@ -33,7 +33,7 @@ local M = {}
 
 --: local Statement = packed.Statement
 --: local Address = packed.Address
---: Options = { library = c_rows.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }),
+--: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }),
 --:     now_ms = Function({}, { Number }), is_helped = Optional(Boolean) }
 -- What is known of a change before it's stored, some of it only once f has run. says: packed. doing: whose undo it belongs to, "" for none
 --: Making = { says = String, program = String, version = String, doing = String }
@@ -252,7 +252,7 @@ end
 
 function M.open(options)
 	--: is(options, Options)
-	local database, why = rows.open(options.library, options.memory, options.path)
+	local database, why = rows.open(options.library, options.path)
 	if not database then return nil, why end
 	local db, version = database, 0
 	local ok, reason = attempt(function()
@@ -1232,7 +1232,7 @@ local function step_aside(self, going)
 		if spare then
 			use(self, spare)
 		else
-			local database = rows.open(self.library, self.memory, self.path)
+			local database = rows.open(self.library, self.path)
 			if not database then return false end
 			database:run(OVERWRITING)
 			local queries = {}

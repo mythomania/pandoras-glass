@@ -46,7 +46,7 @@ return function(opts)
 	end
 	local texts = require("windows.texts")(given.c, given.memory)
 	for key, value in pairs(opts) do given[key] = value end
-	given.rows, given.tls = own.rows, own.tls
+	given.sqlite, given.tls = own.sqlite, own.tls
 	given.root = assert(texts.take(function(room) return given.c.win_written(opts.root, room) end))
 	return require("windows.system")(given)
 end

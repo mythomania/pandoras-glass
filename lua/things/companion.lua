@@ -1,14 +1,14 @@
 -- The inside of the process that helps with a store (things.helping). things.keepers is the other side.
 --
 --   companion({ sys, library, path }): returns when the process that started it is gone, or needs it no more; sys: companions.lua's Inside
-local c_rows = require("c.rows")
+local c_sqlite = require("c.sqlite")
 local companions = require("companions")
 local contents = require("things.contents")
 local helping = require("things.helping")
 local messages = require("things.messages")
 local streams = require("net.streams")
 
---: Options = { sys = companions.Inside, library = c_rows.Library, path = String }
+--: Options = { sys = companions.Inside, library = c_sqlite.Library, path = String }
 
 return function(opts)
 	--: is(opts, Options)

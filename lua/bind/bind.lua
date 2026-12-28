@@ -151,8 +151,8 @@ return function(outside)
 		if needs_channels then
 			is_channel = core.channel_test(loaded, derived.constants)
 		end
-		local functions, constants = {}, {}
-		--: is(functions, Map(String, Callable)); is(constants, Map(String, Value))
+		local constants, functions = {}, loaded.functions
+		--: is(constants, Map(String, Value))
 		for _, name in ipairs(names) do
 			functions[(name:gsub("%.", "_"))] = loaded.calls[name]
 			constants[name] = derived.constants[name] or derived.strings[name]
