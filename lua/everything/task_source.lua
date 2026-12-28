@@ -16,7 +16,7 @@ local texts = require("unicode.texts")
 
 local MOST_NOTES, MOST = 30, 20
 
-return function(o)
+local function new(o)
 	--: is(o, Options)
 	return { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)
 		return { ask = function(words, add, ended)
@@ -93,3 +93,6 @@ return function(o)
 		end }, nil
 	end }
 end
+--: is_function(new, { Options }, { sources.Source })
+
+return new

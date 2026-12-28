@@ -1,9 +1,13 @@
 -- A picture of all screens as a PNG file (docs/capture.md).
 --
 --   capture(sys) -> function(told): told(bytes, nil, what is to be said about it or nil), or told(nil, why). nil where the screens can't be captured
+local abilities = require("computer.abilities")
+
 return function(sys)
-	return sys.capturing and function(told)
-		sys.capturing().take({ from = "screens", with_pointer = false }, function(taken, why)
+	--: is(sys, abilities.Computer)
+	local capturing = sys.capturing
+	return capturing and function(told)
+		capturing().take({ from = "screens", with_pointer = false }, function(taken, why)
 			if not taken then return told(nil, why) end
 			local image, is_resampled = require("screens.joined")(sys.memory, taken.parts)
 			if not image then return told(nil, "there is no screen") end

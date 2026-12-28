@@ -1,10 +1,10 @@
 -- Everything the library uses of the computer on Windows, made of win.dll and handed to each part that uses it. Whoever holds what this returns holds what that gives, and
 -- nothing else here gives any.
 --
---   system(opts) -> sys, as linux.system describes both; opts: { c, hb, rows, tls, memory, root, app_id, name, log }; c: c.win; root: as lua/path.lua has paths
--- open_with(endings) -> what offers this program in "Open with" for files with these endings, or nil: is_on(), set(is_on) -> whether that worked, and why not. Only this system has it.
+--   system(opts) -> a Computer (computer.abilities); opts, as linux.system describes them: { c, hb, sqlite, tls, memory, root, app_id, name, log, getenv, collector }; c: c.win; root: as lua/path.lua has paths
 -- What isn't there yet: recording sound; a bus of programs (bus is nil) and screen
 -- readers. What would do it says docs/windows.md.
+local abilities = require("computer.abilities")
 local c_harfbuzz = require("c.harfbuzz")
 local c_sqlite = require("c.sqlite")
 local c_tls = require("c.tls")
@@ -18,6 +18,7 @@ local folders = require("folders.on_disk")
 local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
 local fonts = require("text.fonts")
+local garbages = require("computer.garbage")
 local glyphs = require("text.glyphs")
 local harfbuzz = require("text.harfbuzz")
 local indexes = require("finding.indexes")
@@ -69,7 +70,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 local IN_USE = 32
 
 --: Which = OneOf("state", "cache", "data", "settings")
---: Options = { index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: Options = { collector = garbages.Collector, getenv = Function({ String }, { Optional(String) }), index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: extends(on_disk.File, font_file.File)
 --: extends(inflate.Decoder, net_http.Decoder)
 
@@ -158,7 +159,7 @@ return function(opts)
 	local locale = files.about(c.WIN_LANGUAGE) or "C"
 	local all_fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system })
 
-	local network = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, unix_time = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random = random, decoder = unpacker.decoder, tls = opts.tls, log = log })
+	local network, listen = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, unix_time = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random = random, decoder = unpacker.decoder, tls = opts.tls, log = log })
 	local socket = { wake = turns.wake, wait = turns.wait } --: is(socket, waiting.Waiting)
 	local output = mixed_output({ lines = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), tools = { now_ms = now_ms, wake = turns.wake }, memory = memory, log = log, channels = 2, delay_ms = 50 })
 	local why_of = texts(c, memory).why
@@ -228,14 +229,19 @@ return function(opts)
 	end
 	--: is(place_of, indexed.PlaceOf)
 
-	return {
+	local garbage = garbages.new(opts.collector, now_ms)
+
+	local computer = {
+		getenv = opts.getenv,
+		before_waiting = garbage.before_waiting,
+		collect_for = garbage.collect_for,
+		collect_often = garbage.collect_often,
 		now_ms = now_ms,
 		unix_time = unix_time,
 		memory = memory,
 		fonts = all_fonts,
 		glyphs = images_of_glyphs,
 		locale = locale,
-		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
 		stands = standing_of,
@@ -243,11 +249,8 @@ return function(opts)
 		open_store = open_store,
 		open_index = index.open,
 		place_of = place_of,
-		staying = staying.new,
 		sound = output,
 		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
-		-- There is only the full FFmpeg here, and it comes with the program.
-		problem_with_films = function() return nil end,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
 		last_commit = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
@@ -262,7 +265,6 @@ return function(opts)
 		open_picture = picture.open,
 		read_picture = picture.read,
 		play_film = players({ memory = memory, sound = output, wake = turns.wake, now_ms = now_ms }),
-		listen = network.listen,
 		wait = turns.wait,
 		build_page = function(to)
 			--: is(to, String)
@@ -272,7 +274,7 @@ return function(opts)
 		wake = turns.wake,
 		-- Nothing can listen there so far.
 		addresses = function() return {} end,
-		web = servers.new({ listen = network.listen, wake = turns.wake, memory = memory, now_ms = now_ms, unix_time = unix_time, random = random, log = log }),
+		web = servers.new({ listen = listen, wake = turns.wake, memory = memory, now_ms = now_ms, unix_time = unix_time, random = random, log = log }),
 		network = network,
 		files = disk,
 		own_directory = own_directory,
@@ -294,7 +296,7 @@ return function(opts)
 		end,
 		zone = zone,
 		small_looks = function(o)
-			--: is(o, { staying = Optional(staying.Staying), most_bytes = Function({}, { Number }) })
+			--: is(o, abilities.SmallLooks)
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
 			return thumbnails.new({ files = disk, place_of = place_of, staying = o.staying, memory = memory, tools = { now_ms = now_ms, wake = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", own = own .. "/small looks",
@@ -335,7 +337,14 @@ return function(opts)
 				asked()
 			end)
 		end,
-		passing = function(directory) return passing.new({ files = disk, unix_time = unix_time, directory = directory }) end,
 		accessibility_bus = function() return nil end,
-	}
+		-- Not built for Windows. docs/windows.md says what would do it.
+		answering = nil, applications = nil, capturing = nil, commands = nil, drives = nil, font_folder = nil, graphics = nil, hold_ending = nil, installed = nil, keys = nil, libarchive = nil, limit_models = nil, list_environment = nil,
+		model_card = nil, open_address = nil, open_database = nil, pick_color = nil, process_rows = nil, read_model = nil, set_windows_hidden = nil, sound_graph = nil, take_screens = nil, terminal_programs = nil, windows = nil, write_pictures = nil,
+		-- Windows has one clipboard for all, which its windows follow (windows.passing), and keeps what was copied when a program ends.
+		clipboards = nil, is_lending = nil,
+		-- Only Linux has buses of D-Bus, and desktops that draw popups above all windows.
+		bus = nil, popups = nil,
+	} --: is_whole(computer, abilities.Computer)
+	return computer
 end

@@ -1,12 +1,13 @@
 -- How what is beside a window is shown, from the settings to the system (docs/program.md, "Controls next to the thing").
 --
 --   popups({ sys, settings }): from now on, sys.popups follows `desktop.controls_beside_windows`. Nothing where the system has no choice
+local abilities = require("computer.abilities")
 local declared_settings = require("everything.declared_settings")
 local own_settings = require("everything.settings")
 
 --: Options = {
---:   sys = { popups = Optional({ choose = Function({ String }, {}) }) },
---:   settings = { follow = Function({ own_settings.Take }, { Function({}, {}) }) },
+--:   sys = abilities.Computer,
+--:   settings = own_settings.Settings,
 --: }
 
 return function(o)

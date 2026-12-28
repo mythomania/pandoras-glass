@@ -9,7 +9,7 @@
 --   opening_boards.changed(tools, reader, content, edits, told) -> a function that stops it: told(the content with these edits, those that don't fit it), or told(nil, {}, why)
 --   opening_boards.readers(tools) -> all that there are
 --   opening_boards.sliced(tools, work, told) -> a function that stops it: does work(pause), for at most SLICE_MS at a time, and then told()
---     Tools: collect_for(ms): computer.lua's, or nil. With it, garbage is collected for COLLECT_MS after each slice. Reading or writing a board of 10 MB leaves 150 to 300 MB of it,
+--     Tools: collect_for(ms): computer.abilities', or nil. With it, garbage is collected for COLLECT_MS after each slice. Reading or writing a board of 10 MB leaves 150 to 300 MB of it,
 --       and LuaJIT only begins to collect when the heap has doubled, and gives little of what it took back to the system
 local clipboards = require("drawings.clipboard")
 local board_way = require("everything.ways.board")

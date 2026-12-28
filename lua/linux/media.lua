@@ -1,6 +1,6 @@
 -- Pictures and films. Both use the FFmpeg libraries that film.libraries finds.
 --
---   media(shared, architecture, folder, fonts, unix_time) -> { open_picture, read_picture, write_pictures, open_film, problem_with_films }, as in linux.system
+--   media(shared, architecture, folder, fonts, unix_time) -> { open_picture, read_picture, write_pictures, open_film, problem_with_films }, as in computer.abilities. problem_with_films() -> why there can't be any, for people, or nil; sound alone can always be played
 --     shared: film.film's options without `libraries`; folder: where libraries that were fetched are, or nil; fonts: of the system, as text.fonts has them, for texts in drawings; unix_time: as linux.system has it
 local films = require("film.film")
 local flattened_reading = require("picture.flattened_reading")

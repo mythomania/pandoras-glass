@@ -356,5 +356,6 @@ return function(o)
 		}
 	end
 	--: is_function(open, { String, Function({ Number }, { Optional(String) }), Optional(String) }, { Optional(colorers.Colored) })
-	return { open = open }
+	local colorer = { open = open } --: is(colorer, colorers.Colorer)
+	return colorer
 end

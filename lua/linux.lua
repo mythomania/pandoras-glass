@@ -6,10 +6,10 @@
 -- installs the library's modules, loads this file with dofile, and hands the
 -- program what it needs.
 --
---   open(opts) -> sys, as linux.system describes both, but opts without c,
+--   open(opts) -> a computer.abilities Computer, as linux.system makes it, untouched. opts: linux.system's without c,
 --     hb, memory, getenv and architecture. opts.libraries: names of others in
 --     native/ (bind.libraries) which the program uses itself, or nil; "sqlite" for sys.open_store;
---     sys.libraries has them by their names. NAME=PATH: with this file, and not the one in native/. opts.only_c: sys only has c,
+--     with only_c and companion_of, sys.libraries has them by their names. NAME=PATH: with this file, and not the one in native/. opts.only_c: sys only has c,
 --     memory, architecture and libraries, for a process that needs no more
 --     (locked/start.lua). opts.companion_of: sys is an Inside of companions.lua, with libraries, or nil.
 --     opts.process_name: what the kernel calls this process from then on, of which it keeps 15 bytes (everything.starting.process_names)
@@ -54,7 +54,5 @@ return function(opts)
 	end
 	for key, value in pairs(opts) do given[key] = value end
 	given.sqlite, given.tls = own.sqlite, own.tls
-	local sys = require("linux.system")(given)
-	sys.libraries = own
-	return sys
+	return require("linux.system")(given)
 end

@@ -190,5 +190,6 @@ return function(tools, service, app_id)
 	end
 	--: is_function(follow, { List(Wish), results.Follower(Heard) }, { results.Running })
 
-	return { follow = follow }
+	local own = { follow = follow } --: is(own, keys.Keys)
+	return own
 end

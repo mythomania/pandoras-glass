@@ -2,7 +2,17 @@
 --
 --   fonts({ sys, root }) -> fonts: families() -> what can be chosen as a font, the general ones first. usual(is_code) -> the name of the font without a setting. shipped_face: the program's own font.
 --     person_of(seen) -> a ui.person with the fonts of what seen() gives, whatever that currently says. be_still(is_still): for all of them
+local abilities = require("computer.abilities")
+local data = require("everything.ways.data")
+local font_file = require("text.fonts")
+local seens = require("everything.seen")
+local layouts = require("text.layout")
+
+--: extends(font_file.FontList, layouts.Fonts)
+--: Options = { sys = abilities.Computer, root = String }
+
 return function(o)
+	--: is(o, Options)
 	local sys, root = o.sys, o.root
 	local lettered, choices, persons = {}, require("text.font_choice"), require("ui.person")
 	-- For what the system has no font for, or if it's chosen.
@@ -29,11 +39,11 @@ return function(o)
 		return sys.fonts.preferred_face({ name }, nil, nil) and name or sys.fonts.family(shipped_face)
 	end
 	-- What can be chosen as a font: first those that the system's settings (fontconfig) have for the general names, and the program's own.
-	local font_choices
+	local known = nil --: is(known, Optional(List(data.Family)))
 	local function font_families()
-		if font_choices then return font_choices end
+		if known then return known end
 		local shipped_name = sys.fonts.family(shipped_face)
-		font_choices = {}
+		local font_choices = {} --: is(font_choices, List(data.Family))
 		for _, name in ipairs({ "sans-serif", "serif", "monospace" }) do
 			local face = sys.fonts.preferred_face({ name }, nil, nil)
 			if face then font_choices[#font_choices + 1] = { name = name, label = name .. " (" .. sys.fonts.family(face) .. ")", is_fixed = name == "monospace", is_general = true } end
@@ -42,14 +52,17 @@ return function(o)
 		for _, one in ipairs(sys.fonts.families()) do
 			if one.name ~= shipped_name then font_choices[#font_choices + 1] = { name = one.name, label = one.name, is_fixed = one.is_fixed, is_general = false } end
 		end
+		known = font_choices
 		return font_choices
 	end
-	local is_still_now, all_persons = false, setmetatable({}, { __mode = "k" })
+	local is_still_now, all_persons = false, weak_map()
 	-- Whoever reads text with the fonts of a look, whatever it currently says.
 	local function person_of(seen)
+		--: is(seen, Function({}, { seens.Seen }))
 		local new = persons.new(fonts, 1, false, nil, letters_of, function(letters)
 			local look_now = seen()
-			local choice = look_now[letters == "fixed" and "code_font" or "font"]
+			local choice = look_now.font
+			if letters == "fixed" then choice = look_now.code_font end
 			return choice and { fonts = fonts_for(choice, letters), size = choice.size or 1 } or nil
 		end)
 		new.still, all_persons[new] = is_still_now, true

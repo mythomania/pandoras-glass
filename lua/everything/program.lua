@@ -109,6 +109,7 @@ local own_settings = require("everything.settings")
 local thing_windows = require("everything.thing_window")
 local stepping = require("everything.stepping")
 local travels = require("everything.travel")
+local versions_of = require("everything.versions")
 local visits = require("everything.visits")
 local ui_windows = require("ui.window")
 local trashes = require("files.trash")
@@ -143,7 +144,6 @@ local M = {}
 --: Notebooks = { has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }), has_texts = Function({ String }, { Boolean }) }
 -- hint(what, action, preferred): how the person sets a key where the desktop gives none. what: what it does, for people; action: the id of the one that it starts, nil for search
 --: Anywhere = { keys = Optional(Function({}, { global_keys.Keys })), hint = Function({ String, Optional(String), Optional(global_keys.Preferred) }, { String }) }
---: Place = { name = String, empty = Optional(String) }
 -- first: the same as run, and it tells when what must be over before other windows open is over.
 -- by: the same as run, with what lets its window come to the front (window.window's ask_to_show)
 -- asked: for one that only another program can start, as it takes arguments and whoever asked gets its result (docs/asking.md): what was given, by the names of its needs,
@@ -169,7 +169,6 @@ local M = {}
 -- is_gone(at): everything.things_at's: nothing was at this address when it was looked for last; nil: nobody looks
 -- stands(): window.stands' Stands, or nil
 -- versions: check(told): told() once the program's files are newer than what runs. restart(): it's to start again once it has ended. nil: neither is possible
---: Versions = { check = Function({ Function({}, {}) }, {}), restart = Function({}, {}) }
 --: Options = {
 --:   remote = Optional(remote_places.Places),
 --:   licenses = Optional(String),
@@ -180,7 +179,7 @@ local M = {}
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String) }, {}) }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
 --:   drafts_path = String,
---:   move_all = Optional(Function({ String, String, List(way.ToMove), Function({ List(way.MovedItem), String }, {}) }, {})),
+--:   move_all = Optional(Function({ String, String, List(folders.ToMove), Function({ List(folders.MovedItem), String }, {}) }, {})),
 --:   given_place = Function({ String }, { Optional(String) }),
 --:   open_inside = Function({ opener.Inside, results.Told(folders.Folder) }, { results.Running }),
 --:   open_place = Optional(Function({ String, results.Told(folders.Folder) }, { results.Running })),
@@ -190,7 +189,7 @@ local M = {}
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   mount_image = Optional(Function({ String, Function({ Optional(String), String }, {}) }, {})),
 --:   file_system_of = Function({ String }, { Optional(Number) }),
---:   versions = Optional(Versions),
+--:   versions = Optional(versions_of.Versions),
 --:   stands = Function({}, { Optional(stands.Stands) }),
 --:   hiding = hidings.Hiding,
 --:   origin_of = Optional(Function({ String }, { Optional(thing_windows.Origin) })),
@@ -207,7 +206,7 @@ local M = {}
 --:   sources = Optional(List(sources.Source)),
 --:   indexes = Optional(Indexes),
 --:   copies = copying.Copies,
---:   places = Map(String, Place),
+--:   places = Map(String, saved_searches.Place),
 --:   shelf = shelves.OnShelf,
 --:   properties = Optional(set_properties.SetProperties),
 --:   conditions = Optional(Function({ Function({}, { List(String) }) }, { finders.Conditions })),
@@ -249,7 +248,6 @@ local M = {}
 --:   unix_time = Function({}, { Number }),
 --:   now_ms = Function({}, { Number }),
 --:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
---:   picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }),
 --:   log = Function({ String }, {}),
 --: }
 --: extends(thing_windows.Own, deleting.From)

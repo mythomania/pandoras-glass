@@ -87,5 +87,6 @@ return function(o)
 		return through_wayland() or can_start_x11 and through_x11() or nil
 	end
 	--: is_function(open, { Boolean }, { Optional(system_clipboard.SystemClipboard) })
-	return { open = open, name_of = program_names({ getenv = o.getenv, read_file = o.read_file }) }
+	local own = { open = open, name_of = program_names({ getenv = o.getenv, read_file = o.read_file }) } --: is(own, system_clipboard.Clipboards)
+	return own
 end

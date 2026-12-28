@@ -2,20 +2,17 @@
 --
 --   thumbnails({ sys, settings, log, path_of, ways }) -> a smalls.Kept, or nil if there is no place for them
 --     path_of(at): the path of a file on this computer, or nil: nothing is kept of others. ways: the one with the id "picture" reads what was kept
+local abilities = require("computer.abilities")
 local looks = require("picture.looks")
 local memories = require("bind.memory")
 local raster = require("draw.raster")
 local results = require("results")
 local settings = require("everything.settings")
 local smalls = require("everything.smalls")
-local staying = require("files.staying")
 local way = require("everything.way")
 
 --: Options = {
---:   sys = {
---:     memory = memories.Memory,
---:     small_looks = Function({ { staying = Optional(staying.Staying), most_bytes = Function({}, { Number }) } }, { Optional(looks.Looks), Optional(String) }),
---:   },
+--:   sys = abilities.Computer,
 --:   settings = settings.Settings,
 --:   log = Function({ String }, {}),
 --:   path_of = Function({ String }, { Optional(String) }),
@@ -62,8 +59,9 @@ return function(o)
 		end
 	end
 	--: is_function(around, { String, Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}) }, { Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}) })
-	return { around = around, forget = function(paths)
+	local made = { around = around, forget = function(paths)
 		--: is(paths, List(String))
 		for _, path in ipairs(paths) do kept.forget(path) end
-	end }
+	end } --: is(made, smalls.Kept)
+	return made
 end

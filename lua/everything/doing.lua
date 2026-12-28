@@ -30,6 +30,7 @@
 --   Undo finds things by name. Moving back accepts a file that was edited since, but not a different folder. Undoing an addition fails if the item was changed since.
 --   Nothing is overwritten: if a name is taken, a number is added. Removed things go to the system's trash.
 local described = require("web.described")
+local folders = require("folders.folder")
 local http = require("web.http")
 local invoking = require("actions.invoking")
 local json = require("web.json")
@@ -62,7 +63,7 @@ local M = {}
 --: New = { name = String, is_folder = Boolean, write = Function({ String, Told }, {}) }
 --: Mover = Function({ List(Thing), String, Done }, {})
 --: Added = Function({ Optional(Change), String, String }, {})
---: Options = { files = Files, reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(way.ToMove), Function({ List(way.MovedItem), String }, {}) }, {})) }
+--: Options = { files = Files, reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), another = Function({ String }, {}), path_of = Optional(Function({ String }, { Optional(String) })), many = Optional(way.Manys), move_all = Optional(Function({ String, String, List(folders.ToMove), Function({ List(folders.MovedItem), String }, {}) }, {})) }
 --: Content = OneOf(String, Function({ String, String, Told }, {}))
 --: Doing = { link = Function({ List(Thing), String, Done }, {}), unpack = Function({ Thing, Done }, { results.Running }), pack = Function({ List(Thing), String, String, String, Done }, { results.Running }), actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Running }), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), add_all = Function({ List(New), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), put_back = Function({ List(BackPlace), Done }, {}), again = Function({ Json }, { Optional(Change) }) }
 -- One thing that was moved, and where it is now.
@@ -415,12 +416,12 @@ function M.new(o)
 	-- Moves items of one folder to another in batches, from the first on. each(i, item) -> what to move, or nil: nothing more. moved(i, item): after each. told(nil), or told(why): one of them can't be moved
 	local BATCH = 500
 	local function in_batches(from_at, to_at, each, moved, is_stopped, told)
-		--: is(from_at, String); is(to_at, String); is(each, Function({ Number }, { Optional(way.ToMove) })); is(moved, Function({ Number, way.MovedItem }, {}))
+		--: is(from_at, String); is(to_at, String); is(each, Function({ Number }, { Optional(folders.ToMove) })); is(moved, Function({ Number, folders.MovedItem }, {}))
 		--: is(is_stopped, Function({}, { Boolean })); is(told, Told)
 		local ask, at = o.move_all, 0
 		if not ask then return told("Moving several items at once isn't supported here.") end
 		local function go_on()
-			local items = {} --: is(items, List(way.ToMove))
+			local items = {} --: is(items, List(folders.ToMove))
 			if not is_stopped() then
 				for i = at + 1, at + BATCH do
 					local one = each(i)
@@ -447,7 +448,7 @@ function M.new(o)
 		end
 		go_on()
 	end
-	--: is_function(in_batches, { String, String, Function({ Number }, { Optional(way.ToMove) }), Function({ Number, way.MovedItem }, {}), Function({}, { Boolean }), Told }, {})
+	--: is_function(in_batches, { String, String, Function({ Number }, { Optional(folders.ToMove) }), Function({ Number, folders.MovedItem }, {}), Function({}, { Boolean }), Told }, {})
 
 	-- As `moves`, for many from one folder to another. new_names: where they differ. folders: the status of those that are folders, as only the same one may be moved back.
 	-- back_count: so many, from the first on, are back where they were.

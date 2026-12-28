@@ -1,7 +1,7 @@
 -- What linux.lua does, for Windows (computer.lua loads it): the one file that takes the FFI, files and the environment from LuaJIT's outside. It is outside (sandbox.lua) and
 -- nothing checks it.
 --
---   open(opts) -> sys, as linux.lua has them, with windows.system
+--   open(opts) -> as linux.lua's, with windows.system
 local ffi = require("ffi")
 
 return function(opts)
@@ -35,7 +35,7 @@ return function(opts)
 		end
 		return { c = all("shut"), memory = bind.memory, libraries = own }
 	end
-	local given = { c = all("win"), memory = bind.memory }
+	local given = { c = all("win"), memory = bind.memory, getenv = os.getenv }
 	if not opts.companion_of then given.hb = all("harfbuzz") end
 	local own = {}
 	for _, name in ipairs(opts.libraries or {}) do own[name] = all(name) end
@@ -48,7 +48,5 @@ return function(opts)
 	for key, value in pairs(opts) do given[key] = value end
 	given.sqlite, given.tls = own.sqlite, own.tls
 	given.root = assert(texts.take(function(room) return given.c.win_written(opts.root, room) end))
-	local sys = require("windows.system")(given)
-	sys.libraries = own
-	return sys
+	return require("windows.system")(given)
 end

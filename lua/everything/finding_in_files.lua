@@ -372,7 +372,7 @@ return function(o)
 			first:ask()
 		end
 		if typed_in("find") ~= "" then search() end
-		return { set_text = function(text)
+		local own = { set_text = function(text)
 			local field = typed.find
 			if not field then return end
 			field.on:set_text(text)
@@ -403,6 +403,7 @@ return function(o)
 			is_on = false
 			stop()
 			end_review()
-		end }
+		end } --: is(own, way.Searching)
+		return own
 	end
 end
