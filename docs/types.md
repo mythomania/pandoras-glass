@@ -466,6 +466,26 @@ unanswered or answers in two ways, so a style fails at once and not at the first
 places are new, which of them only a general rule of the style answers, and which ways to write one program no style is asked about.
 `check/run tests/formatting_test.lua 1 200` holds random styles against random programs. For an editor, `formatter.lua` gives the separate edits of one text.
 
+## Our conventions
+
+`conventions` in `check/repository.lua` has what this repository demands of its own declarations. These aren't rules of the type checker, which knows nothing of them, and they hold
+for no other code. `check_names.lua` applies them to all files together. Each convention is a record: what it is about (`type` or `member`), a condition that refuses a declaration,
+what to write instead, and the file with its exceptions. `check/conventions.lua` applies any such record, and `check/declared.lua` says what is known of a declaration.
+
+Two are in force: a type name is declared once, and a member name is declared once.
+
+- A type is the same as another where the code names it: `--: local Rect = shapes.Rect`.
+- A member is the same as that of another type where `extends` says that its type is one of those, directly or over others. The type checker compares the two in files that it checks.
+- They don't hold for files whose first line says that a program in `tools/` made them, or for those in `named_by_others`.
+
+`check/repeated_types.txt` and `check/repeated_members.txt` list what broke them when they began. An entry that no longer applies is an error, so the lists get shorter; an addition
+shows in the diff. After renaming or merging types, this removes what no longer applies, and never adds anything:
+
+    git ls-files -z '*.lua' ':!bin/lua' | check/run check_names.lua --shorten check/repeated_members.txt > shorter.txt
+
+`extends` can't express these: the text that tells the cases of a `OneOf` apart (`is = "key"`), a field that is optional in only one of the two types, a field with a narrower
+type, and one that is a `Method` in one type and a `Function` in the other. New code that needs one of them adds to the list. A field can't be named as a type either (`x = Point.x`). `check/tests/conventions_test.lua` plants mistakes of each kind.
+
 ## Implementation and tests
 
 Inference is Simple-sub (Parreaux, "The Simple Essence of Algebraic Subtyping", ICFP 2020), extended with mutable fields, nominal types and flow-sensitive narrowing.

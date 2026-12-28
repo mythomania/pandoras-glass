@@ -1,7 +1,11 @@
 -- check_names.lua: checks syntax and names of the codebase whose files are read from the standard input: paths from the root of the repository,
 -- which is the current directory, each with a zero byte after it. Prints the errors.
+-- Also holds them to the conventions of repository.lua, all files together, so only once each of them can be read.
+-- check_names.lua --shorten <list>: prints instead what is left of that list of exceptions without what no longer belongs there.
 local outside = ...
 local checker = require("names")
+local conventions = require("conventions")
+local declared = require("declared")
 local repository = require("repository")
 local source_file = require("source_file")
 local syntax = require("syntax")
@@ -12,13 +16,27 @@ for path in outside.input():gmatch("[^%z]+") do
 end
 local check = checker(repository, outside.names, files)
 
+local shortened = outside.arguments[1] == "--shorten" and outside.arguments[2]
+local function is_ours(path, source)
+	for _, pattern in ipairs(repository.made) do
+		if source:find(pattern) then return false end
+	end
+	return not repository.named_by_others[path]
+end
+
+local all = declared.start()
+local is_readable = true
 local failures = 0
 for _, path in ipairs(files) do
 	local source = outside.read(path)
 	local chunk, problem = syntax.parse(source)
 	local errors = { problem }
 	if chunk then
-		errors = select(2, check(path, chunk))
+		local result
+		result, errors = check(path, chunk)
+		if is_ours(path, source) then all.add(path, chunk, result, true) end
+	else
+		is_readable = false
 	end
 	for _, found in ipairs(errors) do
 		failures = failures + 1
@@ -26,6 +44,25 @@ for _, path in ipairs(files) do
 		outside.print_error(source_file.show(found, function()
 			return source
 		end))
+	end
+end
+if is_readable then
+	local missing = all.missing()
+	while missing[1] do
+		for _, path in ipairs(missing) do
+			local chunk = syntax.parse(outside.read(path))
+			all.add(path, chunk, (check(path, chunk)), false)
+		end
+		missing = all.missing()
+	end
+	local errors, lists = conventions.check(repository.conventions, all.finish(), outside.read)
+	if shortened then
+		outside.print((assert(lists[shortened], "no convention has this list"):gsub("\n$", "")))
+		return true
+	end
+	for _, found in ipairs(errors) do
+		failures = failures + 1
+		outside.print_error(source_file.show(found, outside.read))
 	end
 end
 outside.print(("names: %d files, %d errors"):format(#files, failures))

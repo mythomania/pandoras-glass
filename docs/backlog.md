@@ -35,9 +35,11 @@ These come before everything below, as annotating and formatting now would write
 
 "pretty important" (the user, December 29), so it goes beside the list above and not after it. The order is the assistant's.
 
-1. **Every type name and every member name is declared once,** in plain records too, as a check of our conventions and not of the type
-   checker, first for new code. Several types can have the same field if they say that it is the same one; how is open. Names from
-   outside, such as the browser's, are only used where we talk to it.
+1. **Every type name and every member name is declared once,** in plain records too. The check is built (types.md, "Our conventions"); what
+   broke it before is in `check/repeated_types.txt` and `check/repeated_members.txt`. Several types have the same field if `extends` says so.
+   Open: how the cases of a `OneOf` share the field that tells them apart, and how types share a field that is optional or narrower in
+   one of them. Until then, new code that needs this adds to the list. Names from outside, such as the browser's, are only used where we
+   talk to it.
 2. **Types that are declared more than once:** 729 of 2,081 names (report ad2d62fd697a65ca7). 98 groups are surely one thing, such as 28
    rectangles, and become one before `File` is designed. `Options` alone is declared 528 times.
 3. **Rules of form as data:** a form that is refused, what is written instead, and nothing about either in the program. "forbidding
@@ -90,8 +92,8 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
   can't define their own". `shows_danger` is what it would replace first.
 - **Interfaces as code,** with a value for each field, so that metadata has something to be on (everything.md, "Interfaces"). Not
   built. The type should come from that code, without being declared a second time; how isn't known. Members are found by name.
-- **No two of our interfaces have a member of the same name,** enforced by a convention of ours, not by the type checker. Not
-  built. Where two would, they are cut by what things are and not by what the code using them needs. An idea, not decided: to
+- **No two of our interfaces have a member of the same name,** enforced by a convention of ours, not by the type checker (types.md, "Our
+  conventions"). Where two would, they are cut by what things are and not by what the code using them needs. An idea, not decided: to
   compare the words of names, without case and underscores, also with names from outside such as the browser's.
 - **Types with the same name.** At least 21 are called `Item`, 16 `File`, and more `Entry`. Each is either badly named or the same
   thing declared again, as those of the menus in `lua/ui/` may be. First a list of all, with which of the two each is.
