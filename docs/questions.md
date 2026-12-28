@@ -861,3 +861,14 @@ Open:
   35,677 units). Unpacking a unit only when something leads to it would take about 150 MB and the garbage collector's share of them off a full check, and off
   each worker process. Not built: a file's returned table would have to get its fields as they are asked for, and every message that lists the fields of a
   table would have to load them all first.
+- **A run where nothing changed takes 0.33 s, of which 73% is hashing every source** (33 MB with SHA-256 in Lua, 135 MB/s), 11% checking the hashes of
+  the entries read from the cache, 4% reading the files. Looking at a file's size and time first and hashing only where they differ would bring it to
+  about 0.08 s, but a file changed without either changing would then be taken for unchanged, and a wrong "0 errors" is the worst thing the checker can do.
+  Not built. The kernel's own hashing (a socket of family AF_ALG, no library) would be sound and about ten times as fast, but the kernel here refuses it
+  (`bind` fails with ENOENT), so it couldn't be measured and isn't built either. A checker that stays running would also save the start, about 0.01 s.
+- **A field added to a widely used type walks every file that can reach the type**, 431 for `Gap` in `lua/results.lua`, of which 355 require that file
+  themselves. 430 of them come out with every unit of their own unchanged. They are walked because a result depends on all that the units it used lead to
+  (`reach_of`), and that passes through every file between: a file that hands on a value of the type lets the next one read its fields without requiring
+  `results`. To walk only the files that read the type, the checker would have to know which units a walk looked into, not which it could have reached.
+  Units that are unpacked when first read would give that, if nothing can read an object of another file without it being noticed; with plain Lua tables
+  that holds for `object.key` but not for `pairs` or `rawget`, so it isn't sound by construction yet.
