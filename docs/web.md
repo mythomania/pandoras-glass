@@ -1,6 +1,6 @@
 # One UI for windows and web pages
 
-> The programs under `tests/` and `check/tests/` that this page names were removed on December 28, 2026 (they are in the history at
+> The programs under `tests/` that this page names were removed on December 28, 2026 (they are in the history at
 > 04d9584b). What they found is as it stood then; nothing runs them now.
 
 A UI is described once, by meaning rather than by boxes. `ui.shown` displays it in a window, `ui.page` and `ui.markup` turn it into HTML and CSS of the kind a person would write: real buttons, tables and dialogs, readable without scripts.

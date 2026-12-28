@@ -1,6 +1,6 @@
 # Interfaces
 
-> The programs under `tests/` and `check/tests/` that this page names were removed on December 28, 2026 (they are in the history at
+> The programs under `tests/` that this page names were removed on December 28, 2026 (they are in the history at
 > 04d9584b). What they found is as it stood then; nothing runs them now.
 
 An interface describes something that people do on a computer. Code that uses a folder and code that implements one both depend on `lua/folders/folder.lua`, and neither knows the other. This document covers the rules that all interfaces share, and the reasons behind individual designs. What each function promises is in the header of its file, which is authoritative. System interfaces such as settings, sound and networks are in computer.md.

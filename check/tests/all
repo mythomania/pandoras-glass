@@ -1,0 +1,58 @@
+#!/bin/sh
+# Runs all tests, several at the same time on at most a quarter of the cores, and prints what each printed once it is
+# done.
+# SEED and COUNT choose the random sources for the parser, and how many; PROGRAMS: how many random programs the checker
+# gets. Reads the repository's Lua files, and checks them as check/all does.
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$here/.." && pwd)
+seed=${SEED:-1}
+count=${COUNT:-20000}
+programs=${PROGRAMS:-400}
+
+# split <test> <programs>: a line for each of ten parts of a test that takes a seed and a number of programs
+split() {
+	for part in 0 1 2 3 4 5 6 7 8 9; do
+		echo "$1 $((seed + part * ($2 / 10))) $(($2 / 10))"
+	done
+}
+
+result=0
+{
+	split tests/random_test.lua "$programs"
+	split tests/order_test.lua "$programs"
+	split tests/alone_test.lua "$((programs * 5))"
+	split tests/fields_test.lua "$((programs * 20))"
+	split tests/routes_test.lua "$((programs * 20))"
+	split tests/instances_test.lua "$((programs * 20))"
+	split tests/parameters_test.lua "$((programs * 20))"
+	split tests/functions_test.lua "$((programs * 20))"
+	split tests/variants_test.lua "$((programs * 8))"
+	split tests/library_test.lua "$((programs * 10))"
+	for part in 0 1 2 3 4 5 6 7 8 9; do
+		echo "tests/moments_test.lua $part 10"
+	done
+	for test in runner facts attack known patterns messages document deep hostile growth syntax; do
+		echo "tests/${test}_test.lua"
+	done
+	echo "tests/names_test.lua $root"
+	echo "tests/generated_test.lua $seed $count"
+	echo "corpus"
+	echo "names"
+} | here=$here root=$root seed=$seed count=$count xargs -P "$((($(nproc) + 3) / 4))" -I{} sh -c '
+	set -- {}
+	if [ "$1" = corpus ]; then
+		printed=$(git -C "$root" ls-files -z "*.lua" | sed -z "s|^|$root/|" |
+			xargs -0 -x "$here/run" tests/corpus_test.lua "$seed" "$count" 2>&1)
+	elif [ "$1" = names ]; then
+		printed=$("$root/check/all" 2>&1)
+	else
+		printed=$("$here/run" "$@" 2>&1)
+	fi
+	result=$?
+	[ $result = 0 ] || printf "FAIL %s\n" "$*"
+	printf "%s\n" "$printed"
+	exit "$result"' || result=1
+# Not among the others, since it starts as many processes itself.
+"$here/tests/mistakes" 24 "$seed" || result=1
+exit "$result"

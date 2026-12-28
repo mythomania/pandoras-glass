@@ -844,8 +844,13 @@ Taken without asking:
 ## The removed tests (December 28, 2026)
 
 The folders `tests/`, `check/tests/` and `check/javascript/tests/` were removed in bb5eb663, as nothing ran them. They are in the
-history at 04d9584b. `check/tests/attacks.lua` there is the record of programs written to get something unsound past the type
-checker: `git show 04d9584b:check/tests/attacks.lua`. Open: whether that record should exist in some form that is read or run.
+history at 04d9584b.
+
+`check/tests/` is back, unchanged from 04d9584b: of it the user said "regression tests as in what if our checker becomes unsound
+again", so it is kept and run. That is for this folder only; the other two stay removed. `check/tests/attacks.lua` is the
+collection of programs written to get something unsound past the type checker; `docs/types.md`, "Implementation and tests", says
+how it is run and what the first run after the restoring found. Open: what of it runs with every `check/all`. Taken until that is
+settled: nothing does, and `check/tests/all` is run by hand after a change to the checker.
 
 ## Things found again after another program moved them (December 28, 2026)
 

@@ -1,6 +1,6 @@
 # Compiling Lua to JavaScript
 
-> The programs under `tests/` and `check/tests/` that this page names were removed on December 28, 2026 (they are in the history at
+> The programs under `tests/` and `check/javascript/tests/` that this page names were removed on December 28, 2026 (they are in the history at
 > 04d9584b). What they found is as it stood then; nothing runs them now.
 
 `check/javascript/` compiles the UI's Lua modules to JavaScript, so that a web page can run the same UI code as a window. The page then responds to clicks and keys without waiting for the network, and only data is transferred.
