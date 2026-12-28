@@ -63,7 +63,8 @@ local function open_store()
 	os.getenv = function(variable) return variable == "XDG_CACHE_HOME" and place or getenv(variable) end
 	store = is_whole and dofile(root .. "/check/cache.lua")(sha256(read(root .. "/tests/run.lua") .. jit.version .. digest(arg[-1] or "")), sha256) or nil
 	os.getenv = getenv
-	key = store and store.key("tests", name)
+	-- What a file read is kept with its path, so each checkout has its own results.
+	key = store and store.key("tests", lines("cd " .. quoted(root) .. " && pwd -P")[1], name)
 end
 
 if not is_apart then

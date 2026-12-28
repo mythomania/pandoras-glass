@@ -79,6 +79,9 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 - Dividing a disk anew: a volume whose format isn't recognized is listed as removed, without a warning that its data is lost
   (`plan_parts` in `lua/disks/division.lua`). It should warn, as the old test expects.
 - Connecting a device again with a new link leaves its earlier access valid, so ending only one of the two doesn't cut it off.
+- `terminals: interrupts_here` fails now and then, about 1 in 8 under load; the cause isn't known.
+- `inline_for_typechecking()` was settled on December 23 for any function, and then left out when the checker was written, without a
+  decision. Unfolding doesn't always end (a function passed to itself), which has to be noticed.
 - The formatter is in and switched off (`formatting` in `check/repository.lua`; docs/types.md, "Formatting"). Before it is used: a short
   block may stay on one line only if there is no other block in it. The app's editor doesn't call it yet, and it wasn't run on Windows.
   The generators that need downloaded sources weren't run with it.
