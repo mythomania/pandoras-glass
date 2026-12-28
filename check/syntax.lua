@@ -2,6 +2,7 @@
 --
 -- parse(source) returns a Chunk, or nil and an error of the form in source_file.lua, without its file. Its place is what
 -- the message says is still open. Positions are bytes, counted from 1; ranges include both ends.
+-- required(source) returns what the source requires, from its tokens alone: see there.
 --
 -- Nodes have `type`, `from`, `to` and the fields below; "?" marks a field that may be absent, "[]" a list.
 -- children[type] names the fields that hold nodes or lists of nodes, in source order. Nothing is desugared, except
@@ -1867,4 +1868,49 @@ local function parse(text)
 	error(result, 0)
 end
 
-return { parse = parse, children = children, kind_names = kind_names }
+-- required(source) -> the values of the strings that `require` is called with outside of annotations, in source order. Only the tokens are
+-- read: for a source that parse() reads, these are the first arguments of the Calls whose callee is the Name `require`, where they are Strings.
+local function required(text)
+	source, length = text, #text
+	kinds, ends, count, closing = {}, { [0] = 0 }, 0, {}
+	local ok, result = pcall(function()
+		tokenize()
+		level = 0
+		-- The first token of code from `index` on.
+		local function code_from(index)
+			while kinds[index] >= ANNOTATION do
+				if kinds[index] == ANNOTATION then
+					index = closing[index]
+				end
+				index = index + 1
+			end
+			return index
+		end
+		local values, before = {}, nil
+		local at = code_from(1)
+		while kinds[at] ~= END_OF_SOURCE do
+			local following = code_from(at + 1)
+			-- After these it is a key, and no variable.
+			if kinds[at] == NAME and before ~= PERIOD and before ~= COLON and before ~= QUESTION_PERIOD
+				and sub(source, ends[at - 1] + 1, ends[at]) == "require" then
+				local is_open = kinds[following] == LEFT_PARENTHESIS
+				local argument = is_open and code_from(following + 1) or following
+				local after = kinds[code_from(argument + 1)]
+				-- In parentheses the string can be a part of a longer expression.
+				if (kinds[argument] == STRING or kinds[argument] == LONG_STRING) and (not is_open or after == RIGHT_PARENTHESIS or after == COMMA) then
+					local from, to = ends[argument - 1] + 1, ends[argument]
+					values[#values + 1] = kinds[argument] == STRING and short_string_value(from, to) or long_string_value(from, to)
+				end
+			end
+			before, at = kinds[at], following
+		end
+		return values
+	end)
+	source, kinds, ends, closing = nil, nil, nil, nil
+	if ok then
+		return result
+	end
+	error(result, 0)
+end
+
+return { parse = parse, required = required, children = children, kind_names = kind_names }
