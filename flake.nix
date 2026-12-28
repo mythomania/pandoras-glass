@@ -15,15 +15,13 @@
         pkgs = nixpkgs.legacyPackages.${system};
       in
       {
-        # mkShell also brings a C compiler: `cpp` for tools/compose_tables.py, `cc` for tools/software/trial_root.js.
+        # mkShell also brings a C compiler: `cc` for tools/software/trial_root.js.
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
             # check/javascript/tests/all (run.mjs, browser.mjs, maps.mjs, mistakes.mjs), page/serve.mjs, tools/css/*.mjs
             nodejs_24
             # `tsc` for check/javascript/tests/all. The major version decides what is accepted: 7 here.
             typescript
-            # tools/cldr.py, compose_data.py, compose_tables.py, html_data.py, keysyms.py, unicode.py
-            python3
             # tools/software/trial_root.js
             bun
             # tools/card/shaders.lua, which is given the paths of `glslang` and `spirv-val`
