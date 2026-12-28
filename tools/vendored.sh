@@ -40,7 +40,6 @@ linux-x86_64 box3d
 linux-x86_64 ffmpeg
 linux-x86_64 ffmpeg_small
 linux-x86_64 rows
-linux-x86_64 sqlite
 linux-x86_64 tls
 linux-x86_64 colors
 linux-x86_64 languages
@@ -50,7 +49,6 @@ linux-aarch64 harfbuzz
 linux-aarch64 box3d
 linux-aarch64 ffmpeg
 linux-aarch64 rows
-linux-aarch64 sqlite
 linux-aarch64 tls
 linux-aarch64 colors
 linux-gnu-x86_64 luajit
@@ -61,7 +59,6 @@ windows-x86_64 shut
 windows-x86_64 harfbuzz
 windows-x86_64 ffmpeg
 windows-x86_64 rows
-windows-x86_64 sqlite
 windows-x86_64 tls
 windows-x86_64 colors"
 
@@ -111,7 +108,7 @@ describe() {
 			sources=zlib
 			outputs=native/$1/libz.so
 			;;
-		harfbuzz | box3d | sqlite) sources=$2 ;;
+		harfbuzz | box3d) sources=$2 ;;
 		ffmpeg | ffmpeg_small)
 			sources="zlib dav1d ffmpeg"
 			files="tools/ffmpeg.patch tools/comb.c data/c/ffmpeg/comb.h"

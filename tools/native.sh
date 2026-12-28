@@ -88,7 +88,6 @@ shared() {
 			shift
 			case "$given" in
 				-lm | -Wl,-z,* | -DHAVE_PTHREAD | -fvisibility*) ;;
-				-DSQLITE_API=*) set -- "$@" "-DSQLITE_API=__declspec(dllexport)" ;;
 				-DHB_EXTERN=*) set -- "$@" "-DHB_EXTERN=__declspec(dllexport) extern" ;;
 				*) set -- "$@" "$given" ;;
 			esac
@@ -274,16 +273,6 @@ build_rows() {
 		-DSQLITE_THREADSAFE=0 -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_DEFAULT_FILE_PERMISSIONS=0600 \
 		-DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DQS=0 -DSQLITE_TRUSTED_SCHEMA=0 -DSQLITE_OMIT_LOAD_EXTENSION \
 		-DSQLITE_OMIT_DEPRECATED -DSQLITE_OMIT_SHARED_CACHE -Wl,-z,defs "$src/sqlite3.c" "$here/rows.c" -lm
-}
-
-# SQLite as it is, with its public functions. One process has one thread for it. A write-ahead log is only stored as a whole
-# when asked (WAL_SYNCHRONOUS=1); what that promises is in docs/store.md. The files are for this user only.
-build_sqlite() {
-	src=$(fetch sqlite "$work")
-	shared libsqlite.so -fvisibility=hidden "-DSQLITE_API=__attribute__((visibility(\"default\")))" -DNDEBUG -DSQLITE_ENABLE_FTS5 \
-		-DSQLITE_THREADSAFE=0 -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_DEFAULT_FILE_PERMISSIONS=0600 \
-		-DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DQS=0 -DSQLITE_TRUSTED_SCHEMA=0 -DSQLITE_OMIT_LOAD_EXTENSION \
-		-DSQLITE_OMIT_DEPRECATED -DSQLITE_OMIT_SHARED_CACHE -Wl,-z,defs "$src/sqlite3.c" -lm
 }
 
 # libwebp, libavif and libaom behind write.c, whose functions are all that is exported: it writes WebP, AVIF and GIF
