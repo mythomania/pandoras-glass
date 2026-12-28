@@ -12,6 +12,8 @@ return {
 	-- Which files find their modules in which directories.
 	module_roots = {
 		{ "lua/", "lua/" },
+		-- The programs that the compiler's tests run in a page use the library as the page does.
+		{ "check/javascript/tests/page/", "lua/" },
 		{ "check/", "check/" },
 		{ "page/", "lua/" },
 		{ "tools/dbus/", "lua/" },
@@ -66,7 +68,7 @@ return {
 	},
 
 	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
-	typed = { "lua/" },
+	typed = { "lua/", "check/javascript/tests/page/" },
 	untyped = {
 		["lua/bind/raw.lua"] = "calls C, whose values have no types",
 		["lua/bind/raw_linux.lua"] = "calls C, whose values have no types",
