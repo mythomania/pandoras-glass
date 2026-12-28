@@ -227,6 +227,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - **Waiting before what can't be taken back,** such as "undo send" for mail (the user's idea, "maybe for e.g. destructive actions"): it says what is true, "Sending in
   10 seconds", "with send now button in case laptop super out of battery". It doesn't replace the question before deleting permanently, as nobody may be there
   to stop it.
+- **Waiting on Windows:** `lua/windows/turns.lua` goes through everything that is watched, and all times, at every wait. `lua/wakes.lua` has the times in order.
 - **`dig`, `netcat`, IRC, HTTP requests, services described by OpenAPI or GraphQL:** the code below exists in part, and nothing in the app offers it. Missing below: other
   records than addresses, UDP. ~/git/lua has a lookup with all kinds of records (`lib/dns`).
 - Closing an image window: "sometimes closing image window takes a while idk why" (the user). Closed pictures have been freed since; whether that was it isn't known.
