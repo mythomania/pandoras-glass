@@ -10,7 +10,6 @@ Each on a branch of its own, from `together`.
 
 | Work | Then |
 |---|---|
-| Tests removed in bb5eb663: those that can catch a real mistake come back | – |
 | Design: windows get the real `File` or `Folder`; `Thing` and `Reach` go (report a51a1252d56233cb4, being redone in that part) | build it |
 
 These come before everything below, as annotating and formatting now would write types next to thousands of addresses that go:
@@ -73,6 +72,13 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 - The type checker's nine causes of unsoundness are closed by general rules, and no program is known that it accepts and that then fails.
   Still refused though correct: `pairs` stored under an annotated function type, and using `b` after testing only `a` in
   `local a, b = s:match(...)`. What the guard doesn't notice is listed in `check/tests/unnoticed.txt`.
+- The tests that can catch a mistake are back (report a66197f05a51e15bc): the quick ones run in `check/all`, the others with
+  `tests/all.lua`. Still out: Unicode's own test files, the keymaps compared with libxkbcommon, and what needs a program that the
+  development shell doesn't have. Page layout differs from Chromium in 47 of 150 random pages, not all causes known
+  (`tests/run.lua by_hand/pages_laid random`). Six generated files for pages differed from what their generator makes; nothing checks that.
+- Dividing a disk anew: a volume whose format isn't recognized is listed as removed, without a warning that its data is lost
+  (`plan_parts` in `lua/disks/division.lua`). It should warn, as the old test expects.
+- Connecting a device again with a new link leaves its earlier access valid, so ending only one of the two doesn't cut it off.
 - The formatter is in and switched off (`formatting` in `check/repository.lua`; docs/types.md, "Formatting"). Before it is used: a short
   block may stay on one line only if there is no other block in it. The app's editor doesn't call it yet, and it wasn't run on Windows.
   The generators that need downloaded sources weren't run with it.
