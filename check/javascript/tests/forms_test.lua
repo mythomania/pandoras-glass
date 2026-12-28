@@ -19,7 +19,9 @@ else
 	part, parts = 0, 1
 end
 local tells_why = outside.arguments[#outside.arguments] == "why"
-local kept = { [TEXTS] = outside.read(TEXTS), [UTF8] = outside.read(UTF8) }
+-- What a page has in the place of TEXTS, which the compiler holds to it.
+local TEXTS_BY_HAND = "page/unicode/texts.js"
+local kept = { [TEXTS] = outside.read(TEXTS), [TEXTS_BY_HAND] = outside.read(TEXTS_BY_HAND), [UTF8] = outside.read(UTF8) }
 local pieces = {}
 for index, one in ipairs(found) do
 	if index % parts == part % parts then
@@ -70,7 +72,7 @@ end
 repeat
 	files, starts = files_of(left_out)
 	local known = { HERE, OTHER, TEXTS, UTF8 }
-	outputs, problems = compile({ paths = { HERE, OTHER }, known = known, replaced = { [TEXTS] = true }, repository = repository,
+	outputs, problems = compile({ paths = { HERE, OTHER }, known = known, replaced = { [TEXTS] = TEXTS_BY_HAND }, repository = repository,
 		read = read, new_check = function() return checker(repository, outside.names, known, read, true) end })
 	local was = refused
 	for _, problem in ipairs(problems) do

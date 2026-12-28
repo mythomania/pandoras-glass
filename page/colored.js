@@ -75,6 +75,14 @@ export function put_behind(node, over) {
 }
 
 /**
+ * What lies over a field isn't of the page's own elements, which in_page/matching.lua leaves alone then.
+ * @param {HTMLElement} over
+ */
+export function keep_as_guest(over) {
+	guests.set(over, true);
+}
+
+/**
  * Lays an element with the same text exactly over a field, without the scroll bar. It's the field's next sibling, or one after it.
  * @param {HTMLTextAreaElement} node
  * @param {HTMLElement} over
@@ -207,7 +215,7 @@ class ColoredField {
 		this.#over.inert = true;
 		// Otherwise a line break at the end would have no line of its own, as it has one in a field.
 		this.#over.append(this.#text, "\u200b");
-		guests.set(this.#over, true);
+		keep_as_guest(this.#over);
 		node.addEventListener("scroll", this.#scrolled, { passive: true });
 		this.#sizes.observe(node);
 		this.#text.data = node.value;

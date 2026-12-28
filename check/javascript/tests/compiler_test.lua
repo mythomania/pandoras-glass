@@ -10,7 +10,9 @@ local written = require("javascript.tests.written")
 
 local repository = require("repository")
 local TEXTS, UTF8, BROWSER = "lua/unicode/texts.lua", "lua/unicode/utf8.lua", "lua/web/browser.lua"
-local kept = { [TEXTS] = outside.read(TEXTS), [UTF8] = outside.read(UTF8), [BROWSER] = outside.read(BROWSER) }
+-- What a page has in the place of TEXTS, which the compiler holds to it.
+local TEXTS_BY_HAND = "page/unicode/texts.js"
+local kept = { [TEXTS] = outside.read(TEXTS), [TEXTS_BY_HAND] = outside.read(TEXTS_BY_HAND), [UTF8] = outside.read(UTF8), [BROWSER] = outside.read(BROWSER) }
 local failures, count = {}, 0
 local function expect(is_good, text)
 	count = count + 1
@@ -34,7 +36,7 @@ local function run(source, other)
 		return kept[path] or path == "lua/one.lua" and source or path == "lua/two.lua" and other or nil
 	end
 	local known = { "lua/one.lua", "lua/two.lua", TEXTS, UTF8, BROWSER }
-	local outputs, problems = compile({ paths = { "lua/one.lua" }, known = known, replaced = { [TEXTS] = true },
+	local outputs, problems = compile({ paths = { "lua/one.lua" }, known = known, replaced = { [TEXTS] = TEXTS_BY_HAND },
 		repository = repository, read = read, new_check = function()
 			return checker(repository, outside.names, known, read, true)
 		end })

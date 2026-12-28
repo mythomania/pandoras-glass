@@ -65,9 +65,33 @@ Use `unicode/texts` instead (`starts`, `fold`, `repeats`, `first`, `size`). `tab
 
 The page first arrives as HTML that the program rendered with `ui.markup`. The script then takes over the existing elements (hydration). Both use the same compiled `ui.markup`, so they can't disagree, and typed text, focus and scroll position are kept.
 
-This part is in `lua/in_page`: `showing.lua` passes on events, `matching.lua` updates the DOM to match `ui.markup`, `rows.lua` handles large tables, `planes.lua` planes, `menus.lua` menus. `place_shown.lua` works around a Firefox bug where the page isn't redrawn after a list gets shorter, and `port.lua` keeps the scroll position when the header changes height. `page/native.js` has what Lua has no words for: positions in UTF-16, and functions that only some browsers have. Colored, numbered and completed text in fields (`colored.js`, `edited.js`, `helped.js`) is JavaScript, as it's all about such positions.
+This part is in `lua/in_page`: `showing.lua` passes on events, `matching.lua` updates the DOM to match `ui.markup`, `rows.lua` handles large tables, `planes.lua` planes, `menus.lua` menus. `place_shown.lua` works around a Firefox bug where the page isn't redrawn after a list gets shorter, and `port.lua` keeps the scroll position when the header changes height. `page/native.js` has what Lua has no words for: positions in UTF-16, and functions that only some browsers have. Colored, numbered and completed text in fields, and the plates of their tokens (`colored.js`, `edited.js`, `helped.js`, `tokened.js`), is JavaScript, as it's all about such positions.
 
 In the page run the views, looks, selection, lists and menus. Data, files, history and sorting stay with the program. The song example is 188 KB with comments, 51 KB compressed.
+
+## JavaScript written by hand
+
+A file under `page/` with the path of a Lua module replaces that module in a page. The type checker checks whoever requires the module against the Lua file, and the compiler compiles them by it (`plan.lua`); the page then runs the other file. `check/javascript/stands_in.lua` holds the second to the first, whenever a page is made: in `check/all` and in every build, with the repository's LuaJIT alone. A mismatch is an error like one of the compiler, at its place in the JavaScript, with the places in the Lua that use what is missing.
+
+The rule: what a use can reach has to be there.
+
+| Of the Lua module | The JavaScript has to have | Why so much |
+|---|---|---|
+| a field that compiled code reads, such as `fields.version` | an export of that name | nothing else can reach one: a module is no value (`refusals.lua`) |
+| a class, such as `fields.Field` | the class with every field and method of the Lua class | an object can get anywhere, also through a declared type that has only some of its fields |
+| a field of such a class whose type is a class that the page has no code for, such as `field.on`, a `text.edit` | an object that is written there, or one of a class of the same file, with every member that compiled code uses of that class | see below |
+| a field that is never nil | a value: not `undefined`, and not declared without one | |
+| a type that compiled code names, such as `json.Null` | a `@typedef` or a class of that name | only TypeScript reads these |
+
+Where both have a function, it names as many parameters, also the constructor of a class and the function that makes its objects in Lua: more arguments than that are dropped without a word, and fewer are parameters that no checked caller gives. A parameter that isn't used is written with `_` before its name.
+
+`check/javascript/by_hand.lua` reads the JavaScript without running it: the exports of the file, the parameters of functions, the methods and fields of classes (also those that a method sets with `this.name =`), the members of an object that is written out, and the `@typedef`s. It never guesses: where it can't read something, that's an error that says so.
+
+**What isn't compared**, as the text of the JavaScript doesn't say it and only a type checker for JavaScript could: what a function does with its parameters and what it returns, and the type of any value. TypeScript does that for the page as a whole, when somebody runs it (below); the JSDoc types in `page/` are for it.
+
+**What is weaker than it should be.** Where the Lua has an object of a class that the page has no code for, the JavaScript would have to have all of that class, by the rule: for `field.on` that is all of `text.edit`, which works in bytes and so can't be compiled, and of which a page needs a twelfth. So it's held to what compiled code uses of that class by name (`asked.lua`): `field.on.caret`. A use through a declared type that such an object is given as, and that isn't its class, isn't seen. `docs/questions.md`, "JavaScript written by hand", has what would end this.
+
+**Classes that nothing stands for.** Compiled code also uses members of classes that the page has no code for and that no replaced module gives out: `draw.list`'s DisplayList (`round_rect`, `stroke`, `shape`, `filter`) and `ui.near`'s Near (`close`, `popup`, `win`). `page/drawings/over.js` stands for the first without having its path (it has all of these but `filter`), and nothing says so where this could read it. They aren't checked.
 
 ## The line
 

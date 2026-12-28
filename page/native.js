@@ -2,6 +2,7 @@
 import { ColoredTexts } from "./colored.js";
 import { EditedTexts } from "./edited.js";
 import { HelpedTexts } from "./helped.js";
+import { TokenedTexts } from "./tokened.js";
 import { Over } from "./drawings/over.js";
 /** @import { Field } from "./ui/field.js" */
 /** @import { Thing } from "./ui/things.js" */
@@ -55,10 +56,11 @@ export const native = {
 		list.put(svg);
 	},
 	texts(/** @type {AbortSignal} */ signal) {
-		const edited = new EditedTexts(), colored = new ColoredTexts(), helped = new HelpedTexts(signal);
+		const edited = new EditedTexts(), colored = new ColoredTexts(), helped = new HelpedTexts(signal), tokened = new TokenedTexts();
 		signal.addEventListener("abort", () => {
 			edited.close();
 			colored.close();
+			tokened.close();
 		});
 		return (/** @type {{ node: HTMLElement, thing: Thing }[]} */ all) => {
 			edited.update(all.flatMap(({ node, thing }) => node instanceof HTMLTextAreaElement && thing.kind === "field" && thing.shows ? [{ node, field: thing.field, shows: thing.shows, numbers: thing.numbers === true }] : []));
@@ -66,8 +68,12 @@ export const native = {
 				const coloring = node instanceof HTMLInputElement ? undefined : thing.kind === "field" ? thing.field.coloring : thing.kind === "text" ? thing.coloring : undefined;
 				return coloring ? [{ node, coloring }] : [];
 			}));
+			tokened.update(all.flatMap(({ node, thing }) => {
+				const tokens = thing.kind === "field" ? thing.field.tokens : undefined;
+				return tokens && (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) ? [{ node, tokens }] : [];
+			}));
 			helped.update(all.flatMap(({ node, thing }) => {
-				const helping = node instanceof HTMLTextAreaElement && thing.kind === "field" ? thing.field.helping : undefined;
+				const helping = node instanceof HTMLTextAreaElement && thing.kind === "field" ? thing.field.help : undefined;
 				return helping ? [{ node: /** @type {HTMLTextAreaElement} */ (node), helping }] : [];
 			}));
 		};

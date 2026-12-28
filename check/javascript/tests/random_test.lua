@@ -15,7 +15,9 @@ local made = new_random(function(n) return random(n) end, count)
 local repository = require("repository")
 
 local TEXTS, UTF8 = "lua/unicode/texts.lua", "lua/unicode/utf8.lua"
-local kept = { [TEXTS] = outside.read(TEXTS), [UTF8] = outside.read(UTF8) }
+-- What a page has in the place of TEXTS, which the compiler holds to it.
+local TEXTS_BY_HAND = "page/unicode/texts.js"
+local kept = { [TEXTS] = outside.read(TEXTS), [TEXTS_BY_HAND] = outside.read(TEXTS_BY_HAND), [UTF8] = outside.read(UTF8) }
 local left_out, refused, slow, source = {}, 0, 0, nil
 local function read(path)
 	return path == PATH and source or kept[path]
@@ -51,7 +53,7 @@ for round = 1, 8 do
 	parts[#parts + 1] = made.tail(left_out)
 	source = table.concat(parts)
 	local known = { PATH, TEXTS, UTF8 }
-	outputs, problems = compile({ paths = { PATH }, known = known, replaced = { [TEXTS] = true }, repository = repository,
+	outputs, problems = compile({ paths = { PATH }, known = known, replaced = { [TEXTS] = TEXTS_BY_HAND }, repository = repository,
 		read = read, new_check = function() return checker(repository, outside.names, known, read, true) end })
 	if #problems == 0 then
 		local before = slow
