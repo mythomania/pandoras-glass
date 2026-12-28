@@ -5842,3 +5842,11 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 97 a key that a function changes from a number to a name
 6: 't.name' is possibly nil again after 't[(set() or k)]'
    help: test a local instead, which nothing else can change: local name = t.name
+== 97 a module that returns nothing
+3: 'm' is a Boolean, which has no field 'foo'
+== 97 a module that returns nothing on one path
+2: 'm' is a Boolean, which has no field 'name'
+== 97 a module that returns nothing, compared with nil
+3: 'm' is a Boolean, which has no field 'foo'
+== 97 a module that returns what a function doesn't give
+2: 'm' is a Boolean, which has no field 'foo'

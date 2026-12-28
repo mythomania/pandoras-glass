@@ -16220,4 +16220,40 @@ if t.name then
 	t[(set() or k)] = nil
 	return t.name:upper()
 end]] },
+{ "97 a module that returns nothing", "refused", { main = [[
+local m = require("empty")
+if m then
+	return m.foo.bar
+end]],
+empty = [[
+local x = 1]] } },
+{ "97 a module that returns nothing on one path", "refused", { main = [[
+local m = require("maybe")
+return m and m.name:upper()]],
+maybe = [[
+local M = { name = "x" }
+if #("a") > 1 then return M end
+return nil]] } },
+{ "97 a module that returns nothing, compared with nil", "refused", { main = [[
+local m = require("empty")
+if m == nil then return 1 end
+return m.foo.bar]],
+empty = [[
+local x = 1]] } },
+{ "97 a module that returns what a function doesn't give", "refused", { main = [[
+local m = require("m")
+if m then return m.foo.bar end]],
+m = [[
+local function f() end
+return f()]] } },
+{ "97 a module that returns nothing is true", "passes", { main = [[
+if require("empty") == true then return 1 end]],
+empty = [[
+local x = 1]] } },
+{ "97 a module that returns nothing or a table", "passes", { main = [[
+local m = require("maybe")
+return type(m) == "table" and m.name:upper()]],
+maybe = [[
+local M = { name = "x" }
+if #("a") > 1 then return M end]] } },
 }

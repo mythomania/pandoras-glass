@@ -2332,6 +2332,14 @@ return function(state, types, annotations, library)
 		for _, type in in_order(own_types) do
 			named_types[#named_types + 1] = type.instances or type
 		end
-		return at(func.results, 1), named_types
+		-- `require` returns true for a file that returns nil, as in sandbox.lua.
+		local result = at(func.results, 1)
+		if types.passes(result, IS_NIL) ~= false then
+			local absent, there = types.split(result, IS_NIL, site("value", chunk_function))
+			if #absent.lower > 0 then
+				result = join({ there, types.literal(true) }, chunk_function)
+			end
+		end
+		return result, named_types
 	end
 end
