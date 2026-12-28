@@ -1,0 +1,16 @@
+#!/bin/sh
+# Runs the bundled LuaJIT for glibc with the arguments given, by hand, such as to see how it compiles something. The program
+# starts it itself, with the loader that a driver or a library needs (lua/apart/loaders.lua, lua/gpu/drivers.lua).
+DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+# The loader that this system's own programs are started with, sed being one. What lies at its usual path on NixOS starts nothing.
+LOADER=$(sed -n '/\/ld-[^/]*$/{s/^[^/]*//p;q;}' /proc/self/maps)
+case "$LOADER" in
+	"" | */ld-musl-*) echo "this system's programs don't use glibc" >&2; exit 1 ;;
+esac
+# As in bin/luajit
+case "$1" in -*) export LUA_PATH="$DIR/lua/?.lua;${LUA_PATH-;}" ;; esac
+case "$(uname -s)-$(uname -m)" in
+	Linux-x86_64) exec "$LOADER" "$DIR/luajit-gnu-bin" "$@" ;;
+	Linux-aarch64) exec "$LOADER" "$DIR/luajit-gnu-aarch64-bin" "$@" ;;
+	*) echo "no bundled LuaJIT for glibc for $(uname -s)-$(uname -m)" >&2; exit 1 ;;
+esac

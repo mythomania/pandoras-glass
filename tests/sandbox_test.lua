@@ -37,7 +37,8 @@ function T.require_finds_only_the_files()
 	local files = { ["a/b.lua"] = "return 'b'", ["c.lua"] = "return 'c'", ["secret"] = "return 1", ["/etc/x.lua"] = "return 1" }
 	eq(run("return require('a.b') .. require('c')", files), "bc")
 	for _, name in ipairs({ "ffi", "io", "os", "debug", "jit", "jit.opt", "jit.util", "jit.profile", "package", "_G", "string",
-		"math", "table", "coroutine", "string.buffer", "table.new", "table.clear", "nowhere", "", ".", "a/b", "a..b", ".a.b",
+		"math", "table", "coroutine", "string.buffer", "table.new", "table.clear",
+		"jit.bc", "jit.bcsave", "jit.dis_x64", "jit.dump", "jit.p", "jit.v", "jit.vmdef", "jit.zone", "nowhere", "", ".", "a/b", "a..b", ".a.b",
 		"a.b.", "./c", "../c", "c.lua", "/etc/x", ".etc.x", "secret\0", "c\0" }) do
 		assert(fails(name, run, "return require(...)", files, name):find("no module", 1, true), name)
 	end
