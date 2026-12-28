@@ -220,8 +220,8 @@ function M.new(o)
 		apply()
 		return faults
 	end)
-	-- What is left of folders that somebody has taken out of the file while the program didn't run.
-	if not problem then
+	-- What is left of folders that somebody has taken out of the file while the program didn't run. A file that can't be read says nothing about them.
+	if not problem and o.settings.is_readable() then
 		local wanted = {} --: is(wanted, Set(String))
 		for _, one in ipairs(settings.folders) do wanted[name_of(one.path)] = true end
 		for _, name in ipairs(o.list_files()) do

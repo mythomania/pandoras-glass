@@ -102,14 +102,14 @@ function M.new(o)
 	end
 	--: is_function(place_of, { Element, Element }, { spots.At })
 
-	-- What lies over the picture, and the pointer of the tool in use, which a finger would scroll away from.
+	-- What lies over the picture, and the pointer of the tool in use, which a finger would scroll away from, as from an area that is being drawn.
 	local function draw(one, el)
 		--: is(one, One); is(el, things.Plane)
 		local node, hand, over = one.node, el.plane.hand, el.over
 		local cursor = hand and (el.plane.pointer or hand.cursor(nil) or ""):gsub("_", "-") or ""
 		local style = node.style
 		if style.cursor ~= cursor then style.cursor = cursor end
-		local touch = hand and "none" or ""
+		local touch = (hand or el.plane:gives()) and "none" or ""
 		if style.touchAction ~= touch then style.touchAction = touch end
 		local svg = over and node.querySelector(":scope > span > svg")
 		if not svg or not over then return end

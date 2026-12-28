@@ -15,10 +15,17 @@ local is_formatted = programs.run(programs.checking({ "format.lua", "--all", unp
 
 local jobs = {}
 -- The last three guard the checker itself: programs that it once let through unsoundly or that it has to judge in a known way, and whether what it keeps
--- between runs, or other processes, change what it prints. tests/all.lua has the rest.
+-- between runs, or other processes, change what it prints. check/tests/all.lua has the rest.
 for _, words in ipairs({ { "check.lua", "--workers", ("%d"):format(tonumber(programs.get("CHECK_WORKERS")) or 1), "--all" }, { "check_names.lua" }, { "to_js.lua", "--page", "--check" },
 	{ "tests/attack_test.lua" }, { "tests/known_test.lua" }, { "tests/kept_test.lua" } }) do
 	jobs[#jobs + 1] = { name = words[1], words = programs.checking(words), how = { at = programs.root, input = files, output = "text", said = "output" } }
+end
+-- tests/run.lua runs only those that a change can have affected. tests/all.lua has those that are slow or need the development shell. They run on Linux only.
+if programs.os == "Linux" then
+	for _, name in ipairs(programs.names(programs.root .. "/tests", "_test%.lua$")) do
+		local own = name:gsub("_test%.lua$", "")
+		jobs[#jobs + 1] = { name = own, words = programs.luajit({ programs.root .. "/tests/run.lua", own }), how = { at = programs.root, input = "", output = "text", said = "output" } }
+	end
 end
 local all_good = programs.each(jobs, 3, function(job, code, text)
 	outside.print((text:gsub("\n+$", "")))

@@ -1,8 +1,5 @@
 # Calling C
 
-> The programs under `tests/` that this page names were removed on December 28, 2026 (they are in the history at
-> 04d9584b). What they found is as it stood then; nothing runs them now.
-
 `lua/bind/` is the FFI layer. It turns C headers and additional facts, called **claims**, into type-checked, memory-safe Lua functions. The library calls C in no other way.
 
 A header contains the types of a function, but not what makes a call safe: how long a buffer is, whether C keeps a pointer, who frees the result. Claims state these facts one by one, each with its source. `derive` generates both the Lua type and the wrapper from the C signature and the claims, so they can't disagree.
@@ -190,7 +187,7 @@ Seven conditions hold before each call. Every rule in `derive` and every check i
 
 ## Names, types, layouts and constants
 
-`lua/bind/` has its own header parser with a preprocessor, 64-bit C arithmetic, and struct layouts, which are compared with LuaJIT's when a library is loaded. The build tests compare it with clang on both architectures. `cparser.lua` wasn't usable: it gets constants wrong silently (`256 >> 3` is 0) and ignores missing includes. A constant that can't be evaluated is a missing fact.
+`lua/bind/` has its own header parser with a preprocessor, 64-bit C arithmetic, and struct layouts, which are compared with LuaJIT's when a library is loaded. `tests/bind/layouts.lua` compares it with gcc on x86_64; for aarch64 it was compared with clang until December 2026. `cparser.lua` wasn't usable: it gets constants wrong silently (`256 >> 3` is 0) and ignores missing includes. A constant that can't be evaluated is a missing fact.
 
 Constants and layouts differ between platforms, such as `O_DIRECTORY` and `struct stat` between x86_64 and aarch64. Never write them into Lua as numbers.
 
@@ -256,9 +253,15 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
 
 ## Tests
 
+`check/all` runs `tests/bind_test.lua`. The longer ones are in `tests/bind/` and need a C compiler with AddressSanitizer. After a change to `lua/bind/`, `tools/claims/` or a claim, run them in the development shell:
+
+    nix develop --command bin/luajit tests/all.lua bind
+
+- `cases.lua` and `attack.lua` call a library made to be attacked (`victim.c`), with chosen and with random sequences.
+- `words.lua` puts every word that a claim can have into every place of one function. It lists which combinations make the function callable, and each of those was looked at.
 - `guarded.lua` runs calls with memory placed against guard pages, so a false claim crashes the test. It can only show that a claim is false.
 - `random.lua` generates C libraries together with true claims, and random programs that use them under AddressSanitizer. Every report is an error in a rule.
-- `mistakes.lua` plants 119 errors in `lua/bind/`, each of which a test must notice. If you change a line it refers to, update it.
+- `mistakes.lua` plants 119 errors in `lua/bind/`, each of which a test must notice: `bin/luajit tests/bind/plant.lua`. If you change a line it refers to, update it.
 - `any.lua` calls everything in a library with everything the claims allow. This finds missing limits.
 - `fewer.lua` removes each claim in turn: no function may become more permissive.
 
@@ -278,4 +281,4 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
 - Claims that are recognized but make a function uncallable: `UNBUILT` in `derive.lua`, such as `releases_on_success` (`realloc`), `is_failure_if` and `is_ready_after`. So are libraries that must be started, `is_list_of_strings` for results, and failure addresses such as `MAP_FAILED`.
 - `is_kept_in` for memory that Lua can write to, and `is_place_in` for a cursor that C reads as well (`unsigned char **p` with an end, as Mbed TLS reads ASN.1). Bytes that C allocated and Lua has to free with a function of the library, such as `ts_node_string` and `WebPDecodeRGBA`.
 - Reading claims from compiled code. LLVM's attributes would answer 45% of the questions about keeping pointers, but only for libraries we build, and the other questions would remain.
-- Tests on real aarch64 hardware; so far they ran in an emulator.
+- Tests on aarch64. They ran in an emulator until December 2026; the development shell has neither that nor a compiler for it.

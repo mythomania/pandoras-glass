@@ -1,8 +1,5 @@
 # Screens and input
 
-> The programs under `tests/` that this page names were removed on December 28, 2026 (they are in the history at
-> 04d9584b). What they found is as it stood then; nothing runs them now.
-
 A design. Of drawing on the card, only the second LuaJIT and the search for drivers are built. It uses the words of `types.md`
 and `c.md`.
 
@@ -181,7 +178,7 @@ Taken from the specifications, where they say something:
 | corners that are too large, corners of a spread shadow | the factors of Backgrounds 3, 4.5 and 6.1.1 |
 | antialiasing, pictures made smaller or larger | no specification says. Ours: the exact area of the pixel that is covered; the mean of the area that a pixel stands for; between four pixels |
 
-**The tolerance is how far browsers are from each other.** `tests/looks/all` draws 63 cases (4 of them text) here, in Chromium 158 with its CPU and
+**The tolerance is how far browsers are from each other.** `tests/by_hand/looks_test.lua` (`nix develop --command bin/luajit tests/all.lua looks`) draws 63 cases (4 of them text) here, in Chromium 158 with its CPU and
 its GPU drawing, and in Firefox 160, and compares them pixel by pixel. A case is marked if the nearest browser is further from us than the
 browsers are from each other (or than 3 of 255, for rounding). A fixed number would be wrong: along a round corner Chromium's own two
 ways differ by up to 58 of 255. The largest difference of a channel, at scale 1 [T]:
@@ -195,7 +192,7 @@ ways differ by up to 58 of 255. The largest difference of a channel, at scale 1 
 | pictures, smaller | 16–27 | 27–47 |
 | the 15 ways of blending | 2–9 | 3–15 |
 
-At scales 1, 1.5 and 2 all agree by that measure but two things:
+The test compares at scales 1 and 2. At those and 1.5, all agree by that measure but two things:
 
 - **At scale 1.5 what cuts a group isn't where `clip-path` is**, by up to half a pixel. We round every box to whole pixels, also one that cuts, so
   that it fits the one that it cuts. Browsers round boxes too, but not `clip-path`.
@@ -922,7 +919,7 @@ What no rule is about: how long drawing takes, and mistakes in the driver.
 **Windows and popups can be drawn by a graphics card.** It has only run on the built-in graphics of a Ryzen 9 9900X (Mesa's RADV) and on software drivers. The processor draws until the card's process is ready, and
 takes over again when that ends. Then it's started again after 1 s, and after four times as long each time, up to five times. A process that worked for ten minutes starts this count anew.
 
-Of the 63 cases of `tests/looks`, 62 differ by at most 3 of 255 from the processor's, and one (cut to an ellipse) by 4, in 10 pixels. Pictures in steps, in four ways and at seven sizes and angles, differ by 1, but for nearest when it's turned: there, up to 11 of 97,200 pixels take the neighbor.
+Measured with `tests/looks/card.lua` at 04d9584b, which is no longer kept, as the development shell has no driver for it: of the 63 cases of `tests/looks`, 62 differ by at most 3 of 255 from the processor's, and one (cut to an ellipse) by 4, in 10 pixels. Pictures in steps, in four ways and at seven sizes and angles, differ by 1, but for nearest when it's turned: there, up to 11 of 97,200 pixels take the neighbor.
 
 A page of text of 720x640 that turns and zooms, with a driver that calculates on two threads of the processor [T]:
 

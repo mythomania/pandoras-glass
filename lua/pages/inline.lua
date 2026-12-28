@@ -242,6 +242,7 @@ function M.read(pieces, root, options)
 			put(OBJECT, span_of(piece.style, piece.element, piece.atom, false))
 			is_after_space = false
 		else
+			before = ""
 			-- The line is as high as what it ends in, even if nothing else is there.
 			local own = box
 			if own then put(PDI, span_of(own.style, own.element, nil, true)) end
@@ -255,6 +256,12 @@ function M.read(pieces, root, options)
 	for i, para in ipairs(paras) do whole[i] = para.text .. (para.is_ended and "\n" or "") end
 
 	-- Analyzed ----------------------------------------------------------------------------------------------------------------
+	-- Whether they differ in nothing but what meets there, so that a glyph for letters of both isn't cut.
+	local function is_alike(one, other)
+		--: is(one, Span); is(other, Optional(Span))
+		return other ~= nil and one.box == other.box and one.style == other.style and one.element == other.element and one.is_opaque == other.is_opaque and not one.atom and not other.atom
+			and not one.is_mark and not other.is_mark
+	end
 	local is_empty = true
 	for _, para in ipairs(paras) do
 		if para.is_ended or has_edges then is_empty = false end
@@ -298,7 +305,7 @@ function M.read(pieces, root, options)
 				while from <= run.last do
 					local span, to = para.spans[from], from
 					if not span then break end
-					while to < run.last and para.spans[to + 1] == span do to = to + 1 end
+					while to < run.last and is_alike(span, para.spans[to + 1]) do to = to + 1 end
 					if span.atom or span.is_mark then
 						for k = from, to do
 							local item = { first = k, last = k, span = span, face = nil, level = level.level, script = nil, glyphs = {} }
@@ -385,13 +392,15 @@ function M.read(pieces, root, options)
 		end
 		return w
 	end
-	local function tab_after(style, font, size, x)
-		--: is(style, Style); is(font, fonts.Font); is(size, Number); is(x, Number)
-		local step = style.tab_px or style.tab * (font.metrics(size).space + style.letter_px + style.word_px)
+	-- CSS Text 3, 4.2: how many spaces wide is said by the element, how wide a space is by the block around it.
+	local function tab_after(style, x)
+		--: is(style, Style); is(x, Number)
+		local metrics = root_font.metrics(root_size)
+		local step = style.tab_px or style.tab * (metrics.space + root.letter_px + root.word_px)
 		if step <= 0 then return 0 end
 		local w = (floor(x / step + EPS) + 1) * step - x
-		-- CSS Text 3, 4.2: one that is hardly wider than nothing goes to the next stop.
-		if w < font.metrics(size).zero / 2 then w = w + step end
+		-- One that is hardly wider than nothing goes to the next stop.
+		if w < metrics.zero / 2 then w = w + step end
 		return w
 	end
 	local hyphens = {}
@@ -432,7 +441,7 @@ function M.read(pieces, root, options)
 			end
 			return size.w
 		end
-		if para.cps[i] == TAB then return tab_after(span.style, span.font, span.size, x) end
+		if para.cps[i] == TAB then return tab_after(span.style, x) end
 		return para.adv[i] or 0
 	end
 
@@ -450,6 +459,8 @@ function M.read(pieces, root, options)
 				-- The first of a line that counts for nothing.
 				if has_any or not collapses(style) then spaces = spaces + w end
 				x = x + open + close
+			elseif span and span.is_mark and w + open + close == 0 then
+				-- It takes no room, and the spaces before it still hang if nothing else follows.
 			else
 				if x + spaces + open + w + close > width + EPS and i > s then
 					if allowed > 0 then return allowed end
@@ -485,7 +496,7 @@ function M.read(pieces, root, options)
 		for _, glyph in ipairs(all) do
 			local cp = base + glyph.cp
 			if cp >= first and cp <= last and not dropped(cp) then
-				local wide = glyph.adv + (para.cps[cp] == SPACE and stretch or 0)
+				local wide = glyph.adv + ((para.cps[cp] == SPACE or para.cps[cp] == NBSP) and stretch or 0)
 				out[#out + 1] = { gid = glyph.gid, cp = cp - first, adv = wide, shift = glyph.shift }
 				w = w + wide
 			end
@@ -617,7 +628,7 @@ function M.read(pieces, root, options)
 		if align == "justify" then
 			if not is_last and free > 0 then
 				local gaps = 0
-				for i = head, hang do if para.cps[i] == SPACE then gaps = gaps + 1 end end
+				for i = head, hang do if para.cps[i] == SPACE or para.cps[i] == NBSP then gaps = gaps + 1 end end
 				if gaps > 0 then
 					all, hung = place_all(free / gaps)
 					wide, free = width - indent, 0
@@ -897,7 +908,7 @@ function M.read(pieces, root, options)
 				local own_least, own_most = 0, 0
 				if atom then own_least, own_most = atom.widths()
 				else
-					own_most = para.cps[i] == TAB and span and tab_after(style, span.font, span.size, x + spaces) or para.adv[i] or 0
+					own_most = para.cps[i] == TAB and span and tab_after(style, x + spaces) or para.adv[i] or 0
 					own_least = own_most
 				end
 				if span and span.is_mark and own_most == 0 then x, part = x + open + close, part + open + close
@@ -905,6 +916,11 @@ function M.read(pieces, root, options)
 					if has_any then spaces = spaces + own_most end
 					x, part = x + open + close, part + open + close
 					if has_any then held = held + own_most end
+				elseif is_space(para, i) and wraps(style) then
+					-- It hangs at the end of a line, so that it counts in the widest one only (CSS Text 3, 4.1.3).
+					x, has_any = x + spaces + open + own_most + close, true
+					spaces = 0
+					part, held = part + open + close, held + own_least
 				else
 					x, has_any = x + spaces + open + own_most + close, true
 					spaces = 0
@@ -957,23 +973,27 @@ function shape_item(para, item, first, last, rtl)
 	-- Letters that are joined in writing aren't pulled apart (CSS Text 3, 8.2.1).
 	local letter_px = JOINED[item.script or ""] and 0 or style.letter_px
 	if letter_px ~= 0 or style.word_px ~= 0 then
-		-- Whether some glyph stands for several letters.
-		local has, joined = {}, false
-		--: is(has, Set(Number))
-		for _, glyph in ipairs(glyphs) do has[first + glyph.cp] = true end
-		for k = first + 1, last do if para.gb[k - 1] and not has[k] then joined = true end end
-		if joined and letter_px ~= 0 then
-			glyphs = {}
-			local from = first
-			for k = first, last do
-				if para.gb[k] or k == last then
-					local own = {}
-					--: is(own, List(layouts.Glyph))
-					shape(from, k, own)
-					for i, glyph in ipairs(own) do if rtl then table.insert(glyphs, i, glyph) else glyphs[#glyphs + 1] = glyph end end
-					from = k + 1
+		-- Where a glyph stands for several letters, the text is cut between them. The rest stays together, as letters keep their distances (kerning).
+		local function apart(from, to)
+			--: is(from, Number); is(to, Number)
+			local own, has = {}, {}
+			--: is(own, List(layouts.Glyph)); is(has, Set(Number))
+			shape(from, to, own)
+			for _, glyph in ipairs(own) do has[first + glyph.cp] = true end
+			local at = from
+			for k = from, to - 1 do
+				if para.gb[k] and not has[k + 1] then
+					apart(at, k)
+					at = k + 1
 				end
 			end
+			if at > from then return apart(at, to) end
+			for i, glyph in ipairs(own) do if rtl then table.insert(glyphs, i, glyph) else glyphs[#glyphs + 1] = glyph end end
+		end
+		--: is_function(apart, { Number, Number }, {})
+		if letter_px ~= 0 then
+			glyphs = {}
+			apart(first, last)
 		end
 		-- After each letter; and more after each space.
 		for i, glyph in ipairs(glyphs) do

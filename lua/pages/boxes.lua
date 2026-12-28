@@ -174,7 +174,7 @@ function M.of(page, styling, options)
 		local value = number_of(element)
 		if style.bullet == "none" then return nil end
 		local own = properties.inherited(style)
-		own.white_space, own.transform, own.indent, own.isolates, own.letter_px, own.word_px = "pre", "none", { px = 0, percent = 0 }, "isolate", 0, 0
+		own.white_space, own.transform, own.indent, own.isolates = "pre", "none", { px = 0, percent = 0 }, "isolate"
 		if style.bullet == "text" then return { text = style.bullet_text, symbol = "", style = own } end
 		local symbol = SYMBOLS[style.bullet]
 		if symbol then return { text = "", symbol = symbol, style = own } end
@@ -218,7 +218,15 @@ function M.of(page, styling, options)
 		--: is(into, Gathered)
 		local pieces = into.pieces
 		for _ = 1, #into.open do pieces[#pieces + 1] = { is = "close", is_end = false } end
-		if not into.is_blank then into.all[#into.all + 1] = (lines_box(plain(into.style, "block"), pieces)) end
+		if not into.is_blank then
+			local style = plain(into.style, "block")
+			-- CSS 2.2, 16.1: of the lines that stand between blocks, only those at the very beginning are indented.
+			if #into.all > 0 and (style.indent.px ~= 0 or style.indent.percent ~= 0) then
+				style = properties.inherited(style)
+				style.display, style.decorations, style.isolates, style.indent = "block", into.style.decorations, into.style.isolates == "plaintext" and "plaintext" or "normal", { px = 0, percent = 0 }
+			end
+			into.all[#into.all + 1] = (lines_box(style, pieces))
+		end
 		into.pieces, into.is_blank = {}, true
 		for i, one in ipairs(into.open) do
 			local again = { is = "open", style = one.style, element = one.element, is_start = false }

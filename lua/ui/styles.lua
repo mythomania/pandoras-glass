@@ -81,7 +81,7 @@ M.BASE = [[
 	}
 	textarea { display: block; height: 10em; overflow: auto; resize: none; }
 	iframe { display: block; width: 100%; height: 10em; max-height: 20em; border: 0; }
-	:is(body, article):has(> :is(main, section) > :is(textarea, figure, iframe, canvas, [role=document])) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
+	:is(body, article):has(> :is(main, section) > :is(textarea, figure, iframe, canvas, :where([role=document]))) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
 	:is(main, section) > :is(textarea, figure) { height: auto; }
 	:is(main, section) > iframe { height: 100%; max-height: none; }
 	/* It's as large as its place, whatever it has in it. All that fingers do there is up to the script. */

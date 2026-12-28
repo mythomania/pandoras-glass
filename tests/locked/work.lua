@@ -1,0 +1,31 @@
+-- What the locked processes of tests/locked_test.lua do: whatever the text of a question says.
+local message = require("locked.message")
+
+return function(sys)
+	local memory = sys.memory
+	return function()
+		return function(numbers, text)
+			if text == "echo" then
+				return numbers, text
+			elseif text == "copy" then
+				local room = memory.Bytes(numbers[1])
+				local n = assert(sys.film.read(numbers[2], room))
+				return { n, sys.place.write(numbers[3], room:part(0, n)) and n or -1 }, ""
+			elseif text == "fail" then
+				error("this film\nhas no pictures", 0)
+			elseif text == "too_large" then
+				return { 2 ^ 60 }, ""
+			elseif text == "forever" then
+				while true do end
+			elseif text == "nonsense" then
+				sys.say(("x"):rep(message.SIZE))
+			elseif text == "unasked" then
+				sys.say(message.write("a", {}, ""))
+			elseif text == "fill" then
+				local all = {}
+				while true do all[#all + 1] = ("x"):rep(2 ^ 20) .. #all end
+			end
+			return {}, ""
+		end
+	end
+end

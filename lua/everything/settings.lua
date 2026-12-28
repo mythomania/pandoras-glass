@@ -8,7 +8,7 @@
 --   Settings:
 --     now() -> everything.declared_settings' Settings: the same table until they change
 --     follow(f) -> stop: f(now()), now and after any change. It gives back what it can't use, for the person
---     fields(): as they are in the file
+--     fields(): as they are in the file. is_readable(): whether the file can be read now. If not, now() has the settings from before, or none at the start
 --     change(changes) -> why it isn't possible, or nil. They're made with those of now(), such as { now().desktop.accept_drops_on_desktop.to(true) }
 --     again(): the file may have changed
 --     applied: for the window that shows the file (everything.way)
@@ -34,7 +34,7 @@ local M = {}
 --: Fields = Map(String, Json)
 --: Take = Function({ declared_settings.Settings }, { List(String) })
 --: Options = { description = descriptions.Description, read = Function({}, { Optional(String) }), write = Function({ String, Function({ Boolean, String }, {}) }, {}), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
---: Settings = { now = Function({}, { declared_settings.Settings }), follow = Function({ Take }, { Function({}, {}) }), fields = Function({}, { Fields }), change = Function({ List(declared.Change) }, { Optional(String) }), again = Function({}, {}), applied = way.Applied, flush = Function({}, {}), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
+--: Settings = { now = Function({}, { declared_settings.Settings }), follow = Function({ Take }, { Function({}, {}) }), fields = Function({}, { Fields }), is_readable = Function({}, { Boolean }), change = Function({ List(declared.Change) }, { Optional(String) }), again = Function({}, {}), applied = way.Applied, flush = Function({}, {}), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
 -- added: the value is what was there with these at the end, so the list keeps its comments.
 --: Change = { names = List(String), value = Optional(Json), added = Optional(List(Json)) }
 
@@ -265,7 +265,7 @@ function M.new(o)
 		takers[#takers + 1] = take
 		tell_ignored(take(now))
 		return function() for i, one in ipairs(takers) do if one == take then table.remove(takers, i) break end end end
-	end, fields = function() return fields end, change = function(changes)
+	end, fields = function() return fields end, is_readable = function() return is_readable(text_now()) end, change = function(changes)
 		local all = {} --: is(all, List(Change))
 		for _, one in ipairs(changes) do
 			local before = declared.at(fields, one.names)

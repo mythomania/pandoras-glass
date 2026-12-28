@@ -965,10 +965,16 @@ end
 
 function Window:open_popup(place) return self.popups:open(nil, place) end
 
+-- Whether the pointer or a finger is on it. If not, the last press was somewhere else, and its serial is outdated.
+local function is_held(self)
+	--: is(self, Window)
+	local fingers = self.fingers
+	return self:pointed() ~= nil or fingers ~= nil and fingers:are_down()
+end
+
 local function grab(self, opcode, payload)
 	--: is(self, Window)
-	-- If the pointer isn't on the window, the press was somewhere else, and this serial is outdated.
-	local seat, serial = self.seat, self:pointed() and self.button_serial
+	local seat, serial = self.seat, is_held(self) and self.button_serial
 	local toplevel = self.toplevel
 	if seat and serial and toplevel then self.conn:send(toplevel, opcode, u32(seat.id) .. u32(serial) .. payload) end
 end
@@ -1071,7 +1077,7 @@ function Window:look_through(x, y)
 end
 
 function Window:begin_move()
-	if not self:pointed() then return false end
+	if not is_held(self) then return false end
 	local own = self.own
 	if own and self.pressed_beside then
 		self.carrying = own.carry()
