@@ -194,6 +194,22 @@ return function(c, memory)
 	end
 	--: is_function(M.status, { String }, { Optional(Status), Optional(String) })
 
+	-- Of the file system that p itself is on: 32 bits that the file system derives from its own identifier (statvfs gives no more with every C library), and on file systems with
+	-- subvolumes (btrfs, bcachefs) the number of the subvolume, as each has inode numbers of its own. Neither changes when the computer starts anew, as device numbers do on btrfs.
+	function M.volume(p)
+		--: is(p, String)
+		local fd = c.open(named(p), c.O_RDONLY + c.O_PATH + c.O_CLOEXEC + c.O_NOFOLLOW)
+		if not fd then return nil end
+		local st, about = c.new.statx(1), c.new.statvfs(1)
+		local ok = c.statx(fd, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, st)
+		local is_known = ok and c.statvfs(("/proc/self/fd/%d"):format(fd:get_number()), about)
+		c.close(fd)
+		if not ok or not is_known then return nil end
+		local says_subvolume = st:get_stx_mask(0) / c.STATX_SUBVOL % 2 >= 1
+		return ("%.0f.%.0f"):format(about:get_f_fsid(0), says_subvolume and st:get_stx_subvol(0) or 0)
+	end
+	--: is_function(M.volume, { String }, { Optional(String) })
+
 	-- That nothing has this path: not that it can't be looked at.
 	function M.is_free(p)
 		--: is(p, String)
@@ -713,7 +729,7 @@ return function(c, memory)
 	--: extends(File, on_disk.File)
 	-- These, as files.on_disk has them.
 	function M.on_disk()
-		return { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, list_sized = M.list_sized, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, hold = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
+		return { volume = M.volume, open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, list_sized = M.list_sized, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, hold = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
 	end
 	--: is_function(M.on_disk, {}, { on_disk.Files })
 

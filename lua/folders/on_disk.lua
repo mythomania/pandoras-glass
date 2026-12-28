@@ -6,6 +6,7 @@
 -- copy(entry, place, told): of a file or folder from here to a folder from here, in a process of its own meanwhile, with all
 --     metadata and links. Until it's finished, it's called NAME.part, which remains if a folder is stopped or fails. nil: it isn't from here. start: of companions.lua. watch(path, heard) -> stop, or nil and why,
 --     heard: files.on_disk's Heard; or nil: then changes can't be followed. is_low: with low priority, for work that nobody waits for
+--     met(path, status): called for every entry that a folder gives, with the path that it's at
 --
 -- `at` gives access to every file, so only pass it to the part of a program that grants access; pass Folders to all others.
 -- The disk is waited for by other processes, one at a time for each `at` (files.disks). Writes go to a temporary file ".NAME.part-..." in the same folder, which remains if the program is killed. Operations
@@ -27,7 +28,7 @@ local property = require("finding.property")
 local results = require("results")
 local space_use = require("disks.space_use")
 
---: Options = { is_low = Optional(Boolean), start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch = Optional(Function({ String, on_disk.Heard }, { Optional(Function({}, {})), Optional(String) })) }
+--: Options = { met = Optional(Function({ String, on_disk.Status }, {})), is_low = Optional(Boolean), start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch = Optional(Function({ String, on_disk.Heard }, { Optional(Function({}, {})), Optional(String) })) }
 --: local Running = results.Running
 -- By number: name, whether it's a folder, bytes and time of the last change of a file, or that of a folder. mark: another text once anything about it is different. entry(i): as list has it
 --: Outline = { names = List(String), is_folder = Map(Number, Boolean), sizes = Map(Number, Number), times = Map(Number, Number), hidden = Map(Number, Boolean), marks = List(String), entry = Function({ Number }, { Optional(folders.Entry) }) }
@@ -498,7 +499,8 @@ return function(options)
 			--: is_function(adding, { String }, { Function({ results.Told(folders.NewFileWriting) }, { Running }) })
 			local function entry_of(name, status, leads_to)
 				--: is(name, String); is(status, Status); is(leads_to, String)
-				local full = below(where, name)
+				local full, met = below(where, name), options.met
+				if met then met(full, status) end
 				if status.kind == "file" then return M.placed(full, name, status) end
 				if status.kind == "dir" then return M.subfolder(full, name, status) end
 				if status.kind == "link" then return { is = "link", is_hidden = status.is_hidden, told_by = told_by(status), name = name, leads_to = leads_to, remove = removable(full, status) } end
