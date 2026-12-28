@@ -12,12 +12,13 @@
 local file_at = require("everything.file_at")
 local files = require("files.file")
 local json = require("web.json")
+local entries = require("picture.metadata.entries")
 local raster = require("draw.raster")
 local results = require("results")
 local thing = require("everything.thing")
 local way = require("everything.way")
 
---: Shown = { json = String, open = List(String) }
+--: local Shown = entries.Shown
 --: Reading = {
 --:   is_named = Function({ String }, { Boolean }),
 --:   matches = Function({ String }, { Boolean }),

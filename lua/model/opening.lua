@@ -20,6 +20,7 @@ local cameras = require("model.camera")
 local drawing = require("model.drawing")
 local memories = require("bind.memory")
 local raster = require("draw.raster")
+local reading = require("model.reading")
 local scenes = require("model.scene")
 
 local floor, max, min = math.floor, math.max, math.min
@@ -29,9 +30,9 @@ local MOST_SMALL = 64 * 1024 * 1024
 -- So much of a file is read at once.
 local PIECE = 4 * 1024 * 1024
 
---: Model = { scene = scenes.Scene, read = Function({ Number, memories.Bytes }, { Boolean }), close = Function({}, {}) }
+--: local Model = reading.Model
 --: From = { path = Optional(String), bytes = Optional(String) }
---: File = { read = Function({ Function({ Optional(Model), Optional(String) }, {}) }, {}),
+--: File = { read = Function({ reading.Done }, {}),
 --:     beside = Function({ List(String), memories.Bytes, Function({ Optional(String) }, {}) }, {}),
 --:     picture_beside = Function({ List(String), Function({ Optional(From) }, {}) }, {}) }
 --: Options = { memory = memories.Memory, wake = Function({ Function({}, {}), Optional(Number) }, {}),

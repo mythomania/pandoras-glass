@@ -68,7 +68,7 @@ MIME types into what Windows' programs know: text into UTF-16, HTML with its hea
 handed over to Windows, so it's still there. There's no selection that middle click pastes. Things are only copied by dragging, never moved.
 
 **What is the same.** Interfaces are files of their own that need no impl: `files/on_disk.lua`, `waiting.lua`, `commands/running.lua`, `companions.lua`, `terminals/starting.lua`, `window/*`. `lua/computer.lua`
-picks the impls. What only one system has is a field that's missing on the others (Optional), not one that does nothing.
+picks the impls. Both systems make a `Computer` (`lua/computer/abilities.lua`). What only one of them has is an Optional field there, which the other one has to name as nil, not one that does nothing.
 
 **"Open with"** (`tools/win/open_with.c`): two actions in the command palette add the program to those menus and remove it again. It's only written for this user (`HKCU\Software\Classes\Applications\everything.exe`), needs no administrator, and never makes the program the one that opens something: that is asked by Windows alone.
 

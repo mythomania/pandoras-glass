@@ -8,10 +8,13 @@
 --
 -- `ssh` gets the app's environment, so the person's agent (SSH_AUTH_SOCK) and home are the ones their terminal has, and SSH_ASKPASS with SSH_ASKPASS_REQUIRE=force (ssh(1)), so that every
 -- question comes to bin/everything-askpass, which asks here. Nothing that is typed is kept: `ssh` gets it and the window is gone.
+local abilities = require("computer.abilities")
+local own_settings = require("everything.settings")
 local confirms = require("everything.confirm")
 local folders = require("folders.folder")
 local installed = require("commands.installed")
 local questions = require("folders.ssh_questions")
+local remote_places = require("everything.remote_places")
 local remotes = require("folders.remote")
 local results = require("results")
 local sftp = require("net.sftp")
@@ -20,27 +23,48 @@ local sftp = require("net.sftp")
 local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_ASKPASS = true, SSH_ASKPASS_REQUIRE = true, SSH_ASKPASS_PROMPT = true, EVERYTHING_ASKPASS_SOCKET = true, EVERYTHING_ASKPASS_TOKEN = true }
 --: is(LEFT_OUT, Set(String))
 
+-- remote, places, saved: nil where no server can be reached
+--: Remote = {
+--:   place = Function({ String, results.Told(folders.Folder) }, { results.Running }),
+--:   remote = Optional(remotes.Remote),
+--:   places = Optional(remote_places.Places),
+--:   saved = Optional(Function({}, { List(remote_places.Saved) })),
+--:   close = Function({}, {}),
+--: }
+--: Options = {
+--:   sys = abilities.Computer,
+--:   root = String,
+--:   state = String,
+--:   log = Function({ String }, {}),
+--:   confirm = Function({ confirms.Asked }, {}),
+--:   changed = Function({ String }, {}),
+--:   settings = Function({}, { own_settings.Settings }),
+--:   again = Function({ String }, {}),
+--: }
+
 return function(o)
+	--: is(o, Options)
 	local sys = o.sys
-	local tools = { now_ms = sys.now_ms, unix_time = sys.unix_time, wake = sys.wake, random = sys.random }
+	local tools = { now_ms = sys.now_ms, unix_time = sys.unix_time, wake = sys.wake, random = sys.random } --: is(tools, remotes.Tools)
 	local ssh = sys.installed and installed.find(sys.installed, "ssh")
-	local network = sys.network
-	if not ssh or not network or not sys.answering then
+	local network, answering, list_environment = sys.network, sys.answering, sys.list_environment
+	if not ssh or not network or not answering or not list_environment then
 		local why = results.failed("Folders on servers need the program “ssh”, which isn't installed.")
-		return { place = function(_, told)
+		local nothing = { place = function(_, told)
 			--: is(told, results.Told(folders.Folder))
 			return results.later(tools, told, why)
-		end, remote = nil, close = function() end }
+		end, remote = nil, close = function() end } --: is(nothing, Remote)
+		return nothing
 	end
 	local environment = {} --: is(environment, List(String))
-	for one in (sys.files.read_file("/proc/self/environ") or ""):gmatch("[^%z]+") do if not LEFT_OUT[one:match("^[^=]*") or ""] then environment[#environment + 1] = one end end
-	local remote
+	for _, one in ipairs(list_environment()) do if not LEFT_OUT[one:match("^[^=]*") or ""] then environment[#environment + 1] = one end end
+	local remote = nil --: is(remote, Optional(remotes.Remote))
 	-- How often each question was asked for a login, to say that an answer was wrong. Forgotten once the machine answers.
 	local asked_before = {} --: is(asked_before, Map(String, Number))
 	local socket_path = o.state .. "/askpass.socket"
-	local stop, trouble = sys.answering(socket_path, function(line, waiter)
+	local stop, trouble = answering(socket_path, function(line, waiter)
 		local token, kind, hex = line:match("^(%x+) (%a+) (%x*)$")
-		local server = token and remote.server_of_token(token)
+		local server = token and remote and remote.server_of_token(token)
 		if not server or not kind or not hex then return waiter.answer("1\n") end
 		local text = hex:gsub("%x%x", function(two) return string.char(tonumber(two, 16) or 0) end)
 		local key = server .. "\0" .. text
@@ -56,8 +80,8 @@ return function(o)
 		o.confirm(asked)
 	end)
 	if not stop then o.log("Can't ask for passwords of servers: " .. tostring(trouble)) end
-	remote = remotes.new({ tools = tools, read = sftp.service(assert(sys.files.read_file(o.root .. "/data/net/sftp.packets"))), changed = function(server)
-		if remote.state(server).is == "there" then for key in pairs(asked_before) do if key:sub(1, #server + 1) == server .. "\0" then asked_before[key] = nil end end end
+	local made = remotes.new({ tools = tools, read = sftp.service(assert(sys.files.read_file(o.root .. "/data/net/sftp.packets"))), changed = function(server)
+		if remote and remote.state(server).is == "there" then for key in pairs(asked_before) do if key:sub(1, #server + 1) == server .. "\0" then asked_before[key] = nil end end end
 		o.changed(server)
 	end, program = function(arguments, token)
 		local all = {} --: is(all, List(String))
@@ -75,17 +99,19 @@ return function(o)
 		end
 		return network.program(ssh, given, all)
 	end })
+	remote = made
 	local function saved()
-		local own, out = o.settings().now().saved_servers, {}
+		local own, out = o.settings().now().saved_servers, {} --: is(out, List(remote_places.Saved))
 		for _, name in ipairs(own.names) do out[#out + 1] = { name = name, address = own.at(name).address.value } end
 		table.sort(out, function(a, b) return a.name < b.name end)
 		return out
 	end
-	local places = require("everything.remote_places")({ remote = remote, saved = saved, again = o.again,
+	local places = remote_places({ remote = made, saved = saved, again = o.again,
 		save = function(name, address) return o.settings().change({ o.settings().now().saved_servers.at(name).address.to(address) }) end,
 		forget = function(name) return o.settings().change({ o.settings().now().saved_servers.drop(name) }) end })
-	return { place = remote.open, remote = remote, places = places, saved = saved, close = function()
-		remote.close()
+	local made = { place = made.open, remote = made, places = places, saved = saved, close = function()
+		made.close()
 		if stop then stop() end
-	end }
+	end } --: is(made, Remote)
+	return made
 end

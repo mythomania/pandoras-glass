@@ -459,6 +459,22 @@ function FontList:reason(cp, face, language)
 end
 --: is_function(FontList.reason, { FontList, Number, Face, Optional(String) }, { Reason })
 
+-- What a program does with the fonts of its system. chosen(choice, letters, usual) -> the fonts for that choice, or nil where they'd be those that there are anyway, and what of the choice can't be used
+--: Family = { name = String, is_fixed = Boolean }
+--: Fonts = {
+--:   face = Function({ String, Optional(Number), Optional(Variations), Optional(harfbuzz.Synthetic), Optional(Map(String, Number)) }, { Optional(Face), Optional(String) }),
+--:   family_face = Function({ String, Optional(Number), Optional(choices.Choice) }, { Optional(Face) }),
+--:   list = Function({ List(Face), Optional(More) }, { FontList }),
+--:   lettered_face = Function({ String }, { Optional(Face) }),
+--:   system_face = Function({ Record, Optional(Number), Optional(harfbuzz.Synthetic), Optional(choices.Choice) }, { Optional(Face) }),
+--:   families = Function({}, { List(Family) }),
+--:   files_of = Function({ String, String }, { List(String) }),
+--:   name = Function({ Face }, { String }),
+--:   family = Function({ Face }, { String }),
+--:   preferred_face = Function({ List(String), Optional(Number), Optional(choices.Choice) }, { Optional(Face) }),
+--:   chosen = Function({ choices.Choice, Optional(String), Face }, { Optional(FontList), List(String) }),
+--: }
+
 return function(opts)
 	--: is(opts, Options)
 	local M = {}
@@ -613,7 +629,8 @@ return function(opts)
 			if best then
 				local bold = is_bold and weight_distance(best, weight) > 100 and SYNTHETIC_BOLD or 0
 				local slant = is_italic and not best.italic and SYNTHETIC_SLANT or 0
-				local made = M.system_face(best, weight, (bold > 0 or slant > 0) and { bold = bold, slant = slant } or nil, face.wanted)
+				local synthetic = { bold = bold, slant = slant } --: is(synthetic, harfbuzz.Synthetic)
+				local made = M.system_face(best, weight, (bold > 0 or slant > 0) and synthetic or nil, face.wanted)
 				if made then return made end
 			end
 		end
@@ -697,7 +714,6 @@ return function(opts)
 	end
 
 	-- All families of the system by their first names, in the order of the alphabet. is_fixed: all of its letters are as wide as each other.
-	--: Family = { name = String, is_fixed = Boolean }
 	local all_families = nil --: is(all_families, Optional(List(Family)))
 	function M.families()
 		local known = all_families
@@ -828,5 +844,7 @@ return function(opts)
 	end
 	--: is_function(M.chosen, { choices.Choice, Optional(String), Face }, { Optional(FontList), List(String) })
 
-	return M
+	local own = { face = M.face, system_face = M.system_face, family_face = M.family_face, lettered_face = M.lettered_face, list = M.list, families = M.families, files_of = M.files_of, name = M.name, family = M.family,
+		preferred_face = M.preferred_face, chosen = M.chosen } --: is(own, Fonts)
+	return own
 end

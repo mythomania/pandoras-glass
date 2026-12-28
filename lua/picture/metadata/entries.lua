@@ -13,6 +13,8 @@ local json = require("web.json")
 local M = {}
 
 --: Entry = { name = String, source = Optional(String), entries = Optional(List(Entry)) }
+-- What a file says about itself, for a view of data: as JSON, and the keys of what is open in it at first.
+--: Shown = { json = String, open = List(String) }
 
 local INDENT = "  "
 

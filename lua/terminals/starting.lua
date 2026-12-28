@@ -10,5 +10,7 @@
 -- code: what it returned, or nil if something else ended it. signal: which one that was, on systems that have them
 --: Ending = { code = Optional(Number), signal = Optional(Number) }
 --: On = { output = Function({ String }, {}), ended = Function({ Ending }, {}) }
+--: Started = { write = Method({ String }, { Boolean }), resize = Method({ Size }, {}), is_typing_shown = Method({}, { Boolean }), hang_up = Method({}, {}), end_now = Method({}, {}) }
+--: Start = Function({ Command, Size, On }, { Optional(Started), Optional(String) })
 
 return {}

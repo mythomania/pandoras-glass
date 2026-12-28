@@ -1,7 +1,7 @@
 -- A list that isn't a folder (finding.listing) as a source of the search window (everything.sources): its rows, found by their names and by the texts of their properties, as
 -- the search has one text for everything that is said of a thing. Any kind of list gets its source from this; what differs between kinds is in the options.
 --
---   listing_source(o) -> a sources.Source. o:
+--   listing_source.new(o) -> a sources.Source. o:
 --     id, label, scope: as a Source has them. said: what one row is, in the result's note ("Running program")
 --     kind: the list's (everything.arranging). shows: ids of its parts whose values the note has too, after `said`, each as label and value ("PID 4321"), so that rows with
 --       the same name can be told apart. written(name, value): as everything.words writes a value
@@ -19,6 +19,8 @@ local palettes = require("ui.palette")
 local results = require("results")
 local sources = require("everything.sources")
 local texts = require("unicode.texts")
+
+local M = {}
 
 --: function Options(T) return {
 --:   id = String,
@@ -56,7 +58,7 @@ local function fits_properties(row, folded)
 end
 --: is_function(fits_properties, { listing.Row, List(String) }, { Boolean })
 
-local function new(o)
+function M.new(o)
 	--: is(o, Options(T))
 	local labels = {} --: is(labels, Map(String, arranging.Part))
 	for _, part in ipairs(o.kind.parts) do labels[part.id] = part end
@@ -126,6 +128,6 @@ local function new(o)
 		end }, nil
 	end }
 end
---: is_function(new, { Options(T) }, { sources.Source })
+--: is_function(M.new, { Options(T) }, { sources.Source })
 
-return new
+return M
