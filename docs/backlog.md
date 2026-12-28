@@ -13,7 +13,6 @@ Each on a branch of its own, from `together`.
 | Checker: close nine causes of unsoundness by general rules, replace the special cases (report a433a7de4b1eebfbb) | annotations |
 | Formatter: engine, composable styles, the shared part that writes fixes into files (report a1d2d395083dbe166) | format the repository |
 | SQLite bound directly, `rows.c` removed (report af678f842c09cac1a) | the other C |
-| Types for what `linux.system` and `lua/computer.lua` hand the app: 24 files leave the list of unchecked ones | UI: one assembly |
 | Tests removed in bb5eb663: those that can catch a real mistake come back | – |
 
 ## Next, in this order
@@ -46,6 +45,8 @@ Each on a branch of its own, from `together`.
 - Password fields are written into a page as ordinary text; whether a page can reach one wasn't checked.
 - The compressed files in `data/x11-locale/` differ in bytes, not in content, when made anew.
 - The workflows in `.github/workflows/` have never run.
+- What the computer gives the program has types now (`lua/computer/abilities.lua`), and the files that start the app are checked.
+  Not run since: Windows, and anything that needs D-Bus.
 - The build scripts are Lua now. Not run for real since: ffmpeg, `write` and the grammars, anything for Windows, aarch64 or
   glibc, and `tools/films.lua` and `tools/pictures.lua` from start to finish. Six short shell scripts are left, which only
   find and start LuaJIT.
