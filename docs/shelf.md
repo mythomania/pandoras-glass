@@ -73,7 +73,7 @@ The key is a system-wide shortcut where the desktop offers them to programs (KDE
 - **Files in temporary folders,** such as from archive managers and the document portal: a copy of the content, because the file will soon be gone. Up to the history's limit per format (64 MiB); above that, only a reference.
 - **Files on encrypted or removable disks:** remembered only until the program ends, as in the history.
 
-**If a file changes,** the shelf shows and gives the file as it is now. **If our program moves or renames it,** the entry follows. **If it's gone,** the entry stays, faded and marked "Missing", as is any link in a folder whose target is gone. Opening it says that it no longer exists. It works again when the file or its disk is back. A file that another program renamed counts as gone; nothing is guessed.
+**If a file changes,** the shelf shows and gives the file as it is now. **If our program moves or renames it,** the entry follows. **If it's gone,** the entry stays, faded and marked "Missing", as is any link in a folder whose target is gone. Opening it says that it no longer exists. It works again when the file or its disk is back. **If another program renames or moves it,** the entry follows when the shelf is read next, if the file is found again; a move to another folder is only found once that folder is listed, and a move to another file system isn't ([kept.md](kept.md)). **If another program saves it by replacing the file,** it is still the entry's file.
 
 **It survives a restart,** like the history.
 

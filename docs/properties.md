@@ -41,10 +41,9 @@ Only text can be kept there: a number, a date and a yes or no are written as the
 earlier states of a thing's properties are there.
 
 They are kept under one key for each thing (`set_properties.key_of`). What is on a disk has many addresses, as an item of its folder or of any folder further out, so its
-key is the one address that its path has; anything else has its address. A thing that is renamed or moved in the app takes them along, with all that is in it: whoever
-moves tells `moved` (`everything.doing`, as the shelf, the history and a folder's settings are told), also when the move is taken back, so they are part of that step for
-Undo and Redo. What was kept under another address of a thing before is put under its key at the next start. A move made by another program isn't heard of, and a copy
-doesn't get them (see "Not in it").
+key is the one address that its path has; anything else has its address. Since December 28 a file or folder of this computer's disks is kept in the store under a key
+that doesn't change when it is renamed, moved or saved by replacing it, by the program or by another one ([kept.md](kept.md) has the rules and what isn't found); what
+was kept under its path before is put under that key at the first start. A copy doesn't get them (see "Not in it").
 
 **Which one.** A file on a disk of this computer gets `either(its own, the store's)`: what the file refuses goes to the store, and both are listed. Anything else gets the store.
 The agent's pick: any failure of the file counts, not only "not supported", as a file that the person may not write is as unable to keep it.
@@ -346,7 +345,7 @@ What a move inside the program carries, and by whom:
 
 | Holder | Carried |
 |---|---|
-| A window's or tab's thing and title, its Back and Forward, recently closed windows, recent things, the shelf, typed and unsaved texts with the state of closed views, changes to the look of a folder, set properties | already, each by its own `moved` |
+| A window's or tab's thing and title, its Back and Forward, recently closed windows, recent things, the shelf, typed and unsaved texts with the state of closed views, changes to the look of a folder, set properties | already, each by its own `moved`; since the keys of [kept.md](kept.md), only the shelf and the look of a folder still need to be told, the others keep a key that a move doesn't change |
 | The view of a window or tab on what was moved, or on anything below it | now: shown again there |
 | The folder that a window's thing was opened from, for "next item" (its stepping) | now: made again at the folder's new address |
 | The saved state of the windows | follows from the two above |

@@ -846,3 +846,25 @@ Taken without asking:
 The folders `tests/`, `check/tests/` and `check/javascript/tests/` were removed in bb5eb663, as nothing ran them. They are in the
 history at 04d9584b. `check/tests/attacks.lua` there is the record of programs written to get something unsound past the type
 checker: `git show 04d9584b:check/tests/attacks.lua`. Open: whether that record should exist in some form that is read or run.
+
+## Things found again after another program moved them (December 28, 2026)
+
+[kept.md](kept.md) has the rules. The user said only that a file's kind may not decide ("but we don't know about EVERY program that touches it") and that what was seen
+of a thing's absence decides the unclear case ("well if we didnt see it disappear for longer than [duration]..."). The rest was proposed by the agent that built it
+and answered by the coordinating agent. Open:
+
+- **How long must a path be empty before something new there is another thing?** Taken: 5 s, as seen by the program.
+- **And if the program didn't see it** (it didn't run, or the folder is one of more than 1024 that hold kept things)? Taken: the same thing.
+- **Is a file that was replaced by a save the same thing?** Taken: yes, whatever program and kind. A file deleted and another made with its name while the program
+  doesn't run is then the same thing too.
+- **Does a copy share what is kept?** Taken: no. But the properties that are in extended attributes (`user.*`, properties.md) do travel with a file that is copied
+  with its attributes (`cp -a`, `rsync -X`), as they did before: a copy made so has the tags, one made by `cp` doesn't. No identifier is written into attributes.
+- **Should a move to another folder be found without listing that folder?** Not built: it needs the token of every file in the search index (about 110 bytes for
+  each file, estimated), or on btrfs the kernel's lookup of an inode's path (`BTRFS_IOC_INO_LOOKUP_USER`, without root from Linux 4.18), which finds it at once but
+  only there.
+- **Should a move to another file system be followed?** Taken: no, it is "Missing"; only size, times and content could say that it's the same, and each of those can be wrong.
+- **The look settings of a folder stay paths,** rewritten when a move is learned of; links on a board stay as they are.
+- **Should a thing on the shelf that another program moved to the trash leave the shelf,** as one that our program trashed does? Taken: its entry isn't written anew with the path in the trash;
+  what it shows once the trash was listed wasn't pressed.
+- **Detecting a copied state folder** (two lines of writing with one maker id): not built.
+- "After a move by another program it says "cannot find"" (above, "Things kept by their address") no longer holds for a rename, or a move that is found.

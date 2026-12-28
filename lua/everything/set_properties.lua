@@ -13,8 +13,7 @@
 --     key_of(at) -> what the properties of the thing at this address are kept under: the same for all addresses of a thing. What is on a disk has many addresses
 --       (as an item of its folder, or of a folder further out), so its key is the one address that its path has; anything else has its address
 --     of(thing) -> its Settable: of a file on a disk its own properties, and the kept ones for what the file doesn't take; of anything else the kept ones, by its key
---     moved(from, to, told): what was at the path `from` is at `to` now, with all that is in it: the kept properties of each are from then on under its new key.
---       Whoever moves or renames calls it, also to take a move back, so the properties are part of that step. told(why): only if it failed
+--       Nobody tells this of a move: `kept` has them by what a thing is (everything.kept_places), so they're with the thing wherever it is
 --     actions_of(things, told) -> "set_property" and "remove_property" for these things. told: everything.doing's Done
 --       set_property takes `name` and `value`. Without a value the property is only there, which finding.property calls a tag with this name; one that is there stays.
 --       With a value it replaces what the thing has under that name, but a "tag", of which a thing has any number
@@ -42,7 +41,6 @@ local results = require("results")
 local settable = require("finding.settable")
 local settable_as_text = require("finding.settable_as_text")
 local settable_in_store = require("finding.settable_in_store")
-local sorted_texts = require("finding.sorted_texts")
 local sources = require("everything.sources")
 local thing = require("everything.thing")
 local things_at = require("everything.things_at")
@@ -77,7 +75,6 @@ local M = {}
 --: SetProperties = {
 --:   find_kept = Function({ String, Function({ List(Kept) }, {}), Optional(List(String)) }, {}),
 --:   key_of = Function({ String }, { String }),
---:   moved = Function({ String, String, Function({ String }, {}) }, {}),
 --:   of = Function({ Thing }, { settable.Settable }),
 --:   actions_of = Function({ List(Thing), doing.Done }, { List(invoking.Action) }),
 --:   source = Function({ String, String, List(String), Function({ String, String }, {}) }, { sources.Source }),
@@ -133,52 +130,16 @@ function M.new(o)
 	end
 	--: is_function(key_of, { String }, { String })
 
-	-- The paths of the things on a disk that have properties in the store, to find those in a folder that moves without going through all that the store has.
-	local paths, is_read, waiting, early = sorted_texts.new(), false, {}, {} --: is(waiting, List(Function({}, {}))); is(early, List(String))
-	local function note(keys)
-		--: is(keys, List(String))
-		for _, key in ipairs(keys) do
-			local path = o.path_of(key)
-			if path then if #kept.held(key) > 0 then paths.put(path) else paths.take(path) end end
-		end
-	end
-	--: is_function(note, { List(String) }, {})
-	kept.follow(function(keys)
-		if is_read then note(keys) else for _, key in ipairs(keys) do early[#early + 1] = key end end
-		changed(keys)
-	end)
+	kept.follow(changed)
 	kept.list_all(function(all)
-		local known, others = {}, {} --: is(known, List(String)); is(others, List(settable_in_store.Move))
+		local others = {} --: is(others, List(settable_in_store.Move))
 		for _, held in ipairs(all) do
-			local path, key = o.path_of(held.key), key_of(held.key)
-			if path then known[#known + 1] = path end
+			local key = key_of(held.key)
 			-- Kept under another address of the thing, before there was one key for each.
 			if key ~= held.key then others[#others + 1] = { from = held.key, to = key } end
 		end
-		paths.put_all(known)
-		is_read = true
-		-- What changed while the store was asked may not be in its answer.
-		note(early)
 		if #others > 0 then kept.carry(others, "Keep properties under one address of each thing", function() end) end
-		local runs = waiting
-		waiting = {}
-		for _, run in ipairs(runs) do run() end
 	end)
-	local function moved(from, to, told)
-		--: is(from, String); is(to, String); is(told, Function({ String }, {}))
-		if not is_read then
-			waiting[#waiting + 1] = function() moved(from, to, told) end
-			return
-		end
-		local moves = {} --: is(moves, List(settable_in_store.Move))
-		for _, path in ipairs(paths.from(from, from .. "/")) do moves[#moves + 1] = { from = o.at_of(path), to = o.at_of(to .. path:sub(#from + 1)) } end
-		if #moves == 0 then return end
-		kept.carry(moves, "Carry properties along with a move", function(done)
-			local why = done.is ~= "done" and results.why(done) or nil
-			if why then told(why) end
-		end)
-	end
-	--: is_function(moved, { String, String, Function({ String }, {}) }, {})
 	local function kind_of(name)
 		--: is(name, String)
 		return kinds and kinds.of(name) or nil
@@ -494,7 +455,7 @@ function M.new(o)
 		return out
 	end
 	--: is_function(names, {}, { List(String) })
-	local own = { of = of, key_of = key_of, moved = moved, actions_of = actions_of, source = source, find_kept = find_kept, kind_of = kind_of, names = names, follow = function(hear)
+	local own = { of = of, key_of = key_of, actions_of = actions_of, source = source, find_kept = find_kept, kind_of = kind_of, names = names, follow = function(hear)
 		hearers[hear] = true
 		return function() hearers[hear] = nil end
 	end, suggest = function(knows_metadata, scopes) return typed_conditions.new({ names = names, kind_of = kind_of, recent = kept.recent, today = o.today, knows_metadata = knows_metadata, scopes = scopes }) end } --: is(own, SetProperties)

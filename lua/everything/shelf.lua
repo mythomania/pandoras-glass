@@ -7,6 +7,7 @@
 --     copies(things): the copies in the history that these things are, or nothing if one isn't. offered_of(copy): what it gives on the clipboard. file_with(name, content) -> the address of a file with it, or nil
 --     offer(things, verb): as everything.handed. say(text)
 --     later(fn): when nobody waits for an answer of another program any more
+--     keep(paths): these files and folders are on the shelf, so they're to be found again when another program moves them (everything.keeping); nil: nobody does that
 --   OnShelf:
 --     holds(at): whether what is dropped into the folder at this address goes on the shelf: the shelf, or the clipboard history
 --     real(thing) -> the file or folder itself instead of its entry on the shelf; everything else stays as it is. real_at(at) -> its address: of the file or folder, or the one
@@ -47,7 +48,7 @@ local M = {}
 --: local Copy = clipboard_shelves.Copy
 --: local Thing = thing.Thing
 --: Options = { history = histories.History, folder = shelf_folders.ShelfFolder, reach = reaching.Reach, things = things_at.ThingsAt, place_of = Function({ String }, { indexed.Place }), kind = Function({ String }, { Optional(String) }), size = Function({ String }, { Number }), read_file = Function({ String }, { Optional(String), Optional(String) }), lasts = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }),
---:   copies = Function({ List(Thing) }, { List(Copy) }), offered_of = Function({ Copy }, { selections.Offered }), file_with = Function({ String, String }, { Optional(String) }), offer = Function({ List(Thing), String }, { selections.Offered }), say = Function({ String }, {}), later = Function({ Function({}, {}) }, {}) }
+--:   copies = Function({ List(Thing) }, { List(Copy) }), offered_of = Function({ Copy }, { selections.Offered }), file_with = Function({ String, String }, { Optional(String) }), offer = Function({ List(Thing), String }, { selections.Offered }), say = Function({ String }, {}), later = Function({ Function({}, {}) }, {}), keep = Optional(Function({ List(String) }, {})) }
 --: Whole = Function({ List(Thing), Function({ List(Thing) }, {}) }, { Function({}, {}) })
 --: OnShelf = { holds = Function({ String }, { Boolean }), real = Function({ Thing }, { Thing }), real_at = Function({ String }, { String }), can_cut = Function({ Thing }, { Boolean }), offered = Function({ List(Thing), String }, { Optional(selections.Offered), String }), take = Function({ selections.Given, doing.Done }, {}), add = Function({ List(Thing), doing.Done }, {}),
 --:   actions_of = Function({ List(Thing), doing.Done, Whole }, { List(invoking.Action) }), handed = Function({ String, Optional(String) }, {}), stays = Function({ Thing }, { Boolean }), moved = Function({ String, String, Function({ String, String, String }, { Optional(String) }) }, {}) }
@@ -66,6 +67,13 @@ M.MOST = 150
 function M.new(o)
 	--: is(o, Options)
 	local folder, history = o.folder, o.history
+	local function keep(items)
+		--: is(items, List(shelf_folders.Item))
+		local keep_all, paths = o.keep, {} --: is(paths, List(String))
+		for _, item in ipairs(items) do paths[#paths + 1] = item.path end
+		if keep_all then keep_all(paths) end
+	end
+	--: is_function(keep, { List(shelf_folders.Item) }, {})
 
 	-- The item that this address is or is in, and the rest of the address behind it.
 	local function item_at(at)
@@ -155,6 +163,21 @@ function M.new(o)
 		history.put(source_of({ handed.OWN }, whole_of({ [handed.OWN] = reference(disk.at_of(o.reach, path)) }), origin, o.place_of(path)), { name = name, title = name, only_copies = only_copies, at = at }, told)
 	end
 	--: is_function(put_path, { String, String, Boolean, Optional(Number), Kept }, {})
+	-- An entry is written with the path that its file had then. One whose file was found elsewhere since (everything.keeping) is written anew, whenever that shows: a move
+	-- can be learned of before anything here hears of moves.
+	local function renew(items)
+		--: is(items, List(shelf_folders.Item))
+		keep(items)
+		for _, item in ipairs(items) do
+			local copy, path = item.copy, item.path
+			if path and item.written ~= path and not o.is_in_trash(path) then
+				put_path(path, copy.origin, copy.only_copies, copy.copied, function(new) if new and new.id ~= copy.id then history.erase({ copy }, function() end) end end)
+			end
+		end
+	end
+	--: is_function(renew, { List(shelf_folders.Item) }, {})
+	folder.read(renew)
+	folder.follow(function() renew(folder.items()) end)
 	-- What has no path is kept as its address, under the name that it has now; name: the one that the caller knows, or "". It stays on the shelf when it's dragged out,
 	-- as nothing moves it. An entry of a folder has no "/" in its name, so the division slash stands for one.
 	local function put_address(at, name, told)
@@ -392,19 +415,23 @@ function M.new(o)
 			again.is_back = false
 			return history.set_on_shelf({ again.copy }, false, function() end)
 		end
-		for _, item in ipairs(folder.items()) do
-			local copy, path = item.copy, item.path
-			local now = path and after(path, from, to)
-			-- What is in the trash counts as gone, and is there again after an undo.
-			if not path or not now or o.is_in_trash(now) then continue end
-			if leaving[path] and path == from then
-				leaving[path] = nil
-				left[from] = { copy = copy, now = to, is_back = false }
-				history.set_on_shelf({ copy }, false, function() end)
-			else
-				put_path(now, copy.origin, copy.only_copies, copy.copied, function(new) if new and new.id ~= copy.id then history.erase({ copy }, function() end) end end)
+		-- Read anew: a move that is learned of at a start (everything.keeping) can come before the shelf was read.
+		folder.read(function(items)
+			for _, item in ipairs(items) do
+				local copy, path = item.copy, item.path
+				path = item.written or path
+				local now = path and after(path, from, to)
+				-- What is in the trash counts as gone, and is there again after an undo.
+				if not path or not now or o.is_in_trash(now) then continue end
+				if leaving[path] and path == from then
+					leaving[path] = nil
+					left[from] = { copy = copy, now = to, is_back = false }
+					history.set_on_shelf({ copy }, false, function() end)
+				else
+					put_path(now, copy.origin, copy.only_copies, copy.copied, function(new) if new and new.id ~= copy.id then history.erase({ copy }, function() end) end end)
+				end
 			end
-		end
+		end)
 	end, actions_of = function(all, told, whole)
 		local out, first = {}, all[1] --: is(out, List(invoking.Action))
 		if not first then return out end

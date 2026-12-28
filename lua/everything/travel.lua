@@ -13,6 +13,7 @@
 --   the size and the place that the window had there. A window with several tabs stays as it is.
 --     is_place(at): what is at this address can be a place, if its view is one (Own.is_place)
 --     parent_of(at) -> the address and the name of the folder that contains what is at this address, and the name that this has there; nil: there is none
+--     visits(saved) -> the everything.visits of a window, if they aren't made as that file makes them
 --   Where addresses are paths on a disk, everything.travel_disk has both.
 --   A place that is gone to has the selection and scroll position that it was left with: by Back and Forward the ones of that visit, else those of its last window.
 local described = require("web.described")
@@ -43,6 +44,7 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 --:   is_alone = Function({ Own }, { Boolean }),
 --:   is_place = Function({ String }, { Boolean }),
 --:   parent_of = Function({ String }, { Optional(String), String, String }),
+--:   visits = Optional(Function({ Optional(Json) }, { visits.Visits })),
 --: }
 
 local function fields_of(state)
@@ -99,7 +101,8 @@ function M.new(o)
 		end
 		state.at = at
 		local left = { at = own.thing.at, name = own.thing.name, view = now.view, kept = now.kept, steps = now.steps, w = now.w, h = now.h, place = now.place } --: is(left, visits.Entry)
-		local before = own.visits or visits.new(nil)
+		local make = o.visits
+		local before = own.visits or (make and make(nil) or visits.new(nil))
 		o.quietly(own, true)
 		waiting[own.id] = waiting[own.id] or {}
 		local wanted = nil --: is(wanted, Optional(thing_window.Wanted))

@@ -1,14 +1,15 @@
 -- The shelf as a folder that is only read: what the person put there (clipboard.history), each under a name. A file or folder is what is at its path now. docs/shelf.md
 --
 --   shelf_folder.new({ history, folder_at, path_of, find, tools }) -> ShelfFolder
---     folder_at(path): the folder of the disk there. path_of(address) -> the path, or nil. tools: results.Tools
+--     folder_at(path): the folder of the disk there. path_of(address) -> the path, or nil. now(path) -> where what was at this path is by now (everything.kept_on_disk's
+--       now_at), or nil if nothing is known of it; without it, everything is where its entry says. tools: results.Tools
 --     find(address, told): everything.things_at's: what is at an address that has no path
 --   ShelfFolder:
 --     folder: a folders.Folder. What isn't at its path anymore is a link that leads nowhere. What is kept by an address without a path, such as a row of a list or a
 --       web address, is a link to that address: looked for each time the shelf is listed, not followed
 --     items() -> what is on it, newest first, as far as known; item(name) -> the one with this name, or nil
 --     read(told): told(items), when they're read again. follow(hear) -> stop: hear() once they have been read after a change
---   Item: path: of a file or folder. at: the address of anything else that is kept by its address. Neither: the copy itself is what is there.
+--   Item: path: of a file or folder, where it is now. written: the path that its entry has, which is the one that it had when it was put there. at: the address of anything else that is kept by its address. Neither: the copy itself is what is there.
 --     name: stays the same while the program runs
 local files = require("files.file")
 local folders = require("folders.folder")
@@ -22,8 +23,8 @@ local thing = require("everything.thing")
 
 local M = {}
 
---: Item = { copy = shelves.Copy, name = String, path = Optional(String), at = Optional(String) }
---: Options = { history = histories.History, folder_at = Function({ String }, { folders.Folder }), path_of = Function({ String }, { Optional(String) }), find = Function({ String, Function({ things_at.Found }, {}) }, {}), tools = results.Tools }
+--: Item = { copy = shelves.Copy, name = String, path = Optional(String), at = Optional(String), written = Optional(String) }
+--: Options = { history = histories.History, folder_at = Function({ String }, { folders.Folder }), path_of = Function({ String }, { Optional(String) }), now = Optional(Function({ String }, { Optional(String) })), find = Function({ String, Function({ things_at.Found }, {}) }, {}), tools = results.Tools }
 --: ShelfFolder = { folder = folders.Folder, items = Function({}, { List(Item) }), item = Function({ String }, { Optional(Item) }), read = Function({ Function({ List(Item) }, {}) }, {}), follow = Function({ Function({}, {}) }, { Function({}, {}) }) }
 
 function M.new(o)
@@ -38,10 +39,10 @@ function M.new(o)
 		if not first or first.type ~= handed.OWN then return nil, nil end
 		local _, addresses = handed.read((first.read(0, first.size)) or "")
 		local at = #addresses == 1 and addresses[1] or nil
-		local path = at and o.path_of(at)
-		return path, not path and at and thing.place(at) or nil
+		local written, now = at and o.path_of(at), o.now
+		return written and now and now(written) or written, not written and at and thing.place(at) or nil, written
 	end
-	--: is_function(path_of, { shelves.Copy }, { Optional(String), Optional(String) })
+	--: is_function(path_of, { shelves.Copy }, { Optional(String), Optional(String), Optional(String) })
 	local function name_for(copy, path, is_taken)
 		--: is(copy, shelves.Copy); is(path, Optional(String)); is(is_taken, Set(String))
 		local before = names[copy.id]
@@ -61,10 +62,10 @@ function M.new(o)
 				if before then is_taken[before] = true end
 			end
 			for i, one in ipairs(all) do
-				local path, at = path_of(one)
+				local path, at, written = path_of(one)
 				local name = name_for(one, path, is_taken)
 				is_taken[name], new_names[one.id] = true, name
-				now[i] = { copy = one, name = name, path = path, at = at }
+				now[i] = { copy = one, name = name, path = path, at = at, written = written }
 				new[name] = now[i]
 			end
 			items, by_name, names = now, new, new_names

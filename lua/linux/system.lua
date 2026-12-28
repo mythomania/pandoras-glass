@@ -98,7 +98,8 @@
 --     windows(told): told(the windows of all programs: title, process number and application id, as wayland.other_windows has them), or told(nil) where the desktop doesn't say them
 --     sound_graph: a sounds.sound_graph.SoundGraph of the user's PipeWire server (sounds.pipewire_graph), which is only looked for when it's first used; its levels come through the
 --       server's PulseAudio protocol (sounds.pulse_levels), at the place of `sound`
---     disk_folders(is_low) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
+--     disk_folders(is_low, met) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what.
+--       met: folders.on_disk's
 --     only_one(name, asked): linux.only_one, for a program that runs once
 --     answering(path, came): linux.answering's serve, at which others wait for an answer
 --     random(n) -> n random bytes
@@ -150,6 +151,7 @@ local networks = require("linux.network")
 local only_one = require("linux.only_one")
 local outline = require("text.outline")
 local paint = require("text.paint")
+local on_disk_files = require("files.on_disk")
 local passing = require("files.passing")
 local saving = require("files.saving")
 local path = require("path")
@@ -195,10 +197,10 @@ local BUS_MS = 250
 --: extends(inflate.Decoder, http.Decoder)
 
 -- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
-local function watched_folders(about, start, now_ms, is_low)
-	--: is(about, watching.Options); is(start, starting.Start); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean))
+local function watched_folders(about, start, now_ms, is_low, met)
+	--: is(about, watching.Options); is(start, starting.Start); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.Status }, {})))
 	local watch = watching(about)
-	local disk = folders({ start = start, wake = about.socket.wake, now_ms = now_ms, watch = watch.file, is_low = is_low })
+	local disk = folders({ start = start, wake = about.socket.wake, now_ms = now_ms, watch = watch.file, is_low = is_low, met = met })
 	return { at = disk.at, copy = disk.copy, outline = disk.outline, move_all = disk.move_all, glance = disk.glance, measure = disk.measure, close = function()
 		disk.close()
 		watch.close()
@@ -673,9 +675,9 @@ return function(opts)
 			return companion.start("everything/page_start.lua", { to })
 		end,
 		saving = function() return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log }) end,
-		disk_folders = function(is_low)
-			--: is(is_low, Optional(Boolean))
-			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low)
+		disk_folders = function(is_low, met)
+			--: is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.Status }, {})))
+			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low, met)
 		end,
 		only_one = only_one(opts.c, memory, socket, log),
 		answering = require("linux.answering").answering(opts.c, memory, socket, log),
