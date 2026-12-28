@@ -7,6 +7,7 @@
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local processes = require("linux.processes")
+local wakes_of = require("wakes")
 
 -- Room for the descriptors of one recvmsg: more than any sender attaches
 -- (Linux allows 253).
@@ -29,32 +30,93 @@ return function(c, memory, log)
 		return what .. ": " .. (reason and c.strerror(reason) or "unknown error")
 	end
 
-	local watched, events_of = {}, {}
+	-- modes: "read", "write" or "both"
+	local watched, modes = {}, {}
 	--: is(watched, Map(Descriptor, Function({}, {})))
-	--: is(events_of, Map(Descriptor, Number))
-	local wakes = {}
-	--: is(wakes, Map(Function({}, {}), Number))
+	--: is(modes, Map(Descriptor, String))
+	-- The epoll instance, from the first watch on. What it says of a descriptor is the number that it was registered with. Each
+	-- registration has a new one, as the kernel gives the numbers of closed descriptors to new ones, and can still report the old.
+	local instance, last, registered = nil, 0, 0
+	--: is(instance, Optional(Descriptor))
+	local numbers, descriptors = {}, {}
+	--: is(numbers, Map(Descriptor, Number))
+	--: is(descriptors, Map(Number, Descriptor))
+	-- Those that epoll doesn't take: ordinary files, which are always ready, and any once the user has too many (epoll_ctl.2, EPERM and
+	-- ENOSPC). Each wait polls them.
+	local refused = {}
+	--: is(refused, Set(Descriptor))
+	local change, reported = c.new.epoll_event(1), c.new.epoll_event(16)
+	local wakes = wakes_of()
 	local now_ms = processes(c).now_ms
 	local in_handler = false
 
+	-- Returns whether epoll took it.
+	local function register(operation, fd, number, mode)
+		--: is(operation, Number); is(fd, Descriptor); is(number, Number); is(mode, String)
+		local own = instance
+		if not own then return false end
+		change:set_events(0, (mode ~= "write" and c.EPOLLIN or 0) + (mode ~= "read" and c.EPOLLOUT or 0))
+		change:set_data_u64(0, number)
+		return c.epoll_ctl(own, operation, fd, change) ~= nil
+	end
+
+	local function add(fd, mode)
+		--: is(fd, Descriptor); is(mode, String)
+		-- A closed one is for poll, which says so.
+		if fd:is_open() then
+			instance = instance or c.epoll_create1(c.EPOLL_CLOEXEC)
+			last = last + 1
+			if register(c.EPOLL_CTL_ADD, fd, last, mode) then
+				numbers[fd], descriptors[last], registered = last, fd, registered + 1
+				return
+			end
+		end
+		refused[fd] = true
+	end
+
+	local function remove(fd)
+		--: is(fd, Descriptor)
+		local number, is_open = numbers[fd], fd:is_open()
+		refused[fd] = nil
+		if not number then return end
+		numbers[fd], descriptors[number], registered = nil, nil, registered - 1
+		local own = instance
+		if own and is_open then c.epoll_ctl(own, c.EPOLL_CTL_DEL, fd, nil) end
+	end
+
+	-- A descriptor that was closed before it was stopped can't be removed any more, and is reported for as long as a duplicate of it
+	-- is open, such as in another process (epoll.7, "Questions and answers"). Only a new instance doesn't have it.
+	local function renew()
+		if instance then c.close(instance) end
+		instance, registered, numbers, descriptors, refused = nil, 0, {}, {}, {}
+		for fd in pairs(watched) do add(fd, modes[fd] or "read") end
+	end
+
 	-- Calls handler() whenever fd is readable (with mode "write", writable; with
 	-- "both", either), has hung up or failed, while a recv or M.wait waits;
-	-- handler nil stops it. A recv inside a handler serves no others.
+	-- handler nil stops it; do so before closing fd. A recv inside a handler serves no others.
 	function M.watch(fd, handler, mode)
 		--: is(fd, Descriptor)
 		--: is(handler, Optional(Function({}, {})))
 		--: is(mode, Optional(String))
-		watched[fd] = handler
-		events_of[fd] = handler and (mode == "both" and c.POLLIN + c.POLLOUT or mode == "write" and c.POLLOUT or c.POLLIN) or nil
+		local new = (mode == "both" or mode == "write") and mode or "read"
+		if not handler then
+			remove(fd)
+		elseif not watched[fd] then
+			add(fd, new)
+		elseif new ~= modes[fd] then
+			local number = numbers[fd]
+			if number and not (fd:is_open() and register(c.EPOLL_CTL_MOD, fd, number, new)) then
+				remove(fd)
+				refused[fd] = true
+			end
+		end
+		watched[fd], modes[fd] = handler, handler and new or nil
 	end
 
 	-- Calls handler() once, while a recv or M.wait waits, when processes.now_ms has reached
 	-- time; time nil stops it. A handler has one time: a new one replaces it.
-	function M.wake(handler, time)
-		--: is(handler, Function({}, {}))
-		--: is(time, Optional(Number))
-		wakes[handler] = time
-	end
+	M.wake = wakes.set
 
 	-- Returns what went wrong, or nil.
 	local function serve(handler)
@@ -68,6 +130,55 @@ return function(c, memory, log)
 		return not ok and (err or "a handler failed") or nil
 	end
 
+	-- Waits for epoll's descriptors, those of list, and fd, if there is one -> those of the first two that are ready, whether fd is, and
+	-- C's reason if that failed.
+	local function look(others, list, fd, timeout_ms)
+		--: is(others, Optional(Descriptor)); is(list, List(Descriptor)); is(fd, Optional(Descriptor)); is(timeout_ms, Number)
+		local ready, is_ready = {}, false
+		--: is(ready, List(Descriptor))
+		if fd or #list > 0 or not others then
+			-- fd is behind the others, so it's seen as ready if they are because of it. A negative one, as in a new struct, is passed over (poll.2).
+			local p = c.new.pollfd(#list + 2)
+			if others then
+				p:set_fd(0, others)
+				p:set_events(0, c.POLLIN)
+			end
+			for i, other in ipairs(list) do
+				p:set_fd(i, other)
+				p:set_events(i, (modes[other] ~= "write" and c.POLLIN or 0) + (modes[other] ~= "read" and c.POLLOUT or 0))
+			end
+			if fd then
+				p:set_fd(#list + 1, fd)
+				p:set_events(#list + 1, c.POLLIN)
+			end
+			-- If fd is watched as well, epoll only reports it during this when fd itself is ready. Otherwise room to write would end the wait.
+			local number, mode = fd and others and numbers[fd] or nil, fd and modes[fd] or "read"
+			if fd and number and mode ~= "read" then register(c.EPOLL_CTL_MOD, fd, number, "read") end
+			local n, reason = c.poll(p, timeout_ms)
+			if fd and number and mode ~= "read" then register(c.EPOLL_CTL_MOD, fd, number, mode) end
+			if not n then return ready, false, reason end
+			for i, other in ipairs(list) do
+				if p:get_revents(i) ~= 0 then ready[#ready + 1] = other end
+			end
+			is_ready = p:get_revents(#list + 1) ~= 0
+			if p:get_revents(0) == 0 then return ready, is_ready end
+			timeout_ms = 0
+		end
+		if not others then return ready, is_ready end
+		-- Room for all, so that none has to wait for another turn.
+		if reported:size() < registered then reported = c.new.epoll_event(2 * registered) end
+		local n, reason = c.epoll_wait(others, reported, timeout_ms < 0 and -1 or timeout_ms)
+		if not n then return ready, is_ready, reason end
+		local is_left_over = false
+		for i = 0, n - 1 do
+			local other = descriptors[reported:get_data_u64(i)]
+			if not other or not other:is_open() then is_left_over = true elseif other ~= fd then ready[#ready + 1] = other end
+		end
+		if is_left_over then renew() end
+		return ready, is_ready
+	end
+	--: is_function(look, { Optional(Descriptor), List(Descriptor), Optional(Descriptor), Number }, { List(Descriptor), Boolean, Optional(Number) })
+
 	-- Waits until fd, if there is one, or a watched descriptor is ready or a
 	-- time of wake has come, and serves all but fd. Returns whether fd is ready
 	-- and whether any were served, or nil, false and why.
@@ -76,33 +187,25 @@ return function(c, memory, log)
 		local list = {}
 		--: is(list, List(Descriptor))
 		if not in_handler then
-			for other in pairs(watched) do
+			for other in pairs(refused) do
 				if other ~= fd then list[#list + 1] = other end
 			end
-			for _, time in pairs(wakes) do
+			local time = wakes.first()
+			if time then
 				local left = math.max(0, math.ceil(time - now_ms()))
 				timeout_ms = timeout_ms < 0 and left or math.min(timeout_ms, left)
 			end
 		end
-		-- fd is behind the others. A negative one, as in a new struct, is passed over (poll.2).
-		local p = c.new.pollfd(#list + 1)
-		if fd then
-			p:set_fd(#list, fd)
-			p:set_events(#list, c.POLLIN)
-		end
-		for i, other in ipairs(list) do
-			p:set_fd(i - 1, other)
-			p:set_events(i - 1, events_of[other] or 0)
-		end
-		local n, reason = c.poll(p, timeout_ms)
-		if not n then
+		local ready, is_ready, reason = look(not in_handler and instance or nil, list, fd, timeout_ms)
+		if reason then
 			if reason == c.EINTR then return false, false end
 			return nil, false, message("poll", reason)
 		end
 		local served = false
-		for i, other in ipairs(list) do
+		for _, other in ipairs(ready) do
+			-- One before it may have stopped it.
 			local handler = watched[other]
-			if p:get_revents(i - 1) ~= 0 and handler then
+			if handler then
 				served = true
 				local err = serve(handler)
 				if err then
@@ -112,22 +215,19 @@ return function(c, memory, log)
 			end
 		end
 		if not in_handler then
-			local due, now = {}, now_ms()
-			--: is(due, List(Function({}, {})))
-			for handler, time in pairs(wakes) do
-				if time <= now then due[#due + 1] = handler end
-			end
-			for _, handler in ipairs(due) do
-				-- One before it may have stopped it.
-				if wakes[handler] then
-					wakes[handler] = nil
+			local now = now_ms()
+			for _, handler in ipairs(wakes.due(now)) do
+				-- One before it may have stopped it, or given it a later time.
+				local time = wakes.time_of(handler)
+				if time and time <= now then
+					wakes.set(handler, nil)
 					served = true
 					local err = serve(handler)
 					if err then log(err) end
 				end
 			end
 		end
-		return p:get_revents(#list) ~= 0, served
+		return is_ready, served
 	end
 
 	-- Waits without a socket of one's own, at most timeout_ms (-1: without an

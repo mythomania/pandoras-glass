@@ -63,6 +63,85 @@ function T.a_wait_ends_when_a_time_has_come()
 	a:close() b:close()
 end
 
+function T.whatever_can_be_watched()
+	local c = support.libc
+	local a, b = pair()
+	local x, y = pair()
+	-- An ordinary file is always ready, and keeps nobody else from their turn.
+	local file = assert(c.open(support.BUNDLED, c.O_RDONLY + c.O_CLOEXEC))
+	local of_file, of_other = 0, 0
+	sockets.watch(file, function() of_file = of_file + 1 end)
+	sockets.watch(x.fd, function() of_other = of_other + #x:recv(16, 0).data end)
+	y:send("12")
+	eq(sockets.wait(1000), true) eq(of_file, 1) eq(of_other, 2)
+	sockets.watch(file, nil)
+	c.close(file)
+	eq(sockets.wait(0), false)
+	-- A socket's own recv waits until there is something to read, whatever else it's watched for.
+	local heard = 0
+	sockets.watch(a.fd, function() heard = heard + 1 end, "write")
+	local start = support.now_ms()
+	eq(a:recv(16, 20).data, "") eq(heard, 0)
+	assert(support.now_ms() - start >= 20)
+	eq(sockets.wait(1000), true) eq(heard, 1)
+	for _, s in ipairs({ a, b, x, y }) do s:close() end
+end
+
+-- Closed before it was stopped, while the open file lives on: nothing is left of it, also for the next descriptor with its number.
+function T.a_descriptor_that_was_closed_first()
+	local c = support.libc
+	local a, b = pair()
+	local fd = a.fd
+	local number, of_old, of_new = fd:get_number(), 0, 0
+	local duplicate = assert((c.dup(number)))
+	sockets.watch(fd, function() of_old = of_old + 1 end)
+	b:send("x")
+	c.close(fd)
+	sockets.watch(fd, nil)
+	local x, y = pair()
+	eq(x.fd:get_number(), number)
+	sockets.watch(x.fd, function() of_new = of_new + 1 end)
+	eq(sockets.wait(0), false)
+	local start = support.now_ms()
+	eq(sockets.wait(20), false)
+	assert(support.now_ms() - start >= 20)
+	y:send("x")
+	eq(sockets.wait(1000), true) eq(of_old, 0) eq(of_new, 1)
+	c.close(duplicate)
+	for _, s in ipairs({ b, x, y }) do s:close() end
+end
+
+function T.times_in_order()
+	local wakes, times, random = require("wakes")(), {}, 1
+	local function any(most)
+		random = random * 16807 % 2147483647
+		return random % most + 1
+	end
+	local list = {}
+	for i = 1, 50 do list[i] = function() end end
+	for _ = 1, 3000 do
+		local one, time = list[any(50)], any(4) > 1 and any(100) or nil
+		wakes.set(one, time)
+		times[one] = time
+		local now, first, due = any(100), nil, {}
+		for _, own in pairs(times) do first = math.min(first or own, own) end
+		eq(wakes.first(), first)
+		for _, handler in ipairs(wakes.due(now)) do due[handler] = true end
+		for _, handler in ipairs(list) do
+			eq(wakes.time_of(handler), times[handler])
+			eq(due[handler] == true, times[handler] ~= nil and times[handler] <= now)
+		end
+	end
+	-- One that is due can give another that is due a later time.
+	local ran = {}
+	local first, second
+	function first() ran[#ran + 1] = "first" sockets.wake(second, support.now_ms() + 100000) end
+	function second() ran[#ran + 1] = "second" sockets.wake(first, support.now_ms() + 100000) end
+	sockets.wake(first, 0) sockets.wake(second, 0)
+	eq(sockets.wait(0), true) eq(#ran, 1)
+	sockets.wake(first, nil) sockets.wake(second, nil)
+end
+
 function T.as_much_as_there_is_room_for()
 	local a, b = pair()
 	local data = support.memory.view(("0123456789"):rep(100000))
