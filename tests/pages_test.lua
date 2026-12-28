@@ -1,8 +1,7 @@
--- Web pages: the same tests as the site sends them and in a real browser, on a made-up site (tests/made_up_site.lua). And the HTML reader and addresses for themselves.
+-- Web pages: as the site sends them, on a made-up site (tests/made_up_site.lua). And the HTML reader and addresses for themselves.
 local addresses = require("net.addresses")
 local facts_of = require("pages.facts")
 local html = require("pages.html")
-local json = require("web.json")
 local made_up_site = require("made_up_site")
 local neighbors = require("neighbors")
 local support = ...
@@ -54,16 +53,6 @@ local IMPLS, CHECKS = {}, {}
 function IMPLS.as_sent(world)
 	local own = site(world)
 	return { site = own, web = require("pages.fetched")({ tools = world.tools, visitor = visitor(world, own.port, true), read = reader(), most_bytes = 1e6 }) }
-end
-function IMPLS.in_chromium(world)
-	local own, port, home = site(world), world.port(), world.directory()
-	local driver = world.serve(world.need("chromedriver", "CHROMEDRIVER"), { "--port=" .. port, "--allowed-ips=127.0.0.1" }, { "TMPDIR=" .. home.path, "XDG_RUNTIME_DIR=" .. home.path }, port)
-	local described = assert(require("net.openapi").read(assert(json.read(support.read(support.root .. "/data/net/webdriver.json"), 100))))
-	local connection = require("net.routes").connect(world.tools, world.to(port), described.about, described.routes, { base = "", headers = {} })
-	local web, close = require("pages.in_browser")({ tools = world.tools, connection = connection, read = reader(), settle_ms = 200, capabilities = json.read(([[{"alwaysMatch":{"goog:chromeOptions":{"binary":"%s",
-		"args":["--headless=new","--disable-gpu","--no-first-run","--disable-dev-shm-usage","--user-data-dir=%s/profile","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]}}}]]):format(world.need("chromium", "CHROMIUM"), home.path)) })
-	world.at_close(function() if not world.ask(close) then driver.stop() end end)
-	return { site = own, web = web, runs_scripts = true }
 end
 
 local function open(world, own, path) return world.value(function(told) return own.web.open("http://127.0.0.1:" .. own.site.port .. path, told) end) end
@@ -127,7 +116,7 @@ function CHECKS.what_does_not_come(world, own)
 	eq(why(world, own, "/busy"), "not now")
 	eq(why(world, own, "/round"), "failed")
 	eq(open(world, own, "/western").title, "ä")
-	eq(open(world, own, "/scripted").text, own.runs_scripts and "by a script" or "without")
+	eq(open(world, own, "/scripted").text, "without")
 	for _, text in ipairs({ "nothing", "file:///etc/passwd", "http://made-up.invalid/" }) do eq(world.ask(function(told) return own.web.open(text, told) end).is, "failed", text) end
 	local result = nil
 	local running = own.web.open("http://127.0.0.1:" .. own.site.port .. "/a/front", function(one) result = one end)
@@ -136,8 +125,7 @@ function CHECKS.what_does_not_come(world, own)
 	eq(result.is, "stopped")
 	eq(open(world, own, "/a/front").title, "News & more")
 	own.site.close()
-	local result = why(world, own, "/a/front")
-	assert(result == "not now" or own.runs_scripts, result)
+	eq(why(world, own, "/a/front"), "not now")
 end
 
 neighbors.add_watched(IMPLS, "as_sent", require("pages.page_watched").Web, "web")

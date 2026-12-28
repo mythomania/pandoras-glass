@@ -330,6 +330,8 @@ function Viewing:fit(w, h, screen_w, screen_h, density)
 	-- Heights only count where a page asks for them, and then it's laid out anew.
 	if density ~= room.density or h ~= room.h then self.laid = nil end
 	self.pieces = {}
+	-- Whoever shows a piece has it as it was in the other room: whether it's too wide, and what is in it.
+	self.changes:wrote("")
 end
 
 function Viewing:restyle()

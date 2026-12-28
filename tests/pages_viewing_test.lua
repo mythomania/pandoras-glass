@@ -371,7 +371,7 @@ function CHECKS.searched(world, source, eq)
 	trial:key("f", "ctrl")
 	trial:need("textbox", "Find in The UI")
 	trial:type("screen reader")
-	eq(status():find("so far") ~= nil or status() == "Searching…", true, "in parts: " .. status())
+	eq(status():find("^%d+ of %d+%+") ~= nil or status() == "Searching…", true, "in parts: " .. status())
 	for _ = 1, 200 do trial:wait(1) end
 	local count = tonumber(status():match("of (%d+):"))
 	local text = support.read(support.root .. "/docs/ui.md"):rep(8):lower():gsub("%s+", " ")

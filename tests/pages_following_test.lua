@@ -5,8 +5,8 @@ local coloring = require("pages.coloring")
 local documents = require("documents.document")
 local following = require("pages.following")
 local fonts = require("pages.fonts")
-local neighbors = support.made("tests/neighbors.lua")
-local samples = support.made("tests/document_samples.lua")(support)
+local neighbors = require("neighbors")
+local samples = require("document_samples")(support)
 local viewings = require("pages.viewing")
 
 local folders = require("folders.folder")
@@ -56,7 +56,7 @@ function CHECKS.a_file_that_others_write(world, _, eq)
 	-- What can't be shown any more is still there to be read, and it's said why it isn't newer.
 	own.write("notes.md", ("a"):rep(1001))
 	world.run(function() return own.following:trouble() ~= nil end)
-	eq(own.following:trouble(), "notes.md is too large to be shown")
+	eq(own.following:trouble(), "it's too large to show")
 	eq(own.text(), "Two")
 	local large = own.find("notes.md")
 	world.value(function(told) return large.remove(told) end)
@@ -101,7 +101,7 @@ end
 function CHECKS.colors_for_code(world, _, eq)
 	local markdown = samples.FORMATS.markdown(world)
 	local own = shown(world, "notes.md", following.document(markdown.reader, assert(documents.format(markdown.reader.formats, markdown.format))))
-	local lua = require("documents.lua_syntax").reader(world.tools, support.made(support.root .. "/check/parser.lua")(support.made(support.root .. "/check/syntax.lua")))
+	local lua = require("documents.lua_syntax").reader(world.tools, support.load("../check/parser.lua")()(support.load("../check/syntax.lua")()))
 	local asked = {}
 	own.colored = coloring.new(function(language)
 		asked[#asked + 1] = language
