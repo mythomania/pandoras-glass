@@ -20,7 +20,7 @@ permissions:
 jobs:
   # ── Pins + content-hash verification ────────────────────────────────────────
   # tools/sources.txt is the pin: version, address and SHA-256 of every download
-  # a binary is built from. tools/sources.sh checks that hash at each download,
+  # a binary is built from. tools/sources.lua checks that hash at each download,
   # so a build never uses a source that isn't the pinned one.
   #
   # tools/vendored.txt is the marker the commit job writes alongside the binaries
@@ -28,7 +28,7 @@ jobs:
   # or LuaJIT, for one target) the pin it was built from, the run that built it,
   # and the SHA-256 of each of its files. A unit's pin covers its lines of
   # tools/sources.txt, the Alpine Linux it is built in, and our own files that
-  # go into it (tools/vendored.sh says which). When a unit's pin matches the
+  # go into it (tools/vendored.lua says which). When a unit's pin matches the
   # recorded one, it isn't built at all: only the units in the matrix below get
   # a job.
   #
@@ -44,16 +44,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify vendored binaries' content hashes
-        run: tools/vendored.sh verify
+        run: bin/luajit tools/vendored.lua verify
       - name: Compare each unit's pin to its vendored pin
         id: check
         run: |
-          matrix="$(tools/vendored.sh matrix)"
+          matrix="$(bin/luajit tools/vendored.lua matrix)"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   # ── One job per unit whose pin isn't the vendored one ───────────────────────
   # Each on a runner of its target's processor, inside the Alpine Linux that
-  # tools/sources.txt pins (tools/vendored.sh build): musl is what the bundled
+  # tools/sources.txt pins (tools/vendored.lua build): musl is what the bundled
   # LuaJIT and its libraries are built for. What is for Windows is built there
   # too, with Alpine's MinGW-w64.
 
@@ -71,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build (via Alpine Docker)
-        run: tools/vendored.sh build "${{ matrix.target }}" "${{ matrix.unit }}" out
+        run: bin/luajit tools/vendored.lua build "${{ matrix.target }}" "${{ matrix.unit }}" out
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.unit }}-${{ matrix.target }}
@@ -98,7 +98,7 @@ jobs:
           # Copies each artifact's files to where they lie in the repository,
           # with the file modes git has for them, and records the unit in
           # tools/vendored.txt with its pin, this run and its files' hashes.
-          tools/vendored.sh place "$RUNNER_TEMP/artifacts" \
+          bin/luajit tools/vendored.lua place "$RUNNER_TEMP/artifacts" \
             "run-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT@$GITHUB_SHA" > "$RUNNER_TEMP/placed"
           cat "$RUNNER_TEMP/placed"
           units="$(sed -n 's/^placed //p' "$RUNNER_TEMP/placed" | paste -s -d, - | sed 's/,/, /g')"

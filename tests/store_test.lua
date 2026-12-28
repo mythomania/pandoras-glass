@@ -1,0 +1,783 @@
+-- The store (things.store): what it keeps, who can do what with what they were handed, history and undo.
+local support = ...
+local packed = require("things.packed")
+local stores = require("things.store")
+
+local opened = support.load("store/opened.lua")
+local options, open, finish, with_file, with_store, refused, list_of, text_has, words, manga, standing_still, OCR = opened.options, opened.open, opened.finish, opened.with_file, opened.with_store, opened.refused, opened.list_of, opened.text_has, opened.words, opened.manga, opened.standing_still, opened.OCR
+local eq, memory = support.eq, support.memory
+
+local T = {}
+
+-- What is kept --------------------------------------------------------------------------------------------------------------
+
+function T.what_is_said_is_there_after_opening_again()
+	with_file(function(path)
+		local keeper = open(path)
+		local store = keeper.person
+		local one, other = store.new(), store.new()
+		local long = ("Ünï 時間 "):rep(5000)
+		store.change({ "begin" }, function()
+			one.set("title", "One") one.set("size", 0.1) one.set("is_new", false) one.set("text", long) one.set("empty", "") one.set("none", nil)
+			one.set_link("next", other)
+			one.add("tags", other, "b")
+		end)
+		keeper.settle(function() end)
+		keeper.close()
+		keeper = open(path)
+		one = assert(keeper.person.thing(one.id))
+		eq(one.text("title"), "One") eq(one.number("size"), 0.1) eq(one.flag("is_new"), false) eq(one.text("text"), long) eq(one.text("empty"), "")
+		eq(one.text("none"), nil) eq(#one.said("none"), 1) eq(#one.said("nothing"), 0)
+		eq(one.link("next").id, other.id) eq(one.links("tags")[1].id, other.id)
+		-- Another type than expected is nothing, not an error.
+		eq(one.number("title"), nil) eq(one.text("size"), nil) eq(one.link("title"), nil) eq(one.flag("next"), nil)
+		eq(keeper.person.thing(other.id), nil, "nothing was said about it")
+		eq(keeper.person.named("song/1").id, keeper.person.named("song/1").id)
+		assert(keeper.person.named("song/1").id ~= keeper.person.named("song/2").id)
+		keeper.close()
+	end)
+end
+
+function T.after_an_error_nothing_of_a_change_is_there()
+	with_store(function(store)
+		local one = store.new()
+		store.change({ "begin" }, function() one.set("title", "Before") end)
+		local songs = store.find({ kind = "song" })
+		eq(songs.count(), 0)
+		refused("no more", store.change, { "x" }, function()
+			one.set("title", "After") one.set("kind", "song") one.set("new field", 1)
+			store.new().set("title", "Another")
+			eq(songs.count(), 1, "in the middle of it")
+			error("no more", 0)
+		end)
+		eq(one.text("title"), "Before") eq(songs.count(), 0) eq(#store.log(), 1) eq(#one.was("new field"), 0)
+		refused("outside of a change", one.set, "title", "x")
+		refused("a change inside of a change", store.change, { "x" }, function() store.change({ "y" }, function() end) end)
+		refused("isn't UTF-8", store.change, { "x" }, function() one.set("title", "\255") end)
+		refused("not a number", store.change, { "x" }, function() one.set("title", 0 / 0) end)
+		-- Nothing was written, so there is nothing to look up or to take back.
+		store.change({ "x" }, function() one.set("title", "Before") end)
+		eq(#store.log(), 1)
+	end)
+end
+
+function T.a_program_never_writes_over_a_person()
+	with_store(function(store, keeper)
+		local page = manga(keeper)
+		local ocr = keeper.for_program(OCR, page)
+		local bubble = ocr.new()
+		ocr.change({ "read" }, function() bubble.set("text", "the m00n is red") end)
+		local mine = store.thing(bubble.id)
+		eq(mine.text("text"), "the m00n is red") eq(mine.link("of").id, page.id)
+		store.change({ "correct" }, function() mine.set("text", "The moon is red") end)
+		local newer = keeper.for_program({ program = "ocr", version = "1.3" }, page)
+		newer.change({ "again" }, function() newer.thing(bubble.id).set("text", "the moon is re0") end)
+		eq(mine.text("text"), "The moon is red")
+		local said = mine.said("text")
+		eq(#said, 2) eq(said[1].author.program, "") eq(said[2].value, "the moon is re0") eq(said[2].author.version, "1.3")
+		store.change({ "never mind" }, function() mine.unsay("text") end)
+		eq(mine.text("text"), "the moon is re0")
+		store.change({ "there's no bubble" }, function() mine.set("text", nil) end)
+		eq(mine.text("text"), nil)
+	end)
+end
+
+-- Who can do what -------------------------------------------------------------------------------------------------------------
+
+-- Everything that can be reached from what is handed out, by fields and by calling what only reads.
+function T.what_is_handed_out_leads_no_further()
+	with_store(function(store, keeper)
+		local page, sword, mark, diary = manga(keeper)
+		local ocr = keeper.for_program(OCR, page)
+		local function only_functions(record, what)
+			for key, value in pairs(record) do
+				if type(value) ~= "function" and not (key == "id" and type(value) == "string") then error(what .. " has " .. key, 0) end
+			end
+			eq(getmetatable(record), nil)
+		end
+		only_functions(ocr, "a store") only_functions(ocr.thing(page.id), "a thing") only_functions(ocr.thing(page.id).look(), "a look")
+		only_functions(ocr.doing("x"), "undo") only_functions(ocr.at(1), "the past") only_functions(store, "the person's store")
+		eq(ocr.by, nil) eq(ocr.for_program, nil) eq(ocr.settle, nil) eq(ocr.thing(page.id).look().set, nil) eq(ocr.thing(page.id).look().was, nil)
+		-- Knowing an id or a name is not enough.
+		eq(ocr.thing(diary.id), nil) eq(ocr.thing(sword.id), nil) eq(ocr.at(1).thing(diary.id), nil)
+		local song = store.named("song/1")
+		store.change({ "x" }, function() song.set("title", "Song") end)
+		assert(ocr.named("song/1").id ~= song.id)
+		eq(ocr.named("song/1").text("title"), nil)
+		-- What is found, listed and looked up is only from in here.
+		eq(ocr.find({}).count(), 2) eq(ocr.at(1).find({}).count(), 2) eq(ocr.find({ conditions = text_has("secret") }).count(), 0)
+		for _, entry in ipairs(ocr.log()) do
+			eq(entry.says, nil, "words of others")
+			for _, id in ipairs(entry.things()) do assert(id == page.id or id == mark.id) end
+		end
+		eq(#page.log(), 1) eq(page.log()[1].says, "begin")
+	end)
+end
+
+function T.a_smaller_store_shows_only_the_titles_of_what_it_links_to()
+	with_store(function(store, keeper)
+		local page, sword, mark, diary = manga(keeper)
+		local ocr = keeper.for_program(OCR, page)
+		local shown = ocr.thing(mark.id).links("shows")[1]
+		eq(shown.id, sword.id) eq(shown.text("title"), "Sword")
+		for _, read in ipairs({ function() return shown.text("text") end, function() return shown.said("text") end, function() return shown.was("text") end,
+			function() return shown.look().text("text") end, function() return shown.at(1).text("text") end, function() return shown.parts() end,
+			function() return shown.log() end, function() return shown.links("tags") end, function() return shown.before("text") end }) do
+			refused("only the title of this can be read here", read)
+		end
+		refused("this isn't in here", ocr.within, shown)
+		for _, change in ipairs({ function() shown.set("title", "mine") end, function() shown.delete() end, function() shown.unsay("title") end,
+			function() shown.put_back(0) end, function() shown.set_link("of", ocr.thing(page.id)) end, function() shown.add("tags", shown, "a") end }) do
+			pcall(ocr.change, { "x" }, change)
+		end
+		refused("this can't be changed here", ocr.change, { "x" }, function() shown.put_back(0) end)
+		eq(#sword.log(), 1, "nobody changed it")
+		-- The page itself leads to its entries.
+		eq(page.parts()[1].links("shows")[1].text("text"), "about the sword")
+		eq(diary.text("text"), "secret")
+	end)
+end
+
+function T.nobody_speaks_as_somebody_else()
+	with_store(function(store, keeper)
+		local page, _, mark = manga(keeper)
+		refused("a program needs a name", keeper.for_program, { program = "", version = "" }, page)
+		local author = { program = "ocr", version = "1" }
+		local ocr = keeper.for_program(author, page)
+		-- Neither afterwards, nor in what is made from it.
+		author.program = ""
+		local inner = ocr.within(ocr.thing(mark.id))
+		inner.change({ "x" }, function() inner.thing(mark.id).set("title", "mine") end)
+		eq(mark.said("title")[1].author.program, "ocr")
+		refused("this change belongs to a different author", store.change, { "x" }, function() ocr.thing(page.id).set("title", "forged") end)
+		refused("this change belongs to a different author", ocr.change, { "x" }, function() page.set("title", "forged") end)
+		eq(page.text("title"), "Chapter 3")
+		-- Its undo is its own, whatever it calls it.
+		store.doing("page").change({ "rename" }, function() page.set("title", "Chapter 4") end)
+		eq(ocr.doing("page").says(), nil) eq(#ocr.doing("page").step(false).changed, 0) eq(#ocr.thing(page.id).doing("page").step(false).changed, 0)
+		eq(page.text("title"), "Chapter 4")
+	end)
+end
+
+-- Anybody can make a table that looks like a thing or a word, or change one.
+function T.what_was_not_handed_out_opens_nothing()
+	with_store(function(store, keeper)
+		local page, sword, _, diary = manga(keeper)
+		local ocr = keeper.for_program(OCR, page)
+		local here = ocr.thing(page.id)
+		local copy = {}
+		for key, value in pairs(here) do copy[key] = value end
+		copy.id = diary.id
+		local everything = keeper.for_program({ program = "reader", version = "1" })
+		-- A program that is handed one thing, not the store.
+		local only = everything.thing(page.id)
+		local forged = {}
+		for key, value in pairs(only) do forged[key] = value end
+		forged.id = diary.id
+		refused("this is no thing of this store", ocr.change, { "x" }, function() here.set_link("next", copy) end)
+		refused("this is no thing of this store", ocr.within, copy)
+		refused("this is no thing of this store", keeper.for_program, OCR, copy)
+		refused("this is no thing of this store", only.change, { "x" }, function() only.set_link("next", forged) end)
+		refused("this is no thing of this store", only.change, { "x" }, function() only.add("next", { id = diary.id }, "a") end)
+		-- Changing the id of a real one doesn't make it another.
+		only.id = diary.id
+		only.change({ "x" }, function() only.set_link("next", only) end)
+		eq(only.link("next").id, page.id)
+		-- One that shows only its title doesn't become more by linking to it from a thing that shows all.
+		local title_only = keeper.for_program({ program = "reader", version = "1" }, page).parts and nil or ocr.thing(page.id).parts()[1].links("shows")[1]
+		eq(title_only.id, sword.id)
+		refused("of another store", only.change, { "x" }, function() only.set_link("next", title_only) end)
+		-- Words.
+		refused("words come from", only.change, { { thing = diary.id, field = "text", after = true } }, function() only.set("a", 1) end)
+		local word = only.after("a")
+		word.thing, word.field = diary.id, "text"
+		only.change({ "this: ", word }, function() only.set("a", 2) end)
+		eq(only.log()[1].says, "this: 2")
+	end)
+end
+
+function T.lists_and_words_say_nothing_about_what_is_outside()
+	with_store(function(store, keeper)
+		local page, sword, mark = manga(keeper)
+		local ocr = keeper.for_program(OCR, page)
+		-- What a link leads to is known by its id.
+		local by_text = ocr.find({ order = "text" })
+		eq(by_text.name(sword.id), "") eq(select(2, by_text.index_of(sword.id)), false)
+		-- Where it would be in the list would tell what it says.
+		ocr.change({ "x" }, function() for _, text in ipairs({ "a", "b" }) do ocr.new().set("text", text) end end)
+		local place = by_text.index_of(sword.id)
+		store.change({ "x" }, function() sword.set("text", "zzz") end)
+		eq(by_text.index_of(sword.id), place)
+		eq(ocr.find({ links = { shows = sword.id } }).count(), 1, "its own mark")
+		-- A word from before there was anything to hide.
+		local later = store.new()
+		store.change({ "x" }, function() mark.set_link("next", later) end)
+		local word = ocr.thing(mark.id).link("next").after("text")
+		store.change({ "x" }, function() later.set("text", "hidden") end)
+		pcall(ocr.change, { "it says ", word }, function() ocr.thing(page.id).set("a", 1) end)
+		for _, entry in ipairs(ocr.log()) do assert(not (entry.says or ""):find("hidden", 1, true), entry.says) end
+	end)
+end
+
+function T.nothing_leaves_or_enters_a_smaller_store()
+	with_store(function(store, keeper)
+		local page, sword, mark, diary = manga(keeper)
+		local ocr = keeper.for_program(OCR, page)
+		local mine, here = ocr.new(), ocr.thing(mark.id)
+		ocr.change({ "x" }, function() mine.set("text", "x") end)
+		local shown = here.links("shows")[1]
+		for _, change in ipairs({ function() mine.set_link("of", shown) end, function() mine.set_link("of", nil) end, function() mine.unsay("of") end,
+			function() here.set_link("of", shown) end, function() ocr.thing(page.id).set_link("of", mine) end, function() mine.set("of", "x") end,
+			function() mine.add("of", here, "a") end }) do
+			refused("can't be moved out of here", ocr.change, { "x" }, change)
+		end
+		ocr.change({ "from one part to another" }, function() mine.set_link("of", here) end)
+		eq(store.thing(mine.id).link("of").id, mark.id)
+		-- Something that is only linked to until now isn't free for whoever comes first.
+		local later = store.new()
+		store.change({ "x" }, function() mark.set_link("next", later) end)
+		refused("this can't be changed here", ocr.change, { "x" }, function() here.link("next").set("text", "mine") end)
+		-- Moved away by the person, it can't be reached any more, not by undo either.
+		local doing = ocr.doing("x")
+		doing.change({ "y" }, function() mine.set("text", "y") end)
+		store.change({ "move" }, function() store.thing(mine.id).set_link("of", diary) end)
+		eq(ocr.thing(mine.id), nil)
+		refused("only the title", mine.text, "text")
+		local back = doing.step(false)
+		eq(#back.changed, 0) eq(back.left[1].id, mine.id) eq(back.left[1].why, "elsewhere") eq(store.thing(mine.id).text("text"), "y")
+		eq(sword.text("text"), "about the sword")
+	end)
+end
+
+function T.things_on_each_other_in_a_circle_end_nowhere()
+	with_store(function(store, keeper)
+		local page = manga(keeper)
+		local ocr = keeper.for_program(OCR, page)
+		local one, other = ocr.new(), ocr.new()
+		ocr.change({ "x" }, function() one.set("text", "one") other.set("text", "other") other.set_link("of", one) end)
+		ocr.change({ "x" }, function() one.set_link("of", other) end)
+		-- They are on no page any more, and nothing waits for an end.
+		eq(ocr.thing(one.id), nil) eq(ocr.find({}).count(), 2) eq(#page.parts(), 1) eq(#ocr.log(), 1)
+		eq(store.thing(one.id).parts()[1].id, other.id) eq(store.find({}).count(), 6)
+		store.change({ "x" }, function() store.thing(one.id).set_link("of", page) end)
+		eq(ocr.thing(other.id).text("text"), "other") eq(ocr.find({}).count(), 4)
+		-- The page itself in a circle with its part.
+		store.change({ "x" }, function() page.set_link("of", store.thing(other.id)) end)
+		eq(ocr.find({}).count(), 4) eq(ocr.thing(page.id).text("title"), "Chapter 3")
+	end)
+end
+
+-- Undo and history --------------------------------------------------------------------------------------------------------------
+
+function T.undo_leaves_what_others_wrote_since()
+	with_store(function(store, keeper)
+		local page = manga(keeper)
+		local doing = store.doing("page")
+		doing.change({ "rename “", page.before("title"), "” to “", page.after("title"), "”" }, function() page.set("title", "Mine") page.set("number", 8) end)
+		eq(doing.says(), "rename “Chapter 3” to “Mine”")
+		local ocr = keeper.for_program(OCR, page)
+		ocr.change({ "x" }, function() ocr.thing(page.id).set("title", "Its own") end)
+		store.change({ "elsewhere" }, function() page.set("title", "Theirs") end)
+		local back = doing.step(false)
+		eq(words(back.changed), page.id) eq(#back.left, 1) eq(back.left[1].id, page.id) eq(back.left[1].field, "title") eq(back.left[1].why, "changed")
+		eq(page.text("title"), "Theirs") eq(page.number("number"), 7) eq(#page.said("title"), 2)
+		eq(doing.says(), nil) eq(select(2, doing.says()), "rename “Chapter 3” to “Mine”")
+		eq(page.log()[1].says, "take back: rename “Chapter 3” to “Mine”")
+		doing.step(true)
+		eq(page.number("number"), 8) eq(page.text("title"), "Theirs")
+		doing.step(false)
+		-- Something else done after going back: there's no way forth any more.
+		doing.change({ "number" }, function() page.set("number", 9) end)
+		eq(doing.says(), "number") eq(select(2, doing.says()), nil)
+		eq(#doing.step(true).changed, 0) eq(page.number("number"), 9)
+	end)
+end
+
+-- Two windows delete the same song: whoever takes theirs back doesn't speak for the other.
+function T.undo_takes_back_only_ones_own_word()
+	with_store(function(store)
+		local song, part = store.new(), store.new()
+		store.change({ "x" }, function() song.set("title", "One") part.set("title", "Line") part.set_link("of", song) end)
+		local one, other = store.doing("one"), store.doing("other")
+		local function delete() song.delete() end
+		one.change({ "delete" }, delete) other.change({ "delete" }, delete)
+		local back = one.step(false)
+		eq(#back.changed, 0) eq(#back.left, 2) eq(back.left[1].why, "deleted") eq(back.left[1].field, "gone") eq(back.change, nil)
+		eq(song.is_gone(), true)
+		-- Nobody else stands behind it now.
+		back = other.step(false)
+		eq(#store.log(), 4) eq(back.change, 4)
+		eq(#back.changed, 0) eq(back.left[1].why, "said") eq(song.is_gone(), true)
+
+		-- The other way round: whoever comes back to what somebody else said leaves it to them.
+		song.change({ "x" }, function() song.restore() end)
+		eq(song.is_gone(), false) eq(part.is_gone(), false)
+		one.change({ "delete" }, delete) other.change({ "delete" }, delete)
+		eq(other.step(false).left[1].why, "said") eq(#one.step(false).changed, 2) eq(song.is_gone(), false) eq(part.is_gone(), false)
+		-- And again, in the order in which it was done.
+		eq(#one.step(true).changed, 2) eq(song.is_gone(), true)
+		eq(#other.step(true).changed, 0) eq(#one.step(false).changed, 0) eq(song.is_gone(), true)
+		-- What went at once comes back at once, however often it was said.
+		song.change({ "x" }, function() song.restore() end)
+		eq(song.is_gone(), false) eq(part.is_gone(), false)
+	end)
+end
+
+function T.undo_that_takes_back_nothing_is_no_change()
+	with_store(function(store)
+		local song, doing = store.new(), store.doing("a window")
+		doing.change({ "bring in" }, function() song.set("title", "One") song.set("kind", "song") end)
+		doing.change({ "rename" }, function() song.set("title", "Two") end)
+		store.change({ "delete" }, function() song.delete() end)
+		local before = #store.log()
+		local back = doing.step(false)
+		eq(#back.changed, 0) eq(#back.left, 1) eq(back.left[1].id, song.id) eq(back.left[1].field, "title") eq(back.left[1].why, "deleted") eq(back.change, nil)
+		eq(#store.log(), before) eq(song.text("title"), "Two")
+		-- There's nothing to do again, and the next step is about what was done before that.
+		local says, again = doing.says()
+		eq(says, "bring in") eq(again, nil)
+		eq(#doing.step(true).changed, 0) eq(#store.log(), before)
+		store.change({ "x" }, function() song.restore() end)
+		eq(song.text("title"), "Two") eq(song.is_gone(), false)
+
+		-- Somebody else did the same already.
+		doing.change({ "rename" }, function() song.set("title", "Three") end)
+		store.change({ "x" }, function() song.set("title", "Two") end)
+		back = doing.step(false)
+		eq(back.left[1].why, "already") eq(back.change, nil)
+		-- Nothing at all was done.
+		back = store.doing("nobody").step(false)
+		eq(#back.changed + #back.left, 0) eq(back.change, nil)
+	end)
+end
+
+-- Undoing what made a page: nothing may be left on something that isn't there.
+function T.undo_of_a_page_takes_what_programs_put_on_it_along()
+	with_store(function(store, keeper)
+		local page, mark, doing = store.new(), store.new(), store.doing("a window")
+		doing.change({ "new page" }, function() page.set("kind", "page") page.set("title", "One") mark.set("kind", "part") mark.set_link("of", page) end)
+		local ocr = keeper.for_program(OCR, page)
+		local line, note = ocr.new(), ocr.new()
+		ocr.change({ "read" }, function() line.set("text", "a line") note.set("text", "on the mark") note.set_link("of", ocr.thing(mark.id)) end)
+		local all = store.find({})
+		eq(all.count(), 4)
+		local back = doing.step(false)
+		eq(#back.changed, 4) eq(#back.left, 0) eq(all.count(), 0) eq(page.is_gone(), true) eq(store.thing(note.id).is_gone(), true)
+		refused("is deleted", ocr.change, { "x" }, function() ocr.new().set("text", "late") end)
+		eq(#doing.step(true).changed, 4) eq(all.count(), 4) eq(#page.parts(), 2) eq(page.text("title"), "One")
+
+		-- A person has written on it since: then it's no longer only this change that it's there for.
+		store.change({ "correct" }, function() store.thing(line.id).set("text", "a better line") end)
+		back = doing.step(false)
+		eq(#back.changed, 0) eq(back.left[1].why, "changed") eq(back.change, nil) eq(all.count(), 4)
+
+		-- With nothing else on it, nothing of it stays, and nothing can be put there from then on.
+		local other = store.new()
+		doing.change({ "new page" }, function() other.set("title", "Two") end)
+		local late = keeper.for_program(OCR, other)
+		eq(#doing.step(false).changed, 1) eq(other.is_gone(), false) eq(all.count(), 4)
+		refused("is deleted", late.change, { "x" }, function() late.new().set("text", "late") end)
+		refused("is deleted", store.change, { "x" }, function() mark.set_link("of", other) end)
+		eq(#doing.step(true).changed, 1) eq(other.text("title"), "Two")
+	end)
+end
+
+-- What was on something comes back only with it.
+function T.undo_puts_nothing_on_what_is_deleted()
+	with_store(function(store)
+		local page, line, doing = store.new(), store.new(), store.doing("a window")
+		store.change({ "x" }, function() page.set("title", "One") line.set("text", "a line") line.set_link("of", page) end)
+		doing.change({ "delete" }, function() line.delete() end)
+		store.change({ "x" }, function() page.delete() end)
+		eq(doing.step(false).left[1].why, "deleted") eq(line.is_gone(), true)
+		store.change({ "x" }, function() page.restore() line.restore() end)
+		eq(line.is_gone(), false)
+		local other = store.new()
+		doing.change({ "move" }, function() other.set("title", "Two") line.set_link("of", other) end)
+		store.change({ "x" }, function() page.delete() end)
+		local back = doing.step(false)
+		eq(line.link("of").id, other.id) eq(#back.changed, 0) eq(other.is_gone(), false)
+		-- The line can't go back, so what it's on can't go either.
+		eq(back.left[1].field .. " " .. back.left[1].why, "title changed") eq(back.left[2].field .. " " .. back.left[2].why, "of deleted")
+	end)
+end
+
+function T.a_list_gives_all_its_ids_at_once()
+	with_store(function(store, keeper)
+		store.change({ "x" }, function()
+			for i = 1, 200 do
+				local new = store.new()
+				new.set("kind", i % 50 == 0 and "rare" or "song") new.set("title", "Song " .. i * 7919 % 211)
+			end
+		end)
+		finish(keeper)
+		for _, query in ipairs({ { kind = "song" }, { kind = "rare" }, { conditions = text_has("song 1") }, { conditions = text_has("nothing") }, {} }) do
+			local list = store.find(query)
+			local ids = list.ids()
+			eq(#ids, list.count())
+			for i, id in ipairs(ids) do eq(id, list.key_at(i)) end
+		end
+	end)
+end
+
+-- Changes that take long ----------------------------------------------------------------------------------------------------------
+
+function T.a_change_that_takes_long_is_seen_as_a_whole()
+	with_store(function(store, keeper, path)
+		local second = open(path)
+		local songs = {}
+		store.change({ "x" }, function() for i = 1, 40 do songs[i] = store.new() songs[i].set("kind", "song") songs[i].set("title", "Song") end end)
+		finish(keeper)
+		local list, theirs, doing = store.find({ kind = "song" }), second.person.find({ kind = "song" }), store.doing("a window")
+		second.notice()
+		eq(list.count(), 40) eq(theirs.count(), 40)
+		standing_still(function()
+			local order, count = {}, nil
+			local function ended(name) return function(why) order[#order + 1] = why or name end end
+			eq(doing.change({ "delete all" }, function()
+				-- Whoever writes sees what they wrote, in a list that others look at as well.
+				for i, song in ipairs(songs) do
+					song.delete()
+					if i == 2 then eq(list.count(), 38) end
+				end
+				count = list.count()
+			end, ended("all")), false)
+			-- What is done meanwhile comes after it, and finds what it left.
+			eq(store.change({ "rename" }, function() songs[1].set("title", songs[1].is_gone() and "deleted" or "there") end, ended("rename")), false)
+			eq(doing.step(false, function(why, back) order[#order + 1] = why or "back " .. #back.changed end), nil)
+			local last = 0
+			for _ = 1, 20 do
+				keeper.work(0)
+				local waiting, wrote = keeper.waiting()
+				eq(waiting, 3) assert(wrote and wrote >= last, "it doesn't say how far it is")
+				last = wrote
+				eq(list.count(), 40) eq(songs[1].is_gone(), false) eq(#store.log(), 1) eq(doing.says(), nil)
+				second.notice() eq(theirs.count(), 40)
+				eq(keeper.settle(function() end), false)
+			end
+			assert(last > 5)
+			-- Others have to wait with what they write.
+			eq(second.person.change({ "x" }, function() second.person.thing(songs[2].id).set("title", "Theirs") end, ended("theirs")), false)
+			local is_seen, of = false, nil
+			while keeper.waiting() > 0 do
+				keeper.work(0)
+				if order[1] and not order[2] then is_seen = is_seen or list.count() == 0 end
+				if order[2] then of = select(3, keeper.waiting()) or of end
+			end
+			eq(count, 0) eq(is_seen, true) eq(of, 40)
+			while second.waiting() > 0 do second.work(0) end
+			eq(words(order), "all rename back 40 theirs")
+		end)
+		keeper.notice()
+		eq(list.count(), 40) eq(songs[1].text("title"), "deleted") eq(songs[2].text("title"), "Theirs")
+		eq(#store.log(), 5) eq(store.log()[4].says, "delete all") eq(select(2, doing.says()), "delete all")
+		second.close()
+	end)
+end
+
+function T.a_change_finds_the_parts_that_it_has_just_put_on_something()
+	with_store(function(store)
+		local page, part, other = store.new(), store.new(), store.new()
+		store.change({ "x" }, function()
+			page.set("kind", "page") part.set("title", "Part") other.set("title", "Other")
+			part.set_link("of", page)
+			eq(#page.parts(), 1)
+			other.set_link("of", page)
+			page.delete()
+		end)
+		eq(part.is_gone(), true) eq(other.is_gone(), true)
+	end)
+end
+
+function T.nothing_of_a_long_change_stays_if_it_fails_or_the_program_ends()
+	with_store(function(store, keeper, path)
+		local song = store.new()
+		store.change({ "x" }, function() song.set("title", "One") end)
+		standing_still(function()
+			local why
+			eq(store.change({ "wrong" }, function()
+				for i = 1, 20 do store.new().set("title", "New " .. i) end
+				song.set("title", "Two")
+				error("no more", 0)
+			end, function(reason) why = reason end), false)
+			while keeper.waiting() > 0 do
+				eq(store.find({}).count(), 1)
+				keeper.work(0)
+			end
+			eq(why, "no more") eq(song.text("title"), "One") eq(store.find({}).count(), 1) eq(#store.log(), 1)
+			-- Somebody opens it while it's under way, as if this program had ended there.
+			store.change({ "later" }, function() for i = 1, 20 do store.new().set("title", "New " .. i) end end)
+			for _ = 1, 10 do keeper.work(0) end
+			assert(select(2, keeper.waiting()) > 5)
+			local other = open(path)
+			eq(other.person.find({}).count(), 1) eq(#other.person.log(), 1)
+			other.close()
+			eq(keeper.close(), 0)
+		end)
+		local again = open(path)
+		eq(again.person.find({}).count(), 21) eq(#again.person.log(), 2)
+		again.close()
+		keeper.close = function() end
+	end)
+end
+
+-- What a change calls may be something that can't stand still, or something that stands still itself.
+function T.a_long_change_can_do_what_any_change_can()
+	with_store(function(store, keeper)
+		standing_still(function()
+			local count, trouble = 0, nil
+			local words_of_it = {}
+			store.change({ "x" }, function()
+				local text = ("a b c d "):gsub("%a", function(letter)
+					local new = store.new()
+					new.set("title", letter)
+					words_of_it[#words_of_it + 1] = new
+				end)
+				eq(text, "a b c d ")
+				table.sort(words_of_it, function(a, b)
+					a.set("asked", true)
+					return a.text("title") > b.text("title")
+				end)
+				local list = coroutine.wrap(function() for i = 1, 5 do store.new().set("title", "n" .. i) coroutine.yield(i) end end)
+				for _ = 1, 5 do count = count + list() end
+				refused("a change inside of a change", store.change, { "y" }, function() end)
+			end, function(why) trouble = why end)
+			while keeper.waiting() > 0 do keeper.work(0) end
+			eq(trouble, nil) eq(count, 15) eq(words_of_it[1].text("title"), "d") eq(store.find({}).count(), 9)
+		end)
+	end)
+end
+
+function T.undo_is_there_after_opening_again()
+	with_file(function(path)
+		local keeper = open(path)
+		local page = manga(keeper)
+		for n = 1, 3 do keeper.person.doing("page").change({ "change " .. n }, function() page.set("number", n) end) end
+		keeper.person.doing("page").step(false)
+		keeper.close()
+		keeper = open(path)
+		local doing = keeper.person.doing("page")
+		eq(doing.says(), "change 2") eq(select(2, doing.says()), "change 3")
+		page = assert(keeper.person.thing(page.id))
+		doing.step(false) eq(page.number("number"), 1) doing.step(false) eq(page.number("number"), 7)
+		for _ = 1, 3 do doing.step(true) end
+		eq(page.number("number"), 3)
+		keeper.close()
+	end)
+end
+
+function T.any_earlier_state_can_be_seen_and_brought_back()
+	with_store(function(store, keeper)
+		local page, sword, mark = manga(keeper)
+		local ocr = keeper.for_program(OCR, page)
+		ocr.change({ "read" }, function() ocr.thing(page.id).set("language", "ja") end)
+		store.change({ "change all" }, function() page.set("title", "Other") mark.take("shows", sword) sword.delete() end)
+		ocr.change({ "read again" }, function() ocr.thing(page.id).set("language", "en") end)
+		local later = store.new()
+		store.change({ "something new" }, function() later.set("kind", "page") later.set("title", "Later") end)
+		-- A field: what it was, who said so and when.
+		local was = page.was("title")
+		eq(#was, 2) eq(was[1].value(), "Other") eq(was[2].value(), "Chapter 3") eq(was[2].ended, was[1].change) eq(was[1].ended, nil)
+		eq(was[1].says, "change all") eq(was[2].author.program, "") assert(was[1].time > was[2].time)
+		eq(#page.was("title", 3), 1) eq(#page.was("title", nil, 1), 1) eq(page.was("language")[2].author.program, "ocr")
+		-- A thing.
+		eq(page.at(2).text("title"), "Chapter 3") eq(page.at(2).text("language"), "ja") eq(page.at(1).text("language"), nil) eq(page.at(0).text("title"), nil)
+		eq(#mark.at(2).links("shows"), 1) eq(#mark.at(3).links("shows"), 0) eq(sword.at(2).is_gone(), false) eq(sword.at(3).is_gone(), true)
+		-- Everything.
+		eq(store.at(2).find({ kind = "page" }).count(), 1) eq(store.at(2).thing(store.at(2).find({ kind = "page" }).key_at(1)).text("title"), "Chapter 3")
+		eq(store.at(2).find({ kind = "entry" }).count(), 1) eq(store.at(3).find({ kind = "entry" }).count(), 0) eq(store.at(0).find({}).count(), 0)
+		eq(store.moment(was[2].time), 1) eq(store.moment(0), 0) eq(store.moment(math.huge), 5)
+		eq(#store.log(), 5) eq(store.log(4, 2)[1].change, 3) eq(#store.log(4, 2), 2) eq(words(store.log()[1].things()), later.id)
+		-- Back: one field, all of it, and that taken back again.
+		local doing = store.doing("back")
+		doing.change({ "the title as it was" }, function() page.put_back(2, "title") end)
+		eq(page.text("title"), "Chapter 3") eq(page.text("language"), "en")
+		doing.change({ "as it was" }, function() store.put_back(2) end)
+		eq(page.text("language"), "ja", "what a program said is said by the person now") eq(page.said("language")[1].author.program, "")
+		eq(page.said("language")[2].value, "en") eq(sword.is_gone(), false) eq(#mark.links("shows"), 1) eq(later.is_gone(), true)
+		eq(store.find({ kind = "page" }).count(), 1)
+		doing.step(false)
+		eq(later.is_gone(), false) eq(sword.is_gone(), true) eq(page.text("language"), "en")
+	end)
+end
+
+-- The first of its kind, looked for in the same change, which then comes to nothing: what it had begun to sort is gone, too.
+function T.a_kind_that_a_failed_change_was_the_first_to_use_is_sorted_later()
+	with_file(function(path)
+		local keeper = open(path)
+		local store = keeper.person
+		refused("no more", store.change, { "x" }, function()
+			store.new().set("kind", "song")
+			eq(store.find({ kind = "song" }).count(), 1)
+			error("no more", 0)
+		end)
+		eq(store.find({ kind = "song", order = "size" }).count(), 0)
+		finish(keeper)
+		local thing = store.new()
+		store.change({ "x" }, function() thing.set("kind", "song") thing.set("title", "One") end)
+		finish(keeper)
+		-- Another one has only what is in the file.
+		local other = open(path)
+		for _, one in ipairs({ keeper, other }) do
+			eq(words(list_of(one.person.find({ kind = "song" }))), thing.id)
+			eq(words(list_of(one.person.find({ conditions = text_has("one") }))), thing.id)
+		end
+		other.close()
+		keeper.close()
+	end)
+end
+
+-- Only what was replaced is kept, with a whole one now and then.
+function T.a_long_text_costs_little_and_every_state_of_it_is_there()
+	with_store(function(store, _, path)
+		local lines = {}
+		for i = 1, 4000 do lines[i] = "Line " .. i .. " of a long text." end
+		local text, all = table.concat(lines, "\n"), {}
+		local book = store.new()
+		store.change({ "begin" }, function() book.set("title", "Book") book.set("text", text) end)
+		all[1] = text
+		local seed = 1
+		for n = 2, 2300 do
+			seed = seed * 16807 % 2147483647
+			local at = seed % #text
+			text = text:sub(1, at) .. " typed " .. n .. text:sub(at + (n % 3 == 0 and 9 or 1))
+			if n % 500 == 0 then text = text:gsub("Line", "Row " .. n) end
+			store.change({ "write" }, function()
+				-- What is written twice in one change counts once.
+				if n % 7 == 0 then book.set("text", "in between") end
+				book.set("text", text)
+			end)
+			all[n] = text
+		end
+		for n = 1, 2300, 77 do assert(book.at(n).text("text") == all[n], n) end
+		local was = book.was("text", nil, 5000)
+		eq(#was, 2300)
+		for _, one in ipairs({ 1, 2, 1000, 2300 }) do assert(was[one].value() == all[2301 - one], one) end
+		local size = support.files.stat(path).size + support.files.stat(path .. "-wal").size
+		-- Whole, it would be 250 MB. The log alone may have 4 MB.
+		assert(size < 12e6, "it takes " .. size)
+	end)
+end
+
+function T.differences_give_back_what_they_were_made_from()
+	local seed = 7
+	local function random(most)
+		seed = seed * 16807 % 2147483647
+		return seed % most + 1
+	end
+	for _ = 1, 3000 do
+		local parts = {}
+		for i = 1, random(400) do parts[i] = string.char(96 + random(3)) end
+		local old = "s" .. table.concat(parts):rep(random(40))
+		local from, to = random(#old), random(#old)
+		local new = "s" .. (old:sub(2, from) .. ("b"):rep(random(9) - 1) .. old:sub(to + 1)):sub(1, random(20000))
+		local difference = packed.difference(old, new)
+		if difference then
+			eq(packed.undiffer(difference, new), old)
+			assert(#difference < #old)
+		end
+	end
+	eq(packed.difference("s" .. ("x"):rep(100), "s"), nil)
+	for _, n in ipairs({ 0, 1, 127, 128, 300, 2 ^ 31, 2 ^ 53 }) do eq(packed.read(packed.number(n), 1), n) end
+end
+
+-- While another process writes -----------------------------------------------------------------------------------------------------------
+
+function T.a_change_waits_its_turn_while_another_process_writes()
+	with_store(function(store, keeper, path)
+		local page = store.new()
+		store.change({ "begin" }, function() page.set("title", "One") page.set("size", 1) end)
+		local other = assert(require("things.rows").open(support.rows, memory, path))
+		local ended, back = {}, nil
+		other:change(function()
+			eq(store.change({ "two" }, function() page.set("title", "Two") end, function(why) ended[#ended + 1] = why or "two" end), false)
+			eq(page.text("title"), "One") eq(keeper.waiting(), 1)
+			-- Later ones come after it, and each reads what the one before wrote.
+			eq(store.doing("d").change({ "size" }, function() page.set("size", #page.text("title") + 10) end, function(why) ended[#ended + 1] = why or "size" end), false)
+			eq(store.change({ "wrong" }, function() page.set("title", "Never") error("no", 0) end, function(why) ended[#ended + 1] = why or "wrong" end), false)
+			eq(store.change({ "wrong" }, function() error("nobody waits for this", 0) end), false)
+			eq(keeper.work(1), 20) eq(keeper.waiting(), 4)
+			eq(keeper.settle(function() end), false)
+		end)
+		opened.logged = {}
+		while keeper.waiting() > 0 do keeper.work(1) end
+		eq(table.concat(ended, " "), "two size no") eq(page.text("title"), "Two") eq(page.number("size"), 13)
+		eq(#opened.logged, 1) assert(opened.logged[1]:find("nobody waits for this", 1, true))
+		eq(store.log()[1].says, "size") eq(#store.log(), 3)
+		other:change(function() eq(store.doing("d").step(false, function(why, what) back = why or what end), nil) end)
+		-- What is done next goes after it, though nobody is in the way any more.
+		eq(store.change({ "three" }, function() page.set("title", "Three") end), true)
+		eq(back.changed[1], page.id) eq(page.number("size"), 1) eq(page.text("title"), "Three")
+		other:change(function() store.change({ "last" }, function() page.set("title", "Last") end) end)
+		eq(keeper.close(), 0)
+		other:close()
+		local again = open(path)
+		eq(again.person.thing(page.id).text("title"), "Last")
+		again.close()
+		-- with_store closes it once more otherwise.
+		keeper.close = function() end
+	end)
+end
+
+function T.settling_goes_on_after_another_process_wrote()
+	with_store(function(store, keeper, path)
+		local other = assert(require("things.rows").open(support.rows, memory, path))
+		store.change({ "x" }, function() store.new().set("a", 1) end)
+		finish(keeper)
+		local settled = 0
+		other:change(function()
+			eq(keeper.settle(function() settled = settled + 1 end), false)
+			eq(keeper.work(1), 20) eq(settled, 0)
+		end)
+		finish(keeper)
+		eq(settled, 1)
+		other:close()
+	end)
+end
+
+function T.closing_says_what_it_could_not_store()
+	with_store(function(store, keeper, path)
+		local other = assert(require("things.rows").open(support.rows, memory, path))
+		store.change({ "x" }, function() store.new().set("a", 1) end)
+		opened.logged, opened.tick = {}, 1000
+		local ok, why = pcall(other.change, other, function()
+			for _ = 1, 2 do store.change({ "x" }, function() store.new().set("a", 2) end) end
+			eq(keeper.close(), 2)
+		end)
+		opened.tick = 0.1
+		other:close()
+		keeper.close = function() end
+		if not ok then error(why, 0) end
+		eq(#opened.logged, 1) assert(opened.logged[1]:find("2 changes are lost", 1, true))
+	end)
+end
+
+function T.what_is_no_text_is_refused_wherever_it_comes_in()
+	with_store(function(store, keeper)
+		local one, bad = store.new(), "a\255"
+		for _, f in ipairs({ function() one.set(bad, "e") end, function() one.set("a", bad) end, function() one.set_link(bad, one) end, function() one.add(bad, one, "a") end,
+			function() one.add("a", one, bad) end, function() one.set("kind", bad) end }) do refused("UTF-8", store.change, { "x" }, f) end
+		refused("UTF-8", store.change, { bad }, function() one.set("a", 1) end)
+		refused("UTF-8", store.change, { one.before(bad) }, function() one.set("a", 1) end)
+		refused("UTF-8", store.doing, bad)
+		refused("UTF-8", one.doing, bad)
+		refused("UTF-8", keeper.for_program, { program = bad, version = "1" })
+		refused("UTF-8", keeper.for_program, { program = "a", version = bad })
+		eq(#store.log(), 0) eq(store.thing(one.id), nil)
+		-- Looking for it finds nothing.
+		eq(one.text(bad), nil) eq(store.find({ kind = bad }).count(), 0) eq(store.find({ conditions = text_has(bad) }).count(), 0)
+	end)
+end
+
+function T.a_newer_store_is_left_alone()
+	with_file(function(path)
+		open(path).close()
+		local database = assert(require("things.rows").open(support.rows, memory, path))
+		database:run("pragma user_version = 99")
+		database:close()
+		local keeper, why = stores.open(options(path))
+		eq(keeper, nil) assert(why:find("newer", 1, true), why)
+	end)
+end
+
+return T

@@ -1,13 +1,16 @@
 -- What the folders of this computer are told of their repositories (everything.repository_signs), by the version control systems that are installed.
 --
---   repositories({ sys, path_of, getenv, log }) -> a Following; nil on a system that doesn't say which programs it has, or can't run them
---     path_of(at): the path of a folder of the disk, or nil. getenv(name)
+--   repositories({ sys, path_of, log }) -> a Following; nil on a system that doesn't say which programs it has, or can't run them
+--     path_of(at): the path of a folder of the disk, or nil.
 --
 -- Each system is one line in `systems` below: a repositories.folder_state. Git is the only one so far.
 -- A repository can come from anybody, and its own settings can make git start programs. So git is always shut in here: it reads the repository, the person's own settings
 -- for git and the system's programs, writes nowhere and has no network. Where nothing can shut it in (no bwrap), it isn't run, and folders have no signs.
 -- A folder is read when its view asks, never before the view has its list; what was told last stays until the next reading is complete.
+local abilities = require("computer.abilities")
+local repository_signs = require("everything.repository_signs")
 local installs = require("commands.installed")
+local running = require("commands.running")
 local folder_state = require("repositories.folder_state")
 local git_folder_state = require("repositories.git_folder_state")
 
@@ -18,34 +21,41 @@ local MAX_SECONDS = 120
 -- What is read is told to the view at most this often.
 local TOLD_MS = 100
 
+--: Options = { sys = abilities.Computer, path_of = Function({ String }, { Optional(String) }), log = Function({ String }, {}) }
+
 return function(o)
+	--: is(o, Options)
 	local sys = o.sys
 	local installed = sys.installed
-	if not installed or not sys.commands then return nil end
+	if not installed then return nil end
+	local commands = sys.commands
+	if not commands then return nil end
 	local environment = {}
 	for _, name in ipairs(HANDED) do
-		local value = o.getenv(name)
+		local value = o.sys.getenv(name)
 		if value then environment[#environment + 1] = name .. "=" .. value end
 	end
-	local confined, confiner = nil, nil
+	local confined, confiner = nil, nil --: is(confined, Optional(running.Commands)); is(confiner, Optional(String))
 	local function start_git()
 		local wall, path = installs.find(installed, "bwrap"), installs.find(installed, "git")
 		if not wall or not path then return nil end
-		if wall ~= confiner then confined, confiner = sys.commands(wall), wall end
+		local kept = wall == confiner and confined or commands(wall)
+		confined, confiner = kept, wall
 		-- The path of a program that is shut in is looked up inside: a link from a folder that isn't there leads nowhere.
-		local program = confined.open(sys.files.realpath(path) or path)
+		local program = kept.open(sys.files.realpath(path) or path)
 		if not program then return nil end
-		local reads, home, config = {}, o.getenv("HOME"), o.getenv("XDG_CONFIG_HOME")
+		local reads, home, config = {}, o.sys.getenv("HOME"), o.sys.getenv("XDG_CONFIG_HOME")
 		if not config or config == "" then config = home and home .. "/.config" end
 		for _, one in ipairs({ home and home .. "/.gitconfig", config and config .. "/git" }) do
-			if one and one:sub(1, 1) == "/" and sys.files.kind(one) then reads[#reads + 1] = confined.place(one, "read") end
+			if one and one:sub(1, 1) == "/" and sys.files.kind(one) then reads[#reads + 1] = kept.place(one, "read") end
 		end
-		return { program = program, place = function(at) return confined.place(at, "read") end, reads = reads, environment = environment }
+		return { program = program, place = function(at) return kept.place(at, "read") end, reads = reads, environment = environment }
 	end
+	--: is_function(start_git, {}, { Optional(git_folder_state.Started) })
 	local systems = folder_state.first({ git_folder_state.new({ files = sys.files, start = start_git, max_seconds = MAX_SECONDS }) })
 	local complained = {}
 
-	return { follow = function(folder_at, changed)
+	local out = { follow = function(folder_at, changed)
 		local path = o.path_of(folder_at)
 		if not path then return nil end
 		-- shown, every: what the view is told now. fresh: what a reading has so far.
@@ -116,5 +126,6 @@ return function(o)
 			reading = nil
 			if stop then stop() end
 		end }
-	end }
+	end } --: is(out, repository_signs.Following)
+	return out
 end

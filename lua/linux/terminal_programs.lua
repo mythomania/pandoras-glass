@@ -162,7 +162,7 @@ return function(options)
 		c.kill(self.pid, c.SIGKILL)
 	end
 
-	return function(command, size, on)
+	local function start(command, size, on)
 		--: is(command, Command)
 		--: is(size, Size)
 		--: is(on, On)
@@ -242,4 +242,7 @@ return function(options)
 		self:watch()
 		return self
 	end
+	--: extends(Program, starting.Started)
+	--: is(start, starting.Start)
+	return start
 end

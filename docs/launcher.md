@@ -124,7 +124,7 @@ For a calculation, a conversion, an address, a command line, and for offers such
 
 ### The list
 
-One record per source, in a list that `everything/start.lua` and `everything/starting/search_sources.lua` make [C]. Defaults that the user can change are data in `everything/shipped.lua`, like labels and shortcuts.
+One record per source, in a list that `everything/starting/main.lua` and `everything/starting/search_sources.lua` make [C]. Defaults that the user can change are data in `everything/shipped.lua`, like labels and shortcuts.
 
 | Field | Meaning | Reference [R] | Others [S] |
 |---|---|---|---|
@@ -299,7 +299,7 @@ Starting programs: [Desktop Entry Specification](http://specifications.freedeskt
 
 On branch `launcher`, December 27, 2026. Tried once each with made-up files: in a private headless sway 1.12 with software rendering, the page in headless Chromium 158 in a network of its own, and the portal key in a private Hyprland 0.57.2 on the built-in graphics. Nothing was tried on the user's desktop, on GNOME or KDE, or on Windows.
 
-**The list of sources** (`lua/everything/sources.lua`). The search window (`everything/finder.lua`) takes a list of `Source` and no longer names any itself. Actions, recently opened things, files, and the program's own two switches are four sources built in `everything/program.lua`, where the window is opened; calculator, units and applications come from `everything/start.lua`. Labels and scope words are data in `shipped.sources`. The page in a browser has actions, recent things, files and its open windows itself (`page/everything/start.js`), and asks the computer for calculator, units, notes and tasks (web.md, "Search").
+**The list of sources** (`lua/everything/sources.lua`). The search window (`everything/finder.lua`) takes a list of `Source` and no longer names any itself. Actions, recently opened things, files, and the program's own two switches are four sources built in `everything/program.lua`, where the window is opened; calculator, units and applications come from `everything/starting/main.lua`. Labels and scope words are data in `shipped.sources`. The page in a browser has actions, recent things, files and its open windows itself (`page/everything/start.js`), and asks the computer for calculator, units, notes and tasks (web.md, "Search").
 
 | Design | Built | Differs |
 |---|---|---|

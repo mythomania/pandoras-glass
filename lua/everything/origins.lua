@@ -4,6 +4,7 @@
 --   origins.PROPERTY: the name of the property with the address (https://www.freedesktop.org/wiki/CommonExtendedAttributes/)
 --   origins.properties(address, is_converted) -> those for a new file
 --   origins.link_in(text) -> the address in the content of such a file, or nil
+local files_on_disk = require("files.on_disk")
 local property = require("finding.property")
 local thing_windows = require("everything.thing_window")
 
@@ -12,8 +13,7 @@ local M = {}
 -- Set to "yes" where a browser gave a picture that it had converted, instead of the file at that address.
 M.CONVERTED = "everything.converted"
 
---: Attribute = { name = String, text = String }
---: Options = { attributes = Function({ String }, { Optional(List(Attribute)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
+--: Options = { attributes = Function({ String }, { Optional(List(files_on_disk.Attribute)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
 
 M.PROPERTY = "xdg.origin.url"
 -- Only these: a link that somebody else made could start a program with others.

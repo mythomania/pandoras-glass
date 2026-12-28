@@ -113,7 +113,7 @@ Not designed. What this design does so that it can come later without changing i
 
 ## 7. Encoders we don't have
 
-Our FFmpeg builds decode only, on purpose: "Code that isn't there can't have security holes" (media.md). Encoders would be a separate library that only a writing process loads, in the same sandbox, built by a script like `tools/films.sh` with its checksum in the repository, not committed.
+Our FFmpeg builds decode only, on purpose: "Code that isn't there can't have security holes" (media.md). Encoders would be a separate library that only a writing process loads, in the same sandbox, built by a script like `tools/films.lua` with its checksum in the repository, not committed.
 
 **Installed programs stay savers.** The user: "proprietary formats we should eventually support if theres external software that users could run for it right". A saver is an interface, and a program the person has installed can implement it, as ImageMagick and FFmpeg do in `picture_savers.lua`: it gets a value and a format and returns the content and its losses, run in the sandbox with one input and an empty folder. That is the way to formats we'll never write ourselves (PSD, HEIC with a licensed encoder, a camera maker's raw converter): the format appears in the list while its program is installed.
 
@@ -184,7 +184,7 @@ Each with what would be taken if nothing is said.
 - **Not built yet:** other formats, many things at once, losses said before starting beyond the note in the list, savers behind `media.saving`.
 - **A typed number** is the format's own quality as its usual programs have it: "JPEG, quality 60/100" (1 to 100), and 0 to 100 for WebP and AVIF. Nothing is mapped between formats.
 - **WebP, AVIF and GIF, also animated:** written, checked by `check/all`, and **not yet run in the app**.
-  - `tools/pictures.sh` builds `libwrite.so` on the computer, as `tools/films.sh` does for films: `tools/write.c` with libwebp 1.6.0, libavif 1.4.2 with libaom 3.15.3 as encoder only, and a GIF encoder of our own; 6.6 MB, all BSD-style (inside libaom also MIT and ISC parts), no threads. 52 s with downloads of about 170 MB. Its checksum is in `lua/picture/libraries.lua`. Only x86_64 Linux so far.
+  - `tools/pictures.lua` builds `libwrite.so` on the computer, as `tools/films.lua` does for films: `tools/write.c` with libwebp 1.6.0, libavif 1.4.2 with libaom 3.15.3 as encoder only, and a GIF encoder of our own; 6.6 MB, all BSD-style (inside libaom also MIT and ISC parts), no threads. 52 s with downloads of about 170 MB. Its checksum is in `lua/picture/libraries.lua`. Only x86_64 Linux so far.
   - `picture/writing.lua` hands the pixels to a locked process (`picture/write_work.lua`) as a file in memory and reads the result back; `picture/crop_file.lua` makes the pixels, with all images of an animation for WebP and GIF, the profile, EXIF and XMP where the format holds them, and says what is lost.
   - The formats are only listed while the library is there. Nothing tells the person yet that building it adds them.
   - `tools/claims/keep.lua` stops at `write`, because it expects every library in `native/`; the kept file was made with a driver that calls its `make`. That needs a fix in keep.lua.

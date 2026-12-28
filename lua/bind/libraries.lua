@@ -29,7 +29,7 @@ return function(root)
 			directories = { c .. "ffmpeg/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/ffmpeg/looked-up.claims" },
 			platforms = all, root = root, kept = c .. "kept/ffmpeg.PLATFORM", builds = {},
-			-- ffmpeg_small, and the full one as tools/films.sh builds it (tools/native.sh).
+			-- ffmpeg_small, and the full one as tools/films.lua builds it (tools/native.lua).
 			also = { ["linux-x86_64"] = { "c89f75cdb81509de", "b6630be1f7f711c4" } } },
 		box3d = { name = "box3d", version = "box3d 0.1.0", headers = { "box3d.h" },
 			directories = { c .. "box3d/", c .. "LIBC/" }, defines = {},
@@ -59,7 +59,7 @@ return function(root)
 			directories = { c .. "colors/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/colors/looked-up.claims" }, platforms = all,
 			root = root, kept = c .. "kept/colors.PLATFORM", builds = {} },
-		-- Not in native/: tools/pictures.sh builds it on the person's computer, always the same, and this is that build.
+		-- Not in native/: tools/pictures.lua builds it on the person's computer, always the same, and this is that build.
 		write = { name = "write", version = "write 1", headers = { "write.h" },
 			directories = { c .. "write/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/write/looked-up.claims" }, platforms = { "linux-x86_64" },

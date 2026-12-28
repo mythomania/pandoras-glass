@@ -4,7 +4,7 @@
 --
 -- any, attack, cases, fewer, guarded, layouts, mistakes, random, or words: the files here. Each is handed `outside`, below.
 -- With an ordinary LuaJIT that isn't built for musl, such as one with AddressSanitizer, attack, cases and random work
--- too: tests/bind/asan_luajit.
+-- too: tests/bind/building.lua.
 local root = arg[0]:match("^(.*)tests/bind/[^/]*$") .. "."
 -- What a library prints before it stops the program would be lost otherwise.
 io.stdout:setvbuf("no")

@@ -1,13 +1,14 @@
 -- "Show font": which font drew the character under the pointer, and why that one. A tool of a window, as a lens is.
 --
 --   font_shown({ confirm, name_of }) -> tool. confirm: everything.confirm's, to show the answer. name_of(face) -> the name of its font, with the style
+local confirms = require("everything.confirm")
 local fonts = require("text.fonts")
 local letter_at = require("draw.letter_at")
+local presentations = require("everything.presentation")
 local shows = require("ui.window")
 local utf8 = require("unicode.utf8")
 
---: Asked = { question = String, about = String, yes = String, no = Optional(String), run = Function({}, {}) }
---: Options = { confirm = Function({ Asked }, {}), say = Function({ String }, {}), name_of = Function({ fonts.Face }, { String }), shown = Function({ String }, { String }) }
+--: Options = { confirm = Function({ confirms.Asked }, {}), say = Function({ String }, {}), name_of = Function({ fonts.Face }, { String }), shown = Function({ String }, { String }) }
 
 -- By the rule that decided.
 local RULES = {
@@ -36,7 +37,7 @@ end
 return function(o)
 	--: is(o, Options)
 	return { id = "show_font", run = function(inside, at)
-		--: is(inside, shows.Inside); is(at, Optional({ x = Number, y = Number }))
+		--: is(inside, shows.Inside); is(at, Optional(presentations.Point))
 		local list = inside.list()
 		local found = list and letter_at(list.contents, at and at.x or inside.input.x, at and at.y or inside.input.y)
 		if not found then return o.say("No text under the pointer.") end

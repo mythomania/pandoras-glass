@@ -1,6 +1,6 @@
 // Asks Chromium and Firefox which properties, pseudo-classes and pseudo-elements they know, for lua/pages/known.lua:
 //
-//   CHROMIUM=... FIREFOX=... tools/css/apart node tools/css/names.mjs > names.json
+//   CHROMIUM=... FIREFOX=... bin/luajit tools/apart.lua node tools/css/names.mjs > names.json
 import { launch } from "./driver.js";
 import fs from "node:fs";
 const dir = process.env.TESTS_APART;

@@ -4,7 +4,7 @@
 --   luajit tests/bind/run.lua layouts <libc or harfbuzz> <x86_64 or aarch64> <file to write> [header ...]
 --
 -- Headers: instead of those of the library. `long long` is read as `long`, which is the same on these platforms, but the
--- compiler complains about it; tests/bind/all knows that.
+-- compiler complains about it; tests/bind/one.lua knows that.
 local outside = ...
 local name, architecture, path = outside.arguments[1], outside.arguments[2], outside.arguments[3]
 local expressions = require("bind.expressions")

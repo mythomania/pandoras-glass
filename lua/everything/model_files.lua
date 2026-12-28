@@ -10,6 +10,7 @@ local files = require("files.file")
 local memories = require("bind.memory")
 local on_disk = require("files.on_disk")
 local openings = require("model.opening")
+local reading = require("model.reading")
 local results = require("results")
 local sources = require("film.source")
 
@@ -19,7 +20,7 @@ local min = math.min
 local PIECE = 4 * 2 ^ 20
 
 --: Beside = Function({ List(String), results.Told(files.File) }, {})
---: Options = { files = on_disk.Files, read_model = Function({ sources.From, Function({ Optional(openings.Model), Optional(String) }, {}) }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Options = { files = on_disk.Files, read_model = Function({ sources.From, reading.Done }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: ModelFiles = { on_disk = Function({ String }, { openings.File }), reached = Function({ files.File, Beside }, { openings.File }) }
 
 return function(o)
