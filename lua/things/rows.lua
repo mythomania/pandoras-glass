@@ -3,7 +3,7 @@
 --
 --   rows.open(library, path) -> database, or nil and why. library: c.sqlite. Makes the file, not its
 --     directory. Several processes can have the same file open; it has to be on a disk of this machine
---   rows.open_to_read(library, uri) -> the same for a file of another program, in which nothing can be changed. The file has to be there. uri: as in sqlite.org/uri.html. If it has a write-ahead log
+--   rows.open_to_read(library, path) -> the same for a file of another program, in which nothing can be changed. The file has to be there. If it has a write-ahead log
 --     and nobody else has it open, SQLite moves the log into the file when this is closed
 --   database:run(sql): statements without values
 --   database:query(sql) -> query, with ? for its values. Made once and asked often
@@ -53,11 +53,11 @@ local function why(self)
 	return self.library.sqlite3_errmsg(self.db) or ""
 end
 
-local function open(library, path, flags, first, ms)
+local function open(library, path, first, ms)
 	--: is(library, c_sqlite.Library)
 	--: is(path, String); is(first, String)
-	--: is(flags, Number); is(ms, Number)
-	local _, db = library.sqlite3_open_v2(path, flags + library.SQLITE_OPEN_EXRESCODE)
+	--: is(ms, Number)
+	local _, db = library.sqlite3_open_v2(path, library.SQLITE_OPEN_READWRITE + library.SQLITE_OPEN_CREATE + library.SQLITE_OPEN_EXRESCODE)
 	if not db then return nil, "cannot open " .. path end
 	-- No statement can damage the file on purpose, such as through writable_schema.
 	library.sqlite3_db_config_SQLITE_DBCONFIG_DEFENSIVE(db, 1)
@@ -73,12 +73,12 @@ local function open(library, path, flags, first, ms)
 	self:wait(WAIT_MS)
 	return self
 end
---: is_function(open, { c_sqlite.Library, String, Number, String, Number }, { Optional(Database), Optional(String) })
+--: is_function(open, { c_sqlite.Library, String, String, Number }, { Optional(Database), Optional(String) })
 
-function M.open_to_read(library, uri)
+function M.open_to_read(library, path)
 	--: is(library, c_sqlite.Library)
-	--: is(uri, String)
-	return open(library, uri, library.SQLITE_OPEN_READONLY + library.SQLITE_OPEN_URI, "pragma query_only = 1; select count(*) from sqlite_master", WAIT_MS)
+	--: is(path, String)
+	return open(library, path, "pragma query_only = 1; select count(*) from sqlite_master", WAIT_MS)
 end
 --: is_function(M.open_to_read, { c_sqlite.Library, String }, { Optional(Database), Optional(String) })
 
@@ -86,7 +86,7 @@ function M.open(library, path)
 	--: is(library, c_sqlite.Library)
 	--: is(path, String)
 	-- With a write-ahead log a small change costs no wait for the disk, and a power cut never leaves half of one.
-	return open(library, path, library.SQLITE_OPEN_READWRITE + library.SQLITE_OPEN_CREATE, "pragma journal_mode = wal", OPENING_MS)
+	return open(library, path, "pragma journal_mode = wal", OPENING_MS)
 end
 --: is_function(M.open, { c_sqlite.Library, String }, { Optional(Database), Optional(String) })
 
@@ -274,7 +274,7 @@ function Query:each(values, f)
 		return true
 	end)
 	self.reading, database.reading = false, database.reading - 1
-	if self.is_live then stop(self, ok or false) end
+	if self.is_live then stop(self, true) end
 	if not ok then error(reason or "", 0) end
 end
 

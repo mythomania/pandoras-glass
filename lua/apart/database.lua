@@ -96,9 +96,10 @@ return function(outside)
 		end
 		local ok, trouble = pcall(function()
 			while step() do
+				-- There is always room for the rest of the row but its texts and bytes.
+				make_room(9 * columns)
 				for i = 0, columns - 1 do
 					local kind = C.sqlite3_column_type(query, i)
-					make_room(9)
 					if kind == INTEGER or kind == FLOAT then
 						room[at] = kind
 						if kind == INTEGER then whole[0] = C.sqlite3_column_int64(query, i) else number[0] = C.sqlite3_column_double(query, i) end
@@ -109,7 +110,7 @@ return function(outside)
 						local bytes = kind == TEXT and ffi.cast("const void *", C.sqlite3_column_text(query, i)) or C.sqlite3_column_blob(query, i)
 						if bytes == nil and kind == TEXT then fail("failed", "out of memory") end
 						local length = bytes ~= nil and C.sqlite3_column_bytes(query, i) or 0
-						make_room(5 + length)
+						make_room(length + 9 * (columns - i))
 						room[at], head[0] = kind, length
 						ffi.copy(room + at + 1, head, 4)
 						if length > 0 then ffi.copy(room + at + 5, bytes, length) end
