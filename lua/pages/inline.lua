@@ -458,7 +458,7 @@ function M.read(pieces, root, options)
 				-- The first of a line that counts for nothing.
 				if has_any or not collapses(style) then spaces = spaces + w end
 				x = x + open + close
-			elseif is_mark(para.cps[i] or 0) and open + close == 0 then
+			elseif span and span.is_mark and w + open + close == 0 then
 				-- It takes no room, and the spaces before it still hang if nothing else follows.
 			else
 				if x + spaces + open + w + close > width + EPS and i > s then

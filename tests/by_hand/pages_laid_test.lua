@@ -366,8 +366,9 @@ local function random_from(seed)
 end
 
 -- Without what browsers have ways of their own for: a line that ends with a soft hyphen (Chromium), and a zero-width space behind a
--- space, before which they break a line, which UAX #14, LB7 doesn't allow (Chromium and Firefox).
-local WORDS = { "a", "word", "and", "another", "one,", "that", "is", "extraordinarily", "long-winded", "(so", "it", "goes)", "on.", "fi", "AVAW", "12.5%", "naïve", "you—me", "http://x.org/a/b?c=d", "un&shy;break&shy;able", "no&nbsp;break", "é", "…", "<br>", "<wbr>", "\n", "\t", "  " }
+-- space, before which they break a line, which UAX #14, LB7 doesn't allow (Chromium and Firefox). Nor with tabs, of which Chromium counts
+-- those behind a marker or an indent, or right before a stop, unlike Firefox; there is one in PAGES.
+local WORDS = { "a", "word", "and", "another", "one,", "that", "is", "extraordinarily", "long-winded", "(so", "it", "goes)", "on.", "fi", "AVAW", "12.5%", "naïve", "you—me", "http://x.org/a/b?c=d", "un&shy;break&shy;able", "no&nbsp;break", "é", "…", "<br>", "<wbr>", "\n", "  " }
 local LENGTHS = { "0", "1px", "3px", "7.5px", "1em", "0.4em", "12px", "20px" }
 local SIZES = { "50px", "120px", "50%", "90%", "10em", "auto", "auto", "auto" }
 local EDGES = { "1px solid", "3px solid", "2px dotted", "0", "5px double red" }
@@ -450,8 +451,8 @@ function T.random_pages()
 	for i = 1, support.setting("PAGES", 150) do
 		local random = random_from((seed + i - 1) * 7919)
 		local source = random_page(random)
-		-- Behind a marker that stands in the line, Chromium counts a tab from the marker on.
-		if source:find("position: inside", 1, true) then source = source:gsub("\t", " ") end
+		-- Chromium drops the space behind a marker that stands in the line, Firefox doesn't.
+		if source:find("position: inside", 1, true) then source = source:gsub("(<li[^>]*>)%s+", "%1") end
 		-- With "anywhere", Chromium gives each soft hyphen a line of its own.
 		if source:find("anywhere", 1, true) then source = source:gsub("&shy;", "") end
 		pages[i] = { html = source, width = ({ 300, 600, 900 })[random(3)], is_outside = true }

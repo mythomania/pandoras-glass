@@ -565,6 +565,8 @@ function M.new(boxed, options)
 							put_markers(content, inner.waiting, ascent)
 						end
 						own.first, own.last = content.first and content.first + edges.top, content.last and content.last + edges.top
+						-- The last baseline of what could scroll is the edge of its margin (CSS Align 3, 9.1).
+						if style.overflow_x ~= "visible" and style.overflow_x ~= "clip" then own.last = tallest + placed.at(style.margin_bottom, wide) end
 						return own
 					end)
 					if trail and not own_h then
