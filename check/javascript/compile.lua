@@ -2,8 +2,8 @@
 --
 -- compile(options) -> outputs, problems, needed_by, module
 --   options: paths: what the page starts with; all that those need is compiled as well: what a file needs is known once it is compiled, and no sooner
---     known: a list of all Lua files. replaced: { [path] = true }: files for which there is JavaScript by hand, which has
---       its own types; TypeScript checks them where the compiled files use it. repository: that of repository.lua
+--     known: a list of all Lua files. replaced: { [path] = path of the other }: files for which there is JavaScript by hand. One that
+--       a compiled file uses is held to the Lua file (stands_in.lua); TypeScript checks its types where the compiled files use it. repository: that of repository.lua
 --     handed?: { path, name }: the type of what the page is handed, see handed.lua. Then there is a "handed.js", and module
 --       is the source of the Lua for the other side of the line
 --     read(path): the source. new_check(): a new checker of checker.lua, with facts
@@ -17,6 +17,8 @@
 --   problems: those of the checker, of all that the paths require; or else what can't be compiled, in the same form. is_of_compiler: the compiler failed
 --     at this file, which says nothing about the file
 --   needed_by: { [path] = path }: why a file is compiled
+local asked = require("javascript.asked")
+local by_hand = require("javascript.by_hand")
 local declare = require("javascript.declare")
 local hand_out = require("javascript.handed")
 local lower = require("javascript.lower")
@@ -24,6 +26,7 @@ local paths = require("javascript.paths")
 local print_js = require("javascript.print")
 local refusals = require("javascript.refusals")
 local source_map = require("javascript.source_map")
+local stands_in = require("javascript.stands_in")
 local syntax = require("syntax")
 local tree = require("javascript.tree")
 
@@ -133,8 +136,20 @@ return function(options)
 		if store then store.finish() end
 		return outputs, check.errors(), needed_by
 	end
-	-- types: { [path] = { [name] = true } }: what is named of each file
-	local waiting, is_done, types = {}, {}, {}
+	-- types: { [path] = { [name] = true } }: what is named of each file. stood_for: { [path] = true }: the replaced files that are used
+	local waiting, is_done, types, stood_for = {}, {}, {}, {}
+	-- What the compiled files use, as asked.lua finds it: used_fields[path][name], used_members[path][class][name] = { file, from, to }, the first
+	-- use in the first file. has_code: { [path] = true }: the files that are compiled.
+	local used_fields, used_members, has_code = {}, {}, {}
+	local function use(into, file, place, ...)
+		local keys = { ... }
+		for index = 1, #keys - 1 do
+			into[keys[index]] = into[keys[index]] or {}
+			into = into[keys[index]]
+		end
+		local before = into[keys[#keys]]
+		if not before or file < before.file then into[keys[#keys]] = { file = file, from = place.from, to = place.to } end
+	end
 	for index = #options.paths, 1, -1 do
 		waiting[#waiting + 1] = options.paths[index]
 	end
@@ -174,7 +189,7 @@ return function(options)
 			-- Only what the page gets is compiled: what a file needs of others is known from what is made of it, and from nothing else.
 			result, key = kept("module", path, {}, function()
 				local lowered = lower(check.facts, path)
-				local made = { problems = lowered.problems, needs = lowered.needs }
+				local made = { problems = lowered.problems, needs = lowered.needs, asked = asked(check.facts(path)) }
 				if #lowered.problems == 0 then
 					local text, marks = print_js(lowered.statements)
 					local name = paths.output(path)
@@ -197,14 +212,74 @@ return function(options)
 				outputs[#outputs + 1] = { name = name, text = result.text, key = key and store.key("text", key) }
 				outputs[#outputs + 1] = { name = name .. ".map", text = result.map, key = key and store.key("map", key) }
 			end
+			if result.text then
+				has_code[path] = true
+				for other, names in pairs(result.asked.fields) do
+					for name, place in pairs(names) do use(used_fields, path, place, other, name) end
+				end
+				for other, classes in pairs(result.asked.members) do
+					for class, names in pairs(classes) do
+						for name, place in pairs(names) do use(used_members, path, place, other, class, name) end
+					end
+				end
+			end
 			for _, other in ipairs(keys(result.needs or {})) do
 				local need = result.needs[other]
 				add_types(other, need.types)
 				if need.is_used and not options.replaced[other] then
 					waiting[#waiting + 1] = other
 					needed_by[other] = needed_by[other] or path
+				elseif need.is_used and is_known[other] then
+					stood_for[other] = true
+					needed_by[other] = needed_by[other] or path
 				end
 			end
+		end
+	end
+	-- The members that are used of classes which the page has no code for, as names alone: what is found of a replaced file depends on them.
+	local members, asked_members = {}, {}
+	for _, path in ipairs(keys(used_members)) do
+		if not has_code[path] then
+			members[path] = {}
+			for _, class in ipairs(keys(used_members[path])) do
+				members[path][class] = {}
+				for _, name in ipairs(keys(used_members[path][class])) do
+					members[path][class][name] = true
+					asked_members[#asked_members + 1] = path .. "\n" .. class .. "\n" .. name
+				end
+			end
+		end
+	end
+	for _, path in ipairs(keys(stood_for)) do
+		local other = options.replaced[path]
+		local source = options.read(other)
+		local fields, named = {}, {}
+		for _, name in ipairs(keys(used_fields[path] or {})) do fields[name] = true end
+		for _, name in ipairs(keys(types[path] or {})) do named[name] = true end
+		local made = kept("stands in", path, { other, source, table.concat(keys(fields), "\n"), table.concat(keys(named), "\n"), table.concat(asked_members, "\n") }, function()
+			local module, unread = by_hand(source)
+			if not module then
+				return { problems = { { file = other, from = unread.from, to = unread.to, message = "can't be held to " .. path .. ", which it replaces in a page: " .. unread.message } } }
+			end
+			return { problems = stands_in({ facts = check.facts(path), facts_of = check.facts, by_hand = module, path = other, fields = fields, types = named, members = members,
+				has_code = function(file) return has_code[file] end }) }
+		end)
+		if not made then return errors() end
+		problems[#problems + 1] = made.failed
+		for _, problem in ipairs(made.problems or {}) do
+			-- Where it is used can be another place by now, with the same names used.
+			local used, places = problem.used, {}
+			for _, name in ipairs(used and used.fields or {}) do
+				places[#places + 1] = used_fields[path][name]
+			end
+			for _, name in ipairs(used and used.names or {}) do
+				places[#places + 1] = used_members[used.file][used.class][(name:gsub("%(%)$", ""))]
+			end
+			local shown = { file = problem.file, from = problem.from, to = problem.to, message = problem.message, text = problem.text, places = {} }
+			for index = 1, math.min(#places, 6) do
+				shown.places[index] = { file = places[index].file, from = places[index].from, to = places[index].to, text = "used here" }
+			end
+			problems[#problems + 1] = shown
 		end
 	end
 	if #problems > 0 then

@@ -2,7 +2,7 @@
 -- --page: adds the Lua modules that the JavaScript in page/ imports. --check: only reports errors, and adds the *_carried.lua modules. handed: the
 -- type of what the page is handed; then there is also handed.js for it, and "../handed.lua" for the line's other side.
 -- docs/javascript.md says how it looks. The standard input lists all files of the repository, each followed by a zero byte. All paths are from its root,
--- which is the current directory. For a Lua file that has a .js of the same path in page/, that one is used.
+-- which is the current directory. For a Lua file that has a .js of the same path in page/, that one is used, and held to the Lua file (javascript/stands_in.lua).
 -- Each goes to output(path, text, key), which start.lua says. fact?(path, name, make): as compile.lua wants it, from one that remembers; without it,
 -- everything is made of the sources anew. may_differ?(): told when the compiler itself fails, so that nobody takes that for what follows from the sources.
 local outside = ...
@@ -16,7 +16,7 @@ for path in outside.input():gmatch("[^%z]+") do
 		known[#known + 1] = path
 	elseif path:find("^page/.*%.js$") then
 		page_files[#page_files + 1] = path
-		replaced["lua/" .. path:match("^page/(.*)%.js$") .. ".lua"] = true
+		replaced["lua/" .. path:match("^page/(.*)%.js$") .. ".lua"] = path
 	end
 end
 local function read(path)

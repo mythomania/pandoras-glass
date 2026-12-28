@@ -13,6 +13,7 @@
 --     count, as it isn't about what the local had before
 --   class(id) -> the type of the instances of a class, or nil
 --   declared(name) -> the type that this file declares or the class that it makes under a name, or nil
+--   type_names() -> the names of the types that other files can write
 --   declaration(name_node) -> the same for the Name in an annotation that declares it
 --   says(statement) -> for an `is` or `is_function` in an annotation: the expression it is about, and the type
 -- Types are those of types.lua. Files that are checked later don't change them, see closing.lua.
@@ -51,6 +52,7 @@ return {
 			end,
 			class = function(id) return kept.tables[id] and kept.tables[id].instances end,
 			declared = function(name) return file.type_named(name) end,
+			type_names = function() return file.type_names() end,
 			declaration = function(name_node) return kept.type_of(name_node) end,
 			says = function(statement)
 				if not stated then read_says() end

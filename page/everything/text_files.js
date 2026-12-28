@@ -115,8 +115,10 @@ export const PART = 8 * 2 ** 20;
 export const is_long = (_content) => false;
 
 /** @typedef {{ content: string, form: Form, written: Written, id: string, is_guess: boolean, sample: string }} Read */
+/** @typedef {{ id: string | undefined, is_guess: boolean, language: string | undefined }} ToRead */
+/** @typedef {"more" | "again" | "none"} Added */
 
-/** @param {{ id: string | undefined, is_guess: boolean, language: string | undefined }} to_read */
+/** @param {ToRead} to_read */
 export function reader(to_read) {
 	/** @type {string[]} */
 	const parts = [];

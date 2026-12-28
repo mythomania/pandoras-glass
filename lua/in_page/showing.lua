@@ -1,7 +1,7 @@
 -- Shows a description (ui.things) as the page, as ui.shown does in a window: keeps the elements up to date and passes on what is done. Whatever a browser does by itself is left to it.
 --
 --   showing.new(browser, native, options) -> a Showing. native: what it needs that is written in JavaScript, of which the most is about fields for text:
---       texts(signal) -> update(all), for those that are colored, numbered, or helped with (page/edited.js, colored.js, helped.js). select_again(node, field), note(node, field): puts back, or remembers, what is selected in it.
+--       texts(signal) -> update(all), for those that are colored, numbered, helped with, or have tokens (page/edited.js, colored.js, helped.js, tokened.js). select_again(node, field), note(node, field): puts back, or remembers, what is selected in it.
 --       take_focus(node, field): the field has asked for it. typed(node, field): its text is that of the element now. when_idle(work): calls it once the browser has time
 --     options: root: the element that has the page in it; prefix: what all ids in that begin with; signal: aborted when it's gone. wear(page): puts the style sheet of its look in place, as in in_page.sheets
 --       pictures: as for ui.markup. large, share: as in in_page.planes. drawn(name): a document, as in in_page.drawn. noted(): something may have changed that is worth keeping

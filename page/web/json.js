@@ -1,31 +1,71 @@
 // JSON as lua/web/json.lua has it, by the browser's own reader and writer. In a page this stands for that module.
-/** @typedef {string | number | boolean | { is: "null" } | { is: "list", items: Json[] } | { is: "object", fields: Map<string, Json> }} Json */
+/** @typedef {{ is: "null" }} Null */
+/** @typedef {{ is: "list", items: Json[] }} Items */
+/** @typedef {{ is: "object", fields: Map<string, Json>, order?: string[] }} Object */
+// Written out: in a JSDoc type, TypeScript reads `Null` and `Object` alone as its own.
+/** @typedef {{ is: "null" } | { is: "list", items: Json[] } | { is: "object", fields: Map<string, Json>, order?: string[] }} Table */
+/** @typedef {string | number | boolean | Table} Json */
+
+/** How deep a value may be, as in the Lua module. */
+const DEEPEST = 32;
 
 /**
- * What JSON.parse gave, or an answer's json().
+ * What JSON.parse gave, or an answer's json(). Nothing if it is deeper than `deepest`.
+ * @param {unknown} value
+ * @param {number} [deepest]
+ * @param {() => void} [pause] called between values
+ * @returns {Json | undefined}
+ */
+function within(value, deepest = DEEPEST, pause = undefined) {
+	pause?.();
+	if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
+	if (typeof value !== "object" || value === null) return { is: "null" };
+	if (deepest <= 0) return undefined;
+	if (Array.isArray(value)) {
+		/** @type {Json[]} */
+		const items = [];
+		for (const one of value) {
+			const item = within(one, deepest - 1, pause);
+			if (item === undefined) return undefined;
+			items.push(item);
+		}
+		return { is: "list", items };
+	}
+	/** @type {Map<string, Json>} */
+	const fields = new Map();
+	for (const [name, one] of Object.entries(value)) {
+		const field = within(one, deepest - 1, pause);
+		if (field === undefined) return undefined;
+		fields.set(name, field);
+	}
+	return { is: "object", fields };
+}
+
+/**
+ * What JSON.parse gave, or an answer's json(), however deep it is.
  * @param {unknown} value
  * @returns {Json}
  */
 export function of(value) {
-	if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
-	if (Array.isArray(value)) return { is: "list", items: value.map(of) };
-	if (typeof value === "object" && value !== null) return { is: "object", fields: new Map(Object.entries(value).map(([name, one]) => [name, of(one)])) };
-	return { is: "null" };
+	return within(value, Infinity) ?? { is: "null" };
 }
 
 /**
  * @param {string} text
+ * @param {number} [deepest] how deep it may be instead of DEEPEST
+ * @param {() => void} [pause] called between values
  * @returns {[Json | undefined, string | undefined]}
  */
-export function read(text) {
+export function read(text, deepest, pause) {
 	try {
-		return [of(JSON.parse(text)), undefined];
+		const value = within(JSON.parse(text), deepest ?? DEEPEST, pause);
+		return value === undefined ? [undefined, "too deep"] : [value, undefined];
 	} catch (error) {
 		return [undefined, String(error)];
 	}
 }
-/** A text with halves of pairs, which stand for the bytes of a name that isn't UTF-8, is read like any other. */
-export const read_any = read;
+/** A text with halves of pairs, which stand for the bytes of a name that isn't UTF-8, is read like any other. @param {string} text */
+export const read_any = (text) => read(text, undefined, undefined);
 
 /**
  * Also halves of pairs.
