@@ -20,7 +20,8 @@
 --             packs, items: of one that is the `rest` of a pack, see types.tail. items[i]: what is at the place i of it
 --   prim      { name }: Number, String or Boolean        literal  { value, base }: one string or boolean
 --   nil, top                                              some     in a demand: anything but nil
---   function  { params = pack, results = pack, ... }. direct, sites: of a call, its site and those of the arguments. site:
+--   function  { params = pack, results = pack, ... }. direct, sites: of a call, its site and those of the arguments. is_loop:
+--             it is that of a `for`, which ends when the first result is nil. site:
 --             of a function, where it is. forms, facts, is_library: of a library function, see library.lua
 --             name, declared, parents, parents_from: as those of a table, of a declared one. made_for: the declared type that
 --             an annotation or the place gives to one that is written there. is_argument: it is written as one, so it is of the first
@@ -37,7 +38,8 @@
 -- pack: a list of types, and `rest`?: the type of any number of further ones. sure?: so many of the values are there; the
 --   others may be missing, rather than be nil. is_stated: it is from an annotation. is_partial: as parameters, there can be
 --   more that it doesn't tell of. is_exact: as results, there are none but these and those of `rest`. is_never: the
---   function doesn't return.
+--   function doesn't return. present: as results, the pack that they are unless the first is nil, if more is known of that
+--   than of all: a union of tuples, of which a loop only sees those that don't end it. is_there: none of that pack is nil
 --
 -- table { fields = { [key] = entry }, index?, ... }. An entry has `get`, the type that is read, and `set`, what may be
 -- written, or no `set` if nothing may. A value has both, a demand usually one, or `call`: a
@@ -101,6 +103,7 @@ return function(state)
 	types.ONCE = { types.NUMBER, types.STRING, types.BOOLEAN, types.NIL, types.TOP, types.UNKNOWN, UNKNOWN_ARGUMENT, NOTHING,
 		types.SOME }
 	local NUMBER, STRING, BOOLEAN, NIL = types.NUMBER, types.STRING, types.BOOLEAN, types.NIL
+	local IS_NIL = { kind = "nil" }
 
 	local literals = {}
 	function types.literal(value)
@@ -386,12 +389,16 @@ return function(state)
 	-- part is on the other side of a constraint than the type is.
 	function types.each_part(type, visit)
 		local kind = type.kind
-		local function pack(list, flips)
+		local pack
+		function pack(list, flips)
 			for index = 1, #list do
 				visit(list[index], flips)
 			end
 			if list.rest then
 				visit(list.rest, flips)
+			end
+			if list.present then
+				pack(list.present, flips)
 			end
 		end
 		local function entry(one)
@@ -584,10 +591,12 @@ return function(state)
 		copies = copies or {}
 		local copy
 
-		local function copy_pack(pack)
+		local copy_pack
+		function copy_pack(pack)
 			local result = { sure = pack.sure, is_stated = pack.is_stated, is_partial = pack.is_partial, is_exact = pack.is_exact,
-				is_never = pack.is_never, rest = pack.rest and copy(pack.rest) }
-			local changed = result.rest ~= pack.rest
+				is_never = pack.is_never, is_there = pack.is_there, rest = pack.rest and copy(pack.rest),
+				present = pack.present and copy_pack(pack.present) }
+			local changed = result.rest ~= pack.rest or result.present ~= pack.present
 			for index = 1, #pack do
 				result[index] = copy(pack[index])
 				changed = changed or result[index] ~= pack[index]
@@ -1191,6 +1200,15 @@ return function(state)
 		if not does_agree then
 			state.site = site
 			return
+		end
+		if rhs.is_loop and given.present then
+			given = given.present
+			if given.is_there then
+				wanted = {}
+				for index, target in ipairs(rhs.results) do
+					wanted[index] = given[index] and { kind = "split", test = IS_NIL, yes = types.TOP, no = target } or target
+				end
+			end
 		end
 		local is_open = wanted.rest and wanted.rest.packs
 		for index = 1, is_open and #wanted or math.max(#given, #wanted) do

@@ -62,7 +62,7 @@ local FIELDS = {
 		{ "found_in", "of" }, { "origin", "site" }, { "is_settled", "value" } },
 	["function"] = { { "params", "pack" }, { "results", "pack" }, { "site", "site" }, { "made_for", "type" },
 		{ "is_argument", "value" }, { "is_library", "value" }, { "facts", "values" }, { "forms", "forms" },
-		{ "present_together", "value" }, { "name", "value" }, { "declared", "value" }, { "file", "file" },
+		{ "name", "value" }, { "declared", "value" }, { "file", "file" },
 		{ "constructor", "type" }, { "args", "pack" }, { "parents", "types" }, { "direct", "site" },
 		{ "sites", "sites" }, { "is_counted", "value" }, { "first", "type" } },
 	union = { { "members", "types" }, { "name", "value" }, { "of", "value" }, { "base", "type" }, { "file", "file" },
@@ -503,7 +503,10 @@ return function(state, types, library, hashes)
 			put_ref(value.rest, "type")
 			put(value.sure or false)
 			put((value.is_stated and 1 or 0) + (value.is_partial and 2 or 0) + (value.is_exact and 4 or 0)
-				+ (value.is_never and 8 or 0))
+				+ (value.is_never and 8 or 0) + (value.present and 16 or 0) + (value.is_there and 32 or 0))
+			if value.present then
+				write.pack(value.present)
+			end
 		end
 		function write.bounds(value, object, key)
 			local from = object[key == "lower" and "lower_from" or "upper_from"]
@@ -803,7 +806,8 @@ return function(state, types, library, hashes)
 			result.rest, result.sure = object(), get() or nil
 			local flags = get()
 			result.is_stated, result.is_partial = flags % 2 >= 1 or nil, flags % 4 >= 2 or nil
-			result.is_exact, result.is_never = flags % 8 >= 4 or nil, flags >= 8 or nil
+			result.is_exact, result.is_never = flags % 8 >= 4 or nil, flags % 16 >= 8 or nil
+			result.present, result.is_there = flags % 32 >= 16 and read.pack() or nil, flags >= 32 or nil
 			return result
 		end
 		function read.bounds(into, key)

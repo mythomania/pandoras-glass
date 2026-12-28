@@ -1305,40 +1305,54 @@ return function(state, types, annotations, library)
 
 		-- Functions -------------------------------------------------------------------------------------------------------
 
-		local function function_results(func, node)
+		-- One pack for all that a function returns on some of its paths.
+		local function join_packs(packs)
 			local count = 0
-			for _, pack in ipairs(returns) do
+			for _, pack in ipairs(packs) do
 				count = math.max(count, #pack)
 			end
 			-- With a rest, more can be there than have a place of their own.
-			local results, sure, rests = {}, returns[1] and math.huge or 0, {}
-			for _, pack in ipairs(returns) do
+			local results, sure, rests = {}, packs[1] and math.huge or 0, {}
+			for _, pack in ipairs(packs) do
 				sure = math.min(sure, types.sure(pack))
 				if pack.rest then
 					rests[#rests + 1] = pack.rest
 				end
 			end
 			for index = 1, count do
-				if #returns == 1 then
-					results[index] = returns[1][index]
+				if #packs == 1 then
+					results[index] = packs[1][index]
 				else
 					results[index] = var()
-					for _, pack in ipairs(returns) do
+					for _, pack in ipairs(packs) do
 						local where = pack.sites[index] or site("missing", pack.node)
 						types.constrain(at(pack, index), results[index], where)
 					end
 				end
 			end
 			results.rest = rests[1]
-			if rests[1] and #returns > 1 then
+			if rests[1] and #packs > 1 then
 				-- Those that come after a rest of one path can be the values of another.
 				results.rest = types.tail()
-				for _, pack in ipairs(returns) do
+				for _, pack in ipairs(packs) do
 					types.add_pack(results.rest, pack, count, site("value", pack.node), site("missing", pack.node))
 				end
 			end
-			results.sure, results.is_never = sure, returns.is_never
-			func.results = results
+			results.sure = sure
+			return results
+		end
+		local function function_results()
+			local results, present = join_packs(returns), {}
+			for _, pack in ipairs(returns) do
+				if at(pack, 1) ~= NIL then
+					present[#present + 1] = pack
+				end
+			end
+			results.is_never = returns.is_never
+			if #results > 1 and present[1] and #present < #returns then
+				results.present = join_packs(present)
+			end
+			return results
 		end
 
 		-- self?: the FunctionDecl of a method; self_type: what its `self` is. wanted?: the type that is expected of it.
@@ -1399,7 +1413,7 @@ return function(state, types, annotations, library)
 				end
 			end)
 			returns.is_left = true
-			function_results(func, node)
+			func.results = function_results()
 			returns, rest, loop, is_dead = outer_returns, outer_rest, outer_loop, outer_dead
 			letters = outer_letters
 			calls.count, calls.last = count, last_call
@@ -1844,12 +1858,11 @@ return function(state, types, annotations, library)
 					{ is_missing = not pack[index + 1] and not pack.rest })
 			end
 			types.constrain(iterator, { kind = "function", params = { at(pack, 2), control }, results = results, sites = sites,
-				direct = where }, where)
+				direct = where, is_loop = true }, where)
 			loop_over(node, function()
 				branch(nothing_said(), function()
 					for index, id in ipairs(node.vars) do
-						local can_be_nil = index > (iterator.present_together or 1)
-						declare(id, can_be_nil and results[index] or present(results[index], site("value", id)), id)
+						declare(id, index == 1 and present(results[1], site("value", id)) or results[index], id)
 					end
 					statements(node.body)
 					go_round()

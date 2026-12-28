@@ -5865,3 +5865,18 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 97 a captured local that one path sets
 3: 'value' is possibly nil
    help: test it first, as in: if value then
+== 97 an iterator whose second value is nil beside a first
+8: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 an iterator with a second value on some of its paths
+7: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 one of two iterators, of which one has no second value
+8: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 what an iterator of ours returns, called without a loop
+8: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 a third variable of a loop over two values
+7: 'z' is possibly nil
+   help: test it first, as in: if z then

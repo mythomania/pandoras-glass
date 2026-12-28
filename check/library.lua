@@ -74,14 +74,15 @@ return {
 	--   ends: it never returns. asserts: after it, its first argument passes as a condition. makes_instance: it makes an
 	--     instance of its second argument, a class. counts: it fails if fewer than so many arguments are passed, also where
 	--     nil would do. is_exact: further arguments aren't ignored. gives: only so many results are surely there.
-	--     present_together: if the first is there, so are the others up to this one. pattern, format: its second or its first argument is one, see patterns.lua
+	--     are_together: all results are there if the first is, as with what `pairs` and `ipairs` return. pattern, format: its
+	--     second or its first argument is one, see patterns.lua
 	facts = {
 		error = { ends = true },
 		assert = { asserts = true, counts = 1 },
 		setmetatable = { makes_instance = true },
 		tostring = { counts = 1 },
 		tonumber = { counts = 1 },
-		next = { gives = 1, present_together = 2 },
+		next = { gives = 1, are_together = true },
 		type = { counts = 1 },
 		["table.concat"] = { is_exact = true },
 		["table.insert"] = { counts = 2, is_exact = true },

@@ -16384,4 +16384,84 @@ local value
 if #"a" > 1 then value = 1 end
 local function get() return value + 1 end
 return get()]] },
+{ "97 an iterator of ours that returns two values or nil twice", "passes", [[
+local function each(xs)
+	--: is(xs, List(String))
+	local i = 0
+	return function()
+		i = i + 1
+		local x = xs[i]
+		if x then return i, x end
+		return nil, nil
+	end
+end
+for i, x in each({ "a" }) do local y = x:upper() end]] },
+{ "97 pairs returned by a function of ours", "passes", [[
+local function each(m)
+	--: is(m, Map(String, Number))
+	return pairs(m)
+end
+for k, v in each({ a = 1 }) do local y = v + 1 end]] },
+{ "97 one of two gmatch by a condition", "passes", [[
+local s = "a=b"
+local step = #s > 1 and s:gmatch("(%a)=(%a)") or s:gmatch("(%a):(%a)")
+for k, v in step do local x = v:upper() end]] },
+{ "97 an iterator of another file", "passes", { main = [[
+local M = require("m")
+for i, x in M.each({ "a" }) do local y = x:upper() .. i + 1 end]],
+m = [[
+local M = {}
+function M.each(xs) --: is(xs, List(String))
+	local i = 0
+	return function()
+		i = i + 1
+		local x = xs[i]
+		if x ~= nil then return i, x end
+		return nil, nil
+	end
+end
+return M]] } },
+{ "97 an iterator whose second value is nil beside a first", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	local list = { 1, 2 }
+	if n > 3 then return nil, nil end
+	return list[n], nil
+end
+for i, x in step do local y = x:upper() end]] },
+{ "97 an iterator with a second value on some of its paths", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 1 then return 1, "a" elseif n == 2 then return 2, nil end
+	return nil, nil
+end
+for i, x in step do local y = x:upper() end]] },
+{ "97 one of two iterators, of which one has no second value", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 1 then return 1, nil end
+	return nil, nil
+end
+local go = #"a" == 1 and step or ("a b"):gmatch("(a) (b)")
+for i, x in go do local y = x:upper() end]] },
+{ "97 what an iterator of ours returns, called without a loop", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 1 then return nil, nil end
+	return 1, "a"
+end
+local i, x = step()
+return x:upper()]] },
+{ "97 a third variable of a loop over two values", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 1 then return 1, "a" end
+	return nil, nil
+end
+for i, x, z in step do local y = z:upper() end]] },
 }

@@ -51,6 +51,13 @@ local function read_library(state, types, annotations)
 	end)
 	local globals = {}
 
+	local function present_of(results)
+		local present = { is_there = true }
+		for index, one in ipairs(results) do
+			present[index] = one.base or one
+		end
+		return present
+	end
 	local function read(path, text)
 		variables = {}
 		local chunk = assert(syntax.parse("return " .. text))
@@ -58,11 +65,12 @@ local function read_library(state, types, annotations)
 		if type.kind == "function" then
 			type.facts, type.is_library = signatures.facts[path], true
 			local facts = type.facts or {}
-			type.results.sure, type.present_together = facts.gives or #type.results, facts.present_together
+			type.results.sure, type.results.present = facts.gives or #type.results, facts.are_together and present_of(type.results)
 			local iterator = type.results[1]
 			if iterator and iterator.kind == "function" then
 				-- One that is made of a function of ours can run that, as what in_pieces returns does.
-				iterator.is_library, iterator.present_together = true, #iterator.results
+				iterator.is_library = true
+				iterator.results.present = iterator.results[2] and present_of(iterator.results)
 				for _, param in ipairs(type.params) do
 					iterator.is_library = iterator.is_library and not types.takes_function(param)
 				end
