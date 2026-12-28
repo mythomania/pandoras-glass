@@ -847,7 +847,9 @@ The folders `tests/`, `check/tests/` and `check/javascript/tests/` were removed 
 history at 04d9584b.
 
 `check/tests/` is back, unchanged from 04d9584b: of it the user said "regression tests as in what if our checker becomes unsound
-again", so it is kept and run. `check/javascript/tests/` came back after it (below); `tests/` stays removed. `check/tests/attacks.lua` is the
+again", so it is kept and run. `check/javascript/tests/` came back after it (below). Of `tests/`, what can catch a mistake is back, as "no tests" was a
+misreading: the user doesn't want tests that assert that the feature is the feature. `check/all` runs `tests/*_test.lua`; `tests/all.lua` runs what is slow or needs
+the development shell, by hand. `check/tests/attacks.lua` is the
 collection of programs written to get something unsound past the type checker; `docs/types.md`, "Implementation and tests", says
 how it is run and what the first run after the restoring found. Open: what of it runs with every `check/all`. Taken until that is
 settled: the programs that attack it, those with a known outcome, and the guard of what it keeps between runs and of its processes
@@ -877,10 +879,9 @@ run on its own, by hand after a change to the compiler; `check/all` and `page/bu
 - Five programs of the removed `tests/page/` (they drive the UI's modules with random steps and say what happened, for the comparison of
   LuaJIT, Node and the browsers) and `tests/apart` (it keeps a test's browsers from the folders, the screen and the network of whoever runs
   it) came back with it, as `check/javascript/tests/page/` and what is `tools/apart.lua` now. Taken, as the collection compares nothing of
-  the UI without them; the rest of `tests/` stays removed.
-- Not back, as they test the line and not the compiler, and need more of `tests/`: `line_cases.mjs` and `line_random.mjs`. With them went
-  the one run of a compiled `handed.js` against `handed.lua` over a line, and TypeScript over a page with a `handed.js`. The second can't
-  come back from this folder as it is: `to_js.lua` puts `handed.lua` into the first folder of the path of the types it is made from, so for
+  the UI without them.
+- `line_cases.mjs` and `line_random.mjs` test the line and not the compiler: `tests/by_hand/line_test.lua` runs them. TypeScript over a page with a
+  `handed.js` can't come back to this folder as it is: `to_js.lua` puts `handed.lua` into the first folder of the path of the types it is made from, so for
   types under `check/` it can't require the library.
 
 ## Things found again after another program moved them (December 28, 2026)
