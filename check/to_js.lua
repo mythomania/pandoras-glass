@@ -1,9 +1,10 @@
--- to_js.lua [--page] [--check] [handed=<file>:<type>] <file>...: prints files, and all that they require, as JavaScript for a page.
+-- to_js.lua [--page] [--check] [handed=<file>:<type>] <file>...: puts out files, and all that they need, as JavaScript for a page.
 -- --page: adds the Lua modules that the JavaScript in page/ imports. --check: only reports errors, and adds the *_carried.lua modules. handed: the
 -- type of what the page is handed; then there is also handed.js for it, and "../handed.lua" for the line's other side.
 -- docs/javascript.md says how it looks. The standard input lists all files of the repository, each followed by a zero byte. All paths are from its root,
 -- which is the current directory. For a Lua file that has a .js of the same path in page/, that one is used.
--- Before each output comes a line "=== <path>". page/build writes them to files.
+-- Each goes to output(path, text, key), which start.lua says. fact?(path, name, make): as compile.lua wants it, from one that remembers; without it,
+-- everything is made of the sources anew. may_differ?(): told when the compiler itself fails, so that nobody takes that for what follows from the sources.
 local outside = ...
 local checker = require("checker")
 local compile = require("javascript.compile")
@@ -57,6 +58,7 @@ if is_page then
 end
 local outputs, problems, needed_by, module = compile({
 	paths = paths, handed = handed, known = known, replaced = replaced, repository = repository, read = read,
+	fact = outside.fact or function(path, _, make) return make(read(path)) end,
 	store = outside.cache(), new_check = function() return checker(repository, outside.names, known, read, true) end,
 })
 if #problems > 0 then
@@ -64,6 +66,7 @@ if #problems > 0 then
 	outside.print_error(show_all(problems, read))
 	local is_told = {}
 	for _, problem in ipairs(problems) do
+		if problem.is_of_compiler and outside.may_differ then outside.may_differ() end
 		local path = problem.file
 		while needed_by[path] and not is_told[path] do
 			is_told[path] = true
@@ -89,11 +92,9 @@ if module then
 		outside.print_error(show_all(check.errors(), read))
 		return false
 	end
-	outside.print("=== ../handed.lua")
-	outside.print((module:gsub("\n$", "")))
+	outside.output("../handed.lua", module)
 end
 for _, one in ipairs(outputs) do
-	outside.print("=== " .. one.name)
-	outside.print((one.text:gsub("\n$", "")))
+	outside.output(one.name, one.text, one.key)
 end
 return true

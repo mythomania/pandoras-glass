@@ -1,17 +1,21 @@
 -- Files of Lua as modules of JavaScript, by docs/javascript.md.
 --
 -- compile(options) -> outputs, problems, needed_by, module
---   options: paths: what the page starts with; all that those require is compiled as well
+--   options: paths: what the page starts with; all that those need is compiled as well: what a file needs is known once it is compiled, and no sooner
 --     known: a list of all Lua files. replaced: { [path] = true }: files for which there is JavaScript by hand, which has
 --       its own types; TypeScript checks them where the compiled files use it. repository: that of repository.lua
 --     handed?: { path, name }: the type of what the page is handed, see handed.lua. Then there is a "handed.js", and module
 --       is the source of the Lua for the other side of the line
 --     read(path): the source. new_check(): a new checker of checker.lua, with facts
 --     store?: of cache.lua, for what earlier runs made. What is made of a file depends on its text and on those of all that it requires, directly or not:
---       what is kept has these in its key, and only without any error. So only files where one of these has changed are checked and compiled
---   outputs: { name, text }[], sorted: "ui/list.js", "ui/list.js.map", and "ui/list.d.ts" for a file that isn't compiled but
---     of which others name types
---   problems: those of the checker; or else what can't be compiled, in the same form
+--       what is kept has these in its key. So only files where one of these has changed are checked and compiled. What can't be compiled is kept like
+--       what can: with its problems. Nothing is kept of a file with an error of the checker, or of one that the compiler failed at.
+--     fact(path, name, make) -> make(source), a text, perhaps as an earlier run made it of the same source. name: what tells `make` from all others,
+--       also from those of other versions of this program
+--   outputs: { name, text, key? }[], sorted: "ui/list.js", "ui/list.js.map", and "ui/list.d.ts" for a file that isn't compiled but
+--     of which others name types. key: with a store, a text that is another one whenever the output's text is
+--   problems: those of the checker, of all that the paths require; or else what can't be compiled, in the same form. is_of_compiler: the compiler failed
+--     at this file, which says nothing about the file
 --   needed_by: { [path] = path }: why a file is compiled
 local declare = require("javascript.declare")
 local hand_out = require("javascript.handed")
@@ -24,24 +28,22 @@ local syntax = require("syntax")
 local tree = require("javascript.tree")
 
 -- key_of(path) -> a text that stands for a file and all that it requires, directly or not
-local function new_keys(options)
-	local is_known, requires, texts, keys_of = {}, {}, {}, {}
-	for _, path in ipairs(options.known) do
-		is_known[path] = true
-	end
+local function new_keys(options, is_known)
+	local store, requires, texts, keys_of = options.store, {}, {}, {}
+	local REQUIRES, TEXT = store.key("requires"):sub(1, 16), store.key("text"):sub(1, 16)
+	-- A list as a text. No name of a module that leads to a file has a line end in it.
+	local function required(source) return table.concat(syntax.required(source), "\n") end
 	local function read_requires(path)
-		local list, source = {}, options.read(path)
-		local chunk = syntax.parse(source)
-		tree.each(chunk and chunk.body or {}, function(node)
-			local name = node.type == "Call" and node.callee.type == "Name" and node.callee.name == "require" and node.args[1]
-			for _, root in ipairs(name and name.type == "String" and options.repository.module_roots or {}) do
+		local list = {}
+		for name in options.fact(path, REQUIRES, required):gmatch("[^\n]+") do
+			for _, root in ipairs(options.repository.module_roots) do
 				for at = 2, path:sub(1, #root[1]) == root[1] and #root or 0 do
-					local other = root[at] .. name.value:gsub("%.", "/") .. ".lua"
+					local other = root[at] .. name:gsub("%.", "/") .. ".lua"
 					list[#list + 1] = is_known[other] and other or nil
 				end
 			end
-		end)
-		requires[path], texts[path] = list, options.store.key(path, source)
+		end
+		requires[path], texts[path] = list, options.fact(path, TEXT, function(source) return store.key(path, source) end)
 	end
 	return function(path)
 		if keys_of[path] then return keys_of[path] end
@@ -58,42 +60,9 @@ local function new_keys(options)
 		for index, one in ipairs(all) do all[index] = texts[one] end
 		local own = table.remove(all, 1)
 		table.sort(all)
-		keys_of[path] = options.store.key(own, unpack(all))
+		keys_of[path] = store.key(own, unpack(all))
 		return keys_of[path]
 	end
-end
-
--- Which files a page may need, from their text alone: those that are used for more than their types.
-local function find_needed(options)
-	local is_known, is_needed, waiting = {}, {}, { unpack(options.paths) }
-	for _, path in ipairs(options.known) do
-		is_known[path] = true
-	end
-	while #waiting > 0 do
-		local path = table.remove(waiting)
-		local chunk = not is_needed[path] and not options.replaced[path] and is_known[path] and syntax.parse(options.read(path))
-		is_needed[path] = true
-		local used = {}
-		if chunk then
-			tree.each(chunk.body, function(node)
-				used[node.type == "Name" and node.name or false] = true
-			end)
-		end
-		for _, statement in ipairs(chunk and chunk.body or {}) do
-			for index, value in ipairs(statement.type == "Local" and statement.values or {}) do
-				local name = value.type == "Call" and value.callee.type == "Name" and value.callee.name == "require" and value.args[1]
-				if name and name.type == "String" and statement.names[index] and used[statement.names[index].name] then
-					for _, root in ipairs(options.repository.module_roots) do
-						for at = 2, path:sub(1, #root[1]) == root[1] and #root or 0 do
-							local other = root[at] .. name.value:gsub("%.", "/") .. ".lua"
-							waiting[#waiting + 1] = is_known[other] and other or nil
-						end
-					end
-				end
-			end
-		end
-	end
-	return is_needed, is_known
 end
 
 local function keys(map)
@@ -119,14 +88,16 @@ end
 
 return function(options)
 	local outputs, problems, needed_by = {}, {}, {}
-	local results = {}
-	local is_needed, known = find_needed(options)
+	local is_known = {}
+	for _, path in ipairs(options.known) do
+		is_known[path] = true
+	end
 	-- run(), or nil after a problem that says that the compiler failed.
 	local function safely(path, run)
 		local result, why = attempt(run)
 		if not result then
 			local message, help = refusals.inner(why)
-			result = { failed = { file = path, from = 1, to = 1, message = message, help = help } }
+			result = { failed = { file = path, from = 1, to = 1, message = message, help = help, is_of_compiler = true } }
 		end
 		return result
 	end
@@ -142,46 +113,26 @@ return function(options)
 		return #check.errors() == 0
 	end
 	local store = options.store
-	local key_of, added = store and new_keys(options), {}
-	-- What `make` gives, of that file alone: { failed?, problems?, ... }, perhaps from an earlier run; or nil if a file has an error.
+	local key_of = store and new_keys(options, is_known)
+	-- What `make` gives, of that file alone: { failed?, problems?, ... }, perhaps from an earlier run; or nil if a file has an error. Then its key, if it has one.
 	-- names: what else it depends on. All values in it are texts, numbers, booleans and tables.
 	local function kept(what, path, names, make)
 		local key = store and store.key(what, key_of(path), unpack(names))
 		local found = key and store.get(key)
-		if found then return found end
+		if found then return found, key end
 		if not look_at(path) then return nil end
 		local made = safely(path, make)
-		if key and not made.failed and #(made.problems or {}) == 0 then added[#added + 1] = { key, made } end
-		return made
+		-- A failure of the compiler says nothing about the file.
+		if key and not made.failed then store.put(key, made) end
+		return made, key
 	end
-	-- In a fixed order, as the first of several errors names the others. Those that aren't needed only have types: the others lead to them.
-	for _, path in ipairs(keys(is_needed)) do
-		if not options.replaced[path] and known[path] then
-			results[path] = kept("module", path, {}, function()
-				local lowered = lower(check.facts, path)
-				local result = { problems = lowered.problems, needs = lowered.needs }
-				if #lowered.problems == 0 then
-					local text, marks = print_js(lowered.statements)
-					local name = paths.output(path)
-					local file, depth = name:match("[^/]*$"), select(2, name:gsub("/", ""))
-					result.text = text .. "//# sourceMappingURL=" .. file .. ".map\n"
-					result.map = source_map(marks, options.read(path), ("../"):rep(depth) .. path, file)
-				end
-				return result
-			end)
-		end
-	end
-	for _, path in ipairs(options.paths) do
-		-- One that nothing is made of.
-		if not results[path] then look_at(path) end
-	end
-	if #check.errors() > 0 then
-		-- All of them, also those of files that nothing has asked for since.
+	-- For every return: all errors of the checker, also those of files that nothing has asked for since.
+	local function errors()
 		for _, path in ipairs(options.paths) do look_at(path) end
 		if options.handed then look_at(options.handed.path) end
+		if store then store.finish() end
 		return outputs, check.errors(), needed_by
 	end
-
 	-- types: { [path] = { [name] = true } }: what is named of each file
 	local waiting, is_done, types = {}, {}, {}
 	for index = #options.paths, 1, -1 do
@@ -193,21 +144,23 @@ return function(options)
 			types[path][name] = true
 		end
 	end
+	for _, path in ipairs(options.paths) do
+		-- One that nothing is made of.
+		if (options.replaced[path] or not is_known[path]) and not look_at(path) then return errors() end
+	end
 	local module
 	if options.handed then
-		local made = kept("handed", options.handed.path, { options.handed.name }, function()
+		local made, key = kept("handed", options.handed.path, { options.handed.name }, function()
 			local sources, wrong = hand_out(check.facts, options.handed.path, options.handed.name)
 			return sources or { problems = wrong }
 		end)
-		if not made then
-			return outputs, check.errors(), needed_by
-		end
+		if not made then return errors() end
 		problems[#problems + 1] = made.failed
 		for _, problem in ipairs(made.problems or {}) do
 			problems[#problems + 1] = problem
 		end
 		if made.js then
-			outputs[#outputs + 1] = { name = "handed.js", text = made.js }
+			outputs[#outputs + 1] = { name = "handed.js", text = made.js, key = key and store.key("text", key) }
 			module = made.lua
 		end
 		for path, wanted in pairs(made.needs or {}) do
@@ -216,7 +169,23 @@ return function(options)
 	end
 	while #waiting > 0 do
 		local path = table.remove(waiting)
-		local result = not is_done[path] and results[path]
+		local result, key
+		if not is_done[path] and is_known[path] and not options.replaced[path] then
+			-- Only what the page gets is compiled: what a file needs of others is known from what is made of it, and from nothing else.
+			result, key = kept("module", path, {}, function()
+				local lowered = lower(check.facts, path)
+				local made = { problems = lowered.problems, needs = lowered.needs }
+				if #lowered.problems == 0 then
+					local text, marks = print_js(lowered.statements)
+					local name = paths.output(path)
+					local file, depth = name:match("[^/]*$"), select(2, name:gsub("/", ""))
+					made.text = text .. "//# sourceMappingURL=" .. file .. ".map\n"
+					made.map = source_map(marks, options.read(path), ("../"):rep(depth) .. path, file)
+				end
+				return made
+			end)
+			if not result then return errors() end
+		end
 		is_done[path] = true
 		if result then
 			problems[#problems + 1] = result.failed
@@ -225,8 +194,8 @@ return function(options)
 			end
 			if result.text then
 				local name = paths.output(path)
-				outputs[#outputs + 1] = { name = name, text = result.text }
-				outputs[#outputs + 1] = { name = name .. ".map", text = result.map }
+				outputs[#outputs + 1] = { name = name, text = result.text, key = key and store.key("text", key) }
+				outputs[#outputs + 1] = { name = name .. ".map", text = result.map, key = key and store.key("map", key) }
 			end
 			for _, other in ipairs(keys(result.needs or {})) do
 				local need = result.needs[other]
@@ -239,6 +208,7 @@ return function(options)
 		end
 	end
 	if #problems > 0 then
+		if store then store.finish() end
 		return outputs, problems, needed_by
 	end
 
@@ -250,10 +220,11 @@ return function(options)
 		for _, path in ipairs(keys(types)) do
 			local count = #keys(types[path])
 			if not is_done[path] and not options.replaced[path] and not (written[path] and written[path].count == count) then
-				written[path] = kept("types", path, keys(types[path]), function()
+				local made, key = kept("types", path, keys(types[path]), function()
 					local text, needs = declare(check.facts, path, types[path])
 					return { text = text, needs = needs }
-				end) or {}
+				end)
+				written[path] = made and { text = made.text, needs = made.needs, failed = made.failed, key = key } or {}
 				written[path].count = count
 				problems[#problems + 1] = written[path].failed
 				for other, wanted in pairs(written[path].needs or {}) do
@@ -265,11 +236,8 @@ return function(options)
 	until is_complete
 	for path, one in pairs(written) do
 		if one.text then
-			outputs[#outputs + 1] = { name = (paths.output(path):gsub("%.js$", ".d.ts")), text = one.text }
+			outputs[#outputs + 1] = { name = (paths.output(path):gsub("%.js$", ".d.ts")), text = one.text, key = one.key and store.key("text", one.key) }
 		end
-	end
-	for _, one in ipairs(#problems == 0 and added or {}) do
-		store.put(one[1], one[2])
 	end
 	if store then store.finish() end
 	table.sort(outputs, function(a, b) return a.name < b.name end)

@@ -2,6 +2,8 @@
 -- program returns whether all went well. It is handed:
 --   arguments: a list. directory: the path of this directory. input(): all of the standard input
 --   read(path): the bytes of a file. print(text), print_error(text): one line. clock(): processor time, in seconds
+--   output(path, text, key?): a file that the program makes, which ends with a line end, added if it has none. Here it is printed after a line
+--     "=== <path>". key: a text that is another one whenever the file's text is, if the program has one
 --   random(seed): math.random, started from the seed. collectgarbage
 --   load(path): a Lua file as a function, inside
 --   load_text(text, name, globals): a Lua source as a function that finds only these globals; name: for messages
@@ -18,6 +20,8 @@
 --     it has ended; nil when all have. stop(): ends them and waits. What they print is dropped
 --   sha256(text) -> 32 bytes. cache(others) -> see cache.lua. After that, no more files of this directory can be loaded, as what is
 --     kept there depends on them. others?: { [path] = true }: files that were loaded and that it doesn't depend on
+--   program_files() -> the paths of the files that decide what the program does with what it reads: the LuaJIT that runs it, and the sources that were
+--     loaded so far, which is all of them once `cache` was called
 --   As a function, it takes { program, arguments, directory, sandbox, outside }, and returns whether all went well: for another program that has loaded
 --   sandbox.lua already. outside: more that the program is handed. There, `compile` is missing.
 --   kept_in?: what cache.lua takes as `given`.
@@ -82,13 +86,31 @@ local modules = sandbox.modules(directory, nil, function(path)
 	return source
 end)
 local sha256 = sandbox.modules(directory .. "../lua/").require("web.hash").sha256
+-- What runs this, if it says so.
+local runner = arg and arg[-1]
+-- Loaded without `modules`.
+local OWN = { "start.lua", "cache.lua", "../lua/sandbox.lua", "../lua/web/hash.lua" }
+-- The paths of `loaded` once that is gone.
+local all_loaded
+local function program_files()
+	local paths = { runner }
+	for _, path in ipairs(OWN) do paths[#paths + 1] = directory .. path end
+	for path in pairs(all_loaded or loaded) do paths[#paths + 1] = path end
+	table.sort(paths)
+	for index = #paths, 2, -1 do
+		if paths[index] == paths[index - 1] then table.remove(paths, index) end
+	end
+	return paths
+end
 local function cache(others)
 	-- What decides about a result, besides the sources that are checked.
-	local parts, paths = { jit.version, jit.os, jit.arch, sha256(read(arg[-1]) or "") }, {}
-	for _, path in ipairs({ "start.lua", "cache.lua", "../lua/sandbox.lua", "../lua/web/hash.lua" }) do
+	local parts, paths = { jit.version, jit.os, jit.arch, sha256(runner and read(runner) or "") }, {}
+	for _, path in ipairs(OWN) do
 		loaded[directory .. path] = read(directory .. path)
 	end
+	all_loaded = {}
 	for path in pairs(loaded) do
+		all_loaded[path] = true
 		paths[#paths + 1] = not (others and others[path:sub(#directory + 1)]) and path or nil
 	end
 	table.sort(paths)
@@ -127,6 +149,7 @@ local outside = {
 	read = function(path) return assert(read(path), "cannot read " .. path) end,
 	input = function() return io.stdin:read("*a") end,
 	print = function(text) io.stdout:write(text, "\n") end,
+	output = function(path, text) io.stdout:write("=== ", path, "\n", text, text:sub(-1) == "\n" and "" or "\n") end,
 	print_error = function(text) io.stderr:write(text, "\n") end,
 	clock = os.clock,
 	collectgarbage = collectgarbage,
@@ -155,6 +178,7 @@ local outside = {
 	end,
 	sha256 = sha256,
 	cache = cache,
+	program_files = program_files,
 	line = function() return io.stdin:read("*l") end,
 	writer = function(path)
 		-- For reading too, so that it opens when nobody reads a named pipe yet.

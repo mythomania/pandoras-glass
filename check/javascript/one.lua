@@ -1,10 +1,11 @@
 -- one.lua <directory> <file>: puts a module of a page and all that it imports into one file, in the place of the first. What
--- page/build has written lies in the directory. Prints that file and its source map as to_js.lua does.
+-- page/build has written lies in the directory. Puts out that file and its source map as to_js.lua does.
 --
 -- Each module becomes a function that is called once, after those that it imports, and what it exports is what that gives. That's the
 -- same as long as nobody writes to what it exports and no two import each other. It knows the forms that we write, each on a line of
 -- its own that begins with "import" or "export"; what else begins with these is refused, also inside of a text over several lines.
 -- Comments go, if nothing follows them in their line, but no line does: so the source maps are right.
+-- may_differ?(): told when it fails for another reason than what it read, so that nobody takes the failure for what follows from that.
 local outside = ...
 
 local NAME = "[%a_][%w_$]*"
@@ -13,6 +14,9 @@ local BEFORE_PATTERN = "[(,=:%[!&|?{};+%-*%%~^<>]"
 local WORDS = { ["return"] = true, ["typeof"] = true, ["case"] = true, ["in"] = true, ["of"] = true, ["delete"] = true, ["void"] = true, ["throw"] = true,
 	["new"] = true, ["else"] = true, ["await"] = true, ["yield"] = true }
 
+-- Ends it with what is wrong in what it read. Any other error is one of this program.
+local function refuse(message) error({ message }, 0) end
+
 -- Without comments that end their line.
 local function without_comments(text)
 	local out, at, from, last = {}, 1, 1, ""
@@ -20,7 +24,7 @@ local function without_comments(text)
 	local open = {}
 	local function to_end_of_text()
 		while true do
-			local i = text:find("[`\\$]", at) or error("a text without an end", 0)
+			local i = text:find("[`\\$]", at) or refuse("a text without an end")
 			local char = text:sub(i, i)
 			if char == "\\" then at = i + 2
 			elseif char == "`" then
@@ -37,7 +41,7 @@ local function without_comments(text)
 		if not i then break end
 		local char, two = text:sub(i, i), text:sub(i, i + 1)
 		if two == "//" or two == "/*" then
-			local stop = two == "//" and (text:find("\n", i, true) or #text + 1) - 1 or select(2, text:find("*/", i + 2, true)) or error("a comment without an end", 0)
+			local stop = two == "//" and (text:find("\n", i, true) or #text + 1) - 1 or select(2, text:find("*/", i + 2, true)) or refuse("a comment without an end")
 			local rest = text:match("^[ \t]*()\n", stop + 1) or stop == #text and stop + 1
 			if rest then
 				out[#out + 1] = text:sub(from, i - 1):gsub("[ \t]+$", "")
@@ -48,7 +52,7 @@ local function without_comments(text)
 		elseif char == '"' or char == "'" then
 			at = i + 1
 			while text:sub(at, at) ~= char do
-				if text:find("^[\n\r]", at) or at > #text then error("a text without an end", 0) end
+				if text:find("^[\n\r]", at) or at > #text then refuse("a text without an end") end
 				at = at + (text:sub(at, at) == "\\" and 2 or 1)
 			end
 			at, last = at + 1, char
@@ -60,7 +64,7 @@ local function without_comments(text)
 			local in_class = false
 			while in_class or text:sub(at, at) ~= "/" do
 				local one = text:sub(at, at)
-				if one == "\n" or one == "" then error("a regular expression without an end", 0) end
+				if one == "\n" or one == "" then refuse("a regular expression without an end") end
 				if one == "[" then in_class = true elseif one == "]" then in_class = false end
 				at = at + (one == "\\" and 2 or 1)
 			end
@@ -86,12 +90,12 @@ local function joined(directory, file)
 
 	local function module_of(path, needed_by)
 		if names[path] then return names[path] end
-		if done[path] then error(path .. " and " .. needed_by .. " import each other", 0) end
+		if done[path] then refuse(path .. " and " .. needed_by .. " import each other") end
 		done[path] = true
 		local text = outside.read(directory .. "/" .. path)
-		local function refuse(what) error(path .. ": one.lua doesn't know " .. what, 0) end
-		if text:find("import%.meta") then refuse("import.meta") end
-		if text:find("%$m%d") then refuse("names like its own, $m1") end
+		local function unknown(what) refuse(path .. ": one.lua doesn't know " .. what) end
+		if text:find("import%.meta") then unknown("import.meta") end
+		if text:find("%$m%d") then unknown("names like its own, $m1") end
 		text = without_comments(text)
 		local exports, body = {}, {}
 		local function export(name, as) exports[#exports + 1] = as == name and name or as .. ": " .. name end
@@ -99,7 +103,7 @@ local function joined(directory, file)
 			local rest = one:match("^import (.*)$")
 			if rest then
 				local what, from = rest:match('^(.*) from "(%.[^"]*)";$')
-				if not what then refuse(one) end
+				if not what then unknown(one) end
 				local parts = {}
 				for part in (path:gsub("[^/]*$", "") .. from):gmatch("[^/]+") do
 					if part == ".." and #parts > 0 then parts[#parts] = nil elseif part ~= "." then parts[#parts + 1] = part end
@@ -108,7 +112,7 @@ local function joined(directory, file)
 				if all then one = "const " .. all .. " = " .. module .. ";"
 				elseif some then one = "const { " .. some:gsub(" as ", ": ") .. " } = " .. module .. ";"
 				elseif what:find("^" .. NAME .. "$") then one = "const { default: " .. what .. " } = " .. module .. ";"
-				else refuse(one) end
+				else unknown(one) end
 			elseif one:find("^export[^%w_$]") then
 				rest = one:sub(8)
 				local list, default = rest:match("^{ ?(.-) ?};$"), rest:match("^default (.*)$")
@@ -128,8 +132,8 @@ local function joined(directory, file)
 				elseif default and not default:find("^a?s?y?n?c? ?function%W") and not default:find("^class%W") then
 					export("$default", "default")
 					one = "const $default = " .. default
-				else refuse(one) end
-			elseif one:find("^import%W") then refuse(one) end
+				else unknown(one) end
+			elseif one:find("^import%W") then unknown(one) end
 			body[#body + 1] = one
 		end
 		count = count + 1
@@ -153,12 +157,11 @@ end
 
 local ok, text, map = pcall(joined, outside.arguments[1], outside.arguments[2])
 if not ok then
-	outside.print_error(tostring(text))
+	if type(text) ~= "table" and outside.may_differ then outside.may_differ() end
+	outside.print_error(type(text) == "table" and text[1] or tostring(text))
 	return false
 end
 local file = outside.arguments[2]
-outside.print("=== " .. file)
-outside.print(text .. "//# sourceMappingURL=" .. file:match("[^/]*$") .. ".map")
-outside.print("=== " .. file .. ".map")
-outside.print(map)
+outside.output(file, text .. "//# sourceMappingURL=" .. file:match("[^/]*$") .. ".map")
+outside.output(file .. ".map", map)
 return true
