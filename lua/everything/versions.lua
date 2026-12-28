@@ -14,7 +14,7 @@ local function quoted(text)
 end
 --: is_function(quoted, { String }, { String })
 
---: Files = { realpath = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String) }) }
+--: Files = { realpath = Function({ String }, { Optional(String), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
 --: Options = { source = String, root = String, id_path = String, own_state = Optional(String), files = Files, execute = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 --: Versions = { check = Function({ Function({}, {}) }, {}), restart = Function({}, {}), finish = Function({}, {}) }
 

@@ -1044,7 +1044,7 @@ function Part:element(own_key, grows)
 end
 --: is_function(Part.element, { Part, String, Optional(Boolean) }, { elements.Element })
 
--- What turns the pictures of a terminal into pixels. decode_png: of linux.system; what it gives is as large as the file says, up to its own limit.
+-- What turns the pictures of a terminal into pixels. decode_png(data) -> a surface, or nil and why (draw.png); what it gives is as large as the file says, up to its own limit.
 function M.pixels(memory, decode_png)
 	--: is(memory, memories.Memory)
 	--: is(decode_png, Function({ String }, { Optional(paints.Image), Optional(String) }))

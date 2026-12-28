@@ -3,8 +3,10 @@
 local bindings = require("ui.bindings")
 local color_choosers = require("ui.color_chooser")
 local declared = require("data.declared")
+local global_keys = require("keys.keys")
 local json = require("web.json")
 local list_kinds = require("everything.list_kinds")
+local offered = require("everything.offered")
 local texts = require("unicode.texts")
 local values = require("web.values")
 
@@ -26,6 +28,7 @@ local M = {}
 --     `about` is what the question says below it
 --   question_counts: for such a question: a number property of the things (finding.property) that tells how many more go with each. If their sum is 1, `one` comes after
 --     the name, else `many`, around the sum
+--: Beside = { id = String, side = String }
 --: Counts = { property = String, one = String, many = List(String) }
 --: Person = { sign = Optional(String), question = Optional(List(String)), question_counts = Optional(Counts), about = Optional(String), shows_danger = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
 M.people = {
@@ -804,7 +807,7 @@ M.slots = {
 -- "changes" and "tools" come first on their sides: the others there come and go, and would move another button under the pointer. "ask" (what another app asks, docs/asking.md) is
 -- before them: it's there from the beginning, and its buttons are to be in reach where the window is narrow.
 M.beside = { { id = "player", side = "bottom" }, { id = "items", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
---: is(M.beside, List({ id = String, side = String }))
+--: is(M.beside, List(Beside))
 
 -- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
 M.most_buttons = 5
@@ -821,7 +824,7 @@ M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color =
 -- Each has two actions that turn it on and off: its id with "_key", and with "no_" before that.
 M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false },
 	hide_all_windows = { key = "h", shift = false, ctrl = true, alt = true, super = false } }
---: is(M.anywhere, Map(String, { key = String, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }))
+--: is(M.anywhere, Map(String, global_keys.Preferred))
 -- The menu with all actions. Those that aren't here are in the first group.
 M.groups = {
 	{ label = "Edit", ids = [[
@@ -1157,7 +1160,7 @@ M.groups = {
 		quit
 	]] },
 }
---: is(M.groups, List({ label = String, ids = String }))
+--: is(M.groups, List(offered.Group))
 
 -- The appearance that is usual for a color scheme or a type of file, as in the table `appearance` of settings.toml. What is usual otherwise is in everything.declared_settings. In a folder, a click on empty space ends the selection, and things are dropped there.
 M.look = values.fields(json.read_any([[

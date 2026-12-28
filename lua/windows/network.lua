@@ -7,6 +7,7 @@
 local c_tls = require("c.tls")
 local memories = require("bind.memory")
 local net_http = require("net.http")
+local networks = require("net.network")
 local routes = require("net.routes")
 local starting = require("windows.starting")
 local streams = require("net.streams")
@@ -21,7 +22,7 @@ local win = require("c.win")
 local GIVE_UP_MS, LEAVE_MS, LOOK_MS, MOST_SAID = 30000, 2000, 10, 4096
 
 --: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), certificates = Function({}, { Optional(String) }), random = Function({ Number }, { String }), decoder = Function({}, { net_http.Decoder }), tls = Optional(c_tls.Library), log = Function({ String }, {}) }
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { net_http.Decoder }), random = Function({ Number }, { String }) }
+--: local Tools = networks.Tools
 --: extends(streams_of.Stream, web.Connection)
 --: extends(Tools, routes.Tools)
 --: extends(Tools, tls.Tools)
@@ -190,10 +191,11 @@ return function(opts)
 	--: extends(Listener, web.Listener)
 	--: is_function(listen, { Number, Function({ web.Connection }, {}), Optional(String) }, { Optional(web.Listener), Optional(String) })
 
-	return { to = to, trust = trust, tools = tools, program = program, listen = listen, secure = function(host, port)
+	local network = { to = to, trust = trust, tools = tools, program = program, secure = function(host, port)
 		--: is(host, String); is(port, Number)
 		local own, why = trust()
 		if not own then return nil, why end
 		return tls.over(tools, own, to(host, port), host), nil
-	end }
+	end } --: is(network, networks.Network)
+	return network, listen
 end

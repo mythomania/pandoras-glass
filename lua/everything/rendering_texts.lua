@@ -15,6 +15,7 @@ local links = require("everything.links")
 local recognized = require("everything.recognized")
 local recognizing = require("media.recognizing")
 
+local remote_pictures = require("everything.remote_pictures")
 local rendered_texts = require("everything.rendered_texts")
 local results = require("results")
 local text_files = require("everything.text_files")
@@ -22,7 +23,7 @@ local tree = require("pages.tree")
 local way = require("everything.way")
 
 
---: Web = { may = Function({ Optional(String), String }, { Boolean }), get = Function({ String, Optional(String), Boolean, Function({ Optional(String), Optional(String) }, {}) }, { results.Running }), allow = Function({ String, Function({ Optional(String) }, {}) }, {}) }
+--: Web = { may = Function({ Optional(String), String }, { Boolean }), get = Function({ String, Optional(String), Boolean, remote_pictures.Heard }, { results.Running }), allow = Function({ String, Function({ Optional(String) }, {}) }, {}) }
 --: Held = { format = String, file = files.File, changed = Optional(Number), size = Optional(Number), document = documents.Document }
 --: extends(zips.Tools, results.Tools)
 --: Options = { tools = zips.Tools, path_of = Function({ files.File }, { Optional(String) }), web = Optional(Web), can_change = Boolean }

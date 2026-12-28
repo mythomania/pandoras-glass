@@ -13,11 +13,22 @@
 -- only while something is remembered, so the server isn't looked for before that.
 -- Icons are read from the desktop entries and icon folders of $XDG_DATA_HOME and $XDG_DATA_DIRS (XDG Base Directory Specification 0.8), which are files that any program
 -- of the user can read. Windows are what sway or Hyprland tell every program of the session: titles, process numbers and application ids.
+local abilities = require("computer.abilities")
+local connection_keeper = require("sounds.connection_keeper")
+local icon_files = require("applications.icon_files")
+local programs = require("everything.program")
+local savings = require("files.saving")
 local json = require("web.json")
 local results = require("results")
+local sound_rows = require("everything.sound_rows")
+local view = require("everything.ways.sound_connections")
 local values = require("web.values")
 
 local M = {}
+
+--: local Json = json.Json
+--: local Identity = connection_keeper.Identity
+--: local Remembered = connection_keeper.Remembered
 
 local AT = "sound_connections"
 M.AT = AT
@@ -27,22 +38,30 @@ local ICON = 64
 local KEPT = "sound_connections.json"
 
 local function identity_out(one)
-	local fields = { gives = one.gives, kind = one.kind, application = one.application }
+	--: is(one, Identity)
+	local fields = { gives = one.gives, kind = one.kind, application = one.application } --: is(fields, Map(String, Json))
 	if one.about then fields.about = one.about end
 	if one.program_file then fields.program_file = one.program_file end
 	if one.icon_name then fields.icon_name = one.icon_name end
 	if one.said then fields.said = one.said end
 	return { is = "object", fields = fields }
 end
+--: is_function(identity_out, { Identity }, { Json })
 local function identity_in(value)
+	--: is(value, Optional(Json))
 	local f = values.fields(value)
-	local function text(given) return type(given) == "string" and given or nil end
+	local function text(given)
+		--: is(given, Optional(Json))
+		return type(given) == "string" and given or nil
+	end
 	return { gives = values.boolean(f.gives), kind = values.text(f.kind), application = values.text(f.application), about = text(f.about), program_file = text(f.program_file), icon_name = text(f.icon_name), said = text(f.said) }
 end
+--: is_function(identity_in, { Optional(Json) }, { Identity })
 -- What the keeper reads and writes. A file that can't be read is nothing remembered, and it's replaced by the next write.
 local function kept(saving, path, log)
+	--: is(saving, savings.Saving); is(path, String); is(log, Function({ String }, {}))
 	return function()
-		local all = {}
+		local all = {} --: is(all, List(Remembered))
 		local text = saving.read(path)
 		local read = text and json.read_any(text)
 		attempt(function()
@@ -57,7 +76,8 @@ local function kept(saving, path, log)
 		end)
 		return all
 	end, function(all)
-		local items = {}
+		--: is(all, List(Remembered))
+		local items = {} --: is(items, List(Json))
 		for i, one in ipairs(all) do items[i] = { is = "object", fields = { from = identity_out(one.from), to = identity_out(one.to) } } end
 		saving.replace(path, json.write_any({ is = "object", fields = { remembered = { is = "list", items = items } } }), function(ok, why)
 			if not ok then log("Can't save the remembered sound connections: " .. (why or "unknown")) end
@@ -65,9 +85,13 @@ local function kept(saving, path, log)
 	end
 end
 
+--: Sounds = { listing = Function({}, { sound_rows.Listing }) }
+--: Options = { sys = abilities.Computer, open = Function({ String, String }, {}), saving = savings.Saving, state = String, log = Function({ String }, {}) }
+
 local function places(o)
+	--: is(o, Options)
 	local sys = o.sys
-	local tools = { now_ms = sys.now_ms, wake = sys.wake }
+	local tools = { now_ms = sys.now_ms, wake = sys.wake } --: is(tools, results.Tools)
 	local graph = sys.sound_graph
 	local read, write = kept(o.saving, o.state .. "/" .. KEPT, o.log)
 	local keeper = graph and require("sounds.remembered_connections").keeper({ graph = graph, tools = tools, read = read, write = write })
@@ -76,50 +100,51 @@ local function places(o)
 		local function refuse(told) return results.later(tools, told, results.failed("PipeWire is required")) end
 		local function refuse_change(_, told) return refuse(told) end
 		local function follow() return { stop = function() end } end
-		keeper = { graph = { look = refuse, follow = follow, connect = refuse_change, disconnect = refuse_change, levels = nil }, look = refuse, follow = follow, remember = refuse_change, add = refuse_change, forget = refuse_change }
+		--: is_function(follow, {}, { results.Running })
+		keeper = { graph = { look = refuse, follow = follow, connect = refuse_change, disconnect = refuse_change, levels = nil }, look = refuse, follow = follow, remember = refuse_change, add = refuse_change, forget = refuse_change } --: is(keeper, connection_keeper.Keeper)
 	end
-	local listing
+	local listing = nil --: is(listing, Optional(sound_rows.Listing))
 	local listed = graph and { listing = function()
 		local told = M.said(sys)
-		listing = listing or require("everything.listed_sounds").listing({ tools = tools, graph = graph, windows = told.windows, called = told.called })
-		return listing
-	end } or nil
-	return { listed = listed, begins = { [AT] = function(side) return require("sounds.connection_keeper_carried").Keeper(side).write(keeper, AT) end },
-		tools = { { id = "sound_connections", run = function() o.open(AT, "Sound connections") end } } }
+		local all = listing or require("everything.listed_sounds").listing({ tools = tools, graph = graph, windows = told.windows, called = told.called })
+		listing = all
+		return all
+	end } or nil --: is(listed, Optional(Sounds))
+	local kept_by = keeper
+	local tool = { id = "sound_connections", run = function() o.open(AT, "Sound connections") end } --: is(tool, programs.General)
+	return { listed = listed, begins = { [AT] = function(side) return require("sounds.connection_keeper_carried").Keeper(side).write(kept_by, AT) end },
+		tools = { tool } }
 end
 
 -- One for each system, so that the desktop entries are read once for the view and the list.
-local saids = setmetatable({}, { __mode = "k" })
+local saids = weak_map() --: is(saids, Map(abilities.Computer, view.Options))
 function M.said(sys)
+	--: is(sys, abilities.Computer)
 	local made = saids[sys]
 	if made then return made end
-	local icons
+	local icons = nil --: is(icons, Optional(icon_files.Icons))
 	local function icons_now()
 		if icons then return icons end
-		local environment = {}
-		for one in (sys.files.read_file("/proc/self/environ") or ""):gmatch("[^%z]+") do
-			local name, value = one:match("^([^=]+)=(.*)$")
-			if name then environment[name] = value end
-		end
-		local home, own, others = environment.HOME, environment.XDG_DATA_HOME, environment.XDG_DATA_DIRS
+		local home, own, others = sys.getenv("HOME"), sys.getenv("XDG_DATA_HOME"), sys.getenv("XDG_DATA_DIRS")
 		if not own or own == "" then own = home and home .. "/.local/share" end
 		if not others or others == "" then others = "/usr/local/share:/usr/share" end
 		local folders = { own }
 		for one in others:gmatch("[^:]+") do if one:sub(1, 1) == "/" then folders[#folders + 1] = (one:gsub("(.)/+$", "%1")) end end
-		icons = require("applications.icon_files").new({ data_folders = folders, list = function(path)
+		local found = icon_files.new({ data_folders = folders, list = function(path)
 			local names = {}
 			for i, one in ipairs(sys.files.list(path) or {}) do names[i] = one.name end
 			return names
 		end, read_file = function(path) return (sys.files.read_file(path)) end, kind = function(path) return sys.files.kind(path) end })
-		return icons
+		icons = found
+		return found
 	end
-	made = { icon = function(names, told)
+	local options = { icon = function(names, told)
 		local path = icons_now().find(names)
 		if not path then return told(nil) end
 		sys.read_picture({ path = path }, { fit = { width = ICON, height = ICON } }, function(image) told(image) end)
-	end, windows = sys.windows or function(told) told(nil) end, called = function(names) return icons_now().entry_name(names.ids) end }
-	saids[sys] = made
-	return made
+	end, windows = sys.windows or function(told) told(nil) end, called = function(names) return icons_now().entry_name(names.ids) end } --: is(options, view.Options)
+	saids[sys] = options
+	return options
 end
 
 M.places = places

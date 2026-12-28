@@ -4,6 +4,8 @@
 --     who_of(process): which program asks, if that process is the start that waits (everything.starting.answers' Who): the name of what started it, and where that start works
 --     blank_picture(): the content of a PNG file with a white picture to draw on
 --     read_input(ticket): what the start with this ticket had on its standard input, or nil; it's taken from where it was handed over
+local abilities = require("computer.abilities")
+local asking = require("everything.asks")
 local asked = require("everything.asked")
 
 -- The pixels of a new picture.
@@ -11,7 +13,10 @@ local WIDE, HIGH = 1280, 720
 -- A shell that runs a command line, as `git` starts an editor and an agent starts anything, isn't who asks: what started it is. So many are passed over at most.
 local SHELLS, MOST_SHELLS = { sh = true, bash = true, dash = true, zsh = true, fish = true, ksh = true }, 8
 
+--: Options = { sys = abilities.Computer, directory = String }
+
 return function(o)
+	--: is(o, Options)
 	local sys = o.sys
 	-- The name of a process and the number of the one that started it, as Linux says them (proc_pid_stat(5), proc_pid_comm(5)); nil if it's gone.
 	local function process_at(number)
@@ -36,7 +41,9 @@ return function(o)
 			name, above = process_at(number)
 			if not name or not SHELLS[name] or not runs_a_line(number) then break end
 		end
-		return name and { name = name, directory = directory } or nil
+		if not name then return nil end
+		local who = { name = name, directory = directory } --: is(who, asking.Who)
+		return who
 	end, blank_picture = function()
 		local px = sys.memory.UInt32s(WIDE * HIGH)
 		px:fill(0, WIDE * HIGH, 0xffffffff)

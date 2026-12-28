@@ -11,20 +11,20 @@ local document_way = require("everything.ways.document")
 local drawn_document = require("everything.drawn_document")
 local indexed = require("finding.indexed")
 local on_disk = require("files.on_disk")
+local networks = require("net.network")
 local paints = require("draw.paint")
+local pictures = require("picture.picture")
 local remote_pictures = require("everything.remote_pictures")
 local results = require("results")
 local rules = require("everything.web_rules")
 local savings = require("files.saving")
-local streams = require("net.streams")
-local visiting = require("net.visiting")
+local sources = require("film.source")
 local web_access = require("everything.web_access")
 
---: Network = { to = Function({ String, Number, remote_pictures.Allowed }, { streams.Reach }), secure = Function({ String, Number, remote_pictures.Allowed }, { Optional(streams.Reach), Optional(String) }), tools = visiting.Tools }
+--: local Network = networks.Network
 --: local Fit = drawn_document.Fit
---: ReadPicture = Function({ { bytes = String }, { fit = Fit }, Function({ Optional(paints.Image), Optional(String) }, {}) }, {})
 --: Options = { network = Network, settings = Function({}, { rules.Settings }), allow = Function({ rules.Rule }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, unix_time = Function({}, { Number }), log = Function({ String }, {}), state = String, cache = Optional(String),
---:     path_of = Function({ String }, { Optional(String) }), place_of = indexed.PlaceOf, read_picture = ReadPicture }
+--:     path_of = Function({ String }, { Optional(String) }), place_of = indexed.PlaceOf, read_picture = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }) }
 --: Loading = { access = web_access.Access, may_schema = Function({ String }, { Boolean }), allow_schema = Function({ Optional(String) }, { Optional(String) }), get = Function({ String, Optional(String), Boolean, remote_pictures.Heard }, { results.Running }), way = document_way.Web, drawn = drawn_document.Web }
 
 local M = {}
@@ -61,7 +61,7 @@ function M.new(o)
 		local is_over = false
 		local running = get(address, path, is_once, function(bytes, why)
 			if not bytes then return done(nil, why) end
-			o.read_picture({ bytes = bytes }, { fit = fit }, function(image, no) if not is_over then done(image, no) end end)
+			o.read_picture({ path = nil, bytes = bytes, enlarged = nil }, { fit = { width = fit.width, height = fit.height } }, function(image, no) if not is_over then done(image, no) end end)
 		end)
 		return { stop = function()
 			is_over = true

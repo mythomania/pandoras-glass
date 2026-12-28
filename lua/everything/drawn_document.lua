@@ -262,5 +262,6 @@ return function(o)
 		return own
 	end
 	--: is_function(draw, { way.Around, Function({ String }, {}), Optional(String) }, { document_way.Drawn })
-	return { draw = draw, glance = glance }
+	local drawing = { draw = draw, glance = glance } --: is(drawing, document_way.Drawing)
+	return drawing
 end
