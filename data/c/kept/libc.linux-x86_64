@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 linux-x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/LIBC/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input 3de32ca52334aca2 data/c/claims/libc/looked-up.claims
+input ed4dc10b3a8b5626 data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -601,16 +601,16 @@ layout sigset_t	92052 195
 layout sock_filter	92248 1692
 layout sock_fprog	93941 995
 layout stat	94937 3066
-layout statvfs	98004 1480
-layout statx	99485 4266
-layout termios	103752 817
-layout timespec	104570 759
-layout winsize	105330 1230
+layout statvfs	98004 1727
+layout statx	99732 4266
+layout termios	103999 817
+layout timespec	104817 759
+layout winsize	105577 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 106561
+values 106808
 
 -- accept4
 local core, library = ...
@@ -3907,7 +3907,14 @@ function class:get_f_favail(i)
 end
 function class:get_f_fsid(i)
 	core.index(self, i)
-	return core.exact(self.p[i].f_fsid)
+	return core.low(self.p[i].f_fsid), core.high(self.p[i].f_fsid)
+end
+function class:set_f_fsid(i, low, high)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_f_fsid", low, 0, 4294967295)
+	core.whole("set_f_fsid", high, 0, 4294967295)
+	self.p[i].f_fsid = core.bits(low, high)
 end
 function class:get_f_flag(i)
 	core.index(self, i)

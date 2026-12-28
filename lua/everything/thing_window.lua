@@ -77,6 +77,9 @@ local window_history = require("everything.window_history")
 
 local M = {}
 
+-- What stands beside each window while the program can only keep things in memory (docs/program.md).
+M.LOSES = "Your changes will be lost when you restart."
+
 --: local Json = json.Json
 --: local Thing = thing.Thing
 --: local Change = way.Change
@@ -241,6 +244,7 @@ local M = {}
 --:   tabs = Optional(Tabbing),
 --:   is_read_only = Optional(Boolean),
 --:   asking = Optional(Function({ String }, { Optional(Asking) })),
+--:   loses = Optional(Function({}, { Boolean })),
 --:   closing = Optional(Function({ Own, Boolean, Function({}, {}) }, {})),
 --:   open_inside = Optional(Function({ Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})),
 --:   open_licenses = Optional(Function({ Own }, {})),
@@ -2157,6 +2161,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				return all
 			end, run = function(id) run(id, { mine }, { via = "control", at = nil }, nil) end }
 		end
+		if not as and not inside and program.loses and program.loses() then out[#out + 1] = { id = "loses", label = M.LOSES, lines = {}, is_kept = true } end
 		if path then
 			local copies = people.copy_path and people.copy_path.label or ""
 			out[#out + 1] = { id = "copy_path", label = is_copied and "Copied" or copies, lines = {}, is_done = is_copied, is_kept = is_copied or named ~= nil and named.id == "name" and named.is_kept }
@@ -2201,7 +2206,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if tabs then out[#out + 1] = { id = "tabs", label = "Tabs", lines = {}, is_kept = true, tabs = tabs } end
 		add_buttons(out)
 		local hides, left = seen_now().hides, {} --: is(left, List(presentations.Control))
-		for _, one in ipairs(out) do if not hides(one.id) or one.id == "said" or one.id == "typed" or one.id == "ask" or one.id == "more" and program.buttons.keeps_more then left[#left + 1] = one end end
+		for _, one in ipairs(out) do if not hides(one.id) or one.id == "said" or one.id == "typed" or one.id == "ask" or one.id == "loses" or one.id == "more" and program.buttons.keeps_more then left[#left + 1] = one end end
 		return left
 	end
 	--: is_function(controls, {}, { List(presentations.Control) })

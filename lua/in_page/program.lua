@@ -622,6 +622,8 @@ return function(browser, parts)
 		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, save_as = save_as, open_with = nil, share = nil, held = nil, file_with = nil,
 		-- Other programs ask through the program on the desktop (docs/asking.md).
 		asking = nil, closing = nil,
+		-- What a page keeps is in the browser's storage, not in the program's folders.
+		loses = nil,
 		-- The things of a folder are all there anyway (everything.many).
 		many = nil, sample = nil,
 		-- Drives are this computer's (docs/lists.md): a page has neither their list nor "Mount" for a disk image.

@@ -2009,6 +2009,11 @@
 --      The watch descriptor
 --: end
 
+-- An identifier and no amount. musl fills it from a signed number of 32 bits, so one with the highest of them set reads as nearly 2^64.
+--: is_bits(statvfs.f_fsid)
+--:   seen_in_code("musl 1.2.6", "src/stat/statvfs.c:39")
+--    out->f_fsid = in->f_fsid.__val[0];
+
 -- How full a file system is.
 --: function c.statvfs(path, buf)
 --:   is_string(path)

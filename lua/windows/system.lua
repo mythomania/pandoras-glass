@@ -270,7 +270,10 @@ return function(opts)
 			--: is(to, String)
 			return start("everything/page_start.lua", { to })
 		end,
-		saving = function() return saving({ start = start, files = disk, memory = memory, wait = turns.wait, log = log }) end,
+		saving = function(told)
+			--: is(told, Optional(Function({ String, Boolean }, {})))
+			return saving({ start = start, files = disk, memory = memory, wait = turns.wait, log = log, told = told })
+		end,
 		wake = turns.wake,
 		-- Nothing can listen there so far.
 		addresses = function() return {} end,
@@ -279,6 +282,9 @@ return function(opts)
 		files = disk,
 		own_directory = own_directory,
 		own_path = own_path,
+		-- TODO: Windows has no file system in memory that is always there, so nothing stands in for a folder that can't be written to.
+		own_place = nil,
+		choose_place = nil,
 		home = files.about(c.WIN_HOME) or "/C:/",
 		trash = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))

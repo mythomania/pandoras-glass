@@ -13,7 +13,7 @@
 --   asked.TAKES_INPUT: the actions that take the standard input of their start as the thing they're about
 --   asked.input_path(directory, ticket): where that input is handed over, in the same directory
 --   asked.EXIT: how `everything do` ends, by what became of its action (docs/asking.md)
---   take() -> all requests since the last call, oldest first, and removes them
+--   take() -> all requests since the last call, oldest first, and removes them. One that can't be removed isn't taken, as it would be again each time
 local on_disk = require("files.on_disk")
 local taking = require("loose.taking")
 
@@ -101,8 +101,8 @@ function M.new(o)
 		for _, name in ipairs(names) do
 			local path = directory .. "/" .. name
 			local text = files.read_file(path)
-			files.remove(path)
-			local token, rest = (text or ""):match("^(%Z*)%z(.*)$")
+			local is_taken = files.remove(path)
+			local token, rest = (is_taken and text or ""):match("^(%Z*)%z(.*)$")
 			if token and rest then
 				local paths = {} --: is(paths, List(String))
 				local given = name:sub(-#GIVEN) == GIVEN and rest or nil

@@ -1,6 +1,6 @@
 -- What asking through the program (docs/asking.md) uses of the computer.
 --
---   asking({ sys, directory }) -> { blank_picture, read_input, who_of }. directory: where starts hand over what they ask for (everything.asked)
+--   asking({ sys, directories }) -> { blank_picture, read_input, who_of }. directories(): where starts can have handed over what they ask for (everything.asked)
 --     who_of(process): which program asks, if that process is the start that waits (everything.starting.answers' Who): the name of what started it, and where that start works
 --     blank_picture(): the content of a PNG file with a white picture to draw on
 --     read_input(ticket): what the start with this ticket had on its standard input, or nil; it's taken from where it was handed over
@@ -13,7 +13,7 @@ local WIDE, HIGH = 1280, 720
 -- A shell that runs a command line, as `git` starts an editor and an agent starts anything, isn't who asks: what started it is. So many are passed over at most.
 local SHELLS, MOST_SHELLS = { sh = true, bash = true, dash = true, zsh = true, fish = true, ksh = true }, 8
 
---: Options = { sys = abilities.Computer, directory = String }
+--: Options = { sys = abilities.Computer, directories = Function({}, { List(String) }) }
 
 return function(o)
 	--: is(o, Options)
@@ -49,9 +49,14 @@ return function(o)
 		px:fill(0, WIDE * HIGH, 0xffffffff)
 		return require("draw.png_file")(sys.memory)({ px = px, w = WIDE, h = HIGH })
 	end, read_input = function(ticket)
-		local path = asked.input_path(o.directory, ticket)
-		local input = sys.files.read_file(path)
-		if input then sys.files.remove(path) end
-		return input
+		for _, directory in ipairs(o.directories()) do
+			local path = asked.input_path(directory, ticket)
+			local input = sys.files.read_file(path)
+			if input then
+				sys.files.remove(path)
+				return input
+			end
+		end
+		return nil
 	end }
 end
