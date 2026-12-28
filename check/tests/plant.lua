@@ -1,0 +1,30 @@
+-- tests/plant.lua [<count> | all | unnoticed] [<seed>]: plants that many mistakes in the checker, 60 without a count, one process for each, on at most a quarter
+-- of the cores, and prints those that no test notices, which fails it. seed: which ones, 1 without it. Those in unnoticed.txt aren't planted, except with
+-- "unnoticed", which plants only them: what it doesn't print then is noticed by now.
+-- mistakes_test.lua <number> 1 find looks for a program that tells one from the right checker; with "files" after it, one of several files.
+local outside = ...
+local programs = outside.programs()
+local wanted, seed = outside.arguments[1] or "60", outside.arguments[2] or "1"
+local TEST, MOST_BYTES, SECONDS = "tests/mistakes_test.lua", 6000000 * 1024, 120
+
+programs.must(programs.checking({ TEST, "0" }))
+local jobs = {}
+-- A mistake can make it go on forever, with ever more memory: that is noticed, too.
+for number in programs.must(programs.checking({ TEST, "choose", wanted, seed }), { output = "text" }):gmatch("%d+") do
+	jobs[#jobs + 1] = { words = programs.checking({ TEST, number }), how = { input = "", output = "text", said = "output", seconds = SECONDS, most_bytes = MOST_BYTES } }
+end
+if programs.limit_memory then programs.limit_memory(MOST_BYTES) end
+local missed = {}
+programs.each(jobs, math.floor((programs.processors() + 3) / 4), function(_, _, text)
+	for line in text:gmatch("[^\n]+") do
+		if line:find("^%d* check/") then missed[#missed + 1] = line end
+	end
+end)
+table.sort(missed, function(a, b)
+	local first, second = tonumber(a:match("^%d+")) or 0, tonumber(b:match("^%d+")) or 0
+	if first ~= second then return first < second end
+	return a < b
+end)
+for _, line in ipairs(missed) do outside.print(line) end
+outside.print(("%d mistakes, %d not noticed"):format(#jobs, #missed))
+return #missed == 0 or wanted == "unnoticed"

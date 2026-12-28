@@ -1,19 +1,32 @@
 -- The folders that are indexed, and the names in searched folders that aren't.
 --
---   indexes({ sys, log, state, settings, properties, notebook_folders, listing }) -> folders: everything.indexed_folders. names: everything.known_names. close(). properties: picture.metadata.reading's. listing(so): names are being read, or no more
+--   indexes({ sys, log, state, settings, properties, notebook_folders }) -> folders: everything.indexed_folders. names: everything.known_names. close(). properties: picture.metadata.reading's.
+local abilities = require("computer.abilities")
+local folders_on_disk = require("folders.on_disk")
+local file_finding = require("files.finding")
+local own_settings = require("everything.settings")
+local indexed_folders = require("everything.indexed_folders")
+local known_names = require("everything.known_names")
+local note_files = require("everything.note_files")
+
+--: Indexes = { folders = indexed_folders.IndexedFolders, names = known_names.KnownNames, close = Function({}, {}) }
+--: Options = { sys = abilities.Computer, log = Function({ String }, {}), state = String, settings = own_settings.Settings, properties = file_finding.ReadProperties, notebook_folders = Function({}, { List(note_files.Folder) }) }
+
 return function(o)
+	--: is(o, Options)
 	local sys, log, state, settings, notebook_folders = o.sys, o.log, o.state, o.settings, o.notebook_folders
 	local metadata = { properties = o.properties }
 	local indexes_at = (sys.own_path("cache") or state) .. "/indexes"
 	-- Its process has low priority, and is only there once a folder is indexed.
-	local slow_disk, indexes
-	do
+	local slow_disk = nil --: is(slow_disk, Optional(folders_on_disk.DiskFolders))
+	local function open_indexes()
 		local text_files, open_text = require("everything.text_files"), require("everything.open_text")
-		local limit = sys.most_followed()
-		indexes = require("everything.indexed_folders").new({ keeps_apart = true, tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, settings = settings,
+		local limit, room = sys.most_followed(), sys.room
+		return indexed_folders.new({ keeps_apart = true, tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, settings = settings,
 			folder_at = function(path)
-				slow_disk = slow_disk or sys.disk_folders(true)
-				return slow_disk.at(path)
+				local disk = slow_disk or sys.disk_folders(true)
+				slow_disk = disk
+				return disk.at(path)
 			end, is_folder = function(path) return sys.files.kind(path) == "dir" end, open_index = sys.open_index, place_of = function(path, directory) return sys.place_of(path, directory) end,
 			prepare = function()
 				local there, why = sys.files.make_private(indexes_at)
@@ -25,7 +38,7 @@ return function(o)
 			end, remove_file = function(name) sys.files.remove(indexes_at .. "/" .. name) end, size_of = function(name)
 				local there = sys.files.status(indexes_at .. "/" .. name)
 				return there and there.size or 0
-			end, power = sys.power(), room = function() return sys.room(indexes_at) end,
+			end, power = sys.power(), room = function() return room(indexes_at) end,
 			-- Other programs need them as well: at most a quarter of what the system allows all together.
 			most_followed = limit and math.min(20000, math.floor(limit / 4)) or 20000,
 			read_text = function(bytes)
@@ -34,15 +47,17 @@ return function(o)
 				return text, text and "" or "encoded"
 			end, most_searched = open_text.MOST_BYTES, read_properties = metadata.properties, log = log })
 	end
+	local indexes = open_indexes()
 
 	-- The names in searched folders that have no index, kept in memory.
-	local names = require("everything.known_names").new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time },
-		listing = o.listing, titled = function(path)
+	local names = known_names.new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time },
+		listing = sys.collect_often, titled = function(path)
 			for _, one in ipairs(notebook_folders()) do if one.path == path then return require("everything.note_files").titled(one) end end
 			return nil
 		end })
-	return { folders = indexes, names = names, close = function()
+	local made = { folders = indexes, names = names, close = function()
 		indexes.close()
 		if slow_disk then slow_disk.close() end
-	end }
+	end } --: is(made, Indexes)
+	return made
 end

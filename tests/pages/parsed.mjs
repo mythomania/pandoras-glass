@@ -2,7 +2,7 @@
 // tests/html_test.lua writes its own. DOMParser runs no scripts and loads nothing. The browser gets a new profile in the directory.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { launch } from "../driver.js";
+import { launch } from "../../tools/css/driver.js";
 
 const [kind, binary, directory] = process.argv.slice(2);
 

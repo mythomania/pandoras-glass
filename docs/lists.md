@@ -4,7 +4,7 @@ A design. Built so far: steps 1, 2, 4 and 5 of the build order (5 under "As buil
 
 ## What is missing
 
-The app already shows lists that aren't folders of a disk: the shelf and the clipboard history. Both do it by being a `folders.Folder` with a line in `begins` (`start.lua`), so the folder window shows them with its views, sorting, filter and actions. That works because their items are files. A process isn't a file, and three things stand in the way:
+The app already shows lists that aren't folders of a disk: the shelf and the clipboard history. Both do it by being a `folders.Folder` with a line in `begins` (`starting/main.lua`), so the folder window shows them with its views, sorting, filter and actions. That works because their items are files. A process isn't a file, and three things stand in the way:
 
 1. **The folder view reads `listed.Listed`, not properties.** A row is a name, a size, a date and whether it's a folder. The columns are the three entries of `arranging.parts`. The filter already works on `finding.property` conditions, but only over those four values.
 2. **Every change lists the folder again and sorts all of it** (`came` and `arrange` in `ways/folder.lua`): O(n log n) per change. Fine for a folder that changes now and then, not for a list where rows change every second.
@@ -214,7 +214,7 @@ The page runs the same view code (javascript.md), so nothing is designed twice.
 
 ## Authority
 
-`start.lua` and `starting/lists.lua` are the only code that makes listings, each from restricted parts, and puts them in `begins`. A view has an address and `reach`, nothing else.
+`starting/main.lua` and `starting/lists.lua` are the only code that makes listings, each from restricted parts, and puts them in `begins`. A view has an address and `reach`, nothing else.
 
 | Listing | Is handed | Can therefore |
 |---|---|---|
@@ -366,7 +366,7 @@ path), the saved search (a found thing without a path wasn't a row), the Way tha
 what another program could give: files, bytes, text), and opening itself (an address was looked up in the app, so a web address needed its own branch where it was opened from).
 The address is what all of them are handed, and it is what a thing is kept by now. A path is one thing that an address can turn out to be.
 
-**The mechanism** is `lua/everything/things_at.lua`, made once in `start.lua` and handed to each place:
+**The mechanism** is `lua/everything/things_at.lua`, made once in `starting/main.lua` and handed to each place:
 
 - `find(at, told)` says what is at an address now: `web` (a web address: nothing is asked, as whether it leads somewhere is the browser's to find out), `there` (with the
   thing, as any window gets it: its type, name, properties, functions), or `gone` (with the list's reason).
@@ -452,7 +452,7 @@ a server, a drive, a list of things not on a disk); it is not a mark for the tra
 - **The rule that was wrong:** where a thing is was said by each kind of row for itself, and only by those that had a folder at hand. A file row of the search names its
   folder, a row of a list names its list (`listing_source`), and the "Properties" source (`set_properties.lua`), which finds things by their address in the store, said
   only the properties (and the URL of a thing with a title). So a folder found by `for:harbor` read "Sub · for: harbor" in a folder, in another, and in the trash alike.
-- **Now one function says it for any address** (`where_is` in `start.lua`): a web address is itself; what is in the trash (`trash.is_in`) is "Trash"; a file or folder
+- **Now one function says it for any address** (`where_is` in `starting/main.lua`): a web address is itself; what is in the trash (`trash.is_in`) is "Trash"; a file or folder
   is in its folder, written with `~`; a row of a list is in the list, by its name. The "Properties" source puts it first in the row's note, and the place of a saved
   search shows it as the path of every row (`ways/trash.lua`, `elsewhere.where`), so a trashed thing reads "Trash" there and not the trash's own folder.
 - **Tried** in the box: `for:harbor` in the search window offers "Sub · ~/Things · for: harbor" and "trial-clock · Running programs · for: harbor"; after the folder was

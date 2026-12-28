@@ -1,4 +1,4 @@
-# Grammars that tools/native.sh builds but that aren't committed. A text whose grammar is missing has no highlighting.
+# Grammars that tools/native.lua builds but that aren't committed. A text whose grammar is missing has no highlighting.
 # Large, and rarely needed:
 /native/*/languages/agda.so.gz
 /native/*/languages/d.so.gz

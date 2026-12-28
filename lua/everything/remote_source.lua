@@ -8,21 +8,21 @@
 local addresses = require("folders.remote_address")
 local finders = require("everything.finder")
 local palettes = require("ui.palette")
+local remote_places = require("everything.remote_places")
 local sources = require("everything.sources")
 
---: Saved = { name = String, address = String }
---: Options = { id = String, label = String, scope = List(String), saved = Function({}, { List(Saved) }), open = Function({ String, String }, {}) }
+--: Options = { id = String, label = String, scope = List(String), saved = Function({}, { List(remote_places.Saved) }), open = Function({ String, String }, {}) }
 --: Made = { source = sources.Source, listed = finders.Listed }
 
 return function(o)
 	--: is(o, Options)
 	local function saved_item(one)
-		--: is(one, Saved)
+		--: is(one, remote_places.Saved)
 		local read = addresses.read(one.address, true)
 		local item = { key = "server " .. one.name, label = one.name, note = "Saved server · " .. (read and addresses.shown(read) or one.address), run = function() o.open(one.address, one.name) end } --: is(item, palettes.Item)
 		return item
 	end
-	--: is_function(saved_item, { Saved }, { palettes.Item })
+	--: is_function(saved_item, { remote_places.Saved }, { palettes.Item })
 	local function typed_item(text, is_named)
 		--: is(text, String); is(is_named, Boolean)
 		local read = addresses.read(text, is_named)

@@ -132,7 +132,7 @@ Ordinary files are replaced safely by `sys.replace_file` (`lua/linux/files.lua`)
 
 SQLite was chosen for its reliability after power failures, changes without a sync, its full-text index, and because any tool can open the file. LMDB needs a sync for each safe change (6.6 ms) and took 482 MB instead of 227 MB for a million things.
 
-`librows.so` is SQLite 3.55.0 plus `tools/rows.c`, which exports a small interface. Statements take values as bytes and return rows as bytes, so no SQLite pointer reaches Lua. `tools/native.sh <out> <target> rows` builds it. After changing `data/c/rows/rows.h` or `tools/rows.c`, change `rows_version`, review the claims, build, and run `tools/claims/keep.lua`.
+`librows.so` is SQLite 3.55.0 plus `tools/rows.c`, which exports a small interface. Statements take values as bytes and return rows as bytes, so no SQLite pointer reaches Lua. `bin/luajit tools/native.lua <out> <target> rows` builds it. After changing `data/c/rows/rows.h` or `tools/rows.c`, change `rows_version`, review the claims, build, and run `tools/claims/keep.lua`.
 
 - **Only one thread may use it** (`SQLITE_THREADSAFE=0`).
 - Files are readable only by the user (0600). Extensions can't be loaded, and statements can't write to SQLite's own tables.

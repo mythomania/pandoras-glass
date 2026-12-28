@@ -1,28 +1,5 @@
 #!/bin/sh
-# Checks the repository: the syntax and names of all Lua files, and at the same time the types of those that repository.lua
-# lists for it. Also compiles the modules that a web page uses to JavaScript, as page/build does. Prints what each part found once it is done, and fails if there is any error.
+# Checks the repository, as all.lua says, which this only runs.
 set -eu
-cd "$(dirname "$0")/.."
-
-# A run takes up to 2 GB of memory and three cores, so at most two run at a time on a computer, whichever checkouts they are in. The others wait.
-# CHECK_WORKERS: so many more processes check types at the same time, each on a core of its own with up to 0.6 GB. Without it there are none.
-if command -v flock > /dev/null; then
-	lock=/tmp/everything-check-$(id -u)
-	exec 8> "$lock-1" 9> "$lock-2"
-	flock -n 8 || flock -n 9 || flock 8
-fi
-
-# Those of tests/ have a line each: tests/run.lua, which runs only what a change can have affected. tests/all has those that are slow or need the development shell.
-# The three before them guard the checker itself: programs that it once let through unsoundly or that it has to judge in a known
-# way, and whether what it keeps between runs, or other processes, change what it prints. check/tests/all has the rest.
-{
-	printf 'check.lua --workers %d --all\ncheck_names.lua\nto_js.lua --page --check\ntests/attack_test.lua\ntests/known_test.lua\ntests/kept_test.lua\n' "${CHECK_WORKERS:-1}"
-	find tests -maxdepth 1 -name '*_test.lua' -printf 'test %f\n' | sed 's/_test\.lua$//' | LC_ALL=C sort
-} | xargs -P 3 -I{} sh -c '
-	set -- {}
-	result=0
-	if [ "$1" = test ]; then printed=$(bin/luajit tests/run.lua "$2" 2>&1) || result=$?
-	else printed=$(find . -name .git -prune -o \( -name "*.lua" -o -path "./page/*.js" \) -printf "%P\0" | LC_ALL=C sort -z | check/run "$@" 2>&1) || result=$?; fi
-	printf "%s\n" "$printed"
-	if [ "$result" -gt 128 ]; then printf "%s was killed by signal %d, perhaps for want of memory: nothing is known about its part\n" "$1" "$((result - 128))"; fi
-	[ "$result" -eq 0 ]'
+here=$(cd "$(dirname "$0")" && pwd)
+exec "$here/run" all.lua "$@"

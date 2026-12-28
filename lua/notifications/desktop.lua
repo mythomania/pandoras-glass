@@ -117,7 +117,7 @@ return function(tools, service, program_name)
 		return steps.running
 	end
 
-	return { find_abilities = function(told)
+	local made = { find_abilities = function(told)
 		--: is(told, results.Told(notifiers.Abilities))
 		local steps = results.steps()
 		abilities(steps, told, function(can)
@@ -125,5 +125,6 @@ return function(tools, service, program_name)
 			told(results.done(own))
 		end)
 		return steps.running
-	end, show = show }
+	end, show = show } --: is(made, notifiers.Notifier)
+	return made
 end

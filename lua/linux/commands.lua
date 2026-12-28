@@ -397,5 +397,6 @@ return function(opts)
 	--: is_function(M.open, { String }, { Optional(Program), Optional(String), Optional(Refusal) })
 
 	--: extends(Run, running.Run); extends(Program, running.Program)
-	return M
+	local own = { place = M.place, open = M.open } --: is(own, running.Commands)
+	return own
 end

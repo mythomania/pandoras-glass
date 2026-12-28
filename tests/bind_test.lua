@@ -1,5 +1,5 @@
 -- lua/bind with the C library and HarfBuzz: that calls work, and that each way to misuse memory or files is refused which
--- was found while it was designed. tests/bind/all has the tests that take longer or need a compiler.
+-- was found while it was designed. tests/all.lua has the tests that take longer or need a compiler.
 local support = ...
 local eq = support.eq
 local bind, libraries = support.bind()
@@ -645,7 +645,7 @@ end
 
 -- What is kept between starts ------------------------------------------------------------------------------------------
 
--- tests/bind/all makes them again and compares them.
+-- tools/claims/keep.lua compare makes them again and compares them.
 T["what is kept was made from what is there now"] = function()
 	local kept = support.library("bind.kept")
 	for name, own in pairs(libraries) do
@@ -1058,7 +1058,7 @@ T["headers that no compiler would like"] = function()
 	eq(question(table.concat(lines, "\n") .. "\nint x[A30];\n", "x"), "its macros expand to too much text")
 end
 
--- tests/bind/mistakes takes long and seldom runs, so a changed line would be noticed late.
+-- tests/bind/plant.lua takes long and seldom runs, so a changed line would be noticed late.
 T["each planted mistake still has its place"] = function()
 	local mistakes = assert(support.compile(support.read(support.root .. "/tests/bind/mistakes.lua"), "=mistakes.lua"))
 	mistakes({ arguments = { "check", support.root .. "/lua/bind" }, read = support.read })

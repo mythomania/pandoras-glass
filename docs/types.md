@@ -433,8 +433,8 @@ the cache is the same whoever wrote it. A wrong order, a process that dies or a 
 Inference is Simple-sub (Parreaux, "The Simple Essence of Algebraic Subtyping", ICFP 2020), extended with mutable fields, nominal types and flow-sensitive narrowing.
 Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the sources of the individual rules. No proof covers the combination.
 
-`check/tests/all` runs all tests, on at most a quarter of the cores. Beside the repository's LuaJIT it needs only `git` and the usual programs of a shell (`xargs`, `find`, `awk`, `sed`, `timeout`, `nproc`), which it finds on `PATH`; the shell of `flake.nix` (`nix develop`, or `.envrc` with nix-direnv) has them. Many of them generate random programs, run the accepted ones and fail if a value has the wrong type.
-`check/tests/mistakes` tests the tests: it plants bugs in the checker and reports those that no test detects. Known undetected ones are in `unnoticed.txt`.
+`check/run tests/all.lua` runs all tests, on at most a quarter of the cores. Beside the repository's LuaJIT it needs only `git`, which it finds on `PATH`; the shell of `flake.nix` (`nix develop`, or `.envrc` with nix-direnv) has it. Many of the tests generate random programs, run the accepted ones and fail if a value has the wrong type.
+`check/run tests/plant.lua` tests the tests: it plants bugs in the checker and reports those that no test detects. Known undetected ones are in `unnoticed.txt`.
 
 `check/tests/attacks.lua` is the guard against the checker becoming unsound again: 1,964 programs written to get something unsound past it, each with the
 outcome it must have, and `attacks.txt` with the errors of the refused ones. `check/run tests/attack_test.lua` runs them all in about 3 seconds.
@@ -446,13 +446,13 @@ repository step by step (`kept_steps.lua`: 71 written steps, one for each thing 
 from an empty cache and over a kept one, and with a cache that loses entries while it runs. The cache is a table in memory with the interface of
 `cache.lua`, and a process is `check.lua --worker` as a coroutine that stands still at any use of the cache, in an order that the seed decides. It also
 counts what the output can't show: no file is walked that can't have another result, a file is parsed once (twice in or above a circle), a process is told
-a file once those that it requires are done, and some written steps name the files that are walked. `check/tests/kept` repeats the written steps with files
+a file once those that it requires are done, and some written steps name the files that are walked. `check/run tests/kept.lua` repeats the written steps with files
 in a folder, `cache.lua` over a folder and real processes. Neither sees `cache.lua` writing a wrong entry that it also reads back wrongly the same way,
 nor two real processes writing at the same instant.
 
 `check/tests/` was removed with the other tests on December 28, 2026 and restored the same day, as a guard that is to be run (the compiler's, `check/javascript/tests/`, came back after it: docs/javascript.md, "Tests"). The whole of
-`check/tests/all` then passed: every test without a failure, and 24 planted mistakes all noticed, in 374 seconds one test at a time on four cores.
+`check/run tests/all.lua` then passed: every test without a failure, and 24 planted mistakes all noticed, in 374 seconds one test at a time on four cores.
 `check/all` runs three of them each time: `attack_test.lua`, `known_test.lua` and `kept_test.lua` with 6 random steps. That adds about 2 seconds to a run
 that keeps nothing (35 to 38 s on three cores) and under a second to one that finds everything kept (7.4 to 8.0 s), as they fill cores that are idle while
-the types are checked. `check/tests/mistakes` also plants its mistakes in `check.lua`, `interface.lua`, `kept.lua`, `uses.lua` and `workers.lua`.
+the types are checked. `check/run tests/plant.lua` also plants its mistakes in `check.lua`, `interface.lua`, `kept.lua`, `uses.lua` and `workers.lua`.
 

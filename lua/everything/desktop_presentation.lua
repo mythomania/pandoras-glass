@@ -33,6 +33,7 @@ local planes = require("ui.plane")
 local popups = require("window.popup")
 local presentations = require("everything.presentation")
 local raster = require("draw.raster")
+local shipped = require("everything.shipped")
 local shown = require("ui.shown")
 local side_preview = require("everything.side_preview")
 local nested_parts = require("everything.nested_parts")
@@ -51,7 +52,7 @@ local windows = require("window.window")
 --: extends(presentations.Spot, placed.Spot)
 --: extends(ui_windows.Box, presentations.Box)
 --: Tool = { id = String, run = Function({ ui_windows.Inside, Optional(presentations.Point) }, {}) }
---: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.Person, bindings = bindings.Bound, hands = Map(String, String), beside = List({ id = String, side = String }), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.Person, bindings = bindings.Bound, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
 -- compositors add them one at a time, at a cost that grows with the number already there.
@@ -1190,5 +1191,6 @@ end
 
 return function(o)
 	--: is(o, Options)
-	return { nest_in = nested_parts, preview_beside = side_preview, REMEMBERED = { "session", "place", "preview_grew" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options, nil, false) end }
+	local made = { nest_in = nested_parts, preview_beside = side_preview, REMEMBERED = { "session", "place", "preview_grew" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options, nil, false) end } --: is(made, presentations.Presentation)
+	return made
 end

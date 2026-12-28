@@ -200,7 +200,7 @@ Parsing and deriving takes 100 to 200 ms, so the generated wrappers ship in `dat
 
 LuaJIT is built for musl, so it can't load libraries built for glibc, which includes most of a distribution's. The core refuses them.
 
-- Libraries we ship are built from source with `tools/native.sh`, from the downloads that `tools/sources.txt` pins. On GitHub, the workflow "Build vendored binaries" builds those whose pin changed, in the Alpine Linux pinned there, and commits them. `tools/vendored.txt` records the pin, the run and the SHA-256 of each; `tools/vendored.sh` explains it.
+- Libraries we ship are built from source with `tools/native.lua`, from the downloads that `tools/sources.txt` pins. On GitHub, the workflow "Build vendored binaries" builds those whose pin changed, in the Alpine Linux pinned there, and commits them. `tools/vendored.txt` records the pin, the run and the SHA-256 of each; `tools/vendored.lua` explains it.
 - Alpine's packages also work: they're built for musl and include headers. Unpacking them automatically isn't built.
 - Libraries that must come from the system, such as graphics drivers and PipeWire, run in a separate process that is started with the system's own loader (`lua/apart/loaders.lua`).
 

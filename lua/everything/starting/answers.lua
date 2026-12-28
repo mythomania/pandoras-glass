@@ -15,8 +15,8 @@ local asked = require("everything.asked")
 local KEPT_MS = 30000
 
 local answering = require("linux.answering")
+local asking = require("everything.asks")
 
---: Who = { name = String, directory = Optional(String) }
 --: Options = {
 --:   serve = Function({ String, Function({ String, answering.Waiter }, {}) }, { Optional(Function({}, {})), Optional(String) }),
 --:   path = String,
@@ -24,22 +24,15 @@ local answering = require("linux.answering")
 --:   now_ms = Function({}, { Number }),
 --:   log = Function({ String }, {}),
 --:   read_input = Function({ String }, { Optional(String) }),
---:   who_of = Function({ Number }, { Optional(Who) }),
+--:   who_of = Function({ Number }, { Optional(asking.Who) }),
 --: }
---: Expected = {
---:   finish = Function({ Number, String }, {}),
---:   gone = Function({ Function({}, {}) }, {}),
---:   input = Function({}, { Optional(String) }),
---:   who = Function({}, { Optional(Who) }),
---:   known = Function({ Function({}, {}) }, {}),
---: }
---: Answers = { expect = Function({ String }, { Expected }), stop = Function({}, {}) }
+--: Answers = { expect = Function({ String }, { asking.Asker }), stop = Function({}, {}) }
 --: One = {
 --:   result = Optional(String),
 --:   waiter = Optional(answering.Waiter),
 --:   heard = Optional(Function({}, {})),
 --:   is_gone = Boolean,
---:   who = Optional(Who),
+--:   who = Optional(asking.Who),
 --:   known = Optional(Function({}, {})),
 --: }
 
@@ -101,7 +94,7 @@ return function(o)
 			--: is(heard, Function({}, {}))
 			one.heard = heard
 			if one.is_gone then heard() end
-		end } --: is(expected, Expected)
+		end } --: is(expected, asking.Asker)
 		return expected
 	end, stop = function()
 		-- Whoever still waits learns that the program is gone.

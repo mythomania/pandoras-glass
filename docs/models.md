@@ -46,7 +46,7 @@ Three parts, each depending only on the `Scene` type and not on each other:
   are a few hundred lines each and need nothing new in `Scene`. `lua/files/kinds.lua` already lists their endings under "3D models" [R].
 - **A drawer** (`lua/model/drawing.lua` has the types) has `prepare(scene) -> Drawn`, `drawn:draw(view, w, h, told)` with an image, and
   `drawn:close()`. `lua/model/on_card.lua` implements it with Vulkan. A drawer on the processor would be a second file and change nothing else.
-- **One Way** (`lua/everything/ways/model.lua`) shows a `Scene`. It knows neither glTF nor Vulkan; `start.lua` hands it the readers and the drawer.
+- **One Way** (`lua/everything/ways/model.lua`) shows a `Scene`. It knows neither glTF nor Vulkan; `starting/ways.lua` hands it the readers and the drawer.
 
 Which drawer is used is a setting, as for anything replaceable. Another program that renders models, such as Blender or f3d, could be one more
 implementation behind the same interface. That isn't planned.
@@ -250,7 +250,7 @@ where a file brings no lights, or go.
 
 ## In the app
 
-- **Choosing:** the Way `model` stands before `table` and `data` in `start.lua`'s list. It takes a file whose first bytes are `glTF` and version 2,
+- **Choosing:** the Way `model` stands before `table` and `data` in `starting/ways.lua`'s list. It takes a file whose first bytes are `glTF` and version 2,
   or whose name ends in `.gltf` and whose JSON has `asset.version`. A `.gltf` is taken by `data` as JSON today [R]; that stays reachable as "Show
   as text" and "Show as tree".
 - **The page** is a `document` element with a `drawing` and its own `controls.Is`, as tables and trees have (`ui/grid_shown.lua`) [R], because a

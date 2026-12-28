@@ -42,7 +42,7 @@ return function(o)
 		end)
 	end
 	--: is_function(read_again, {}, {})
-	return { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)
+	local made = { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)
 		all = all or o.load()
 		return { ask = function(words, add, ended)
 			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
@@ -77,5 +77,6 @@ return function(o)
 			read_again()
 			return { stop = function() is_stopped = true end }
 		end }, nil
-	end }
+	end } --: is(made, sources.Source)
+	return made
 end

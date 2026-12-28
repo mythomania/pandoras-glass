@@ -399,5 +399,6 @@ return function(options)
 	end
 	--: is_function(add_image, { String, results.Told(String) }, { results.Running })
 
-	return { list = list, follow = function(follower) return looked_again.follow(tools, list, bus_objects.listen(root), disks.written, follower) end, add_image = open_image and add_image or nil }
+	local own = { list = list, follow = function(follower) return looked_again.follow(tools, list, bus_objects.listen(root), disks.written, follower) end, add_image = open_image and add_image or nil } --: is(own, disks.Disks)
+	return own
 end
