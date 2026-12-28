@@ -5890,3 +5890,29 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 97 a tag that its own file tests, assigned by another
 2: cannot assign to 'M.item.kind': it is always "song" here
    help: make a new table with the other value
+== 97 a captured local set by the outer of two functions
+5: 'inner()' is possibly nil
+   help: put it in a local and test that, as in: local value = inner()
+== 97 a captured local that keeps what was last given
+9: 'y' is possibly nil
+   help: test it first, as in: if y then
+== 97 an iterator that returns the same possibly missing value twice
+8: 'b' is possibly nil
+   help: test it first, as in: if b then
+== 97 an iterator that calls itself
+8: 'b' is possibly nil
+   help: test it first, as in: if b then
+== 97 an iterator for any value, given nil
+11: 'b' is possibly nil
+   help: test it first, as in: if b then
+== 97 a pattern in a field that an alias changes
+5: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then
+== 97 a pattern that a test tells apart
+4: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then
+== 97 an item without the fields of the others, from another file
+2: 'items' needs a type in m.lua, as this puts a table into it
+== 97 a function of ours through assert, called after a test
+4: 't.x' is possibly nil again after 'g()'
+   help: test a local instead, which nothing else can change: local x = t.x

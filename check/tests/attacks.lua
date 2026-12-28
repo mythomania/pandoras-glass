@@ -16534,4 +16534,83 @@ m = [[
 local M = { item = { kind = "song" } }
 if M.item.kind == "song" then M.x = 1 else M.x = 2 end
 return M]] } },
+{ "97 a captured local set by the outer of two functions", "refused", [[
+local v
+local function outer()
+	local function inner() return v end
+	v = "a"
+	return inner():upper()
+end
+local function other() return v end
+return outer(), other():upper()]] },
+{ "97 a captured local that keeps what was last given", "refused", [[
+local cached
+local function keep(x)
+	local old = cached
+	cached = x
+	return old
+end
+keep(1)
+local y = keep("a")
+return y + 1]] },
+{ "97 an iterator whose first value is false once", "passes", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 1 then return false, "a" elseif n == 2 then return nil, nil end
+	return nil, 1
+end
+for a, b in step do local c = b:upper() end]] },
+{ "97 an iterator that returns the same possibly missing value twice", "refused", [[
+local list = { "a" }
+local n = 0
+local function step()
+	n = n + 1
+	local x = list[n]
+	return x, x
+end
+for a, b in step do local c = b:upper() end]] },
+{ "97 an iterator that calls itself", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 1 then return 1, nil end
+	if n > 3 then return nil, nil end
+	return step()
+end
+for a, b in step do local c = b:upper() end]] },
+{ "97 an iterator for any value, given nil", "refused", [[
+local function make(x)
+	local n = 0
+	return function()
+		n = n + 1
+		if n > 1 then return nil, nil end
+		return n, x
+	end
+end
+for a, b in make("a") do local c = b:upper() end
+for a, b in make(1) do local c = b + 1 end
+for a, b in make(nil) do local c = b + 1 end]] },
+{ "97 a pattern in a field that an alias changes", "refused", [[
+local t = { P = "()" }
+local u = t
+u.P = "(a)"
+local a = ("abc"):match(t.P)
+if a then return a + 1 end]] },
+{ "97 a pattern that a test tells apart", "refused", [[
+local P = tostring("(a)")
+if P == "()" then return 1 end
+local a = ("abc"):match(P)
+if a then return a + 1 end]] },
+{ "97 an item without the fields of the others, from another file", "refused", { main = [[
+local M = require("m")
+M.items[1] = { k = "b" }
+for _, i in ipairs(M.items) do if i.k == "a" then local x = i.n + 1 end end]],
+m = [[
+return { items = { { k = "a", n = 1 } } }]] } },
+{ "97 a function of ours through assert, called after a test", "refused", [[
+local t = { x = 1 }
+local function f() t.x = nil end
+local g = assert(f)
+if t.x then g() return t.x + 1 end]] },
 }

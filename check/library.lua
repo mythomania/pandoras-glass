@@ -7,8 +7,8 @@
 --     reads, or the literal and the class of setmetatable
 -- A list of types: the one with as many parameters as there are arguments is meant.
 -- Those that aren't here are refused: `pcall` and the like, whose results have no type that says enough.
--- A capture of a pattern is a String, or the Number that `()` gives. Which of them is only known of a literal pattern, see
--- patterns.lua; the types here are for the others. A format that isn't a literal can want anything, so there is none.
+-- A capture of a pattern is a String, or the Number that `()` gives. Which of them is only known if the pattern is, see
+-- patterns.lua; the types here are for the others. A format that isn't known can want anything, so there is none.
 local CAPTURE = "OneOf(String, Number)"
 local REPLACEMENT = "OneOf(String, Number, Reads(" .. CAPTURE .. ", " .. CAPTURE .. "), Function({ Rest(" .. CAPTURE
 	.. ") }, { Optional(" .. CAPTURE .. ") }))"
