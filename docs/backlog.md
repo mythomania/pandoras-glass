@@ -34,6 +34,24 @@ Each on a branch of its own, from `together`.
    it has no graphics card or sound.
 6. **Files that are one huge function,** divided once annotations are written by the tool.
 
+## Next, from December 28, evening
+
+What is in quotation marks is the user's; the rest is the assistant's summary.
+
+- **Code gets the thing, not its path or a typed name.** The rule is old (everything.md: callers "don't pass IDs or addresses around";
+  "this is just basic ocaps"), and code breaks it: `files.trash` takes paths, so an item of the trash is told apart by the name that was
+  free there. "needs to be designed & fixed probably". The design is being made; it begins with where this happens.
+- **Annotation imports.** A file that needs another one only for its annotations has to `require` it for real today, which is a defect.
+  They are "valid only for annotations". Never in a circle: "i despise circular imports". After the checker's branch.
+- **Names that can't be wrong.** Built from a defined vocabulary only and checked against the signature (everything.md, December 28).
+  "our names should be forbidden to be wrong"; what does something else is "a different action". Not built: `check/check_names.lua` has no vocabulary.
+- **Metadata on our own code:** arbitrary, typed, and no different from the properties of other things. It is ordinary code: a table with weak
+  keys, the function being the key, and "should be an implementation detail". Ours has to be correct, and "that does not mean a user
+  can't define their own". `shows_danger` is what it would replace first.
+- **To settle later:** how an action gives out a token that leads to it again after a restart. What people say about actions waits for
+  that; ours doesn't.
+- History must not be what makes something else work: "what if history is corrupted".
+
 ## Not planned yet
 
 - Trials of the app are driven by screenshots and pixel positions. The UI work may give them text to read instead.
