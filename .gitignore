@@ -12,3 +12,6 @@
 
 # What page/build makes for `bin/everything web=DIR`:
 /built/
+
+# What nix-direnv keeps for .envrc:
+/.direnv/
