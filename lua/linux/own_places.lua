@@ -1,4 +1,4 @@
--- OwnFolder folders the program keeps what is its own in, on Linux: those of the XDG Base Directory Specification (0.8), or what stands in for them in memory (files.own_places). With the C library alone, as a
+-- Which folders the program keeps what is its own in, on Linux: those of the XDG Base Directory Specification (0.8), or what stands in for them in memory (files.own_places). With the C library alone, as a
 -- start that only passes something on has to find the same ones.
 --
 --   own_places(c, memory, files, getenv, name) -> OwnPlaces; files: linux.files'. name: of the program, or nil: it has no folders of its own
