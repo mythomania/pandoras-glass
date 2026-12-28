@@ -1,9 +1,9 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version musl 1.2.6
-entry libc musl 1.2.6 linux-x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/LIBC/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
+entry libc musl 1.2.6 linux-x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/epoll.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/LIBC/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input ed4dc10b3a8b5626 data/c/claims/libc/looked-up.claims
+input 97c385c89767af9e data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -43,6 +43,7 @@ input 37137198317421b0 data/c/libc/stdio.h
 input e10c8ae7b4c98767 data/c/libc/stdlib.h
 input 4b8086f88151eee3 data/c/libc/string.h
 input 1e5d4b12666cc209 data/c/libc/strings.h
+input 54227e1c4dc3ccbf data/c/libc/sys/epoll.h
 input 7eb025840905b624 data/c/libc/sys/file.h
 input 0655d80b90cf1399 data/c/libc/sys/inotify.h
 input b805a578f25871d2 data/c/libc/sys/ioctl.h
@@ -113,6 +114,7 @@ input - data/c/libc/x86_64/stdio.h
 input - data/c/libc/x86_64/stdlib.h
 input - data/c/libc/x86_64/string.h
 input - data/c/libc/x86_64/strings.h
+input - data/c/libc/x86_64/sys/epoll.h
 input - data/c/libc/x86_64/sys/file.h
 input - data/c/libc/x86_64/sys/inotify.h
 input - data/c/libc/x86_64/sys/ioctl.h
@@ -209,6 +211,10 @@ needs connect	declare connect;kind Descriptor;
 needs dirent	declare type_dirent;layout dirent;
 needs dup	declare release_close;declare dup;kind Descriptor;release close;
 needs endusershell	declare endusershell;
+needs epoll_create1	declare release_close;declare epoll_create1;kind Descriptor;release close;
+needs epoll_ctl	declare type_epoll_event;declare epoll_ctl;layout epoll_event;kind Descriptor;
+needs epoll_event	declare type_epoll_event;layout epoll_event;
+needs epoll_wait	declare type_epoll_event;declare epoll_wait;layout epoll_event;kind Descriptor;
 needs fcntl.F_GETFD	declare fcntl_F_GETFD;kind Descriptor;
 needs fcntl.F_GETFL	declare fcntl_F_GETFL;kind Descriptor;
 needs fcntl.F_GETLEASE	declare fcntl_F_GETLEASE;kind Descriptor;
@@ -338,113 +344,116 @@ call closedir	3877 599
 call connect	4477 700
 call dup	5178 556
 call endusershell	5735 227
-call fcntl.F_GETFD	5963 551
-call fcntl.F_GETFL	6515 551
-call fcntl.F_GETLEASE	7067 563
-call fcntl.F_GETOWN	7631 554
-call fcntl.F_GETPIPE_SZ	8186 569
-call fcntl.F_GETSIG	8756 555
-call fcntl.F_GET_SEALS	9312 566
-call fcntl.F_SETFL	9879 693
-call flock	10573 635
-call fsync	11209 494
-call ftruncate	11704 635
-call futimens	12340 764
-call getcwd	13105 631
-call getegid	13737 272
-call geteuid	14010 272
-call getgid	14283 270
-call getpgrp	14554 411
-call getpid	14966 270
-call getppid	15237 272
-call getsockname	15510 1050
-call getsockopt.SO_PEERCRED	16561 1401
-call getuid	17963 270
-call getxattr	18234 740
-call inotify_add_watch	18975 674
-call inotify_init1	19650 668
-call inotify_rm_watch	20319 610
-call kill	20930 521
-call lgetxattr	21452 746
-call link	22199 477
-call listen	22677 580
-call listxattr	23258 764
-call llistxattr	24023 769
-call lremovexattr	24793 519
-call lseek	25313 726
-call lsetxattr	26040 862
-call lstat	26903 552
-call memfd_create	27456 717
-call mkdir	28174 605
-call open	28780 718
-call open.O_CREAT	29499 928
-call opendir	30428 549
-call pipe2	30978 856
-call poll	31835 893
-call posix_getdents	32729 950
-call posix_openpt	33680 675
-call posix_spawn	34356 1065
-call posix_spawn_file_actions_addchdir_np	35422 617
-call posix_spawn_file_actions_addclose	36040 607
-call posix_spawn_file_actions_adddup2	36648 1065
-call posix_spawn_file_actions_addopen	37714 928
-call posix_spawn_file_actions_destroy	38643 613
-call posix_spawn_file_actions_init	39257 590
-call posix_spawnattr_destroy	39848 567
-call posix_spawnattr_init	40416 555
-call posix_spawnattr_setflags	40972 668
-call prctl.PR_SET_NAME	41641 501
-call prctl.PR_SET_NO_NEW_PRIVS	42143 901
-call prctl.PR_SET_PDEATHSIG	43045 515
-call prctl.PR_SET_SECCOMP	43561 992
-call pread	44554 885
-call ptsname_r	45440 732
-call pwrite	46173 837
-call read	47011 789
-call readdir	47801 555
-call readlink	48357 687
-call realpath	49045 662
-call recvmsg	49708 1071
-call removexattr	50780 515
-call rename	51296 485
-call renameat2	51782 895
-call rmdir	52678 441
-call sendmsg	53120 1083
-call setpriority	54204 663
-call setrlimit	54868 690
-call setsid	55559 409
-call setsockopt.NETLINK_ADD_MEMBERSHIP	55969 1005
-call setsockopt.SO_REUSEADDR	56975 943
-call setsockopt.TCP_NODELAY	57919 937
-call setusershell	58857 227
-call setxattr	59085 855
-call sigaddset	59941 658
-call sigemptyset	60600 531
-call sigismember	61132 658
-call sigpending	61791 528
-call sigprocmask	62320 1024
-call sigtimedwait	63345 1104
-call socket	64450 945
-call socketpair	65396 1083
-call stat	66480 548
-call statvfs	67029 570
-call statx	67600 1041
-call strerror	68642 357
-call symlink	69000 489
-call sync	69490 211
-call syncfs	69702 497
-call syscall.SYS_ioctl	70200 921
-call syscall.SYS_landlock_create_ruleset	71122 1091
-call syscall.SYS_landlock_restrict_self	72214 785
-call syscall.SYS_pidfd_open	73000 759
-call tcgetattr	73760 701
-call tcsetwinsize	74462 689
-call tzset	75152 213
-call unlink	75366 444
-call unlockpt	75811 503
-call vhangup	76315 401
-call waitpid	76717 771
-call write	77489 740
+call epoll_create1	5963 667
+call epoll_ctl	6631 1001
+call epoll_wait	7633 941
+call fcntl.F_GETFD	8575 551
+call fcntl.F_GETFL	9127 551
+call fcntl.F_GETLEASE	9679 563
+call fcntl.F_GETOWN	10243 554
+call fcntl.F_GETPIPE_SZ	10798 569
+call fcntl.F_GETSIG	11368 555
+call fcntl.F_GET_SEALS	11924 566
+call fcntl.F_SETFL	12491 693
+call flock	13185 635
+call fsync	13821 494
+call ftruncate	14316 635
+call futimens	14952 764
+call getcwd	15717 631
+call getegid	16349 272
+call geteuid	16622 272
+call getgid	16895 270
+call getpgrp	17166 411
+call getpid	17578 270
+call getppid	17849 272
+call getsockname	18122 1050
+call getsockopt.SO_PEERCRED	19173 1401
+call getuid	20575 270
+call getxattr	20846 740
+call inotify_add_watch	21587 674
+call inotify_init1	22262 668
+call inotify_rm_watch	22931 610
+call kill	23542 521
+call lgetxattr	24064 746
+call link	24811 477
+call listen	25289 580
+call listxattr	25870 764
+call llistxattr	26635 769
+call lremovexattr	27405 519
+call lseek	27925 726
+call lsetxattr	28652 862
+call lstat	29515 552
+call memfd_create	30068 717
+call mkdir	30786 605
+call open	31392 718
+call open.O_CREAT	32111 928
+call opendir	33040 549
+call pipe2	33590 856
+call poll	34447 893
+call posix_getdents	35341 950
+call posix_openpt	36292 675
+call posix_spawn	36968 1065
+call posix_spawn_file_actions_addchdir_np	38034 617
+call posix_spawn_file_actions_addclose	38652 607
+call posix_spawn_file_actions_adddup2	39260 1065
+call posix_spawn_file_actions_addopen	40326 928
+call posix_spawn_file_actions_destroy	41255 613
+call posix_spawn_file_actions_init	41869 590
+call posix_spawnattr_destroy	42460 567
+call posix_spawnattr_init	43028 555
+call posix_spawnattr_setflags	43584 668
+call prctl.PR_SET_NAME	44253 501
+call prctl.PR_SET_NO_NEW_PRIVS	44755 901
+call prctl.PR_SET_PDEATHSIG	45657 515
+call prctl.PR_SET_SECCOMP	46173 992
+call pread	47166 885
+call ptsname_r	48052 732
+call pwrite	48785 837
+call read	49623 789
+call readdir	50413 555
+call readlink	50969 687
+call realpath	51657 662
+call recvmsg	52320 1071
+call removexattr	53392 515
+call rename	53908 485
+call renameat2	54394 895
+call rmdir	55290 441
+call sendmsg	55732 1083
+call setpriority	56816 663
+call setrlimit	57480 690
+call setsid	58171 409
+call setsockopt.NETLINK_ADD_MEMBERSHIP	58581 1005
+call setsockopt.SO_REUSEADDR	59587 943
+call setsockopt.TCP_NODELAY	60531 937
+call setusershell	61469 227
+call setxattr	61697 855
+call sigaddset	62553 658
+call sigemptyset	63212 531
+call sigismember	63744 658
+call sigpending	64403 528
+call sigprocmask	64932 1024
+call sigtimedwait	65957 1104
+call socket	67062 945
+call socketpair	68008 1083
+call stat	69092 548
+call statvfs	69641 570
+call statx	70212 1041
+call strerror	71254 357
+call symlink	71612 489
+call sync	72102 211
+call syncfs	72314 497
+call syscall.SYS_ioctl	72812 921
+call syscall.SYS_landlock_create_ruleset	73734 1091
+call syscall.SYS_landlock_restrict_self	74826 785
+call syscall.SYS_pidfd_open	75612 759
+call tcgetattr	76372 701
+call tcsetwinsize	77074 689
+call tzset	77764 213
+call unlink	77978 444
+call unlockpt	78423 503
+call vhangup	78927 401
+call waitpid	79329 771
+call write	80101 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -455,6 +464,9 @@ declare closedir	int32_t @closedir(void *) __asm__("closedir");
 declare connect	int32_t @connect(int32_t, void *, uint32_t) __asm__("connect");
 declare dup	int32_t @dup(int32_t) __asm__("dup");
 declare endusershell	void @endusershell(void) __asm__("endusershell");
+declare epoll_create1	int32_t @epoll_create1(int32_t) __asm__("epoll_create1");
+declare epoll_ctl	int32_t @epoll_ctl(int32_t, int32_t, int32_t, void *) __asm__("epoll_ctl");
+declare epoll_wait	int32_t @epoll_wait(int32_t, void *, int32_t, int32_t) __asm__("epoll_wait");
 declare fcntl_F_GETFD	int32_t @fcntl_F_GETFD(int32_t, int32_t) __asm__("fcntl");
 declare fcntl_F_GETFL	int32_t @fcntl_F_GETFL(int32_t, int32_t) __asm__("fcntl");
 declare fcntl_F_GETLEASE	int32_t @fcntl_F_GETLEASE(int32_t, int32_t) __asm__("fcntl");
@@ -562,6 +574,7 @@ declare tcgetattr	int32_t @tcgetattr(int32_t, void *) __asm__("tcgetattr");
 declare tcsetwinsize	int32_t @tcsetwinsize(int32_t, void *) __asm__("tcsetwinsize");
 declare type_cmsghdr	typedef struct { uint32_t cmsg_len; int32_t __pad1; int32_t cmsg_level; int32_t cmsg_type; } @type_cmsghdr;
 declare type_dirent	typedef struct { uint64_t d_ino; int64_t d_off; uint16_t d_reclen; uint8_t d_type; int8_t d_name[256]; } @type_dirent;
+declare type_epoll_event	typedef struct __attribute__((packed)) { uint32_t events; union { void * ptr; int32_t fd; uint32_t u32; uint64_t u64; } data; } @type_epoll_event;
 declare type_iovec	typedef struct { void * iov_base; uint64_t iov_len; } @type_iovec;
 declare type_landlock_ruleset_attr	typedef struct { uint64_t handled_access_fs; uint64_t handled_access_net; uint64_t scoped; uint64_t quiet_access_fs; uint64_t quiet_access_net; uint64_t quiet_scoped; } @type_landlock_ruleset_attr;
 declare type_msghdr	typedef struct { void * msg_name; uint32_t msg_namelen; void * msg_iov; int32_t msg_iovlen; int32_t __pad1; void * msg_control; uint32_t msg_controllen; int32_t __pad2; int32_t msg_flags; } @type_msghdr;
@@ -589,28 +602,29 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	78230 466
-layout dirent	78697 864
-layout iovec	79562 1037
-layout landlock_ruleset_attr	80600 3979
-layout msghdr	84580 2792
-layout pollfd	87373 1642
-layout rlimit	89016 739
-layout siginfo_t	89756 2295
-layout sigset_t	92052 195
-layout sock_filter	92248 1692
-layout sock_fprog	93941 995
-layout stat	94937 3066
-layout statvfs	98004 1727
-layout statx	99732 4266
-layout termios	103999 817
-layout timespec	104817 759
-layout winsize	105577 1230
+layout cmsghdr	80842 466
+layout dirent	81309 864
+layout epoll_event	82174 1877
+layout iovec	84052 1037
+layout landlock_ruleset_attr	85090 3979
+layout msghdr	89070 2792
+layout pollfd	91863 1642
+layout rlimit	93506 739
+layout siginfo_t	94246 2295
+layout sigset_t	96542 195
+layout sock_filter	96738 1692
+layout sock_fprog	98431 995
+layout stat	99427 3066
+layout statvfs	102494 1727
+layout statx	104222 4266
+layout termios	108489 817
+layout timespec	109307 759
+layout winsize	110067 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 106808
+values 111298
 
 -- accept4
 local core, library = ...
@@ -827,6 +841,82 @@ return function()
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	call()
 	core.raise()
+end
+
+-- epoll_create1
+local core, library = ...
+local C = library.find("epoll_create1")
+local flags_masks = { 524288 }
+local flags_values = { [0] = true }
+
+return function(flags)
+	core.sweep()
+	core.flags("epoll_create1, flags", flags, flags_masks, 0, flags_values)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	core.errno[0] = 0
+	local result = call(flags)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.Descriptor, result, library.endings.close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- epoll_ctl
+local core, library = ...
+local C = library.find("epoll_ctl")
+local op_values = { [1] = true, [3] = true, [2] = true }
+
+return function(epfd, op, fd, event)
+	core.handle("epoll_ctl, epfd", library.kinds.Descriptor, epfd)
+	core.choice("epoll_ctl, op", op, op_values)
+	core.handle("epoll_ctl, fd", library.kinds.Descriptor, fd)
+	if event ~= nil then
+		core.memory("epoll_ctl, event", library.layouts.epoll_event, event, 1)
+	end
+	if event then core.connect("epoll_ctl, event", event, true, core.none, library) end
+	local call = C
+	if library.callback_count > 0 or epfd.cell.leads_back or fd.cell.leads_back or event and event.store.leads_back then call = core.calling(library, C, core.list(epfd, fd, event)) end
+	core.errno[0] = 0
+	local result = call(epfd.cell.pointer, op, fd.cell.pointer, (event and event.p))
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- epoll_wait
+local core, library = ...
+local C = library.find("epoll_wait")
+
+return function(epfd, events, timeout)
+	core.handle("epoll_wait, epfd", library.kinds.Descriptor, epfd)
+	core.memory("epoll_wait, events", library.layouts.epoll_event, events, 0)
+	core.writable(events)
+	core.whole("epoll_wait, timeout", timeout, -1, 2147483647)
+	core.apart("epoll_wait, epfd and events", epfd.cell, events.store, false, true)
+	local n_size = events.length
+	core.whole("epoll_wait, n", n_size, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or epfd.cell.leads_back or events.store.leads_back then call = core.calling(library, C, core.list(epfd, events)) end
+	core.errno[0] = 0
+	local result = call(epfd.cell.pointer, events.p, n_size, timeout)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
 end
 
 -- fcntl.F_GETFD, which is C's fcntl
@@ -3261,6 +3351,75 @@ return {
 	end,
 }
 
+-- epoll_event, 12 bytes
+local core, library = ...
+local class = {}
+local read_events_masks = { 1, 4 }
+local read_events_values = { [0] = true }
+
+local events_masks = { 1, 4 }
+local events_values = { [0] = true }
+function class:get_events(i)
+	core.index(self, i)
+	return tonumber(self.p[i].events)
+end
+function class:set_events(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.flags("set_events", value, events_masks, 0, events_values)
+	self.p[i].events = value
+end
+function class:get_data_ptr(i)
+	core.index(self, i)
+	return core.handed_back(self.p[i].data.ptr)
+end
+function class:set_data_ptr(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_data_ptr", value, 0, 9007199254740991)
+	self.p[i].data.ptr = core.handed(value)
+end
+function class:get_data_fd(i)
+	core.index(self, i)
+	return tonumber(self.p[i].data.fd)
+end
+function class:set_data_fd(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_data_fd", value, -2147483648, 2147483647)
+	self.p[i].data.fd = value
+end
+function class:get_data_u32(i)
+	core.index(self, i)
+	return tonumber(self.p[i].data.u32)
+end
+function class:set_data_u32(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_data_u32", value, 0, 4294967295)
+	self.p[i].data.u32 = value
+end
+function class:get_data_u64(i)
+	core.index(self, i)
+	return core.exact(self.p[i].data.u64)
+end
+function class:set_data_u64(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_data_u64", value, 0, 9007199254740991)
+	self.p[i].data.u64 = value
+end
+return {
+	name = "epoll_event", type = library.type("@type_epoll_event"), size = 12, smallest = 5, class = class,
+	offsets = { events = 0 },
+	check = function(label, memory)
+		local p = memory.p
+		for i = 0, memory.length - 1 do
+			core.flags(label .. ".events", tonumber(p[i].events), read_events_masks, 0, read_events_values)
+		end
+	end,
+}
+
 -- iovec, 16 bytes
 local core, library = ...
 local class = {}
@@ -4516,7 +4675,31 @@ constant EOVERFLOW	75
 constant EOWNERDEAD	130
 constant EPERM	1
 constant EPFNOSUPPORT	96
+constant EPIOCGPARAMS	2148043266
+constant EPIOCSPARAMS	1074301441
 constant EPIPE	32
+constant EPOLLERR	8
+constant EPOLLET	2147483648
+constant EPOLLEXCLUSIVE	268435456
+constant EPOLLHUP	16
+constant EPOLLIN	1
+constant EPOLLMSG	1024
+constant EPOLLNVAL	32
+constant EPOLLONESHOT	1073741824
+constant EPOLLOUT	4
+constant EPOLLPRI	2
+constant EPOLLRDBAND	128
+constant EPOLLRDHUP	8192
+constant EPOLLRDNORM	64
+constant EPOLLWAKEUP	536870912
+constant EPOLLWRBAND	512
+constant EPOLLWRNORM	256
+constant EPOLL_CLOEXEC	524288
+constant EPOLL_CTL_ADD	1
+constant EPOLL_CTL_DEL	2
+constant EPOLL_CTL_MOD	3
+constant EPOLL_IOC_TYPE	138
+constant EPOLL_NONBLOCK	2048
 constant EPROTO	71
 constant EPROTONOSUPPORT	93
 constant EPROTOTYPE	91

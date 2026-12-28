@@ -2014,6 +2014,115 @@
 --:   seen_in_code("musl 1.2.6", "src/stat/statvfs.c:39")
 --    out->f_fsid = in->f_fsid.__val[0];
 
+-- Waiting for many descriptors at once, at a cost that depends on those that are ready.
+--: function c.epoll_create1(flags)
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_create.2:47-54")
+--      is 0, then, other than the fact that the obsolete size argument is dropped, epoll_create1() is the same as epoll_create().
+--:   is_flags(flags, EPOLL_CLOEXEC)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_create.2:59-62")
+--      Set the close-on-exec
+--:   is_new(result)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_create.2:34-35")
+--      returns a file descriptor referring to the new epoll instance.
+--:   is_released_by(result, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_create.2:39-42")
+--      should be closed by using
+--: end
+
+-- What is saved of a registration is a number that the kernel only gives back.
+--: is_one_of(epoll_event.events, 0)
+--:   documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:87")
+--    structure is a bit mask composed by ORing together zero or more event types,
+--: is_flags(epoll_event.events, EPOLLIN, EPOLLOUT)
+--:   documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:93-96")
+--    The associated file is available for
+--:   documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:98-101")
+--    The associated file is available for
+--: takes_any(epoll_data.u64)
+--:   documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:75-81")
+--    structure specifies data that the kernel should save and then return
+--: takes_any(epoll_data.fd)
+--:   documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:75-81")
+--    structure specifies data that the kernel should save and then return
+--: takes_any(epoll_data.u32)
+--:   documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:75-81")
+--    structure specifies data that the kernel should save and then return
+--: is_only_handed_back(epoll_event.data.ptr)
+--:   documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:75-81")
+--    structure specifies data that the kernel should save and then return
+
+--: function c.epoll_ctl(epfd, op, fd, event)
+--:   is_failure(-1)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:271-275")
+--      returns \-1 and
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:273-275")
+--      is set to indicate the error.
+--:   is_handle(epfd, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:26-30")
+--      instance referred to by the file descriptor
+--:   never_writes_to(epfd)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:25-30")
+--      This system call is used to add, modify, or remove entries in the interest list
+--:   keeps_nothing(epfd)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:25-30")
+--      This system call is used to add, modify, or remove entries in the interest list
+--:   is_one_of(op, EPOLL_CTL_ADD, EPOLL_CTL_MOD, EPOLL_CTL_DEL)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:36-61")
+--      Valid values for the
+--:   is_handle(fd, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:31-34")
+--      be performed for the target file descriptor,
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:41-50")
+--      Add an entry to the interest list of the epoll file descriptor,
+-- The entry refers to the open file, which stays valid when the descriptor is closed: the entry goes with the last
+-- descriptor of that file, and until then only the number that was saved is reported.
+--:   keeps_nothing(fd)
+--:     documented("man-pages 6d4c5b67b948", "man7/epoll.7:457-478")
+--      interest list only after all the file descriptors referring to the underlying open file description have been closed.
+--:   is_one(event)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:66-73")
+--      argument describes the object linked to the file descriptor
+--:   only_reads(event)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_ctl.2:75-81")
+--      structure specifies data that the kernel should save and then return
+-- It is copied: what comes back is what was there during the call.
+--:   keeps_nothing(event)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_wait.2:105-113")
+--      structure contains the same data as was specified in the most recent call to
+--: end
+
+--: function c.epoll_wait(epfd, events, n, timeout)
+--:   is_failure(-1)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_wait.2:196-200")
+--      returns \-1 and
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_wait.2:198-200")
+--      is set to indicate the error.
+--:   never_writes_to(epfd)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_wait.2:46-51")
+--      system call waits for events on the
+--:   keeps_nothing(epfd)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_wait.2:46-51")
+--      system call waits for events on the
+-- It never goes on by itself after a signal, neither one that is handled nor one that stops the process.
+--:   keeps_nothing(events)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_wait.2:52-60")
+--      is used to return information from the ready list
+--:     documented("man-pages 6d4c5b67b948", "man7/signal.7:771-815")
+--      The following interfaces are never restarted after
+--:     documented("man-pages 6d4c5b67b948", "man7/signal.7:851-892")
+--      certain blocking interfaces can fail with the error
+-- The manual says what -1 means, and nothing about other negative numbers.
+--:   is_between(timeout, -1, 2147483647)
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_wait.2:65-69")
+--      argument specifies the number of milliseconds that
+--:     documented("man-pages 6d4c5b67b948", "man2/epoll_wait.2:90-94")
+--      to block indefinitely,
+--: end
+
 -- How full a file system is.
 --: function c.statvfs(path, buf)
 --:   is_string(path)
