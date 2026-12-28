@@ -1,6 +1,6 @@
 # The program
 
-The desktop app in `lua/everything/`, started with `bin/everything`. The user's decisions are in everything.md; the rest here was concluded by an LLM. Pictures, texts, folders, tables and structured data (such as JSON) are shown. *The log isn't built.*
+The desktop app in `lua/everything/`, started with `bin/everything`. What is settled is in everything.md; the rest here was concluded by an LLM. Pictures, texts, folders, tables and structured data (such as JSON) are shown. *The log isn't built.*
 
 **Each window shows one thing** and nothing else. The search window opens with a shortcut and closes again. It also opens at the start if there are no windows to restore.
 

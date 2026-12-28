@@ -1,6 +1,6 @@
 # Properties that people set
 
-Built on December 27, 2026, except for what "Not built" names. The user's words are in everything.md: "folders are wrong", a file "can be found by any of its metadata",
+Built on December 27, 2026, except for what "Not built" names. The user's words: "folders are wrong", a file "can be found by any of its metadata",
 "'tags' are a subset of arbitrary metadata no?", and a bookmark is "just... a flag", its name "a lot of the time it's a bad version of metadata as a string". Everything else
 here was concluded by the coordinator or by the agent that built it, and is named so.
 

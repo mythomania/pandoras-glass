@@ -24,7 +24,7 @@ A design; "As built" at the end says what of it exists. The user asked: "launche
 4. Enter to do the obvious thing with the best match,
 5. and the field gone again.
 
-**The general thing** is "find a thing by what is known about it, and act on it", which is search. docs/everything.md has it settled that there's one kind of search, that nothing gets "its own window class, launcher, storage or settings", and that existing programs are implementations of interfaces. So the launcher is the search window. What makes it a launcher is where it can be called from (point 1) and what it knows (point 3).
+**The general thing** is "find a thing by what is known about it, and act on it", which is search. docs/everything.md has it settled that there's one kind of search, that nothing gets its own window class, launcher, storage or settings, and that existing programs are implementations of interfaces. So the launcher is the search window. What makes it a launcher is where it can be called from (point 1) and what it knows (point 3).
 
 **The expectation I was given** was: the search the app has, summoned without an app window, over more sources, each an implementation of one interface that others can add. It holds, with three corrections.
 
@@ -282,7 +282,7 @@ Each with what I'd take if they don't care.
 
 ## 6. What I couldn't find out
 
-- **Whether the user ever said anything about widgets or a launcher before.** The brief said their words are in docs/everything.md. The only mention there is the sentence "No file type or feature gets its own window class, launcher, storage or settings", which isn't a quote.
+- **Whether the user ever said anything about widgets or a launcher before.** docs/everything.md had nothing on it at the time but a sentence that isn't a quote.
 - **How the reference's window uses the search** (keys, what Tab does, how weather, currency and stocks enter the list): outside what I was to read.
 - **What a second start of `bin/everything` costs.** Not measured; nothing was run.
 - **The search window pinned, on any desktop.** Nobody has opened it that way. Several screens: not tried by anybody.

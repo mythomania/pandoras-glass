@@ -3,7 +3,7 @@
 A design from 2026-12-27, written by an LLM. **Built so far:** the card draws triangles with depth (`lua/gpu/solid.lua`, the step "solid" of `lua/gpu/card.lua`), tried
 with made-up meshes and measured; and the `Scene` and the glTF reader (`lua/model/scene.lua`, `lua/model/gltf.lua`), tried with made-up and hostile
 models. Nothing joins the two yet: the reader's process, the drawer, the Way and all of "In the app" aren't begun. What the user said is in
-everything.md: a "3d model preview" is wanted, after GPU rendering; and on the two ways of drawing: "we'd need to support both software and hardware
+The user: a "3d model preview" is wanted, after GPU rendering; and on the two ways of drawing: "we'd need to support both software and hardware
 rendering anyway right? although if hardware rendering is easier software can go in backlog, idk up to u". The coordinator decided from that: drawing
 through the app's own Vulkan code comes first, on a software Vulkan driver (lavapipe) only, and drawing without Vulkan comes later.
 
@@ -57,7 +57,7 @@ flat list with parent indices, translation, rotation and scale as the form of a 
 vertex, and right-handed coordinates with Y up. Different here, because glTF is: animation channels are per property with their own times, values
 are absolute and not relative to the rest pose, and any node can carry a mesh or a camera.
 
-A `.glb` also contains files: its images. "Files can contain files" (everything.md) covers that: `lua/files/inside.lua` could list them so a texture
+A `.glb` also contains files: its images. Files can contain files (everything.md), which covers this: `lua/files/inside.lua` could list them so a texture
 opens as a picture. Not part of this.
 
 ## The Scene
@@ -118,7 +118,7 @@ that is one loop over each (about 10 to 30 ms for a million triangles with LuaJI
 would take some fifty times as long). `robustBufferAccess` is on in the card's process [R], so an index that slipped through reads zeros and gives a
 wrong triangle, and no memory that isn't the model's.
 
-**Limits are in bytes and seconds, never in counts**, and apply before memory is taken (everything.md: "never assume how many items there will be").
+**Limits are in bytes and seconds, never in counts**, and apply before memory is taken (everything.md: never assume how many items there will be).
 A node, a material or an accessor each cost bytes of the description, so one limit on the locked process' memory covers them all. Defaults, all
 settings:
 
@@ -538,7 +538,7 @@ make a frame depend on what is seen; each primitive has its box for that, and it
 
 ## Open
 
-**Answered** (everything.md has the user's words): the app may draw models on a real card; if the card fails, the model is drawn another way or the app
+**Answered** by the user: the app may draw models on a real card; if the card fails, the model is drawn another way or the app
 says so. Dragging turns the model, "makes sense, how pan though": Shift and dragging or the middle button. Models with textures we can't read are shown
 in plain colors with a message. Draco, meshopt and KTX2 aren't read for now, and no C++ is vendored for them.
 

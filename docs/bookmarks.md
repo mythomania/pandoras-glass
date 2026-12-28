@@ -1,6 +1,6 @@
 # Importing bookmarks
 
-Built on December 27, 2026. The user's words (everything.md): "by the original 'bookmarks' whatever i probably meant to say browser bookmarks (for example)"; of the app
+Built on December 27, 2026. The user's words: "by the original 'bookmarks' whatever i probably meant to say browser bookmarks (for example)"; of the app
 reading them: "probably would want explicit import, you know how people react to ms edge import", "or explicit sync i guess"; a bookmark is "just... a flag". The outline
 (one interface with Firefox and Chromium as implementations, nothing read before a person asks, never written, sync not built) is the coordinator's. Everything else here
 was chosen by the agent that built it, and is named so.

@@ -1,6 +1,6 @@
 # Questions for the user
 
-Open questions that work didn't wait for. The user asked for this list on December 27, 2026: "feel free to bypass for now, and instead put the questions in a backlog or something so i can revisit later". Each entry says what was taken meanwhile, so an answer only has to say where that's wrong. Answered ones move to `docs/everything.md` with the user's words and are removed here.
+Open questions that work didn't wait for. The user asked for this list on December 27, 2026: "feel free to bypass for now, and instead put the questions in a backlog or something so i can revisit later". Each entry says what was taken meanwhile, so an answer only has to say where that's wrong. Answered ones are removed here; if the answer changes what is settled, the line in `docs/everything.md` that says it is changed.
 
 ## Editing and cropping
 - **Dropping a cropped, unsaved image onto a folder** moves the uncropped original. Taken: left as it is.
@@ -442,7 +442,7 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **With the strip above the controls** (`strip_position = "above_controls"`), where the strip stands while the controls are hidden has not been looked at.
 
 ## Next item, previous item
-The user's words are in everything.md; these were taken while building and nobody has said anything on them.
+What is settled is in everything.md ("Opening and windows"); these were taken while building and nobody has said anything on them.
 - **Keys:** Alt+Page Down and Alt+Page Up in every view; Right and Left where the view has no use for them.
 - **The order and filter are those of the moment of opening.** Sorting the folder's window otherwise afterwards doesn't change where an open image steps to; opening another one from it does.
 - **A folder that is opened from a list** is handed nothing, as it is a place itself: only files (archives among them) get "Next item". Stepping from a file still arrives at a folder that is its neighbor, and goes on from there.
@@ -573,7 +573,7 @@ Decided by the coordinator of this work, not by the user.
 The list (lists.md, "As built: installed software"; software.md) was ordered by the coordinator from the user's "why cant we edit and manage every os' settings/packages", "we wouldnt specialcase nix" and "install kde plasma. how? pray". Taken without asking:
 
 - **Everything installed is a row, pulled-in software too,** and the list opens unfiltered: on this NixOS computer that is about 2,800 rows of which about 250 were asked for. Open: whether it should open with "Requested" only.
-- **"Asked for by a person" on NixOS.** Answered: the app may read the NixOS configuration ("sure", everything.md). Built: it reads `/etc/nixos` (or the copy in `/run/current-system`) as text and takes the packages listed by name; the others that the system links to stay a guess, and the row says so (software.md, "The NixOS configuration"). Taken without asking:
+- **"Asked for by a person" on NixOS.** Answered: the app may read the NixOS configuration ("sure"). Built: it reads `/etc/nixos` (or the copy in `/run/current-system`) as text and takes the packages listed by name; the others that the system links to stay a guess, and the row says so (software.md, "The NixOS configuration"). Taken without asking:
   - A configuration changed after the system was built is set aside whole, and everything is a guess again.
   - A package that a module brings (`programs.X.enable`) stays a guess; the option's name isn't taken for the package's.
   - The list shows a column "Guessed", and the opened row "Requested (a guess)". Open: the words, and whether the column belongs in the usual view.
@@ -704,7 +704,7 @@ The user said: "audio waveform in the folder item preview kinda really small", a
 Also taken for "we might want to make sure we can preview even for 1gb audio file": of a file of more than 34 minutes only a quarter second of each of its 4096 stretches is decoded, so the time no longer grows with the length. Open: the marks for clipping in a long file's spectrogram overview come from those bursts now and miss clipping that is shorter than a stretch more often than before; A long file's tile shows the first coarse round and is drawn again as more is known, and its measuring gives way to files that have no picture yet and begins anew after them (taken: ended and begun anew, not paused, so that one process measures at a time).
 
 ## Properties that people set (December 27, 2026)
-The shape is the coordinator's, from the user's "'tags' are a subset of arbitrary metadata no?" and what they said of bookmarks (everything.md); what is built and what isn't is in [properties.md](properties.md). Open, with what was taken:
+The shape is the coordinator's, from the user's "'tags' are a subset of arbitrary metadata no?" and what they said of bookmarks; what is built and what isn't is in [properties.md](properties.md). Open, with what was taken:
 
 - **May a property be set with no declared kind at all?** The user: "ideally we'd want to not just allow arbitrary untyped metadata, not least for perf. but anyone can theoretically arbitrarily make new kinds". Taken: yes, and it's text then. Kinds are built since (properties.md, "Kinds, and where set properties show"): a name gets one when a person declares it.
 - **A kind declared for a name that already has values** changes nothing that is kept: a value that isn't of the kind stays the text it was, is shown as that, and sorts last. Taken by the agent that built kinds. Open: offering to convert them, or refusing the declaration while such values exist.

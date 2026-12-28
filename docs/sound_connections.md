@@ -1,7 +1,7 @@
 # Sound connections
 
-A view of what plays and records sound and what is connected to what, for connecting them by dragging. The user's words are in everything.md ("Connecting sound"); everything
-here was concluded by an LLM. Open questions are in [questions.md](questions.md).
+A view of what plays and records sound and what is connected to what, for connecting them by dragging. The user asked for it ("what if people
+just want to plug x game into discord etc"); the rest here was concluded by an LLM. Open questions are in [questions.md](questions.md).
 
 "Sound connections" is in the search (`everything do sound_connections`). Left, "Audio from": what gives sound. Right, "Audio to": what takes it. In the middle,
 below both: a device that does both and has both sides shown (a made-up microphone that programs play into), once, with lines in on its left and out on its right. One line

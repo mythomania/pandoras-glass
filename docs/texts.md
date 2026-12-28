@@ -6,7 +6,7 @@ windows, in the web page and on the command line. It doesn't apply to docs, comm
 
 The measure is how GNOME, Apple and KDE word the same things. Their guidelines (GNOME HIG "Writing style", Apple HIG "Writing" and "Alerts",
 KDE HIG "Wording" and "Labels") were not at hand when this was written: the rules below are from memory of them, so check a rule against them
-before arguing from it. What the user said about texts is in everything.md ("ui prose", "unnecessarily wordy", "wtf is this slop").
+before arguing from it. What the user said about texts is in everything.md, "Texts" ("ui prose", "unnecessarily wordy", "wtf is this slop").
 
 ## Why this exists
 
