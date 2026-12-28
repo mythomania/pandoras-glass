@@ -83,12 +83,12 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
   free there. "needs to be designed & fixed probably". The design is being made; it begins with where this happens.
 - **Annotation imports.** A file that needs another one only for its annotations has to `require` it for real today, which is a defect.
   They are "valid only for annotations". Never in a circle: "i despise circular imports". After the checker's branch.
-- **Names that can't be wrong.** Built from a defined vocabulary only and checked against the signature (everything.md, December 28).
+- **Names that can't be wrong.** Built from a defined vocabulary only and checked against the signature (everything.md, "Code").
   "our names should be forbidden to be wrong"; what does something else is "a different action". Not built: `check/check_names.lua` has no vocabulary.
 - **Metadata on our own code:** arbitrary, typed, and no different from the properties of other things. It is ordinary code: a table with weak
   keys, the function being the key, and "should be an implementation detail". Ours has to be correct, and "that does not mean a user
   can't define their own". `shows_danger` is what it would replace first.
-- **Interfaces as code,** with a value for each field, so that metadata has something to be on (everything.md, December 28). Not
+- **Interfaces as code,** with a value for each field, so that metadata has something to be on (everything.md, "Interfaces"). Not
   built. The type should come from that code, without being declared a second time; how isn't known. Members are found by name.
 - **No two of our interfaces have a member of the same name,** enforced by a convention of ours, not by the type checker. Not
   built. Where two would, they are cut by what things are and not by what the code using them needs. An idea, not decided: to
@@ -106,14 +106,16 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 
 ## Wanted, in no order
 
-What there should be, in the user's words in everything.md. The user put what comes next from it "on hold, there's no rush so i
+What there should be. What is in quotation marks is the user's; much of it was an idea and not an order. The user put what comes next from it "on hold, there's no rush so i
 might as well think carefully about it".
 
 - **Kinds of things:** mail, calendar, chat, contacts, a photo library, music, anime, manga and other libraries, passwords, system
-  settings, printing, games. As kinds of things in this one app, not as apps of their own.
+  settings, printing, games, todo lists, alarms and a stopwatch, kanban boards. As kinds of things in this one app, not as apps of their own.
 - **Documentation and help,** also without a network, for many languages and for apps; and docs of our own code, with sorting,
   filtering and search for declarations and implementations.
-- **When this happens, do that:** notifications and sounds for whatever a person chooses; custom actions; automation.
+- **When this happens, do that:** notifications and sounds for whatever a person chooses; custom actions, such as the user's script for file pages
+  (keys for a random item, the next numbered file, copying the path, opening an address made from the name); automation, also over many files,
+  such as renaming: "i'm not a fan of string formatting" as the general form for that.
 - **Notifications and the tray.** Not known: the app's own, or also showing those of other programs.
 - **Saving made of parts, and history that is optional.**
 - **Tagging parts of an image,** and reading its text.
@@ -123,7 +125,29 @@ might as well think carefully about it".
 - **Fun:** looks, movement and sound that aren't plain, and no assumption in a design that rules them out.
 - **Native UI** (GTK, Qt, platform apps) and macOS, once things work.
 - **Systems:** package managers, virtual machines in each other, a distribution of our own.
-- Token counts with several tokenizers ("low prio").
+- Token counts with several tokenizers ("low prio"), "card's fields for now mostly".
+- **Managing a whole computer:** "why cant we edit and manage every os' settings/packages". That each program needs work of its own is no
+  reason against it: "if we dont do it who will". ~/git/rhizone/settings describes the settings of programs. ~/git/rhizone/run-game (runtimes and
+  saves of games) is "super niche so fine to not move up".
+- **Data from services:** browser history, YouTube and Spotify history, seen as something other than a "big list"; the goals of ~/git/pad.
+- **Sync from anywhere to anywhere:** "any source/target, any direction, any method of reconciliation".
+- **Several things in one window:** "layout? grid, rows, cols, canvas/freeform etc etc? timeline?", "possibly calendar too". Where the side
+  preview is, in the window or in one of its own, with a "global toggle for default".
+- **A preview while a key is held,** and actions and information on hover, "kinda like a marking menu".
+- **Window arrangements:** saved, loaded, several at a time, with metadata. Snapping, for windows and for resizing, with "a way to specify what to
+  snap to". One folder shown by several windows that stay in step ("a thought experiment for now").
+- **The menu with all actions** has to become something else; "what would games do".
+- **Interactive images:** links in areas, layers, "paperdoll dress up or scratch off one image to see another below". Areas, masks and scratch depth
+  are fields too.
+- **An editor of our own,** with language support of our own "eventually", and keys as in Vim or Emacs "maybe". A color to show as transparent.
+- **Terminal programs managed and wrapped** ("would/could we be managing and wrapping tuis").
+- **More than one person at a time:** other people's pointers, drawn as windows so that nothing clips them; multi-seat. A small menu that the pointer
+  carries along, as a "temp clipboard".
+- **Building the interface in the app:** "wysiwyg css + html editor". Other ideas: turned and scaled windows, momentum, "telemetry (esp. for things
+  the app thinks are friction)" (never discussed further), MIDI controllers and rigging (low priority).
+- **On a phone alone,** with the computer off: Termux, by the user's answer "no and termux".
+- **An LLM app** that isn't bound to one program: "VERY difficult to design". Nothing of SillyTavern in particular goes in, except reading its files.
+- **Files of proprietary programs,** converted by those programs where the person has them.
 
 ## LuaJIT
 
@@ -139,7 +163,21 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - A candidate, not asked for: compiling the making of a function whose captured variables never change (`FNEW`). A loop that makes a
   callback each time isn't compiled today: about 80 ns for each, against 1.5 for returning the answer.
 
+## The language and the checker, later
+
+- **What can't change, and who owns a value:** `immutable(var, T)` as a fact about the value, "temporary immutable when you know you're the only owner",
+  linearity; inferred and written in like other annotations. The worry: "how do we stop the type system from runaway complexity".
+- Lints: `extends` that is lower than it has to be; types that LuaJIT or JavaScript run badly.
+- Refactoring tools; other languages than Lua and JavaScript to compile to (a direction, not ordered).
+- "how are sum types acceptable", for speed, for other languages and for extending: nothing is decided about `OneOf`.
+
 ## Not planned yet
+
+- **The app doesn't start if it can't write to its own folder** (`lua/everything/starting/main.lua`, two `assert`s; tried on December 29). It has to start,
+  keep things in memory, and say that changes will be lost, also where the folder itself is in memory. Code should be handed the place where something
+  is kept instead of choosing it. This comes before the others here (the assistant's choice).
+- **What is dropped where no folder is becomes a file at once,** in a folder that the app picks. It should be open and unsaved until the person saves it.
+  A dropped address of an image becomes a link file; it should show the image if the rules for loading from the web allow it, and otherwise offer to load it.
 
 - Trials of the app are driven by screenshots and pixel positions. The UI work may give them text to read instead.
 - `bin/luajit` and `bin/everything` as shell made from Lua: open obstacles.
@@ -164,9 +202,13 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   callback at all.
   Counted on December 29, by a text search: "done" is asked for 1,212 times, "failed" 83, "stopped" 61, "not now" 31, "unclear" 13. The
   reasons are English text in the code, so nothing can compare or translate them.
-- **Answers are returned, not handed to callbacks** (docs/everything.md, December 29). A trial on reading files is on the branch
-  `pausing`. Not known before it: how something that is paused gets stopped and lets go of what it holds, what it costs in the browser,
-  and how well the checker can tell which functions can pause.
+- **Answers are returned, not handed to callbacks** (everything.md, "Interfaces"). The trial on reading files worked (branch `pausing`,
+  report abfa7f9ee1223d961, not merged). A stopped function runs to its own end, as each further wait gives "stopped" at once. Before the
+  rest is changed: how something says that it failed has to be settled, as both are in the same signatures; forgetting that a cleanup
+  waits (`finishing`) leaves something open without a word; only a pass over the whole program can refuse a pause where none is possible,
+  such as in drawing; the JavaScript for it isn't generated yet; the one `error` in `lua/pausing.lua` goes. The user on the idea in
+  general, before the trial: "weird control flow just seems... bad in general".
+- Closing an image window: "sometimes closing image window takes a while idk why" (the user). Closed pictures have been freed since; whether that was it isn't known.
 - `tests/by_hand/running_test.lua` can leave its endless loops running: 12 were found after five hours, each using a whole core. They
   have to end with the test, also when it is stopped or fails.
 - The warning before a disk is divided also names volumes that are really empty, as the app can't tell them from those whose format it

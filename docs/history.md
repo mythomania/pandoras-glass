@@ -1,6 +1,6 @@
 # History
 
-The view of what was done and can be undone. The user's words are in [everything.md](everything.md): "lack of history", "history is just a graph of values", Undo "depends on ***INTENT***", "ideally should be obvious what is being undone", "preserved history doesnt mean write everything all the time", and, on what is missing, "btw no undo history view yet?". Everything else here was concluded by an LLM. What was taken without asking is in [questions.md](questions.md), "History".
+The view of what was done and can be undone. The user's words: "lack of history", "history is just a graph of values", Undo "depends on ***INTENT***", "ideally should be obvious what is being undone", "preserved history doesnt mean write everything all the time", and, on what is missing, "btw no undo history view yet?". Everything else here was concluded by an LLM. What was taken without asking is in [questions.md](questions.md), "History".
 
 ## What there is
 

@@ -1,6 +1,6 @@
 # Windows
 
-Written by an agent. What the user said about it is in everything.md: no system is the normal case. Code above knows interfaces; Linux and Windows are impls of
+Written by an agent. What is settled is in everything.md ("Platforms"): no system is the normal case. Code above knows interfaces; Linux and Windows are impls of
 them. This says how it's built, and for each thing whether it was seen on Windows 11 (26H2, in a virtual machine without a graphics card, a speaker or a network), only in Wine 11.0, or nowhere.
 Wine isn't Windows.
 
