@@ -10,7 +10,7 @@ Each on a branch of its own, from `together`.
 
 | Work | Then |
 |---|---|
-| Checker: close nine causes of unsoundness by general rules, replace the special cases (report a433a7de4b1eebfbb) | annotations |
+| Inferred annotations are written in: first tried on a copy and looked at (report ab25e3cc5f6427ef5) | format the repository |
 | Formatter: engine, composable styles, the shared part that writes fixes into files (report a1d2d395083dbe166) | format the repository |
 | Tests removed in bb5eb663: those that can catch a real mistake come back | – |
 
@@ -65,6 +65,9 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 - SQLite is bound directly now (`lua/c/sqlite.lua`). Its aarch64 library was never run. The layer can't say two things yet that the
   next libraries need: memory that C allocates and Lua has to free, and a pointer that C both reads and moves forward.
 - `rows.open_to_read` makes a missing file, though its comment says that the file has to exist.
+- The type checker's nine causes of unsoundness are closed by general rules, and no program is known that it accepts and that then fails.
+  Still refused though correct: `pairs` stored under an annotated function type, and using `b` after testing only `a` in
+  `local a, b = s:match(...)`. What the guard doesn't notice is listed in `check/tests/unnoticed.txt`.
 - What the computer gives the program has types now (`lua/computer/abilities.lua`), and the files that start the app are checked.
   Not run since: Windows, and anything that needs D-Bus.
 - The build scripts are Lua now. Not run for real since: ffmpeg, `write` and the grammars, anything for Windows, aarch64 or
