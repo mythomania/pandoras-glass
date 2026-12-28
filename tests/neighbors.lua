@@ -10,6 +10,7 @@
 --     folder(path) -> a folder.Folder
 --     watcher: for a wrapper (lua/watching.lua), whose entries are the list `log`. texts_in_log()
 --     format(name) -> such as "ZIP"
+--     library_opener(path, play_film) -> the media.library_opener whose copies are in this folder
 --     need(name, variable): where a program is: what the variable of the environment says, or in PATH
 --     serve(path, arguments, environment, port) -> { stop(), start() }: goes on once something listens there
 --     port(): one that nothing listens on
@@ -115,6 +116,12 @@ function M.new(support)
 	function world.shut_in_commands()
 		shut_in = shut_in or commands({ path = world.need("bwrap", "BWRAP"), reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } })
 		return shut_in
+	end
+	-- media.library_opener, whose copies are in the folder `path`: FFmpeg, as the library, in locked processes. play_film: film.player's, or nil
+	function world.library_opener(path, play_film)
+		local options = { files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = support.locked(sockets, function(why) error(why, 0) end) }
+		return require("media.library_opener")({ tools = tools, memory = memory, copies = require("media.copies").new({ tools = tools, place = world.commands.place(path, "write"), folder = world.folder(path) }),
+			open_picture = require("picture.picture")(options).open, open_film = require("film.film")(options), play_film = play_film })
 	end
 	-- A Format of lua/files/formats by its name
 	function world.format(name)

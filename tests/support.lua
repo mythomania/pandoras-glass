@@ -68,6 +68,27 @@ function M.companions(sockets)
 	return require("linux.companions").new({ c = M.libc, memory = M.memory, architecture = M.architecture, root = root, socket = sockets, now_ms = M.now_ms }).start
 end
 
+-- A file outside of lua/ and tests/ that returns a module, by its path in the repository.
+function M.outside_module(path) return outside.load("../" .. path)() end
+
+-- What starts locked processes (locked.process), as linux.system does it, and signal(process, number), for tests that do something to them. log(why): what goes wrong while they
+-- tell something.
+function M.locked(sockets, log)
+	local c, last, pids = M.libc, nil, setmetatable({}, { __mode = "k" })
+	local noting = setmetatable({ posix_spawn = function(...)
+		local pid, why = c.posix_spawn(...)
+		last = pid
+		return pid, why
+	end }, { __index = c })
+	local start = require("locked.process")({ start = require("linux.locked")({ c = noting, memory = M.memory, architecture = M.architecture, root = root, socket = sockets,
+		read_file = function(path) return (M.files.read_file(path)) end, now_ms = M.now_ms }), wake = sockets.wake, now_ms = M.now_ms, log = log })
+	return function(work)
+		local process, why = start(work)
+		if process then pids[process] = last end
+		return process, why
+	end, function(process, number) return c.kill(assert(pids[process]), number) end
+end
+
 -- lua/bind for its own tests, another than the one the library's parts were built with, and the entries of its libraries.
 function M.bind()
 	outside.note_all()
