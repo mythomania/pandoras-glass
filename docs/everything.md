@@ -631,6 +631,13 @@ The user went through docs/questions.md. Their words, by entry:
   feature". This replaces "no tests" wherever it is written here: that was a misreading, and what was removed under it is
   being sorted. For trying things on a real Windows there is a virtual machine with Windows 11 ("loophole vm").
 
+- Next and previous, December 28 and 29: "window should be able to swap sizes too right?"; that a small icon after a large photo makes
+  the window small: "but this feels right". To moving the window so that the button stays under the pointer: "no". Instead, once
+  "next" is clicked, "it'd be an extra standalone button" under the pointer: "if you move your mouse away from it it should go";
+  "only after you click it". Taking the button out of the window's row for that "would violate reflows".
+- Whether a size that a person gave the window by hand stays when they go to the next item "depends on user's intent"; "for now it's
+  fine to not support it and note down as unsolved".
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It

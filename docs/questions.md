@@ -454,6 +454,10 @@ The user's words are in everything.md; these were taken while building and nobod
 - **A count that grows:** the search window closes when something is picked and ends its search, so the count stays "at least" for that window. No place is followed while it still searches.
 - **The audio player's next and previous** weren't changed: they act on the folder's own window and skip what isn't audio.
 
+- **Unsolved: a window resized by hand, then "Next item".** The person can have meant this item ("I want to see this one bigger") or the
+  window ("I want it to be this big"), and dragging an edge doesn't tell which. Not supported for now, as the user said: each item gets
+  the size that it would have if it was opened by itself.
+
 ## Sound connections: the sound server
 - **How the app talks to PipeWire.** Taken: PipeWire's own protocol over its socket, in Lua (`lua/sounds/pipewire_native.lua`), for what there is, connecting and disconnecting; no library and no `pw-link`. Levels come through the PulseAudio protocol that PipeWire also serves, as a volume meter gets them. On PulseAudio alone nothing can be connected, and the view says so.
 - **"Plug the game into the voice chat" is plain connections.** PipeWire mixes everything that is connected to an input, so nothing is put between: the game is connected to the voice chat beside the microphone. Taken: no virtual microphone. A voice chat that cancels noise or echo may treat the game as noise; not tried with a real one.
