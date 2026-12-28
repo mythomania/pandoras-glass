@@ -6,6 +6,7 @@
 --     emit(event): receives the window's touch events
 --   touch:event(opcode, payload): an event of the wl_touch
 --   touch:cancel(): ends all current touches
+--   touch:are_down(): whether a finger is on the window or a popup
 local popups = require("wayland.popup")
 local surfaces = require("wayland.surface")
 local windows = require("window.window")
@@ -58,6 +59,13 @@ function Touch:frame()
 		finger.told = true
 		if finger.up then self.fingers[finger.id] = nil end
 	end
+end
+
+function Touch:are_down()
+	for _, finger in pairs(self.fingers) do
+		if not finger.up and not gone(finger) then return true end
+	end
+	return false
 end
 
 function Touch:cancel()
