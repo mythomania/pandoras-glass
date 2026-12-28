@@ -41,16 +41,18 @@ end
 local function sqlite(world, path)
 	path = path or world.directory().path .. "/a b.db"
 	local start = require("apart.libraries").libraries({ c = world.c, memory = world.memory, architecture = support.architecture, root = assert(support.files.realpath(support.root)), socket = world.sockets, now_ms = support.now_ms, log = function() end })
-	return { tools = world.tools, asking = require("tables.sqlite_apart").new({ tools = world.tools, start = start, library = assert(support.files.realpath(support.ROWS)), files = support.files, path = path }) }, path
+	return { tools = world.tools, asking = require("tables.sqlite_apart").new({ tools = world.tools, start = start, library = assert(support.files.realpath(support.SQLITE)), files = support.files, path = path }) }, path
 end
 -- As another program does it.
 local function by_another(path)
-	return assert(support.rows.rows_open(path))
+	local sqlite3 = support.sqlite
+	local _, db = sqlite3.sqlite3_open_v2(path, sqlite3.SQLITE_OPEN_READWRITE + sqlite3.SQLITE_OPEN_CREATE)
+	return assert(db)
 end
 local function run_sql(path, sql)
 	local other = by_another(path)
-	local ok = support.rows.rows_do(other, sql)
-	support.rows.rows_close(other)
+	local ok = support.sqlite.sqlite3_exec(other, sql)
+	support.sqlite.sqlite3_close_v2(other)
 	assert(ok, sql)
 end
 function IMPLS.sqlite(world)
@@ -521,15 +523,15 @@ CREATE TABLE evil(x); CREATE TRIGGER e AFTER UPDATE ON evil BEGIN SELECT writefi
 	eq(try("evil", { changed = { to({}, rows_of(world, all.evil)[1], { 3 }) } }).is, "failed", "what the database wants to do outside of itself")
 	-- While another program writes.
 	local other = by_another(path)
-	assert(support.rows.rows_do(other, "BEGIN EXCLUSIVE"))
+	assert(support.sqlite.sqlite3_exec(other, "BEGIN EXCLUSIVE"))
 	eq(try("evil", { added = { { values = { 3 } } } }).is, "not now", "another program writes")
-	support.rows.rows_close(other)
+	support.sqlite.sqlite3_close_v2(other)
 end)
 
 tests.a_database_of_somebody_else = with_world(function(world, eq)
 	local options, path = sqlite(world)
 	local other = by_another(path)
-	assert(support.rows.rows_do(other, "PRAGMA journal_mode = wal; CREATE TABLE t(x); INSERT INTO t VALUES (9223372036854775807), (-9223372036854775808), (-9007199254740993), (4294967296), (-1), (5e-324), (-1.7976931348623157e308), (9e999), (zeroblob(20000)), (x'00ff')"))
+	assert(support.sqlite.sqlite3_exec(other, "PRAGMA journal_mode = wal; CREATE TABLE t(x); INSERT INTO t VALUES (9223372036854775807), (-9223372036854775808), (-9007199254740993), (4294967296), (-1), (5e-324), (-1.7976931348623157e308), (9e999), (zeroblob(20000)), (x'00ff')"))
 	local these = require("tables.sqlite").tables(options)
 	local function values()
 		local out = {}
@@ -540,7 +542,7 @@ tests.a_database_of_somebody_else = with_world(function(world, eq)
 	eq(shown({ all[1], all[2], all[3], all[4], all[5] }), "integer:9223372036854775807|integer:-9223372036854775808|integer:-9007199254740993|number:4294967296|number:-1", "whole numbers, while another program has the database open")
 	eq(all[6] == 2 ^ -1074 and all[7] == -1.7976931348623157e308 and all[8] == math.huge, true, "other numbers")
 	eq(all[9].size .. all[9].bytes .. #all[10].bytes, "200002", "of many bytes only how many they are")
-	assert(support.rows.rows_do(other, "INSERT INTO t VALUES (1)"))
+	assert(support.sqlite.sqlite3_exec(other, "INSERT INTO t VALUES (1)"))
 	eq(#values(), 11, "what it writes is seen")
 	-- What is left when a program is stopped: a log without the file that those who use it share.
 	local copy = world.directory().path .. "/copy.db"
@@ -548,7 +550,7 @@ tests.a_database_of_somebody_else = with_world(function(world, eq)
 	these = require("tables.sqlite").tables((sqlite(world, copy)))
 	eq(#values(), 11, "what is only in its log")
 	eq(support.files.kind(copy .. "-shm"), nil, "and nothing is written beside it")
-	support.rows.rows_close(other)
+	support.sqlite.sqlite3_close_v2(other)
 	these = require("tables.sqlite").tables(options)
 	eq(#values(), 11, "when nobody has it open any more")
 	eq(world.ask(function(told) return these.change({ of("t", { added = { { values = { { is = "bytes", bytes = "", size = 5 } } } } }) }, told) end).is, "failed", "bytes that nobody has read aren't written")

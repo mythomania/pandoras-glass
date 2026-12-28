@@ -522,7 +522,7 @@ end
 -- A content's file has no name that says what it is, and lies in a directory that only this user can look into.
 function T.a_picture_of_a_store_is_opened_by_its_path()
 	local directory, now = support.directory(), 0
-	local keeper = assert(require("things.store").open({ library = support.rows, memory = memory, path = directory.path .. "/things", random = function(n) return ("r"):rep(n) end,
+	local keeper = assert(require("things.store").open({ library = support.sqlite, memory = memory, path = directory.path .. "/things", random = function(n) return ("r"):rep(n) end,
 		clock = function() return 1 end, log = fail, now_ms = function()
 			now = now + 1
 			return now

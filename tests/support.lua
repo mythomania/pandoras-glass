@@ -13,7 +13,7 @@ local M = { root = root, clock = outside.clock, collectgarbage = outside.collect
 function M.load(path) return outside.load(path)(M) end
 
 local native = root .. "/native/" .. M.platform .. "/"
-M.HARFBUZZ, M.ROWS = native .. "libharfbuzz.so", native .. "librows.so"
+M.HARFBUZZ, M.SQLITE = native .. "libharfbuzz.so", native .. "libsqlite.so"
 M.BUNDLED = root .. "/data/fonts/MPLUS1p-Regular.ttf"
 function M.test_font(name) return root .. "/tests/fonts/" .. name end
 -- A face that has all weights and nothing but the letter I.
@@ -36,10 +36,10 @@ function parts.libraries() return require("bind.libraries")(root .. "/") end
 function parts.memory() return M.shared_bind.memory end
 -- lua/bind opens no library once C was called, so whoever asks for one opens all.
 function parts.opened()
-	return { libc = all(M.libraries.libc), harfbuzz = all(M.libraries.harfbuzz, M.HARFBUZZ), rows = all(M.libraries.rows, M.ROWS) }
+	return { libc = all(M.libraries.libc), harfbuzz = all(M.libraries.harfbuzz, M.HARFBUZZ), sqlite = all(M.libraries.sqlite, M.SQLITE) }
 end
 function parts.harfbuzz() return M.opened.harfbuzz end
-function parts.rows() return M.opened.rows end
+function parts.sqlite() return M.opened.sqlite end
 function parts.libc()
 	local c = M.opened.libc
 	-- Whatever is read or started past `read`, a test can depend on: see tests/run.lua.

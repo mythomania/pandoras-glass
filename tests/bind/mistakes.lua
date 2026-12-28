@@ -118,7 +118,7 @@ local OTHERS = {
 	{ "closing leaves the finalizer", "cells", "\t\toutside.unguard(handle.guard)\n", "" },
 	{ "a number that is given out again is the old object", "cells", "elseif cell and ending and (is_new or kind.is_number) then", "elseif false then" },
 	{ "a shown object stays open", "cells", "\t\t\t\tif handle then\n\t\t\t\t\tempty(handle, cell)", "\t\t\t\tif false and handle then\n\t\t\t\t\tempty(handle, cell)" },
-	{ "lengths are one too large", "wrappers", "or memory .. \".length\")", "or \"(\" .. memory .. \".length + 1)\")" },
+	{ "lengths are one too large", "wrappers", "\"#\" .. memory or memory .. \".length\"", "\"#\" .. memory or \"(\" .. memory .. \".length + 1)\"" },
 	{ "a failure isn't noticed", "wrappers", "if test then\n\t\tlocal missing", "if false then\n\t\tlocal missing" },
 	{ "C may write more than there was room for", "wrappers", "_place[0]) > \" .. own .. \"_size then", "_place[0]) > 1e99 then" },
 	{ "the reason of a failure is an old one", "wrappers", "\t\tbody:add(\"core.errno[0] = 0\")\n", "" },

@@ -390,7 +390,7 @@ function T.a_list_is_sorted_though_another_process_wrote_when_it_was_asked_for()
 				given.helper = { tidy = function() end, settle = function() end, is_there = function() return is_there end, close = function() end }
 			end
 			local keeper, second = assert(stores.open(given)), open(path)
-			local other = assert(require("things.rows").open(support.rows, memory, path))
+			local other = assert(require("things.rows").open(support.sqlite, path))
 			local store, last = keeper.person, nil
 			store.change({ "x" }, function()
 				for i = 1, 5 do last = store.new() last.set("kind", "song") last.set("title", "Song " .. i) last.set("size", -i) end

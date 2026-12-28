@@ -37,7 +37,7 @@ programs.main("all.lua", function()
 				add(own .. (part ~= "" and " " .. part or ""), programs.luajit({ root .. "/tests/run.lua", "by_hand/" .. own, part ~= "" and part or nil }))
 			end
 		end
-		for _, library in ipairs({ "box3d", "libc", "harfbuzz", "ffmpeg", "rows" }) do
+		for _, library in ipairs({ "box3d", "libc", "harfbuzz", "ffmpeg", "sqlite" }) do
 			bind("fewer " .. library, "fewer", library)
 			add("bind layouts " .. library, one("layouts", library))
 		end

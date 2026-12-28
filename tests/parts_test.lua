@@ -28,7 +28,7 @@ local function contents_in(directory, other_files)
 end
 
 local function open(directory, other_files)
-	return assert(stores.open({ library = support.rows, memory = memory, path = directory .. "/things", random = random, clock = clock, now_ms = now_ms, log = function() end,
+	return assert(stores.open({ library = support.sqlite, memory = memory, path = directory .. "/things", random = random, clock = clock, now_ms = now_ms, log = function() end,
 		contents = contents_in(directory, other_files) }))
 end
 
@@ -219,7 +219,7 @@ function T.what_nothing_names_goes_after_a_day_and_what_was_ever_named_stays()
 		assert(files.replace_file(directory .. "/things-contents/notes.txt", "not ours"))
 		store.change({ "x" }, function() page.set_content("image", nil) end)
 		store.change({ "x" }, function() page.delete() end)
-		local tables = assert(kept.open({ library = support.rows, memory = memory, path = directory .. "/things", random = random, clock = clock }))
+		local tables = assert(kept.open({ library = support.sqlite, memory = memory, path = directory .. "/things", random = random, clock = clock }))
 		local now = files.stat(directory .. "/things").mtime
 		local function sweep(days)
 			local own = contents.open({ files = files, memory = memory, directory = directory .. "/things-contents", random = random, clock = function() return now + days * 86400 end })

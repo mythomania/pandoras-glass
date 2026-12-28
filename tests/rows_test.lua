@@ -1,9 +1,9 @@
--- Files with tables (things.rows), and librows.so, which is tools/rows.c and SQLite.
+-- Files with tables (things.rows), in SQLite.
 local support = ...
 local rows = require("things.rows")
 
-local eq, memory = support.eq, support.memory
-local library = support.rows
+local eq = support.eq
+local library = support.sqlite
 
 local T = {}
 
@@ -15,7 +15,7 @@ local function with_file(f)
 	if not ok then error(why, 0) end
 end
 
-local function open(path) return assert(rows.open(library, memory, path)) end
+local function open(path) return assert(rows.open(library, path)) end
 
 local function fails(what, f, ...)
 	local ok, why = pcall(f, ...)
@@ -100,25 +100,6 @@ function T.two_can_have_the_same_file_open()
 	end)
 end
 
--- Whatever the characters, each pair of neighbors is found, and nothing across the end of a line.
-function T.words_are_found_by_pairs_of_characters()
-	with_file(function(path)
-		local db = open(path)
-		db:query("select 1")
-		db:run("create virtual table words using fts5(text, content='', contentless_delete=1, tokenize='pairs', prefix='1')")
-		local texts = { "the garden\nof words\n", "剣の道\n", "x\n", "😀剣\n", "\255\254\n", "", "\n", "no end" }
-		db:change(function() for i, text in ipairs(texts) do db:query("insert into words (rowid, text) values (?, ?)"):run({ i, text }) end end)
-		local query = db:query("select rowid from words where words match ? order by rowid")
-		local function found(words)
-			local list = {}
-			query:each({ words }, function() list[#list + 1] = query:number(1) return false end)
-			return table.concat(list, " ")
-		end
-		for words, ids in pairs({ ['"arden"'] = "1", ['"en of"'] = "", ['"words"'] = "1", ['"剣の"'] = "2", ['"剣"*'] = "2 4", ['"道"*'] = "2", ['"x"*'] = "3", ['"😀剣"'] = "4", ['"d"*'] = "1",
-			['"zz"'] = "", ['"no end"'] = "8", ['"s"*'] = "1", ['""'] = "" }) do eq(found(words), ids, words) end
-		db:close()
-	end)
-end
 
 -- As a view that shows the first of many would.
 -- As a view that shows the first of many would. A reading that is left there would keep this one from writing, and the log from
@@ -170,9 +151,9 @@ end
 
 function T.what_is_wrong_is_said()
 	with_file(function(path, directory)
-		eq(select(2, rows.open(library, memory, directory.path .. "/none/kept")), "cannot open " .. directory.path .. "/none/kept")
+		eq(select(2, rows.open(library, directory.path .. "/none/kept")), "cannot open " .. directory.path .. "/none/kept")
 		directory.write("other", ("This is no database. "):rep(100))
-		eq(select(2, rows.open(library, memory, directory.path .. "/other")), "cannot open " .. directory.path .. "/other: file is not a database")
+		eq(select(2, rows.open(library, directory.path .. "/other")), "cannot open " .. directory.path .. "/other: file is not a database")
 		local db = open(path)
 		fails('near "selec": syntax error: selec', db.run, db, "selec")
 		fails("no such table: none", db.query, db, "select * from none")
@@ -182,9 +163,6 @@ function T.what_is_wrong_is_said()
 			fails("more than one statement", db.query, db, "insert into kept values (1); " .. more)
 		end
 		db:query("select 1; -- and nothing else\n ; ")
-		-- Two halves of what SQLite allows for one value.
-		local large = db:query("select zeroblob(600000000), zeroblob(600000000)")
-		fails("a row of more than 2^30 bytes", large.one, large, {})
 		local query = db:query("select ?")
 		fails("column index out of range", query.run, query, { 1, 2 })
 		db:close()
@@ -192,56 +170,6 @@ function T.what_is_wrong_is_said()
 		fails("closed", db.run, db, "select 1")
 		for _, one in ipairs(support.files.list(directory.path)) do eq(one.name:find("-wal", 1, true), nil, "closed as a whole") end
 	end)
-end
-
--- What lua/bind lets through is still only bytes, which can say anything.
-function T.bytes_that_mean_nothing_are_refused()
-	with_file(function(path)
-		local db = assert(library.rows_open(path))
-		local query = assert(library.rows_prepare(db, "select ?, ?, ?"))
-		eq(library.rows_columns(query), 3) eq(library.rows_version(), "rows-4")
-		local function asked(bytes) return (library.rows_ask(query, memory.view(bytes))) end
-		eq(asked("\0\0\0"), 1)
-		for _, bytes in ipairs({ "\1", "\2\0\0", "\3\0\0", "\3\5\0\0\0abc", "\4\255\255\255\255", "\5", "\255\0" }) do eq(asked(bytes), nil) end
-		local seed = 1
-		-- The same each time.
-		local function random(from, to)
-			seed = seed * 16807 % 2147483647
-			return from + seed % (to - from + 1)
-		end
-		for _ = 1, 20000 do
-			local bytes = {}
-			for i = 1, random(0, 40) do bytes[i] = string.char(random(0, 1) == 0 and random(0, 5) or random(0, 255)) end
-			local given = table.concat(bytes)
-			local waiting = asked(given)
-			local room = memory.Bytes(random(1, 60))
-			while waiting do
-				local size, reason = library.rows_next(query, room)
-				if size == 0 then break end
-				if not size then
-					assert(reason < library.ROWS_LARGER)
-					room = memory.Bytes(library.ROWS_LARGER - reason)
-				end
-			end
-		end
-		library.rows_end(query) library.rows_close(db)
-	end)
-end
-
--- Our own files change, so what claims quote from them can go wrong as well.
-function T.claims_quote_what_is_there()
-	local text = support.read(support.root .. "/data/c/claims/rows/looked-up.claims")
-	local files, compared = {}, 0
-	for path, line, quote in text:gmatch('%("rows %d+", "([^"]+):(%d+)"%)\n%-%- +([^\n]+)') do
-		if not files[path] then
-			files[path] = {}
-			for each in support.read(support.root .. "/" .. path):gmatch("([^\n]*)\n") do table.insert(files[path], each) end
-		end
-		local there = files[path][tonumber(line)] or ""
-		if not there:find(quote, 1, true) then error(path .. ":" .. line .. " says “" .. there .. "”, not “" .. quote .. "”", 0) end
-		compared = compared + 1
-	end
-	eq(compared, select(2, text:gsub('%("rows %d+"', "")))
 end
 
 return T

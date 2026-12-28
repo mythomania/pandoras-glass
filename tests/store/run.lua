@@ -11,7 +11,7 @@ local ffi = require("ffi")
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
-local sys = dofile(root .. "/lua/linux.lua")({ root = root, libraries = { "rows" }, only_c = true })
+local sys = dofile(root .. "/lua/linux.lua")({ root = root, libraries = { "sqlite" }, only_c = true })
 local stores = library.require("things.store")
 local contents = library.require("things.contents")
 local rows = library.require("things.rows")
@@ -34,7 +34,7 @@ local function random(count)
 end
 local function open(path, rows_library, files_used)
 	return stores.open({ contents = contents.open({ files = files_used or files, memory = sys.memory, directory = path .. "-contents", random = random, clock = os.time }),
-		 library = rows_library or sys.libraries.rows, memory = sys.memory, path = path, random = random, clock = os.time, now_ms = now,
+		 library = rows_library or sys.libraries.sqlite, memory = sys.memory, path = path, random = random, clock = os.time, now_ms = now,
 		log = function(message) io.stderr:write(message, "\n") end })
 end
 
@@ -62,13 +62,13 @@ local function write(directory, mistake)
 			return { fill = function(_, room) return file:fill(room) end, sync = function() return true end, close = function() file:close() end }
 		end
 	end
-	local real = sys.libraries.rows
-	local used = setmetatable({ rows_do = function(db, sql)
-		if mistake == "off" and sql:find("synchronous") or mistake == "unsettled" and sql:find("synchronous = full") then return 0 end
-		local result, why = real.rows_do(db, sql)
-		if mistake == "off" and sql:find("journal_mode") then real.rows_do(db, "pragma synchronous = off") end
+	local real = sys.libraries.sqlite
+	local used = setmetatable({ sqlite3_exec = function(db, sql)
+		if mistake == "off" and sql:find("synchronous") or mistake == "unsettled" and sql:find("synchronous = full") then return true end
+		local result, why = real.sqlite3_exec(db, sql)
+		if mistake == "off" and sql:find("journal_mode") then real.sqlite3_exec(db, "pragma synchronous = off") end
 		-- So little memory that a large change is written to the log long before it's done.
-		if sql:find("journal_mode") then real.rows_do(db, "pragma cache_size = 20") end
+		if sql:find("journal_mode") then real.sqlite3_exec(db, "pragma cache_size = 20") end
 		return result, why
 	end }, { __index = real })
 	local keeper = assert(open(directory .. "/things", used, files_used))
@@ -245,7 +245,7 @@ local function cuts(directory, count, seed)
 			file:close()
 		end
 		local ok, trouble = pcall(function()
-			local database = assert(rows.open(sys.libraries.rows, sys.memory, directory .. "/left/things"))
+			local database = assert(rows.open(sys.libraries.sqlite, sys.memory, directory .. "/left/things"))
 			local check = database:query("pragma integrity_check")
 			check:one({})
 			assert(check:text(1) == "ok", "damaged")

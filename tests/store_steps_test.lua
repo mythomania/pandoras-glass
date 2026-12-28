@@ -270,7 +270,7 @@ local function random_steps(seed, count, is_slow)
 			return not trouble, trouble or later or true
 		end
 
-		local writer = assert(require("things.rows").open(support.rows, memory, path))
+		local writer = assert(require("things.rows").open(support.sqlite, path))
 		for step = 1, count do
 			local ok, why = xpcall(function()
 				local k = random(2)
