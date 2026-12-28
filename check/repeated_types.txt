@@ -100,7 +100,7 @@ lua/commands/roff.lua: Frame Text
 lua/commands/running.lua: How Limits Change Changes Ending On Run Program Commands
 lua/commands/words.lua: Given Argument Call
 lua/companions.lua: Start DiskFolders Inside
-lua/computer/abilities.lua: Which OpenWith Computer
+lua/computer/abilities.lua: OpenWith Computer
 lua/data/brackets.lua: Close Sum Walk
 lua/data/cuts.lua: Cut Held Line Section
 lua/data/declared.lua: Fields Change Known Rule Rules At Setting Named Kind More

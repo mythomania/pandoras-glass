@@ -62,6 +62,7 @@ local only_one = require("linux.only_one")
 local outline = require("text.outline")
 local paint = require("text.paint")
 local on_disk_files = require("files.on_disk")
+local own_places = require("linux.own_places")
 local passing = require("files.passing")
 local saving = require("files.saving")
 local path = require("path")
@@ -141,20 +142,13 @@ return function(opts)
 			return opts.getenv(name)
 		end
 	end
-	-- XDG Base Directory Specification, 0.8
 	local home, own_name = env("HOME") or "/", opts.name
-	local function base(which)
-		--: is(which, Which)
-		if which == "state" then return env("XDG_STATE_HOME") or path.join(home, ".local/state") end
-		if which == "cache" then return env("XDG_CACHE_HOME") or path.join(home, ".cache") end
-		if which == "data" then return env("XDG_DATA_HOME") or path.join(home, ".local/share") end
-		return env("XDG_CONFIG_HOME") or path.join(home, ".config")
-	end
-	--: is_function(base, { Which }, { String })
+	local own = own_places(opts.c, memory, file, opts.getenv, own_name)
+	local base, own_place = own.folder_of_all, own.own_place
 	local function own_path(which)
 		--: is(which, Which)
-		if not own_name then return nil, "this app has no directories of its own" end
-		return path.join(base(which), own_name)
+		local place, why = own_place(which)
+		return place and place.place_path, why
 	end
 	--: is_function(own_path, { Which }, { Optional(String), Optional(String) })
 
@@ -512,6 +506,8 @@ return function(opts)
 		-- While it's held, a request to end the program waits.
 		hold_ending = endings(opts.c).hold,
 		own_path = own_path,
+		own_places = own,
+		move_database = sqlite and function(from, to, coming) return require("things.moved_store")(sqlite, on_disk, from, to, coming) end or nil,
 		home = home,
 		trash = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
@@ -590,7 +586,10 @@ return function(opts)
 			--: is(to, String)
 			return companion.start("everything/page_start.lua", { to })
 		end,
-		saving = function() return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log }) end,
+		saving = function(told)
+			--: is(told, Optional(Function({ String, Boolean }, {})))
+			return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log, told_failing = told })
+		end,
 		disk_folders = function(is_low, met)
 			--: is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.Status }, {})))
 			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low, met)

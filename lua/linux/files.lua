@@ -206,9 +206,21 @@ return function(c, memory)
 		c.close(fd)
 		if not ok or not is_known then return nil end
 		local says_subvolume = st:get_stx_mask(0) / c.STATX_SUBVOL % 2 >= 1
-		return ("%.0f.%.0f"):format(about:get_f_fsid(0), says_subvolume and st:get_stx_subvol(0) or 0)
+		-- The upper half only repeats the sign of the lower.
+		local low = about:get_f_fsid(0)
+		return ("%.0f.%.0f"):format(low, says_subvolume and st:get_stx_subvol(0) or 0)
 	end
 	--: is_function(M.volume, { String }, { Optional(String) })
+
+	-- Whether the file system that p is on is only in memory (statfs(2): TMPFS_MAGIC, RAMFS_MAGIC), so that all of it is gone when the computer starts anew. nil: it can't be looked at.
+	function M.is_in_memory(p)
+		--: is(p, String)
+		local about = c.new.statvfs(1)
+		if not c.statvfs(named(p), about) then return nil end
+		local kind = about:get_f_type(0)
+		return kind == 0x01021994 or kind == 0x858458f6
+	end
+	--: is_function(M.is_in_memory, { String }, { Optional(Boolean) })
 
 	-- That nothing has this path: not that it can't be looked at.
 	function M.is_free(p)
@@ -729,7 +741,7 @@ return function(c, memory)
 	--: extends(File, on_disk.File)
 	-- These, as files.on_disk has them.
 	function M.on_disk()
-		return { volume = M.volume, open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, list_sized = M.list_sized, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, hold = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
+		return { volume = M.volume, is_in_memory = M.is_in_memory, open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, list_sized = M.list_sized, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, hold = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
 	end
 	--: is_function(M.on_disk, {}, { on_disk.Files })
 

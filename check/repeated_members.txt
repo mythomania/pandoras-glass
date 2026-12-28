@@ -1367,7 +1367,7 @@ lua/everything/starting/answers.lua Options: serve path wake now_ms log read_inp
 lua/everything/starting/answers.lua Answers: stop
 lua/everything/starting/answers.lua One: result heard is_gone who known
 lua/everything/starting/anywhere.lua Options: sys source
-lua/everything/starting/asking.lua Options: sys directory
+lua/everything/starting/asking.lua Options: sys
 lua/everything/starting/bookmarks.lua Options: files random open_database cache home config tools properties kept store path_of
 lua/everything/starting/calling.lua Options: c memory source log exit environment execute read_input write
 lua/everything/starting/checkers.lua Options: sys settings languages path_of

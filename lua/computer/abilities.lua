@@ -23,7 +23,7 @@
 --       window.window takes it. What
 --       arrives for one window ends the wait of another's poll
 --     replace_file(path, bytes, may_be_lost) -> true, or nil and why: all of it or nothing (files.on_disk). It waits for the disk
---     saving() -> a files.saving, which saves the program's own files without waiting for the disk
+--     saving(told) -> a files.saving, which saves the program's own files without waiting for the disk. told: as it has it, or nil
 --     clipboards: linux.clipboards': open(can_start_x11) -> clipboard.system_clipboard's SystemClipboard, or nil if this desktop has none for programs without focus. can_start_x11: XWayland may be started for it
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
@@ -62,6 +62,8 @@
 --     build_page(to) -> a stream to the process that writes the program of the app's web page to that file, or nil and why. It answers as lua/everything/page_start.lua says
 --     own_directory(which) -> the path of a directory that only this program uses, which is there then, or nil and why. which: "state", for what has to
 --       last, "cache", for what can be made again, "data", for what people keep with it, or "settings". own_path(which): the same, and it needn't be there
+--       Where the system's folder can't be written to, both give the one that stands in for it (files.own_places). own_places: linux.own_places', or nil where nothing stands in
+--     move_database(from, to, coming): things.moved_store's, or nil without SQLite
 --     home: the path of the person's own directory
 --     trash(at) -> files.trash' Trash. at: as disk_folders has it
 --     hear_shade(told) -> stop. told(is_dark): whether the desktop is dark, once that is known and whenever it changes; nothing is told where nobody knows
@@ -122,6 +124,7 @@ local looks = require("picture.looks")
 local memories = require("bind.memory")
 local model_reading = require("model.reading")
 local on_disk = require("files.on_disk")
+local own_places = require("files.own_places")
 local other_windows = require("wayland.other_windows")
 local pdf_opening = require("pdf.opening")
 local picture_writing = require("picture.writing")
@@ -149,7 +152,7 @@ local terminals = require("terminals.starting")
 local trashes = require("files.trash")
 local windows = require("window.window")
 
---: Which = OneOf("state", "cache", "data", "settings")
+--: local OwnFolder = own_places.OwnFolder
 --: Graphics = {
 --:   list = Function({}, { List(cards.Card) }),
 --:   choose = Function({ String, Function({ String }, {}) }, {}),
@@ -172,8 +175,9 @@ local windows = require("window.window")
 --:   list_environment = Optional(Function({}, { List(String) })),
 --:   locale = String,
 --:   home = String,
---:   own_path = Function({ Which }, { Optional(String), Optional(String) }),
---:   own_directory = Function({ Which }, { Optional(String), Optional(String) }),
+--:   own_path = Function({ OwnFolder }, { Optional(String), Optional(String) }),
+--:   own_places = Optional(own_places.OwnPlaces),
+--:   own_directory = Function({ OwnFolder }, { Optional(String), Optional(String) }),
 --:   only_one = Function({ String, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }),
 --:   answering = Optional(Function({ String, Function({ String, answering.Waiter }, {}) }, { Optional(Function({}, {})), Optional(String) })),
 --:   launch_token = Function({}, { Optional(String) }),
@@ -181,7 +185,7 @@ local windows = require("window.window")
 --:   build_page = Function({ String }, { Optional(streams.Stream), Optional(String) }),
 --:   files = on_disk.Files,
 --:   replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }),
---:   saving = Function({}, { savings.Saving }),
+--:   saving = Function({ Optional(Function({ String, Boolean }, {})) }, { savings.Saving }),
 --:   disk_folders = Function({ Optional(Boolean), Optional(Function({ String, on_disk.Status }, {})) }, { folders_on_disk.DiskFolders }),
 --:   trash = Function({ Function({ String }, { folders.Folder }) }, { trashes.Trash }),
 --:   place_of = indexed.PlaceOf,
@@ -191,6 +195,7 @@ local windows = require("window.window")
 --:   last_commit = Function({ Function({ String }, { folders.Folder }) }, { earlier.Earlier }),
 --:   open_store = Function({ String }, { Optional(stores.Keeper), Optional(String) }),
 --:   open_index = Function({ String }, { filing.Filed }),
+--:   move_database = Optional(Function({ String, String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) })),
 --:   open_database = Optional(Function({ String }, { sqlite.Asking })),
 --:   libarchive = Optional(archives.Libarchive),
 --:   open_picture = Function({ sources.From, pictures.Opened, Optional(pictures.Known) }, { pictures.Request }),

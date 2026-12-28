@@ -1,7 +1,7 @@
 -- Saves the program's own small files without making the thread that draws wait for the disk: fsync, and even a plain write, can take a second while other programs write a lot. A companion process does
 -- it (files.saving_companion). Everything is carried out in the order in which it was asked for, except that of several replacements of one file that wait for each other only the last is written.
 --
---   saving({ start, files, memory, wait, log }) -> Saving; start: companions.lua's. files: files.on_disk's Files. wait: linux.sockets', to wait for whatever comes next
+--   saving({ start, files, memory, wait, log, told_failing }) -> Saving; told_failing(path, is_failing) (optional): what was to be in this file isn't on the disk, as it couldn't be written, or no longer so; start: companions.lua's. files: files.on_disk's Files. wait: linux.sockets', to wait for whatever comes next
 --     replace(path, bytes, done): all or nothing, also after a power cut. done(ok, why), once it's on the disk or failed. It can be called before replace returns
 --     begin(path, failed) -> Writer: creates an empty file that this user alone can read. failed(why): something couldn't be written, and nothing after it will be. Called once
 --       Writer: add(text): appends. settled(done): done(ok) when all that was added so far is written, or failed. close()
@@ -19,7 +19,7 @@ local works = require("files.saving_work")
 
 --: Done = Function({ Boolean, Optional(String) }, {})
 --: Writer = { add = Function({ String }, {}), settled = Function({ Function({ Boolean }, {}) }, {}), close = Function({}, {}) }
---: Options = { start = companions.Start, files = on_disk.Files, memory = memories.Memory, wait = Function({ Number }, { Boolean }), log = Function({ String }, {}) }
+--: Options = { start = companions.Start, files = on_disk.Files, memory = memories.Memory, wait = Function({ Number }, { Boolean }), log = Function({ String }, {}), told_failing = Optional(Function({ String, Boolean }, {})) }
 --: Saving = { replace = Function({ String, String, Done }, {}), begin = Function({ String, Function({ String }, {}) }, { Writer }), remove = Function({ String }, {}), read = Function({ String }, { Optional(String) }),
 --:   part = Function({ String, Number, Number }, { Optional(String) }), waiting = Function({}, { Number }), finish = Function({}, {}) }
 --: Order = { words = List(String), bytes = Number, done = Function({ String }, {}), after = List(Function({}, {})) }
@@ -124,6 +124,15 @@ return function(o)
 	end
 	--: is_function(ask, { List(String), Function({ String }, {}) }, {})
 
+	local failing = {} --: is(failing, Set(String))
+	local function note(path, is_failing)
+		--: is(path, String); is(is_failing, Boolean)
+		if (failing[path] or false) == is_failing then return end
+		failing[path] = is_failing or nil
+		local told = o.told_failing
+		if told then told(path, is_failing) end
+	end
+	--: is_function(note, { String, Boolean }, {})
 	local function replace_now(path, bytes, done)
 		--: is(path, String); is(bytes, String); is(done, List(Done))
 		local own = { bytes = bytes, following = nil } --: is(own, Replacing)
@@ -131,6 +140,7 @@ return function(o)
 		ask({ "replace", path, bytes }, function(why)
 			local next_ = own.following
 			replacing[path] = nil
+			note(path, why ~= "")
 			if next_ then replace_now(path, next_.bytes, next_.done) end
 			for _, f in ipairs(done) do f(why == "", why ~= "" and why or nil) end
 		end)
@@ -180,6 +190,7 @@ return function(o)
 		local own = { size = 0, saved = -1, pieces = {}, first = 1, why = nil, is_closed = true, is_removed = true } --: is(own, Growing)
 		growing[path] = own
 		ask({ "remove", path }, function()
+			note(path, false)
 			own.saved = 0
 			let_go(path, own)
 		end)
@@ -194,6 +205,7 @@ return function(o)
 				if own.why then return end
 				if why ~= "" then
 					own.why = why
+					note(path, true)
 					return failed(why)
 				end
 				own.saved = size

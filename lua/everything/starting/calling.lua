@@ -48,6 +48,21 @@ return function(o)
 			if state_home == "" then state_home = join(o.environment("HOME") or "/", ".local/state") end
 			directory = join(state_home, "everything")
 		end
+		-- The one that runs is known by the folder that it was to use, also where that can't be written to and another stands in for it.
+		local known_as = directory
+		local place = require("linux.own_places")(c, memory, files, o.environment, nil).state_place_for(known_as)
+		local folder = place.place_path
+		-- Where the one that runs listens: it can have chosen its folder when that could be written to, or when it couldn't. turn: after a socket at which nobody is, the next one is tried.
+		local function socket_at(turn)
+			--: is(turn, Number)
+			local there, own = {}, folder .. "/asked/answer.socket" --: is(there, List(String))
+			for _, one in ipairs({ folder, unpack(place.other_paths()) }) do
+				local path = one .. "/asked/answer.socket"
+				if on_disk.kind(path) then there[#there + 1] = path end
+			end
+			return there[turn % math.max(#there, 1) + 1] or own
+		end
+		--: is_function(socket_at, { Number }, { String })
 		local token = o.environment("XDG_ACTIVATION_TOKEN")
 		if token == "" then token = nil end
 		-- An argument that isn't a JSON object is a path, so that the command can stand for an editor. Paths are seen from here, not from where the program was started.
@@ -63,9 +78,9 @@ return function(o)
 		local thing = fields.thing
 		if type(thing) == "string" then fields.thing = on_disk.written(thing) or thing end
 		local ticket = (files.random(8):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
-		local ok, trouble = on_disk.make_private(directory)
-		if ok then ok, trouble = on_disk.make_private(directory .. "/asked") end
-		local input_path = asks.input_path(directory .. "/asked", ticket)
+		local ok, trouble = on_disk.make_private(folder)
+		if ok then ok, trouble = on_disk.make_private(folder .. "/asked") end
+		local input_path = asks.input_path(folder .. "/asked", ticket)
 		local has_input = false
 		if ok and asks.TAKES_INPUT[action] and fields.thing == nil and fields.new == nil then
 			local from = on_disk.read_link("/proc/self/fd/0")
@@ -78,25 +93,27 @@ return function(o)
 			end
 		end
 		local carried
-		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(c).unix_time, random = files.random }).put_action(action, next(fields) and json.write_any({ is = "object", fields = fields }) or "", token, ticket) end
+		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = folder .. "/asked", unix_time = require("linux.processes")(c).unix_time, random = files.random }).put_action(action, next(fields) and json.write_any({ is = "object", fields = fields }) or "", token, ticket) end
 		local socket = require("linux.sockets")(c, memory, log)
 		local await, answer, is_started, left = require("linux.answering").awaiting(c, memory, socket), nil, false, STARTS_WITHIN_MS
 		local function quoted(text)
 			--: is(text, String)
 			return "'" .. text:gsub("'", "'\\''") .. "'"
 		end
+		local turn = 0
 		while ok and carried do
-			local runs = require("linux.calling")(c, memory, "everything " .. directory)
+			local runs = require("linux.calling")(c, memory, "everything " .. known_as)
 			if not runs and not is_started then
 				is_started = true
-				if o.execute(("setsid -f %s %s </dev/null >/dev/null 2>&1"):format(quoted(o.source .. "/bin/everything"), state and quoted("state=" .. directory) or "")) ~= 0 then
+				if o.execute(("setsid -f %s %s </dev/null >/dev/null 2>&1"):format(quoted(o.source .. "/bin/everything"), state and quoted("state=" .. known_as) or "")) ~= 0 then
 					trouble = "the app can't be started"
 					break
 				end
 			end
 			-- One that runs listens already, unless it is ending: then it has taken nothing, and the next one is to.
 			local within = runs and not is_started and math.min(left, ENDS_WITHIN_MS) or left
-			answer, trouble = await(directory .. "/asked/answer.socket", ticket, within)
+			answer, trouble = await(socket_at(turn), ticket, within)
+			turn = turn + 1
 			if not answer and trouble == "nobody is there" then left = left - within end
 			if not on_disk.kind(carried) or left <= 0 then break end
 			answer = nil

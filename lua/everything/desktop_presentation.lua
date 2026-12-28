@@ -477,6 +477,10 @@ local function open_window(o, options, over, is_added)
 	end
 	--: is_function(ask_near, { String }, { elements.Element })
 	STANDS.ask = { raw = false, make = ask_near }
+	STANDS.loses = { raw = false, make = function()
+		local now = control("loses")
+		return now and text_near(now.label, { role = "status", name = now.label }) or nothing()
+	end }
 	-- The tab under the pointer.
 	local tab_over = nil --: is(tab_over, Optional(Number))
 	local function tabs_near()
