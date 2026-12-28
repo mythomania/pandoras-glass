@@ -210,6 +210,20 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   waits (`finishing`) leaves something open without a word; only a pass over the whole program can refuse a pause where none is possible,
   such as in drawing; the JavaScript for it isn't generated yet; the one `error` in `lua/pausing.lua` goes. The user on the idea in
   general, before the trial: "weird control flow just seems... bad in general".
+- **Failures, stopping and cleanup: where the conversation of December 29 got to.** Nothing is decided; what isn't quoted is the assistant's thinking.
+  - `OneOf` for enums is "slop" to the user. Of its 764 uses, 541 are only fixed texts, 161 only types of ours, 62 have `Number` or `String`. An enum of
+    plain values (`M.gone = {}` with a named type `{}`) works in the checker today, except that any `{}` passes as one; a newtype would stop that.
+    Values that carry something are "just DUs but idk about unions". A closed list of cases doesn't fit what can go wrong behind an interface.
+  - So a problem could be an interface that answers what code asks of it, such as whether trying again helps. The user's measure: "either the way we handle it is
+    consistent or it's not one thing". By it, being stopped isn't a problem.
+  - Stopping could mean that the function is never continued, and that everything opened through what it was handed is closed. A `defer` for state of
+    one's own. The user: "coroutines as objects in general are questionable". Not solved: two that wait for the same answer, and closing that itself takes time.
+- **Waiting before what can't be taken back,** such as "undo send" for mail (the user's idea, "maybe for e.g. destructive actions"): it says what is true, "Sending in
+  10 seconds", "with send now button in case laptop super out of battery". It doesn't replace the question before deleting permanently, as nobody may be there
+  to stop it.
+- **`poll` in `lua/linux/sockets.lua`** goes through all open connections at every wait. `epoll` doesn't; it refuses ordinary files, which stdin can be.
+- **`dig`, `netcat`, IRC, HTTP requests, services described by OpenAPI or GraphQL:** the code below exists in part, and nothing in the app offers it. Missing below: other
+  records than addresses, UDP. ~/git/lua has a lookup with all kinds of records (`lib/dns`).
 - Closing an image window: "sometimes closing image window takes a while idk why" (the user). Closed pictures have been freed since; whether that was it isn't known.
 - `tests/by_hand/running_test.lua` can leave its endless loops running: 12 were found after five hours, each using a whole core. They
   have to end with the test, also when it is stopped or fails.
