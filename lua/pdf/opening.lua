@@ -14,5 +14,6 @@ local processes = require("locked.process")
 return function(o)
 	--: is(o, Options)
 	local library = libraries.find({ files = o.files, platform = o.platform, folder = o.folder })
-	return { library = library, reader = pdfs.reader({ start = o.start, files = o.files, memory = o.memory, root = o.root, wake = o.wake, now_ms = o.now_ms, library = function() return library and library.path() end }) }
+	local opening = { library = library, reader = pdfs.reader({ start = o.start, files = o.files, memory = o.memory, root = o.root, wake = o.wake, now_ms = o.now_ms, library = function() return library and library.path() end }) } --: is(opening, Opening)
+	return opening
 end

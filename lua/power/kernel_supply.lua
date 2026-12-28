@@ -62,7 +62,8 @@ function M.supply(tools, look, listen)
 		end)
 	end
 	--: is_function(find_state, { results.Told(supplies.PowerState) }, { results.Running })
-	return { find_state = find_state, follow = function(follower) return looked_again.follow(tools, find_state, listen, supplies.written, follower) end }
+	local own = { find_state = find_state, follow = function(follower) return looked_again.follow(tools, find_state, listen, supplies.written, follower) end } --: is(own, supplies.PowerSupply)
+	return own
 end
 
 return M

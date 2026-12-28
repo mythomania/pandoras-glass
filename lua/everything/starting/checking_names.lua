@@ -1,7 +1,15 @@
 -- Says which fonts and background pictures of the settings can't be used.
 --
 --   checking_names({ sys, log, look, settings, home, shipped_face, say }) -> everything.checking_backgrounds. say(text): beside a window, if there is one
+local abilities = require("computer.abilities")
+local fonts = require("text.fonts")
+local looks = require("everything.look")
+local own_settings = require("everything.settings")
+
+--: Options = { sys = abilities.Computer, log = Function({ String }, {}), look = looks.Looks, settings = own_settings.Settings, home = String, shipped_face = fonts.Face, say = Function({ String }, {}) }
+
 return function(o)
+	--: is(o, Options)
 	local sys, log, look, settings, home, shipped_face = o.sys, o.log, o.look, o.settings, o.home, o.shipped_face
 	local choice_of = require("everything.look_layers").choice_of
 	local function own_layers()

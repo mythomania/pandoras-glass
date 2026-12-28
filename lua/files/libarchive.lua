@@ -175,5 +175,6 @@ return function(tools, start)
 	end
 	--: is_function(packer, { String }, { one_content.Packer })
 
-	return { read = read, packer = packer }
+	local own = { read = read, packer = packer } --: is(own, Libarchive)
+	return own
 end

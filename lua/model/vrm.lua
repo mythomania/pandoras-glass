@@ -34,7 +34,7 @@ local byte = string.byte
 -- version: 0 or 1. thumbnail: where the image file lies in the file, if it names one that is there.
 --: Range = { at = Number, size = Number }
 --: Facts = { version = Number, name = Optional(String), authors = List(String), model_version = Optional(String), thumbnail = Optional(Range) }
---: Shown = { json = String, open = List(String) }
+--: local Shown = entries.Shown
 --: Read = { facts = Facts, entries = List(Entry), open = List(String) }
 
 -- Has to change when `find_by` returns something else for the same file.

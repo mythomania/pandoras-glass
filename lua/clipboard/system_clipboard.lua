@@ -13,6 +13,8 @@ local M = {}
 --: Change = { given = Optional(selections.Given), find_program = Function({ Function({ Optional(String), Boolean }, {}) }, {}) }
 --: Hear = Function({ Change }, {})
 --: SystemClipboard = { follow = Function({ Hear }, {}), offer = Function({ selections.Offered }, {}), close = Function({}, {}) }
+-- Clipboards: of a desktop. open(can_start_x11) -> the one for programs without focus, or nil where there is none. name_of(id): what the program with that id is called
+--: Clipboards = { open = Function({ Boolean }, { Optional(SystemClipboard) }), name_of = Function({ String }, { String }) }
 
 function M.marked(offered, mark)
 	--: is(offered, selections.Offered); is(mark, String)

@@ -6,7 +6,8 @@
 -- at.known has the names that only the running app knows: "commands", "types" (of files) and "graphics_cards".
 local arranging = require("everything.arranging")
 local cameras = require("model.camera")
-local clipboard_rules = require("clipboard.rule_kind")
+local clipboard_kind = require("clipboard.rule_kind")
+local clipboard_rules = require("clipboard.rules")
 local declared = require("data.declared")
 local effect_kinds = require("backdrop.kind")
 local effects = require("backdrop.effects")
@@ -480,9 +481,10 @@ function ClipboardHistory.read(at)
 		excluded_programs = setting(at, "excluded_programs", TEXTS, {}, "IDs of apps whose clipboard items are never remembered, such as org.keepassxc.KeePassXC."),
 		max_format_mebibytes = setting(at, "max_format_mebibytes", number(0, 65536), 64, "Larger items aren't remembered."),
 		max_total_mebibytes = setting(at, "max_total_mebibytes", number(0, 1048576), 2048, "Above this, the oldest items are deleted."),
-		rules = setting(at, "rules", list(clipboard_rules.KIND), clipboard_rules.USUAL, "What is remembered, and for how long. The first matching rule applies. Replaces the default rules."),
+		rules = setting(at, "rules", list(clipboard_kind.KIND), clipboard_kind.USUAL, "What is remembered, and for how long. The first matching rule applies. Replaces the default rules."),
 	}, ClipboardHistory)
 end
+--: extends(ClipboardHistory, clipboard_rules.History)
 
 local Sharing = {}
 Sharing.__index = Sharing
