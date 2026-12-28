@@ -491,11 +491,6 @@ end
 
 -- Cases ---------------------------------------------------------------------------------------------------------------
 
--- TS 2367: This comparison appears to be unintentional because the types 'A' and 'B' have no overlap.
--- type?: what `what` is
-function messages.always_true(what, type)
-	return "this is always true, as " .. quoted(what) .. " is " .. (type and "always " .. type or "never anything else")
-end
 function messages.not_exhaustive(what, type)
 	return "this 'if' has no branch for " .. type .. ", which " .. quoted(what) .. " can also be",
 		"add a branch for " .. type .. ", or 'else'"

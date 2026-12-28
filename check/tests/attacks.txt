@@ -3230,8 +3230,6 @@ a.lua:3: 'g' needs an Animal, but 'x' is a Dog, which isn't declared as one
 3: 'f' returns 1 or 2 values, depending on which function it is
 == 48 functions with another number of results in another file
 2: cannot assign to 'm.run' because it is read-only
-== 49 a test that can't fail, and code after it
-3: this is always true, as 'f' is always A
 == 50 a list in a field that is a map
 2: 'r.m' needs a Map(Number, Number), but 'l' is a List(Number)
 == 52 letters where a text will do
@@ -4093,7 +4091,6 @@ m.lua:2: 'f' is not declared
 39: 'step124' is not declared
 41: 'v125' is not declared
 41: 'f128' is not declared
-43: this is always true, as 'v119' is always value
 51: 'Main' is not declared
 == 82 found by a search, 68
 b.lua:1: 'x' is not declared
@@ -4439,7 +4436,6 @@ m2.lua:22: 'make110' is not declared
 13: 'v65' is not declared
 14: 'f66' is not declared
 19: 'why88' is not declared
-20: this is always true, as 'v86' is always nil
 20: 'v86' is possibly nil
    help: test it first, as in: if v86 then
 == 88 found by a search, 16
@@ -4561,7 +4557,6 @@ m1.lua:17: 'f25' returns nothing, but it has to return 2
 15: 'p68' is not declared
 15: '~' needs a Number, but this is nil
 15: 'v94' is not declared
-17: this is always true, as 'v61.nil' is always Number
 19: 'v96' is not declared
 19: '~' needs a Number, but this is nil
 20: 'v97' is not declared
@@ -4753,7 +4748,6 @@ a.lua:2: 'y' is not declared
 1: 'v111' is not declared
 2: cannot call 'string': it is the library string, not a function
 3: 'why115' is not declared
-4: this is always true, as 'v112' is always nil
 6: 'n110' is not declared
 7: 'v105' is not declared
 == 88 found by a search, 58

@@ -994,10 +994,8 @@ return function(state, types, annotations, library)
 			for index, param in ipairs(types.form(func, #args, args.rest).params) do
 				local arg = at(args, index)
 				local is_other = arg.kind == "prim" or arg.kind == "literal" or arg.kind == "table"
-				for _, one in ipairs(is_other and {} or param.members or { param }) do
-					if one.kind == "function" then
-						return nil
-					end
+				if not is_other and types.takes_function(param) then
+					return nil
 				end
 			end
 			return "library"
@@ -1741,16 +1739,6 @@ return function(state, types, annotations, library)
 				if type.is_settled and #type.lower == 0 then
 					types.constrain(type, { kind = "handled", is_impossible = true },
 						site("handled", node, { of = tag and tag.of or declaration.name or "it" }))
-					local body = node.clauses[1].body
-					local last = body[#body]
-					-- A test too many is no mistake, unless it always ends in an error.
-					if #node.clauses == 1 and not falls_through and last and last.type == "CallStatement" and not is_dead
-						and not otherwise.is_dead then
-						local before = env[declaration]
-						report(node.clauses[1].test, messages.always_true(tag and tag.of or declaration.name
-							or declaration.root and declaration.root.name .. "." .. tostring(declaration.key) or "it",
-							before and show(before)))
-					end
 					otherwise.is_dead = true
 				end
 			end

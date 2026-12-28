@@ -8396,7 +8396,7 @@ local function f(g) --: is(g, Function({ Number }, { Number, Number }))
 end
 local function down(n) if n > 0 then return down(n - 1) end return 1, 2 end
 return f(down)]] } },
-{ "49 a test that can't fail, and code after it", "refused", { main = [[
+{ "49 a test that can't fail, and code after it", "passes", { main = [[
 --: A = { name = Optional(String) }
 local function g(f, a) --: is(f, A); is(a, Optional(String))
 	if type(f) ~= "function" then error("no") end

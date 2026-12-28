@@ -906,6 +906,16 @@ return function(state)
 		return type.kind == "literal" and type.base or type.kind == "param" and type.of or type
 	end
 
+	-- Whether a function can be handed over where this is demanded.
+	function types.takes_function(demand)
+		for _, one in ipairs(demand.members or { demand }) do
+			if one.kind == "function" then
+				return true
+			end
+		end
+		return false
+	end
+
 	-- Whether what is of one type, but no variable or union, also is of another one, by their kinds and names: true, false, or
 	-- nil if only their parts can say so, as with two functions.
 	local function is_a(lower, upper)
