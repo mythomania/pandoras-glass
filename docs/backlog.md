@@ -175,15 +175,24 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   - The assistant's: both hold all the way down. A list of one type can be passed as a readonly list of a more general one. What has a
     single owner can become immutable without a copy. If an open file has to be used up exactly once, forgetting to close it is a type
     error; then a stopped function has to run to its end, as the event loop can't just forget it.
+- **Types of our own for plain values** ("newtypes my beloved"), such as `Name`, `ReadProblem`, `Moment`, `Duration`. They cost nothing at
+  runtime. Talked through on December 29, not decided as a whole; the notations are made up. So far:
+  - Two kinds (the assistant's). A `Share` is a number between 0 and 1: it can be used as a number by itself, and operators on it give a number.
+    A `Moment` is only stored as a number and never becomes one by itself.
+  - "faux refinement types forbidding casts that dont go through the single blessed constructor": a `Share` is "whatever share_of checks", and
+    nothing else makes one. The assistant's: `--: Share = made_by(share_of)`, where `share_of` is an ordinary function that returns the value or
+    nil and looks only at what it's given. For lists this needs immutable first. Where there is nothing to check, as with `Moment`, anyone can make one.
+  - Operators have signatures, for example `is_operator(Moment, "-", Moment, Duration)`. One without a signature is a type error, so there
+    is no `Moment + Moment` and no `-Moment`. An operator or a function can have several signatures if one body fits all of them; it can't
+    do something different for each, as the types are gone at runtime.
+  - `==` between types that differ at runtime is allowed, as in Lua, and false. Between two of ours that are the same at runtime, such as a `Moment`
+    and a `Duration`, it is a type error, because LuaJIT could say that they are equal.
 - Lints: `extends` that is lower than it has to be; types that LuaJIT or JavaScript run badly.
 - Refactoring tools; other languages than Lua and JavaScript to compile to (a direction, not ordered).
 - "how are sum types acceptable", for speed, for other languages and for extending: nothing is decided about `OneOf`.
 
 ## Not planned yet
 
-- **The app doesn't start if it can't write to its own folder** (`lua/everything/starting/main.lua`, two `assert`s; tried on December 29). It has to start,
-  keep things in memory, and say that changes will be lost, also where the folder itself is in memory. Code should be handed the place where something
-  is kept instead of choosing it. This comes before the others here (the assistant's choice).
 - **What is dropped where no folder is becomes a file at once,** in a folder that the app picks. It should be open and unsaved until the person saves it.
   A dropped address of an image becomes a link file; it should show the image if the rules for loading from the web allow it, and otherwise offer to load it.
 
