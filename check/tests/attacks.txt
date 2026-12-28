@@ -5809,3 +5809,24 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 97 two ?. and a guard behind the second
 4: 'x' is possibly nil
    help: test it first, as in: if x then
+== 97 a key assigned beside the item that it leads to
+5: 't[k]' is possibly nil again after 'k'
+   help: test a local instead, which nothing else can change: local value = t[k]
+== 97 an object assigned beside its field
+4: 'a.name' is possibly nil again after 'a'
+   help: test a local instead, which nothing else can change: local name = a.name
+== 97 a list of nodes that moves on in one assignment
+6: 'a.next' is possibly nil again after 'a'
+   help: test a local instead, which nothing else can change: local next = a.next
+== 97 a field of a field, whose value changes the field between
+7: 'a.b.c' is possibly nil again after 'f()'
+   help: test a local instead, which nothing else can change: local c = a.b.c
+== 97 a field of a captured local, which its value changes
+7: 'a.c' is possibly nil
+   help: test it first, as in: if a.c then
+== 97 a compound assignment whose value changes what leads there
+8: 'a.b.c' is possibly nil again after 'f()'
+   help: test a local instead, which nothing else can change: local c = a.b.c
+== 97 a field assigned beside a field of it
+6: 'a.b.c' is possibly nil again after 'a.b'
+   help: test a local instead, which nothing else can change: local c = a.b.c

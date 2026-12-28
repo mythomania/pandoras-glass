@@ -186,14 +186,12 @@ return function(state, types, annotations, library)
 		local function lose_all(node, cause)
 			lose(node, function() return true end, cause)
 		end
-		-- With a local that is assigned: what begins with it, or has it as a key.
-		local function lose_local(node, declaration)
-			lose(node, function(path)
-				while path.parent and path.key ~= declaration do
-					path = path.parent
-				end
-				return path.key == declaration or path.root == declaration
-			end, "assignment")
+		-- Whether a path begins with a local, or has it as a key.
+		local function mentions(path, declaration)
+			while path.parent and path.key ~= declaration do
+				path = path.parent
+			end
+			return path.key == declaration or path.root == declaration
 		end
 
 		-- LuaJIT copies most operands before it goes on, but uses a local where it is: a function that is called later in the
@@ -565,7 +563,7 @@ return function(state, types, annotations, library)
 			if not info then
 				return
 			end
-			lose_local(name, declaration)
+			lose(name, function(path) return mentions(path, declaration) end, "assignment")
 			if info.is_ref then
 				types.constrain(type, env[declaration], site("value", value))
 				if info.frame == returns then
@@ -588,20 +586,26 @@ return function(state, types, annotations, library)
 		end
 
 		-- Finds where a Name or an Index is assigned, which LuaJIT does before it evaluates the value.
-		-- Returns store(type, value, copied), copied as in is_changed_since
+		-- Returns { target, store, changes, path?, count }. store(type, value, copied): copied as in is_changed_since
+		--   changes(path): whether that can give the path another value. path: of an Index, if it has one. count: `calls.count`
 		local function place_of(target)
 			if target.type == "Chain" then
 				target = target.expr
 			end
 			if target.type == "Name" then
-				return function(type, value)
+				return { target = target, count = calls.count, changes = function(path)
+					return mentions(path, declarations[target])
+				end, store = function(type, value)
 					assign_name(target, type, value)
-				end
+				end }
 			end
 			local before = calls.count
 			local object, key = object_of(target, target.object), constant_key(target)
 			local unknown_key = key == nil and key_type(target.key)
-			return function(type, value, copied)
+			local function changes_path(path)
+				return paths.reaches(path, key, unknown_key and types.is_number(unknown_key))
+			end
+			local function store(type, value, copied)
 				if is_changed_since(target.object, before, copied) then
 					-- LuaJIT reads the local once more, without the test of `?.`.
 					object = object_type(target.object)
@@ -616,21 +620,56 @@ return function(state, types, annotations, library)
 					local index = { key = { set = unknown_key }, value = { set = type } }
 					types.constrain(object, { kind = "table", fields = {}, index = index }, where)
 				end
-				local is_number = unknown_key and types.is_number(unknown_key)
-				local function is_reached(path)
-					return paths.reaches(path, key, is_number)
+				lose(target, changes_path, "assignment")
+			end
+			return { target = target, store = store, changes = changes_path, path = paths.of(target), count = calls.count }
+		end
+
+		-- What may have made the path of a place lead to another one, or changed what is there, since the place was found:
+		-- a node and how likely that is; or nil. All of places are stored.
+		local function changed_by(place, places)
+			local path, root = place.path, locals[place.path.root]
+			-- What leads there was read before the value was evaluated, except for a local that LuaJIT uses where it is.
+			if calls.count > place.count and (path.parent.parent or root.is_ref and root.frame ~= returns) then
+				return calls.last, LIKELY.call
+			end
+			local is_later = true
+			for _, other in ipairs(places) do
+				is_later = is_later and other ~= place
+				-- Those stored later can be the same place by another name.
+				local name = declarations[other.target]
+				if other.changes(is_later and path or path.parent) or name and path.key == name then
+					return other.target, LIKELY.assignment
 				end
-				lose(target, is_reached, "assignment")
-				local path = paths.of(target)
-				-- In a circle of tables, what leads to the place can have changed with it.
-				if path and not is_reached(path.parent) and type.kind ~= "poly" then
-					learn(path, type.kind == "union" and from_here(type, value) or type, true)
+			end
+		end
+		-- Stores at places what they get, the last one first, as LuaJIT does: that counts if two of them are the same.
+		-- get(index) -> the type, the node of the value
+		local function store_all(places, get)
+			local copied = {}
+			for index = #places, 1, -1 do
+				local place = places[index]
+				local type, value = get(index)
+				place.store(type, value, copied)
+				-- LuaJIT copies a local when it comes to it as a target, for the places before that use it.
+				copied[declarations[place.target] or place.target] = place.count
+			end
+			for index = #places, 1, -1 do
+				local path, type, value = places[index].path, get(index)
+				local node, rank
+				if path and type.kind ~= "poly" then
+					node, rank = changed_by(places[index], places)
+				end
+				-- In a circle of tables a place can lead to itself. Then nothing is known of it, and nothing has to say why.
+				if path and type.kind ~= "poly" and node ~= places[index].target then
+					learn(path, node and { kind = "lost", node = node, rank = rank }
+						or type.kind == "union" and from_here(type, value) or type, true)
 					came_from(path, env[path], value)
 				end
 			end
 		end
 		local function assign(target, type, value)
-			place_of(target)(type, value)
+			store_all({ place_of(target) }, function() return type, value end)
 		end
 
 		-- The declared type that a literal is written for, or what is expected of its entries; or nil.
@@ -1630,18 +1669,15 @@ return function(state, types, annotations, library)
 					end
 				end
 			end
-			local wanted, stores, counts, copied = {}, {}, {}, {}
+			local wanted, places = {}, {}
 			for index, target in ipairs(targets) do
 				wanted[index] = type_behind(target) or HAS_CONTEXT[values[index] and values[index].type] and expected_at(target) or nil
-				stores[index], counts[index] = place_of(target), calls.count
+				places[index] = place_of(target)
 			end
 			local pack = pack_of(values, function(index) return wanted[index] end)
-			-- LuaJIT stores the last one first, which counts if two of them are the same place.
-			for index = #targets, 1, -1 do
-				stores[index](at(pack, index), values[index] or values[#values], copied)
-				-- LuaJIT copies a local when it comes to it as a target, for the places before that use it.
-				copied[declarations[targets[index]] or targets[index]] = counts[index]
-			end
+			store_all(places, function(index)
+				return at(pack, index), values[index] or values[#values]
+			end)
 		end
 
 		function statement_of.Assign(node)
@@ -1660,8 +1696,9 @@ return function(state, types, annotations, library)
 					statement_of.CompoundAssign({ target = target.expr, op = node.op, value = node.value })
 				end)
 			end
-			local store = place_of(target)
-			store(binary(node.op:gsub("=$", ""), target, node.value), node.value)
+			local place = place_of(target)
+			local type = binary(node.op:gsub("=$", ""), target, node.value)
+			store_all({ place }, function() return type, node.value end)
 		end
 
 		function statement_of.CallStatement(node)

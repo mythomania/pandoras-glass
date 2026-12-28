@@ -16097,4 +16097,73 @@ local function f(box, x) --: is(box, Optional(Box)) is(x, Optional(Number))
 	return x + 1
 end
 return f({ next = nil, add = |n| -> n }, nil)]] },
+{ "97 a key assigned beside the item that it leads to", "refused", [[
+--: Names = { items = Map(String, String) }
+local t = {} --: is(t, Map(String, String))
+local k = "a"
+t[k], k = "x", "b"
+return t[k]:upper()]] },
+{ "97 an object assigned beside its field", "refused", [[
+--: Box = { name = Optional(String) }
+local a, b = { name = nil }, { name = nil } --: is(a, Box) is(b, Box)
+a.name, a = "x", b
+return a.name:upper()]] },
+{ "97 a list of nodes that moves on in one assignment", "refused", [[
+--: Node = { next = Optional(Node), name = Optional(String) }
+local function link(a, b)
+	--: is(a, Node)
+	--: is(b, Node)
+	a.next, a = b, b
+	return a.next.name
+end
+return link({}, {})]] },
+{ "97 a field of a field, whose value changes the field between", "refused", [[
+--: In = { c = Optional(String) }
+--: Out = { b = In }
+local a = { b = { c = nil } } --: is(a, Out)
+local other = { c = nil } --: is(other, In)
+local function f() a.b = other return "x" end
+a.b.c = f()
+return a.b.c:upper()]] },
+{ "97 a field of a captured local, which its value changes", "refused", [[
+--: In = { c = Optional(String) }
+local a = { c = nil } --: is(a, In)
+local other = { c = nil } --: is(other, In)
+local function f() a = other return "x" end
+local function g()
+	a.c = f()
+	return a.c:upper()
+end
+return g()]] },
+{ "97 a compound assignment whose value changes what leads there", "refused", [[
+--: In = { c = Optional(String) }
+--: Out = { b = In }
+local a = { b = { c = nil } } --: is(a, Out)
+local other = { c = nil } --: is(other, In)
+local function f() a.b = other return "x" end
+a.b.c = "u"
+a.b.c ..= f()
+return a.b.c:upper()]] },
+{ "97 a field assigned beside a field of it", "refused", [[
+--: In = { c = Optional(String) }
+--: Out = { b = In }
+local a = { b = { c = nil } } --: is(a, Out)
+local other = { c = nil } --: is(other, In)
+a.b.c, a.b = "x", other
+return a.b.c:upper()]] },
+{ "97 a field of a local that its value changes", "passes", [[
+--: In = { c = Optional(String) }
+local a = { c = nil } --: is(a, In)
+local other = { c = nil } --: is(other, In)
+local function f() a = other return "x" end
+a.c = f()
+return a.c:upper()]] },
+{ "97 a field of a field, whose value is only computed", "passes", [[
+--: In = { c = Optional(String) }
+--: Out = { b = In, d = Optional(String) }
+local a = { b = { c = nil }, d = nil } --: is(a, Out)
+a.b.c, a.d = ("x"):rep(2), "y"
+local d = a.d:upper()
+a.b.c = ("x"):rep(2)
+return d .. a.b.c:upper()]] },
 }
