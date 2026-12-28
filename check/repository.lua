@@ -41,6 +41,7 @@ return {
 		["tests/bind/one.lua"] = true,
 		["tests/bind/plant.lua"] = true,
 		["tests/bind/run.lua"] = true,
+		["tests/late_language_server.lua"] = true,
 		["tests/locked/calls.lua"] = true,
 		["tests/store/run.lua"] = true,
 		["tools/claims/keep.lua"] = true,

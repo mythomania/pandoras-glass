@@ -5,7 +5,7 @@
 local outside = ...
 local root = outside.root
 
-local M = { root = root, clock = outside.clock, collectgarbage = outside.collectgarbage, load = outside.load, jit_flush = outside.jit_flush, sandbox = outside.sandbox,
+local M = { root = root, clock = outside.clock, collectgarbage = outside.collectgarbage, jit_flush = outside.jit_flush, sandbox = outside.sandbox,
 	bytecode = outside.bytecode, library = outside.library, read = outside.read, remove = outside.remove, compile = outside.compile,
 	architecture = outside.architecture, platform = "linux-" .. outside.architecture }
 

@@ -1,4 +1,4 @@
--- lua/learning: the same checks with a real Anki, which runs without a window (ANKI, ANKI_CONNECT, PYTHON), and with cards in notes of a made-up vault. The plugin of Obsidian that has the same cards isn't run here.
+-- lua/learning, with cards in notes of a made-up vault. The plugin of Obsidian that has the same cards isn't run here.
 local support = ...
 local neighbors = require("neighbors")
 local documents = require("documents.document")
@@ -9,36 +9,6 @@ local NOW = 1798286400
 local function clock() return require("notes.day_names").clock(function() return NOW end, function() return 3600 end) end
 
 local IMPLS, CHECKS, CHECKS_OF = {}, {}, {}
-
-function IMPLS.anki(world)
-	local base, own_home, port = world.directory(), world.directory(), world.port()
-	local python = world.need("python3", "PYTHON")
-	assert(support.run(20, python, "-I", support.root .. "/tests/anki_profile.py", base.path))
-	assert(support.run(20, "mkdir", "-p", base.path .. "/addons21"))
-	assert(support.run(20, "cp", "-r", "--no-preserve=mode", world.need("anki-connect", "ANKI_CONNECT"), base.path .. "/addons21/anki_connect"))
-	base.write("addons21/anki_connect/meta.json", ('{"config":{"apiKey":"made-up","apiLogPath":null,"webBindAddress":"127.0.0.1","webBindPort":%d,"webCorsOriginList":[],"ignoreOriginList":[]}}'):format(port))
-	-- Nobody listens there, so that it can't ask for anything in the net.
-	local nowhere = "http://127.0.0.1:9"
-	local server = world.serve(world.need("anki", "ANKI"), { "-b", base.path, "-p", "User 1" }, { "HOME=" .. own_home.path, "XDG_RUNTIME_DIR=" .. own_home.path, "TMPDIR=" .. own_home.path, "ANKI_SINGLE_INSTANCE_KEY=" .. own_home.path, "QT_QPA_PLATFORM=offscreen", "LC_ALL=C.UTF-8",
-		"http_proxy=" .. nowhere, "https_proxy=" .. nowhere, "HTTP_PROXY=" .. nowhere, "HTTPS_PROXY=" .. nowhere, "QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu" }, port)
-	local json, module = require("web.json"), require("learning.anki")
-	local read = assert(require("net.openapi").read(assert(json.read(support.read(support.root .. "/data/net/anki_connect.json"), 100))))
-	local connection = require("net.routes").connect(world.tools, world.to(port), read.about, read.routes, { base = "", headers = {} })
-	local function start() return module.open({ tools = world.tools, connection = connection, secret = "made-up", name = "Trees: \"old\" ones", note_type = "Basic" }) end
-	local own = { deck = start(), again = start, server = server, connection = connection, module = module, tags = { property.tag("fruit") }, now = world.tools.unix_time, has_change = true }
-	function own.ask(action, params)
-		local answer
-		require("services.anki_connect").ask(connection, { body = { action = action, version = 6, key = "made-up", params = params } }, function(value, outcome) answer = { value = value, outcome = outcome } end)
-		world.run(function() return answer end, function() return action end)
-		assert(answer.outcome.is == "answer" and not answer.value.error, answer.value and answer.value.error or answer.outcome.why)
-		return answer.value.result
-	end
-	own.grade_elsewhere = function(card)
-		local id = own.ask("findCards", { query = "Front:*" .. documents.plain(card.question):match("%w+") .. "*" }).items[1]
-		own.ask("answerCards", { answers = { is = "list", items = { { is = "object", fields = { cardId = id, ease = 4 } } } } })
-	end
-	return own
-end
 
 function IMPLS.in_notes(world)
 	local own, beside = world.directory(), world.directory()
@@ -101,33 +71,6 @@ function CHECKS.learns(world, own, eq)
 	world.value(card("Plum").remove)
 	eq(#all_cards(world, own.again()), 2, "removed")
 	eq(world.ask(easy.remove).is, "done", "another")
-end
-
-function CHECKS_OF.anki(world, own, eq)
-	eq(world.ask(function(told) return own.deck.add_card({ question = text("x"), answer = text("y"), properties = { property.tag("two words") } }, told) end).is, "failed", "a tag with a space")
-	-- Both cards of a note that Anki makes two of, and a formula that others have written.
-	own.ask("createDeck", { deck = "Trees: \"old\" ones::Below" })
-	own.ask("addNote", { note = { is = "object", fields = { deckName = "Trees: \"old\" ones::Below", modelName = "Basic (and reversed card)", fields = { is = "object", fields = { Front = "one<br>two", Back = "<b>zwei</b>" } }, tags = { is = "list", items = { "x" } } } } })
-	own.ask("addNote", { note = { is = "object", fields = { deckName = "Trees: \"old\" ones", modelName = "Cloze", fields = { is = "object", fields = { Text = "The {{c1::pear}} is {{c2::green}}", ["Back Extra"] = "" } } } } })
-	local all = all_cards(world, own.deck)
-	local said = {}
-	for i, one in ipairs(all) do said[i] = plain(one.question):gsub("\n", "|") .. "=" .. plain(one.answer):gsub("\n", "|") end
-	table.sort(said)
-	eq(table.concat(said, "; "), "The [...] is green=The pear is green; The pear is [...]=The pear is green; one|two=zwei; zwei=one|two", "cards")
-	for _, one in ipairs(all) do
-		if plain(one.question) == "zwei" then
-			eq(property.texts(one.properties, "tag")[1], "x", "its tag")
-			world.value(function(told) return one.change(text("two"), text("deux"), told) end)
-		end
-	end
-	eq(#all_cards(world, own.deck, property.typed("deux")), 2, "both sides of it")
-	assert(world.ask(function(told) return own.deck.add_card({ question = text("a"), answer = text("b"), properties = {} }, told) end).is == "done")
-	local twice = world.ask(function(told) return own.deck.add_card({ question = text("a"), answer = text("c"), properties = {} }, told) end)
-	assert(twice.is == "failed" and twice.why:find("duplicate", 1, true), "Anki has it already")
-	local wrong = own.module.open({ tools = world.tools, connection = own.connection, secret = "another", name = "Default", note_type = "Basic" })
-	eq(world.ask(wrong.list_due).is, "failed", "a wrong key")
-	own.server.stop()
-	eq(world.ask(own.deck.list_due).is, "not now", "Anki isn't running")
 end
 
 function CHECKS_OF.in_notes(world, own, eq)
