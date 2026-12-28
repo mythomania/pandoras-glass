@@ -6,8 +6,10 @@ local function run(files)
 	local lines, why = {}, nil
 	local ok = outside.load(outside.directory .. "javascript/one.lua")({ arguments = { "dir", "page.js" }, read = function(path)
 		return files[path:match("^dir/(.*)$")] or error("there is no " .. path, 0)
-	end, print = function(text) lines[#lines + 1] = text end, print_error = function(text) why = text end })
-	return ok and table.concat(lines, "\n") .. "\n", why
+	end, output = function(path, text)
+		lines[#lines + 1] = "=== " .. path .. "\n" .. text .. (text:sub(-1) == "\n" and "" or "\n")
+	end, print_error = function(text) why = text end })
+	return ok ~= false and table.concat(lines), why
 end
 
 local function expect(what, got, want)
