@@ -621,6 +621,10 @@ The user went through docs/questions.md. Their words, by entry:
   turned off; keeping the author's blank lines is possible in a style but not used in this repository's; layout and spelling
   are covered completely, rewrites to another tree only where someone has added one.
 
+- December 28, tests and Windows. "no useless tests, we can bring back tests that don't assert that the feature is the
+  feature". This replaces "no tests" wherever it is written here: that was a misreading, and what was removed under it is
+  being sorted. For trying things on a real Windows there is a virtual machine with Windows 11 ("loophole vm").
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
