@@ -2,7 +2,7 @@
 --
 --   There are two of these processes: one writes, with low priority, and one only searches, so that nobody waits for what is being indexed (SQLite's write-ahead log allows both at once).
 --
---   filing.serve({ library, memory, now_ms, wait, say, remove, is_only_read, wake, keeping }): returns when it's no longer needed
+--   filing.serve({ library, now_ms, wait, say, remove, is_only_read, wake, keeping }): returns when it's no longer needed
 --     keeping(ask, say) -> a Keeping, or nil: what keeps indexes up to date in this process (finding.keeping). is_working(): one of them is being indexed right now. ask: a filing Ask that is answered here, after the call. Its questions are those whose
 --       name begins with "kept ". say(list): to whoever listens to that file in the program (Filed's heard): the list begins with HEARD and the file's path. wake: for those answers
 --     While it writes to a file, it holds a lock on it (LOCK), so that another copy of the program doesn't write to it as well: each would remove what only the other has seen. The lock ends with the process
@@ -17,9 +17,8 @@
 --     look_up(keys, names, told): finding.filed's, asked of the process that searches
 --     count(names, told): Counts: count: of all things; so: how many have the yes or no of that name with yes. count_unread, count_failed: of texts
 --     search(conditions, below, told): below: only things whose keys begin with this. looked_at_unix_seconds: when the last complete pass was, nil if there was none. go_on: nil after the last part
-local c_rows = require("c.rows")
+local c_sqlite = require("c.sqlite")
 local filed = require("finding.filed")
-local memories = require("bind.memory")
 local property = require("finding.property")
 local results = require("results")
 local rows = require("things.rows")
@@ -30,7 +29,7 @@ local M = {}
 --: local Running = results.Running
 --: Keeping = { is_working = Function({}, { Boolean }), ask = Function({ String, String, List(String) }, { List(String) }), stop = Function({ String }, {}), close = Function({}, {}) }
 --: Listen = Function({ String, Optional(Function({ List(String) }, {})) }, {})
---: Options = { wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), keeping = Optional(Function({ Ask, Function({ List(String) }, {}) }, { Keeping })), library = c_rows.Library, memory = memories.Memory, now_ms = Function({}, { Number }), wait = Function({ Number }, { Optional(List(String)) }), say = Function({ String }, {}), remove = Function({ String }, {}), is_only_read = Boolean }
+--: Options = { wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), keeping = Optional(Function({ Ask, Function({ List(String) }, {}) }, { Keeping })), library = c_sqlite.Library, now_ms = Function({}, { Number }), wait = Function({ Number }, { Optional(List(String)) }), say = Function({ String }, {}), remove = Function({ String }, {}), is_only_read = Boolean }
 --: Counts = { count = Number, count_unread = Number, count_failed = Number, so = Map(String, Number) }
 --: Ask = Function({ List(String), Boolean, results.Told(List(String)) }, { Running })
 --: Begun = { token = String, is_whole = Boolean }
@@ -74,7 +73,7 @@ function M.serve(options)
 	local function lock(path)
 		--: is(path, String)
 		if locks[path] then return end
-		local own, why = rows.open(options.library, options.memory, path .. M.LOCK)
+		local own, why = rows.open(options.library, path .. M.LOCK)
 		if not own then error(why or "", 0) end
 		if not attempt(function()
 			own:run("begin exclusive")
@@ -96,7 +95,7 @@ function M.serve(options)
 		local known = files[path]
 		if known then return known end
 		if not options.is_only_read then lock(path) end
-		local own = { library = options.library, memory = options.memory, path = path, now_ms = options.now_ms, is_only_read = options.is_only_read } --: is(own, filed.Options)
+		local own = { library = options.library, path = path, now_ms = options.now_ms, is_only_read = options.is_only_read } --: is(own, filed.Options)
 		local made, why = filed.open(own)
 		if not made and not options.is_only_read and is_damaged(why or "") then
 			options.remove(path)

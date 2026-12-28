@@ -1,6 +1,6 @@
 -- One database file, by the SQLite that comes with the program (lua/apart/database.lua), in processes that reach nothing but that file: whoever made it can't do more with it than give wrong answers.
 --
---   sqlite_apart.new({ tools, start, library, files, path }) -> a sqlite.Asking, for tables.sqlite. start: of apart.libraries. library: the path of librows.so. files: kind, realpath: of linux.files. path: of the database, which is made if it isn't there and something is changed
+--   sqlite_apart.new({ tools, start, library, files, path }) -> a sqlite.Asking, for tables.sqlite. start: of apart.libraries. library: the path of libsqlite.so. files: kind, realpath: of linux.files. path: of the database, which is made if it isn't there and something is changed
 --
 -- Each lane has a process of its own. Stopping what is asked ends the process, as SQLite can't be told anything while it works; the next question starts another.
 -- Those that only read can't write at all. One that changes something gets the directory of the file, as SQLite makes another file beside it meanwhile, and is there for that one change.
@@ -57,7 +57,7 @@ local function double(low, high)
 end
 --: is_function(double, { Number, Number }, { Number })
 
--- The rows in bytes as data/c/rows/rows.h describes them, one after the other.
+-- The rows in bytes as lua/apart/database.lua describes them, one after the other.
 local function answer_of(columns, bytes)
 	--: is(columns, Number); is(bytes, String)
 	local at = 1

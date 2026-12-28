@@ -1,0 +1,431 @@
+-- Claims about SQLite, the files sqlite3.h and sqlite3.c of its amalgamation.
+--
+-- What is bound to a statement is lent, not copied (SQLITE_STATIC), so the statement's place for that parameter keeps it. sqlite3_reset lets go of nothing. sqlite3_clear_bindings has no
+-- claims on purpose: it doesn't refuse a statement that is running, as sqlite3_bind_text and the others do, and registers of the statement can still lead to what was bound.
+
+--: needs_no_start()
+--:   seen_in_code("sqlite 3.55.0", "sqlite3.c:196021")
+--    rc = sqlite3_initialize();
+--: takes_any_order(sqlite3)
+--:   documented("sqlite 3.55.0", "sqlite3.h:4602")
+--    [sqlite3_open16()].  The database connection must not have been closed.
+--: takes_any_order(sqlite3_stmt)
+--:   seen_in_code("sqlite 3.55.0", "sqlite3.c:96278")
+--    if( pVm->pResultRow!=0 && i<pVm->nResColumn && i>=0 ){
+
+--: function c.sqlite3_libversion()
+--:   tells_version(result, "")
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:192707")
+--      SQLITE_API const char *sqlite3_libversion(void){ return sqlite3_version; }
+--:   is_string(result)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:192701")
+--      SQLITE_API const char sqlite3_version[] = SQLITE_VERSION;
+--:   is_static(result)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:192701")
+--      SQLITE_API const char sqlite3_version[] = SQLITE_VERSION;
+--:   never_fails()
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:192707")
+--      SQLITE_API const char *sqlite3_libversion(void){ return sqlite3_version; }
+--: end
+
+--: function c.sqlite3_open_v2(filename, ppDb, flags, zVfs)
+--:   is_string(filename)
+--:     documented("sqlite 3.55.0", "sqlite3.h:4067")
+--      const char *filename,   /* Database filename (UTF-8) */
+--:   takes_any(filename)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:196242")
+--      rc = sqlite3ParseUri(zVfs, zFilename, &flags, &db->pVfs, &zOpen, &zErrMsg);
+--:   keeps_nothing(filename)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:196242")
+--      rc = sqlite3ParseUri(zVfs, zFilename, &flags, &db->pVfs, &zOpen, &zErrMsg);
+--:   is_one(ppDb)
+--:     documented("sqlite 3.55.0", "sqlite3.h:4068")
+--      sqlite3 **ppDb,         /* OUT: SQLite db handle */
+--:   only_writes(ppDb)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:196019")
+--      *ppDb = 0;
+--:   keeps_nothing(ppDb)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:196352")
+--      *ppDb = db;
+--:   is_new(ppDb)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:196065")
+--      db = sqlite3MallocZero( sizeof(sqlite3) );
+--:   is_released_by(ppDb, sqlite3_close_v2)
+--:     documented("sqlite 3.55.0", "sqlite3.h:3801")
+--      Whether or not an error occurs when it is opened, resources
+--:   is_written_on_failure(ppDb)
+--:     documented("sqlite 3.55.0", "sqlite3.h:3801")
+--      Whether or not an error occurs when it is opened, resources
+--:   is_flags(flags, SQLITE_OPEN_READONLY, SQLITE_OPEN_READWRITE, SQLITE_OPEN_CREATE, SQLITE_OPEN_URI, SQLITE_OPEN_EXRESCODE)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:196238")
+--      if( ((1<<(flags&7)) & 0x46)==0 ){
+--:   is_one_of(flags, 0)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:196238")
+--      if( ((1<<(flags&7)) & 0x46)==0 ){
+--:   may_be_null(zVfs)
+--:     documented("sqlite 3.55.0", "sqlite3.h:3899")
+--      a NULL pointer then the default [sqlite3_vfs] object is used.
+--:   is_one_of(zVfs, NULL)
+--:     documented("sqlite 3.55.0", "sqlite3.h:3899")
+--      a NULL pointer then the default [sqlite3_vfs] object is used.
+--:   gives_error_number()
+--:     documented("sqlite 3.55.0", "sqlite3.h:3792")
+--      [SQLITE_OK] is returned.  Otherwise an [error code] is returned.)^ ^The
+--: end
+
+--: function c.sqlite3_close_v2(p1)
+--:   releases(p1)
+--:     documented("sqlite 3.55.0", "sqlite3.h:352")
+--      [sqlite3_open_v2()], and not previously closed.
+--:   never_fails()
+--:     documented("sqlite 3.55.0", "sqlite3.h:337")
+--      it returns [SQLITE_OK] regardless, but instead of deallocating the database
+--: end
+
+--: function c.sqlite3_db_config.SQLITE_DBCONFIG_DEFENSIVE(p1, op, onoff, pRes)
+--:   is_case(op, SQLITE_DBCONFIG_DEFENSIVE)
+--:     documented("sqlite 3.55.0", "sqlite3.h:2738")
+--      #define SQLITE_DBCONFIG_DEFENSIVE             1010 /* int int* */
+--:   has_type(onoff, "int")
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:193641")
+--      int onoff = va_arg(ap, int);
+--:   has_type(pRes, "int *")
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:193642")
+--      int *pRes = va_arg(ap, int*);
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:193645")
+--      db->flags |= aFlagOp[i].mask;
+--:   is_one_of(onoff, 0, 1)
+--:     documented("sqlite 3.55.0", "sqlite3.h:2712")
+--      The second argument is a pointer to an integer. If the first argument is 1,
+--:   may_be_null(pRes)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:193652")
+--      if( pRes ){
+--:   is_one_of(pRes, NULL)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:193652")
+--      if( pRes ){
+--:   gives_error_number()
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:193578")
+--      int rc = SQLITE_ERROR;
+--: end
+
+--: function c.sqlite3_exec(p1, sql, callback, p4, errmsg)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:145963")
+--      rc = sqlite3_prepare_v2(db, zSql, -1, &pStmt, &zLeftover);
+--:   is_string(sql)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:145963")
+--      rc = sqlite3_prepare_v2(db, zSql, -1, &pStmt, &zLeftover);
+--:   takes_any(sql)
+--:     documented("sqlite 3.55.0", "sqlite3.h:375")
+--      ^The sqlite3_exec() interface runs zero or more UTF-8 encoded,
+--:   keeps_nothing(sql)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:145963")
+--      rc = sqlite3_prepare_v2(db, zSql, -1, &pStmt, &zLeftover);
+--:   may_be_null(callback)
+--:     documented("sqlite 3.55.0", "sqlite3.h:383")
+--      is NULL, then no callback is ever invoked and result rows are
+--:   is_one_of(callback, NULL)
+--:     documented("sqlite 3.55.0", "sqlite3.h:383")
+--      is NULL, then no callback is ever invoked and result rows are
+--:   may_be_null(p4)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:146008")
+--      if( xCallback(pArg, nCol, azVals, azCols) ){
+--:   is_one_of(p4, NULL)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:146008")
+--      if( xCallback(pArg, nCol, azVals, azCols) ){
+--:   may_be_null(errmsg)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:146038")
+--      if( rc!=SQLITE_OK && pzErrMsg ){
+--:   is_one_of(errmsg, NULL)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:146038")
+--      if( rc!=SQLITE_OK && pzErrMsg ){
+--:   gives_error_number()
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:146037")
+--      rc = sqlite3ApiExit(db, rc);
+--: end
+
+--: function c.sqlite3_errmsg(p1)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:195372")
+--      z = db->errCode ? (char*)sqlite3_value_text(db->pErr) : 0;
+--:   is_string(result)
+--:     documented("sqlite 3.55.0", "sqlite3.h:4276")
+--      text that describes the error, as either UTF-8 or UTF-16 respectively,
+--:   is_valid_until(result, sqlite3_step, sqlite3_exec, sqlite3_prepare_v3)
+--:     documented("sqlite 3.55.0", "sqlite3.h:4281")
+--      However, the error string might be overwritten or deallocated by
+--:   never_fails()
+--:     documented("sqlite 3.55.0", "sqlite3.h:4276")
+--      text that describes the error, as either UTF-8 or UTF-16 respectively,
+--: end
+
+--: function c.sqlite3_prepare_v3(db, zSql, nByte, prepFlags, ppStmt, pzTail)
+--:   is_kept_by(db, ppStmt)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:89001")
+--      p->db = db;
+--:   is_string(zSql)
+--:     documented("sqlite 3.55.0", "sqlite3.h:4610")
+--      ^If the nByte argument is negative, then zSql is read up to the
+--:   is_one_of(nByte, -1)
+--:     documented("sqlite 3.55.0", "sqlite3.h:4610")
+--      ^If the nByte argument is negative, then zSql is read up to the
+--:   takes_any(zSql)
+--:     documented("sqlite 3.55.0", "sqlite3.h:4604")
+--      The second argument, "zSql", is the statement to be compiled, encoded
+--:   keeps_nothing(zSql)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:4967")
+--      that is returned (the [sqlite3_stmt] object) contains a copy of the
+--:   is_flags(prepFlags, SQLITE_PREPARE_PERSISTENT)
+--:     documented("sqlite 3.55.0", "sqlite3.h:4681")
+--      the extra prepFlags parameter, which is a bit array consisting of zero or
+--:   is_one_of(prepFlags, 0)
+--:     documented("sqlite 3.55.0", "sqlite3.h:4684")
+--      sqlite3_prepare_v3() with a zero prepFlags parameter.
+--:   is_one(ppStmt)
+--:     documented("sqlite 3.55.0", "sqlite3.h:4705")
+--      sqlite3_stmt **ppStmt,  /* OUT: Statement handle */
+--:   only_writes(ppStmt)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:152484")
+--      *ppStmt = 0;
+--:   keeps_nothing(ppStmt)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:152451")
+--      *ppStmt = (sqlite3_stmt*)sParse.pVdbe;
+--:   is_new(ppStmt)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:152451")
+--      *ppStmt = (sqlite3_stmt*)sParse.pVdbe;
+--:   is_released_by(ppStmt, sqlite3_finalize)
+--:     documented("sqlite 3.55.0", "sqlite3.h:4635")
+--      SQL statement using [sqlite3_finalize()] after it has finished with it.
+--:   is_place_in(pzTail, zSql)
+--:     documented("sqlite 3.55.0", "sqlite3.h:4626")
+--      past the end of the first SQL statement in zSql.  These routines only
+--:   only_writes(pzTail)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:152424")
+--      *pzTail = sParse.zTail;
+--:   keeps_nothing(pzTail)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:152424")
+--      *pzTail = sParse.zTail;
+--:   gives_error_number()
+--:     documented("sqlite 3.55.0", "sqlite3.h:4638")
+--      ^On success, the sqlite3_prepare() family of routines return [SQLITE_OK];
+--: end
+
+--: function c.sqlite3_finalize(pStmt)
+--:   releases(pStmt)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5686")
+--      ^The sqlite3_finalize() function is called to delete a [prepared statement].
+--:   never_fails()
+--:     documented("sqlite 3.55.0", "sqlite3.h:5689")
+--      SQLITE_OK.  ^If the most recent evaluation of statement S failed, then
+--: end
+
+--: function c.sqlite3_step(p1)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:95868")
+--      while( (rc = sqlite3Step(v))==SQLITE_SCHEMA
+--:   never_fails()
+--:     documented("sqlite 3.55.0", "sqlite3.h:5357")
+--      is returned each time a new row of data is ready for processing by the
+--: end
+
+--: function c.sqlite3_reset(pStmt)
+--:   keeps_nothing(pStmt)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:95014")
+--      sqlite3VdbeRewind(v);
+--:   never_fails()
+--:     documented("sqlite 3.55.0", "sqlite3.h:5724")
+--      the previous evaluation of prepared statement S completed successfully.
+--: end
+
+--: function c.sqlite3_column_count(pStmt)
+--:   keeps_nothing(pStmt)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96213")
+--      return pVm->nResColumn;
+--:   never_fails()
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96213")
+--      return pVm->nResColumn;
+--: end
+
+--: function c.sqlite3_column_type(p1, iCol)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96382")
+--      int iType = sqlite3_value_type( columnMem(pStmt,i) );
+--:   takes_any(iCol)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96278")
+--      if( pVm->pResultRow!=0 && i<pVm->nResColumn && i>=0 ){
+--:   never_fails()
+--:     documented("sqlite 3.55.0", "sqlite3.h:5651")
+--      As long as the input parameters are correct, these routines will only
+--: end
+
+--: function c.sqlite3_column_double(p1, iCol)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96346")
+--      double val = sqlite3_value_double( columnMem(pStmt,i) );
+--:   takes_any(iCol)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96278")
+--      if( pVm->pResultRow!=0 && i<pVm->nResColumn && i>=0 ){
+--:   never_fails()
+--:     documented("sqlite 3.55.0", "sqlite3.h:5651")
+--      As long as the input parameters are correct, these routines will only
+--: end
+
+--: function c.sqlite3_column_bytes(p1, iCol)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96336")
+--      int val = sqlite3_value_bytes( columnMem(pStmt,i) );
+--:   takes_any(iCol)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96278")
+--      if( pVm->pResultRow!=0 && i<pVm->nResColumn && i>=0 ){
+--:   never_fails()
+--:     documented("sqlite 3.55.0", "sqlite3.h:5536")
+--      ^If the result is NULL, then sqlite3_column_bytes() returns zero.
+--: end
+
+--: function c.sqlite3_column_text(p1, iCol)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96361")
+--      const unsigned char *val = sqlite3_value_text( columnMem(pStmt,i) );
+--:   takes_any(iCol)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96278")
+--      if( pVm->pResultRow!=0 && i<pVm->nResColumn && i>=0 ){
+--:   is_failure(NULL)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5665")
+--      routines is the same as if the column had contained an SQL NULL value.
+--:   has_length_from(result, sqlite3_column_bytes, p1, iCol)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5631")
+--      <li>sqlite3_column_text() followed by sqlite3_column_bytes()</li>
+--:   is_valid_until(result, sqlite3_step, sqlite3_reset, sqlite3_finalize)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5645")
+--      described above, or until [sqlite3_step()] or [sqlite3_reset()] or
+--: end
+
+--: function c.sqlite3_column_blob(p1, iCol)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96327")
+--      val = sqlite3_value_blob( columnMem(pStmt,i) );
+--:   takes_any(iCol)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96278")
+--      if( pVm->pResultRow!=0 && i<pVm->nResColumn && i>=0 ){
+--:   is_failure(NULL)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5665")
+--      routines is the same as if the column had contained an SQL NULL value.
+--:   is_plain(result)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5530")
+--      routine returns the number of bytes in that BLOB or string.
+--:   has_length_from(result, sqlite3_column_bytes, p1, iCol)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5632")
+--      <li>sqlite3_column_blob() followed by sqlite3_column_bytes()</li>
+--:   is_valid_until(result, sqlite3_step, sqlite3_reset, sqlite3_finalize)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5645")
+--      described above, or until [sqlite3_step()] or [sqlite3_reset()] or
+--: end
+
+--: function c.sqlite3_bind_text(p1, p2, p3, n, p5)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96664")
+--      rc = vdbeUnbind(p, (u32)(i-1));
+--:   takes_any(p2)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96611")
+--      if( i>=(unsigned int)p->nVar ){
+--:   is_length_of(n, p3)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5015")
+--      number of <u>bytes</u> in the value, not the number of characters.)^
+--:   takes_any(p3)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5026")
+--      the value of the fourth parameter then the resulting string value will
+--:   is_kept_in(p3, p1, parameter, p2)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5040")
+--      either the prepared statement is finalized or the same SQL parameter is
+--:   may_be_null(p5)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5037")
+--      ^ (2) The special constant, [SQLITE_STATIC], may be passed to indicate that
+--:   is_one_of(p5, NULL)
+--:     documented("sqlite 3.55.0", "sqlite3.h:6524")
+--      #define SQLITE_STATIC      ((sqlite3_destructor_type)0)
+--:   gives_error_number()
+--:     documented("sqlite 3.55.0", "sqlite3.h:5089")
+--      ^The sqlite3_bind_* routines return [SQLITE_OK] on success or an
+--: end
+
+--: function c.sqlite3_bind_blob(p1, p2, p3, n, p5)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96664")
+--      rc = vdbeUnbind(p, (u32)(i-1));
+--:   takes_any(p2)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96611")
+--      if( i>=(unsigned int)p->nVar ){
+--:   is_length_of(n, p3)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5015")
+--      number of <u>bytes</u> in the value, not the number of characters.)^
+--:   takes_any(p3)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5026")
+--      the value of the fourth parameter then the resulting string value will
+--:   is_plain(p3)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:87983")
+--      flags = MEM_Blob;
+--:   is_kept_in(p3, p1, parameter, p2)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5040")
+--      either the prepared statement is finalized or the same SQL parameter is
+--:   may_be_null(p5)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5037")
+--      ^ (2) The special constant, [SQLITE_STATIC], may be passed to indicate that
+--:   is_one_of(p5, NULL)
+--:     documented("sqlite 3.55.0", "sqlite3.h:6524")
+--      #define SQLITE_STATIC      ((sqlite3_destructor_type)0)
+--:   gives_error_number()
+--:     documented("sqlite 3.55.0", "sqlite3.h:5089")
+--      ^The sqlite3_bind_* routines return [SQLITE_OK] on success or an
+--: end
+
+--: function c.sqlite3_bind_double(p1, p2, p3)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96730")
+--      rc = vdbeUnbind(p, (u32)(i-1));
+--:   takes_any(p2)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96611")
+--      if( i>=(unsigned int)p->nVar ){
+--:   takes_any(p3)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96733")
+--      sqlite3VdbeMemSetDouble(&p->aVar[i-1], rValue);
+--:   empties_place(p1, parameter, p2)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5041")
+--      bound to something else, whichever occurs sooner.
+--:   gives_error_number()
+--:     documented("sqlite 3.55.0", "sqlite3.h:5089")
+--      ^The sqlite3_bind_* routines return [SQLITE_OK] on success or an
+--: end
+
+--: function c.sqlite3_bind_int64(p1, p2, p3)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96779")
+--      sqlite3VdbeMemSetInt64(pVar, iValue);
+--:   takes_any(p2)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96755")
+--      if( i<=0 || (--i)>=p->nVar ){
+--:   takes_any(p3)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96779")
+--      sqlite3VdbeMemSetInt64(pVar, iValue);
+--:   empties_place(p1, parameter, p2)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5041")
+--      bound to something else, whichever occurs sooner.
+--:   gives_error_number()
+--:     documented("sqlite 3.55.0", "sqlite3.h:5089")
+--      ^The sqlite3_bind_* routines return [SQLITE_OK] on success or an
+--: end
+
+--: function c.sqlite3_bind_null(p1, p2)
+--:   keeps_nothing(p1)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96786")
+--      rc = vdbeUnbind(p, (u32)(i-1));
+--:   takes_any(p2)
+--:     seen_in_code("sqlite 3.55.0", "sqlite3.c:96611")
+--      if( i>=(unsigned int)p->nVar ){
+--:   empties_place(p1, parameter, p2)
+--:     documented("sqlite 3.55.0", "sqlite3.h:5041")
+--      bound to something else, whichever occurs sooner.
+--:   gives_error_number()
+--:     documented("sqlite 3.55.0", "sqlite3.h:5089")
+--      ^The sqlite3_bind_* routines return [SQLITE_OK] on success or an
+--: end

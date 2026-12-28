@@ -33,7 +33,7 @@ for name in ([[core library C library_C call result reason cell shown answer fun
 end
 
 -- Suffixes that wrappers add to the names of parameters.
-local ENDINGS = { "_size", "_place", "_cell", "_masks", "_values", "_never", "_reads", "_low", "_high", "_lent", "_pieces" }
+local ENDINGS = { "_size", "_place", "_cell", "_masks", "_values", "_never", "_reads", "_low", "_high", "_lent", "_pieces", "_slot" }
 
 -- Whether a parameter's name can be used in the generated code.
 local function is_usable(name)
@@ -72,6 +72,13 @@ function Writer:close(text)
 	--: is(text, String)
 	self.depth = self.depth - 1
 	self:add(text)
+end
+
+-- The other branch of a condition.
+function Writer:other(text)
+	--: is(text, String)
+	self:close(text)
+	self.depth = self.depth + 1
 end
 
 function Writer:finish()
@@ -659,6 +666,8 @@ local function value_of(result, source, count, cells, cell_of)
 		return source .. " ~= 0 and " .. source .. " ~= false"
 	elseif how == "string" then
 		return "core.string_at(" .. source .. ")"
+	elseif how == "text" then
+		return "core.string_of(" .. source .. ", " .. count .. ")"
 	elseif how == "id" then
 		return "core.id_o" .. (result.nullable and "r_nil" or "f") .. "(" .. id_kind_of(result.kind) .. ", " .. source .. ")"
 	elseif how == "value" then
@@ -823,6 +832,9 @@ local function write_call(call, library)
 			values[index] = "nil"
 		elseif how == "string" then
 			body:add("core.text(" .. quoted(label) .. ", " .. own .. ")")
+			given[#given + 1] = own
+		elseif how == "bytes" then
+			body:add("core.bytes(" .. quoted(label) .. ", " .. own .. ", " .. param.least .. ")")
 			given[#given + 1] = own
 		elseif how == "strings" then
 			body:add("core.texts(" .. quoted(label) .. ", " .. own .. ")")
@@ -1038,8 +1050,9 @@ local function write_call(call, library)
 			local sizes = {}
 			--: is(sizes, List(String))
 			for at, size in ipairs(param.sizes) do
-				local memory, nullable = names[size.of] or "", (call.params[size.of] or param).nullable
-				sizes[at] = (nullable and "(" .. memory .. " and " .. memory .. ".length or 0)" or memory .. ".length")
+				local memory, theirs = names[size.of] or "", call.params[size.of] or param
+				local length = theirs.how == "bytes" and "#" .. memory or memory .. ".length"
+				sizes[at] = (theirs.nullable and "(" .. memory .. " and " .. length .. " or 0)" or length)
 					.. (size.scale ~= 1 and " * " .. size.scale or "")
 			end
 			body:add("local " .. own .. "_size = " .. (sizes[1] or "0"))
@@ -1059,6 +1072,14 @@ local function write_call(call, library)
 				body:add(own .. "_place[0] = " .. (how == "count" and own .. "_size" or own))
 			end
 			values[index] = own .. "_place"
+		end
+	end
+
+	-- What C keeps in a place. It's checked here, and put there right before the call: see Held in cells.lua.
+	for index, param in ipairs(call.params) do
+		if param.keep == "place" then
+			body:add("local " .. (names[index] or "") .. "_slot = core.held(" .. quoted(call.name .. ", " .. param.label) .. ", " .. cell_of(param.slot.of)
+				.. ", " .. quoted(param.slot.name) .. ")")
 		end
 	end
 
@@ -1142,9 +1163,34 @@ local function write_call(call, library)
 	local first = call.results[1]
 	local test = test_of(call.failure)
 	local returns = first ~= nil and first.from == 0 or test ~= nil
+	local placed, both = {}, {}
+	--: is(placed, List(String)); is(both, List(String))
+	for index, param in ipairs(call.params) do
+		if param.keep == "place" then
+			local own, at = names[index] or "", param.slot.index > 0 and names[param.slot.index] or "0"
+			local start, stop = param.nullable and "if " .. own .. " then " or "", param.nullable and " end" or ""
+			body:add(own .. "_slot.next[" .. at .. "] = " .. own)
+			both[#both + 1] = start .. "core.keep_both(" .. own .. "_slot, " .. at .. ", " .. own .. ")" .. stop
+			placed[#placed + 1] = own .. "_slot.kept[" .. at .. "] = " .. own
+		end
+	end
+	for _, slot in ipairs(call.empties) do
+		placed[#placed + 1] = "core.empty_place(" .. cell_of(slot.of) .. ", " .. quoted(slot.name) .. ", " .. (slot.index > 0 and names[slot.index] or "0") .. ")"
+	end
 	body:add((returns and "local result = " or "") .. "call(" .. table.concat(values, ", ") .. ")")
 	if call.sets_errno then
 		body:add("local reason = core.last_errno()")
+	end
+	if test and #both > 0 then
+		body:open("if " .. test .. " then")
+		for _, line in ipairs(both) do body:add(line) end
+		body:other("else")
+		for _, line in ipairs(placed) do body:add(line) end
+		body:close("end")
+	elseif test and #placed > 0 then
+		for _, line in ipairs(placed) do body:add("if not (" .. test .. ") then " .. line .. " end") end
+	else
+		for _, line in ipairs(placed) do body:add(line) end
 	end
 	if releasing then
 		body:add("core.drop(cell)")
@@ -1169,6 +1215,12 @@ local function write_call(call, library)
 			missing[#missing + 1] = "tonumber(result)"
 		end
 		body:open("if " .. test .. " then")
+		for _, result in ipairs(call.results) do
+			if result.is_both then
+				local place = (names[result.from] or "") .. "_place[0]"
+				body:add("if " .. place .. " ~= nil then library.endings" .. member(result.release) .. ".call(" .. place .. ") end")
+			end
+		end
 		for _, own in ipairs(staying) do
 			body:add("core.give_back(" .. own .. ")")
 		end
@@ -1207,10 +1259,18 @@ local function write_call(call, library)
 				or "core.read_float" .. size * 8 .. "(" .. place .. ", " .. at * size .. ")"
 			-- The length of the target of a field is read with the same indexes.
 			local about = call.access ~= "" and table.concat(values, ", ") or values[result.length] or ""
+			for _, other in ipairs(result.length_with) do
+				about = about .. ", " .. (values[other] or "")
+			end
 			local count = result.factor_call ~= "" and ("core.product(%s(%s), %s(%s), %s)"):format(add_asked(head, asked, result.length_call), about,
 				add_asked(head, asked, result.factor_call), about, number(result.less))
 				or result.length_call ~= "" and "tonumber(" .. add_asked(head, asked, result.length_call) .. "(" .. about .. "))" or result.length > 0 and "tonumber(" .. (names[result.length] or "") .. "_place[0])" or number(result.times)
 			local value = value_of(result, source, count, cells, cell_of)
+			local base = result.how == "offset" and call.params[result.length]
+			if base then
+				local passed = names[result.length] or ""
+				value = "core.offset_in(" .. quoted(call.name .. ", " .. (names[result.from] or "")) .. ", " .. source .. ", " .. (base.how == "memory" and passed .. ".p, " .. passed .. ".length" or passed .. ", #" .. passed) .. ")"
+			end
 			out[#out + 1] = own
 			if result.nullable and result.how ~= "string" and result.how ~= "id" then
 				body:add("local " .. own .. " = nil")

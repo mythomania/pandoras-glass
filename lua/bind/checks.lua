@@ -87,6 +87,16 @@ function checks.text(label, value)
 	end
 end
 
+-- A String with any content, for C that gets its length.
+function checks.bytes(label, value, least)
+	--: is(label, String); is(value, String); is(least, Number)
+	if type(value) ~= "string" then
+		refuse(label, "a String", value)
+	elseif #value < least then
+		error(label .. ": a String of at least " .. least .. " bytes expected", 3)
+	end
+end
+
 -- A List of such Strings.
 function checks.texts(label, value)
 	--: is(label, String); is(value, List(String))

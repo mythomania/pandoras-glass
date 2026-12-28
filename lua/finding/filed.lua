@@ -1,7 +1,7 @@
 -- The index file for the things of one source, for finding matches without checking all of them. docs/finding.md explains the design and how it scales. This runs inside the indexing process
 -- (finding.filing); to search, use finding.indexed.
 --
---   filed.open({ library, memory, path, now_ms, is_only_read }) -> a File, or nil and why. library: c.rows. Anyone who can read the file can read its content, so only the user may have access
+--   filed.open({ library, path, now_ms, is_only_read }) -> a File, or nil and why. library: c.sqlite. Anyone who can read the file can read its content, so only the user may have access
 --     is_only_read: for searching while another process writes. The file has to exist, in this version
 --     file:begin_pass() -> the last token of the source, and whether there has been a complete pass. From here on, it records what still exists
 --     file:stamps(keys) -> the stamp of each, "" if it isn't indexed
@@ -16,8 +16,7 @@
 --     file:count(names) -> the number of things, and for each name how many have this yes or no with yes
 --     file:tidy(): also removes deleted data from the write-ahead log. file:close()
 local by_value = require("finding.by_value")
-local c_rows = require("c.rows")
-local memories = require("bind.memory")
+local c_sqlite = require("c.sqlite")
 local property = require("finding.property")
 local rows = require("things.rows")
 
@@ -31,7 +30,7 @@ local M = {}
 --:   properties = List(property.Property),
 --: }
 --: Search = { go_on = Function({ Number, Number }, { List(Found), Boolean }) }
---: Options = { library = c_rows.Library, memory = memories.Memory, path = String, now_ms = Function({}, { Number }), is_only_read = Boolean }
+--: Options = { library = c_sqlite.Library, path = String, now_ms = Function({}, { Number }), is_only_read = Boolean }
 
 -- Files of other versions are created again, since the content can always be read from the source.
 local VERSION = 2
@@ -104,7 +103,7 @@ File.__index = File
 function M.open(options)
 	--: is(options, Options)
 	local open = options.is_only_read and rows.open_to_read or rows.open
-	local database, why = open(options.library, options.memory, options.path)
+	local database, why = open(options.library, options.path)
 	if not database then return nil, why end
 	local queries = {}
 	--: is(queries, Map(String, rows.Query))

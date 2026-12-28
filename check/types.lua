@@ -20,7 +20,8 @@
 --             packs, items: of one that is the `rest` of a pack, see types.tail. items[i]: what is at the place i of it
 --   prim      { name }: Number, String or Boolean        literal  { value, base }: one string or boolean
 --   nil, top                                              some     in a demand: anything but nil
---   function  { params = pack, results = pack, ... }. direct, sites: of a call, its site and those of the arguments. site:
+--   function  { params = pack, results = pack, ... }. direct, sites: of a call, its site and those of the arguments. is_loop:
+--             it is that of a `for`, which ends when the first result is nil. site:
 --             of a function, where it is. forms, facts, is_library: of a library function, see library.lua
 --             name, declared, parents, parents_from: as those of a table, of a declared one. made_for: the declared type that
 --             an annotation or the place gives to one that is written there. is_argument: it is written as one, so it is of the first
@@ -37,7 +38,8 @@
 -- pack: a list of types, and `rest`?: the type of any number of further ones. sure?: so many of the values are there; the
 --   others may be missing, rather than be nil. is_stated: it is from an annotation. is_partial: as parameters, there can be
 --   more that it doesn't tell of. is_exact: as results, there are none but these and those of `rest`. is_never: the
---   function doesn't return.
+--   function doesn't return. As results, for a loop, which ends when the first is nil: present: the pack that they are unless
+--   it is, so with those a union of tuples. are_together: unless it is, none is nil
 --
 -- table { fields = { [key] = entry }, index?, ... }. An entry has `get`, the type that is read, and `set`, what may be
 -- written, or no `set` if nothing may. A value has both, a demand usually one, or `call`: a
@@ -77,6 +79,13 @@ local NONE = setmetatable({}, { __newindex = function()
 	error("a bound was added to a variable without types.grow")
 end })
 
+-- MMDEF in lj_obj.h of LuaJIT, and what its library looks up by name.
+local METAMETHODS = {}
+for name in ([[index newindex gc mode eq len lt le concat call add sub mul div mod pow unm metatable tostring new
+	pairs ipairs]]):gmatch("%a+") do
+	METAMETHODS["__" .. name] = true
+end
+
 return function(state)
 	local types = {}
 
@@ -94,6 +103,7 @@ return function(state)
 	types.ONCE = { types.NUMBER, types.STRING, types.BOOLEAN, types.NIL, types.TOP, types.UNKNOWN, UNKNOWN_ARGUMENT, NOTHING,
 		types.SOME }
 	local NUMBER, STRING, BOOLEAN, NIL = types.NUMBER, types.STRING, types.BOOLEAN, types.NIL
+	local IS_NIL = { kind = "nil" }
 
 	local literals = {}
 	function types.literal(value)
@@ -379,12 +389,16 @@ return function(state)
 	-- part is on the other side of a constraint than the type is.
 	function types.each_part(type, visit)
 		local kind = type.kind
-		local function pack(list, flips)
+		local pack
+		function pack(list, flips)
 			for index = 1, #list do
 				visit(list[index], flips)
 			end
 			if list.rest then
 				visit(list.rest, flips)
+			end
+			if list.present then
+				pack(list.present, flips)
 			end
 		end
 		local function entry(one)
@@ -577,10 +591,12 @@ return function(state)
 		copies = copies or {}
 		local copy
 
-		local function copy_pack(pack)
+		local copy_pack
+		function copy_pack(pack)
 			local result = { sure = pack.sure, is_stated = pack.is_stated, is_partial = pack.is_partial, is_exact = pack.is_exact,
-				is_never = pack.is_never, rest = pack.rest and copy(pack.rest) }
-			local changed = result.rest ~= pack.rest
+				is_never = pack.is_never, are_together = pack.are_together, rest = pack.rest and copy(pack.rest),
+				present = pack.present and copy_pack(pack.present) }
+			local changed = result.rest ~= pack.rest or result.present ~= pack.present
 			for index = 1, #pack do
 				result[index] = copy(pack[index])
 				changed = changed or result[index] ~= pack[index]
@@ -748,10 +764,18 @@ return function(state)
 		return type.is_settled or type.kind ~= "var" and type.kind ~= "poly" and not type.open and not type.unfinished
 	end
 
+	-- The same text for two tests that ask the same, and for no others. A key can have any text, and 1 isn't "1".
+	local function id_of(test)
+		if test.kind ~= "field" then
+			return test.kind .. " " .. (test.name or "")
+		end
+		return type(test.key) .. " " .. #tostring(test.key) .. " " .. test.key .. " " .. test.value
+	end
+
 	-- What a type becomes by a test, as two types: what passes and what doesn't.
 	-- test: { kind = "truthy" }, { kind = "nil" }, { kind = "type", name } or { kind = "field", key, value }
 	function types.split(type, test, site)
-		local id = test.kind .. " " .. tostring(test.key) .. " " .. tostring(test.value or test.name)
+		local id = id_of(test)
 		local is_own = type.kind == "var" and not type.closed
 		local cache = is_own and type.splits or {}
 		if is_own then
@@ -853,15 +877,24 @@ return function(state)
 			if kind == "top" then
 				return nil
 			end
-			return (kind == "literal" and LUA_TYPES[type.base.name] or LUA_TYPES[type.name] or kind) == test.name
+			local name = kind == "literal" and type.base.name or kind == "prim" and type.name
+			if name and not LUA_TYPES[name] then
+				-- One of library.lua that only has a name says nothing of what it is.
+				return nil
+			end
+			return (LUA_TYPES[name] or kind) == test.name
 		end
 		local entry = kind == "table" and type.fields[test.key]
 		local tag = entry and entry.tag
 		if not tag then
 			return nil
 		end
+		if type.closed and not entry.is_fixed then
+			-- Any file that requires the one that made it can assign another text.
+			return nil
+		end
 		-- From here on this field tells what the table is, so it has to stay.
-		entry.is_fixed = entry.is_fixed or not type.closed
+		entry.is_fixed = true
 		return tag == test.value
 	end
 	types.passes = passes
@@ -884,6 +917,16 @@ return function(state)
 
 	local function base_of(type)
 		return type.kind == "literal" and type.base or type.kind == "param" and type.of or type
+	end
+
+	-- Whether a function can be handed over where this is demanded.
+	function types.takes_function(demand)
+		for _, one in ipairs(demand.members or { demand }) do
+			if one.kind == "function" then
+				return true
+			end
+		end
+		return false
 	end
 
 	-- Whether what is of one type, but no variable or union, also is of another one, by their kinds and names: true, false, or
@@ -1152,6 +1195,14 @@ return function(state)
 			state.site = site
 			return
 		end
+		if rhs.is_loop and given.are_together then
+			wanted = {}
+			for index, target in ipairs(rhs.results) do
+				wanted[index] = given[index] and { kind = "split", test = IS_NIL, yes = types.TOP, no = target } or target
+			end
+		elseif rhs.is_loop then
+			given = given.present or given
+		end
 		local is_open = wanted.rest and wanted.rest.packs
 		for index = 1, is_open and #wanted or math.max(#given, #wanted) do
 			local target = wanted[index] or wanted.rest
@@ -1269,6 +1320,28 @@ return function(state)
 		constrain(NIL, entry.get, origin, origin)
 	end
 
+	-- What a known key is and has is also what the index of its table reads, if that is there already.
+	function types.join_index(table, key, type)
+		if table.index then
+			constrain(literal(key), table.index.key.set, state.site, state.site)
+			constrain(type, table.index.value.set, state.site, state.site)
+		end
+	end
+
+	-- The only way for a table to get a field, except after an error. So none is missing in its index, and none is a
+	-- metamethod, which would change what the operators do. An entry with a definition joins the index once that is done.
+	function types.add_field(table, key, entry)
+		if METAMETHODS[key] then
+			state.fail("metamethod", table, nil, state.site, state.site, key)
+			return entry
+		end
+		table.fields[key] = entry
+		if not entry.definition then
+			types.join_index(table, key, entry.stated or entry.value or entry.get)
+		end
+		return entry
+	end
+
 	-- The entry of a table for a key that is known, or nil if there can't be one; and the table that it is in: for an
 	-- instance, that can be the class. is_set: it is needed to set it. demand: as constrain_key has it
 	local function field(table, key, is_set, demand)
@@ -1305,8 +1378,7 @@ return function(state)
 		else
 			entry = { value = value, set = value, table = table }
 		end
-		table.fields[key] = entry
-		return entry, table
+		return types.add_field(table, key, entry), table
 	end
 
 	-- The type of what is read from a known field, which can be a scheme; or nil after an error
@@ -1330,11 +1402,15 @@ return function(state)
 	-- Writes to a known field. from: where the value comes from, to: where the table does. is_followed: this runs in the
 	-- function that made the table, whenever the program gets here
 	function types.write(table, key, type, from, to, is_followed)
+		if METAMETHODS[key] then
+			return state.fail("metamethod", table, nil, to, from, key)
+		end
 		local entry, owner = field(table, key, true, from)
 		if not entry and is_followed and table.open and not table.class and not table.bound then
 			types.incomplete(table, key, state.site)
 			local value = var(table.level)
 			entry, owner = { value = value, set = value, table = table }, table
+			-- Its index gets nothing, as that would be a second error.
 			table.fields[key] = entry
 		end
 		if not entry then
@@ -1449,8 +1525,7 @@ return function(state)
 				constrain(read_entry(table, entry, key), wanted.get, site, site)
 			else
 				local absent = var(table.level)
-				entry = { get = absent, set = absent }
-				table.fields[key] = entry
+				entry = types.add_field(table, key, { get = absent, set = absent })
 				constrain(NIL, absent, site, site)
 				-- A wrong name is likely that of the missing one.
 				if not has_extra then

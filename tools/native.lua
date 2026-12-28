@@ -8,7 +8,7 @@
 --     other architecture, they are cross-compiled with clang against an Alpine sysroot that apk installs into the work folder.
 --     Needs: build-base, curl; for a cross build also clang, lld, llvm. ffmpeg and ffmpeg_small also need meson, nasm, patch and pkgconf.
 --   windows-x86_64: with a cross compiler of MinGW-w64 on any Linux, whose name begins with what CROSS says. Only the libraries that Lua uses there: win,
---     shut, harfbuzz, ffmpeg, rows and tls. They need nothing but what Windows has. ffmpeg needs the same as above. ffmpeg_small can be built, too, but
+--     shut, harfbuzz, ffmpeg, sqlite and tls. They need nothing but what Windows has. ffmpeg needs the same as above. ffmpeg_small can be built, too, but
 --     isn't used there yet.
 --
 -- JOBS: how many programs make starts at once, for ffmpeg and ffmpeg_small.
@@ -59,6 +59,7 @@ local function shared(compiler, name, at, ...)
 		local kept = {}
 		for _, word in ipairs(all) do
 			if word:find("^%-DHB_EXTERN=") then kept[#kept + 1] = "-DHB_EXTERN=__declspec(dllexport) extern"
+			elseif word:find("^%-DSQLITE_API=") then kept[#kept + 1] = "-DSQLITE_API=__declspec(dllexport)"
 			elseif not (word == "-lm" or word == "-DHAVE_PTHREAD" or word:find("^%-Wl,%-z,") or word:find("^%-fvisibility")) then kept[#kept + 1] = word end
 		end
 		local file = out .. "/" .. name:gsub("^lib", ""):gsub("%.so$", "") .. ".dll"
@@ -231,14 +232,12 @@ function build.tls()
 		source .. "/3rdparty/p256-m/p256-m_driver_entrypoints.c", source .. "/3rdparty/p256-m/p256-m/p256-m.c", here .. "/tls.c")
 end
 
--- SQLite behind rows.c, whose functions are all that is exported. One process has one thread for it. A write-ahead log is only stored as a whole when asked
--- (WAL_SYNCHRONOUS=1); what that promises is in docs/store.md. The files are for this user only.
-function build.rows()
-	local source = sources.fetch("sqlite", work)
-	shared(cc, "librows.so", nil, "-I" .. source, "-I" .. headers .. "/rows", "-fvisibility=hidden", "-DNDEBUG", "-DSQLITE_ENABLE_FTS5",
-		"-DSQLITE_THREADSAFE=0", "-DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1", "-DSQLITE_DEFAULT_FILE_PERMISSIONS=0600",
-		"-DSQLITE_DEFAULT_MEMSTATUS=0", "-DSQLITE_DQS=0", "-DSQLITE_TRUSTED_SCHEMA=0", "-DSQLITE_OMIT_LOAD_EXTENSION",
-		"-DSQLITE_OMIT_DEPRECATED", "-DSQLITE_OMIT_SHARED_CACHE", "-Wl,-z,defs", source .. "/sqlite3.c", here .. "/rows.c", "-lm")
+-- SQLite as it is, with its public functions, which Lua calls. data/c/sqlite/sqlite3.h is the header of the same version. One process has one thread for it. A
+-- write-ahead log is only stored as a whole when asked (WAL_SYNCHRONOUS=1); what that promises is in docs/store.md. The files are for this user only.
+function build.sqlite()
+	shared(cc, "libsqlite.so", sources.fetch("sqlite", work), "-fvisibility=hidden", '-DSQLITE_API=__attribute__((visibility("default")))', "-DNDEBUG", "-DSQLITE_ENABLE_FTS5",
+		"-DSQLITE_THREADSAFE=0", "-DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1", "-DSQLITE_DEFAULT_FILE_PERMISSIONS=0600", "-DSQLITE_DEFAULT_MEMSTATUS=0", "-DSQLITE_DQS=0",
+		"-DSQLITE_TRUSTED_SCHEMA=0", "-DSQLITE_OMIT_LOAD_EXTENSION", "-DSQLITE_OMIT_DEPRECATED", "-DSQLITE_OMIT_SHARED_CACHE", "-Wl,-z,defs", "sqlite3.c", "-lm")
 end
 
 -- Starts `command` with `most` of the files at a time, as many at once as JOBS says.
@@ -391,7 +390,7 @@ programs.main("native.lua", function()
 	if not arg[1] then programs.fail("bin/luajit tools/native.lua OUT-FOLDER [TARGET [LIBRARY...]]") end
 	local libraries = { unpack(arg, 3) }
 	-- Its languages only if they are asked for, as they aren't in the repository: docs/windows.md
-	if #libraries == 0 then libraries = words(is_windows and "win shut harfbuzz ffmpeg rows tls colors" or "zlib harfbuzz box3d ffmpeg ffmpeg_small rows tls colors languages") end
+	if #libraries == 0 then libraries = words(is_windows and "win shut harfbuzz ffmpeg sqlite tls colors" or "zlib harfbuzz box3d ffmpeg ffmpeg_small sqlite tls colors languages") end
 	for _, library in ipairs(libraries) do if not build[library] then programs.fail("there is no library " .. library) end end
 	out = platforms.folder(arg[1])
 	programs.temporary(function(folder)

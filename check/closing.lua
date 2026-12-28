@@ -16,7 +16,7 @@ local deep = require("deep")
 local in_order = require("in_order")
 
 return function(types)
-	local NIL, BOOLEAN = types.NIL, types.BOOLEAN
+	local NIL = types.NIL
 
 	-- Whether all of a type is written there, without variables.
 	-- seen?: those that were looked at
@@ -77,7 +77,7 @@ return function(types)
 
 	-- What a variable that others can read and write has to get, or nil if that is known.
 	local function default(variable)
-		local is_known, has_boolean = false, false
+		local is_known, base = false, nil
 		local look
 		local seen = {}
 		look = deep(function(one)
@@ -87,13 +87,14 @@ return function(types)
 					look(lower)
 				else
 					is_known = is_known or lower ~= NIL
-					has_boolean = has_boolean or lower.base == BOOLEAN
+					base = base or lower.kind == "literal" and lower.base
 				end
 			end
 		end)
 		look(variable)
-		-- `false` is written for a Boolean, as in TypeScript, which widens literals of what can be assigned.
-		local found = has_boolean and fits(BOOLEAN, variable, {}, {}) and BOOLEAN
+		-- `false` is written for a Boolean and "idle" for a String, as in TypeScript, which widens the literals of what can be
+		-- assigned. What has to stay one text has a type that says so.
+		local found = base and fits(base, variable, {}, {}) and base
 		types.demands(variable, function(type)
 			local kind = type.kind
 			if kind == "ordered" and type.base then

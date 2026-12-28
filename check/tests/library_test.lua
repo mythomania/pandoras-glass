@@ -23,7 +23,7 @@ local TABLES = { "{}", "{ 1, 2, 3 }", "{ 3, 1, 2 }", "{ 0 / 0, 1 }", '{ "a", "b"
 	"{ [0] = 5 }", "{ [-1] = 1 }", "{ [0.5] = 1 }", '{ ["1"] = 1 }', "{ [3] = 1 }", "{ function() end }", "{ a = false }", "{ a = {} }", '{ [1] = 2, x = "a" }' }
 local OTHERS = { "nil", "nil", "true", "false", "(nothing())", "nothing()", "two()", "words()", "maybe(1)", "maybe()", "list", "map", "gaps", "text" }
 local FROM = {
-	Number = NUMBERS, String = STRINGS, Format = STRINGS, Function = FUNCTIONS, Reads = TABLES, Items = TABLES, List = TABLES,
+	Number = NUMBERS, String = STRINGS, Written = STRINGS, Function = FUNCTIONS, Reads = TABLES, Items = TABLES, List = TABLES,
 	Boolean = { "true", "false" }, Iteration = { "nil" },
 }
 local START = [[
@@ -198,9 +198,10 @@ end
 
 -- Whether each function takes what LuaJIT looks at. A place whose argument only some values fit is a parameter; one that
 -- can be left out or nil is optional.
-local FITS = { Number = 1, String = "a", Format = "a", Function = function() end }
--- Here nil has to be a mistake: a value that isn't there, and an order for which the items need no type.
-local REFUSED = { ["table.insert 3"] = true, ["table.sort 2"] = true, ["attempt 1"] = true }
+local FITS = { Number = 1, String = "a", Written = "a", Function = function() end }
+-- Here nil has to be a mistake: a value that isn't there, and an order for which the items need no type,
+-- and a metatable, which nothing but a class can be.
+local REFUSED = { ["table.insert 3"] = true, ["table.sort 2"] = true, ["attempt 1"] = true, ["setmetatable 2"] = true }
 local PROBES = { false, 1, "a", {}, true, function() end }
 local forms, inside = {}, outside.globals()
 for _, one in ipairs(functions) do

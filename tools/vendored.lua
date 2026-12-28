@@ -33,11 +33,11 @@ local RECORD = root .. "/tools/vendored.txt"
 
 local UNITS = {}
 for target, units in ([[
-	linux-x86_64: luajit zlib harfbuzz box3d ffmpeg ffmpeg_small rows tls colors languages
-	linux-aarch64: luajit zlib harfbuzz box3d ffmpeg rows tls colors
+	linux-x86_64: luajit zlib harfbuzz box3d ffmpeg ffmpeg_small sqlite tls colors languages
+	linux-aarch64: luajit zlib harfbuzz box3d ffmpeg sqlite tls colors
 	linux-gnu-x86_64: luajit
 	linux-gnu-aarch64: luajit
-	windows-x86_64: luajit win shut harfbuzz ffmpeg rows tls colors
+	windows-x86_64: luajit win shut harfbuzz ffmpeg sqlite tls colors
 ]]):gmatch("(%S+): ([^\n]*)") do
 	for unit in units:gmatch("%S+") do UNITS[#UNITS + 1] = { target = target, name = unit } end
 end
@@ -53,7 +53,7 @@ local LUAJIT = {
 local FFMPEG = { sources = "zlib dav1d ffmpeg", files = "tools/ffmpeg.patch tools/comb.c data/c/ffmpeg/comb.h", packages = "meson nasm patch pkgconf" }
 local KINDS = {
 	zlib = { sources = "zlib" }, harfbuzz = { sources = "harfbuzz" }, box3d = { sources = "box3d" }, ffmpeg = FFMPEG, ffmpeg_small = FFMPEG,
-	rows = { sources = "sqlite", files = "tools/rows.c data/c/rows" },
+	sqlite = { sources = "sqlite" },
 	tls = { sources = "mbedtls", files = "tools/tls.c tools/tls_config.h data/c/tls" },
 	-- data/c/linux: the kernel's headers, which Alpine's compiler doesn't bring
 	colors = { sources = "tree-sitter zlib", files = "tools/colors.c data/c/colors data/c/linux" },

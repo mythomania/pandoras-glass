@@ -63,7 +63,7 @@ local INTERRUPTED = "interrupted!"
 return function(outside, start)
 	--: is(outside, Outside); is(start, passing.Start)
 	local root, source, log, own_state, on_web, dropped, named, action = outside.root, start.source, start.log, start.state, start.web, start.dropped, start.named, start.action
-	local sys = outside.computer({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" }, index_keeping = "everything/index_start.lua", process_name = require("everything.starting.process_names").name("everything/start") })
+	local sys = outside.computer({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "sqlite" }, index_keeping = "everything/index_start.lua", process_name = require("everything.starting.process_names").name("everything/start") })
 	local home = sys.home
 	local state = own_state and assert(sys.files.written(own_state), "no folder can be called that") or assert(sys.own_directory("state"))
 	if own_state then assert(sys.files.make_private(state)) end
