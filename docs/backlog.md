@@ -202,9 +202,13 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   callback at all.
   Counted on December 29, by a text search: "done" is asked for 1,212 times, "failed" 83, "stopped" 61, "not now" 31, "unclear" 13. The
   reasons are English text in the code, so nothing can compare or translate them.
-- **Answers are returned, not handed to callbacks** (everything.md, "Interfaces"). A trial on reading files is on the branch
-  `pausing`. Not known before it: how something that is paused gets stopped and lets go of what it holds, what it costs in the browser,
-  and how well the checker can tell which functions can pause.
+- **Answers are returned, not handed to callbacks** (everything.md, "Interfaces"). The trial on reading files worked (branch `pausing`,
+  report abfa7f9ee1223d961, not merged). A stopped function runs to its own end, as each further wait gives "stopped" at once. Before the
+  rest is changed: how something says that it failed has to be settled, as both are in the same signatures; forgetting that a cleanup
+  waits (`finishing`) leaves something open without a word; only a pass over the whole program can refuse a pause where none is possible,
+  such as in drawing; the JavaScript for it isn't generated yet; the one `error` in `lua/pausing.lua` goes. The user on the idea in
+  general, before the trial: "weird control flow just seems... bad in general".
+- Closing an image window: "sometimes closing image window takes a while idk why" (the user). Closed pictures have been freed since; whether that was it isn't known.
 - `tests/by_hand/running_test.lua` can leave its endless loops running: 12 were found after five hours, each using a whole core. They
   have to end with the test, also when it is stopped or fails.
 - The warning before a disk is divided also names volumes that are really empty, as the app can't tell them from those whose format it

@@ -2,6 +2,13 @@
 
 Open questions that work didn't wait for. The user asked for this list on December 27, 2026: "feel free to bypass for now, and instead put the questions in a backlog or something so i can revisit later". Each entry says what was taken meanwhile, so an answer only has to say where that's wrong. Answered ones are removed here; if the answer changes what is settled, the line in `docs/everything.md` that says it is changed.
 
+## What things are
+
+- **What undo covers.** The user, thinking aloud: "what does undo mean."; "does the user consider it as a state"; "scroll should porbably count a bit
+  as position"; "scrubber position perhaps isn't conventionally considered a 'thing'". Nothing is settled beyond everything.md, "Things".
+- **What identity is.** "raw bytes cant be identity either"; "identity is related to semantics right?"; where something came from and what happens to it
+  next aren't it either. That a thing gets its identity from outside: "can't immediately disagree with that at least".
+
 ## Editing and cropping
 - **Dropping a cropped, unsaved image onto a folder** moves the uncropped original. Taken: left as it is.
 - **An edited JPEG that is encoded again** loses a little quality each time it's saved. Taken: it isn't announced, and the quality follows the file unless `edited_jpeg_quality` is set.
