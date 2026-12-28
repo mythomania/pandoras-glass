@@ -1,0 +1,111 @@
+name: Build vendored binaries
+
+on:
+  workflow_dispatch: {}
+  # Only by hand. To also run it whenever a pin or a source of ours changes, add:
+  #
+  # push:
+  #   paths:
+  #     - "tools/sources.txt"
+  #     - "tools/*.c"
+  #     - "tools/ffmpeg.patch"
+  #     - "tools/tls_config.h"
+  #     - "tools/win/**"
+  #     - "tools/windows/**"
+  #     - "data/c/**"
+
+permissions:
+  contents: read
+
+jobs:
+  # ── Pins + content-hash verification ────────────────────────────────────────
+  # tools/sources.txt is the pin: version, address and SHA-256 of every download
+  # a binary is built from. tools/sources.sh checks that hash at each download,
+  # so a build never uses a source that isn't the pinned one.
+  #
+  # tools/vendored.txt is the marker the commit job writes alongside the binaries
+  # it commits, recording what's currently vendored: for each unit (one library
+  # or LuaJIT, for one target) the pin it was built from, the run that built it,
+  # and the SHA-256 of each of its files. A unit's pin covers its lines of
+  # tools/sources.txt, the Alpine Linux it is built in, and our own files that
+  # go into it (tools/vendored.sh says which). When a unit's pin matches the
+  # recorded one, it isn't built at all: only the units in the matrix below get
+  # a job.
+  #
+  # The recorded file hashes close the other gap: a binary that somebody
+  # committed by hand, without this workflow, no longer is the recorded file.
+  # That fails this job hard, which in turn blocks every build and the commit
+  # via `needs: version-check`.
+
+  version-check:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.check.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify vendored binaries' content hashes
+        run: tools/vendored.sh verify
+      - name: Compare each unit's pin to its vendored pin
+        id: check
+        run: |
+          matrix="$(tools/vendored.sh matrix)"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  # ── One job per unit whose pin isn't the vendored one ───────────────────────
+  # Each on a runner of its target's processor, inside the Alpine Linux that
+  # tools/sources.txt pins (tools/vendored.sh build): musl is what the bundled
+  # LuaJIT and its libraries are built for. What is for Windows is built there
+  # too, with Alpine's MinGW-w64.
+
+  build:
+    needs: version-check
+    if: needs.version-check.outputs.matrix != '[]'
+    strategy:
+      # One unit that fails doesn't stop the others; the commit job below still
+      # commits nothing unless all of them built.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.version-check.outputs.matrix) }}
+    name: ${{ matrix.unit }}-${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (via Alpine Docker)
+        run: tools/vendored.sh build "${{ matrix.target }}" "${{ matrix.unit }}" out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.unit }}-${{ matrix.target }}
+          path: out/
+          retention-days: 1
+
+  # ── Commit all artifacts back to the repo ─────────────────────────────────
+
+  commit:
+    needs: build
+    # Not when no unit needed a build (then `build` was skipped), and not when
+    # one of them failed.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/artifacts
+      - name: Copy artifacts and commit
+        run: |
+          # Copies each artifact's files to where they lie in the repository,
+          # with the file modes git has for them, and records the unit in
+          # tools/vendored.txt with its pin, this run and its files' hashes.
+          tools/vendored.sh place "$RUNNER_TEMP/artifacts" \
+            "run-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT@$GITHUB_SHA" > "$RUNNER_TEMP/placed"
+          cat "$RUNNER_TEMP/placed"
+          units="$(sed -n 's/^placed //p' "$RUNNER_TEMP/placed" | paste -s -d, - | sed 's/,/, /g')"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add bin/ native/ tools/vendored.txt
+          git diff --cached --quiet || \
+            git commit -m "Update the bundled binaries: $units"
+          git push

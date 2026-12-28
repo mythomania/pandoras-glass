@@ -938,6 +938,27 @@ Open:
   Units that are unpacked when first read would give that, if nothing can read an object of another file without it being noticed; with plain Lua tables
   that holds for `object.key` but not for `pairs` or `rawget`, so it isn't sound by construction yet.
 
+## GitHub CI (December 28, 2026)
+The user: "not on push eww", "i mean see fucking crescent master ci". Three workflows after crescent's (`.github/workflows/`), none of which has run:
+"Build vendored binaries" builds what of `bin/` and `native/` has another pin than the recorded one and commits it; "CI" is `check/all` and the claims
+comparison; "CI (full)" is those and `check/tests/all` on Linux x86-64, Linux aarch64 and Windows, and `check/javascript/tests/all` with the tools of
+`flake.nix`. Taken by the agent that wrote them, not settled by the user:
+
+- **Nothing runs on a push.** crescent's "CI" runs on each push and pull request to master, and its build of binaries on each push that changes a
+  vendored source. Taken: all three only by hand ("Run workflow"); the triggers of crescent are in `ci.yml` and `build-vendored.yml` as comments. Open:
+  whether "CI" (a few minutes, nothing installed) should run on a push to master after all.
+- **Nothing recorded what built the binaries that are there.** No file named a compiler, a system or a run for any of them, and
+  `native/linux-x86_64/libffmpeg.so` isn't the build whose checksum `lua/film/libraries.lua` has (the same size, another SHA-256).
+  `tools/vendored.txt` records them now as "by-hand" with the pins of today, so that the first run doesn't put all 104 MB into the history a second
+  time. Left out are the two `libcolors.so` for Linux, which are older than the last change of `tools/colors.c`: the first run builds those two
+  (0.5 MB). Open: whether everything should be built once by the workflow, so that each binary has a run that made it; that adds about 50 MB to what
+  a clone downloads. To do it, delete a unit's lines from `tools/vendored.txt`, or the file.
+- **The workflow commits to the branch it was started on,** as crescent's does, and what it commits has run nowhere: the libraries for Windows would
+  come from Alpine's MinGW-w64, and nothing says what the present ones came from. Open: a pull request instead of a commit.
+- **Windows in "CI (full)"** needs `bin/luajit` to start `luajit.exe` in the shell that Git for Windows brings; that line is new and untried, as is every
+  check on Windows and on aarch64.
+- **crescent's fourth workflow** publishes its documentation as a site. Taken: none here, as `docs/` isn't built into one.
+
 ## Rules of form
 Taken by the agent that built the first step (`check/form/`, run with `check/run form.lua`), not settled by the user. No rule is in force: `forms` in `check/repository.lua` is empty.
 - **What a pattern of several statements is matched against.** Taken: the whole file, so `$$before local $m = {} $$rest return $m` is about a file's last statement and nothing in a function. A run of statements inside any block can't be written yet; it needs a way to say "in any list of statements".
