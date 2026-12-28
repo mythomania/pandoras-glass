@@ -30,7 +30,7 @@ local find_uses = require("uses")
 
 -- The library as types: globals = { [name] = type }, with a table for each library.
 local function read_library(state, types, annotations)
-	local variables, own = nil, { Iteration = state.iteration, Format = state.format }
+	local variables, own = nil, { Iteration = state.iteration, Written = state.written }
 	local function named(node, is_constructor)
 		local name = node.name
 		if is_constructor then
@@ -107,7 +107,7 @@ return function(repository, inside, files, read, has_facts, cache)
 	state.use = new_definitions(state, types).use
 	local close = new_closing(types)
 	state.iteration = { kind = "prim", name = "Iteration" }
-	state.format = { kind = "prim", name = "format that is written there" }
+	state.written = { kind = "prim", name = "literal that is written there" }
 	local annotations = new_annotations(types)
 	local library = { globals = read_library(state, types, annotations), instead = signatures.instead }
 	state.string_library = { kind = "table", declared = true, name = "String", fields = library.globals.string.fields,

@@ -77,6 +77,13 @@ local NONE = setmetatable({}, { __newindex = function()
 	error("a bound was added to a variable without types.grow")
 end })
 
+-- MMDEF in lj_obj.h of LuaJIT, and what its library looks up by name.
+local METAMETHODS = {}
+for name in ([[index newindex gc mode eq len lt le concat call add sub mul div mod pow unm metatable tostring new
+	pairs ipairs]]):gmatch("%a+") do
+	METAMETHODS["__" .. name] = true
+end
+
 return function(state)
 	local types = {}
 
@@ -1269,6 +1276,28 @@ return function(state)
 		constrain(NIL, entry.get, origin, origin)
 	end
 
+	-- What a known key is and has is also what the index of its table reads, if that is there already.
+	function types.join_index(table, key, type)
+		if table.index then
+			constrain(literal(key), table.index.key.set, state.site, state.site)
+			constrain(type, table.index.value.set, state.site, state.site)
+		end
+	end
+
+	-- The only way for a table to get a field, except after an error. So none is missing in its index, and none is a
+	-- metamethod, which would change what the operators do. An entry with a definition joins the index once that is done.
+	function types.add_field(table, key, entry)
+		if METAMETHODS[key] then
+			state.fail("metamethod", table, nil, state.site, state.site, key)
+			return entry
+		end
+		table.fields[key] = entry
+		if not entry.definition then
+			types.join_index(table, key, entry.stated or entry.value or entry.get)
+		end
+		return entry
+	end
+
 	-- The entry of a table for a key that is known, or nil if there can't be one; and the table that it is in: for an
 	-- instance, that can be the class. is_set: it is needed to set it. demand: as constrain_key has it
 	local function field(table, key, is_set, demand)
@@ -1305,8 +1334,7 @@ return function(state)
 		else
 			entry = { value = value, set = value, table = table }
 		end
-		table.fields[key] = entry
-		return entry, table
+		return types.add_field(table, key, entry), table
 	end
 
 	-- The type of what is read from a known field, which can be a scheme; or nil after an error
@@ -1330,11 +1358,15 @@ return function(state)
 	-- Writes to a known field. from: where the value comes from, to: where the table does. is_followed: this runs in the
 	-- function that made the table, whenever the program gets here
 	function types.write(table, key, type, from, to, is_followed)
+		if METAMETHODS[key] then
+			return state.fail("metamethod", table, nil, to, from, key)
+		end
 		local entry, owner = field(table, key, true, from)
 		if not entry and is_followed and table.open and not table.class and not table.bound then
 			types.incomplete(table, key, state.site)
 			local value = var(table.level)
 			entry, owner = { value = value, set = value, table = table }, table
+			-- Its index gets nothing, as that would be a second error.
 			table.fields[key] = entry
 		end
 		if not entry then
@@ -1449,8 +1481,7 @@ return function(state)
 				constrain(read_entry(table, entry, key), wanted.get, site, site)
 			else
 				local absent = var(table.level)
-				entry = { get = absent, set = absent }
-				table.fields[key] = entry
+				entry = types.add_field(table, key, { get = absent, set = absent })
 				constrain(NIL, absent, site, site)
 				-- A wrong name is likely that of the missing one.
 				if not has_extra then

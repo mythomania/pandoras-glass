@@ -136,7 +136,7 @@ return function(state, types, library, hashes)
 
 	-- Those that exist once, whatever is checked. They count as a file without a name.
 	local once = { unpack(types.ONCE) }
-	once[#once + 1], once[#once + 2], once[#once + 3] = state.iteration, state.format, state.string_library
+	once[#once + 1], once[#once + 2], once[#once + 3] = state.iteration, state.written, state.string_library
 	local function add_library(type)
 		once[#once + 1] = type
 		once[#once + 1] = type.forms

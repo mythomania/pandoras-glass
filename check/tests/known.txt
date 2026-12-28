@@ -57,8 +57,10 @@
 8: 'setmetatable' needs a table literal and a class
    help: write setmetatable({ ... }, C), with C.__index = C before it
 == 1/07c, set together
-2: 'A' is used before its field '__index' is assigned
-2: 'B' is used before its field '__index' is assigned
+2: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+2: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
 3: 'setmetatable' needs a table literal and a class
    help: write setmetatable({ ... }, C), with C.__index = C before it
 == 1/09

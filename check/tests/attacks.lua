@@ -15767,4 +15767,146 @@ return M]] },
 local function f(x) return x end --: is_function(f, { Low(Number) }, { Top(Number) })
 local function g(x) return x end --: is_function(g, { Low(Number) }, { Right(Number) })
 return f, g]] },
+{ "97 a field added after an index was read, in a loop", "refused", [[
+local k = "b"
+local t = { a = 1 }
+for i = 1, 2 do
+	local v = t[k]
+	if v then local n = v + 1 end
+	t.b = {}
+end]] },
+{ "97 totals by key, one more field, and pairs", "refused", [[
+local function report(key)
+	--: is(key, String)
+	local totals = { songs = 2, albums = 1 }
+	local known = totals[key]
+	totals.title = "all"
+	local sum = 0
+	for _, count in pairs(totals) do sum = sum + count end
+	return sum
+end
+return report("songs")]] },
+{ "97 an item read by number, then one more item", "refused", [[
+local function f(i)
+	--: is(i, Number)
+	local t = { 1, 2 }
+	local first = t[i]
+	t[3] = { 1 }
+	local sum = 0
+	for _, x in ipairs(t) do sum = sum + x end
+	return sum
+end
+return f(1)]] },
+{ "97 a field added after an index was read, and handed on", "refused", [[
+local function make(k)
+	--: is(k, String)
+	local t = { a = 1 }
+	local v = t[k]
+	t.b = "x"
+	return t
+end
+local sum = 0
+for _, v in pairs(make("a")) do sum = sum + v end
+return sum]] },
+{ "97 a field added between an index that is read and one that is written", "refused", [[
+local k = "a"
+local t = { a = 1 }
+local v = t[k]
+t.b = "x"
+t[k] = 2
+for _, v in pairs(t) do local x = v + 1 end]] },
+{ "97 a list that got something else after a computed key read it", "refused", [[
+local k = 1
+local t = { "a" }
+local v = t[k]
+t[2] = 5
+--: is(t, List(String))
+for _, s in ipairs(t) do local x = s:upper() end]] },
+{ "97 a key added after an index was read", "refused", [[
+local k = "x"
+local t = { x = 1 }
+local v = t[k]
+t[1] = 5
+for key in pairs(t) do local z = key:upper() end]] },
+{ "97 a function added after an index was read", "refused", [[
+local k = "x"
+local t = { x = 1 }
+local v = t[k]
+function t.f() return 1 end
+for _, n in pairs(t) do local z = n + 1 end]] },
+{ "97 a field of the same type after an index was read", "passes", [[
+local k = "b"
+local t = { a = 1 }
+local before = t[k]
+t.b = 2
+local sum = t.b
+for _, n in pairs(t) do sum = sum + n end
+return sum + (t[k] or 0)]] },
+{ "97 a metamethod as a text key in a literal", "refused", [[
+local C = { ["__newindex"] = function(t, k, v) end }
+C.__index = C
+function C:set()
+	self.name = "x"
+	return self.name:upper()
+end
+return setmetatable({ name = nil }, C):set()]] },
+{ "97 __tostring as a text key", "refused", [[
+local C = { ["__tostring"] = function() return nil end }
+C.__index = C
+return tostring(setmetatable({}, C)):upper()]] },
+{ "97 __newindex in a multiple assignment", "refused", [[
+local C = {}
+C.__index = C
+local x
+C.__newindex, x = function(t, k, v) end, 1
+function C:set()
+	self.name = "x"
+	return self.name:upper()
+end
+return setmetatable({ name = nil }, C):set()]] },
+{ "97 __index in a multiple assignment, of what is a class", "refused", [[
+local C = {}
+C.__index = C
+local x
+C.__index, x = {}, 1
+function C:get() return 1 end
+return setmetatable({ name = nil }, C):get()]] },
+{ "97 a metamethod by a declared type of the class", "refused", [[
+--: P = { __newindex = Optional(Function({ Number }, {})), x = Optional(Number) }
+local C = {}
+--: is(C, P)
+C.__newindex = function(n) end
+return C]] },
+{ "97 a metamethod through a parameter", "refused", [[
+--: P = { __newindex = Optional(Function({ Number }, {})) }
+local function put(p) --: is(p, P)
+	p.__newindex = function(n) end
+end
+return put]] },
+{ "97 setmetatable through a function that calls it", "refused", [[
+local C = {}
+C.__index = C
+function C:name() return "x" end
+local c = setmetatable({ n = 1 }, C)
+local function apply(f, a, b) f(a, b) end
+apply(setmetatable, c, nil)
+return c:name()]] },
+{ "97 setmetatable with a metamethod through a function that calls it", "refused", [[
+--: Box = { name = Optional(String) }
+local box = {} --: is(box, Box)
+local function apply(f, a, b) f(a, b) end
+apply(setmetatable, box, { new_index = function(t, k, v) end })
+box.name = "a"
+return box.name:upper()]] },
+{ "97 setmetatable in a table", "refused", [[
+local lib = { set = setmetatable }
+local C = {}
+C.__index = C
+function C:get() return 1 end
+local c = setmetatable({ x = 1 }, C)
+lib.set(c, nil)
+return c:get()]] },
+{ "97 setmetatable where any function fits", "refused", [[
+local function run(f) f() end --: is_function(run, { Function({}, {}) }, {})
+run(setmetatable)]] },
 }

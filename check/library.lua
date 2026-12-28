@@ -3,7 +3,8 @@
 --   Rest(T), last in a list: any number of further ones     Top: anything, also nil     Ordered: numbers or strings
 --   Reads(K, V): a table that is only read       Items(T): a list that is read and changed, but where nothing is removed
 --   Iteration: what `pairs` hands to `for`, and nobody else has
---   Format: what no value is, as only the text of a literal format says what fits. patterns.lua reads that
+--   Written: what no value is, as only what is written in the call says what fits: the text of a format, which patterns.lua
+--     reads, or the literal and the class of setmetatable
 -- A list of types: the one with as many parameters as there are arguments is meant.
 -- Those that aren't here are refused: `pcall` and the like, whose results have no type that says enough.
 -- A capture of a pattern is a String, or the Number that `()` gives. Which of them is only known of a literal pattern, see
@@ -28,7 +29,7 @@ return {
 			{ Function({ Iteration, Number }, { Optional(Number), Optional(b) }), Iteration, Number })]],
 		-- The list can have gaps.
 		unpack = "Function({ Reads(Number, a), Optional(Number), Optional(Number) }, { Rest(Optional(a)) })",
-		setmetatable = "Function({ Top, Top }, { Top })",
+		setmetatable = "Function({ Written, Written }, { Top })",
 		attempt = "Function({ Function({}, { a }) }, { Optional(a), Optional(String) })",
 		weak_map = "Function({}, { Map(a, b) })",
 		in_pieces = "Function({ Function({ Function({}, {}) }, {}) }, { Function({}, { Boolean }) })",
@@ -38,7 +39,7 @@ return {
 		["string.char"] = "Function({ Rest(Number) }, { String })",
 		["string.find"] = [[Function({ String, String, Optional(Number), Optional(Boolean) },
 			{ Optional(Number), Optional(Number), Rest(OneOf(String, Number)) })]],
-		["string.format"] = "Function({ Format, Rest(Top) }, { String })",
+		["string.format"] = "Function({ Written, Rest(Top) }, { String })",
 		["string.gmatch"] = "Function({ String, String }, { Function({ Rest(Top) }, { Rest(" .. CAPTURE .. ") }) })",
 		["string.gsub"] = "Function({ String, String, " .. REPLACEMENT .. ", Optional(Number) }, { String, Number })",
 		["string.len"] = "Function({ String }, { Number })",

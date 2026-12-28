@@ -484,6 +484,8 @@ local function errors(source_of, types)
 				return messages.class_field(target, lhs.name, key)
 			end
 			return messages.read_only(target)
+		elseif kind == "metamethod" then
+			return messages.metamethod(key)
 		elseif kind == "late" then
 			return messages.field_twice(tostring(key), lhs.name or lhs.class_name)
 		elseif kind == "needs class" then
@@ -662,7 +664,7 @@ local function errors(source_of, types)
 					or "value"))
 			end
 		end
-		local is_target = kind == "read-only" or kind == "tag" or kind == "no field"
+		local is_target = kind == "read-only" or kind == "tag" or kind == "no field" or kind == "metamethod"
 		local node = is_target and at.target_node or (is_target or kind == "early" or kind == "unset") and at.whole
 			or wrong or at.node
 		local places = {}

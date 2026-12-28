@@ -485,7 +485,7 @@
 2: 'f()' may give no value, but 'format' needs one
    help: write (f()) in parentheses, which gives nil then
 == 4 a format that isn't known
-1: 'format' needs a format that is written there, but 's' is a String
+1: 'format' needs a literal that is written there, but 's' is a String
 == 2 a stated local is assigned something else
 2: 'x' needs a Number, but "a" is a String
 == 2 a stated local is assigned another table
@@ -976,7 +976,7 @@
 4: 'tonumber' takes an optional argument that its type here doesn't have
    help: write a function around it that leaves it out, as in |x| -> tonumber(x)
 == 15 a table as a format
-1: 'string.format' needs a format that is written there, but this is a table
+1: 'string.format' needs a literal that is written there, but this is a table
 == 15 a table as what ipairs hands over
 1: 'f' needs an Iteration, but this is a table
 == 15 table.concat with all results of a call
@@ -2165,6 +2165,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 24 a table in a loop that a branch makes a class
 2: '__index' can only be the class itself
    help: write C.__index = C right after local C = {}
+2: 'C' is used before its field 'new' is assigned
 3: 'setmetatable' needs a table literal and a class
    help: write setmetatable({ ... }, C), with C.__index = C before it
 == 24 a list in what a function returns or nil
@@ -2225,6 +2226,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 26 setmetatable as a metamethod
 2: '__index' can only be the class itself
    help: write C.__index = C right after local C = {}
+2: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
 == 26 words of annotations with parentheses
 2: 'String' is not a type
    help: write a type, as in String, List(Number) or { name = String }
@@ -2727,6 +2730,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 31 found by a search, 86
 2: '__index' can only be the class itself
    help: write C.__index = C right after local C = {}
+2: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
 == 31 found by a search, 87
 1: 'use2' is not declared
 1: 'is' needs a local or a field, as in is(song, Song)
@@ -3016,8 +3021,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 4: 't[k]' is possibly nil again when this function runs
    help: test a local instead, which nothing else can change: local value = t[k]
 == 38 found again by a search, 19
-1: '__index' can only be the class itself
-   help: write C.__index = C right after local C = {}
+1: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
 1: 'a' is not declared
 1: 'B' is not declared
 1: 'A' is not declared
@@ -5706,3 +5711,50 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 4: 'use' needs a Blur or an Image, but 1 is a Number
 == 96 a record in the annotation after an extends with a letter
 9: no field 'v' on type { n = Number }
+== 97 a field added after an index was read, in a loop
+5: '+' needs a Number, but 'v' is a table
+== 97 totals by key, one more field, and pairs
+7: '+' needs a Number, but 'count' is a String
+== 97 an item read by number, then one more item
+7: '+' needs a Number, but 'x' is a table
+== 97 a field added after an index was read, and handed on
+9: '+' needs a Number, but 'v' is a String
+== 97 a field added between an index that is read and one that is written
+6: '+' needs a Number, but 'v' is a String
+== 97 a list that got something else after a computed key read it
+4: this table contains a Number, but it has to be a List(String)
+== 97 a key added after an index was read
+5: 'upper' needs a String, but 'key' is a Number
+== 97 a function added after an index was read
+5: '+' needs a Number, but 'n' is a function
+== 97 a metamethod as a text key in a literal
+1: metamethod '__newindex' is not supported
+   help: write a function with a name of its own, and call it
+== 97 __tostring as a text key
+1: metamethod '__tostring' is not supported
+   help: write a function with a name of its own, and call it
+== 97 __newindex in a multiple assignment
+4: metamethod '__newindex' is not supported
+   help: write a function with a name of its own, and call it
+== 97 __index in a multiple assignment, of what is a class
+4: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+== 97 a metamethod by a declared type of the class
+2: metamethod '__newindex' is not supported
+   help: write a function with a name of its own, and call it
+4: metamethod '__newindex' is not supported
+   help: write a function with a name of its own, and call it
+== 97 a metamethod through a parameter
+3: metamethod '__newindex' is not supported
+   help: write a function with a name of its own, and call it
+== 97 setmetatable through a function that calls it
+6: 'apply' needs a literal that is written there, but 'c' is a C
+6: 'apply' needs a literal that is written there, but this is nil
+== 97 setmetatable with a metamethod through a function that calls it
+4: 'apply' needs a literal that is written there, but 'box' is a Box
+4: 'apply' needs a literal that is written there, but this is a table
+== 97 setmetatable in a table
+6: 'lib.set' needs a literal that is written there, but 'c' is a C
+6: 'lib.set' needs a literal that is written there, but this is nil
+== 97 setmetatable where any function fits
+2: 'setmetatable' takes an argument that its type here doesn't have

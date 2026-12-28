@@ -32,12 +32,6 @@ return function(state, types, annotations, library)
 	-- Instead of a type in `old`: the local wasn't there before.
 	local NONE = {}
 	local ALL = setmetatable({}, { __index = function() return true end })
-	-- MMDEF in lj_obj.h of LuaJIT, and what its library looks up by name.
-	local METAMETHODS = {}
-	for name in ([[index newindex gc mode eq len lt le concat call add sub mul div mod pow unm metatable tostring new
-		pairs ipairs]]):gmatch("%a+") do
-		METAMETHODS["__" .. name] = true
-	end
 	-- The types that annotations have by themselves.
 	local WORDS = { Number = true, String = true, Boolean = true, Optional = true, List = true, Map = true, Set = true,
 		Function = true, OneOf = true }
@@ -646,8 +640,7 @@ return function(state, types, annotations, library)
 				if not entry then
 					local slot = var()
 					slot.of = { table = result, key = key }
-					entry = { get = slot, set = slot, is_unread = true }
-					result.fields[key] = entry
+					entry = at_site(site("value", item), types.add_field, result, key, { get = slot, set = slot, is_unread = true })
 				end
 				entry.tag = item.value.type == "String" and item.value.value or nil
 				types.constrain(given, entry.set, site("value", item.value))
@@ -655,9 +648,6 @@ return function(state, types, annotations, library)
 			for index, item in ipairs(node.items) do
 				local value = item.value
 				if item.key and (item.named or item.key.type == "String" or item.key.type == "Number") then
-					if item.named and METAMETHODS[item.key.value] then
-						report(item, messages.metamethod(item.key.value))
-					end
 					add(item.key.value, value_of(value, item.key.value), item)
 				elseif item.key then
 					local before = calls.count
@@ -721,24 +711,14 @@ return function(state, types, annotations, library)
 			stated = stated and not stated.is_wrong and stated or nil
 			local entry = { value = definition and NIL or stated or value, definition = definition or nil, stated = stated,
 				own = value, set_at = site("set", node) }
-			object.fields[key] = entry
+			at_site(entry.set_at, types.add_field, object, key, entry)
 			assigned.add(entry)
 			if definition then
 				when_done(definition, function(type)
 					entry.value, entry.own, entry.definition = stated or type, type, nil
 					types.adjust(type, object.level)
+					at_site(site("value", node), types.join_index, object, key, entry.value)
 				end)
-			end
-			if object.index then
-				local function add(type)
-					types.constrain(types.literal(key), object.index.key.set, site("value", node))
-					types.constrain(stated or type, object.index.value.set, site("value", node))
-				end
-				if definition then
-					when_done(definition, add)
-				else
-					add(value)
-				end
 			end
 		end
 
@@ -862,11 +842,6 @@ return function(state, types, annotations, library)
 		local function make_instance(node)
 			local literal, class = node.args[1], node.args[2]
 			local class_type = class and #node.args == 2 and expression(class)
-			local first = class_type and class.type == "Table" and class.items[1]
-			if first and first.named and METAMETHODS[first.key.value] then
-				-- That is refused already.
-				return var()
-			end
 			if not class_type or literal.type ~= "Table" or class_type.kind ~= "table" or not class_type.instances then
 				report(node, messages.setmetatable())
 				return var()
@@ -886,7 +861,7 @@ return function(state, types, annotations, library)
 				elseif not field then
 					types.adjust(entry.get, instances.level)
 					field = { get = entry.get, set = entry.set }
-					instances.fields[key] = field
+					types.add_field(instances, key, field)
 					for _, earlier in ipairs(instances.literals) do
 						types.is_absent(earlier, field, instances)
 					end
@@ -1584,9 +1559,6 @@ return function(state, types, annotations, library)
 				end
 				return
 			end
-			if METAMETHODS[key] then
-				report(target, messages.metamethod(key))
-			end
 			local self_type = node.method and object_type(target.object) or nil
 			self_type = self_type and self_type.instances or self_type
 			if is_definition then
@@ -1604,13 +1576,9 @@ return function(state, types, annotations, library)
 				local key = target.type == "Index" and constant_key(target)
 				local is_late = (locals[declarations[target]] or {}).is_late
 				local given, generic = type_behind(target, value.type == "Function" and value, is_late or object and not object.fields[key])
-				if METAMETHODS[key] then
-					if object and key == "__index" and value.type == "Name" and object_type(value) == object
-						and not object.instances then
-						make_class(object)
-					else
-						report(target, messages.metamethod(key))
-					end
+				if object and key == "__index" and value.type == "Name" and object_type(value) == object
+					and not object.instances then
+					make_class(object)
 					return
 				elseif is_late then
 					define_local(declarations[target], value, given, generic)
