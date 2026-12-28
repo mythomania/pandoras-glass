@@ -1,5 +1,5 @@
 -- handed_test.lua: whether handed.lua refuses what can't be handed to a page, and says where that is and why. What can be
--- handed isn't tried across a line here: the programs that did that went with tests/ (04d9584b:tests/page/line_random.mjs).
+-- handed is tried across a line by tests/by_hand/line_test.lua.
 local outside = ...
 local checker = require("checker")
 local compile = require("javascript.compile")

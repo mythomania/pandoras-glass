@@ -43,6 +43,7 @@ return {
 		["tests/bind/run.lua"] = true,
 		["tests/locked/calls.lua"] = true,
 		["tests/looks/compare.lua"] = true,
+		["tests/page/run_computer.lua"] = true,
 		["tests/store/run.lua"] = true,
 		["tools/claims/keep.lua"] = true,
 		["tools/claims/write.lua"] = true,
