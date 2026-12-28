@@ -87,6 +87,7 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
   They are "valid only for annotations". Never in a circle: "i despise circular imports". After the checker's branch.
 - **Names that can't be wrong.** Built from a defined vocabulary only and checked against the signature (everything.md, "Code").
   "our names should be forbidden to be wrong"; what does something else is "a different action". Not built: `check/check_names.lua` has no vocabulary.
+  Checking that a function named with a verb changes something, and that others don't, waits for readonly ("The language and the checker, later").
 - **Metadata on our own code:** arbitrary, typed, and no different from the properties of other things. It is ordinary code: a table with weak
   keys, the function being the key, and "should be an implementation detail". Ours has to be correct, and "that does not mean a user
   can't define their own". `shows_danger` is what it would replace first.
@@ -169,6 +170,11 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 
 - **What can't change, and who owns a value:** `immutable(var, T)` as a fact about the value, "temporary immutable when you know you're the only owner",
   linearity; inferred and written in like other annotations. The worry: "how do we stop the type system from runaway complexity".
+  "soontm": before the callbacks are converted, because closing and stopping depend on it. To be designed with the user. So far:
+  - "readonly vs immutable": readonly is "I won't change it" and takes both kinds of values; immutable is "nobody changes it".
+  - The assistant's: both hold all the way down. A list of one type can be passed as a readonly list of a more general one. What has a
+    single owner can become immutable without a copy. If an open file has to be used up exactly once, forgetting to close it is a type
+    error; then a stopped function has to run to its end, as the event loop can't just forget it.
 - Lints: `extends` that is lower than it has to be; types that LuaJIT or JavaScript run badly.
 - Refactoring tools; other languages than Lua and JavaScript to compile to (a direction, not ordered).
 - "how are sum types acceptable", for speed, for other languages and for extending: nothing is decided about `OneOf`.
