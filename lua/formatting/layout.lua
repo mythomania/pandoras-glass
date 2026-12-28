@@ -61,6 +61,11 @@ function M.compile(style, grammar, listed, looks)
 	local COMMENT, LONG_COMMENT, END = number_of("comment"), number_of("long_comment"), number_of("end_of_source")
 	local DIRECTIVE, FIRST_LINE, BYTE_ORDER_MARK = number_of("line_directive"), number_of("first_line"), number_of("byte_order_mark")
 	local COMMA, SEMICOLON, BRACE = number_of(","), number_of(";"), number_of("}")
+	local BLOCK_END, UNTIL = number_of("end"), number_of("until")
+	local IS_BLOCK = {} --: is(IS_BLOCK, Set(Number))
+	for number, name in ipairs(fields) do
+		if name == "body" or name == "orelse" or name == "statements" then IS_BLOCK[#tokens + number] = true end
+	end
 	local SPANS = { [LONG_COMMENT] = true, [number_of("string")] = true, [number_of("long_string")] = true } --: is(SPANS, Set(Number))
 	local ANNOTATION_NODE, TABLE_NODE = 0, 0
 	for number, name in ipairs(kinds_of_nodes) do
@@ -85,6 +90,8 @@ function M.compile(style, grammar, listed, looks)
 	-- Of nodes: the one it is joined to at the outermost, its first and last token, its last child that isn't joined to it
 	local root, first, last, last_child = {}, {}, {}, {}
 	--: is(root, List(Number)); is(first, List(Number)); is(last, List(Number)); is(last_child, List(Number))
+	-- Of nodes: the nearest one that has it in a block, as the root of that, or 0
+	local holder = {} --: is(holder, List(Number))
 	-- Of tokens: what the gap before it is; how wide it is, up to its first line end if it has some; the sum of these with the gaps; how wide its last line is, or -1 if it has only one;
 	-- the last token on the line that starts with it, if everything fits; the next gap, from this one on, that can be a line; the next one of the same node
 	local code, width, sum, tail_width, line_last, can_break, next_same = {}, {}, {}, {}, {}, {}, {}
@@ -94,8 +101,8 @@ function M.compile(style, grammar, listed, looks)
 	-- Conditions that aren't made of others, each once. facts[n]: by the node, whether it holds, for those that are told where a node starts or before.
 	--: Atom = { condition = styles.Condition, number = Number }
 	local atoms, atom_of, facts = {}, {}, {} --: is(atoms, List(Atom)); is(atom_of, Map(String, Number)); is(facts, List(List(Boolean)))
-	local width_atoms, only_atoms, broken_atoms, inside_atoms = {}, {}, {}, {}
-	--: is(width_atoms, List(Atom)); is(only_atoms, List(Atom)); is(broken_atoms, List(Atom)); is(inside_atoms, List(Atom))
+	local width_atoms, only_atoms, broken_atoms, inside_atoms, block_atoms = {}, {}, {}, {}, {}
+	--: is(width_atoms, List(Atom)); is(only_atoms, List(Atom)); is(broken_atoms, List(Atom)); is(inside_atoms, List(Atom)); is(block_atoms, List(Atom))
 	local counted = {} --: is(counted, Map(Number, List(Atom)))
 	local codes = {} --: is(codes, Map(Number, Number))
 	local gap_cases = {} --: is(gap_cases, Map(Number, List(Compiled)))
@@ -216,6 +223,7 @@ function M.compile(style, grammar, listed, looks)
 			local atom = { condition = condition, number = number } --: is(atom, Atom)
 			atoms[number], facts[number], atom_of[text] = atom, {}, number
 			if is == "fits" or is == "first line fits" or is == "last opens" then width_atoms[#width_atoms + 1] = atom
+			elseif is == "has block" then block_atoms[#block_atoms + 1] = atom
 			elseif is == "only" then only_atoms[#only_atoms + 1] = atom
 			elseif is == "broken at" then broken_atoms[#broken_atoms + 1] = atom
 			elseif is == "inside" then inside_atoms[#inside_atoms + 1] = atom
@@ -489,6 +497,7 @@ function M.compile(style, grammar, listed, looks)
 						depth = depth + 1
 						open[depth], seen_element[depth], seen_child[depth], item_end[depth] = node, 0, 0, 0
 						first[node], root[node], last_child[node], run_field[node], run_count[node] = i, node, 0, 0, 0
+						holder[node] = parent > 0 and (IS_BLOCK[field] and root[parent] or holder[parent]) or 0
 						for a = 1, #atoms do
 							local own_facts = facts[a]
 							if own_facts then own_facts[node] = false end
@@ -530,6 +539,16 @@ function M.compile(style, grammar, listed, looks)
 				else
 					seen_element[depth] = kind
 					if kind ~= COMMENT and kind ~= LONG_COMMENT and kind ~= COMMA and kind ~= SEMICOLON then seen_child[depth] = 0 end
+				end
+				if kind == BLOCK_END or kind == UNTIL then
+					for _, atom in ipairs(block_atoms) do
+						local own_facts, around = facts[atom.number], holder[own] or 0
+						-- Where it's known, it's known further out, too: so each node is told once.
+						while own_facts and around > 0 and not own_facts[around] do
+							own_facts[around] = true
+							around = holder[around] or 0
+						end
+					end
 				end
 				place[i] = ((node_kind[own] or 0) * ELEMENTS + left) * ELEMENTS + right
 				if kind == ANNOTATION then

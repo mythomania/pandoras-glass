@@ -2858,7 +2858,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local window = opened
 			if not window then return 0, 0 end
 			return window.size()
-		end, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return seen_as(id, one.at, nil) end, kept_view = program.kept_view, keep_view = program.keep_view, tried_background = function()
+		end, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return seen_as(id, one.at, nil) end, tried_background = function()
 			noted:read("trying")
 			return trying
 		end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,

@@ -149,6 +149,21 @@ function T.a_full_disk_leaves_what_was_there()
 	end)
 end
 
+function T.opening_to_read_makes_no_file()
+	with_file(function(path, directory)
+		eq(select(2, rows.open_to_read(library, path)), "cannot open " .. path)
+		eq(#support.files.list(directory.path), 0)
+		local db = open(path)
+		db:run("create table kept (n); insert into kept values (7)")
+		db:close()
+		local reading = assert(rows.open_to_read(library, path))
+		local get = reading:query("select n from kept")
+		eq(get:one({}), true) eq(get:number(1), 7)
+		fails("readonly", reading.run, reading, "insert into kept values (8)")
+		reading:close()
+	end)
+end
+
 function T.what_is_wrong_is_said()
 	with_file(function(path, directory)
 		eq(select(2, rows.open(library, directory.path .. "/none/kept")), "cannot open " .. directory.path .. "/none/kept")

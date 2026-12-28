@@ -1133,3 +1133,6 @@ check/walk.lua: only the right of: #results > 1 and present[1] and #present < #r
 check/walk.lua: only the right of: type.kind == "literal" and type.base == STRING
 check/walk.lua: only the right of: type.kind == "literal" and type.base == STRING and type.value
 check/walk.lua: only the right of: type.kind == "lost" and type
+
+== Nothing is numbered 0, so nothing is renamed from it, and 0 stays 0 either way
+check/interface.lua: >= for >: values[at] > 0

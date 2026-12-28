@@ -10,8 +10,8 @@ return s.first({
 	-- As many as fit on a line of `is(a, A); is(b, B)`. What declares a type has its own.
 	s.when(s.all({ s.last_is("CallStatement"), s.next_is("CallStatement"), s.next_fits(WIDTH) }), gap(at("Annotation", "statements ;", "statements ;"), "space")),
 	gap(at("Annotation", "statements ;", "statements ;"), "line"), s.spelling("annotation semicolons", "on one line"),
-	-- A block goes on its own lines when it holds more than one statement or doesn't fit.
-	pieces.blocks(s.all({ s.no(s.more_than(1, pieces.BLOCKS)), s.fits(WIDTH) })),
+	-- A block goes on its own lines when it holds more than one statement or another block, or doesn't fit.
+	pieces.blocks(s.all({ s.no(s.more_than(1, pieces.BLOCKS)), s.no(s.has_block()), s.fits(WIDTH) })),
 	-- Empty lines between statements: those of the author. By a rule instead: pieces.blanks_around_long(WIDTH)
 	pieces.author_blanks,
 	-- The fields of a declared type that doesn't fit have a line each. All other tables have as many items on a line as fit.

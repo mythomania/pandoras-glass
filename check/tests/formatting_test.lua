@@ -58,7 +58,7 @@ local function condition()
 	local width = pick({ 20, 60, 100 })
 	local one = pick({
 		s.fits(width), s.first_line_fits(width), s.last_opens(width), s.next_fits(width), s.next_spans(width), s.last_spans(width),
-		s.ends_with("Function Table"), s.next_is("Table Call"), s.last_is("Function"), s.more_than(random(0, 2), pick({ "items", "args", "body", "key" })), s.only("Name String Number"),
+		s.ends_with("Function Table"), s.next_is("Table Call"), s.last_is("Function"), s.more_than(random(0, 2), pick({ "items", "args", "body", "key" })), s.only("Name String Number"), s.has_block(),
 		s.inside(pick({ "Call", "Table", "Function" })),
 	})
 	return random(4) == 1 and s.no(one) or one
@@ -234,6 +234,28 @@ for _, can_exchange in ipairs({ true, false }) do
 end
 
 local own = assert(formatter.new(tools, outside.library("formatting.repository")))
+-- Which blocks this repository has on one line: { source, what it becomes }, the same if there is no second.
+for _, case in ipairs({
+	{ "for _, one in ipairs(all) do if one then return true end end", "for _, one in ipairs(all) do\n\tif one then return true end\nend" },
+	{ "while a do for i = 1, 2 do if b then c() end end end", "while a do\n\tfor i = 1, 2 do\n\t\tif b then c() end\n\tend\nend" },
+	{ "repeat do a() end until b", "repeat\n\tdo a() end\nuntil b" },
+	{ "do repeat a() until b end", "do\n\trepeat a() until b\nend" },
+	{ "if a then b() else do c() end end", "if a then\n\tb()\nelse\n\tdo c() end\nend" },
+	{ "if a then b(function() c() end) end", "if a then\n\tb(function() c() end)\nend" },
+	{ "local f = function() return { a = function() return 1 end } end", "local f = function()\n\treturn { a = function() return 1 end }\nend" },
+	-- What is in the condition isn't in the block.
+	{ "if any(all, function(one) return one end) then return true end" },
+	-- A function that is written as an expression has no block.
+	{ "if a then b(x -> x + 1) end" },
+	{ "if a then b() else c() end" }, { "for i = 1, 2 do a(i) end" }, { "function a() return 1 end" }, { "a(function() b() end)" },
+}) do
+	local wanted = (case[2] or case[1]) .. "\n"
+	local edits, new = own.edits(case[1] .. "\n")
+	if not edits or new ~= wanted then
+		fail("the repository's style makes this:", new, "and not this:", wanted)
+	end
+end
+
 local LONG = 5000
 for name, text in pairs({
 	concatenation = "return a" .. (" .. a"):rep(LONG), sum = "return a" .. (" + a"):rep(LONG), methods = "return a" .. (":b()"):rep(LONG), calls = "return a" .. ("()"):rep(LONG),

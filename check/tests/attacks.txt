@@ -5835,10 +5835,13 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 97 what ipairs returns, tested the other way around
 2: 's' is an Iteration, which has no field 'x'
 == 97 a key twice in a literal, the first with a value that isn't constant
+2: the key 'kind' is in this table twice
 6: no field 'foo' on 't'
 == 97 an item twice in a literal, by its place and by its key
+2: the key '1' is in this table twice
 3: no field 'foo' on 't'
 == 97 a key twice in a literal, the last with a value that isn't constant
+2: the key 'kind' is in this table twice
 3: no field 'foo' on 't'
 == 97 tests of two fields that read the same with spaces
 6: '+' needs a Number, but 'e.n' is a String

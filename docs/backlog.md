@@ -139,13 +139,10 @@ has to run on the stock LuaJIT, only slower (the assistant's condition).
 - `bin/luajit` and `bin/everything` as shell made from Lua: open obstacles.
 - "Who uses this" and "what else changed when a similar feature was added" worked as lookups; asking for a place with all it is
   linked to didn't (45 % of what a change needed).
-- The checker should refuse a table with the same key twice (`lua/everything/thing_window.lua` has one).
-- Password fields are written into a page as ordinary text; whether a page can reach one wasn't checked.
 - The compressed files in `data/x11-locale/` differ in bytes, not in content, when made anew.
 - The workflows in `.github/workflows/` have never run.
 - SQLite is bound directly now (`lua/c/sqlite.lua`). Its aarch64 library was never run. The layer can't say two things yet that the
   next libraries need: memory that C allocates and Lua has to free, and a pointer that C both reads and moves forward.
-- `rows.open_to_read` makes a missing file, though its comment says that the file has to exist.
 - The type checker's nine causes of unsoundness are closed by general rules, and no program is known that it accepts and that then fails.
   Still refused though correct: `pairs` stored under an annotated function type, and using `b` after testing only `a` in
   `local a, b = s:match(...)`. What the guard doesn't notice is listed in `check/tests/unnoticed.txt`.
@@ -153,8 +150,6 @@ has to run on the stock LuaJIT, only slower (the assistant's condition).
   `tests/all.lua`. Still out: Unicode's own test files, the keymaps compared with libxkbcommon, and what needs a program that the
   development shell doesn't have. Page layout differs from Chromium in 47 of 150 random pages, not all causes known
   (`tests/run.lua by_hand/pages_laid random`). Six generated files for pages differed from what their generator makes; nothing checks that.
-- Dividing a disk anew: a volume whose format isn't recognized is listed as removed, without a warning that its data is lost
-  (`plan_parts` in `lua/disks/division.lua`). It should warn, as the old test expects.
 - Connecting a device again with a new link leaves its earlier access valid, so ending only one of the two doesn't cut it off.
 - **How an operation says how it ended** is unsolved. Every one gives a `Result` with five endings, so by its type even reading a file can
   end with "it's unknown whether it happened". Looked at: an ending for each operation, callbacks for each ending, `Result(T, E)`,
@@ -164,8 +159,8 @@ has to run on the stock LuaJIT, only slower (the assistant's condition).
 - `terminals: interrupts_here` fails now and then, about 1 in 8 under load; the cause isn't known.
 - `inline_for_typechecking()` was settled on December 23 for any function, and then left out when the checker was written, without a
   decision. Unfolding doesn't always end (a function passed to itself), which has to be noticed.
-- The formatter is in and switched off (`formatting` in `check/repository.lua`; docs/types.md, "Formatting"). Before it is used: a short
-  block may stay on one line only if there is no other block in it. The app's editor doesn't call it yet, and it wasn't run on Windows.
+- The formatter is in and switched off (`formatting` in `check/repository.lua`; docs/types.md, "Formatting"). The app's editor doesn't call it yet, and
+  it wasn't run on Windows.
   The generators that need downloaded sources weren't run with it.
 - What the computer gives the program has types now (`lua/computer/abilities.lua`), and the files that start the app are checked.
   Not run since: Windows, and anything that needs D-Bus.
