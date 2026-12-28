@@ -170,7 +170,8 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 ## Performance and hardware
 
 - "what i think is subpar perf at all feels kinda unacceptable... like if we are basically intentionally slower than we could be then why".
-- "asymptotics. 'just' go through a list", "sounds like bad asymptotics :/". Never assume how many items there will be: for "a few dozen" rules the user
+- "asymptotics. 'just' go through a list", "sounds like bad asymptotics :/". "if your asymptotics are bad someone WILL run into the
+  pathological case, full stop". Never assume how many items there will be: for "a few dozen" rules the user
   said "you mean a few hundred thousand". The cost of a frequent operation may depend on the size of its result, not on the total amount of data. This is
   about complexity, which is visible in the code, and doesn't ask for made-up datasets. Known problems are in finding.md.
 - "ideally we work on any hardware someone could grab a hold of this thing". Don't rely on a GPU, a recent CPU or a lot of memory. Drawing by

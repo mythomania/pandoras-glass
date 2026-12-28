@@ -35,9 +35,11 @@ These come before everything below, as annotating and formatting now would write
 
 "pretty important" (the user, December 29), so it goes beside the list above and not after it. The order is the assistant's.
 
-1. **Every type name and every member name is declared once,** in plain records too, as a check of our conventions and not of the type
-   checker, first for new code. Several types can have the same field if they say that it is the same one; how is open. Names from
-   outside, such as the browser's, are only used where we talk to it.
+1. **Every type name and every member name is declared once,** in plain records too. The check is built (types.md, "Our conventions"); what
+   broke it before is in `check/repeated_types.txt` and `check/repeated_members.txt`. Several types have the same field if `extends` says so.
+   Open: how the cases of a `OneOf` share the field that tells them apart, and how types share a field that is optional or narrower in
+   one of them. Until then, new code that needs this adds to the list. Names from outside, such as the browser's, are only used where we
+   talk to it.
 2. **Types that are declared more than once:** 729 of 2,081 names (report ad2d62fd697a65ca7). 98 groups are surely one thing, such as 28
    rectangles, and become one before `File` is designed. `Options` alone is declared 528 times.
 3. **Rules of form as data:** a form that is refused, what is written instead, and nothing about either in the program. "forbidding
@@ -90,8 +92,8 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
   can't define their own". `shows_danger` is what it would replace first.
 - **Interfaces as code,** with a value for each field, so that metadata has something to be on (everything.md, "Interfaces"). Not
   built. The type should come from that code, without being declared a second time; how isn't known. Members are found by name.
-- **No two of our interfaces have a member of the same name,** enforced by a convention of ours, not by the type checker. Not
-  built. Where two would, they are cut by what things are and not by what the code using them needs. An idea, not decided: to
+- **No two of our interfaces have a member of the same name,** enforced by a convention of ours, not by the type checker (types.md, "Our
+  conventions"). Where two would, they are cut by what things are and not by what the code using them needs. An idea, not decided: to
   compare the words of names, without case and underscores, also with names from outside such as the browser's.
 - **Types with the same name.** At least 21 are called `Item`, 16 `File`, and more `Entry`. Each is either badly named or the same
   thing declared again, as those of the menus in `lua/ui/` may be. First a list of all, with which of the two each is.
@@ -208,6 +210,20 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   waits (`finishing`) leaves something open without a word; only a pass over the whole program can refuse a pause where none is possible,
   such as in drawing; the JavaScript for it isn't generated yet; the one `error` in `lua/pausing.lua` goes. The user on the idea in
   general, before the trial: "weird control flow just seems... bad in general".
+- **Failures, stopping and cleanup: where the conversation of December 29 got to.** Nothing is decided; what isn't quoted is the assistant's thinking.
+  - `OneOf` for enums is "slop" to the user. Of its 764 uses, 541 are only fixed texts, 161 only types of ours, 62 have `Number` or `String`. An enum of
+    plain values (`M.gone = {}` with a named type `{}`) works in the checker today, except that any `{}` passes as one; a newtype would stop that.
+    Values that carry something are "just DUs but idk about unions". A closed list of cases doesn't fit what can go wrong behind an interface.
+  - So a problem could be an interface that answers what code asks of it, such as whether trying again helps. The user's measure: "either the way we handle it is
+    consistent or it's not one thing". By it, being stopped isn't a problem.
+  - Stopping could mean that the function is never continued, and that everything opened through what it was handed is closed. A `defer` for state of
+    one's own. The user: "coroutines as objects in general are questionable". Not solved: two that wait for the same answer, and closing that itself takes time.
+- **Waiting before what can't be taken back,** such as "undo send" for mail (the user's idea, "maybe for e.g. destructive actions"): it says what is true, "Sending in
+  10 seconds", "with send now button in case laptop super out of battery". It doesn't replace the question before deleting permanently, as nobody may be there
+  to stop it.
+- **`poll` in `lua/linux/sockets.lua`** goes through all open connections at every wait. `epoll` doesn't; it refuses ordinary files, which stdin can be.
+- **`dig`, `netcat`, IRC, HTTP requests, services described by OpenAPI or GraphQL:** the code below exists in part, and nothing in the app offers it. Missing below: other
+  records than addresses, UDP. ~/git/lua has a lookup with all kinds of records (`lib/dns`).
 - Closing an image window: "sometimes closing image window takes a while idk why" (the user). Closed pictures have been freed since; whether that was it isn't known.
 - `tests/by_hand/running_test.lua` can leave its endless loops running: 12 were found after five hours, each using a whole core. They
   have to end with the test, also when it is stopped or fails.
