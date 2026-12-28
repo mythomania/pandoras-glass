@@ -612,6 +612,15 @@ The user went through docs/questions.md. Their words, by entry:
   without a choice takes the one the code uses most, written into the settings once; the check command writes, continuous
   integration only checks, the app writes on Ctrl+S.
 
+- December 28, decisions on annotations and consistency, continued. To the three proposals in the entry above: "yes although
+  for some things we'd want fuller composability and/or 'base' styling should never rule out composed (and we can possibly infer
+  some conditionals depending on whether 'exceptions' can be grouped)"; to "the check command writes fixes": "optionally". A
+  style is not a base with conditions on it: to "It's a base": "no". Asked of the primitives: "how would they encompass the
+  entire syntax tree"; "indentation? how to change how much? what about continuation lines? etc etc". How to proceed was left
+  to the assistant ("up to u"), who chose: annotations first, then the formatter; the check command writes unless that is
+  turned off; keeping the author's blank lines is possible in a style but not used in this repository's; layout and spelling
+  are covered completely, rewrites to another tree only where someone has added one.
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
