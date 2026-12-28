@@ -852,9 +852,9 @@ collection of programs written to get something unsound past the type checker; `
 how it is run and what the first run after the restoring found. Open: what of it runs with every `check/all`. Taken until that is
 settled: the programs that attack it, those with a known outcome, and the guard of what it keeps between runs and of its processes
 (`tests/attack_test.lua`, `tests/known_test.lua`, `tests/kept_test.lua`; together under a second more for a run that finds everything
-kept); `check/tests/all` is run by hand after a change to the checker.
+kept); `check/run tests/all.lua` is run by hand after a change to the checker.
 
-Also open: the mistakes that `check/tests/mistakes` plants in `kept.lua`, `uses.lua`, `workers.lua` and `check.lua` and that only cost
+Also open: the mistakes that `check/run tests/plant.lua` plants in `kept.lua`, `uses.lua`, `workers.lua` and `check.lua` and that only cost
 time, or that an error elsewhere hides, are not in `unnoticed.txt`, so a run with another seed can name one. Taken: none was added
 there; whether they are listed is the user's to say.
 
@@ -865,18 +865,18 @@ run on its own, by hand after a change to the compiler; `check/all` and `page/bu
 `docs/javascript.md`, "Tests", says what it covers and what its first run found. Open, for the user:
 
 - **TypeScript ran on December 28, and fails.** The first runs had no `tsc`. The tools are declared in `flake.nix` now and pinned by
-  `flake.lock` (Node 24.22.2, TypeScript 7.0.2, Chromium 158, Firefox 160): `nix develop --command check/javascript/tests/all`, or
+  `flake.lock` (Node 24.22.2, TypeScript 7.0.2, Chromium 158, Firefox 160): `nix develop --command check/run javascript/tests/all.lua`, or
   `.envrc` with nix-direnv. With them, TypeScript finds 573 errors in the page as `page/build` makes it, and errors in all 40 random
   modules. So "TypeScript checks the output in strict mode" does not hold of today's page. Open: whether the compiler, the page's own
   JavaScript or the settings in `tsconfig.json` change for it.
 - The random module of seed 25 is not the same in every run (two of three runs of `check/run javascript/tests/random_test.lua 25 40`
   printed the same, one another), so the number of errors TypeScript counts in it varies. Not looked into.
-- The shell of `flake.nix` leaves out what `tools/native.sh` and `tools/luajit.sh` need: they build on Alpine with `apk`, and for
+- The shell of `flake.nix` leaves out what `tools/native.lua` and `tools/luajit.lua` need: they build on Alpine with `apk`, and for
   Windows with MinGW-w64, so they don't run from that shell as written. Open: whether the shell should be able to rebuild the bundled
   libraries.
 - Five programs of the removed `tests/page/` (they drive the UI's modules with random steps and say what happened, for the comparison of
   LuaJIT, Node and the browsers) and `tests/apart` (it keeps a test's browsers from the folders, the screen and the network of whoever runs
-  it) came back with it, as `check/javascript/tests/page/` and `check/javascript/tests/apart`. Taken, as the collection compares nothing of
+  it) came back with it, as `check/javascript/tests/page/` and what is `tools/apart.lua` now. Taken, as the collection compares nothing of
   the UI without them; the rest of `tests/` stays removed.
 - Not back, as they test the line and not the compiler, and need more of `tests/`: `line_cases.mjs` and `line_random.mjs`. With them went
   the one run of a compiled `handed.js` against `handed.lua` over a line, and TypeScript over a page with a `handed.js`. The second can't
@@ -944,7 +944,7 @@ Open:
 ## GitHub CI (December 28, 2026)
 The user: "not on push eww", "i mean see fucking crescent master ci". Three workflows after crescent's (`.github/workflows/`), none of which has run:
 "Build vendored binaries" builds what of `bin/` and `native/` has another pin than the recorded one and commits it; "CI" is `check/all` and the claims
-comparison; "CI (full)" is those and `check/tests/all` on Linux x86-64, Linux aarch64 and Windows, and `check/javascript/tests/all` with the tools of
+comparison; "CI (full)" is those and `check/run tests/all.lua` on Linux x86-64, Linux aarch64 and Windows, and `check/run javascript/tests/all.lua` with the tools of
 `flake.nix`. Taken by the agent that wrote them, not settled by the user:
 
 - **Nothing runs on a push.** crescent's "CI" runs on each push and pull request to master, and its build of binaries on each push that changes a

@@ -338,7 +338,7 @@ Built, in the tree (`data/schemas.lua`, `schema_names.lua`, `description.lua`):
 - **Which schema a file has** is as in VS Code and its YAML extension ([R](https://github.com/microsoft/vscode-json-languageservice/blob/main/src/services/jsonSchemaService.ts), [R](https://github.com/redhat-developer/yaml-language-server/blob/main/src/languageservice/services/yamlSchemaService.ts)): what the file names itself
   (`# yaml-language-server: $schema=`, `#:schema` in TOML, then `$schema`), then `schemas.files` in the settings, then SchemaStore's list. Only the highest applies; if several of its patterns fit, all their schemas do. *Different from VS Code for JSON,* which joins the settings with what extensions bring: a wrong entry in the list couldn't be corrected then.
   *Different, too:* in the settings it's a pattern and its schema, without "!"; "none" takes the schema away. "Choose schema…" writes there and never into the file.
-- **The list ships,** so no name of a file is sent anywhere: 1514 addresses with 3235 patterns, 32 KB. `tools/schemas.sh` makes it again; as each update adds that much to the history, only when there's a reason. Looking a name up takes 2 to 3 ms [T].
+- **The list ships,** so no name of a file is sent anywhere: 1514 addresses with 3235 patterns, 32 KB. `bin/luajit tools/schemas.lua` makes it again; as each update adds that much to the history, only when there's a reason. Looking a name up takes 2 to 3 ms [T].
 - **From the network only when the person says so,** with the whole address in sight, as a file from somebody else can name any address and so learn that it was opened. "Always download from…" holds for a site, and is in the settings. Where an address leads elsewhere, or a schema refers to others, that is asked for as well. Only over TLS. It's kept in the cache
   then, and gotten again with "Update schema". A schema on this computer is read as data; what it refers to is asked for like all else.
 - **Never from this computer or the local network because a file says so,** only if the person entered it: checked for the name, for each address that the name turns out to have (it connects to the very ones that were checked), and after redirections (`linux/dialing.lua`, `net/dns.lua`).
@@ -554,7 +554,7 @@ impl; a language server's semantic tokens can be a second, laid over the first. 
 
 **Tree-sitter as a library, in a locked process** (`lua/locked`), one for each open text that is seen. The process has the text, the tree and the grammar, and neither files nor network. A broken text can at worst color itself wrongly.
 
-- `native/libcolors.so`: tree-sitter and a small file of ours in C, as `librows.so` is for SQLite. It keeps the text in pieces, so nothing calls back into Lua. Grammars are libraries beside it, built by `tools/native.sh`.
+- `native/libcolors.so`: tree-sitter and a small file of ours in C, as `librows.so` is for SQLite. It keeps the text in pieces, so nothing calls back into Lua. Grammars are libraries beside it, built by `tools/native.lua`.
 - **A grammar's library runs code as soon as it's loaded,** which is before the process locks itself, as nothing can be loaded afterwards. For grammars that we build from their source that's fine. Before one that a person adds is loaded, a first
   wall goes up (`colors_shut`), which already refuses network, programs and all files but these libraries; then comes the second. Where the kernel can't do that, only those that ship are loaded.
 - **One question at a time:** what was typed since the last one, through memory that both have, and which lines are in sight. The answer has the marks for these. While it calculates, edits are collected, so it's never behind by more than one.
@@ -581,7 +581,7 @@ statement can still lose its colors, as the parser leaves its words out.
 
 **What a language costs** is its library, one to four files with queries, and a line in `writing/shipped_languages.lua`. Nothing of one is opened before a text needs it; knowing all 103 takes the start of the program half a millisecond [T].
 A text whose language has no library here is plain, and nothing else happens. So it is with seven large grammars that aren't in the repository (agda, d, fsharp, hlsl, lean, tlaplus, verilog), and with all of them on aarch64, where
-none has been run yet: `tools/native.sh DIR linux-x86_64 languages` builds them from their pinned sources, to be copied into `native/linux-x86_64/languages`.
+none has been run yet: `bin/luajit tools/native.lua DIR linux-x86_64 languages` builds them from their pinned sources, to be copied into `native/linux-x86_64/languages`.
 
 **Where they come from:** [arborium](https://github.com/bearcove/arborium), which looks after about a hundred grammars and their queries, from version 2.17.0 of its packages; only the C sources and the queries are taken. Three don't: Rust, as
 its grammar there is twice as large and comes from a source that says nothing about its license; Markdown, as there is none there for what is within a line; and Jinja2, whose grammar is from normalize, with queries written here.

@@ -655,4 +655,4 @@ headers, claims and library), `lua/things/reading.lua` and `lua/things/history.l
 - a page compared with the window for large text and for what is said (two parts of `tests/page_test.lua`; its other parts are still there);
 - the controls used in a page with real keys, and a script that takes over the HTML late (`tests/used_test.lua`);
 - menus, selects and dialogs in a window (`tests/controls_test.lua`);
-- the line and the store with several devices, restarts and power cuts (`tests/page/songs_random.mjs`), and a page compiled into one file from a hand-written script (in `check/javascript/tests/all`).
+- the line and the store with several devices, restarts and power cuts (`tests/page/songs_random.mjs`), and a page compiled into one file from a hand-written script (in `check/javascript/tests/all.lua`).
