@@ -357,6 +357,12 @@ The user went through docs/questions.md. Their words, by entry:
   normal people its basically delete right?"
 - The breadth list from another session (trash view with restore, drives, remote folders, bookmarks and tags, git status, printing,
   help; then mail, calendar, chat, photo library, passwords, system settings), most useful first: "order most useful first: yeah"
+  Asked about on December 28 and added to it: "music/anime/manga/library/etc apps", and "local documentation/help for stuff".
+  Where they go in the order is open. By "One app" above, they are kinds of things in this program, not programs of their own.
+  `lua/linux/manuals.lua` finds and reads installed manual pages about commands; nothing shows them as documentation yet.
+  On the documentation: "need this for many languages as well! as well as apps. bc like what if ur offline bc internet die."
+  And for our own: "eventually we'll want best in class quality docs for our stuff (through doc generator and/or reader)
+  because an 'everything' without docs just doesnt meet the bar".
 - The menu with all actions, the fact: "no i just opened it and it LITERALLY takes up the full screen. ~110% height; ~97% width"
 - History: "btw no undo history view yet?"
 - Settings and packages: "ooo i wonder if ~/git/rhizone/settings/ would be important"; to my talk of wiring it in: "??? who said
@@ -621,6 +627,10 @@ The user went through docs/questions.md. Their words, by entry:
   turned off; keeping the author's blank lines is possible in a style but not used in this repository's; layout and spelling
   are covered completely, rewrites to another tree only where someone has added one.
 
+- December 28, tests and Windows. "no useless tests, we can bring back tests that don't assert that the feature is the
+  feature". This replaces "no tests" wherever it is written here: that was a misreading, and what was removed under it is
+  being sorted. For trying things on a real Windows there is a virtual machine with Windows 11 ("loophole vm").
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
@@ -648,4 +658,4 @@ headers, claims and library), `lua/things/reading.lua` and `lua/things/history.l
 - a page compared with the window for large text and for what is said (two parts of `tests/page_test.lua`; its other parts are still there);
 - the controls used in a page with real keys, and a script that takes over the HTML late (`tests/used_test.lua`);
 - menus, selects and dialogs in a window (`tests/controls_test.lua`);
-- the line and the store with several devices, restarts and power cuts (`tests/page/songs_random.mjs`), and a page compiled into one file from a hand-written script (in `check/javascript/tests/all`).
+- the line and the store with several devices, restarts and power cuts (`tests/page/songs_random.mjs`), and a page compiled into one file from a hand-written script (in `check/javascript/tests/all.lua`).

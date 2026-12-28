@@ -1,9 +1,9 @@
 -- Writes data/x11-locale/, the X locale data input.compose_files falls back to when the system has no X locale directory, from libX11's
--- sources (tools/sources.txt pins the release; tools/compose_tables.sh fetches it and runs this):
+-- sources (tools/sources.txt pins the release, which is fetched):
 --
---   bin/luajit tools/compose_tables.lua LIBX11 [OUT-FOLDER]
+--   bin/luajit tools/compose_tables.lua [OUT-FOLDER]
 --
--- OUT-FOLDER has to exist. The files are made as libX11's nls/Makefile makes them: each .pre file through the C preprocessor (WCHAR32=1) and
+-- Needs: curl, tar with xz. The files are made as libX11's nls/Makefile makes them: each .pre file through the C preprocessor (WCHAR32=1) and
 -- cpprules.in's CPP_SED_MAGIC; compose.dir and locale.alias then get the extra "name: value" lines of nls/Makefile.am. The installed X locale
 -- directory's path (X11_LOCALEDATADIR, used by include statements) becomes %S, which the reader expands to the directory in use.
 --
@@ -16,11 +16,12 @@
 local root = arg[0]:match("^(.*)tools/[^/]*$")
 root = root == "" and "." or root:sub(1, -2)
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
-modules.install()
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, log = print })
-local gzip = modules.require("deflate")(sys.memory).gzip
-local source = assert(arg[1], "tools/compose_tables.lua LIBX11 [OUT-FOLDER]") .. "/nls/"
-local out = (arg[2] or root .. "/data/x11-locale") .. "/"
+local programs = dofile(root .. "/tools/programs.lua")(root, modules)
+local sources = modules.load(root .. "/tools/sources.lua")()(programs)
+local gzip = modules.require("deflate")(programs.memory).gzip
+local out = (arg[1] or root .. "/data/x11-locale") .. "/"
+-- The folder of the release that has these files, once it's there
+local source
 
 -- What the C preprocessor leaves of these files, which only use comments in lines of their own and conditions without nesting. Anything else is
 -- an error, since it would come out wrong. bind.preprocess is no help: it gives the tokens of C, and here the text between them counts.
@@ -96,36 +97,46 @@ local function write(name, data)
 	bytes = bytes + #data
 end
 
-local compose_dir = name_value_file("compose.dir.pre")
-write("compose.dir.gz", gzip(compose_dir))
-write("locale.alias.gz", gzip(name_value_file("locale.alias.pre")))
+local function write_all()
+	local compose_dir = name_value_file("compose.dir.pre")
+	write("compose.dir.gz", gzip(compose_dir))
+	write("locale.alias.gz", gzip(name_value_file("locale.alias.pre")))
 
-local texts, directories = {}, {}
-local function take(directory)
-	if texts[directory] then return end
-	texts[directory] = joined(made(directory .. "/Compose.pre"))
-	directories[#directories + 1] = directory
-	for included in ("\n" .. texts[directory]):gmatch('\ninclude "%%S/([^/"]+)/Compose"') do take(included) end
-end
-for line in compose_dir:gmatch("[^\n]+") do
-	local directory, locale = line:match("^([^#%s][^%s:]*)/Compose:?%s+(%S+)")
-	local codeset = locale and locale:match("%.([^@]*)")
-	if codeset and codeset:lower():gsub("[^%l%d]", "") == "utf8" then take(directory) end
-end
-table.sort(directories)
-
-local numbers, count, index = {}, 0, {}
-for i, directory in ipairs(directories) do
-	local text = texts[directory]
-	if not numbers[text] then
-		count = count + 1
-		numbers[text] = count
-		write(count .. ".gz", gzip(text))
+	local texts, directories = {}, {}
+	local function take(directory)
+		if texts[directory] then return end
+		texts[directory] = joined(made(directory .. "/Compose.pre"))
+		directories[#directories + 1] = directory
+		for included in ("\n" .. texts[directory]):gmatch('\ninclude "%%S/([^/"]+)/Compose"') do take(included) end
 	end
-	index[i] = directory .. " " .. numbers[text] .. "\n"
+	for line in compose_dir:gmatch("[^\n]+") do
+		local directory, locale = line:match("^([^#%s][^%s:]*)/Compose:?%s+(%S+)")
+		local codeset = locale and locale:match("%.([^@]*)")
+		if codeset and codeset:lower():gsub("[^%l%d]", "") == "utf8" then take(directory) end
+	end
+	table.sort(directories)
+
+	local numbers, count, index = {}, 0, {}
+	for i, directory in ipairs(directories) do
+		local text = texts[directory]
+		if not numbers[text] then
+			count = count + 1
+			numbers[text] = count
+			write(count .. ".gz", gzip(text))
+		end
+		index[i] = directory .. " " .. numbers[text] .. "\n"
+	end
+	write("index", table.concat(index))
+	-- What an earlier release had more of.
+	local more = count + 1
+	while os.remove(out .. more .. ".gz") do more = more + 1 end
+	print(out, #directories .. " locale directories, " .. count .. " distinct Compose files, " .. bytes .. " bytes")
 end
-write("index", table.concat(index))
--- What an earlier release had more of.
-local more = count + 1
-while os.remove(out .. more .. ".gz") do more = more + 1 end
-print(out, #directories .. " locale directories, " .. count .. " distinct Compose files, " .. bytes .. " bytes")
+
+programs.main("compose_tables.lua", function()
+	programs.make_dirs(assert(programs.files.written(out)))
+	programs.temporary(function(work)
+		source = sources.fetch("libx11", work) .. "/nls/"
+		write_all()
+	end)
+end)
