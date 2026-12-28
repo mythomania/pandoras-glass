@@ -5,6 +5,9 @@
 -- If it started a process or read a file past `read`, that is all of lua/, tests/, data/, native/ and bin/. KEEP=no runs it anyway.
 -- check/cache.lua keeps that, where the type checker's results are.
 --
+-- Those in tests/by_hand/ are slow or use a program of the development shell (flake.nix): tests/all runs them, there, and check/all
+-- doesn't. One of them alone: run.lua by_hand/<name>. They run each time.
+--
 -- The tests run inside, as the library does. Each file is handed what tests/support.lua returns.
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/.."
 local name = assert(arg[1], "which test?")
@@ -52,7 +55,7 @@ local ALL = "*"
 local function digest_now(path) return path == ALL and digest_of_all() or digest(path) end
 
 local place = os.getenv("TESTS_KEPT") or os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") or "") .. "/.cache"
-local is_whole = #arg == 1 and os.getenv("KEEP") ~= "no" and place:sub(1, 1) == "/"
+local is_whole = #arg == 1 and not name:find("/", 1, true) and os.getenv("KEEP") ~= "no" and place:sub(1, 1) == "/"
 local store, key
 local function open_store()
 	-- cache.lua finds its place in the environment, which is another one in here.
@@ -95,6 +98,7 @@ end
 local library = sandbox.modules(root .. "/lua/", nil, noted_read)
 local modules = sandbox.modules(root .. "/tests/", library, noted_read)
 local support = modules.load(root .. "/tests/support.lua")({
+	load = function(own) return modules.load(root .. "/tests/" .. own) end,
 	root = root, ffi = ffi, jit_off = jit.off, jit_flush = jit.flush, clock = os.clock, collectgarbage = collectgarbage,
 	library = library.require, compile = loadstring, architecture = architecture, read = noted_read, note = note,
 	note_all = function() note(ALL) end,
@@ -125,6 +129,17 @@ function support.run(seconds, ...)
 	local printed = lines(table.concat(words, " ") .. " 2>&1; echo $?")
 	local status = table.remove(printed)
 	return status == "0", table.concat(printed, "\n")
+end
+-- Where a program of the development shell is: what this variable of the environment says, or the first of these names in PATH.
+function support.program(variable, ...)
+	note(ALL)
+	local path = os.getenv(variable)
+	if path and path ~= "" then return path end
+	for _, own in ipairs({ ... }) do
+		path = lines("command -v " .. quoted(own))[1]
+		if path then return path end
+	end
+	error("there is no " .. ((...) or variable) .. ": this test needs the development shell (flake.nix)", 2)
 end
 -- A number that whoever runs the tests can set in the environment.
 function support.setting(variable, usual) return tonumber(os.getenv(variable)) or usual end

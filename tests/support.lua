@@ -55,6 +55,7 @@ function parts.zlib() return require("inflate")(M.memory) end
 function parts.hb() return require("text.harfbuzz")(M.harfbuzz, M.memory) end
 function parts.png() return require("draw.png")(M.memory, M.zlib) end
 function parts.outline() return require("text.outline")(M.memory) end
+function parts.compositor() return outside.load("compositor.lua")(M) end
 function parts.paint() return require("text.paint")(M.memory, M.outline, M.png) end
 setmetatable(M, { __index = function(_, name)
 	local value = parts[name] and parts[name]()

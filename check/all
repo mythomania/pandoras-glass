@@ -12,7 +12,7 @@ if command -v flock > /dev/null; then
 	flock -n 8 || flock -n 9 || flock 8
 fi
 
-# Those of tests/ have a line each: tests/run.lua, which runs only what a change can have affected. tests/bind/all has the slow ones.
+# Those of tests/ have a line each: tests/run.lua, which runs only what a change can have affected. tests/all has those that are slow or need the development shell.
 # The three before them guard the checker itself: programs that it once let through unsoundly or that it has to judge in a known
 # way, and whether what it keeps between runs, or other processes, change what it prints. check/tests/all has the rest.
 {

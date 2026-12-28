@@ -1,0 +1,16 @@
+#!/bin/sh
+# Runs what check/all leaves out as it is slow or needs a program of the development shell, by hand and in that shell:
+#
+#   nix develop --command tests/all
+#
+# These are the files of tests/by_hand/ and, after them, tests/bind/all. JOBS: how many run at the same time, a quarter of the
+# cores without it.
+set -eu
+cd "$(dirname "$0")/.."
+JOBS=${JOBS:-$((($(nproc) + 3) / 4))}
+export JOBS
+result=0
+find tests/by_hand -name '*_test.lua' -printf '%f\n' | sed 's/_test\.lua$//' | LC_ALL=C sort |
+	xargs -P "$JOBS" -I{} sh -c 'result=0; printed=$(bin/luajit tests/run.lua "by_hand/{}" 2>&1) || result=1; printf "%s\n" "$printed"; exit "$result"' || result=1
+tests/bind/all || result=1
+exit "$result"
