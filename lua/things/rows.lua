@@ -53,11 +53,12 @@ local function why(self)
 	return self.library.sqlite3_errmsg(self.db) or ""
 end
 
-local function open(library, path, first, ms)
+-- makes: the file, if it isn't there
+local function open(library, path, makes, first, ms)
 	--: is(library, c_sqlite.Library)
-	--: is(path, String); is(first, String)
+	--: is(path, String); is(makes, Boolean); is(first, String)
 	--: is(ms, Number)
-	local _, db = library.sqlite3_open_v2(path, library.SQLITE_OPEN_READWRITE + library.SQLITE_OPEN_CREATE + library.SQLITE_OPEN_EXRESCODE)
+	local _, db = library.sqlite3_open_v2(path, library.SQLITE_OPEN_READWRITE + (makes and library.SQLITE_OPEN_CREATE or 0) + library.SQLITE_OPEN_EXRESCODE)
 	if not db then return nil, "cannot open " .. path end
 	-- No statement can damage the file on purpose, such as through writable_schema.
 	library.sqlite3_db_config_SQLITE_DBCONFIG_DEFENSIVE(db, 1)
@@ -73,12 +74,12 @@ local function open(library, path, first, ms)
 	self:wait(WAIT_MS)
 	return self
 end
---: is_function(open, { c_sqlite.Library, String, String, Number }, { Optional(Database), Optional(String) })
+--: is_function(open, { c_sqlite.Library, String, Boolean, String, Number }, { Optional(Database), Optional(String) })
 
 function M.open_to_read(library, path)
 	--: is(library, c_sqlite.Library)
 	--: is(path, String)
-	return open(library, path, "pragma query_only = 1; select count(*) from sqlite_master", WAIT_MS)
+	return open(library, path, false, "pragma query_only = 1; select count(*) from sqlite_master", WAIT_MS)
 end
 --: is_function(M.open_to_read, { c_sqlite.Library, String }, { Optional(Database), Optional(String) })
 
@@ -86,7 +87,7 @@ function M.open(library, path)
 	--: is(library, c_sqlite.Library)
 	--: is(path, String)
 	-- With a write-ahead log a small change costs no wait for the disk, and a power cut never leaves half of one.
-	return open(library, path, "pragma journal_mode = wal", OPENING_MS)
+	return open(library, path, true, "pragma journal_mode = wal", OPENING_MS)
 end
 --: is_function(M.open, { c_sqlite.Library, String }, { Optional(Database), Optional(String) })
 

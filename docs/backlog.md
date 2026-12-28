@@ -111,7 +111,6 @@ might as well think carefully about it".
 - The workflows in `.github/workflows/` have never run.
 - SQLite is bound directly now (`lua/c/sqlite.lua`). Its aarch64 library was never run. The layer can't say two things yet that the
   next libraries need: memory that C allocates and Lua has to free, and a pointer that C both reads and moves forward.
-- `rows.open_to_read` makes a missing file, though its comment says that the file has to exist.
 - The type checker's nine causes of unsoundness are closed by general rules, and no program is known that it accepts and that then fails.
   Still refused though correct: `pairs` stored under an annotated function type, and using `b` after testing only `a` in
   `local a, b = s:match(...)`. What the guard doesn't notice is listed in `check/tests/unnoticed.txt`.
