@@ -169,9 +169,9 @@ local M = {}
 -- is_gone(at): everything.things_at's: nothing was at this address when it was looked for last; nil: nobody looks
 -- stands(): window.stands' Stands, or nil
 -- versions: check(told): told() once the program's files are newer than what runs. restart(): it's to start again once it has ended. nil: neither is possible
--- loses(): whether what is changed now is gone when the computer starts anew (everything.starting.main)
+-- loses_changes(): whether what is changed now is gone when the computer starts anew (everything.starting.main)
 --: Options = {
---:   loses = Function({}, { Boolean }),
+--:   loses_changes = Function({}, { Boolean }),
 --:   remote = Optional(remote_places.Places),
 --:   licenses = Optional(String),
 --:   drop_draft = Function({ String }, {}),
@@ -2028,7 +2028,7 @@ function M.new(o)
 		end)
 		if not wants_folder then for _, one in ipairs(o.sources or {}) do searched[#searched + 1] = one end end
 		local introduced_by = not list and not wants_folder and introduction or nil
-		local lost = o.loses() and thing_windows.LOSES or nil
+		local lost = o.loses_changes() and thing_windows.LOSES or nil
 		local message = lost and introduced_by and lost .. "\n" .. introduced_by or lost or introduced_by
 		local function scopes()
 			local out, has = {}, {} --: is(out, List(String)); is(has, Set(String))
@@ -2335,7 +2335,7 @@ function M.new(o)
 		end
 		if show then show(own) end
 	end
-	program = { travel = travel, steps_in = places.in_folder, tabs = tab_groups.tabbing, asking = asked_now.row, loses = o.loses, closing = function(own, is_lost, go_on)
+	program = { travel = travel, steps_in = places.in_folder, tabs = tab_groups.tabbing, asking = asked_now.row, loses = o.loses_changes, closing = function(own, is_lost, go_on)
 		-- A window that goes with the program or the desktop wasn't closed by the person: whoever asked hears that the program ended.
 		if is_lost or is_ending then return go_on() end
 		is_passing[own.id] = asked_now.row(own.thing.at) ~= nil or is_passing[own.id]

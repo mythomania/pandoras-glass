@@ -62,7 +62,8 @@
 --     build_page(to) -> a stream to the process that writes the program of the app's web page to that file, or nil and why. It answers as lua/everything/page_start.lua says
 --     own_directory(which) -> the path of a directory that only this program uses, which is there then, or nil and why. which: "state", for what has to
 --       last, "cache", for what can be made again, "data", for what people keep with it, or "settings". own_path(which): the same, and it needn't be there
---       Where the system's folder can't be written to, both give the one that stands in for it (files.own_places). own_place(which): its Place. choose_place(path): the Place for a state folder that the person named
+--       Where the system's folder can't be written to, both give the one that stands in for it (files.own_places). own_places: linux.own_places', or nil where nothing stands in
+--     move_database(from, to, coming): things.moved_store's, or nil without SQLite
 --     home: the path of the person's own directory
 --     trash(at) -> files.trash' Trash. at: as disk_folders has it
 --     hear_shade(told) -> stop. told(is_dark): whether the desktop is dark, once that is known and whenever it changes; nothing is told where nobody knows
@@ -151,7 +152,7 @@ local terminals = require("terminals.starting")
 local trashes = require("files.trash")
 local windows = require("window.window")
 
---: Which = OneOf("state", "cache", "data", "settings")
+--: local OwnFolder = own_places.OwnFolder
 --: Graphics = {
 --:   list = Function({}, { List(cards.Card) }),
 --:   choose = Function({ String, Function({ String }, {}) }, {}),
@@ -174,10 +175,9 @@ local windows = require("window.window")
 --:   list_environment = Optional(Function({}, { List(String) })),
 --:   locale = String,
 --:   home = String,
---:   own_path = Function({ Which }, { Optional(String), Optional(String) }),
---:   own_place = Optional(Function({ Which }, { Optional(own_places.Place), Optional(String) })),
---:   choose_place = Optional(Function({ String }, { own_places.Place })),
---:   own_directory = Function({ Which }, { Optional(String), Optional(String) }),
+--:   own_path = Function({ OwnFolder }, { Optional(String), Optional(String) }),
+--:   own_places = Optional(own_places.OwnPlaces),
+--:   own_directory = Function({ OwnFolder }, { Optional(String), Optional(String) }),
 --:   only_one = Function({ String, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }),
 --:   answering = Optional(Function({ String, Function({ String, answering.Waiter }, {}) }, { Optional(Function({}, {})), Optional(String) })),
 --:   launch_token = Function({}, { Optional(String) }),
@@ -195,6 +195,7 @@ local windows = require("window.window")
 --:   last_commit = Function({ Function({ String }, { folders.Folder }) }, { earlier.Earlier }),
 --:   open_store = Function({ String }, { Optional(stores.Keeper), Optional(String) }),
 --:   open_index = Function({ String }, { filing.Filed }),
+--:   move_database = Optional(Function({ String, String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) })),
 --:   open_database = Optional(Function({ String }, { sqlite.Asking })),
 --:   libarchive = Optional(archives.Libarchive),
 --:   open_picture = Function({ sources.From, pictures.Opened, Optional(pictures.Known) }, { pictures.Request }),

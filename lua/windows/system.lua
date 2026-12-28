@@ -272,7 +272,7 @@ return function(opts)
 		end,
 		saving = function(told)
 			--: is(told, Optional(Function({ String, Boolean }, {})))
-			return saving({ start = start, files = disk, memory = memory, wait = turns.wait, log = log, told = told })
+			return saving({ start = start, files = disk, memory = memory, wait = turns.wait, log = log, told_failing = told })
 		end,
 		wake = turns.wake,
 		-- Nothing can listen there so far.
@@ -283,8 +283,8 @@ return function(opts)
 		own_directory = own_directory,
 		own_path = own_path,
 		-- TODO: Windows has no file system in memory that is always there, so nothing stands in for a folder that can't be written to.
-		own_place = nil,
-		choose_place = nil,
+		own_places = nil,
+		move_database = nil,
 		home = files.about(c.WIN_HOME) or "/C:/",
 		trash = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))

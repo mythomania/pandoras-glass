@@ -50,13 +50,13 @@ return function(o)
 		end
 		-- The one that runs is known by the folder that it was to use, also where that can't be written to and another stands in for it.
 		local known_as = directory
-		local place = require("linux.own_places")({ c = c, memory = memory, files = files, getenv = o.environment, name = nil }).choose(known_as)
-		local folder = place.path
+		local place = require("linux.own_places")(c, memory, files, o.environment, nil).state_place_for(known_as)
+		local folder = place.place_path
 		-- Where the one that runs listens: it can have chosen its folder when that could be written to, or when it couldn't. turn: after a socket at which nobody is, the next one is tried.
 		local function socket_at(turn)
 			--: is(turn, Number)
 			local there, own = {}, folder .. "/asked/answer.socket" --: is(there, List(String))
-			for _, one in ipairs({ folder, unpack(place.also()) }) do
+			for _, one in ipairs({ folder, unpack(place.other_paths()) }) do
 				local path = one .. "/asked/answer.socket"
 				if on_disk.kind(path) then there[#there + 1] = path end
 			end

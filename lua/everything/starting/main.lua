@@ -67,27 +67,26 @@ return function(outside, start)
 	local root, source, log, own_state, on_web, dropped, named, action = outside.root, start.source, start.log, start.state, start.web, start.dropped, start.named, start.action
 	local sys = outside.computer({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "sqlite" }, index_keeping = "everything/index_start.lua", process_name = require("everything.starting.process_names").name("everything/start") })
 	local home = sys.home
-	-- Where each kind of thing is kept: on the disk, or where nothing can be written there, in memory until the program ends (files.own_places). Everything below is handed the path and works the same in either.
+	-- Where each kind of thing is kept: on the disk, or where nothing can be written there, in memory (files.own_places). Everything below is handed the path and works the same in either.
 	local function place_for(which)
-		--: is(which, abilities.Which)
-		local own_place = sys.own_place
-		return own_place and own_place(which) or own_places.here(sys.files, assert(sys.own_path(which)))
+		--: is(which, own_places.OwnFolder)
+		local own = sys.own_places
+		return own and own.own_place(which) or own_places.here(sys.files, assert(sys.own_path(which)))
 	end
-	--: is_function(place_for, { abilities.Which }, { own_places.Place })
+	--: is_function(place_for, { own_places.OwnFolder }, { own_places.OwnPlace })
 	local function place_named(path)
 		--: is(path, String)
-		local choose_place = sys.choose_place
-		return choose_place and choose_place(path) or own_places.here(sys.files, path)
+		local own = sys.own_places
+		return own and own.state_place_for(path) or own_places.here(sys.files, path)
 	end
-	--: is_function(place_named, { String }, { own_places.Place })
+	--: is_function(place_named, { String }, { own_places.OwnPlace })
 	local state_place = own_state and place_named(assert(sys.files.written(own_state), "no folder can be called that")) or place_for("state")
-	local state = state_place.path
+	local state = state_place.place_path
 	local function prepare(path)
 		--: is(path, String)
 		local ok, why = sys.files.make_private(path)
 		if not ok then log("Can't create " .. path .. ": " .. tostring(why)) end
 	end
-	if state_place.trouble then log("The state is kept in memory until the app ends: " .. state_place.trouble) end
 	prepare(state)
 
 	local function asks_in(folder)
@@ -98,7 +97,7 @@ return function(outside, start)
 	-- Another start looks for itself where it can write, and hands over what it asks for there.
 	local function asked_in()
 		local out = { state .. "/asked" } --: is(out, List(String))
-		for _, one in ipairs(state_place.also()) do out[#out + 1] = one .. "/asked" end
+		for _, one in ipairs(state_place.other_paths()) do out[#out + 1] = one .. "/asked" end
 		return out
 	end
 	--: is_function(asked_in, {}, { List(String) })
@@ -131,7 +130,7 @@ return function(outside, start)
 		-- The same can have been asked for twice, such as by a start that failed.
 		local paths, by, is_given, is_in, acts = {}, nil, false, {}, {}
 		local all = asked.take()
-		for _, folder in ipairs(state_place.also()) do for _, one in ipairs(asks_in(folder).take()) do all[#all + 1] = one end end
+		for _, folder in ipairs(state_place.other_paths()) do for _, one in ipairs(asks_in(folder).take()) do all[#all + 1] = one end end
 		for _, one in ipairs(all) do
 			acts[#acts + 1] = one.action
 			for _, path in ipairs(one.paths) do
@@ -164,11 +163,33 @@ return function(outside, start)
 		if why ~= "it runs already" then log(why or "The program can't be started") end
 		return outside.exit(why == "it runs already" and #not_there == 0 and 0 or 1)
 	end
-	state_place.begin()
+	-- What earlier runs could only keep in memory. If it can't be put into the folder now, the program goes on where it is. Nothing in the folder is open yet.
+	local taken_over = {} --: is(taken_over, List(String))
+	do
+		local taking_over = require("everything.starting.taking_over")
+		local stands = require("files.stand_ins").new(sys.files, sys.memory.view)
+		local left = state_place.left_over()
+		while left do
+			local tells, why_not = taking_over.take(sys, state, left, taking_over.moved(stands, { place_for("data"), state_place }))
+			if not tells then
+				state_place = state_place.go_on_in(left, why_not or "it can't be written to")
+				state = state_place.place_path
+				-- What this start asked for itself is found at the other places.
+				asked = asks_in(state)
+				break
+			end
+			for _, one in ipairs(tells) do taken_over[#taken_over + 1] = one log(one) end
+			left = state_place.left_over()
+		end
+		state_place.begin_stand_in()
+		if state_place.is_stand_in then taking_over.begun(sys.files, state) end
+		taking_over.lead_on(sys.files, stands, state, { place_for("data"), state_place })
+	end
+	if state_place.why_stood_in then log("The state is kept in memory: " .. state_place.why_stood_in) end
 	local answering = sys.answering
 	if answering then
 		prepare(state .. "/asked")
-		answers = require("everything.starting.answers")({ serve = answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log, read_input = require("everything.starting.asking")({ sys = sys, directories = asked_in }).read_input, who_of = require("everything.starting.asking")({ sys = sys, directories = asked_in }).who_of })
+		answers = require("everything.starting.answers")({ serve = answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log, read_input = require("everything.starting.asking")({ sys = sys, asked_folders = asked_in }).read_input, who_of = require("everything.starting.asking")({ sys = sys, asked_folders = asked_in }).who_of })
 	end
 
 	local described = require("web.described")
@@ -178,7 +199,7 @@ return function(outside, start)
 	-- What the program saves for itself. So much may wait in memory before long texts wait instead (bytes).
 	starting_kept.before(sys.files, state, log)
 	-- Whether what people do is lost with the next start of the computer: by where it's kept, or as a file of the state can't be written at the moment. By the places alone, so what is saved elsewhere isn't meant, and nor is the cache.
-	local is_kept_for_good = state_place.lasts and place_for("data").lasts and place_for("settings").lasts
+	local is_kept_for_good = state_place.is_lasting and place_for("data").is_lasting and place_for("settings").is_lasting
 	local unwritten, losing = {}, changes.new() --: is(unwritten, Set(String))
 	local function loses()
 		losing:read("losing")
@@ -587,7 +608,7 @@ return function(outside, start)
 	local open_with = nil --: is(open_with, Optional(thing_windows.OpenWith))
 	if open_with_system then open_with = { is_on = open_with_system.is_on, set = open_with_system.set } end
 	local versions = versions_of.new({ source = source, root = root, id_path = state .. "/newest", files = sys.files, execute = function(line) outside.execute(line) end, wake = sys.wake, now_ms = sys.now_ms, own_state = own_state })
-	local made_program = require("everything.program").new({ loses = loses, history = listings.history, versions = versions, stands = sys.stands, hiding = require("everything.hiding").new({ set_hidden = sys.set_windows_hidden, stage = ways.stage, sound = function() return settings.now().sound.while_windows_hidden.value end }), origin_of = origins.new(sys.files), open_link = open_address and function(address, told) open_address(address, function(why) if why then told(why) end end) end, is_gone = things.is_gone, keeping = kept.keeping,
+	local made_program = require("everything.program").new({ loses_changes = loses, history = listings.history, versions = versions, stands = sys.stands, hiding = require("everything.hiding").new({ set_hidden = sys.set_windows_hidden, stage = ways.stage, sound = function() return settings.now().sound.while_windows_hidden.value end }), origin_of = origins.new(sys.files), open_link = open_address and function(address, told) open_address(address, function(why) if why then told(why) end end) end, is_gone = things.is_gone, keeping = kept.keeping,
 		download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, palette = shipped.palette, pick_color = function(got) pick(function(color) if color then got(color) end end) end, lists = listings.tools, copy_color = function() copy_color(nil) end, copies = copies, places = (function(all)
 			places_known = all
 			return saved_searches and saved_searches.named(all) or all
@@ -639,7 +660,7 @@ return function(outside, start)
 		end)(),
 		-- Things that have no place yet, such as a picture of the screen: with the state, as they're unsaved changes of nothing (docs/capture.md).
 		drop_draft = function(path) sys.files.remove(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts",
-		capture_screen = require("everything.starting.capture")(sys), blank_picture = require("everything.starting.asking")({ sys = sys, directories = asked_in }).blank_picture,
+		capture_screen = require("everything.starting.capture")(sys), blank_picture = require("everything.starting.asking")({ sys = sys, asked_folders = asked_in }).blank_picture,
 		write_file = function(path, bytes)
 			local ok, why = sys.files.replace_file(path, bytes, false)
 			return not ok and (why or "it can't be written") or nil
@@ -708,6 +729,7 @@ return function(outside, start)
 				hear_asked(true, function() made_program.start() end)
 				local said = early
 				if said then sys.wake(function() made_program.say(said) end, sys.now_ms() + 1000) end
+				if #taken_over > 0 then sys.wake(function() made_program.say(table.concat(taken_over, "\n")) end, sys.now_ms() + 1000) end
 			end
 			-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 			repeat
@@ -740,13 +762,15 @@ return function(outside, start)
 	disk.close()
 	saving.finish()
 	if answers then answers.stop() end
-	-- Before the next instance can start, which would begin with what is in them.
-	state_place.remove()
-	-- Only what this one used: one with another state can have the same cache and data.
-	for _, which in ipairs({ "cache", "data" }) do
-		local place = place_for(which)
-		if place.is_stand_in then place.remove() end
+	-- What stands in for the state and the data stays for the next start. Where a start only put what it asked for, nothing is left now, and only an empty folder can be removed so.
+	for _, one in ipairs(state_place.other_paths()) do
+		if one ~= state_place.stands_for then
+			sys.files.remove_dir(one .. "/asked")
+			sys.files.remove_dir(one)
+		end
 	end
+	local own_folders = sys.own_places
+	if own_folders then own_folders.drop_cache() end
 	free()
 	if versions then versions.finish() end
 	if trouble and trouble:sub(1, #INTERRUPTED) ~= INTERRUPTED then error(trouble, 0) end

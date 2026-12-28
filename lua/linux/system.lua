@@ -143,12 +143,12 @@ return function(opts)
 		end
 	end
 	local home, own_name = env("HOME") or "/", opts.name
-	local own = own_places({ c = opts.c, memory = memory, files = file, getenv = opts.getenv, name = own_name })
-	local base, own_place = own.base, own.place
+	local own = own_places(opts.c, memory, file, opts.getenv, own_name)
+	local base, own_place = own.folder_of_all, own.own_place
 	local function own_path(which)
 		--: is(which, Which)
 		local place, why = own_place(which)
-		return place and place.path, why
+		return place and place.place_path, why
 	end
 	--: is_function(own_path, { Which }, { Optional(String), Optional(String) })
 
@@ -506,8 +506,8 @@ return function(opts)
 		-- While it's held, a request to end the program waits.
 		hold_ending = endings(opts.c).hold,
 		own_path = own_path,
-		own_place = own_place,
-		choose_place = own.choose,
+		own_places = own,
+		move_database = sqlite and function(from, to, coming) return require("things.moved_store")(sqlite, on_disk, from, to, coming) end or nil,
 		home = home,
 		trash = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
@@ -588,7 +588,7 @@ return function(opts)
 		end,
 		saving = function(told)
 			--: is(told, Optional(Function({ String, Boolean }, {})))
-			return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log, told = told })
+			return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log, told_failing = told })
 		end,
 		disk_folders = function(is_low, met)
 			--: is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.Status }, {})))
