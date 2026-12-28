@@ -181,7 +181,7 @@ Taken from the specifications, where they say something:
 | corners that are too large, corners of a spread shadow | the factors of Backgrounds 3, 4.5 and 6.1.1 |
 | antialiasing, pictures made smaller or larger | no specification says. Ours: the exact area of the pixel that is covered; the mean of the area that a pixel stands for; between four pixels |
 
-**The tolerance is how far browsers are from each other.** `tests/looks/all` draws 63 cases (4 of them text) here, in Chromium 158 with its CPU and
+**The tolerance is how far browsers are from each other.** `tests/by_hand/looks_test.lua` draws 63 cases (4 of them text) here, in Chromium 158 with its CPU and
 its GPU drawing, and in Firefox 160, and compares them pixel by pixel. A case is marked if the nearest browser is further from us than the
 browsers are from each other (or than 3 of 255, for rounding). A fixed number would be wrong: along a round corner Chromium's own two
 ways differ by up to 58 of 255. The largest difference of a channel, at scale 1 [T]:

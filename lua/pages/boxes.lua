@@ -174,7 +174,7 @@ function M.of(page, styling, options)
 		local value = number_of(element)
 		if style.bullet == "none" then return nil end
 		local own = properties.inherited(style)
-		own.white_space, own.transform, own.indent, own.isolates, own.letter_px, own.word_px = "pre", "none", { px = 0, percent = 0 }, "isolate", 0, 0
+		own.white_space, own.transform, own.indent, own.isolates = "pre", "none", { px = 0, percent = 0 }, "isolate"
 		if style.bullet == "text" then return { text = style.bullet_text, symbol = "", style = own } end
 		local symbol = SYMBOLS[style.bullet]
 		if symbol then return { text = "", symbol = symbol, style = own } end

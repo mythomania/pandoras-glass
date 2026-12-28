@@ -65,7 +65,7 @@ Making them all takes 0.5 s of work, spread over about 2 s. In larger tables, th
 - Browsers scroll to content that sticks out because it's `turned` or `scaled`.
 - The page's Content-Security-Policy blocks inline styles, so a plane's picture and marks only appear once the script has run.
 
-`tests/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `tests/plane_test.lua` compares planes.
+`tests/by_hand/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `tests/plane_test.lua` compares planes.
 
 ## Connecting other devices
 
