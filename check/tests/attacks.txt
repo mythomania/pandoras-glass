@@ -39,8 +39,8 @@
 == a field changed after an insert
 3: '+' needs a Number, but 't[1]' is a String
 == a generic function that keeps its argument
-2: 'kept' is used before being assigned
-   help: if it can be nil, write local kept = nil
+5: 'n' is possibly nil
+   help: test it first, as in: if n then
 == a table shared by calls of a generic function
 6: '+' needs a Number, but 'v' is a String
 == a table made outside of the function
@@ -203,8 +203,8 @@
 3: 'f' is possibly nil
    help: test it first, as in: if f then
 == a definition in a function that isn't called
-3: 'f' is used before being assigned
-   help: if it can be nil, write local f = nil
+3: 'f' is possibly nil
+   help: test it first, as in: if f then
 == a position from a pattern
 2: 'at' is a Number, which has no method 'upper'
 == unpack
@@ -236,12 +236,8 @@
 3: no field 'x' on 't'
 == the same by an error
 4: no field 'x' on 't'
-9: 'kept' is used before being assigned
-   help: if it can be nil, write local kept = nil
 == the same by an error of the library
 4: no field 'x' on 't'
-9: 'kept' is used before being assigned
-   help: if it can be nil, write local kept = nil
 == the same by break
 4: no field 'x' on 't'
 == a local function that gets out before it is defined
@@ -440,17 +436,13 @@
 1: parameter 'xs' needs a type
    help: write what it is after the parameters, as in --: is(xs, List(String))
 == 3 kept by another before it is set
-2: 'kept' is used before being assigned
-   help: if it can be nil, write local kept = nil
-5: 't' is used before its field 'x' is assigned
+2: no field 'x' on 't'
 == 3 kept by another before it is set, used by a function made later
 4: 't' is used before its field 'x' is assigned
 5: 'hook' is used before its definition
    help: if it can be nil, write local hook = nil
 5: 'hook' is used before its definition
    help: if it can be nil, write local hook = nil
-9: 'kept' is used before being assigned
-   help: if it can be nil, write local kept = nil
 == 3 made by a function, extended by who called it
 4: no field 'x' on 't'
    help: write x = nil in the table where it is made, and assign it here
@@ -460,8 +452,6 @@
    help: if it can be nil, write local hook = nil
 6: 'hook' is used before its definition
    help: if it can be nil, write local hook = nil
-10: 'kept' is used before being assigned
-   help: if it can be nil, write local kept = nil
 == 4 match with a position as text
 2: 'at' is a Number, which has no method 'upper'
 == 4 gmatch with a position as text
@@ -507,8 +497,8 @@
 == 5 one used in a branch before the other is there
 2: 'M.b' is used before its definition
 == 5 a field that is only set in the branch that calls
-2: 'limit' is used before being assigned
-   help: if it can be nil, write local limit = nil
+2: 'limit' is possibly nil
+   help: test it first, as in: if limit then
 == 5 a method that an instance made between calls
 3: 'self.b' is used before its definition
 4: 'C' is used before its field 'b' is assigned
@@ -1720,8 +1710,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 6: 'a' is possibly nil again after 'f()'
    help: test a local instead, which nothing else can change: local a = a
 == 21 a captured local that isn't set yet
-5: 'a' is used before being assigned
-   help: if it can be nil, write local a = nil
+5: 'a' is possibly nil
+   help: test it first, as in: if a then
 == 21 assert of a call
 5: 'b' is possibly nil
    help: test it first, as in: if b then
@@ -2090,11 +2080,11 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 24 a generic function of a table, by another name
 4: '+' needs a Number, but 'f("a")' is a String
 == 24 a captured local set by a function that isn't called
-3: 'x' is used before being assigned
-   help: if it can be nil, write local x = nil
+3: 'x' is possibly nil
+   help: test it first, as in: if x then
 == 24 a captured local set by one that is called
-4: 'x' is used before being assigned
-   help: if it can be nil, write local x = nil
+4: 'x' is possibly nil
+   help: test it first, as in: if x then
 == 24 the names of functions in a circle
 3: '+' needs a Number, but 'k' is a String
 == 24 another name for a function in a circle
@@ -2957,8 +2947,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
    help: give each a field with its own text, as in kind = "circle"
 == 38 found again by a search, 2
 1: 'make' is not declared
-2: 'hook' is used before being assigned
-   help: if it can be nil, write local hook = nil
 == 38 found again by a search, 3
 1: 'C' is not declared
    help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
@@ -3464,8 +3452,8 @@ b.lua:2: 'm.v' needs a Number, but "a" is a String
 7: 'go' is possibly nil
    help: test it first, as in: if go then
 == 71 a captured local that is assigned after a continue
-2: 'x' is used before being assigned
-   help: if it can be nil, write local x = nil
+2: 'x' has to be a Number here, but is possibly nil
+   help: test it first, as in: if x then
 == 71 a local declared after a continue, in the test
 4: continue jumps into the scope of local 'y'
 == 72 a local after a continue that the test doesn't use
@@ -4198,8 +4186,6 @@ m2.lua:9: cannot call 'C57': it is a table, not a function
 6: 'f14' is not declared
 7: 'log' is not declared
 11: 'v19' is not declared
-11: 'v10' is used before being assigned
-   help: if it can be nil, write local v10 = nil
 == 82 found by a search, 87
 1: 'Queue' is not declared
 3: 'setmetatable' needs a table literal and a class
@@ -4741,8 +4727,8 @@ a.lua:2: 'y' is not declared
 20: 'v136' is not declared
 20: 'f143' is not declared
 27: 'log' is not declared
-27: 'v107' is used before being assigned
-   help: if it can be nil, write local v107 = nil
+27: the key '( "" ? v107 : (false))' is possibly nil
+   help: put it in a local and test that, as in: local value = ( "" ? v107 : (false))
 == 88 found by a search, 56
 1: 'v111' is not declared
 2: cannot call 'string': it is the library string, not a function
@@ -5873,3 +5859,9 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 97 a pattern that the end of a loop changes
 4: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
    help: test it first, as in: if type(a) == "number" then
+== 97 a getter of a local without a value, before it is set
+3: 'get()' is possibly nil
+   help: put it in a local and test that, as in: local value = get()
+== 97 a captured local that one path sets
+3: 'value' is possibly nil
+   help: test it first, as in: if value then

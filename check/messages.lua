@@ -468,10 +468,9 @@ end
 
 -- Order ---------------------------------------------------------------------------------------------------------------
 
--- TS 2454, 2565: Variable 'x' is used before being assigned.
-function messages.unassigned(name, is_local)
-	return quoted(name) .. " is used before being assigned",
-		is_local and "if it can be nil, write local " .. name .. " = nil" or nil
+-- TS 2565: Property 'x' is used before being assigned.
+function messages.unassigned(name)
+	return quoted(name) .. " is used before being assigned"
 end
 -- TS 2448: Block-scoped variable 'f' used before its declaration.
 function messages.undefined_yet(name, is_local)

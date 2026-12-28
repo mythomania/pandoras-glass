@@ -1241,9 +1241,8 @@ return function(state, types, annotations, library)
 					report(node, message, help)
 					return var()
 				elseif info and info.is_unset and not assigned.has(info) then
-					local message, help = messages.unassigned(node.name, true)
-					report(node, message, help, nil, nil, info)
-					return var()
+					-- It is nil then, as every local without a value.
+					types.constrain(NIL, type, site("value", declaration))
 				elseif type and type.kind == "table" then
 					at_site(site("use", node, { is_captured = type.frame ~= returns }), types.complete, type)
 				end

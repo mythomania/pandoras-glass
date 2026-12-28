@@ -16363,4 +16363,25 @@ for i = 1, 2 do
 	if a then local b = a + 1 end
 	P = "(a)"
 end]] },
+{ "97 a setter and a getter around a local without a value", "passes", [[
+local value
+local function set(v) value = v end
+local function get() return value end
+set(1)
+return get()]] },
+{ "97 a getter of a local without a value, before it is set", "refused", [[
+local value
+local function get() return value end
+local x = get() + 1
+value = 1]] },
+{ "97 a captured local that every path sets first", "passes", [[
+local value
+if #"a" > 0 then value = 1 else value = 2 end
+local function get() return value + 1 end
+return get()]] },
+{ "97 a captured local that one path sets", "refused", [[
+local value
+if #"a" > 1 then value = 1 end
+local function get() return value + 1 end
+return get()]] },
 }
