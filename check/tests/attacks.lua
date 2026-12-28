@@ -16328,7 +16328,9 @@ local P = require("p")
 for k, v in ("a=b"):gmatch(P.PAIR) do local x = k:upper() .. v:upper() end
 return P.FORMAT:format(1), string.format(P.FORMAT, 2)]],
 p = [[
-return { PAIR = "(%a)=(%a)", FORMAT = "%d" }]] } },
+--: Texts = { PAIR = "(%a)=(%a)", FORMAT = "%d" }
+local texts = { PAIR = "(%a)=(%a)", FORMAT = "%d" } --: is(texts, Texts)
+return texts]] } },
 { "97 a wrong argument for a format in a local", "refused", [[
 local FORMAT = "%d"
 return FORMAT:format("x")]] },
@@ -16464,4 +16466,72 @@ local function step()
 	return nil, nil
 end
 for i, x, z in step do local y = z:upper() end]] },
+{ "97 a text that another file sets to another one", "passes", { main = [[
+local M = require("m")
+M.state.mode = "busy"
+if M.state.mode == "idle" then return 1 end
+return M.is_idle()]],
+m = [[
+local M = { state = { mode = "idle" } }
+function M.is_idle() return M.state.mode == "idle" end
+return M]] } },
+{ "97 a text that a function sets for another file", "passes", { main = [[
+local M = require("m")
+M.set("busy")
+return M.get()]],
+m = [[
+local M = {}
+local mode = "idle"
+function M.set(to) mode = to end
+function M.get() return mode end
+return M]] } },
+{ "97 a text that has to be one of two, set by another file", "refused", { main = [[
+local M = require("m")
+M.state.mode = "x"]],
+m = [[
+local M = { state = { mode = "idle" } }
+local function f(way) --: is(way, OneOf("idle", "busy"))
+end
+function M.go() f(M.state.mode) end
+return M]] } },
+{ "97 a tag from a field that any file can assign", "refused", { main = [[
+local M = require("m")
+--: Song = { kind = "song", n = Number }
+local s = { kind = M.SONG, n = 1 } --: is(s, Song)
+return s]],
+m = [[
+return { SONG = "song" }]] } },
+{ "97 a constant of another file that has a type", "passes", { main = [[
+local M = require("m")
+local function f(way) --: is(way, OneOf("up", "down"))
+	return way == "up" and 1 or 2
+end
+return f(M.UP)]],
+m = [[
+--: Ways = { UP = "up", DOWN = "down" }
+local ways = { UP = "up", DOWN = "down" } --: is(ways, Ways)
+return ways]] } },
+{ "97 a tag that another file assigns", "refused", { main = [[
+local M = require("m")
+M.item.kind = "other"
+if M.item.kind == "song" then return 1 else return M.item.foo.bar end]],
+m = [[
+return { item = { kind = "song" } }]] } },
+{ "97 a tag that a third file assigns", "refused", { main = [[
+local M = require("m")
+local b = require("b")
+b.go()
+if M.item.kind == "song" then return 1 else return M.item.foo.bar end]],
+b = [[
+local M = require("m")
+return { go = function() M.item.kind = "other" end }]],
+m = [[
+return { item = { kind = "song" } }]] } },
+{ "97 a tag that its own file tests, assigned by another", "refused", { main = [[
+local M = require("m")
+M.item.kind = "other"]],
+m = [[
+local M = { item = { kind = "song" } }
+if M.item.kind == "song" then M.x = 1 else M.x = 2 end
+return M]] } },
 }

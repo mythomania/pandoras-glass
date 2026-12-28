@@ -502,7 +502,9 @@ local function errors(source_of, types)
 			return messages.missing_field(inside.key, show(inside.owner))
 		elseif inside then
 			what = value and text_of(value, site.file)
+			shows_literals = rhs ~= nil and rhs.kind == "literal"
 			local wants = other or show(inside.owner.fields[inside.key].get)
+			shows_literals = false
 			local is_literal = value and (value.type == "Table" or value.type == "Function")
 			local who = messages.who.field(inside.key, show(inside.owner))
 			local part = part_in(inside.owner.fields[inside.key].get, lhs, rhs)

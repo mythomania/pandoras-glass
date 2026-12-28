@@ -899,8 +899,12 @@ return function(state)
 		if not tag then
 			return nil
 		end
+		if type.closed and not entry.is_fixed then
+			-- Any file that requires the one that made it can assign another text.
+			return nil
+		end
 		-- From here on this field tells what the table is, so it has to stay.
-		entry.is_fixed = entry.is_fixed or not type.closed
+		entry.is_fixed = true
 		return tag == test.value
 	end
 	types.passes = passes

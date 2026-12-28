@@ -3086,7 +3086,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 44 fields that another file sets
 2: 'M.last' needs a type in m.lua, as this puts a String into it
    help: write --: is(M.last, Optional(String)) there
-4: 'M.title' needs a type in m.lua, as this puts a String into it
 7: no field 'fresh' on 'M'
    help: write fresh = nil in the table where it is made, and assign it here
 == 44 an object that another file changes
@@ -3251,7 +3250,7 @@ b.lua:2: '#' needs a String or a List, but 'm.v' is a Number
 b.lua:2: '#' needs a String or a List, but 'm.all' is a Map(Number, ...)
 == 52 a table with items by a held text
 a.lua:2: '#' needs a String or a List, but 'm.all' is a table
-b.lua:5: 't' needs a type in m.lua, as this puts a String into it
+b.lua:5: 't' needs a type in m.lua, as this puts nil into it
 == 52 on or off, or a number, asked for
 a.lua:2: 'm.v' needs a Number, but 'true' is a Boolean
 b.lua:2: 'M.v' needs a type in m.lua, as this puts a Number into it
@@ -4113,7 +4112,7 @@ c.lua:2: 'x' is not declared
 == 82 found by a search, 76
 1: 'c' is not declared
 == 82 found by a search, 77
-b.lua:2: 'M.by_name' needs a type in m.lua, as this puts a String into it
+b.lua:2: 'M.by_name' needs a type in m.lua, as this puts a Number into it
 == 82 found by a search, 79
 a.lua:2: 'M.shared' needs a type in m.lua, as this puts a Number into it
 m.lua:5: 'has' is not declared
@@ -5880,3 +5879,14 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 97 a third variable of a loop over two values
 7: 'z' is possibly nil
    help: test it first, as in: if z then
+== 97 a text that has to be one of two, set by another file
+2: 'M.state.mode' needs "idle" or "busy", but this is "x"
+== 97 a tag from a field that any file can assign
+3: field 'kind' of Song needs "song", but 'M.SONG' is a String
+== 97 a tag that another file assigns
+3: no field 'foo' on 'M.item'
+== 97 a tag that a third file assigns
+4: no field 'foo' on 'M.item'
+== 97 a tag that its own file tests, assigned by another
+2: cannot assign to 'M.item.kind': it is always "song" here
+   help: make a new table with the other value
