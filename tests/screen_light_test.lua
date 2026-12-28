@@ -5,24 +5,43 @@ local results = require("results")
 local running = require("repositories.running")
 local support = ...
 
-local STAND_IN = [[#!/bin/sh
-# --terse --bus N getvcp CODE ... | --bus N setvcp CODE VALUE
-cd "${0%/*}"
-mkdir busy || { echo "two at once" >> broken; exit 1; }
-for one; do case $one in --terse|-t) ;; --bus) next=1;; --bus=*) bus=${one#--bus=};; *) if [ "${next:-}" ]; then bus=$one next=; else rest="$rest $one"; fi;; esac; done
-set -- $rest
-status=0
-echo "$bus $*" >> said
-if [ "$bus" != 7 ]; then echo "DDC communication failed for monitor on bus /dev/i2c-$bus"; status=1
-elif [ "$1" = getvcp ]; then shift; for code; do echo "VCP $code C $(cat "$code") 100"; done
-else echo "$3" > "$2"; fi
-rmdir busy
-exit $status
+-- --terse --bus N getvcp CODE ... | --bus N setvcp CODE VALUE
+local STAND_IN = [[
+local own = arg[0]:match("^(.*/)")
+local function write(name, how, text)
+	local file = assert(io.open(own .. name, how))
+	file:write(text, "\n")
+	file:close()
+end
+-- Only one of those that run at once can rename it.
+if not os.rename(own .. "free", own .. "busy") then
+	write("broken", "a", "two at once")
+	os.exit(1)
+end
+local words, bus, is_next = {}, nil, false
+for _, one in ipairs(arg) do
+	if is_next then bus, is_next = one, false
+	elseif one == "--bus" then is_next = true
+	elseif one:find("^%-%-bus=") then bus = one:sub(7)
+	elseif one ~= "--terse" and one ~= "-t" then words[#words + 1] = one end
+end
+write("said", "a", bus .. " " .. table.concat(words, " "))
+if bus ~= "7" then print("DDC communication failed for monitor on bus /dev/i2c-" .. bus)
+elseif words[1] == "getvcp" then
+	for i = 2, #words do
+		local file = assert(io.open(own .. words[i]))
+		print("VCP " .. words[i] .. " C " .. file:read("*l") .. " 100")
+		file:close()
+	end
+else write(words[2], "w", words[3]) end
+assert(os.rename(own .. "busy", own .. "free"))
+os.exit(bus == "7" and 0 or 1)
 ]]
 
 local function monitors(world)
 	local own = world.directory()
-	own.write("ddcutil", STAND_IN)
+	own.write("ddcutil", "#!" .. assert(support.files.realpath(support.root)) .. "/bin/luajit\n" .. STAND_IN)
+	own.write("free", "")
 	own.write("10", "50")
 	own.write("12", "70")
 	assert(support.run(10, "chmod", "+x", own.path .. "/ddcutil"))

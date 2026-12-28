@@ -151,7 +151,7 @@ end
 
 -- In lua/dbus/made is what tools/dbus/write.lua makes of data/dbus.
 function M.made_modules_are_what_the_descriptions_say()
-	local module = support.outside_module("tools/dbus/module.lua")
+	local module = support.load("../tools/dbus/module.lua")
 	local ok, names = support.run(60, "ls", support.root .. "/data/dbus")
 	assert(ok)
 	local count = 0

@@ -71,9 +71,6 @@ function M.companions(sockets)
 	return require("linux.companions").new({ c = M.libc, memory = M.memory, architecture = M.architecture, root = root, socket = sockets, now_ms = M.now_ms }).start
 end
 
--- A file outside of lua/ and tests/ that returns a module, by its path in the repository.
-function M.outside_module(path) return outside.load("../" .. path)() end
-
 -- What starts locked processes (locked.process), as linux.system does it, and signal(process, number), for tests that do something to them. log(why): what goes wrong while they
 -- tell something.
 function M.locked(sockets, log)
