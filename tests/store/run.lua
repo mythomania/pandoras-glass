@@ -245,7 +245,7 @@ local function cuts(directory, count, seed)
 			file:close()
 		end
 		local ok, trouble = pcall(function()
-			local database = assert(rows.open(sys.libraries.sqlite, sys.memory, directory .. "/left/things"))
+			local database = assert(rows.open(sys.libraries.sqlite, directory .. "/left/things"))
 			local check = database:query("pragma integrity_check")
 			check:one({})
 			assert(check:text(1) == "ok", "damaged")

@@ -31,6 +31,9 @@ local lines = {}
 local function add(format, ...)
 	lines[#lines + 1] = format:format(...)
 end
+for name, value in pairs(entry.defines) do
+	add("#undef %s\n#define %s %s", name, name, value)
+end
 for _, one in ipairs(entry.headers) do
 	add("#include <%s>", one)
 end

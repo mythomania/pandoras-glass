@@ -142,6 +142,8 @@ local EXPECTED = [[
 + is_kept_by(t, o)
 - is_kept_by(t, o) + is_kept_by(t, q)
 - is_kept_by(t, o) + is_kept_by(t, result)
+- is_kept_by(t, o) + is_kept_in(t, o, ob_t)
+- is_kept_by(t, o) + is_kept_in(t, q, ob_t)
 - is_kept_by(q, o) + releases(q)
 + is_not_captured(o)
 + is_not_captured(q)

@@ -1,7 +1,7 @@
 -- Leaves out each claim about a shipped library, one at a time. No function may become callable by that, and one that stays
 -- callable may only accept less, or say less about its result.
 --
---   luajit tests/bind/run.lua fewer <libc|harfbuzz|box3d|ffmpeg>
+--   luajit tests/bind/run.lua fewer <libc|harfbuzz|box3d|ffmpeg|sqlite>
 --
 -- For a claim about a type or a field, looks at everything that is callable; else at the function that it's about, also at
 -- those that aren't callable.
@@ -13,11 +13,11 @@ local wrappers = require("bind.wrappers")
 -- What a function can still be called without. Each only lets it accept more, or makes a result say more: may_be_null and
 -- takes_reference allow an argument; is_flags allows more numbers; only_reads allows memory that can't be written;
 -- without only_writes, what the memory holds is checked; is_new allows a use of an object; without is_called_through, any
--- call may call back; the others are about the type
--- of a result.
+-- call may call back; without empties_place, bytes are kept for longer; without is_written_on_failure, an object that
+-- came with a failure is never freed; the others are about the type of a result.
 local HARMLESS = { may_be_null = true, takes_reference = true, is_flags = true, only_reads = true, only_writes = true,
 	is_new = true, never_null = true, sets_errno = true, is_boolean = true, is_zero_on_success = true, tells_version = true,
-	is_called_through = true }
+	is_called_through = true, empties_place = true, is_written_on_failure = true }
 -- What takes less than its type allows, or gives less than it seems. Nothing in a header hints at that, so nobody asks for it
 -- when it's missing: tools/claims/checks.lua reads these in source code that checks its arguments, and tests/bind/any.lua finds
 -- by trying what is still missing.
