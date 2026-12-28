@@ -1,0 +1,17 @@
+-- listed(files, root, is_wanted) -> the paths of the files below root that are wanted, from there on, sorted by bytes, each followed by a zero byte: what the
+-- programs here read. files: files.on_disk. Not what is in .git, and not what a link leads to.
+return function(files, root, is_wanted)
+	local all = {}
+	local function look(below)
+		for _, entry in ipairs(assert(files.list(below == "" and root or root .. "/" .. below))) do
+			local path = below == "" and entry.name or below .. "/" .. entry.name
+			if entry.name ~= ".git" then
+				if is_wanted(path) then all[#all + 1] = path end
+				if entry.kind == "dir" then look(path) end
+			end
+		end
+	end
+	look("")
+	table.sort(all)
+	return #all > 0 and table.concat(all, "\0") .. "\0" or ""
+end

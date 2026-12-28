@@ -2,7 +2,7 @@
 --
 --   bin/luajit tools/windows/package.lua LANGUAGES OUT.zip
 --
--- LANGUAGES: the grammars, as `tools/native.sh DIR windows-x86_64 languages` writes them into DIR/languages. They aren't in the repository. Everything else is what git has here, as it is in the working tree.
+-- LANGUAGES: the grammars, as `bin/luajit tools/native.lua DIR windows-x86_64 languages` writes them into DIR/languages. They aren't in the repository. Everything else is what git has here, as it is in the working tree.
 -- Also writes OUT.zip.sha256, and says how large it is. It publishes nothing. Whoever does has to put the sources of FFmpeg and dav1d (tools/sources.txt) beside it, as the LGPL wants them from the same place.
 local root = arg[0]:match("^(.*)/tools/windows/[^/]*$") or "."
 local languages, out = arg[1], arg[2]

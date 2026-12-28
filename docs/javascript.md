@@ -151,7 +151,7 @@ starts with a new `page`. A program that passes `records` stores the numbers, so
 
 ## Tests
 
-`check/javascript/tests/` is the compiler's guard against regressions. `check/javascript/tests/all` runs it, by hand after a change to the compiler. `check/all` and `page/build` don't run it and need neither Node nor TypeScript: a build doesn't depend on it. It skips tools that aren't installed and says which. It finds them in the environment: `node` and `tsc` on `PATH`, the browsers in `CHROMIUM` and `FIREFOX` or else on `PATH`. `flake.nix` declares them (Node 24, TypeScript 7, Chromium, Firefox) and `flake.lock` pins them: `nix develop --command check/javascript/tests/all` runs it with them, and `.envrc` loads the same shell for whoever has nix-direnv. It runs the same programs in LuaJIT, Node and browsers and compares the output. `pairs` runs in random order, to find code that depends on it.
+`check/javascript/tests/` is the compiler's guard against regressions. `check/run javascript/tests/all.lua` runs it, by hand after a change to the compiler. `check/all` and `page/build` don't run it and need neither Node nor TypeScript: a build doesn't depend on it. It skips tools that aren't installed and says which. It finds them in the environment: `node` and `tsc` on `PATH`, the browsers in `CHROMIUM` and `FIREFOX` or else on `PATH`. `flake.nix` declares them (Node 24, TypeScript 7, Chromium, Firefox) and `flake.lock` pins them: `nix develop --command check/run javascript/tests/all.lua` runs it with them, and `.envrc` loads the same shell for whoever has nix-direnv. It runs the same programs in LuaJIT, Node and browsers and compares the output. `pairs` runs in random order, to find code that depends on it.
 
 - `forms.lua` combines every kind of value with every way it can reach every use. This finds errors that random functions don't.
 - `random.lua` writes random typed modules, made so that the two languages would differ if the compiler were careless; what they say has to be the same in LuaJIT and Node.
@@ -161,7 +161,7 @@ starts with a new `page`. A program that passes `records` stores the numbers, so
 - `maps.mjs` follows each place of a source map and expects the name there in the Lua, unless the compiler made the name.
 - `mistakes.mjs` plants errors in the compiler to see whether the tests notice. `unnoticed.txt` lists those that weren't and for which no program with a different result is known.
 
-It was removed with the other tests on December 28, 2026 and restored the same day from 04d9584b. Changed in it, as the rest of `tests/` stays removed: the five programs and `apart` lie in its folder now (they were `tests/page/` and `tests/apart`), and it no longer runs the two programs that tested the line (`tests/page/line_cases.mjs`, `line_random.mjs`), nor TypeScript over a page that has a `handed.js`.
+It was removed with the other tests on December 28, 2026 and restored the same day from 04d9584b. Changed in it, as the rest of `tests/` stays removed: the five programs lie in its folder now (they were `tests/page/`), `tests/apart` is `tools/apart.lua`, and it no longer runs the two programs that tested the line (`tests/page/line_cases.mjs`, `line_random.mjs`), nor TypeScript over a page that has a `handed.js`.
 
 What it said as it stood, on the tree of that day (the compiler was the same as at 04d9584b and the page's sources but for a few lines, so it will have said this before it was removed, too; that wasn't run):
 

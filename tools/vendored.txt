@@ -1,4 +1,4 @@
-# What of bin/ and native/ was built from which pin, by what: tools/vendored.sh writes and explains it.
+# What of bin/ and native/ was built from which pin, by what: tools/vendored.lua writes and explains it.
 unit linux-aarch64 box3d a397a580f9dbee6ecad9397bcad0cc1572c499d2727c0b8e8eacc744bf4b257b by-hand
 file linux-aarch64 box3d d285e6b9cb8ae6d1ee8095674eb3401af18f8755b5b2a2d5721cb6ec2cfb6895 native/linux-aarch64/libbox3d.so
 unit linux-aarch64 ffmpeg f661b6deca7d1da2b0ef9e8588d61d2a7ec9fae9b0f067404ba82bf1768687a0 by-hand

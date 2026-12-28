@@ -20,7 +20,7 @@ nothing: it has no rule in it that an impl for another system would need as well
 `lua/bind/platforms.lua` has what a compiler knows and no header says: `long` has 4 bytes, `wchar_t` 2, and a struct goes in a register only if it has 1, 2, 4 or 8 bytes. What is kept
 is named by platform (`windows-x86_64`), not by processor.
 
-**Building.** `tools/luajit.sh bin windows-x86_64` and `tools/native.sh native/windows-x86_64 windows-x86_64`, with a cross compiler of MinGW-w64 on any system. What comes out needs nothing but what Windows
+**Building.** `bin/luajit tools/luajit.lua bin windows-x86_64` and `bin/luajit tools/native.lua native/windows-x86_64 windows-x86_64`, with a cross compiler of MinGW-w64 on any system. What comes out needs nothing but what Windows
 has. LuaJIT's manifest makes file names UTF-8, lifts the limit of 260 characters, and has the density of each screen told.
 
 **What has to be shipped**: `bin/*.exe`, `native/windows-x86_64`, `lua`, `data` and `tools/claims/keep.lua`. Without `data/c/kept/*.windows-x86_64` all bindings are made anew at each start. `bin/everything.exe` starts the program without a console, with files and folders to open as arguments, and says "Starting Everything…" if there is no window after 1.5 s; what goes wrong
@@ -76,7 +76,7 @@ picks the impls. What only one system has is a field that's missing on the other
 
 **Colors of code** (`tools/colors.c`) run in the process that reads pictures, so the grammars are loaded before it shuts its last door. What isn't there on Windows: POSIX' regular expressions, for which musl's are built in; and loading a library from memory, so grammars have to be .dll files on the disk.
 Where nobody has looked at a grammar, as with a person's own, it isn't loaded: on Linux it's shut in further before that, and here that isn't built.
-**The 103 grammars aren't in the repository, only in the download** (below). They have 151 MB, or 12.7 MB packed one by one. `sh tools/native.sh native/windows-x86_64 windows-x86_64 languages` builds them, packed, in about 3 minutes; without them texts are plain.
+**The 103 grammars aren't in the repository, only in the download** (below). They have 151 MB, or 12.7 MB packed one by one. `bin/luajit tools/native.lua native/windows-x86_64 windows-x86_64 languages` builds them, packed, in about 3 minutes; without them texts are plain.
 Each is unpacked into `%LOCALAPPDATA%\everything\cache\languages` when a text first needs it (`lua/writing/unpacking.lua`), by a process of its own. Its SHA-256 has to be the one in `languages/checksums.txt`. That's also looked at once in each run of the program for one that was already there. Those of an older version are removed.
 
 **The trash** is Windows' own, by `IFileOperation`. Its **files are the thing that was listed**: a handle that lets nobody rename or remove it (`hold`), and NTFS' number, which counts up when it's used again. Two names can't be exchanged in one step there.
@@ -92,7 +92,7 @@ It takes what git has, so what isn't added yet is missing. The same commit gives
 - **It isn't signed.** Windows shows "Unknown publisher" the first time, and the person has to choose "Run". A signature needs a certificate, which costs money each year.
 - **Whoever publishes it** has to put the sources of FFmpeg beside it (`tools/sources.txt`), as the LGPL wants. Nothing has been published.
 - There's no installer, and no entry in the Start menu.
-- **The icon** (`tools/windows/everything.ico`) is a placeholder: the six dots of the handle beside a window, drawn by `tools/windows/icon.lua`. `tools/luajit.sh` puts whatever is in that file into `everything.exe`.
+- **The icon** (`tools/windows/everything.ico`) is a placeholder: the six dots of the handle beside a window, drawn by `tools/windows/icon.lua`. `tools/luajit.lua` puts whatever is in that file into `everything.exe`.
 
 ## What was seen
 
