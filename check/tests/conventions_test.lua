@@ -1,0 +1,88 @@
+-- conventions_test.lua: what the conventions of repository.lua refuse in made-up files, each mistake with both of its places, and that correct code and
+-- another convention pass through the same code.
+local outside = ...
+local checker = require("names")
+local conventions = require("conventions")
+local declared = require("declared")
+local repository = require("repository")
+local syntax = require("syntax")
+
+local tests, failures = 0, 0
+local data = { provided = require("luajit"), annotation_names = repository.annotation_names, module_roots = { { "lua/", "lua/" } }, outside = {} }
+
+-- files: { path, source, is_others? }[]. lists: { types?, members? }: the text of the lists of exceptions. own?: conventions instead of the repository's
+-- wanted: what is reported, each "file:text" of the mistake and, after " / ", of its other place
+local function expect(name, files, lists, wanted, own)
+	tests = tests + 1
+	local texts, paths = { ["check/repeated_types.txt"] = lists.types or "", ["check/repeated_members.txt"] = lists.members or "" }, {}
+	for index, file in ipairs(files) do texts[file[1]], paths[index] = file[2], file[1] end
+	local check, all = checker(data, outside.names, paths), declared.start()
+	for _, file in ipairs(files) do
+		local chunk = assert(syntax.parse(file[2]))
+		local result, errors = check(file[1], chunk)
+		assert(not errors[1], errors[1] and errors[1].message)
+		if not file[3] then all.add(file[1], chunk, result, true) end
+	end
+	for _, path in ipairs(all.missing()) do
+		local chunk = syntax.parse(texts[path])
+		all.add(path, chunk, (check(path, chunk)), false)
+	end
+	local found = {}
+	for index, one in ipairs((conventions.check(own or repository.conventions, all.finish(), function(path) return texts[path] end))) do
+		local function shown(place) return place.file .. ":" .. texts[place.file]:sub(place.from, place.to) end
+		found[index] = shown(one) .. (one.places and " / " .. shown(one.places[1]) or "")
+	end
+	local got, expected = table.concat(found, "\n"), table.concat(wanted, "\n")
+	if got ~= expected then
+		failures = failures + 1
+		outside.print("FAIL " .. name .. "\n  expected: " .. expected .. "\n  got: " .. got)
+	end
+end
+
+local POINT = { "lua/a.lua", "--: Point = { x = Number, y = Number }\nreturn {}" }
+local LISTED = "lua/a.lua: Point\nlua/b.lua: Point\n"
+
+expect("two types with one name", { POINT, { "lua/b.lua", "--: Point = { z = Number }\nreturn {}" } }, {}, { "lua/a.lua:Point / lua/b.lua:Point" })
+expect("a generic type and a union", { { "lua/a.lua", "--: function Box(T) return { held = T } end\nreturn {}" }, { "lua/b.lua", '--: Box = OneOf("a", "b")\nreturn {}' } }, {},
+	{ "lua/a.lua:Box / lua/b.lua:Box" })
+expect("a member in two records", { POINT, { "lua/b.lua", "--: Space = { x = Number, z = Number }\nreturn {}" } }, {}, { "lua/a.lua:x / lua/b.lua:x" })
+expect("a member in two interfaces of one file", { { "lua/a.lua", "--: Player = { stop = Method({}, {}) }\n--: Timer = { stop = Function({}, {}) }\nreturn {}" } }, {},
+	{ "lua/a.lua:stop / lua/a.lua:stop" })
+expect("a member of a record without a name", { POINT, { "lua/b.lua", "--: Shown = { at = { x = Number } }\nreturn {}" } }, {}, { "lua/a.lua:x / lua/b.lua:x" })
+expect("a member of a record within a function", { POINT, { "lua/b.lua", "local function f(a)\n\t--: is(a, { x = Number })\n\treturn a.x\nend\nreturn f" } }, {}, { "lua/a.lua:x / lua/b.lua:x" })
+expect("three of one name are two mistakes", { POINT, { "lua/b.lua", "--: Point = { b = Number }\nreturn {}" }, { "lua/c.lua", "--: Point = { c = Number }\nreturn {}" } }, {},
+	{ "lua/a.lua:Point / lua/b.lua:Point", "lua/c.lua:Point / lua/a.lua:Point" })
+
+expect("the same type by its name", { POINT, { "lua/b.lua", 'local a = require("a")\n--: local Point = a.Point\n--: Shown = { at = Point }\nreturn a' } }, {}, {})
+expect("the same field in another file", { POINT, { "lua/b.lua", 'local a = require("a")\n--: Space = { x = Number, y = Number, z = Number }\n--: extends(Space, a.Point)\nreturn a' } }, {}, {})
+expect("the same field by an alias, before the type", { POINT, { "lua/b.lua", 'local a = require("a")\n--: local Point = a.Point\n--: extends(Space, Point)\n--: Space = { x = Number, y = Number }\nreturn a' } }, {}, {})
+expect("one, two and three dimensions", { { "lua/a.lua", "--: Line = { x = Number }\n--: Plane = { x = Number, y = Number }\n--: Space = { x = Number, y = Number, z = Number }\n"
+	.. "--: extends(Plane, Line)\n--: extends(Space, Plane)\nreturn {}" } }, {}, {})
+expect("the same field of generic types", { { "lua/a.lua", "--: function Signal(T) return { get = Function({}, { T }) } end\n"
+	.. "--: function Setting(T) return { get = Function({}, { T }), set = Function({ T }, {}) } end\n--: extends(Setting(T), Signal(T))\nreturn {}" } }, {}, {})
+local OTHERS = { "lua/a.lua", "--: Point = { x = Number }\nreturn {}", true }
+expect("names of others don't count", { OTHERS, { "lua/b.lua", "--: Point = { x = Number }\nreturn {}" } }, {}, {})
+expect("two with the same field of others", { OTHERS, { "lua/b.lua", 'local a = require("a")\n--: B = { x = Number }\n--: C = { x = Number }\n--: extends(B, a.Point)\n--: extends(C, a.Point)\nreturn a' } }, {}, {})
+expect("a parent of the parent has it", { { "lua/a.lua", "--: A = { x = Number }\n--: B = { y = Number }\n--: C = { x = Number, y = Number }\n--: extends(B, A)\n--: extends(C, B)\nreturn {}" } }, {}, {})
+expect("a parent that lacks it doesn't join two", { { "lua/a.lua", "--: A = { y = Number }\n--: B = { x = Number, y = Number }\n--: C = { x = Number, y = Number }\n"
+	.. "--: extends(B, A)\n--: extends(C, A)\nreturn {}" } }, {}, { "lua/a.lua:x / lua/a.lua:x" })
+expect("extends for another member only", { POINT, { "lua/b.lua", "--: Has = { z = Number }\n--: Space = { x = Number, z = Number }\n--: extends(Space, Has)\nreturn {}" } }, {}, { "lua/a.lua:x / lua/b.lua:x" })
+
+local TWO = { POINT, { "lua/b.lua", "--: Point = { z = Number }\nreturn {}" } }
+expect("both listed", TWO, { types = "# why\n" .. LISTED }, {})
+expect("a new one beside listed ones", { TWO[1], TWO[2], { "lua/c.lua", "--: Point = { c = Number }\nreturn {}" } }, { types = LISTED }, { "lua/c.lua:Point / lua/a.lua:Point" })
+expect("an entry for what is there once", { POINT }, { types = "lua/a.lua: Point\n" }, { "check/repeated_types.txt:Point" })
+expect("an entry for what isn't there", TWO, { types = LISTED .. "lua/d.lua: Point\nlua/b.lua: Gone\n" }, { "check/repeated_types.txt:Point", "check/repeated_types.txt:Gone" })
+expect("an entry that is there twice", TWO, { types = LISTED .. "lua/b.lua: Point\n" }, { "check/repeated_types.txt:Point" })
+expect("a line that is no entry", TWO, { types = LISTED .. "Point\n" }, { "check/repeated_types.txt:Point" })
+expect("a listed member, of one type only", { POINT, { "lua/b.lua", "--: Space = { x = Number }\n--: Other = { x = Number }\nreturn {}" } }, { members = "lua/a.lua Point: x\nlua/b.lua Space: x\n" },
+	{ "lua/b.lua:x / lua/a.lua:x" })
+expect("a listed member beside one of the same type that isn't", { POINT, { "lua/b.lua", "--: Space = { x = Number, y = Number }\nreturn {}" } }, { members = "lua/a.lua Point: x y\nlua/b.lua Space: x\n" },
+	{ "lua/b.lua:y / lua/a.lua:y" })
+
+-- One of another sort, which only looks at the name.
+expect("names that say too little", { { "lua/a.lua", "--: Size = { x = Number, w = Number }\nreturn {}" } }, {}, { "lua/a.lua:w" },
+	{ { id = "short", each = "member", refuse = function(member) return member.name == "w" end, instead = "width" } })
+
+outside.print(("conventions: %d tests, %d failures"):format(tests, failures))
+return failures == 0

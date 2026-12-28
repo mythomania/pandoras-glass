@@ -23,7 +23,7 @@ for _, one in ipairs({ { "random", 1 }, { "order", 1 }, { "alone", 5 }, { "field
 	for part = 0, 9 do test(one[1], seed + part * each, each) end
 end
 for part = 0, 9 do test("moments", part, 10) end
-for name in ("runner facts attack known patterns messages document deep hostile growth syntax"):gmatch("%S+") do test(name) end
+for name in ("runner facts attack known patterns messages document deep hostile growth syntax conventions"):gmatch("%S+") do test(name) end
 test("names", programs.shown(programs.root))
 test("generated", seed, count)
 test("kept", seed, math.floor(amount / 10))

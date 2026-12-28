@@ -105,6 +105,26 @@ return {
 	-- The files with the rules of form (check/form/rules.lua), which check/form.lua checks: one set.
 	forms = {},
 
+	-- Our own conventions for what we declare. They are no rules of Lua or of the type checker, and hold for no other code. conventions.lua says what the fields are, and
+	-- declared.lua what is known of a declaration and when two of them are explicitly the same. The lists have what broke them when they began: nothing is added there.
+	conventions = {
+		{
+			id = "a type name is declared once", each = "type", except = "check/repeated_types.txt",
+			refuse = function(declaration) return declaration.other end,
+			instead = "name the type for what it is, or use the other one: --: local Name = module.Name",
+		},
+		{
+			id = "a member name is declared once", each = "member", except = "check/repeated_members.txt",
+			refuse = function(declaration) return declaration.other end,
+			instead = "name it for what it is, or say that it is the same field: --: extends(ThisType, OtherType)",
+		},
+	},
+	-- Where the conventions don't hold, as the names aren't ours: files whose first line says that a program in tools/ made them, and these, each with the reason.
+	made = { "^[^\n]*[Mm]ade by tools/", "^[^\n]*[Gg]enerated by tools/" },
+	named_by_others = {
+		["lua/web/browser.lua"] = "has what browsers have, under their names",
+	},
+
 	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
 	typed = { "lua/", "check/javascript/tests/page/" },
 	untyped = {
