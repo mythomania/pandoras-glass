@@ -388,6 +388,24 @@ function walks.Folder(value, visitor)
 	if take then take(value) end
 end
 
+function kinds.ToMove(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.ToMove, { Watcher }, { watching.Kind(folder.ToMove, folder.ToMove) })
+function texts.ToMove(value)
+	--: is(value, folder.ToMove)
+	return watching.fields("ToMove", watching.field("name", watching.quoted(value.name)) .. watching.field("mark", watching.quoted(value.mark)) .. watching.field("to_name", watching.quoted(value.to_name)))
+end
+
+function kinds.MovedItem(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.MovedItem, { Watcher }, { watching.Kind(folder.MovedItem, folder.MovedItem) })
+function texts.MovedItem(value)
+	--: is(value, folder.MovedItem)
+	return watching.fields("MovedItem", watching.field("name", watching.quoted(value.name)) .. watching.field("mark", watching.quoted(value.mark)))
+end
+
 function kinds.Subfolder(watcher)
 	--: is(watcher, Watcher)
 	local function unwrap(value)
