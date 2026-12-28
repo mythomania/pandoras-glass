@@ -357,6 +357,9 @@ The user went through docs/questions.md. Their words, by entry:
   normal people its basically delete right?"
 - The breadth list from another session (trash view with restore, drives, remote folders, bookmarks and tags, git status, printing,
   help; then mail, calendar, chat, photo library, passwords, system settings), most useful first: "order most useful first: yeah"
+  Asked about on December 28 and added to it: "music/anime/manga/library/etc apps", and "local documentation/help for stuff".
+  Where they go in the order is open. By "One app" above, they are kinds of things in this program, not programs of their own.
+  `lua/linux/manuals.lua` finds and reads installed manual pages about commands; nothing shows them as documentation yet.
 - The menu with all actions, the fact: "no i just opened it and it LITERALLY takes up the full screen. ~110% height; ~97% width"
 - History: "btw no undo history view yet?"
 - Settings and packages: "ooo i wonder if ~/git/rhizone/settings/ would be important"; to my talk of wiring it in: "??? who said
