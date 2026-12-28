@@ -242,6 +242,7 @@ function M.read(pieces, root, options)
 			put(OBJECT, span_of(piece.style, piece.element, piece.atom, false))
 			is_after_space = false
 		else
+			before = ""
 			-- The line is as high as what it ends in, even if nothing else is there.
 			local own = box
 			if own then put(PDI, span_of(own.style, own.element, nil, true)) end
@@ -972,23 +973,27 @@ function shape_item(para, item, first, last, rtl)
 	-- Letters that are joined in writing aren't pulled apart (CSS Text 3, 8.2.1).
 	local letter_px = JOINED[item.script or ""] and 0 or style.letter_px
 	if letter_px ~= 0 or style.word_px ~= 0 then
-		-- Whether some glyph stands for several letters.
-		local has, joined = {}, false
-		--: is(has, Set(Number))
-		for _, glyph in ipairs(glyphs) do has[first + glyph.cp] = true end
-		for k = first + 1, last do if para.gb[k - 1] and not has[k] then joined = true end end
-		if joined and letter_px ~= 0 then
-			glyphs = {}
-			local from = first
-			for k = first, last do
-				if para.gb[k] or k == last then
-					local own = {}
-					--: is(own, List(layouts.Glyph))
-					shape(from, k, own)
-					for i, glyph in ipairs(own) do if rtl then table.insert(glyphs, i, glyph) else glyphs[#glyphs + 1] = glyph end end
-					from = k + 1
+		-- Where a glyph stands for several letters, the text is cut between them. The rest stays together, as letters keep their distances (kerning).
+		local function apart(from, to)
+			--: is(from, Number); is(to, Number)
+			local own, has = {}, {}
+			--: is(own, List(layouts.Glyph)); is(has, Set(Number))
+			shape(from, to, own)
+			for _, glyph in ipairs(own) do has[first + glyph.cp] = true end
+			local at = from
+			for k = from, to - 1 do
+				if para.gb[k] and not has[k + 1] then
+					apart(at, k)
+					at = k + 1
 				end
 			end
+			if at > from then return apart(at, to) end
+			for i, glyph in ipairs(own) do if rtl then table.insert(glyphs, i, glyph) else glyphs[#glyphs + 1] = glyph end end
+		end
+		--: is_function(apart, { Number, Number }, {})
+		if letter_px ~= 0 then
+			glyphs = {}
+			apart(first, last)
 		end
 		-- After each letter; and more after each space.
 		for i, glyph in ipairs(glyphs) do
