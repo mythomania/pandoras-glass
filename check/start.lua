@@ -8,7 +8,10 @@
 --   load(path): a Lua file as a function, inside
 --   load_text(text, name, globals): a Lua source as a function that finds only these globals; name: for messages
 --   globals(): a new table of all that a file finds inside
---   compile(source) -> its bytecode without debug information, the same for the same code; or nil and the message
+--   compile(source, with_operands?) -> its bytecode without debug information, the same for the same code; or nil and the message
+--     with_operands: then also, for each function in the order of the bytecode, a text with a letter for each of its instructions, which says
+--     what its last operand is: "s" a string, "n" a number, "t" a table, "f" a function, "c" a C value, each the so-manieth constant of its
+--     function, and "-" anything else. A capital letter: the operand is one byte, and the instruction has three operands
 --   evaluate(text): the value of a Lua expression, in which no name exists
 --   steps(body): calls it, and returns how many thousands of instructions of the interpreter that took: a measure of
 --     time that doesn't depend on the machine or on what else it does
@@ -65,6 +68,30 @@ for name, value in pairs(_G) do
 end
 
 local dump = string.dump
+
+-- LuaJIT's BCMode of the last operand, of those that count constants (lj_bc.h), as jit.util.funcbc gives it in bits 7 to 10.
+local CONSTANT_MODES = { [9] = "n", [10] = "s", [11] = "t", [12] = "f", [14] = "c" }
+local function operands_of(code, all)
+	local util = require("jit.util")
+	local bit = require("bit")
+	local info = util.funcinfo(code)
+	-- The bytecode has the functions of a function before it, in the order of its constants.
+	for index = 1, info.gcconsts do
+		local constant = util.funck(code, -index)
+		if type(constant) == "proto" then
+			operands_of(constant, all)
+		end
+	end
+	local letters = {}
+	-- Instruction 0 is the head of the function, which the bytecode leaves out.
+	for at = 1, info.bytecodes - 1 do
+		local _, mode = util.funcbc(code, at)
+		local letter = CONSTANT_MODES[bit.band(bit.rshift(mode, 7), 15)] or "-"
+		letters[at] = bit.band(mode, 15 * 8) ~= 0 and letter:upper() or letter
+	end
+	all[#all + 1] = table.concat(letters)
+	return all
+end
 local sandbox = given and given.sandbox or dofile(directory .. "../lua/sandbox.lua")
 
 local function read(path)
@@ -156,12 +183,12 @@ local outside = {
 	load = modules.load,
 	load_text = function(text, name, own) return assert(load(text, "=" .. name, "t", own)) end,
 	globals = globals,
-	compile = dump and function(source)
+	compile = dump and function(source, with_operands)
 		local code, message = load(source, "=source", "t", {})
 		if not code then
 			return nil, message
 		end
-		return dump(code, "sd")
+		return dump(code, "sd"), with_operands and operands_of(code, {}) or nil
 	end,
 	evaluate = function(text) return assert(load("return " .. text, "=expression", "t", {}))() end,
 	steps = function(body)

@@ -3,10 +3,12 @@
 -- parse(source) returns a Chunk, or nil and an error of the form in source_file.lua, without its file. Its place is what
 -- the message says is still open. Positions are bytes, counted from 1; ranges include both ends.
 -- required(source) returns what the source requires, from its tokens alone: see there.
+-- read_pattern(source) reads a pattern, which is the language with holes: see there.
 --
 -- Nodes have `type`, `from`, `to` and the fields below; "?" marks a field that may be absent, "[]" a list.
 -- children[type] names the fields that hold nodes or lists of nodes, in source order. Nothing is desugared, except
 -- that an operator with two spellings has one `op` and a bare name used as a key is a String.
+-- written[type] names its other fields, but `type`, `from` and `to`, where it has any.
 --
 --   Chunk { body, kinds, ends }
 -- Statements:
@@ -93,13 +95,35 @@ local children = {
 	Chain = { "expr" },
 }
 
+local written = {
+	Local = { "const" },
+	LocalFunction = { "const" },
+	FunctionDecl = { "method" },
+	CompoundAssign = { "op" },
+	Annotation = { "level" },
+	Name = { "name" },
+	Id = { "name" },
+	String = { "value" },
+	Number = { "value", "suffix" },
+	Function = { "vararg", "arrow" },
+	Item = { "named" },
+	Binary = { "op" },
+	Unary = { "op" },
+	Index = { "named", "safe" },
+	Call = { "safe" },
+	MethodCall = { "safe", "safe_method" },
+}
+for name in pairs(children) do
+	written[name] = written[name] or {}
+end
+
 -- The kinds of tokens. Those from "annotation" on are not part of the code around them.
 local kind_names = {
 	"and", "break", "const", "continue", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if",
 	"in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
 	"+", "-", "*", "/", "%", "^", "#", "&", "|", "~", "<<", ">>", "~>>", "..", "==", "~=", "!=", "<", "<=", ">", ">=",
 	"&&", "||", "!", "??", "?", "?.", "->", "=", "(", ")", "{", "}", "[", "]", ";", ":", "::", ",", ".", "...",
-	"name", "number", "string", "long_string",
+	"name", "hole", "number", "string", "long_string",
 	"malformed_number", "unfinished_string", "invalid_escape", "malformed_long_string", "unfinished_long_string",
 	"unfinished_long_comment", "malformed_line_directive", "unexpected_byte",
 	"annotation_end", "end_of_source",
@@ -125,6 +149,7 @@ local LEFT_BRACE, RIGHT_BRACE, LEFT_BRACKET, RIGHT_BRACKET = kind_of["{"], kind_
 local SEMICOLON, COLON, COLON_COLON, COMMA = kind_of[";"], kind_of[":"], kind_of["::"], kind_of[","]
 local PERIOD, PERIOD_PERIOD, PERIOD_PERIOD_PERIOD = kind_of["."], kind_of[".."], kind_of["..."]
 local NAME, NUMBER, STRING, LONG_STRING = kind_of.name, kind_of.number, kind_of.string, kind_of.long_string
+local HOLE = kind_of.hole
 local MALFORMED_NUMBER, UNFINISHED_STRING = kind_of.malformed_number, kind_of.unfinished_string
 local INVALID_ESCAPE, MALFORMED_LONG_STRING = kind_of.invalid_escape, kind_of.malformed_long_string
 local UNFINISHED_LONG_STRING = kind_of.unfinished_long_string
@@ -141,6 +166,8 @@ local kinds, ends, count
 local closing
 -- The annotation level of the code being read, by the tokenizer and later by the parser.
 local level
+-- Whether a pattern is being read: only then are there tokens of the kind "hole".
+local has_holes = false
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Tokens
@@ -162,6 +189,7 @@ do
 	local EXCLAMATION_MARK_BYTE, PLUS_BYTE, GREATER_THAN_BYTE = byte("!+>", 1, 3)
 	local ZERO_BYTE, LOWER_E_BYTE, LOWER_P_BYTE = byte("0ep", 1, 3)
 	local LOWER_U_BYTE, LOWER_X_BYTE, LOWER_Z_BYTE = byte("uxz", 1, 3)
+	local DOLLAR_BYTE = byte("$")
 
 	local function bytes_of(text)
 		local set = {}
@@ -610,6 +638,21 @@ do
 		return UNEXPECTED_BYTE, from
 	end
 
+	-- In a pattern, `$` or `$$` with the name after it is a hole. Anywhere else no token starts with "$".
+	local function dollar(from)
+		if not has_holes then
+			return UNEXPECTED_BYTE, from
+		end
+		local to = byte(source, from + 1) == DOLLAR_BYTE and from + 1 or from
+		if not is_name_byte[byte(source, to + 1)] then
+			return UNEXPECTED_BYTE, from
+		end
+		repeat
+			to = to + 1
+		until not is_name_byte[byte(source, to + 1)]
+		return HOLE, to
+	end
+
 	-- The function that reads the token starting with each byte.
 	local read_token = {}
 	for value = 0, 255 do
@@ -628,6 +671,7 @@ do
 	read_token[byte('"')], read_token[byte("'")] = short_string, short_string
 	read_token[LEFT_BRACKET_BYTE], read_token[HYPHEN_BYTE] = left_bracket, hyphen
 	read_token[PERIOD_BYTE], read_token[NUMBER_SIGN_BYTE] = period, number_sign
+	read_token[DOLLAR_BYTE] = dollar
 
 	local function add(kind, to)
 		count = count + 1
@@ -927,7 +971,7 @@ local function set_of(...)
 	end
 	return set
 end
-local is_name = set_of("name", "goto", "continue", "const")
+local is_name = set_of("name", "goto", "continue", "const", "hole")
 local ends_block = set_of("else", "elseif", "end", "until", "end_of_source", "annotation_end")
 local compound = set_of("+", "-", "*", "/", "%", "&", "|", "~", "<<", ">>", "~>>", "..")
 
@@ -1574,7 +1618,14 @@ local function call_or_assignment()
 		size = size + 1
 		targets[size] = target
 	end
-	expect(EQUALS)
+	if kind ~= EQUALS then
+		-- A hole alone stands for statements: it is in the list as it is, with no statement around it.
+		if has_holes and size == 1 and node_type == "Name" and byte(source, from) == 36 then
+			return node
+		end
+		fail_expected(EQUALS)
+	end
+	advance()
 	local values = expression_list()
 	return { type = "Assign", from = from, to = last_to, targets = targets, values = values }
 end
@@ -1849,23 +1900,80 @@ local function read_chunk()
 	return { type = "Chunk", from = 1, to = length, body = body, kinds = kinds, ends = ends }
 end
 
-local function parse(text)
+-- Before a source is read, and after: nothing of it is kept here.
+local function start(text)
 	source, length = text, #text
 	kinds, ends, count, closing = {}, { [0] = 0 }, 0, {}
 	variable_count, variable_names, variable_levels, is_const, visible, shadowed = 0, {}, {}, {}, {}, {}
 	jumps, jump_count, jump_start = {}, 0, 0
 	labels, label_count, label_start, open_labels = {}, 0, 0, 0
 	local_count, has_vararg, loop, upvalues = 0, true, false, false
-	local ok, result = pcall(read_chunk)
+end
+
+local function finish()
 	source, kinds, ends, closing = nil, nil, nil, nil
 	variable_names, variable_levels, is_const, visible, shadowed, jumps, labels = nil, nil, nil, nil, nil, nil, nil
 	upvalues = nil
+end
+
+local function parse(text)
+	start(text)
+	local ok, result = pcall(read_chunk)
+	finish()
 	if ok then
 		return result
 	elseif type(result) == "table" then
 		return nil, result
 	end
 	error(result, 0)
+end
+
+-- The pattern as one expression, when it is one.
+local function read_expression()
+	tokenize()
+	token, last_to, pending, level, depth, looked_at = 0, 0, nil, 0, 0, nil
+	advance()
+	local node = expression(false)
+	if kind ~= END_OF_SOURCE then
+		fail_here("the end of the pattern expected")
+	end
+	return { node = node, kinds = kinds, ends = ends }
+end
+
+-- read_pattern(source) -> { node, kinds, ends }, or nil and an error as parse() gives it: of the two ways to read it,
+-- the one that got further.
+-- A pattern is the language with one more kind of token, "hole": `$name` or `$$name`. A hole is read wherever a name
+-- is, and is then the Name, Id or String that a name is there, whose text starts with "$"; and alone where a
+-- statement is, where it is a Name in the list of statements. What a hole stands for is not decided here.
+-- node: the expression, if the pattern is one; or else its only statement; or else a Chunk of its statements. A
+-- pattern is read as if it stood in a loop of a function that takes `...`.
+local function read_pattern(text)
+	local result
+	local ok
+	-- What was wrong with it as an expression.
+	local first
+	for attempt = 1, 2 do
+		start(text)
+		loop = "loop"
+		has_holes = true
+		ok, result = pcall(attempt == 1 and read_expression or read_chunk)
+		has_holes = false
+		if ok then
+			break
+		elseif type(result) ~= "table" then
+			result = { from = 1, to = #text, message = tostring(result) }
+		end
+		first = first or result
+	end
+	finish()
+	if not ok then
+		return nil, first.from >= result.from and first or result
+	end
+	if result.node then
+		return result
+	end
+	local only = #result.body == 1 and result.body[1]
+	return { node = only or result, kinds = result.kinds, ends = result.ends }
 end
 
 -- required(source) -> the values of the strings that `require` is called with outside of annotations, in source order. Only the tokens are
@@ -1913,4 +2021,7 @@ local function required(text)
 	error(result, 0)
 end
 
-return { parse = parse, required = required, children = children, kind_names = kind_names }
+return {
+	parse = parse, required = required, read_pattern = read_pattern, children = children, written = written,
+	kind_names = kind_names,
+}

@@ -67,6 +67,9 @@ return {
 		["tools/kernel/facts.lua"] = true,
 	},
 
+	-- The files with the rules of form (check/form/rules.lua), which check/form.lua checks: one set.
+	forms = {},
+
 	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
 	typed = { "lua/", "check/javascript/tests/page/" },
 	untyped = {
