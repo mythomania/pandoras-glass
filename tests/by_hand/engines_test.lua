@@ -180,7 +180,7 @@ end
 
 function CHECKS.finds(world, engine, eq)
 	local own = show(world, engine, "<!doctype html><p>One <b>nee</b>dle here. <span style='display:none'>needle</span><script>needle</script><div>nee</div><div>dle</div><p style='margin-top:900px'>A NEEDLE\n  in   hay<p>needle")
-	local function found(wanted) return world.value(function(told) return own.view.find(wanted, told) end) end
+	local function found(wanted) return world.value(function(told) return own.view.find(wanted, 1, told) end).count end
 	eq(found("needle"), 3) eq(copied(world, own), "needle") eq(own.view.place(), 0)
 	eq(found("needle"), 3) eq(copied(world, own), "NEEDLE")
 	world.run(function() return own.view.place() > 0.3 end)
@@ -311,7 +311,7 @@ end
 -- One that makes trouble for whoever looks at it from inside.
 function CHECKS.isn_t_fooled_by_names(world, engine, eq)
 	local own = show(world, engine, "<!doctype html><img name=body><img name=documentElement><img name=querySelectorAll><form name=activeElement><input name=getAttribute></form><p>needle <a href='x.html'>go</a>")
-	eq(world.value(function(told) return own.view.find("needle", told) end), 1)
+	eq(world.value(function(told) return own.view.find("needle", 0, told) end).count, 1)
 	eq(copied(world, own), "needle")
 	own.view.press(the(read(world, own), "link"))
 	world.run(function() return #own.wishes == 1 end)
