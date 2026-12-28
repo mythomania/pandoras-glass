@@ -569,6 +569,28 @@ The user went through docs/questions.md. Their words, by entry:
   take the FFI and 9 use `io` or `os`, listed by name in `check/repository.lua`; in `check/` and `tools/` 5 and 27, unconfined
   and not type-checked.
 
+- December 28, on the language and its checks (decisions unless marked). Failure: a function's needs and failures are its
+  "parameters, return type"; "we should forbid error maybe?" (asked, not decided); of handling at each call: "i dont understand
+  how rust is any different". Consistency: "also forbidding inconsistency in general: module object name / whether it's present
+  at all / name case / name construction / `local function` vs other ways / etc etc / when multiple assignments are used";
+  names: "csg with defined vocab only and checked against signature" ("constrained sentence generation or whatever"), a name is
+  "just an ast"; "our checks cant be ad-hoc manually written nor can they slow down the checker/linter"; a refused form "should
+  be understood and warned though, no?"; "consistency must be composable", meaning "configurable": which form is the one form
+  is a setting, because "hard coding is forbidden". Thinking aloud: "i think maybe the codebase is wide enough to spend the next
+  stretch on consistency (one way to do things, far beyond where python stopped) but idk".
+- Thinking aloud, December 28, on changing and owning. A call that makes the checker forget what it knew: "wouldnt this actively
+  degrade code by forcing workarounds"; "`immutable(var, T)`", as a fact about the value: "probably, what about linear though";
+  "but what about temporary immutable when you know you're the only owner"; "how do we stop the type system from runaway
+  complexity"; "can we infer linearity/mutability?"; of an error at each caller: "impossible to rootcause?", "it's still three
+  errors in three callers"; of using the previous run: "it can't rely on deltas no? wouldnt that make it slower too"; "but
+  inference needs to be correct too"; "if callers consistently rely on it being immutable.......".
+- December 28, the compiler to JavaScript. "i dont understand how generating sound typescript would cost anything at all";
+  "we can always check/fuzz against ts right?"; its guard comes back "as a regression test not necessary for sound standard
+  builds"; "how do we avoid having to translate lua specific semantics"; targets: "only lua and js?", "most languages... 😈"
+  (a direction, not ordered). "how expensive would it be to make refactoring tools" (asked). On speed: "for now we dont have to
+  maximize everything, BUT 1.26s for just parsing is... not ideal perhaps. our goal is to be unilaterally better than blood
+  someday B)", "not just better in terms of speed".
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
