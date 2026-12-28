@@ -660,6 +660,37 @@ The user went through docs/questions.md. Their words, by entry:
 - December 28, views: "how image viewer view iamge"; "what if it's an infinite image field/sdf"; "svgs?"; "shader viewer when btw", and
   GLSL mustn't become slow by it. The other viewers need to accept interfaces too.
 
+- December 29, names: a member that means the same in two interfaces is a "DIP smell". What a container holds is an element:
+  "rename_element". The browser's `Element` gets another name in our code, `dom_element`, as `html_element` could be taken for
+  `HTMLElement`: "if the name may ever clash it's probably not too pedantic". On 21 types being called `Item`: "possibly worrying".
+
+### Said from December 23 to 28, written down on December 29
+
+A comparison of the whole conversation with these pages found that this was missing.
+
+- Saving and history: "saving in general should be composable"; "save to x backend, save to y backend, periodic keyframe, exponential
+  discard or whatever, tee, whatever". History: "sometimes history IS prohibitively expensive though", "it should be free just not
+  mandatory"; to not storing what can be made again: "doesnt mean dont store".
+- "make notifications from arbitrary hooks". On sounds for what happens: "it still needs to be configurable by the user for arbitrary
+  conditions somehow".
+- Why modern computers are bad: "they are so fucking plain", in looks and in use; "websites used to be interesting..."; "carrd,
+  neocities". "what's missing from computers being fun is important too"; "'fun, later' but it's pretty important for achieving
+  everything no? we need to try to figure out if there's a way to avoid baking in assumptions while designing".
+- Breadth: "it needs to be at least as broad as kde right"; "i think its potentially fragmented and our job is unifying first".
+- "what if i want to save a manga image where i tag individual characters, ocr the dialogue, etc etc".
+- To having to hand an app each ability one by one: "and presets????".
+- Systems: "our own distro when"; "we must support every package manager anyway"; "well we wouldnt specialcase nix..."; a second one in
+  a virtual machine inside the first, "both ways", "as many vms, as many levels".
+- Our declarations: "im still not seeing sort/filter/search/docs for the declarations. think crates.io. also impls". Of ways to see a
+  system from above: "obviously uml and interfaces (+ impls + connections) arent the only projections".
+- "for future we could target native ui too right? so platform apps plus qt etc?"; "not necessarily all equally high priority tbf,
+  probably priority to have stuff working first".
+- Resizing: "snapping"; "theres a way to specify what to snap to". Windows: "what about snapping windows".
+- "what about airdrop". On using the app with the computer off: "no and termux".
+- The checker: `extends` "should proably be linted to warn if it's lower than it strictly needs to be"; "also forbidding any kind of type
+  that is known to result in bad luajit (possibly js too) perf characteristics", then "well, linters...".
+- "the shell script shouldn't assume anything is installed".
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It

@@ -11,7 +11,6 @@ Each on a branch of its own, from `together`.
 | Work | Then |
 |---|---|
 | Branch `file-views`: views that show a file get the real `File` instead of an address (reports a51a1252d56233cb4, ab3cd017a151fe59f). Finished, not merged: a good part of it only exists because a `File` is another one after each save | wait for the design of `File` |
-| What the user said before December 28 and what isn't written down here or built (report ae46b4866387c5177) | add it here |
 
 These come before everything below, as annotating and formatting now would write types next to thousands of addresses that go:
 
@@ -67,7 +66,10 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 - **Interfaces as code,** with a value for each field, so that metadata has something to be on (everything.md, December 28). Not
   built. The type should come from that code, without being declared a second time; how isn't known. Members are found by name.
 - **No two of our interfaces have a member of the same name,** enforced by a convention of ours, not by the type checker. Not
-  built. Open: a member that means the same in two of them; the assistant suggested an interface of its own that both include.
+  built. Where two would, they are cut by what things are and not by what the code using them needs. An idea, not decided: to
+  compare the words of names, without case and underscores, also with names from outside such as the browser's.
+- **Types with the same name.** At least 21 are called `Item`, 16 `File`, and more `Entry`. Each is either badly named or the same
+  thing declared again, as those of the menus in `lua/ui/` may be. First a list of all, with which of the two each is.
 - **Functions from one thing to another, and defaults for them:** a list of such functions by what goes in and what comes out. The
   running app finds the way from a file to an image in it.
 - **Other people's Lua** is left alone. The app only says that our conventions exist and where the config is.
@@ -76,6 +78,27 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 - **To settle later:** how an action gives out a token that leads to it again after a restart. What people say about actions waits for
   that; ours doesn't.
 - History must not be what makes something else work: "what if history is corrupted".
+
+## Wanted, in no order
+
+What there should be, in the user's words in everything.md. The user put what comes next from it "on hold, there's no rush so i
+might as well think carefully about it".
+
+- **Kinds of things:** mail, calendar, chat, contacts, a photo library, music, anime, manga and other libraries, passwords, system
+  settings, printing, games. As kinds of things in this one app, not as apps of their own.
+- **Documentation and help,** also without a network, for many languages and for apps; and docs of our own code, with sorting,
+  filtering and search for declarations and implementations.
+- **When this happens, do that:** notifications and sounds for whatever a person chooses; custom actions; automation.
+- **Notifications and the tray.** Not known: the app's own, or also showing those of other programs.
+- **Saving made of parts, and history that is optional.**
+- **Tagging parts of an image,** and reading its text.
+- **Presets for the abilities** that an app is handed.
+- **Sync, S3, backup.** Sending to a device nearby (AirDrop and the like).
+- **Default handler** for the kinds of files that the app supports; the user has to be asked.
+- **Fun:** looks, movement and sound that aren't plain, and no assumption in a design that rules them out.
+- **Native UI** (GTK, Qt, platform apps) and macOS, once things work.
+- **Systems:** package managers, virtual machines in each other, a distribution of our own.
+- Token counts with several tokenizers ("low prio").
 
 ## Not planned yet
 
