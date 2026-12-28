@@ -1,0 +1,65 @@
+name: CI (full)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Also on Windows, where the checks are the same shell scripts.
+    shell: bash
+
+jobs:
+  # The check, with the LuaJIT that is bundled for each platform. Nothing is installed.
+  # No macOS: bin/ has no LuaJIT for it yet.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+          - os: ubuntu-24.04-arm
+          - os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      # The checker reads the files byte by byte, so they have to be as they are in the repository.
+      - name: Keep line endings
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Test
+        run: check/all
+      - name: Test (what is kept of the libraries is what would be derived)
+        run: bin/luajit tools/claims/keep.lua compare
+
+  # The checker's guard collection.
+  guard:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+          - os: ubuntu-24.04-arm
+          - os: windows-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - name: Keep line endings
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Test
+        run: check/tests/all
+
+  # The guard collection of the compiler to JavaScript, with Node, TypeScript, Chromium and Firefox from the
+  # development shell of flake.nix, as flake.lock pins them.
+  javascript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Test
+        run: nix --extra-experimental-features 'nix-command flakes' develop --command check/javascript/tests/all
