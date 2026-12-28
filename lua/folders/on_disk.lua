@@ -35,8 +35,6 @@ local space_use = require("disks.space_use")
 --: Glance = { count = Number, names = List(String) }
 --: Outlined = { outline = Function({ Function({ Optional(Outline), String }, {}) }, {}), glance = Function({ Number, Function({ Optional(Glance), String }, {}) }, {}) }
 -- mark: of an Outline, "": whatever has the name now. to_name: "": its own, with a number if that is taken
---: ToMove = { name = String, mark = String, to_name = String }
---: MovedItem = { name = String, mark = String }
 --: local Nothing = results.Nothing
 --: local Value = apart_values.Value
 --: local Status = on_disk.Status
@@ -54,6 +52,16 @@ local TURN_MS = 8
 -- How often a measuring says what it has so far (ms).
 local USES_MS = 400
 local NONE = apart_values.NONE
+
+--: DiskFolders = {
+--:   at = Function({ String }, { folders.Folder }),
+--:   copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)), Optional(Boolean) }, { Optional(results.Running) }),
+--:   move_all = Function({ String, String, List(folders.ToMove), Function({ List(folders.MovedItem), String }, {}) }, {}),
+--:   outline = Function({ String, Function({ Optional(Outline), String }, {}) }, {}),
+--:   glance = Function({ String, Number, Function({ Optional(Glance), String }, {}) }, {}),
+--:   measure = Function({ String, Number, Number, Function({ space_use.State }, {}) }, { Function({}, {}) }),
+--:   close = Function({}, {}),
+--: }
 
 return function(options)
 	--: is(options, Options)
@@ -769,7 +777,7 @@ return function(options)
 	end
 	--: is_function(measure, { String, Number, Number, Function({ space_use.State }, {}) }, { Function({}, {}) })
 
-	return { copy = copy, measure = measure, at = function(path)
+	local all = { copy = copy, measure = measure, at = function(path)
 		--: is(path, String)
 		return on(start(), path)
 	end, outline = function(path, told)
@@ -781,12 +789,12 @@ return function(options)
 		local own = outlines[on(start(), path)]
 		if own then own.glance(most, told) end
 	end, move_all = function(from, to, items, told)
-		--: is(from, String); is(to, String); is(items, List(ToMove)); is(told, Function({ List(MovedItem), String }, {}))
+		--: is(from, String); is(to, String); is(items, List(folders.ToMove)); is(told, Function({ List(folders.MovedItem), String }, {}))
 		local asked = {} --: is(asked, List(Value))
 		for _, one in ipairs(items) do asked[#asked + 1], asked[#asked + 2], asked[#asked + 3] = one.name, one.mark, one.to_name end
 		start().ask("rename_all", { from, disk_work.OUTERMOST, to, disk_work.OUTERMOST, apart_values.packed(asked) }, function(values, why)
 			local packed, ended = values and values[1], values and values[2]
-			local out = {} --: is(out, List(MovedItem))
+			local out = {} --: is(out, List(folders.MovedItem))
 			if type(packed) ~= "string" then return told(out, why or "the process for disk access ended unexpectedly") end
 			local texts = apart_values.unpacked(packed)
 			for i = 1, #texts, 2 do
@@ -795,5 +803,6 @@ return function(options)
 			end
 			told(out, type(ended) == "string" and ended or "")
 		end)
-	end, close = close }
+	end, close = close } --: is(all, DiskFolders)
+	return all
 end

@@ -1,24 +1,36 @@
 -- The sources of installed software that this computer has (docs/software.md), and their joined list. This is the place that knows which sources there are and where
 -- each keeps its records; nothing here changes anything.
 --
---   software({ sys, home, getenv }) -> { listed() } or nil where the system has no way to read them. listed(): software.listed's result, made when it's first asked for
+--   software({ sys, home }) -> { listed() } or nil where the system has no way to read them. listed(): software.listed's result, made when it's first asked for
 --
 -- What each source is handed: a way to read files and folders (software.source's Disk, over the files of this computer), and for Nix the store's database, opened
 -- for reading in a process of its own (linux.databases). No program of a package manager is run.
 -- EVERYTHING_SYSTEM_ROOT: a path that stands before the system's own folders (/run/current-system, /nix, /var/lib, /lib, /etc), as --root of dpkg, pacman and apk:
 -- the software of a system that is mounted there is listed instead of this one's. A person's own folders stay those of the environment.
+local abilities = require("computer.abilities")
+local icon_files = require("applications.icon_files")
+local listed = require("software.listed")
+local nixos_configuration = require("software.nixos_configuration")
+local results = require("results")
+local software = require("software.source")
+
 local RUNNING_AT = "programs"
 -- proc_pid_stat(5): starttime, the 22nd field, after the name, which can have anything in it. With the number, it is the key of the list of running programs
 -- (running.process_rows).
 local STAT = "^.*%) %a %-?%d+ %-?%d+ %-?%d+ %-?%d+ %-?%d+ %d+ %d+ %d+ %d+ %d+ %d+ %d+ %-?%d+ %-?%d+ %-?%d+ %-?%d+ %-?%d+ %-?%d+ (%d+)"
 
+--: Software = { running_at = String, listed = Function({}, { listed.Listed }) }
+--: Options = { sys = abilities.Computer, home = String }
+
 return function(o)
-	local sys, getenv = o.sys, o.getenv
+	--: is(o, Options)
+	local sys, getenv = o.sys, o.sys.getenv
 	local files = sys.files
-	if not sys.open_database or not files then return nil end
+	local open_database = sys.open_database
+	if not open_database then return nil end
 	local root = (getenv("EVERYTHING_SYSTEM_ROOT") or ""):gsub("/+$", "")
 	local home = o.home
-	local tools = { now_ms = sys.now_ms, wake = sys.wake }
+	local tools = { now_ms = sys.now_ms, wake = sys.wake } --: is(tools, results.Tools)
 	local disk = { read_file = function(path) return (files.read_file(path)) end, read_beginning = function(path, count)
 		local file = files.open(path)
 		if not file then return nil end
@@ -40,40 +52,46 @@ return function(o)
 	end, real = function(path) return (files.realpath(path)) end, origin = function(path)
 		for _, one in ipairs(files.attributes(path) or {}) do if one.name == "xdg.origin.url" or one.name == "user.xdg.origin.url" then return one.text end end
 		return nil
-	end }
+	end } --: is(disk, software.Disk)
 
-	local data_home, config_home = getenv("XDG_DATA_HOME"), getenv("XDG_CONFIG_HOME")
-	if not data_home or data_home == "" then data_home = home .. "/.local/share" end
-	if not config_home or config_home == "" then config_home = home .. "/.config" end
+	local function folder(name, otherwise)
+		--: is(name, String); is(otherwise, String)
+		local named = getenv(name)
+		return named and named ~= "" and named or home .. otherwise
+	end
+	local data_home, config_home = folder("XDG_DATA_HOME", "/.local/share"), folder("XDG_CONFIG_HOME", "/.config")
 	local data_folders = { data_home }
 	for one in (getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"):gmatch("[^:]+") do if one:sub(1, 1) == "/" then data_folders[#data_folders + 1] = (one:gsub("(.)/+$", "%1")) end end
 
 	local function find_program(name)
+		--: is(name, String)
 		if name:find("/", 1, true) then return nil end
 		for place in (getenv("PATH") or ""):gmatch("[^:]+") do if files.kind(place .. "/" .. name) == "file" then return place .. "/" .. name end end
 		return nil
 	end
 
 	local function sources()
-		local all = {}
+		local all = {} --: is(all, List(software.Source))
 		local database = root .. "/nix/var/nix/db/db.sqlite"
 		if files.kind(database) then
-			local ask = sys.open_database(database)
+			local ask = open_database(database)
 			local nix = require("software.nix")
 			-- docs/software.md: what is installed on NixOS follows from the configuration, which is edited and built as root.
-			local declared = { privileges = true, declaration = "the NixOS configuration", restart = nil }
+			local declared = { privileges = true, declaration = "the NixOS configuration", restart = nil } --: is(declared, software.Need)
 			local user = getenv("USER")
 			-- What the configuration names, read once for each time the sources are listed: the system's source asks first.
-			local configuration
+			local configuration = nil --: is(configuration, Optional(nixos_configuration.Names))
 			local function named_by(of_user)
+				--: is(of_user, Optional(String))
 				return function(built_unix_seconds)
-					if not of_user then configuration = require("software.nixos_configuration").read({ disk = disk, root = root, built_unix_seconds = built_unix_seconds }) end
-					if not configuration then return nil end
-					if not of_user then return configuration.system end
-					return configuration.by_user[of_user]
+					if not of_user then configuration = nixos_configuration.read({ disk = disk, root = root, built_unix_seconds = built_unix_seconds }) end
+					local names = configuration
+					if not names then return nil end
+					if not of_user then return names.system end
+					return names.by_user[of_user]
 				end
 			end
-			local free = { privileges = false, declaration = nil, restart = nil }
+			local free = { privileges = false, declaration = nil, restart = nil } --: is(free, software.Need)
 			if files.kind(root .. "/run/current-system/sw") then
 				all[#all + 1] = nix({ tools = tools, disk = disk, ask = ask, id = "nix-system", name = "NixOS", root = root, store = "/nix/store", top = root .. "/run/current-system", environment = root .. "/run/current-system/sw", named = named_by(nil),
 					origin = "NixOS configuration", install = declared, remove = declared, update = declared })
@@ -115,39 +133,44 @@ return function(o)
 	end
 
 	local function running()
-		local all = {}
+		local all = {} --: is(all, List(listed.Process))
 		for _, one in ipairs(files.list("/proc") or {}) do
 			local pid = one.name:match("^%d+$")
 			-- Only of this person's own processes can the program file be asked for.
 			local program = pid and files.realpath("/proc/" .. pid .. "/exe")
-			local began = program and (files.read_file("/proc/" .. pid .. "/stat") or ""):match(STAT)
-			if program and began then all[#all + 1] = { key = pid .. "-" .. began, name = program:match("[^/]+$") or program, program = program } end
+			local began = pid and program and (files.read_file("/proc/" .. pid .. "/stat") or ""):match(STAT)
+			if pid and program and began then all[#all + 1] = { key = pid .. "-" .. began, name = program:match("[^/]+$") or program, program = program } end
 		end
 		return all
 	end
 
-	local icons
+	local icons = nil --: is(icons, Optional(icon_files.Icons))
 	local function icon(name)
-		if not icons then
+		--: is(name, String)
+		local found = icons
+		if not found then
 			local folders = { unpack(data_folders) }
 			-- Where Flatpak puts what its apps show the desktop, also where the environment doesn't name it.
 			folders[#folders + 1], folders[#folders + 2] = data_home .. "/flatpak/exports/share", root .. "/var/lib/flatpak/exports/share"
-			icons = require("applications.icon_files").new({ data_folders = folders, list = disk.list, read_file = disk.read_file, kind = disk.kind })
+			found = icon_files.new({ data_folders = folders, list = disk.list, read_file = disk.read_file, kind = disk.kind })
+			icons = found
 		end
-		return icons.find({ icon = name, ids = {} })
+		return found.find({ icon = name, ids = {} })
 	end
 
-	local made
-	return { running_at = RUNNING_AT, listed = function()
+	local made = nil --: is(made, Optional(listed.Listed))
+	local made = { running_at = RUNNING_AT, listed = function()
 		if made then return made end
-		local entry_folders, has = {}, {}
+		local entry_folders, has = {}, {} --: is(entry_folders, List(String)); is(has, Set(String))
 		local folders = { unpack(data_folders) }
 		folders[#folders + 1], folders[#folders + 2] = data_home .. "/flatpak/exports/share", root .. "/var/lib/flatpak/exports/share"
 		for _, folder in ipairs(folders) do
 			local path = folder .. "/applications"
 			if not has[path] and files.kind(path) == "dir" then entry_folders[#entry_folders + 1], has[path] = path, true end
 		end
-		made = require("software.listed").listing({ tools = tools, sources = sources(), disk = disk, entry_folders = entry_folders, icon = icon, running = running, settings_folders = { config_home } })
-		return made
-	end }
+		local all = listed.listing({ tools = tools, sources = sources(), disk = disk, entry_folders = entry_folders, icon = icon, running = running, settings_folders = { config_home } })
+		made = all
+		return all
+	end } --: is(made, Software)
+	return made
 end

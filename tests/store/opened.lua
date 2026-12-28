@@ -1,0 +1,148 @@
+-- What the tests of the store have in common: a store in a directory of its own, on a clock that nothing moves but whoever asks for the time.
+local support = ...
+local stores = require("things.store")
+
+local M = {}
+
+local memory = support.memory
+-- A change is done at once here, unless a test is about those that take longer: the clock is no real one.
+local change_ms = math.huge
+
+local made = 0
+-- As good as random here: no two are the same.
+local function bytes(count)
+	made = made + 1
+	return ("%016d"):format(made):sub(1, count)
+end
+
+M.time = 1000
+local function clock()
+	M.time = M.time + 10
+	return M.time
+end
+
+-- In no time, so that nothing depends on how fast this machine is.
+local passed = 0
+M.tick = 0.1
+local function now_ms()
+	passed = passed + M.tick
+	return passed
+end
+
+-- What a store wrote to its log.
+M.logged = {}
+local function options(path)
+	return { library = support.rows, memory = memory, path = path, random = bytes, clock = clock, now_ms = now_ms, log = function(message) M.logged[#M.logged + 1] = message end }
+end
+local function open(path) return assert(stores.open(options(path))) end
+
+-- Until nothing is left to do.
+local function finish(keeper)
+	local times = 0
+	while keeper.work(5) do
+		times = times + 1
+		assert(times < 1e5, "it never ends")
+	end
+end
+
+local function with_file(f)
+	local directory, usual = support.directory(), stores.AMOUNTS.change_ms
+	stores.AMOUNTS.change_ms = change_ms
+	local ok, why = xpcall(function() f(directory.path .. "/things", directory) end, function(e) return type(e) == "table" and e or support.traceback(e) end)
+	stores.AMOUNTS.change_ms = usual
+	directory.remove()
+	if not ok then error(why, 0) end
+end
+
+local function with_store(f)
+	with_file(function(path)
+		local keeper = open(path)
+		f(keeper.person, keeper, path)
+		keeper.close()
+	end)
+end
+
+local function refused(what, f, ...)
+	local ok, why = pcall(f, ...)
+	if ok or not tostring(why):find(what, 1, true) then error("expected to be refused with “" .. what .. "”, got " .. tostring(ok) .. " " .. tostring(why), 2) end
+end
+
+local function list_of(source)
+	local ids = {}
+	for i = 1, source.count() do ids[i] = source.key_at(i) end
+	return ids
+end
+
+-- What a search for these words asks for, in any field.
+local function text_has(text) return { { is = "text has", name = nil, text = text } } end
+local function words(ids) return table.concat(ids, " ") end
+
+local OCR = { program = "ocr", version = "1.2 model 4f" }
+
+-- A page with a mark by the person, and what this links to; and something that nobody else should see.
+local function manga(keeper)
+	local store = keeper.person
+	local page, sword, mark, diary = store.new(), store.new(), store.new(), store.new()
+	store.change({ "begin" }, function()
+		page.set("kind", "page") page.set("title", "Chapter 3") page.set("number", 7)
+		sword.set("kind", "entry") sword.set("title", "Sword") sword.set("text", "about the sword")
+		mark.set("kind", "part") mark.set_link("of", page) mark.add("shows", sword, "a")
+		diary.set("title", "Diary") diary.set("text", "secret")
+	end)
+	return page, sword, mark, diary
+end
+
+-- Inside of f, each change stands still at every value that it writes.
+local function standing_still(f)
+	local usual = stores.AMOUNTS.change_ms
+	change_ms, stores.AMOUNTS.change_ms = 0, 0
+	local ok, why = pcall(f)
+	change_ms, stores.AMOUNTS.change_ms = math.huge, usual
+	if not ok then error(why, 0) end
+end
+
+-- Runs f with everything in pieces as small as these.
+local function in_small_pieces(f)
+	local before = {}
+	for amounts, small in pairs({ [require("things.found").AMOUNTS] = { few = 2, rows = 4, walked = 3, read = 2, first = 1 },
+		[require("things.kept").AMOUNTS] = { things = 2, pieces = 1 } }) do
+		local usual = {}
+		for name, value in pairs(small) do usual[name], amounts[name] = amounts[name], value end
+		before[amounts] = usual
+	end
+	M.tick = 10
+	local ok, why = pcall(f)
+	M.tick = 0.1
+	for amounts, usual in pairs(before) do for name, value in pairs(usual) do amounts[name] = value end end
+	if not ok then error(why, 0) end
+end
+
+-- 60 songs, "Song 01" to "Song 60", in a store that does everything in small pieces.
+local function with_songs(f)
+	in_small_pieces(function()
+		with_store(function(store, keeper)
+			local songs = {}
+			store.change({ "begin" }, function()
+				for i = 1, 60 do
+					songs[i] = store.new()
+					songs[i].set("kind", "song") songs[i].set("title", ("Song %02d"):format(i)) songs[i].set("size", 100 - i)
+				end
+			end)
+			f(store, keeper, songs)
+		end)
+	end)
+end
+
+local function titles(store, list)
+	local all, seen = {}, {}
+	for i = 1, list.count() do
+		local id = list.key_at(i)
+		assert(not seen[id], "twice")
+		seen[id] = true
+		all[i] = store.thing(id).text("title")
+	end
+	return table.concat(all, ","), #all
+end
+
+for name, value in pairs({ options = options, open = open, finish = finish, with_file = with_file, with_store = with_store, refused = refused, list_of = list_of, text_has = text_has, words = words, manga = manga, standing_still = standing_still, in_small_pieces = in_small_pieces, with_songs = with_songs, titles = titles, OCR = OCR }) do M[name] = value end
+return M

@@ -16,7 +16,7 @@ local unpacked = require("files.unpacked")
 --: Look = Function({ results.Steps, files.File, Function({ results.Trouble }, {}), Function({ Seen }, {}) }, {})
 --: Options = { tools = results.Tools, name = String, recognize = Function({ files.File, results.Told(Boolean) }, { Running }), look = Function({ results.Steps, files.File, Function({ results.Trouble }, {}), Function({ Seen }, {}) }, {}) }
 
-return function(options)
+local function new(options)
 	--: is(options, Options)
 	local tools = options.tools
 	-- The surrounding file of each content. Contents are the same file if those are.
@@ -103,7 +103,13 @@ return function(options)
 
 	return { name = options.name, recognize = options.recognize, look_inside = function(file, told)
 		local steps = results.steps()
-		options.look(steps, file, told, function(seen) told(results.done({ is = "one content", file = content_of(file, seen) })) end)
+		options.look(steps, file, told, function(seen)
+			local found = { is = "one content", file = content_of(file, seen) } --: is(found, insides.Inside)
+			told(results.done(found))
+		end)
 		return steps.running
 	end }
 end
+--: is_function(new, { Options }, { insides.Format })
+
+return new

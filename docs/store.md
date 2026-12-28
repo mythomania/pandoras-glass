@@ -1,8 +1,5 @@
 # The store
 
-> The programs under `tests/` that this page names were removed on December 28, 2026 (they are in the history at
-> 04d9584b). What they found is as it stood then; nothing runs them now.
-
 `lua/things/store.lua` keeps a program's data on disk, using SQLite. Programs open a store with `sys.open_store`. Interfaces are described in the headers of the files; this document covers the model, the guarantees and the limits.
 
 Measurements were made on a Ryzen 9 9900X with btrfs under heavy load, so times are upper limits. Phones and other file systems weren't tested.
@@ -124,7 +121,7 @@ SQLite, its tables, the encoding of values, the location of contents and the fun
 
 SQLite runs in WAL mode with `synchronous = NORMAL`, which is consistent but can lose the last commits ([sqlite.org](https://www.sqlite.org/pragma.html#pragma_synchronous)). A small change takes 0.011 ms (median) instead of 9.5 ms with `FULL`. **Call `settle` some time after changes, and always before sending anything to another place;** it syncs once for everything before it.
 
-`tests/store_test.lua` simulates power failures: it records all writes and syncs, cuts at random moments, and keeps any subset of the unsynced 512-byte blocks. It also checks that it detects missing syncs. Real disks aren't covered.
+`tests/by_hand/power_cuts_test.lua` simulates power failures (`bin/luajit tests/all.lua power_cuts` in the development shell): it records all writes and syncs, cuts at random moments, and keeps any subset of the unsynced 512-byte blocks. It also checks that it detects missing syncs. Real disks aren't covered.
 
 Ordinary files are replaced safely by `sys.replace_file` (`lua/linux/files.lua`): write a new file, sync, rename, sync the directory.
 
@@ -132,7 +129,7 @@ Ordinary files are replaced safely by `sys.replace_file` (`lua/linux/files.lua`)
 
 SQLite was chosen for its reliability after power failures, changes without a sync, its full-text index, and because any tool can open the file. LMDB needs a sync for each safe change (6.6 ms) and took 482 MB instead of 227 MB for a million things.
 
-`librows.so` is SQLite 3.55.0 plus `tools/rows.c`, which exports a small interface. Statements take values as bytes and return rows as bytes, so no SQLite pointer reaches Lua. `tools/native.sh <out> <target> rows` builds it. After changing `data/c/rows/rows.h` or `tools/rows.c`, change `rows_version`, review the claims, build, and run `tools/claims/keep.lua`.
+`librows.so` is SQLite 3.55.0 plus `tools/rows.c`, which exports a small interface. Statements take values as bytes and return rows as bytes, so no SQLite pointer reaches Lua. `bin/luajit tools/native.lua <out> <target> rows` builds it. After changing `data/c/rows/rows.h` or `tools/rows.c`, change `rows_version`, review the claims, build, and run `tools/claims/keep.lua`.
 
 - **Only one thread may use it** (`SQLITE_THREADSAFE=0`).
 - Files are readable only by the user (0600). Extensions can't be loaded, and statements can't write to SQLite's own tables.
@@ -153,7 +150,7 @@ SQLite was chosen for its reliability after power failures, changes without a sy
 
 ## Performance
 
-`tests/store/run.lua` measures these. *Longest* is the longest time that a window would have been blocked.
+A program that is no longer kept measured these (`tests/store/run.lua` at 04d9584b). *Longest* is the longest time that a window would have been blocked.
 
 | 1,000,000 things with six fields (`large`, measured before format 5) | Median or total | Longest |
 |---|---|---|
@@ -170,7 +167,7 @@ SQLite was chosen for its reliability after power failures, changes without a sy
 - Deleting 100,000 songs in one change takes 3.6 s and undoing it 4.7 s, while windows stay responsive.
 - With 50,000 pages of eight parts each, finding pages by a word on them takes 0.04 to 2 s, and by "e", which is on all of them, 16 s. Such a list is empty until it's complete. These were measured with about 70 other processes running.
 
-`tests/store/simple.lua` is a simple in-memory implementation that random operations are compared against.
+`tests/store/simple.lua` is a simple in-memory implementation that random operations are compared against (`tests/store_steps_test.lua`).
 
 ## Not built
 

@@ -1,5 +1,5 @@
--- Where FFmpeg is. There are two builds of it (tools/native.sh): the small one comes with the app and reads images and music. Videos need the full
--- one, which is too large for that: tools/films.sh builds it, or it's downloaded, and then it's in the person's data folder.
+-- Where FFmpeg is. There are two builds of it (tools/native.lua): the small one comes with the app and reads images and music. Videos need the full
+-- one, which is too large for that: tools/films.lua builds it, or it's downloaded, and then it's in the person's data folder.
 --
 --   libraries.find({ files, root, architecture, folder }) -> a Libraries. root: the directory that holds native/. folder: where the full one is put; nil: nowhere
 --   libraries.fetch({ visitor, saving, tools, folder, architecture, address }, told) -> a Running: downloads the full one from `address` and puts it there, if it's the right one. Tells its path.
@@ -18,7 +18,7 @@ local results = require("results")
 --: Visitor = { fetch = Function({ addresses.Address, Number, results.Told({ address = addresses.Address, content_type = String, content = String }) }, { results.Running }) }
 --: Fetching = { visitor = Visitor, saving = savings.Saving, tools = results.Tools, folder = String, architecture = String, address = addresses.Address }
 
--- The full one as tools/films.sh builds it: its SHA-256, which is its file's name, too, and its size in bytes. tools/films.sh reads this line.
+-- The full one as tools/films.lua builds it: its SHA-256, which is its file's name, too, and its size in bytes. tools/films.lua reads this line.
 --: Build = { sha256 = String, size = Number }
 local BUILDS = {
 	x86_64 = { sha256 = "76c8f39a47eb81b4be6542332e180c4ad50179d73968eb03e3ba873b7252a1be", size = 23873480 },
@@ -36,7 +36,10 @@ local function path_in(folder, build) return folder .. "/" .. build.sha256 .. ".
 function M.find(o)
 	--: is(o, Options)
 	local native = o.root .. "/native/linux-" .. o.architecture .. "/lib"
-	local function script() return o.files.shown((o.files.realpath(o.root) or o.root) .. "/tools/films.sh") end
+	local function script()
+		local root = o.files.realpath(o.root) or o.root
+		return o.files.shown(root .. "/bin/luajit") .. " " .. o.files.shown(root .. "/tools/films.lua")
+	end
 	--: is_function(script, {}, { String })
 	local function full()
 		local build, folder = BUILDS[o.architecture], o.folder

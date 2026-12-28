@@ -5,7 +5,7 @@
 -- If it started a process or read a file past `read`, that is all of lua/, tests/, data/, native/ and bin/. KEEP=no runs it anyway.
 -- check/cache.lua keeps that, where the type checker's results are.
 --
--- Those in tests/by_hand/ are slow or use a program of the development shell (flake.nix): tests/all runs them, there, and check/all
+-- Those in tests/by_hand/ are slow or use a program of the development shell (flake.nix): tests/all.lua runs them, there, and check/all
 -- doesn't. One of them alone: run.lua by_hand/<name>. They run each time.
 --
 -- The tests run inside, as the library does. Each file is handed what tests/support.lua returns.
@@ -33,7 +33,7 @@ end
 
 -- What is kept ------------------------------------------------------------------------------------------------------------
 
--- Outside of tests/apart this only looks whether the file has to run at all, as the place for what is kept is the person's.
+-- Outside of tools/apart.lua this only looks whether the file has to run at all, as the place for what is kept is the person's.
 local is_apart = os.getenv("TESTS_APART") ~= nil
 local plain = sandbox.modules(root .. "/lua/")
 local sha256 = plain.require("web.hash").sha256
@@ -76,15 +76,8 @@ if not is_apart then
 		os.exit(true)
 	end
 	-- Again, as the same process, where no test can reach what the person has.
-	ffi.cdef('int tests_execv(const char *path, const char *const *words) __asm__("execv"); int setenv(const char *, const char *, int);')
-	ffi.C.setenv("TESTS_KEPT", place, 1)
-	local words = { root .. "/check/javascript/tests/apart", root .. "/bin/luajit", unpack(arg, 0) }
-	local list = ffi.new("const char *[?]", #words + 1)
-	for index, word in ipairs(words) do list[index - 1] = word end
-	-- LuaJIT leaves what a table doesn't fill of such an array as it was in memory.
-	list[#words] = nil
-	ffi.C.tests_execv(words[1], list)
-	error("check/javascript/tests/apart can't be run: error " .. ffi.errno())
+	local programs = dofile(root .. "/tools/programs.lua")(root, plain)
+	programs.replace(programs.luajit({ root .. "/tools/apart.lua", unpack(programs.luajit({ root .. "/tests/run.lua", unpack(arg) })) }), { set = { TESTS_KEPT = place } })
 end
 
 -- The tests ---------------------------------------------------------------------------------------------------------------

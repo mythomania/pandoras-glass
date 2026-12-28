@@ -26,7 +26,7 @@ local PATIENCE_SECONDS = 60
 -- runsv waits a second before it starts something again.
 local SETTLED_MS = 3000
 
-return function(options)
+local function new(options)
 	--: is(options, Options)
 	local tools, folder = options.tools, options.folder
 
@@ -226,3 +226,6 @@ return function(options)
 		end)
 	end }
 end
+--: is_function(new, { Options }, { schedules.Services })
+
+return new
