@@ -529,7 +529,7 @@ function M.compile(style, grammar, listed, looks)
 					seen_element[depth] = kind
 				else
 					seen_element[depth] = kind
-					if kind ~= COMMENT and kind ~= LONG_COMMENT then seen_child[depth] = 0 end
+					if kind ~= COMMENT and kind ~= LONG_COMMENT and kind ~= COMMA and kind ~= SEMICOLON then seen_child[depth] = 0 end
 				end
 				place[i] = ((node_kind[own] or 0) * ELEMENTS + left) * ELEMENTS + right
 				if kind == ANNOTATION then

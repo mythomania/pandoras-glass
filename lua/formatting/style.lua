@@ -15,7 +15,7 @@
 --   last_opens(width): everything before its last child fits, and that child up to the first gap that can be a line
 --   ends_with(kinds): of this kind is its last child
 --   next_fits(width): what comes after this gap fits on the line up to the next gap of the node that can be a line
---   next_is, last_is(kinds): the kind of the child after or before this gap. Comments between don't count
+--   next_is, last_is(kinds): the kind of the child after or before this gap. Comments and separators between don't count
 --   next_spans, last_spans(width): that child would take more than one line
 --   more_than(number, fields): one of the lists in these fields has more items. more_than(0, "key"): some item has a key
 --   only(kinds): nothing but these is in the node

@@ -294,9 +294,9 @@ function M.compile(style, grammar)
 						local above = node_kind[parent] or 0
 						if own_field == ARGS and element[depth] ~= OPEN and element[depth] ~= COMMA then
 							if wants.sole == "parentheses" then
-								-- -1: it has got parentheses
+								-- -1: it has got parentheses. A "(" that begins a line could begin a statement, too, so it's put behind what is called.
 								held[parent] = -1
-								before(i, "(")
+								after(last_code, "(")
 							end
 						elseif above == FUNCTION and own_field == BODY or above == RETURN and own_field == VALUES or own_field == ARGS then
 							held[parent], only[parent] = (held[parent] or 0) + 1, node

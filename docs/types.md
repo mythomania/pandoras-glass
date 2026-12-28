@@ -428,6 +428,26 @@ the cache is the same whoever wrote it. A wrong order, a process that dies or a 
 - A process takes up to 0.6 GB in a full check, as it unpacks the types of all that its files require.
 - Processes are told files through their standard input and answer through a named pipe, so there are none on Windows.
 
+## Formatting
+
+    check/run format.lua lua/text/editor.lua           # writes these files
+    check/run format.lua --check lua/text/editor.lua   # only says which would change, and fails if one would
+
+`check/all` does the first with all files before it checks them, and `check/all --check` the second, once `formatting.is_on` in `check/repository.lua` is true. It is false
+until all files were formatted in a commit of their own. After that commit's formatting, `tools/carried/write.lua`, `tools/card/write.lua` and `tools/claims/keep.lua` have to
+run, as what they write has hashes of sources. The generators in `tools/` format what they write by `tools/formatted.lua`, under the same setting.
+
+**Guarantee:** a file is only written if its tree, annotations, comments and LuaJIT's bytecode are those from before, if formatting it again changes nothing, and if nobody changed
+it meanwhile (`lua/text/source_edits.lua`; on Windows, which can't exchange two names, a change in the last instant before the rename would be lost). Any other file is named, with why.
+
+A style is a value of `lua/formatting/style.lua` that says how each place of the grammar is written. `lua/formatting/repository.lua` is this repository's, made of `pieces.lua`; no
+part is built into the engine (`layout.lua` for white space, `spelling.lua` for `and` or `&&`, quotes and the like). Before it formats, it names every place that the style leaves
+unanswered or answers in two ways, so a style fails at once and not at the first file that has such a place.
+
+`check/run places.lua` finds the places in what the parser reads, in about three minutes, and compares them with `listed_places.lua`. After a change of the syntax it says which
+places are new, which of them only a general rule of the style answers, and which ways to write one program no style is asked about.
+`check/run tests/formatting_test.lua 1 200` holds random styles against random programs. For an editor, `formatter.lua` gives the separate edits of one text.
+
 ## Implementation and tests
 
 Inference is Simple-sub (Parreaux, "The Simple Essence of Algebraic Subtyping", ICFP 2020), extended with mutable fields, nominal types and flow-sensitive narrowing.

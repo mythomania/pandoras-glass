@@ -78,13 +78,13 @@ function M.blanks_around_long(width)
 end
 --: is_function(M.blanks_around_long, { Number }, { s.Style })
 
--- The items of a table on its line if they fit, or as many on each line as do.
+-- The items of a table on its line if they fit, or as many on each line as do. One that takes several lines has them for itself.
 function M.filled_tables(width)
 	--: is(width, Number)
 	return tie({
 		when(s.fits(width), first({ gap(at("Table", "{ , ;", "items"), "space"), gap(at("Table", "items , ;", "}"), "space") })),
 		gap(at("Table", "{", "items"), "line"), gap(at("Table", "items , ;", "}"), "line"),
-		when(s.next_fits(width), gap(at("Table", ", ;", "items"), "space")), gap(at("Table", ", ;", "items"), "line"),
+		when(s.all({ s.next_fits(width), s.no(s.next_spans(width)), s.no(s.last_spans(width)) }), gap(at("Table", ", ;", "items"), "space")), gap(at("Table", ", ;", "items"), "line"),
 	})
 end
 --: is_function(M.filled_tables, { Number }, { s.Style })
@@ -98,11 +98,13 @@ function M.listed_tables(width)
 end
 --: is_function(M.listed_tables, { Number }, { s.Style })
 
+-- So many names stand on one line, however long what they are given is.
+local FEW = 8
 -- What is given to a call goes on, on the next line, where it doesn't fit; but a function or a table at the end that needs several lines anyway begins on the line of the call.
 function M.filled_lists(width)
 	--: is(width, Number)
 	local where = at("Call MethodCall Return Local Assign GenericFor", ",", "args values names targets vars")
-	return tie({ when(s.any({ s.first_line_fits(width), s.next_fits(width), s.all({ s.ends_with("Function Table"), s.last_opens(width), s.next_spans(width) }) }), gap(where, "space")), gap(where, "line") })
+	return tie({ when(s.no(s.more_than(FEW, "names targets vars")), gap(at("Local Assign GenericFor", ",", "names targets vars"), "space")), when(s.any({ s.first_line_fits(width), s.next_fits(width), s.all({ s.ends_with("Function Table"), s.last_opens(width), s.next_spans(width) }) }), gap(where, "space")), gap(where, "line") })
 end
 --: is_function(M.filled_lists, { Number }, { s.Style })
 
