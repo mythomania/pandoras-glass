@@ -433,7 +433,7 @@ the cache is the same whoever wrote it. A wrong order, a process that dies or a 
 Inference is Simple-sub (Parreaux, "The Simple Essence of Algebraic Subtyping", ICFP 2020), extended with mutable fields, nominal types and flow-sensitive narrowing.
 Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the sources of the individual rules. No proof covers the combination.
 
-`check/tests/all` runs all tests, on at most a quarter of the cores. Many of them generate random programs, run the accepted ones and fail if a value has the wrong type.
+`check/tests/all` runs all tests, on at most a quarter of the cores. Beside the repository's LuaJIT it needs only `git` and the usual programs of a shell (`xargs`, `find`, `awk`, `sed`, `timeout`, `nproc`), which it finds on `PATH`; the shell of `flake.nix` (`nix develop`, or `.envrc` with nix-direnv) has them. Many of them generate random programs, run the accepted ones and fail if a value has the wrong type.
 `check/tests/mistakes` tests the tests: it plants bugs in the checker and reports those that no test detects. Known undetected ones are in `unnoticed.txt`.
 
 `check/tests/attacks.lua` is the guard against the checker becoming unsound again: 1,964 programs written to get something unsound past it, each with the

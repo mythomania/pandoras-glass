@@ -864,13 +864,16 @@ should be as a regression test not necessary for sound standard builds or no?", 
 run on its own, by hand after a change to the compiler; `check/all` and `page/build` neither run it nor need Node or TypeScript.
 `docs/javascript.md`, "Tests", says what it covers and what its first run found. Open, for the user:
 
-- **No TypeScript ran.** This machine has no `tsc`: the store path of TypeScript 7.0.2 that the agents' environment names is gone (its
-  derivation files are there; building it is an install, which wasn't done). Present without installing, and not used, as neither is the
-  `tsc` that the collection calls: the TypeScript 6.0.3 library inside VS Code's store path (no `tsc` program with it; a short program of
-  ours would have to drive it), and Deno 2.9.8, which checks with a TypeScript of its own and its own settings. Which one supplies it is the
-  user's to say. Until one does, "TypeScript checks the output in strict mode" is not known of today's page, and the part that sends the
-  random modules through TypeScript has never run: it uses the page's settings, in which an unused local or parameter is an error, and
-  whether a random module may have one is only seen then.
+- **TypeScript ran on December 28, and fails.** The first runs had no `tsc`. The tools are declared in `flake.nix` now and pinned by
+  `flake.lock` (Node 24.22.2, TypeScript 7.0.2, Chromium 158, Firefox 160): `nix develop --command check/javascript/tests/all`, or
+  `.envrc` with nix-direnv. With them, TypeScript finds 573 errors in the page as `page/build` makes it, and errors in all 40 random
+  modules. So "TypeScript checks the output in strict mode" does not hold of today's page. Open: whether the compiler, the page's own
+  JavaScript or the settings in `tsconfig.json` change for it.
+- The random module of seed 25 is not the same in every run (two of three runs of `check/run javascript/tests/random_test.lua 25 40`
+  printed the same, one another), so the number of errors TypeScript counts in it varies. Not looked into.
+- The shell of `flake.nix` leaves out what `tools/native.sh` and `tools/luajit.sh` need: they build on Alpine with `apk`, and for
+  Windows with MinGW-w64, so they don't run from that shell as written. Open: whether the shell should be able to rebuild the bundled
+  libraries.
 - Five programs of the removed `tests/page/` (they drive the UI's modules with random steps and say what happened, for the comparison of
   LuaJIT, Node and the browsers) and `tests/apart` (it keeps a test's browsers from the folders, the screen and the network of whoever runs
   it) came back with it, as `check/javascript/tests/page/` and `check/javascript/tests/apart`. Taken, as the collection compares nothing of
