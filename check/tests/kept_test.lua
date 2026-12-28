@@ -26,6 +26,7 @@
 --   a written step can say which files are walked with the cache of the steps before, see kept_steps.lua
 --   a process is told a file once those that it requires are done, and no file twice, as workers.lua says
 --   the cache is told once that the run is done, and processes that were started are ended
+--   the process that prints reads what a file requires from the cache once
 local outside = ...
 local syntax
 local in_order = require("in_order")
@@ -220,6 +221,13 @@ local function check_tree(tree, how)
 	end
 	main.print_error = main.print
 	local finished, unstopped = 0, 0
+	-- has_missing: a file requires one that isn't there. Then what is kept of what it requires counts as not found.
+	local has_missing = false
+	for _, source in pairs(tree) do
+		for name in source:gmatch("require%(\"([%w_.]+)\"%)") do
+			has_missing = has_missing or not tree["lua/" .. name:gsub("%.", "/") .. ".lua"]
+		end
+	end
 	function main.cache()
 		local store = how.entries and new_store(how.entries, function() end, how.loses and function()
 			return random(12) == 1
@@ -227,6 +235,23 @@ local function check_tree(tree, how)
 		if store then
 			function store.finish()
 				finished = finished + 1
+			end
+			-- checker.lua: what is read of a file while only kept results are looked for is there when it is asked again.
+			local get, key_of, required, gets = store.get, store.key, {}, {}
+			function store.key(kind, ...)
+				local key = key_of(kind, ...)
+				required[key] = kind == "requires" or nil
+				return key
+			end
+			function store.get(key)
+				local found = get(key)
+				if required[key] and found ~= nil and not how.loses and not has_missing then
+					gets[key] = (gets[key] or 0) + 1
+					if gets[key] == 2 then
+						wrong[#wrong + 1] = "what a file requires is read from the cache twice"
+					end
+				end
+				return found
 			end
 		end
 		return store
