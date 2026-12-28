@@ -360,6 +360,9 @@ The user went through docs/questions.md. Their words, by entry:
   Asked about on December 28 and added to it: "music/anime/manga/library/etc apps", and "local documentation/help for stuff".
   Where they go in the order is open. By "One app" above, they are kinds of things in this program, not programs of their own.
   `lua/linux/manuals.lua` finds and reads installed manual pages about commands; nothing shows them as documentation yet.
+  On the documentation: "need this for many languages as well! as well as apps. bc like what if ur offline bc internet die."
+  And for our own: "eventually we'll want best in class quality docs for our stuff (through doc generator and/or reader)
+  because an 'everything' without docs just doesnt meet the bar".
 - The menu with all actions, the fact: "no i just opened it and it LITERALLY takes up the full screen. ~110% height; ~97% width"
 - History: "btw no undo history view yet?"
 - Settings and packages: "ooo i wonder if ~/git/rhizone/settings/ would be important"; to my talk of wiring it in: "??? who said
