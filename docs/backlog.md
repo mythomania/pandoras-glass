@@ -121,8 +121,8 @@ might as well think carefully about it".
 - `terminals: interrupts_here` fails now and then, about 1 in 8 under load; the cause isn't known.
 - `inline_for_typechecking()` was settled on December 23 for any function, and then left out when the checker was written, without a
   decision. Unfolding doesn't always end (a function passed to itself), which has to be noticed.
-- The formatter is in and switched off (`formatting` in `check/repository.lua`; docs/types.md, "Formatting"). Before it is used: a short
-  block may stay on one line only if there is no other block in it. The app's editor doesn't call it yet, and it wasn't run on Windows.
+- The formatter is in and switched off (`formatting` in `check/repository.lua`; docs/types.md, "Formatting"). The app's editor doesn't call it yet, and
+  it wasn't run on Windows.
   The generators that need downloaded sources weren't run with it.
 - What the computer gives the program has types now (`lua/computer/abilities.lua`), and the files that start the app are checked.
   Not run since: Windows, and anything that needs D-Bus.

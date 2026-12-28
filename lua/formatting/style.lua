@@ -18,6 +18,7 @@
 --   next_is, last_is(kinds): the kind of the child after or before this gap. Comments and separators between don't count
 --   next_spans, last_spans(width): that child would take more than one line
 --   more_than(number, fields): one of the lists in these fields has more items. more_than(0, "key"): some item has a key
+--   has_block(): in a block of the node is another block, at any depth: anything that ends with `end` or `until`
 --   only(kinds): nothing but these is in the node
 --   inside(kinds): what the node is in
 --   in_annotation(): the gap is
@@ -120,6 +121,8 @@ function M.last_is(kinds) return condition("last is", 0, kinds, {}) end
 --: is_function(M.last_is, { String }, { Condition })
 function M.more_than(number, fields) return condition("more than", number, fields, {}) end
 --: is_function(M.more_than, { Number, String }, { Condition })
+function M.has_block() return condition("has block", 0, "", {}) end
+--: is_function(M.has_block, {}, { Condition })
 function M.only(kinds) return condition("only", 0, kinds, {}) end
 --: is_function(M.only, { String }, { Condition })
 function M.inside(kinds) return condition("inside", 0, kinds, {}) end
