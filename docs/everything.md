@@ -591,6 +591,15 @@ The user went through docs/questions.md. Their words, by entry:
   maximize everything, BUT 1.26s for just parsing is... not ideal perhaps. our goal is to be unilaterally better than blood
   someday B)", "not just better in terms of speed".
 
+- December 28, decisions on the language, continued. Rules of form: "hardcoding this form vs that form pick one is forbidden";
+  "wondering how far we can go in terms of eliminating all inconsistency" (thinking aloud); "doesn't normalize do similarity"
+  (it does: the user's project `normalize` holds exact and fuzzy clone detection, counting of forms without thresholds, and
+  design notes this work repeats); to my asking whether normalize is "meant to be the tool": "why do you always assume
+  external". `continue` and `??` (the bundled LuaJIT is stock: "we ship stock luajit...") stay: "tbf we can compile to older
+  lua anyway". `error` forbidden: "necessarily for compilation no?". Names: "full consistency". Whether short statements stay
+  on one line: "irrelevant, formatter should be configurable/composable". Asked: "also is tree sitter lua too slow for us"
+  (not measured yet); "transition rate matrix useful at all?"; "roadmap now?".
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
