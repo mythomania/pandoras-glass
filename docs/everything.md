@@ -680,6 +680,11 @@ The user went through docs/questions.md. Their words, by entry:
 
 - December 29, how LuaJIT is changed: "own fork, i aint touching mike palls stuff with a 100 foot stick"; "patchset?".
 
+- December 29, answers through callbacks: "why do our results need callbacks at all. this all just seems like excuses for poor api";
+  "sigh, function coloring my beloathed"; a reason as text: "awful horrible"; "result still seems very sus". Whether waiting is marked
+  in the code was left to the assistant ("up to u"). Its choice: a function returns its answer and can pause, nothing in the code marks
+  it, and the editor shows where. How an ending is told is still open.
+
 ### Said from December 23 to 28, written down on December 29
 
 A comparison of the whole conversation with these pages found that this was missing.

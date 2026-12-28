@@ -162,6 +162,11 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   effects, coroutines, two return values. Two mistakes can be fixed before that: reading can't end with "unclear", and what did happen
   but failed afterwards ("it was renamed, but can't be found") isn't "unclear". Where an answer is there at once, nothing should use a
   callback at all.
+  Counted on December 29, by a text search: "done" is asked for 1,212 times, "failed" 83, "stopped" 61, "not now" 31, "unclear" 13. The
+  reasons are English text in the code, so nothing can compare or translate them.
+- **Answers are returned, not handed to callbacks** (docs/everything.md, December 29). A trial on reading files is on the branch
+  `pausing`. Not known before it: how something that is paused gets stopped and lets go of what it holds, what it costs in the browser,
+  and how well the checker can tell which functions can pause.
 - `tests/by_hand/running_test.lua` can leave its endless loops running: 12 were found after five hours, each using a whole core. They
   have to end with the test, also when it is stopped or fails.
 - The warning before a disk is divided also names volumes that are really empty, as the app can't tell them from those whose format it
