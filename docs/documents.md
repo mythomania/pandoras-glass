@@ -90,7 +90,7 @@ A sheet over 256 MB unpacked (`file.MOST_AT_ONCE`) isn't read further, and says 
 
 ### A database of somebody else
 
-SQLite is C, and the file can come from anybody. So it's opened by the `librows.so` that comes with the program, in a process that is locked in (`apart/database.lua`, `tables/sqlite_apart.lua`): it reaches the file and what SQLite keeps beside it, and no network. No `sqlite3` has to be installed.
+SQLite is C, and the file can come from anybody. So it's opened by the `libsqlite.so` that comes with the program, in a process that is locked in (`apart/database.lua`, `tables/sqlite_apart.lua`): it reaches the file and what SQLite keeps beside it, and no network. No `sqlite3` has to be installed.
 
 - **Looking can't write.** The kernel doesn't let that process, and it's opened only for reading. A change has a process of its own, which gets the directory, as SQLite makes a journal there, and ends with it.
 - **What the file brings** can't do anything outside of it: no function that does is there, SQLite is built with `trusted_schema` off, and extensions can't be loaded. A trigger that wants more makes the change fail, and nothing of it is written. A view that asks for a function that isn't there can't be opened, and says so; the other tables can. [T]
@@ -554,7 +554,7 @@ impl; a language server's semantic tokens can be a second, laid over the first. 
 
 **Tree-sitter as a library, in a locked process** (`lua/locked`), one for each open text that is seen. The process has the text, the tree and the grammar, and neither files nor network. A broken text can at worst color itself wrongly.
 
-- `native/libcolors.so`: tree-sitter and a small file of ours in C, as `librows.so` is for SQLite. It keeps the text in pieces, so nothing calls back into Lua. Grammars are libraries beside it, built by `tools/native.lua`.
+- `native/libcolors.so`: tree-sitter and a small file of ours in C. It keeps the text in pieces, so nothing calls back into Lua. Grammars are libraries beside it, built by `tools/native.lua`.
 - **A grammar's library runs code as soon as it's loaded,** which is before the process locks itself, as nothing can be loaded afterwards. For grammars that we build from their source that's fine. Before one that a person adds is loaded, a first
   wall goes up (`colors_shut`), which already refuses network, programs and all files but these libraries; then comes the second. Where the kernel can't do that, only those that ship are loaded.
 - **One question at a time:** what was typed since the last one, through memory that both have, and which lines are in sight. The answer has the marks for these. While it calculates, edits are collected, so it's never behind by more than one.

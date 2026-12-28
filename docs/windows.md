@@ -13,7 +13,7 @@ that Windows can't have (`< > : " \ | ? *`, a control character, a space or a do
 16-bit units there, and half of a pair can stand alone in one. That is written as UTF-8 would write its number, so every file has a name here.
 
 **C.** What Lua needs of Windows comes through one library of ours, `tools/win` (built into `native/windows-x86_64/win.dll`), bound from its header and claims the generic, checked way as
-rows and tls are. The first plan was to bind Windows' own headers. Reading them works: `lua/bind` read all 5189 functions of mingw-w64's in 3 s. But what is needed most can't be said as claims (c.md):
+SQLite and tls are. The first plan was to bind Windows' own headers. Reading them works: `lua/bind` read all 5189 functions of mingw-w64's in 3 s. But what is needed most can't be said as claims (c.md):
 Windows goes on writing into memory after a call has returned (overlapped reads and writes), calls a program back at any time (a window's messages), and hands out objects
 with tables of functions (COM: dragging, composition). Each of these would have been trusted code in Lua instead, and C is the better place for it. The library decides
 nothing: it has no rule in it that an impl for another system would need as well. Texts are UTF-8 at its border.

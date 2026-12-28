@@ -12,7 +12,6 @@ Each on a branch of its own, from `together`.
 |---|---|
 | Checker: close nine causes of unsoundness by general rules, replace the special cases (report a433a7de4b1eebfbb) | annotations |
 | Formatter: engine, composable styles, the shared part that writes fixes into files (report a1d2d395083dbe166) | format the repository |
-| SQLite bound directly, `rows.c` removed (report af678f842c09cac1a) | the other C |
 | Tests removed in bb5eb663: those that can catch a real mistake come back | – |
 
 ## Next, in this order
@@ -45,6 +44,9 @@ Each on a branch of its own, from `together`.
 - Password fields are written into a page as ordinary text; whether a page can reach one wasn't checked.
 - The compressed files in `data/x11-locale/` differ in bytes, not in content, when made anew.
 - The workflows in `.github/workflows/` have never run.
+- SQLite is bound directly now (`lua/c/sqlite.lua`). Its aarch64 library was never run. The layer can't say two things yet that the
+  next libraries need: memory that C allocates and Lua has to free, and a pointer that C both reads and moves forward.
+- `rows.open_to_read` makes a missing file, though its comment says that the file has to exist.
 - What the computer gives the program has types now (`lua/computer/abilities.lua`), and the files that start the app are checked.
   Not run since: Windows, and anything that needs D-Bus.
 - The build scripts are Lua now. Not run for real since: ffmpeg, `write` and the grammars, anything for Windows, aarch64 or

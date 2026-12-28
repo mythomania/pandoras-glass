@@ -26,7 +26,11 @@ local refuse = checks.refuse
 --:     is_new = Optional(Boolean), is_shown = Optional(Boolean), is_loose = Optional(Boolean),
 --:     is_unknown = Optional(Boolean), is_writable = Optional(Boolean), leads_back = Optional(Boolean),
 --:     is_held = Optional(Boolean), is_shared = Optional(Boolean), made = Optional(Made),
---:     waits = Optional(Waiting) }
+--:     waits = Optional(Waiting), places = Optional(Map(String, Held)) }
+--: Kept = OneOf(String, { before = Kept, now = Kept })
+--: Held = { kept = Map(Number, Kept), next = Map(Number, String) }
+--   What C holds in the numbered places of an object. next: what a call puts there. It's written before the call, and kept after it, so
+--   that both are alive until C has let go of the old one. After a failure nobody knows which one C has.
 --: Waiting = { called = Map(String, Number), name = String, count = Number }
 --   Not finished until the function `name` was called more than `count` times for the id that has `called`.
 --: Made = { name = String, address = Address, length = Number }
@@ -318,6 +322,35 @@ return function(outside)
 			for _, owner in ipairs(keeper.owners) do
 				cells.attach(label, owner, kept)
 			end
+		end
+	end
+
+	-- The places called `name` of an object that keeps something in each until something else is put there.
+	function cells.held(label, keeper, name)
+		--: is(label, String); is(keeper, Cell); is(name, String)
+		if not keeper.ending or not keeper.is_new then
+			error(label .. ": what keeps it isn't an object that only Lua owns, so nobody knows how long it's needed", 3)
+		end
+		local places = keeper.places or {}
+		keeper.places = places
+		local held = places[name]
+		if not held then
+			held = { kept = {}, next = {} }
+			--: is(held, Held)
+			places[name] = held
+		end
+		return held
+	end
+	function cells.keep_both(held, index, now)
+		--: is(held, Held); is(index, Number); is(now, String)
+		local before = held.kept[index]
+		held.kept[index] = before and { before = before, now = now } or now
+	end
+	function cells.empty_place(keeper, name, index)
+		--: is(keeper, Cell); is(name, String); is(index, Number)
+		local held = keeper.places and keeper.places[name]
+		if held then
+			held.kept[index], held.next[index] = nil, nil
 		end
 	end
 

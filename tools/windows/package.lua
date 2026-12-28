@@ -44,7 +44,7 @@ for name in said(git .. "ls-files -z bin/everything.exe bin/luajit.exe " .. NATI
 	if not name:find("^data/c/kept/.*%.linux%-") then add(name, root .. "/" .. name) end
 end
 add("README.txt", root .. "/tools/windows/download.txt")
-for name in ("bin/everything.exe bin/luajit.exe " .. NATIVE .. "win.dll " .. NATIVE .. "shut.dll " .. NATIVE .. "colors.dll " .. NATIVE .. "ffmpeg.dll " .. NATIVE .. "harfbuzz.dll " .. NATIVE .. "rows.dll " .. NATIVE .. "tls.dll"):gmatch("%S+") do
+for name in ("bin/everything.exe bin/luajit.exe " .. NATIVE .. "win.dll " .. NATIVE .. "shut.dll " .. NATIVE .. "colors.dll " .. NATIVE .. "ffmpeg.dll " .. NATIVE .. "harfbuzz.dll " .. NATIVE .. "sqlite.dll " .. NATIVE .. "tls.dll"):gmatch("%S+") do
 	assert(files[name], "git doesn't have " .. name)
 end
 local grammars = 0

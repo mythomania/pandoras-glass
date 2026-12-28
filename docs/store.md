@@ -132,14 +132,16 @@ Ordinary files are replaced safely by `sys.replace_file` (`lua/linux/files.lua`)
 
 SQLite was chosen for its reliability after power failures, changes without a sync, its full-text index, and because any tool can open the file. LMDB needs a sync for each safe change (6.6 ms) and took 482 MB instead of 227 MB for a million things.
 
-`librows.so` is SQLite 3.55.0 plus `tools/rows.c`, which exports a small interface. Statements take values as bytes and return rows as bytes, so no SQLite pointer reaches Lua. `bin/luajit tools/native.lua <out> <target> rows` builds it. After changing `data/c/rows/rows.h` or `tools/rows.c`, change `rows_version`, review the claims, build, and run `tools/claims/keep.lua`.
+`libsqlite.so` is SQLite 3.55.0 as it is, and `lua/things/rows.lua` calls its public functions through the layer for C (docs/c.md). `tools/native.lua <out> <target> sqlite` builds it. For another version: change `tools/sources.txt`, copy its `sqlite3.h` to `data/c/sqlite/`, look at each claim in `data/c/claims/sqlite/` again, as most were read in the code, build, and run `tools/claims/keep.lua`.
+
+Stores of versions 2 to 4 have a table with a tokenizer of ours, `pairs`, which no longer exists. The upgrade from 4 drops that table, and SQLite can do that without the tokenizer.
 
 - **Only one thread may use it** (`SQLITE_THREADSAFE=0`).
 - Files are readable only by the user (0600). Extensions can't be loaded, and statements can't write to SQLite's own tables.
 - Use `VACUUM INTO` for copies. Copying the open file can produce a damaged copy, and opening and closing it with other functions drops SQLite's locks on Linux ([How to corrupt a database](https://www.sqlite.org/howtocorrupt.html)).
 - Several processes can open the same store, but it must be on a local disk. `change` takes the write lock before it reads.
 - `lua/things/rows.lua` gives full access to a database, and the library can open any file, so programs get neither. An unfinished `each` must be closed: an open query keeps the log from being emptied.
-- Other programs' databases (`lua/tables/sqlite_apart.lua`) are opened in a sandboxed process with `rows_open_to_read`, which can't write at all. `query_only` would still write the log back into the file.
+- Other programs' databases (`lua/tables/sqlite_apart.lua`) are opened in a sandboxed process with `SQLITE_OPEN_READONLY`, which can't write at all. `query_only` would still write the log back into the file.
 - Integers from 2^53 on are stored as doubles, as they are in Lua.
 
 ## Format on disk
