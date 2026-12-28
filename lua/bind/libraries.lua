@@ -29,17 +29,17 @@ return function(root)
 			directories = { c .. "ffmpeg/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/ffmpeg/looked-up.claims" },
 			platforms = all, root = root, kept = c .. "kept/ffmpeg.PLATFORM", builds = {},
-			-- ffmpeg_small, and the full one as tools/films.sh builds it (tools/native.sh).
+			-- ffmpeg_small, and the full one as tools/films.lua builds it (tools/native.lua).
 			also = { ["linux-x86_64"] = { "c89f75cdb81509de", "b6630be1f7f711c4" } } },
 		box3d = { name = "box3d", version = "box3d 0.1.0", headers = { "box3d.h" },
 			directories = { c .. "box3d/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/box3d/checks.claims", c .. "claims/box3d/looked-up.claims" },
 			root = root, kept = c .. "kept/box3d.PLATFORM",
 			builds = { ["linux-x86_64"] = { ["748d4ec6986ac7cb"] = "box3d 0.1.0" }, ["linux-aarch64"] = { ["6ab1e8b80ec3b267"] = "box3d 0.1.0" } } },
-		rows = { name = "rows", version = "rows 4", headers = { "rows.h" },
-			directories = { c .. "rows/", c .. "LIBC/" }, defines = {},
-			claims = { c .. "claims/rows/looked-up.claims" },
-			platforms = all, root = root, kept = c .. "kept/rows.PLATFORM", builds = {} },
+		sqlite = { name = "sqlite", version = "sqlite 3.55.0", headers = { "sqlite3.h" },
+			directories = { c .. "sqlite/", c .. "LIBC/" }, defines = { SQLITE_OMIT_DEPRECATED = "1" },
+			claims = { c .. "claims/sqlite/looked-up.claims" },
+			platforms = all, root = root, kept = c .. "kept/sqlite.PLATFORM", builds = {} },
 		tls = { name = "tls", version = "tls 1", headers = { "tls.h" },
 			directories = { c .. "tls/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/tls/looked-up.claims" },
@@ -59,7 +59,7 @@ return function(root)
 			directories = { c .. "colors/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/colors/looked-up.claims" }, platforms = all,
 			root = root, kept = c .. "kept/colors.PLATFORM", builds = {} },
-		-- Not in native/: tools/pictures.sh builds it on the person's computer, always the same, and this is that build.
+		-- Not in native/: tools/pictures.lua builds it on the person's computer, always the same, and this is that build.
 		write = { name = "write", version = "write 1", headers = { "write.h" },
 			directories = { c .. "write/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/write/looked-up.claims" }, platforms = { "linux-x86_64" },

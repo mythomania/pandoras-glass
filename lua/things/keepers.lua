@@ -2,11 +2,11 @@
 -- and with what is left done in small pieces while the program waits for something.
 --
 --   keepers({ start, memory, library, wake, files, random, unix_time, now_ms, log }) -> open
---     start: of companions.lua; library: c.rows; files: files.on_disk's Files
+--     start: of companions.lua; library: c.sqlite; files: files.on_disk's Files
 --   open(path) -> a keeper of things.store, or nil and why. Makes the file, not its directory. Its large contents are in <path>-contents
 --     (things.contents). Without the process it works, too:
 --     then waiting for the disk is felt, a little
-local c_rows = require("c.rows")
+local c_sqlite = require("c.sqlite")
 local contents = require("things.contents")
 local companions = require("companions")
 local on_disk = require("files.on_disk")
@@ -20,7 +20,7 @@ local WORK_MS = 4
 -- It's told of changes at most so often.
 local TELL_MS = 20
 
---: Options = { start = companions.Start, memory = memories.Memory, library = c_rows.Library, wake = Function({ Function({}, {}), Optional(Number) }, {}), files = on_disk.Files,
+--: Options = { start = companions.Start, memory = memories.Memory, library = c_sqlite.Library, wake = Function({ Function({}, {}), Optional(Number) }, {}), files = on_disk.Files,
 --:     random = Function({ Number }, { String }), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 return function(opts)

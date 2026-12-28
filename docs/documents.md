@@ -90,7 +90,7 @@ A sheet over 256 MB unpacked (`file.MOST_AT_ONCE`) isn't read further, and says 
 
 ### A database of somebody else
 
-SQLite is C, and the file can come from anybody. So it's opened by the `librows.so` that comes with the program, in a process that is locked in (`apart/database.lua`, `tables/sqlite_apart.lua`): it reaches the file and what SQLite keeps beside it, and no network. No `sqlite3` has to be installed.
+SQLite is C, and the file can come from anybody. So it's opened by the `libsqlite.so` that comes with the program, in a process that is locked in (`apart/database.lua`, `tables/sqlite_apart.lua`): it reaches the file and what SQLite keeps beside it, and no network. No `sqlite3` has to be installed.
 
 - **Looking can't write.** The kernel doesn't let that process, and it's opened only for reading. A change has a process of its own, which gets the directory, as SQLite makes a journal there, and ends with it.
 - **What the file brings** can't do anything outside of it: no function that does is there, SQLite is built with `trusted_schema` off, and extensions can't be loaded. A trigger that wants more makes the change fail, and nothing of it is written. A view that asks for a function that isn't there can't be opened, and says so; the other tables can. [T]
@@ -338,7 +338,7 @@ Built, in the tree (`data/schemas.lua`, `schema_names.lua`, `description.lua`):
 - **Which schema a file has** is as in VS Code and its YAML extension ([R](https://github.com/microsoft/vscode-json-languageservice/blob/main/src/services/jsonSchemaService.ts), [R](https://github.com/redhat-developer/yaml-language-server/blob/main/src/languageservice/services/yamlSchemaService.ts)): what the file names itself
   (`# yaml-language-server: $schema=`, `#:schema` in TOML, then `$schema`), then `schemas.files` in the settings, then SchemaStore's list. Only the highest applies; if several of its patterns fit, all their schemas do. *Different from VS Code for JSON,* which joins the settings with what extensions bring: a wrong entry in the list couldn't be corrected then.
   *Different, too:* in the settings it's a pattern and its schema, without "!"; "none" takes the schema away. "Choose schema…" writes there and never into the file.
-- **The list ships,** so no name of a file is sent anywhere: 1514 addresses with 3235 patterns, 32 KB. `tools/schemas.sh` makes it again; as each update adds that much to the history, only when there's a reason. Looking a name up takes 2 to 3 ms [T].
+- **The list ships,** so no name of a file is sent anywhere: 1514 addresses with 3235 patterns, 32 KB. `bin/luajit tools/schemas.lua` makes it again; as each update adds that much to the history, only when there's a reason. Looking a name up takes 2 to 3 ms [T].
 - **From the network only when the person says so,** with the whole address in sight, as a file from somebody else can name any address and so learn that it was opened. "Always download from…" holds for a site, and is in the settings. Where an address leads elsewhere, or a schema refers to others, that is asked for as well. Only over TLS. It's kept in the cache
   then, and gotten again with "Update schema". A schema on this computer is read as data; what it refers to is asked for like all else.
 - **Never from this computer or the local network because a file says so,** only if the person entered it: checked for the name, for each address that the name turns out to have (it connects to the very ones that were checked), and after redirections (`linux/dialing.lua`, `net/dns.lua`).
@@ -554,7 +554,7 @@ impl; a language server's semantic tokens can be a second, laid over the first. 
 
 **Tree-sitter as a library, in a locked process** (`lua/locked`), one for each open text that is seen. The process has the text, the tree and the grammar, and neither files nor network. A broken text can at worst color itself wrongly.
 
-- `native/libcolors.so`: tree-sitter and a small file of ours in C, as `librows.so` is for SQLite. It keeps the text in pieces, so nothing calls back into Lua. Grammars are libraries beside it, built by `tools/native.sh`.
+- `native/libcolors.so`: tree-sitter and a small file of ours in C. It keeps the text in pieces, so nothing calls back into Lua. Grammars are libraries beside it, built by `tools/native.lua`.
 - **A grammar's library runs code as soon as it's loaded,** which is before the process locks itself, as nothing can be loaded afterwards. For grammars that we build from their source that's fine. Before one that a person adds is loaded, a first
   wall goes up (`colors_shut`), which already refuses network, programs and all files but these libraries; then comes the second. Where the kernel can't do that, only those that ship are loaded.
 - **One question at a time:** what was typed since the last one, through memory that both have, and which lines are in sight. The answer has the marks for these. While it calculates, edits are collected, so it's never behind by more than one.
@@ -581,7 +581,7 @@ statement can still lose its colors, as the parser leaves its words out.
 
 **What a language costs** is its library, one to four files with queries, and a line in `writing/shipped_languages.lua`. Nothing of one is opened before a text needs it; knowing all 103 takes the start of the program half a millisecond [T].
 A text whose language has no library here is plain, and nothing else happens. So it is with seven large grammars that aren't in the repository (agda, d, fsharp, hlsl, lean, tlaplus, verilog), and with all of them on aarch64, where
-none has been run yet: `tools/native.sh DIR linux-x86_64 languages` builds them from their pinned sources, to be copied into `native/linux-x86_64/languages`.
+none has been run yet: `bin/luajit tools/native.lua DIR linux-x86_64 languages` builds them from their pinned sources, to be copied into `native/linux-x86_64/languages`.
 
 **Where they come from:** [arborium](https://github.com/bearcove/arborium), which looks after about a hundred grammars and their queries, from version 2.17.0 of its packages; only the C sources and the queries are taken. Three don't: Rust, as
 its grammar there is twice as large and comes from a source that says nothing about its license; Markdown, as there is none there for what is within a line; and Jinja2, whose grammar is from normalize, with queries written here.
@@ -749,7 +749,7 @@ To type on both sides without swapping, the left column would need: carets and a
 
 **Marks for what changed since the last commit** stand beside the text: a green line for added lines, a blue line with gaps for changed ones, and a red line across where lines were removed. They are on by default (`editor.changed_lines` in the look, with actions). "Show changes since last commit" shows the same as a comparison.
 
-- **What a file had earlier is an interface** (`files.earlier`): `follow(path, told)` tells the bytes, and again when they are others. `everything/start.lua` has the list of implementations; `repositories.git_commit` is the only one so far. The editor knows nothing of Git.
+- **What a file had earlier is an interface** (`files.earlier`): `follow(path, told)` tells the bytes, and again when they are others. `everything/starting/main.lua` has the list of implementations; `repositories.git_commit` is the only one so far. The editor knows nothing of Git.
 - **A Git repository is read by our own code** (`repositories.git_objects`), not by running `git`: loose objects, packs with their differences, packed references, several working trees and submodules, SHA-1 and SHA-256. It runs in a locked process (`lua/locked`) that can't open files. It names which part of which file it needs, and `git_commit` only gives it those that Git has in a repository, read by the process for disk access. Compared with `git show` for 84 files of a clone of this repository, and for small ones of both kinds: all the same [T]. Submodules weren't tried.
 - **Not read, so without marks:** objects borrowed from another repository (`objects/info/alternates`), references in reftables, pack indexes of version 1, and files that Git LFS keeps elsewhere. Files above 10 MB and files that aren't in the last commit have none either.
 - **Outside of a repository** nothing is started: the folders above the file are checked once for `.git`.

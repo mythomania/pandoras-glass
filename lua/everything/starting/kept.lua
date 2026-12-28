@@ -5,6 +5,7 @@
 --     wrote and this one writes in another form, each beside the original as NAME .. kept.BEFORE, so that an earlier version can be given its files back by hand
 --   kept.new({ sys, state, saving, reach, follow, log }) -> { keeping, on_disk }. follow: everything.following's
 --   kept.NAME: of the table in the state folder. kept.OLD: what is copied, as paths in the state folder, besides every file of typed and unsaved texts ("written.N")
+local abilities = require("computer.abilities")
 local following = require("everything.following")
 local keeping = require("everything.keeping")
 local kept_on_disk = require("everything.kept_on_disk")
@@ -15,14 +16,9 @@ local savings = require("files.saving")
 
 local M = {}
 
+--: Kept = { on_disk = kept_on_disk.Kept, keeping = keeping.Keeping }
 --: Options = {
---:   sys = {
---:     files = on_disk.Files,
---:     random = Function({ Number }, { String }),
---:     now_ms = Function({}, { Number }),
---:     wake = Function({ Function({}, {}), Optional(Number) }, {}),
---:     unix_time = Function({}, { Number }),
---:   },
+--:   sys = abilities.Computer,
 --:   state = String,
 --:   saving = savings.Saving,
 --:   reach = reaching.Reach,
@@ -78,8 +74,9 @@ function M.new(o)
 	local own = kept_on_disk.new({ status = sys.files.status, volume = sys.files.volume, list = sys.files.list, read = function() return o.saving.read(path) end, write = function(text)
 		o.saving.replace(path, text, function(ok, why) if not ok then o.log("Can't save " .. path .. ": " .. (why or "")) end end)
 	end, random = sys.random, follow = follow, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, log = o.log })
-	return { on_disk = own, keeping = keeping.new({ keeping.on_disk(own, disk.path_of, function(at) return disk.at_of(o.reach, at) end) }) }
+	local made = { on_disk = own, keeping = keeping.new({ keeping.on_disk(own, disk.path_of, function(at) return disk.at_of(o.reach, at) end) }) } --: is(made, Kept)
+	return made
 end
---: is_function(M.new, { Options }, { { on_disk = kept_on_disk.Kept, keeping = keeping.Keeping } })
+--: is_function(M.new, { Options }, { Kept })
 
 return M

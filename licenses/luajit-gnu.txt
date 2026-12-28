@@ -1,5 +1,5 @@
 bin/luajit-gnu-bin and bin/luajit-gnu-aarch64-bin are LuaJIT (LuaJIT.txt), and
-contain two more things, which tools/luajit.sh takes from Debian 8's packages:
+contain two more things, which tools/luajit.lua takes from Debian 8's packages:
 
 1. The unwinder of GCC 4.9.2 (libgcc_eh.a, libgcc.a). It is
    Copyright (C) 1997-2014 Free Software Foundation, Inc., and under the GNU

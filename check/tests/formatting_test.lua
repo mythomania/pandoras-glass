@@ -184,15 +184,17 @@ for _, can_exchange in ipairs({ true, false }) do
 				end
 			end
 			local files = {
-				real = function(path) return not moment() and path or nil end,
-				hash = function(bytes) return "hash of " .. bytes end,
-				read = function(path) return not moment() and disk[path] or nil end,
-				write_beside = function(path, bytes)
+				realpath = function(path) return not moment() and path or nil end,
+				status = function() return not moment() and { rights = 420 } or nil end,
+				is_free = function(path) return not moment() and disk[path] == nil end,
+				set_rights = function() return not moment() end,
+				read_file = function(path) return not moment() and disk[path] or nil end,
+				replace_file = function(path, bytes)
 					if moment() then
 						return nil, "full"
 					end
-					disk[path .. ".new"] = bytes
-					return path .. ".new"
+					disk[path] = bytes
+					return true
 				end,
 				exchange = function(one, other)
 					if not can_exchange or moment() then
@@ -215,7 +217,7 @@ for _, can_exchange in ipairs({ true, false }) do
 					return true
 				end,
 			}
-			local good = source_edits.put(files, "file", "hash of old", "new")
+			local good = source_edits.put(files, function(bytes) return "hash of " .. bytes end, "file", "hash of old", "new")
 			local has_others = false
 			for _, bytes in pairs(disk) do
 				has_others = has_others or bytes == "another's"

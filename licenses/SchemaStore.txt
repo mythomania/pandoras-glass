@@ -1,4 +1,4 @@
-data/schemas/schemastore.txt.gz is made from the catalog of JSON Schema Store, https://www.schemastore.org/api/json/catalog.json, by tools/schemas.sh.
+data/schemas/schemastore.txt.gz is made from the catalog of JSON Schema Store, https://www.schemastore.org/api/json/catalog.json, by tools/schemas.lua.
 Changed: only the patterns for names of files and the addresses of the schemas are in it. The schemas themselves are not.
 
 JSON Schema Store

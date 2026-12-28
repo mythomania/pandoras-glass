@@ -33,13 +33,12 @@ if is_all then
 end
 
 local start = outside.clock()
-local files = outside.files()
 -- What it depends on is all that was loaded, so nothing may be loaded after this.
 local cache = outside.cache()
 local sources, hashes = {}, {}
 for index, path in ipairs(paths) do
 	sources[index] = outside.read(path)
-	hashes[index] = files.hash(sources[index])
+	hashes[index] = outside.sha256(sources[index])
 end
 local function finish(changed, failures, last)
 	if cache then
@@ -70,6 +69,16 @@ local function edits_of(source)
 	end
 end
 
+local disk
+local function put(path, known, text)
+	disk = disk or outside.programs().files
+	local own, why = disk.written(path)
+	if not own then
+		return nil, why or "it isn't there"
+	end
+	return source_edits.put(disk, outside.sha256, own, known, text)
+end
+
 local changed, failures = 0, 0
 for index, path in ipairs(paths) do
 	local key = cache and cache.key("formatted", hashes[index])
@@ -87,7 +96,7 @@ for index, path in ipairs(paths) do
 			if text ~= source then
 				local _, lines = source:sub(1, edits[1].from_byte):gsub("\n", "")
 				if writes then
-					good, why = source_edits.put(files, path, hashes[index], text)
+					good, why = put(path, hashes[index], text)
 				end
 				if good then
 					changed = changed + 1
@@ -98,7 +107,7 @@ for index, path in ipairs(paths) do
 				end
 			end
 			if good and (writes or text == source) then
-				hashes[index] = files.hash(text)
+				hashes[index] = outside.sha256(text)
 				if cache then
 					cache.put(cache.key("formatted", hashes[index]), true)
 				end

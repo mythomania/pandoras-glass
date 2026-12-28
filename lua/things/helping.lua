@@ -6,7 +6,7 @@
 --     wait(ms) -> what was said meanwhile, a list of messages (things.messages), or nil once nobody is there; ms: at most so long, -1 for any time
 --     say(text): tells the other side
 --   It does nothing that couldn't be ended at any time, and nothing that another helper can't do at the same time.
-local c_rows = require("c.rows")
+local c_sqlite = require("c.sqlite")
 local contents_of_stores = require("things.contents")
 local kept_things = require("things.kept")
 local memories = require("bind.memory")
@@ -22,7 +22,7 @@ local AGAIN_MS, REST_MS = 50, 1
 -- For how long it goes on with a content before it looks what else there is.
 local TAKING_MS = 20
 
---: Options = { library = c_rows.Library, memory = memories.Memory, path = String, contents = contents_of_stores.Contents, random = Function({ Number }, { String }), clock = Function({}, { Number }),
+--: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, contents = contents_of_stores.Contents, random = Function({ Number }, { String }), clock = Function({}, { Number }),
 --:     now_ms = Function({}, { Number }), wait = Function({ Number }, { Optional(List(String)) }), say = Function({ String }, {}) }
 
 function M.serve(options)

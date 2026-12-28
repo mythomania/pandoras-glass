@@ -14,7 +14,7 @@ local terminal = require("terminals.terminal")
 local M = {}
 
 --: local Terminal = terminal.Terminal
---: Started = { write = Method({ String }, { Boolean }), resize = Method({ programs.Size }, {}), is_typing_shown = Method({}, { Boolean }), hang_up = Method({}, {}), end_now = Method({}, {}) }
+--: local Started = programs.Started
 --: Options = { start = Function({ programs.Command, programs.Size, programs.On }, { Optional(Started), Optional(String) }), tools = results.Tools, environment = List(String), history_bytes = Number, decompress = Optional(Function({ String }, { Optional(String) })), changed = Optional(Function({ Number }, {})) }
 
 local OWN = { TERM = "xterm-256color", COLORTERM = "truecolor", TERM_PROGRAM = "everything" }

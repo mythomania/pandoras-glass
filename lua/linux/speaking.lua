@@ -100,7 +100,7 @@ return function(opts)
 	end
 	--: extends(Program, streams.Stream)
 
-	return function(path, arguments, environment)
+	local function program(path, arguments, environment)
 		--: is(path, String)
 		--: is(arguments, List(String))
 		--: is(environment, List(String))
@@ -150,4 +150,6 @@ return function(opts)
 			return function() is_wanted = false end
 		end }
 	end
+	--: is_function(program, { String, List(String), List(String) }, { streams.Reach })
+	return program
 end

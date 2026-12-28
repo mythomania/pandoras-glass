@@ -1,9 +1,9 @@
 -- A file with tables, by SQLite: what things are kept in. Whoever holds the library can open any file, and whoever holds a database
 -- can do anything in it, so neither is handed to a program.
 --
---   rows.open(library, memory, path) -> database, or nil and why. library: c.rows; memory: bind.memory. Makes the file, not its
+--   rows.open(library, path) -> database, or nil and why. library: c.sqlite. Makes the file, not its
 --     directory. Several processes can have the same file open; it has to be on a disk of this machine
---   rows.open_to_read(library, memory, path) -> the same for a file of another program, in which nothing can be changed. The file has to be there. If it has a write-ahead log
+--   rows.open_to_read(library, path) -> the same for a file of another program, in which nothing can be changed. The file has to be there. If it has a write-ahead log
 --     and nobody else has it open, SQLite moves the log into the file when this is closed
 --   database:run(sql): statements without values
 --   database:query(sql) -> query, with ? for its values. Made once and asked often
@@ -17,14 +17,14 @@
 --     query:is_bytes(i): whether it's bytes and not a text
 --   rows.bytes(s), rows.NOTHING: values that are bytes, not text, or none
 --   What goes wrong is an error, in SQLite's words.
-local c_rows = require("c.rows")
-local memories = require("bind.memory")
+local c_sqlite = require("c.sqlite")
 
 local M = {}
 
 -- bytes: stored as they are; a String is stored as text, which has to be UTF-8
 --: Value = OneOf(String, Number, { is = "bytes", bytes = String }, { is = "nothing" })
---: Numbers = { whole = memories.Int64s, whole_bytes = memories.Bytes, double = memories.Doubles, double_bytes = memories.Bytes }
+-- What a column of a row has. digits: of a whole number that isn't a double.
+--: Column = OneOf(Value, { is = "large", digits = String })
 
 -- For a list of values, in which there is no nil.
 M.NOTHING = { is = "nothing" }
@@ -42,72 +42,57 @@ local WAIT_MS, OPENING_MS = 50, 5000
 local BUSY = 5
 -- Whole numbers from here on aren't all doubles.
 local LARGEST = 2 ^ 53
-local FIRST_ROOM = 4096
 
 local Database = {}
 Database.__index = Database
 local Query = {}
 Query.__index = Query
 
--- The bytes of a value that has some.
-local function bytes_of(value)
-	--: is(value, Value)
-	if type(value) == "string" then return value end
-	if type(value) == "table" and value.is == "bytes" then return value.bytes end
-	return nil
-end
---: is_function(bytes_of, { Value }, { Optional(String) })
-
 local function why(self)
 	--: is(self, Database)
-	local room = self.memory.Bytes(500)
-	return room:text(0, self.library.rows_why(self.db, room))
+	return self.library.sqlite3_errmsg(self.db) or ""
 end
 
-local function open(library, memory, path, first, ms)
-	--: is(library, c_rows.Library)
-	--: is(memory, memories.Memory)
+local function open(library, path, first, ms)
+	--: is(library, c_sqlite.Library)
 	--: is(path, String); is(first, String)
 	--: is(ms, Number)
-	local db = library.rows_open(path)
+	local _, db = library.sqlite3_open_v2(path, library.SQLITE_OPEN_READWRITE + library.SQLITE_OPEN_CREATE + library.SQLITE_OPEN_EXRESCODE)
 	if not db then return nil, "cannot open " .. path end
+	-- No statement can damage the file on purpose, such as through writable_schema.
+	library.sqlite3_db_config_SQLITE_DBCONFIG_DEFENSIVE(db, 1)
 	local queries = {}
 	--: is(queries, List(Query))
-	local whole, double = memory.Int64s(1), memory.Doubles(1)
-	local numbers = { whole = whole, whole_bytes = whole:bytes(), double = double, double_bytes = double:bytes() }
-	--: is(numbers, Numbers)
-	local self = setmetatable({ library = library, memory = memory, db = db, numbers = numbers, queries = queries, changing = false, reading = 0 }, Database)
+	local self = setmetatable({ library = library, db = db, queries = queries, changing = false, reading = 0 }, Database)
 	-- Only now it reads the file.
-	if not library.rows_do(db, "pragma busy_timeout = " .. ms .. "; " .. first) then
+	if not library.sqlite3_exec(db, "pragma busy_timeout = " .. ms .. "; " .. first) then
 		local reason = why(self)
-		library.rows_close(db)
+		library.sqlite3_close_v2(db)
 		return nil, "cannot open " .. path .. ": " .. reason
 	end
 	self:wait(WAIT_MS)
 	return self
 end
---: is_function(open, { c_rows.Library, memories.Memory, String, String, Number }, { Optional(Database), Optional(String) })
+--: is_function(open, { c_sqlite.Library, String, String, Number }, { Optional(Database), Optional(String) })
 
-function M.open_to_read(library, memory, path)
-	--: is(library, c_rows.Library)
-	--: is(memory, memories.Memory)
+function M.open_to_read(library, path)
+	--: is(library, c_sqlite.Library)
 	--: is(path, String)
-	return open(library, memory, path, "pragma query_only = 1; select count(*) from sqlite_master", WAIT_MS)
+	return open(library, path, "pragma query_only = 1; select count(*) from sqlite_master", WAIT_MS)
 end
---: is_function(M.open_to_read, { c_rows.Library, memories.Memory, String }, { Optional(Database), Optional(String) })
+--: is_function(M.open_to_read, { c_sqlite.Library, String }, { Optional(Database), Optional(String) })
 
-function M.open(library, memory, path)
-	--: is(library, c_rows.Library)
-	--: is(memory, memories.Memory)
+function M.open(library, path)
+	--: is(library, c_sqlite.Library)
 	--: is(path, String)
 	-- With a write-ahead log a small change costs no wait for the disk, and a power cut never leaves half of one.
-	return open(library, memory, path, "pragma journal_mode = wal", OPENING_MS)
+	return open(library, path, "pragma journal_mode = wal", OPENING_MS)
 end
---: is_function(M.open, { c_rows.Library, memories.Memory, String }, { Optional(Database), Optional(String) })
+--: is_function(M.open, { c_sqlite.Library, String }, { Optional(Database), Optional(String) })
 
 function Database:run(sql)
 	--: is(sql, String)
-	if not self.library.rows_do(self.db, sql) then error(why(self) .. ": " .. sql, 0) end
+	if not self.library.sqlite3_exec(self.db, sql) then error(why(self) .. ": " .. sql, 0) end
 end
 
 function Database:wait(ms)
@@ -115,15 +100,37 @@ function Database:wait(ms)
 	self:run(("pragma busy_timeout = %d"):format(ms))
 end
 
+-- Whether something other than spaces and comments is in it, right or wrong.
+local function is_statement(self, sql)
+	--: is(self, Database)
+	--: is(sql, String)
+	local library = self.library
+	while sql ~= "" do
+		local ok, statement, stop = library.sqlite3_prepare_v3(self.db, sql, -1, 0)
+		if statement then library.sqlite3_finalize(statement) end
+		if not ok or statement then return true end
+		if not stop or stop == 0 then break end
+		sql = sql:sub(stop + 1)
+	end
+	return false
+end
+--: is_function(is_statement, { Database, String }, { Boolean })
+
 function Database:query(sql)
 	--: is(sql, String)
-	local query = self.library.rows_prepare(self.db, sql)
-	if not query then error(why(self) .. ": " .. sql, 0) end
-	local starts = {}
-	--: is(starts, List(Number))
-	-- starts: where the columns of the present row begin in room, if it has_row. at: where the next row does. filled: how much of room is rows
-	local made = setmetatable({ database = self, query = query, given = self.memory.Bytes(FIRST_ROOM), room = self.memory.Bytes(FIRST_ROOM),
-		starts = starts, has_row = false, columns = self.library.rows_columns(query), at = 0, filled = 0, reading = false }, Query)
+	local library = self.library
+	local ok, statement, stop = library.sqlite3_prepare_v3(self.db, sql, -1, library.SQLITE_PREPARE_PERSISTENT)
+	if not ok then error(why(self) .. ": " .. sql, 0) end
+	if not statement then error("no statement: " .. sql, 0) end
+	if is_statement(self, sql:sub((stop or #sql) + 1)) then
+		library.sqlite3_finalize(statement)
+		error("more than one statement: " .. sql, 0)
+	end
+	local row = {}
+	--: is(row, Map(Number, Column))
+	-- is_live: the statement is at the present row, whose columns are asked for there. After that they are in row. bound: how many values the last ones were
+	local made = setmetatable({ database = self, library = library, statement = statement, columns = library.sqlite3_column_count(statement), row = row,
+		is_live = false, reading = false, bound = 0 }, Query)
 	self.queries[#self.queries + 1] = made
 	return made
 end
@@ -133,9 +140,9 @@ function Database:change(f)
 	if self.changing then error("a change inside of a change", 0) end
 	if self.reading > 0 then error("a change while rows are read", 0) end
 	-- Immediate: else another process could write between what f reads and what it writes, and the change would fail.
-	local begun, reason = self.library.rows_do(self.db, "begin immediate")
+	local begun, reason = self.library.sqlite3_exec(self.db, "begin immediate")
 	if not begun then
-		if -(reason or 0) % 256 == BUSY then return false end
+		if (reason or 0) % 256 == BUSY then return false end
 		error(why(self) .. ": begin immediate", 0)
 	end
 	self.changing = true
@@ -147,7 +154,7 @@ function Database:change(f)
 	self.changing = false
 	if not ok then
 		-- After some errors, such as a full disk, SQLite has already done it, and this fails.
-		self.library.rows_do(self.db, "rollback")
+		self.library.sqlite3_exec(self.db, "rollback")
 		error(trouble or "", 0)
 	end
 	return true
@@ -156,111 +163,102 @@ end
 
 -- With its queries, as the file stays open while there is one.
 function Database:close()
-	for _, query in ipairs(self.queries) do self.library.rows_end(query.query) end
-	self.library.rows_close(self.db)
-end
-
-local function put_size(room, at, size)
-	--: is(room, memories.Bytes)
-	--: is(at, Number); is(size, Number)
-	for i = 0, 3 do
-		room:set(at + i, size % 256)
-		size = math.floor(size / 256)
+	for _, query in ipairs(self.queries) do
+		query.is_live = false
+		self.library.sqlite3_finalize(query.statement)
 	end
+	self.library.sqlite3_close_v2(self.db)
 end
 
-local function get_size(room, at)
-	--: is(room, memories.Bytes)
-	--: is(at, Number)
-	return room:get(at) + room:get(at + 1) * 256 + room:get(at + 2) * 65536 + room:get(at + 3) * 16777216
-end
-
--- Starts it with these values -> whether there are rows, which is for rows_stop to end if they aren't all read.
-local function ask(self, values)
+-- What a column of the present row has. In C they are counted from 0.
+local function column_of(self, i)
 	--: is(self, Query)
-	--: is(values, List(Value))
-	if self.reading then error("this query is being read", 0) end
-	local needed = 0
-	for _, value in ipairs(values) do
-		local bytes = bytes_of(value)
-		needed = needed + (bytes and 5 + #bytes or 9)
-	end
-	if needed > self.given:size() then self.given = self.database.memory.Bytes(needed * 2) end
-	local given, at, numbers = self.given, 0, self.database.numbers
-	for _, value in ipairs(values) do
-		if type(value) == "number" then
-			local is_whole = value % 1 == 0 and value > -LARGEST and value < LARGEST
-			given:set(at, is_whole and 1 or 2)
-			if is_whole then numbers.whole:set(0, value) else numbers.double:set(0, value) end
-			given:copy(at + 1, is_whole and numbers.whole_bytes or numbers.double_bytes, 0, 8)
-			at = at + 9
-		else
-			local bytes = bytes_of(value)
-			if bytes then
-				given:set(at, type(value) == "string" and 3 or 4)
-				put_size(given, at + 1, #bytes)
-				given:put(at + 5, bytes)
-				at = at + 5 + #bytes
-			else
-				given:set(at, 0)
-				at = at + 1
-			end
+	--: is(i, Number)
+	if not self.is_live then return self.row[i] end
+	local library, statement = self.library, self.statement
+	local kind = library.sqlite3_column_type(statement, i - 1)
+	if kind == library.SQLITE_INTEGER or kind == library.SQLITE_FLOAT then
+		local number = library.sqlite3_column_double(statement, i - 1)
+		if kind == library.SQLITE_INTEGER and (number >= LARGEST or number <= -LARGEST) then
+			return { is = "large", digits = library.sqlite3_column_text(statement, i - 1) or "" }
 		end
+		return number
+	elseif kind == library.SQLITE_TEXT then
+		return library.sqlite3_column_text(statement, i - 1) or error("out of memory", 0)
+	elseif kind == library.SQLITE_BLOB then
+		-- NULL for one without bytes.
+		return { is = "bytes", bytes = library.sqlite3_column_blob(statement, i - 1) or "" }
 	end
-	self.at, self.filled, self.has_row = 0, 0, false
-	local waiting = self.database.library.rows_ask(self.query, given:view(0, at))
-	if not waiting then error(why(self.database), 0) end
-	return waiting ~= 0
+	return nil
 end
---: is_function(ask, { Query, List(Value) }, { Boolean })
+--: is_function(column_of, { Query, Number }, { Optional(Column) })
 
--- Whether room has another row.
-local function fill(self)
+-- Ends the reading. What is still being read keeps the log from being emptied, and this process from writing after another did.
+-- keeps: the present row can still be asked for its columns.
+local function stop(self, keeps)
 	--: is(self, Query)
-	local library = self.database.library
-	while true do
-		local size, reason = library.rows_next(self.query, self.room)
-		if size then
-			self.at, self.filled = 0, size
-			return size > 0
-		end
-		if not reason or reason >= library.ROWS_LARGER then
-			local trouble = reason == library.ROWS_LARGER and "a row of more than 2^30 bytes" or why(self.database)
-			library.rows_stop(self.query)
-			error(trouble, 0)
-		end
-		self.room = self.database.memory.Bytes(library.ROWS_LARGER - reason)
+	--: is(keeps, Boolean)
+	if self.is_live then
+		for i = 1, keeps and self.columns or 0 do self.row[i] = column_of(self, i) end
+		self.is_live = false
 	end
+	self.library.sqlite3_reset(self.statement)
 end
---: is_function(fill, { Query }, { Boolean })
 
 -- To the next row, if there is one.
 local function step(self)
 	--: is(self, Query)
-	local starts = self.starts
-	self.has_row = self.at < self.filled or fill(self)
-	if not self.has_row then return false end
-	local room, at = self.room, self.at
-	for i = 1, self.columns do
-		starts[i] = at
-		local kind = room:get(at)
-		at = at + (kind == 0 and 1 or kind < 3 and 9 or 5 + get_size(room, at + 1))
-	end
-	self.at = at
-	return true
+	local library = self.library
+	local result = library.sqlite3_step(self.statement)
+	self.is_live = result == library.SQLITE_ROW
+	if self.is_live then return true end
+	stop(self, false)
+	if result ~= library.SQLITE_DONE then error(why(self.database), 0) end
+	return false
 end
 --: is_function(step, { Query }, { Boolean })
 
+-- Starts it with these values -> whether there's a row.
+local function ask(self, values)
+	--: is(self, Query)
+	--: is(values, List(Value))
+	if self.reading then error("this query is being read", 0) end
+	for i = 1, self.columns do self.row[i] = nil end
+	local library, statement, count = self.library, self.statement, 0
+	for i, value in ipairs(values) do
+		local ok
+		if type(value) == "number" then
+			if value % 1 == 0 and value > -LARGEST and value < LARGEST then
+				ok = library.sqlite3_bind_int64(statement, i, value)
+			else
+				ok = library.sqlite3_bind_double(statement, i, value)
+			end
+		elseif type(value) == "string" then
+			ok = library.sqlite3_bind_text(statement, i, value)
+		elseif value.is == "bytes" then
+			ok = library.sqlite3_bind_blob(statement, i, value.bytes)
+		else
+			ok = library.sqlite3_bind_null(statement, i)
+		end
+		if not ok then error(why(self.database), 0) end
+		count = i
+	end
+	-- A ? without a value is nothing, and not what it was before.
+	for i = count + 1, self.bound do library.sqlite3_bind_null(statement, i) end
+	self.bound = count
+	return step(self)
+end
+--: is_function(ask, { Query, List(Value) }, { Boolean })
+
 function Query:run(values)
 	--: is(values, List(Value))
-	if ask(self, values) then self.database.library.rows_stop(self.query) end
+	if ask(self, values) then stop(self, false) end
 end
 
 function Query:one(values)
 	--: is(values, List(Value))
-	if not ask(self, values) then return false end
-	local found = step(self)
-	self.database.library.rows_stop(self.query)
+	local found = ask(self, values)
+	if found then stop(self, true) end
 	return found
 end
 --: is_function(Query.one, { Query, List(Value) }, { Boolean })
@@ -272,41 +270,40 @@ function Query:each(values, f)
 	local database = self.database
 	self.reading, database.reading = true, database.reading + 1
 	local ok, reason = attempt(function()
-		while step(self) and not f() do end
+		while not f() and step(self) do end
 		return true
 	end)
-	-- However it ended: what is still being read keeps the log from being emptied, and this process from writing after another did.
 	self.reading, database.reading = false, database.reading - 1
-	database.library.rows_stop(self.query)
+	if self.is_live then stop(self, true) end
 	if not ok then error(reason or "", 0) end
 end
 
 function Query:text(i)
 	--: is(i, Number)
-	local start = self.has_row and self.starts[i]
-	if not start or self.room:get(start) < 3 then return nil end
-	return self.room:text(start + 5, get_size(self.room, start + 1))
+	local value = column_of(self, i)
+	if type(value) == "string" then return value end
+	if type(value) == "table" and value.is == "bytes" then return value.bytes end
+	return nil
 end
 --: is_function(Query.text, { Query, Number }, { Optional(String) })
 
 -- Whether it's bytes, not a text.
 function Query:is_bytes(i)
 	--: is(i, Number)
-	local start = self.has_row and self.starts[i]
-	return start and self.room:get(start) == 4 or false
+	local value = column_of(self, i)
+	return type(value) == "table" and value.is == "bytes"
 end
 
 function Query:number(i)
 	--: is(i, Number)
-	local start, numbers = self.has_row and self.starts[i], self.database.numbers
-	local kind = start and self.room:get(start)
-	if not start or kind ~= 1 and kind ~= 2 then return nil end
-	if kind == 1 then
-		numbers.whole_bytes:copy(0, self.room, start + 1, 8)
-		return numbers.whole:get(0)
+	local value = column_of(self, i)
+	if type(value) == "number" then return value end
+	if type(value) == "table" and value.is == "large" then
+		-- The smallest of 64 bits is a double, and often means none.
+		if value.digits == "-9223372036854775808" then return -2 ^ 63 end
+		error(value.digits .. " is too large for a Number", 0)
 	end
-	numbers.double_bytes:copy(0, self.room, start + 1, 8)
-	return numbers.double:get(0)
+	return nil
 end
 --: is_function(Query.number, { Query, Number }, { Optional(Number) })
 

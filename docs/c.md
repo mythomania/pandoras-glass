@@ -64,12 +64,13 @@ Little can be generated: of 121 functions the library used at first, 12 were cal
 
 | Question | Claims | Required |
 |---|---|---|
-| What does it point to? | `is_string(p)`: zero-terminated. `is_length_of(n, p)`: `n` elements; `is_size_of(n, p)`: `n` bytes; `has_length(p, 2)`; `is_one(p)`. `is_length_at(n, p)`, `is_size_at(n, p)`: `*n` is the capacity before and the count after. `is_list_of_strings(p)`: NULL-terminated array. `is_data_for(p, callback)`: always NULL. `is_field_of(p, T.f)`: a field of an object | yes, unless it's an opaque struct, which becomes a handle |
+| What does it point to? | `is_string(p)`: zero-terminated. `is_length_of(n, p)`: `n` elements; `is_size_of(n, p)`: `n` bytes; `has_length(p, 2)`; `is_one(p)`. `is_length_at(n, p)`, `is_size_at(n, p)`: `*n` is the capacity before and the count after. `is_list_of_strings(p)`: NULL-terminated array. `is_data_for(p, callback)`: always NULL. `is_field_of(p, T.f)`: a field of an object. For a slot that C writes an address into: `is_place_in(p, text)`: the address is in `text` or right behind its end | yes, unless it's an opaque struct, which becomes a handle |
 | Is any content safe? | `takes_any(p)`, also for a type or field | yes, unless C only writes |
 | Does it contain addresses? | `is_plain(p)`: no | yes, for `void *` |
-| Does C keep it? | `keeps_nothing(p)`, `is_kept_by(p, x)`, with `takes_reference(p)` if `x` holds its own reference; `is_kept_forever(p)` for memory that C only reads and never lets go of | yes, also for each address in a struct |
+| Does C keep it? | `keeps_nothing(p)`, `is_kept_by(p, x)`, with `takes_reference(p)` if `x` holds its own reference; `is_kept_forever(p)` for memory that C only reads and never lets go of. `is_kept_in(p, x, name, i)`: `x` keeps one text or bytes in each of its places called `name`, here in the one with the number `i`, until something else is put there or `x` ends; `empties_place(x, name, i)`: the call puts nothing there | yes, also for each address in a struct |
 | Does the call free it? | `releases(p)`; `releases_at(p)` for `free(T **)` | part of the previous question |
 | Must an output slot be initialized? | `is_null_before(p)`, `only_writes(p)` | yes, for objects |
+| Is an object in the slot after a failure, too? | `is_written_on_failure(p)`: then it's freed before the call returns | no; without it, such an object is never freed |
 | Does C write to it? | `only_reads(p)`, or `const` in the header | no; without it, strings aren't accepted |
 | Must it be initialized by another function first? | `takes_any_order(T)` once for the type, or `needs_order(T)` and then `is_always_ready(p)` for each function | yes, for objects |
 | Is it opaque user data? | `is_only_handed_back(p)` | no |
@@ -79,7 +80,7 @@ Little can be generated: of 121 functions the library used at first, 12 were cal
 
 Every number parameter needs an answer, because a number can be as dangerous as a pointer: `is_length_of`, `is_handle(fd, Descriptor)`, `is_between(n, 0, 255)`, `is_one_of(n, …)`, `is_flags(n, …)`, `is_never(n, 0)`, `is_finite(x)` for floats, `is_bits(x)` for 64-bit patterns (two Numbers of 32 bits each), or `takes_any(n)`. Enum parameters accept the constants of the enum. Numbers outside of the C type are errors.
 
-If the bits have a meaning, use `is_flags`, never `takes_any`: unknown bits are refused, because they may get a meaning later. The value without any flags needs its own `is_one_of(flags, 0)`. A flag that changes the rules for other parameters must not be listed until those claims exist.
+If the bits have a meaning, use `is_flags`, never `takes_any`: unknown bits are refused, because they may get a meaning later. The value without any flags needs its own `is_one_of(flags, 0)`. A parameter with one possible value isn't a parameter in Lua: `is_one_of(p, NULL)` leaves out a callback or an address that nobody needs. A flag that changes the rules for other parameters must not be listed until those claims exist.
 
 ### Results
 
@@ -87,7 +88,7 @@ If the bits have a meaning, use `is_flags`, never `takes_any`: unknown bits are 
 |---|---|---|
 | What means failure? | `is_failure(-1)`, `is_failure_below(0)`, `is_failure(f())` for a sentinel object, `gives_error_number()`, `never_fails()` | yes |
 | Is the reason in `errno`? | `sets_errno()` | no |
-| What does it point to? | as for parameters, and `is_same(result, p)`, `has_size_at(result, field)`, `has_length_from(result, f, x, 2)`, `is_string_at(p)` | yes |
+| What does it point to? | as for parameters, and `is_same(result, p)`, `has_size_at(result, field)`, `has_length_from(result, f, x, 2)`, where `f` is asked right after the call with an object and with constants or numbers that this call got as well, `is_string_at(p)` | yes |
 | How long is it valid? | exactly one of `is_released_by(result, f)`, `points_into(result, x)`, `is_valid_until(result, f)`, `is_static(result)` | yes, also for file descriptors |
 | Did this call create it? | `is_new(result)`, `is_new_or_kept_by(result, x)` | if something keeps it, and for descriptors that will be written to |
 | May it be NULL? | `never_null(result)` | no; otherwise the result is `Optional` |
@@ -148,7 +149,9 @@ Other claims are checked before the call as well: `is_only_for(x, f, v)` (`f(x)`
 | memory that C only reads | `View`; `view(s)` creates one from a `String` without copying |
 | memory | `Bytes`, `Floats` and so on |
 | struct | memory with accessors for each field: `infos:get_codepoint(i)` |
-| output parameter | another result |
+| output parameter | another result; with `is_place_in`, how many bytes after the beginning of the text it is |
+| bytes that C only reads and `is_kept_in` | `String` |
+| `const` bytes of a length that `has_length_from` says | `String`, copied |
 | object | a handle, with `is_open`, and `get_number` if it is a number such as a file descriptor (for paths like `/proc/self/fd/7`; no function accepts it as the handle) |
 | failure or NULL | `nil`; with `sets_errno`, the number is the second result. `Boolean` if a function only returns success or failure |
 
@@ -178,6 +181,8 @@ Seven conditions hold before each call. Every rule in `derive` and every check i
 
 - `keeps_nothing(p)`: after the call, C has no address of `p` or of anything it needs, *and `p` still exists*. LLVM's "nocapture" only means the first half, which is `is_not_captured`. It covers only what `p` points to directly; addresses within a struct need their own claim.
 - `is_kept_by(p, x)`: `x` holds the address until it ends, doesn't free it, and expects it not to change.
+- `is_kept_in(p, x, name, i)`: C reads the bytes until another call that claims the same `name` has succeeded for the same number, or `x` has ended, and doesn't expect them any longer after either. After a call that failed, the layer keeps the old and the new ones, as C may have either. Only for an `x` that this library made and that Lua alone ends. A function that lets C use a place while `empties_place` says it's empty is the danger here: SQLite's `sqlite3_clear_bindings` has no claims, because it doesn't check whether the statement is running.
+- `has_length_from(result, f, x)`: `f` doesn't move or free what the result points to.
 - `releases(p)`: the reference is given up during this call, and nobody uses what the object needed afterwards.
 - `points_into(p, x)`: valid as long as `x` exists, whatever is done with it. Otherwise it's `is_valid_until`.
 - `is_new(p)`: this call created it, nobody else has it, and it needs nothing that no claim names.
@@ -200,7 +205,7 @@ Parsing and deriving takes 100 to 200 ms, so the generated wrappers ship in `dat
 
 LuaJIT is built for musl, so it can't load libraries built for glibc, which includes most of a distribution's. The core refuses them.
 
-- Libraries we ship are built from source with `tools/native.sh`, from the downloads that `tools/sources.txt` pins. On GitHub, the workflow "Build vendored binaries" builds those whose pin changed, in the Alpine Linux pinned there, and commits them. `tools/vendored.txt` records the pin, the run and the SHA-256 of each; `tools/vendored.sh` explains it.
+- Libraries we ship are built from source with `tools/native.lua`, from the downloads that `tools/sources.txt` pins. On GitHub, the workflow "Build vendored binaries" builds those whose pin changed, in the Alpine Linux pinned there, and commits them. `tools/vendored.txt` records the pin, the run and the SHA-256 of each; `tools/vendored.lua` explains it.
 - Alpine's packages also work: they're built for musl and include headers. Unpacking them automatically isn't built.
 - Libraries that must come from the system, such as graphics drivers and PipeWire, run in a separate process that is started with the system's own loader (`lua/apart/loaders.lua`).
 
@@ -244,6 +249,7 @@ Writing to `/proc/self/mem`, or to a loaded library, changes the process's own m
 | call that can lead to a callback | 1.4 µs instead of 22 ns. `is_called_through` limits this to the calls that need it |
 | struct passed by value | about 0.25 to 0.6 µs |
 | creating a handle with a finalizer | 0.5 µs |
+| first call of a function | compiles its wrapper, 0.1 ms. After that the wrapper itself is in the table of the library, so take functions from the table at each call where speed without the JIT matters |
 | memory access in a loop | up to 25% slower than raw pointers |
 
 Use `fill` and `copy` for whole rows, and functions that return many results at once, such as `b2World_GetBodyEvents`, instead of asking for each object.
@@ -262,6 +268,7 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
   Fonts with `COLR`, `sbix`, variations without `HVAR` or large subroutines are read whole. This saves up to 140 MB with CJK and emoji fonts, and costs 0.18 ms when a CJK glyph is first drawn.
 - **Box3D** produces the same results for the same steps on x86_64 and aarch64, with any number of threads, if the library version is the same. So a history can store inputs instead of positions, as long as that version is kept.
   Some functions are restricted because of bugs in the library: `SetAwake` can only wake a body, pre-solve events are unavailable and meshes are static. `tests/bind/box_mistakes.c` reproduces them; they haven't been reported.
+- **SQLite** is bound from its own header, without C of ours (docs/store.md). `sqlite3_reset` lets go of nothing that is bound; only a new value for the same `?`, or the end of the statement does.
 - **`qsort`** isn't available: an inconsistent comparison corrupts memory in some C libraries, and `table.sort` is faster.
 - **`setsockopt`** only allows `SO_REUSEADDR` and `TCP_NODELAY`. Each further option must be examined, since some take addresses.
 - **`getsockopt`** only allows `SO_PEERCRED`, for the same reason. That the kernel keeps neither the buffer nor its length is claimed from the manual, not from the kernel's code.
@@ -269,5 +276,6 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
 ## Not built
 
 - Claims that are recognized but make a function uncallable: `UNBUILT` in `derive.lua`, such as `releases_on_success` (`realloc`), `is_failure_if` and `is_ready_after`. So are libraries that must be started, `is_list_of_strings` for results, and failure addresses such as `MAP_FAILED`.
+- `is_kept_in` for memory that Lua can write to, and `is_place_in` for a cursor that C reads as well (`unsigned char **p` with an end, as Mbed TLS reads ASN.1). Bytes that C allocated and Lua has to free with a function of the library, such as `ts_node_string` and `WebPDecodeRGBA`.
 - Reading claims from compiled code. LLVM's attributes would answer 45% of the questions about keeping pointers, but only for libraries we build, and the other questions would remain.
 - Tests on real aarch64 hardware; so far they ran in an emulator.

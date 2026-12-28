@@ -101,7 +101,8 @@ local floor = math.floor
 -- A function that calls C, or a table of them. Their types are generated from the same headers, in lua/c/.
 --: Callable = {}
 --: Value = OneOf(Number, String)
---: Loaded_ = { calls = Map(String, Callable), new = Map(String, Maker) }
+-- functions: those of calls that the program was given, with _ for . in their names. bind.lua fills it
+--: Loaded_ = { calls = Map(String, Callable), functions = Map(String, Callable), new = Map(String, Maker) }
 --: Maker = Function({ Number }, { Memory })
 -- raw.lua, which documents its functions. core: the functions of this file that it calls
 --: Raw = { tools = Address, add_tools = Function({ Function({}, {}) }, {}), handles = Map(Cell, Handle), uncompiled = Function({ Function({ Cell }, {}) }, {}), core = Functions,
@@ -124,7 +125,7 @@ local floor = math.floor
 --:     system_build = String, libc_image = Function({}, { Optional(Function({ Number, Number }, { String })) }),
 --:     new_library = Function({ Optional(Address), Number }, { Loaded }), empty = Function({ Loaded, String }, { Address }),
 --:     layout = Function({ String, String, Loaded }, { Layout }),
---:     wrapper = Function({ String, String, Loaded, Function({}, {}) }, { Callable }),
+--:     wrapper = Function({ String, String, Loaded, Function({}, {}), Map(String, Callable) }, { Callable }),
 --:     id_kind = Function({ Loaded, PlanId, Function({ Address }, {}) }, { IdKind }), text_address = Function({ String }, { Address }),
 --:     attempt = Function({ Function({}, {}), Function({}, {}) }, {}),
 --:     number_at = Function({ Memory, Number, Optional(String) }, { Number }),
@@ -1110,7 +1111,7 @@ return function(outside)
 		for own_name, c_name in pairs(description.empties) do
 			own.empties[own_name] = own.empties[own_name] or raw.empty(own, c_name)
 		end
-		local result = { calls = {}, new = {} }
+		local result = { calls = {}, functions = {}, new = {} }
 		--: is(result, Loaded_)
 		for own_name, layout in pairs(own.layouts) do
 			result.new[own_name] = function(size)
@@ -1124,7 +1125,7 @@ return function(outside)
 					own.starts[symbol] = nil
 					raw.start(start)
 				end
-			end)
+			end, result.functions)
 		end
 		return result
 	end

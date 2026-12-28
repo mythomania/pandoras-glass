@@ -1,10 +1,10 @@
 -- mistakes_test.lua list                  prints the mistakes that there are to plant, each with its number
 -- mistakes_test.lua <number> [<seed>]     plants one, and prints it if no test notices. 0: none, and no test may fail
--- mistakes_test.lua choose <count> <seed>  prints the numbers of so many, chosen at random; see tests/mistakes
+-- mistakes_test.lua choose <count> <seed>  prints the numbers of so many, chosen at random; see tests/plant.lua
 -- mistakes_test.lua <number> <seed> find [files]  looks for a program that has other errors with it, and prints the
 --                                         smallest. files: programs of several files, which use one module
 -- Do the tests notice when the checker is wrong? A mistake is planted in the checker as it is loaded, the files stay as
--- they are. tests/mistakes runs many of them.
+-- they are. tests/plant.lua runs many of them.
 local outside = ...
 local mistakes = require("tests.mistakes")
 
