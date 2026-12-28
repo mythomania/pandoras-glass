@@ -16283,4 +16283,41 @@ local M = {}
 function M.new() return setmetatable({ n = 1 }, String) end
 function String:get() return self.n end
 return M]] } },
+{ "97 a key twice in a literal, the first with a value that isn't constant", "refused", [[
+local s = ("a"):upper()
+local t = { kind = s, kind = "b" }
+if t.kind == "b" then
+	return 1
+else
+	return t.foo.bar
+end]] },
+{ "97 an item twice in a literal, by its place and by its key", "refused", [[
+local s = ("a"):upper()
+local t = { s, [1] = "b" }
+if t[1] == "b" then return 1 else return t.foo.bar end]] },
+{ "97 a key twice in a literal, the last with a value that isn't constant", "refused", [[
+local s = ("a"):upper()
+local t = { kind = "b", kind = s }
+if t.kind == "b" then return 1 else return t.foo.bar end]] },
+{ "97 tests of two fields that read the same with spaces", "refused", [[
+--: A = { ["a b"] = "c", a = "x", n = Number }
+--: B = { ["a b"] = "d", a = "b c", n = String }
+local function f(e) --: is(e, OneOf(A, B))
+	local r = 0
+	if e["a b"] == "c" then r = e.n + 1 else r = 0 end
+	if e.a == "b c" then r = e.n + 1 else r = 0 end
+	return r
+end
+return f({ ["a b"] = "d", a = "b c", n = "x" })]] },
+{ "97 tests of the item 1 and the field that is called 1", "refused", [[
+--: A = { ["1"] = "c", "x", n = Number }
+--: B = { ["1"] = "d", "c", n = String }
+local function f(e) --: is(e, OneOf(A, B))
+	local r = 0
+	if e["1"] == "c" then r = e.n + 1 else r = 0 end
+	if e[1] == "c" then r = e.n + 1 else r = 0 end
+	return r
+end
+local b = { ["1"] = "d", "c", n = "x" } --: is(b, B)
+return f(b)]] },
 }

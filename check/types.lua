@@ -755,10 +755,18 @@ return function(state)
 		return type.is_settled or type.kind ~= "var" and type.kind ~= "poly" and not type.open and not type.unfinished
 	end
 
+	-- The same text for two tests that ask the same, and for no others. A key can have any text, and 1 isn't "1".
+	local function id_of(test)
+		if test.kind ~= "field" then
+			return test.kind .. " " .. (test.name or "")
+		end
+		return type(test.key) .. " " .. #tostring(test.key) .. " " .. test.key .. " " .. test.value
+	end
+
 	-- What a type becomes by a test, as two types: what passes and what doesn't.
 	-- test: { kind = "truthy" }, { kind = "nil" }, { kind = "type", name } or { kind = "field", key, value }
 	function types.split(type, test, site)
-		local id = test.kind .. " " .. tostring(test.key) .. " " .. tostring(test.value or test.name)
+		local id = id_of(test)
 		local is_own = type.kind == "var" and not type.closed
 		local cache = is_own and type.splits or {}
 		if is_own then

@@ -710,12 +710,15 @@ return function(state, types, annotations, library)
 					return add_unknown(types.literal(key), given, item)
 				end
 				local entry = result.fields[key]
-				if not entry then
+				if entry then
+					-- LuaJIT doesn't always take the last value of a key that is there twice.
+					entry.tag = nil
+				else
 					local slot = var()
 					slot.of = { table = result, key = key }
-					entry = at_site(site("value", item), types.add_field, result, key, { get = slot, set = slot, is_unread = true })
+					entry = at_site(site("value", item), types.add_field, result, key, { get = slot, set = slot, is_unread = true,
+						tag = item.value.type == "String" and item.value.value or nil })
 				end
-				entry.tag = item.value.type == "String" and item.value.value or nil
 				types.constrain(given, entry.set, site("value", item.value))
 			end
 			for index, item in ipairs(node.items) do
