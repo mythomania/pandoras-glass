@@ -46,11 +46,10 @@ check/walk.lua: only the left of: type_behind(target) or HAS_CONTEXT[values[inde
 check/walk.lua: returns nothing: return false
 
 == Another function gives these library functions their types: patterns.lua, or the call of setmetatable in walk.lua
-check/library.lua: Number for Top at 13: "Function({ Top, Top }, { Top })"
-check/library.lua: Number for Top at 27: "Function({ Top, Top }, { Top })"
 check/library.lua: Number for Top at 49: "Function({ String, String }, { Function({ Rest(Top) }, { Rest("
-check/library.lua: without Rest at 21: "Function({ Format, Rest(Top) }, { String })"
 check/library.lua: without Rest at 44: "Function({ String, String }, { Function({ Rest(Top) }, { Rest("
+check/library.lua: Number for Top at 35: "Function({ Written, Written }, { Top })"
+check/library.lua: without Rest at 22: "Function({ Written, Rest(Top) }, { String })"
 
 == A list can have gaps, so writing nil to it is allowed already
 check/library.lua: Optional(a) for a at 19: "Function({ Items(a), Number, a }, {})"
@@ -186,7 +185,6 @@ check/paths.lua: only the right of: parent and key == nil
 check/paths.lua: only the right of: parent and key == nil and node.key.type == "Name"
 check/patterns.lua: < for <=: position <= #pattern
 check/patterns.lua: >= for >: position > #pattern
-check/patterns.lua: left out: found.sure = 0
 check/patterns.lua: left out: position = position + 1
 check/patterns.lua: one less or more: position + 1
 check/patterns.lua: only the left of: #list == 0 and not without_whole
@@ -364,7 +362,6 @@ check/types.lua: only the left of: table.completed and not table.bound
 check/types.lua: only the left of: table.fields[key] or table.index and field(table, key, true)
 check/types.lua: only the left of: table.index and field(table, key, true)
 check/types.lua: only the left of: table.is_map or not is_written
-check/types.lua: only the left of: test.value or test.name
 check/types.lua: only the left of: type == BOOLEAN or kind == "top"
 check/types.lua: only the left of: type == NIL or type.kind == "top"
 check/types.lua: only the left of: type == NUMBER or type.kind == "var"
@@ -393,7 +390,6 @@ check/types.lua: only the right of: copies[part] or part
 check/types.lua: only the right of: count + place > #pack and site
 check/types.lua: only the right of: count + place > #pack and site or from
 check/types.lua: only the right of: count and math.max(most or 0, count - one.count) or most
-check/types.lua: only the right of: entry.is_fixed or not type.closed
 check/types.lua: only the right of: entry.set_at or state.site
 check/types.lua: only the right of: entry.value and entry.definition
 check/types.lua: only the right of: entry.value and table.instances
@@ -478,7 +474,6 @@ check/walk.lua: always: info.frame == returns
 check/walk.lua: always: is_own
 check/walk.lua: always: item.key and item.key.value == key and item.value.type == "String"
 check/walk.lua: always: node.type == "Index" and node.object.type == "Name" and constant_key(node) ~= nil
-check/walk.lua: always: not entry
 check/walk.lua: always: not entry or entry.set
 check/walk.lua: always: not instances.closed
 check/walk.lua: always: not no.is_dead
@@ -488,7 +483,6 @@ check/walk.lua: always: pack.rest
 check/walk.lua: always: second.types[declaration]
 check/walk.lua: always: type.kind == "table" and type.open and not type.closed
 check/walk.lua: always: value
-check/walk.lua: left out: add(value)
 check/walk.lua: left out: args.rest = nil
 check/walk.lua: left out: args.sites.rest = args.sites.rest or site("value", node)
 check/walk.lua: left out: at_site(site("set", literal), state.fail, "no field", instances, nil, state.site, state.site, key)
@@ -507,10 +501,8 @@ check/walk.lua: left out: seen[declaration] = true
 check/walk.lua: left out: state.site = before
 check/walk.lua: left out: types.adjust(type, object.level)
 check/walk.lua: left out: types.constrain(type, { kind = "handled", is_impossible = true }, site("handled", node, { of = tag and tag.of or declaration.name or "it" }))
-check/walk.lua: left out: types.constrain(types.literal(key), object.index.key.set, site("value", node))
 check/walk.lua: left out: yes.tag = no.tag
 check/walk.lua: never: #continues == 0
-check/walk.lua: never: first and first.named and METAMETHODS[first.key.value]
 check/walk.lua: never: kind == "True" or kind == "False" or kind == "Nil"
 check/walk.lua: never: locals[path.key] and not env[path.key]
 check/walk.lua: never: not field and instances.closed
@@ -518,9 +510,6 @@ check/walk.lua: never: while node.type == "Paren"
 check/walk.lua: never: while path.parent
 check/walk.lua: never: while path.parent and path.key ~= declaration
 check/walk.lua: one less or more: index + 1
-check/walk.lua: only the left of: #node.clauses == 1 and not falls_through and last
-check/walk.lua: only the left of: #node.clauses == 1 and not falls_through and last and last.type == "CallStatement" and not is_dead
-check/walk.lua: only the left of: #node.clauses == 1 and not falls_through and last and last.type == "CallStatement" and not is_dead and not otherwise.is_dead
 check/walk.lua: only the left of: #targets == 1 and #values == 1
 check/walk.lua: only the left of: args.rest or #args > #func.params
 check/walk.lua: only the left of: args.sites.rest or site("value", node)
@@ -534,8 +523,6 @@ check/walk.lua: only the left of: earlier and earlier ~= type and type.definitio
 check/walk.lua: only the left of: earlier ~= type and (earlier or declaration.is_path)
 check/walk.lua: only the left of: expected[index] or expected.rest
 check/walk.lua: only the left of: facts.is_exact and args.is_open
-check/walk.lua: only the left of: first and first.named
-check/walk.lua: only the left of: first and first.named and METAMETHODS[first.key.value]
 check/walk.lua: only the left of: func and types.expected(func)
 check/walk.lua: only the left of: given or expected_at(target)
 check/walk.lua: only the left of: given ~= nil and list == parameters
@@ -572,19 +559,16 @@ check/walk.lua: only the left of: object and not object.fields[key] and is_path(
 check/walk.lua: only the left of: object.index.value.set or object.index.value.get
 check/walk.lua: only the left of: other and { { file = file.path, from = other.from, to = other.to, text = label } }
 check/walk.lua: only the left of: other.type_names and other.type_names() or {}
-check/walk.lua: only the left of: path and not is_reached(path.parent) and type.kind ~= "poly"
 check/walk.lua: only the left of: path.root or path
 check/walk.lua: only the left of: rest and node ~= chunk_function
 check/walk.lua: only the left of: rest or NIL
 check/walk.lua: only the left of: result or var()
-check/walk.lua: only the left of: returns[1] and math.huge or 0
 check/walk.lua: only the left of: self_type or var()
 check/walk.lua: only the left of: statement.type == "CallStatement" and statement.call.args
 check/walk.lua: only the left of: table.label or "class"
 check/walk.lua: only the left of: tag and tag.of
 check/walk.lua: only the left of: tag and tag.of or declaration.name
 check/walk.lua: only the left of: tag and tag.of or declaration.name or "it"
-check/walk.lua: only the left of: tag and tag.of or declaration.name or declaration.root and declaration.root.name .. "." .. tostring(declaration.key) or "it"
 check/walk.lua: only the left of: type and type.kind == "table"
 check/walk.lua: only the left of: type and type.kind == "table" and type.open
 check/walk.lua: only the left of: type and type.kind ~= "lost" and type
@@ -600,21 +584,17 @@ check/walk.lua: only the left of: unknown_key and is_changed_since(target.key, b
 check/walk.lua: only the left of: value.type == "Function" and target.type == "Name"
 check/walk.lua: only the left of: with_schemes and is_path(node)
 check/walk.lua: only the right of: #node.args == 1 and gives_many(node.args[1])
-check/walk.lua: only the right of: #node.clauses == 1 and not falls_through
 check/walk.lua: only the right of: #targets == 1 and #values == 1
-check/walk.lua: only the right of: (kind == "Call" or kind == "MethodCall") and at(call(node), 1) or optional(expression(node.expr))
 check/walk.lua: only the right of: annotation.type == "Annotation" and annotation.statements
 check/walk.lua: only the right of: args.is_open and types.sure(args)
 check/walk.lua: only the right of: args.is_open and types.sure(args) or #args
 check/walk.lua: only the right of: args.sites.rest or where
 check/walk.lua: only the right of: argument and library.globals[argument.value]
 check/walk.lua: only the right of: before and before.node
-check/walk.lua: only the right of: before and show(before)
 check/walk.lua: only the right of: behind and behind.type == "Annotation" and behind
 check/walk.lua: only the right of: class and #node.args == 2
 check/walk.lua: only the right of: declaration and found.declared_types[declaration]
 check/walk.lua: only the right of: declaration.is_path and type.kind ~= "lost" and { kind = "lost", node = node, rank = LIKELY["function"] } or type
-check/walk.lua: only the right of: declaration.root and declaration.root.name .. "." .. tostring(declaration.key)
 check/walk.lua: only the right of: definition and NIL or stated
 check/walk.lua: only the right of: definition and NIL or stated or value
 check/walk.lua: only the right of: earlier and earlier ~= type
@@ -623,7 +603,6 @@ check/walk.lua: only the right of: entry.set or entry.get
 check/walk.lua: only the right of: env[declaration] and not locals[declaration].is_ref
 check/walk.lua: only the right of: first.tag or second.tag
 check/walk.lua: only the right of: for_this_file and WORDS
-check/walk.lua: only the right of: format and format.type == "Paren"
 check/walk.lua: only the right of: func.kind == "function" and not (last and gives_many(last))
 check/walk.lua: only the right of: goal.kind == "table" and goal.declared
 check/walk.lua: only the right of: hides and is_called
@@ -640,7 +619,6 @@ check/walk.lua: only the right of: is_own and object.reads
 check/walk.lua: only the right of: is_same and type == result
 check/walk.lua: only the right of: is_self and self_node
 check/walk.lua: only the right of: item.key and item.key.value == key and item.value.type == "String"
-check/walk.lua: only the right of: item.named and METAMETHODS[item.key.value]
 check/walk.lua: only the right of: item.named or item.key.type == "String"
 check/walk.lua: only the right of: item.value.type == "String" and item.value.value
 check/walk.lua: only the right of: key == nil and NONE or key
@@ -659,7 +637,6 @@ check/walk.lua: only the right of: locals[declaration] and locals[declaration].i
 check/walk.lua: only the right of: locals[declarations[node.object]] and env[declarations[node.object]]
 check/walk.lua: only the right of: node.method and object_type(target.object)
 check/walk.lua: only the right of: node.object.type == "Name" and modules[declarations[node.object]]
-check/walk.lua: only the right of: node.target.type == "Chain" and node.target.expr
 check/walk.lua: only the right of: node.type == "Annotation" and node.statements
 check/walk.lua: only the right of: node.type == "Name" and declarations[node]
 check/walk.lua: only the right of: node.type == "Name" and env[declarations[node]]
@@ -668,7 +645,6 @@ check/walk.lua: only the right of: node.type == "Name" and locals[declarations[n
 check/walk.lua: only the right of: node.values[index + 1] or node.values[#node.values]
 check/walk.lua: only the right of: not declaration.root or is_in_scope(declaration)
 check/walk.lua: only the right of: not field and instances.closed
-check/walk.lua: only the right of: not format or format.type ~= "String"
 check/walk.lua: only the right of: not is_and and wanted
 check/walk.lua: only the right of: not node.method and expected_at(target)
 check/walk.lua: only the right of: not pack[index + 1] and not pack.rest
@@ -679,7 +655,6 @@ check/walk.lua: only the right of: object.kind == "table" and object.branch == h
 check/walk.lua: only the right of: offset == 1 and node.object
 check/walk.lua: only the right of: other.type_names and other.type_names()
 check/walk.lua: only the right of: path and env[path]
-check/walk.lua: only the right of: path.is_path and type.kind == "lost"
 check/walk.lua: only the right of: resolved[node] or function_type(args[2], args[3])
 check/walk.lua: only the right of: rest or NIL
 check/walk.lua: only the right of: stated or type
@@ -1114,3 +1089,47 @@ check/walk.lua: only the right of: not type.instances and name
 check/walk.lua: left out: entry.is_unread = nil
 check/walk.lua: only the right of: lower.args and types.with_params(upper, params)
 check/walk.lua: always: extended.file ~= file.path
+
+== Of what makes the checker sound since December 28, 2026: tried with every test and read, but not searched for
+check/checker.lua: only the right of: iterator.is_library and not types.takes_function(param)
+check/closing.lua: only the right of: lower.kind == "literal" and lower.base
+check/interface.lua: > for >=: flags % 16 >= 8
+check/interface.lua: left out: result.is_exact, result.is_never = flags % 8 >= 4 or nil, flags % 16 >= 8 or nil
+check/interface.lua: only the left of: flags % 16 >= 8 or nil
+check/interface.lua: only the left of: flags % 32 >= 16 and read.pack() or nil
+check/interface.lua: only the left of: flags >= 32 or nil
+check/interface.lua: only the right of: flags % 16 >= 8 or nil
+check/interface.lua: only the right of: value.are_together and 32
+check/types.lua: always: not entry.definition
+check/types.lua: == for ~=: result.present ~= pack.present
+check/types.lua: left out: pack(list.present, flips)
+check/types.lua: never: list.present
+check/types.lua: only the left of: entry.stated or entry.value or entry.get
+check/types.lua: only the left of: result.rest ~= pack.rest or result.present ~= pack.present
+check/types.lua: only the right of: entry.stated or entry.value
+check/walk.lua: always: #absent.lower > 0
+check/walk.lua: always: node.targets[1].type == "Chain"
+check/walk.lua: always: #results > 1 and present[1] and #present < #returns
+check/walk.lua: always: types.passes(result, IS_NIL) ~= false
+check/walk.lua: >= for >: #absent.lower > 0
+check/walk.lua: <= for <: #present < #returns
+check/walk.lua: >= for >: #results > 1
+check/walk.lua: left out: chain = outer
+check/walk.lua: only the left of: node and { kind = "lost", node = node, rank = rank } or type.kind == "union" and from_here(type, value)
+check/walk.lua: only the left of: node and node.type == "String"
+check/walk.lua: only the left of: packs[1] and math.huge or 0
+check/walk.lua: only the left of: path and type.kind ~= "poly"
+check/walk.lua: only the left of: #results > 1 and present[1]
+check/walk.lua: only the left of: #results > 1 and present[1] and #present < #returns
+check/walk.lua: only the left of: type.kind == "literal" and type.base == STRING
+check/walk.lua: only the left of: type.kind == "literal" and type.base == STRING and type.value or nil
+check/walk.lua: only the left of: type.kind == "lost" and type or meet({ type, env[path] }, 2, node, path)
+check/walk.lua: only the right of: given or scheme(node)
+check/walk.lua: only the right of: (kind == "Call" or kind == "MethodCall") and at(call(node), 1) or optional(in_chain(node, function() return expression(node.expr) end))
+check/walk.lua: only the right of: name and path.key == name
+check/walk.lua: only the right of: path and known(path)
+check/walk.lua: only the right of: #results > 1 and present[1]
+check/walk.lua: only the right of: #results > 1 and present[1] and #present < #returns
+check/walk.lua: only the right of: type.kind == "literal" and type.base == STRING
+check/walk.lua: only the right of: type.kind == "literal" and type.base == STRING and type.value
+check/walk.lua: only the right of: type.kind == "lost" and type

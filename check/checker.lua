@@ -30,7 +30,7 @@ local find_uses = require("uses")
 
 -- The library as types: globals = { [name] = type }, with a table for each library.
 local function read_library(state, types, annotations)
-	local variables, own = nil, { Iteration = state.iteration, Format = state.format }
+	local variables, own = nil, { Iteration = state.iteration, Written = state.written }
 	local function named(node, is_constructor)
 		local name = node.name
 		if is_constructor then
@@ -58,11 +58,14 @@ local function read_library(state, types, annotations)
 		if type.kind == "function" then
 			type.facts, type.is_library = signatures.facts[path], true
 			local facts = type.facts or {}
-			type.results.sure, type.present_together = facts.gives or #type.results, facts.present_together
+			type.results.sure, type.results.are_together = facts.gives or #type.results, facts.are_together
 			local iterator = type.results[1]
 			if iterator and iterator.kind == "function" then
-				-- That of in_pieces runs what it was given.
-				iterator.is_library, iterator.present_together = path ~= "in_pieces", #iterator.results
+				-- One that is made of a function of ours can run that, as what in_pieces returns does.
+				iterator.is_library, iterator.results.are_together = true, true
+				for _, param in ipairs(type.params) do
+					iterator.is_library = iterator.is_library and not types.takes_function(param)
+				end
 			end
 		end
 		return types.generalize({ type }, 0)[1]
@@ -107,7 +110,7 @@ return function(repository, inside, files, read, has_facts, cache)
 	state.use = new_definitions(state, types).use
 	local close = new_closing(types)
 	state.iteration = { kind = "prim", name = "Iteration" }
-	state.format = { kind = "prim", name = "format that is written there" }
+	state.written = { kind = "prim", name = "literal that is written there" }
 	local annotations = new_annotations(types)
 	local library = { globals = read_library(state, types, annotations), instead = signatures.instead }
 	state.string_library = { kind = "table", declared = true, name = "String", fields = library.globals.string.fields,

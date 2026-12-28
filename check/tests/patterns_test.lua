@@ -36,7 +36,7 @@ each({ "%", "(", ")", "[", "]", "^", "a", "b", "-" }, 5, function(text)
 	for _, subject in ipairs({ "", "a", "ab", "(a)", "]a", "^" }) do
 		local found = { pcall(string.match, subject, text) }
 		if found[1] and found[2] ~= nil then
-			local results = patterns.signature("match", { pattern = { type = "String", value = text } }).results
+			local results = patterns.signature("match", { pattern = text }).results
 			expect(#results == #found - 1 and not results.rest, "captures of", text)
 			for index, result in ipairs(results) do
 				local is_number = false

@@ -484,6 +484,8 @@ local function errors(source_of, types)
 				return messages.class_field(target, lhs.name, key)
 			end
 			return messages.read_only(target)
+		elseif kind == "metamethod" then
+			return messages.metamethod(key)
 		elseif kind == "late" then
 			return messages.field_twice(tostring(key), lhs.name or lhs.class_name)
 		elseif kind == "needs class" then
@@ -500,7 +502,9 @@ local function errors(source_of, types)
 			return messages.missing_field(inside.key, show(inside.owner))
 		elseif inside then
 			what = value and text_of(value, site.file)
+			shows_literals = rhs ~= nil and rhs.kind == "literal"
 			local wants = other or show(inside.owner.fields[inside.key].get)
+			shows_literals = false
 			local is_literal = value and (value.type == "Table" or value.type == "Function")
 			local who = messages.who.field(inside.key, show(inside.owner))
 			local part = part_in(inside.owner.fields[inside.key].get, lhs, rhs)
@@ -662,7 +666,7 @@ local function errors(source_of, types)
 					or "value"))
 			end
 		end
-		local is_target = kind == "read-only" or kind == "tag" or kind == "no field"
+		local is_target = kind == "read-only" or kind == "tag" or kind == "no field" or kind == "metamethod"
 		local node = is_target and at.target_node or (is_target or kind == "early" or kind == "unset") and at.whole
 			or wrong or at.node
 		local places = {}
