@@ -255,8 +255,9 @@ return function(types)
 				local one = reached[position]
 				for index, lower in ipairs(one.lower or {}) do
 					if lower.kind == "var" and lower.level == 0 and not lower.closed and not lower.seen_upper[one] then
-						lower.seen_upper[one] = true
-						lower.upper[#lower.upper + 1], lower.upper_from[#lower.upper + 1] = one, one.lower_from[index]
+						types.grow(lower, "seen_upper")[one] = true
+						local upper = types.grow(lower, "upper")
+						upper[#upper + 1], types.grow(lower, "upper_from")[#upper + 1] = one, one.lower_from[index]
 					end
 				end
 			end

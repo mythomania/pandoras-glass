@@ -873,3 +873,39 @@ and answered by the coordinating agent. Open:
   what it shows once the trash was listed wasn't pressed.
 - **Detecting a copied state folder** (two lines of writing with one maker id): not built.
 - "After a move by another program it says "cannot find"" (above, "Things kept by their address") no longer holds for a rename, or a move that is found.
+
+
+## The type checker's speed (December 28, 2026)
+
+Taken without asking:
+
+- **No more processes unless asked.** `check/all` starts worker processes only if `CHECK_WORKERS` is set, as each takes a core and up to 0.6 GB, and agents
+  are held to four cores. Open: what the number should be on a person's own computer when nothing is set, such as one per core.
+- **The garbage collector's settings stay** (`setpause` 160, `setstepmul` 400 in `check/start.lua`). Measured on a full check: pause 180 with stepmul 1000
+  takes 6 to 9% less time and 6% more memory (0.80 GB for 0.76), pause 200 takes 12% less time for the same memory as 180. Open: whether the time is worth
+  the memory.
+- **Generated files are checked like any other.** The 323 files under `lua/dbus/made` and `lua/commands/made` are written by `tools/dbus/write.lua` and
+  `tools/commands/typed.lua` with their annotations. Their types could be written out by the generator only if the checker trusted them without walking the
+  code, and then a mistake in the generator would be code that no check has seen. They are walked once and kept; they only cost in a check from an empty
+  cache, where worker processes take them in parallel.
+
+Open:
+
+- **Where a node of another file is in its source** (`places` in `check/interface.lua`) is kept beside a file's types and is in no unit, so a comment added
+  to a file doesn't make the files that require it be checked again. This was so before units. Only messages read these positions; nothing keeps code that
+  decides a type from reading them. Making that impossible means that positions of other files are handed to `errors.lua` alone.
+- **Types are unpacked whole.** A full check unpacks 11 million values of kept types, of which the files that require them can reach 6.1 million (13,326 of
+  35,677 units). Unpacking a unit only when something leads to it would take about 150 MB and the garbage collector's share of them off a full check, and off
+  each worker process. Not built: a file's returned table would have to get its fields as they are asked for, and every message that lists the fields of a
+  table would have to load them all first.
+- **A run where nothing changed takes 0.33 s, of which 73% is hashing every source** (33 MB with SHA-256 in Lua, 135 MB/s), 11% checking the hashes of
+  the entries read from the cache, 4% reading the files. Looking at a file's size and time first and hashing only where they differ would bring it to
+  about 0.08 s, but a file changed without either changing would then be taken for unchanged, and a wrong "0 errors" is the worst thing the checker can do.
+  Not built. The kernel's own hashing (a socket of family AF_ALG, no library) would be sound and about ten times as fast, but the kernel here refuses it
+  (`bind` fails with ENOENT), so it couldn't be measured and isn't built either. A checker that stays running would also save the start, about 0.01 s.
+- **A field added to a widely used type walks every file that can reach the type**, 431 for `Gap` in `lua/results.lua`, of which 355 require that file
+  themselves. 430 of them come out with every unit of their own unchanged. They are walked because a result depends on all that the units it used lead to
+  (`reach_of`), and that passes through every file between: a file that hands on a value of the type lets the next one read its fields without requiring
+  `results`. To walk only the files that read the type, the checker would have to know which units a walk looked into, not which it could have reached.
+  Units that are unpacked when first read would give that, if nothing can read an object of another file without it being noticed; with plain Lua tables
+  that holds for `object.key` but not for `pairs` or `rawget`, so it isn't sound by construction yet.

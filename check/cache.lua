@@ -7,6 +7,8 @@
 --   store.key(text...) -> the key for what follows from these texts and the version. Texts that differ in where one ends
 --     and the next begins have another key
 --   store.encode(list) -> a text, the same for equal lists of numbers, strings and booleans. store.decode(text) -> the list
+--   store.stream() -> one, store.add(one, value), store.key_of(one) -> a key for numbers, strings and booleans as they
+--     come, the same only for the same values in the same order. store.text_of(one) -> a text that is so too
 --   store.get(key) -> the value, or nil. store.has(key): whether it is there, without reading it
 --   store.put(key, value): value: of numbers, strings, booleans and tables. store.finish(): keeps the size within limits
 --
@@ -30,6 +32,7 @@ ffi.cdef([[
 -- byte, the lowest first, and 128 more in all but the last.
 local SMALL, FALSE, TRUE, NEW, SAME, NEGATIVE, POSITIVE, OTHER = 248, 248, 249, 250, 251, 252, 253, 254
 local number_box = ffi.new("double[1]")
+local HEX = ("%02x"):rep(32)
 
 local function encode(list)
 	local out, numbers, count = buffer.new(8 * #list), {}, 0
@@ -154,12 +157,68 @@ return function(version, sha256, given)
 		for index, part in ipairs(parts) do
 			parts[index] = #part .. " " .. part
 		end
-		return (sha256(table.concat(parts)):gsub(".", function(byte)
-			return ("%02x"):format(byte:byte())
-		end))
+		return HEX:format(sha256(table.concat(parts)):byte(1, 32))
 	end
 
 	-- Opens it in `new`, where it is moved to if it isn't there.
+	function store.stream()
+		-- The bytes, the number of each string that is in them, and how many there are.
+		return { buffer.new(), {}, 0 }
+	end
+	function store.add(one, value)
+		-- As `encode` writes them.
+		local kind = type(value)
+		local out = one[1]
+		local bytes, at = out:reserve(16), 1
+		if kind == "number" then
+			if value >= 0 and value < SMALL and value % 1 == 0 and (value ~= 0 or 1 / value > 0) then
+				bytes[0] = value
+			elseif value % 1 ~= 0 or math.abs(value) > 2 ^ 53 or value == 0 then
+				number_box[0], bytes[0] = value, OTHER
+				ffi.copy(bytes + 1, number_box, 8)
+				at = 9
+			else
+				bytes[0] = value < 0 and NEGATIVE or POSITIVE
+				value = math.abs(value)
+				while value >= 128 do
+					bytes[at], at = value % 128 + 128, at + 1
+					value = math.floor(value / 128)
+				end
+				bytes[at], at = value, at + 1
+			end
+			out:commit(at)
+		elseif kind == "string" then
+			local length = one[2][value]
+			if length then
+				bytes[0] = SAME
+			else
+				one[3] = one[3] + 1
+				one[2][value], bytes[0], length = one[3], NEW, #value
+			end
+			local is_new = bytes[0] == NEW
+			while length >= 128 do
+				bytes[at], at = length % 128 + 128, at + 1
+				length = math.floor(length / 128)
+			end
+			bytes[at] = length
+			out:commit(at + 1)
+			if is_new then
+				out:put(value)
+			end
+		elseif kind == "boolean" then
+			bytes[0] = value and TRUE or FALSE
+			out:commit(1)
+		else
+			error("a stream can't have a " .. kind)
+		end
+	end
+	function store.text_of(one)
+		return one[1]:tostring()
+	end
+	function store.key_of(one)
+		return store.key("stream", sha256(one[1]:tostring()))
+	end
+
 	local function open(key)
 		return io.open(new .. key, "rb") or os.rename(old .. key, new .. key) and io.open(new .. key, "rb")
 	end

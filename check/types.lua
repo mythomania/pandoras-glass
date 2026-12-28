@@ -11,7 +11,8 @@
 --
 -- A type is a table with a `kind`:
 --   var       { level, lower, upper, lower_from, upper_from }: as in the paper. lower_from[i], upper_from[i]: the site
---             that lower[i], upper[i] comes from. origin?: the site that all in it comes from, whatever was before
+--             that lower[i], upper[i] comes from. origin?: the site that all in it comes from, whatever was before.
+--             Bounds are added to what `types.grow` gives, see NONE
 --             is_settled: nothing more can arrive in it
 --             closed: of a finished file, see closing.lua. A table has it, too. Its level only counts for the schemes of its
 --             own file: anywhere else there is one of it. of: { table, key } if it is the type of
@@ -70,6 +71,12 @@ local deep = require("deep")
 local in_order = require("in_order")
 local new_generics = require("generics")
 
+-- The bounds of every variable that has none yet, and what it has seen: most never get any. `types.grow` gives a
+-- variable its own before one is added; whoever adds one without it fails here.
+local NONE = setmetatable({}, { __newindex = function()
+	error("a bound was added to a variable without types.grow")
+end })
+
 return function(state)
 	local types = {}
 
@@ -101,10 +108,20 @@ return function(state)
 	local literal = types.literal
 
 	function types.var(level)
-		return { kind = "var", level = level or state.level, lower = {}, upper = {}, lower_from = {}, upper_from = {},
-			seen_lower = {}, seen_upper = {} }
+		return { kind = "var", level = level or state.level, lower = NONE, upper = NONE, lower_from = NONE, upper_from = NONE,
+			seen_lower = NONE, seen_upper = NONE }
 	end
 	local var = types.var
+	-- var[key], where a bound can be added: its own from now on.
+	function types.grow(var, key)
+		local found = var[key]
+		if found == NONE then
+			found = {}
+			var[key] = found
+		end
+		return found
+	end
+	local grow = types.grow
 
 	function types.union(list)
 		local members, seen = {}, {}
@@ -625,6 +642,12 @@ return function(state)
 			elseif kind == "var" then
 				local result = var(new_level(type.level))
 				copies[type], count = result, count + 1
+				if #type.lower > 0 then
+					result.lower, result.lower_from = {}, {}
+				end
+				if #type.upper > 0 then
+					result.upper, result.upper_from = {}, {}
+				end
 				for index, bound in ipairs(type.lower) do
 					result.lower[index], result.lower_from[index] = copy(bound), type.lower_from[index]
 				end
@@ -1650,10 +1673,11 @@ return function(state)
 			if lhs.seen_upper[rhs] then
 				return
 			end
-			lhs.seen_upper[rhs] = true
+			grow(lhs, "seen_upper")[rhs] = true
 			adjust(rhs, lhs.level)
 			local count = #lhs.lower
-			lhs.upper[#lhs.upper + 1], lhs.upper_from[#lhs.upper + 1] = rhs, to
+			local upper = grow(lhs, "upper")
+			upper[#upper + 1], grow(lhs, "upper_from")[#upper + 1] = rhs, to
 			for index = 1, count do
 				constrain(lhs.lower[index], rhs, lhs.lower_from[index], to)
 			end
@@ -1667,11 +1691,12 @@ return function(state)
 			if rhs.seen_lower[lhs] then
 				return
 			end
-			rhs.seen_lower[lhs] = true
+			grow(rhs, "seen_lower")[lhs] = true
 			from = rhs.origin or from
 			adjust(lhs, rhs.level)
 			local count = #rhs.upper
-			rhs.lower[#rhs.lower + 1], rhs.lower_from[#rhs.lower + 1] = lhs, from
+			local lower = grow(rhs, "lower")
+			lower[#lower + 1], grow(rhs, "lower_from")[#lower + 1] = lhs, from
 			for index = 1, count do
 				constrain(lhs, rhs.upper[index], from, rhs.upper_from[index])
 			end

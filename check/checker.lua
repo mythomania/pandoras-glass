@@ -1,9 +1,13 @@
 -- Checks files, each once: parses them, finds their names, and walks them. What a file requires is checked before it is walked.
 -- Only files that require each other in a circle, and those above them, are walked inside of each other.
 --
+-- check.find_kept(paths) -> left, first: finds the kept results of files and of all that they require without walking
+--   any. left: those of `paths` that it has no result for. first: the files that have to be walked before more can be
+--   known. It is nil without a cache. check.is_done(path): whether it has a result. check.resolve: of names.lua
 -- checker(repository, inside, files, read, has_facts, cache) -> check. The first three as names.lua wants them; read(path) -> its
--- source; has_facts?: whether check.facts is there. Then nothing of a file is dropped, and otherwise all but what
--- interface.lua keeps. cache?: a store of cache.lua, for what earlier runs found, see kept.lua. A file with an error is never in it
+-- source, and with a cache the SHA-256 of that; has_facts?: whether check.facts is there. Then nothing of a file is dropped, and
+-- otherwise all but what interface.lua keeps. cache?: a store of cache.lua, for what earlier runs found, see kept.lua. A file with
+-- an error is never in it
 -- check(path); check.errors() -> all errors so far, in the form of check/source_file.lua, sorted
 -- check.facts(path): see facts.lua. check.checked() -> the paths of all files that were checked, each after those it requires
 local new_assigned = require("assigned")
@@ -22,6 +26,7 @@ local signatures = require("library")
 local in_order = require("in_order")
 local scan = require("scan")
 local syntax = require("syntax")
+local find_uses = require("uses")
 
 -- The library as types: globals = { [name] = type }, with a table for each library.
 local function read_library(state, types, annotations)
@@ -108,7 +113,7 @@ return function(repository, inside, files, read, has_facts, cache)
 	state.string_library = { kind = "table", declared = true, name = "String", fields = library.globals.string.fields,
 		order = {} }
 
-	local interface = new_interface(state, types, library.globals)
+	local interface = new_interface(state, types, library.globals, cache)
 
 	-- state.reports: how many errors there were, also those that aren't shown
 	state.reports = 0
@@ -146,11 +151,17 @@ return function(repository, inside, files, read, has_facts, cache)
 	local find_names, resolve = new_names(repository, inside, files)
 	local walk = new_walker(state, types, annotations, library)
 	-- checking: the files being checked now, each because the one before it requires it.
-	-- results[path]: { is_checked, known_files, packed?, types_at?, type?, file?, facts? }. packed: until another file
-	--   requires it. types_at: where that is in the cache, if it was found there. kept.lua adds an identity
+	-- results[path]: { is_checked, known_files, packed?, types_at?, type?, file?, facts?, taken? }. packed: until another
+	--   file requires it. types_at: where that is in the cache, if it was found there. kept.lua adds an identity and units
 	--   keeps_all: it takes part in a circle, or requires a file that does. Then types of files that aren't done are in it
+	--   taken: { [call of require] = { fields?, names } }: what a file that was walked took of each file that it requires.
+	--     fields: the keys that it reads of what that file returns, or nil if it can do anything with it.
+	--     names: { [name] = true }: the types that it asked for by name, or false once it asked for all names
 	local results, checking, checked = {}, {}, {}
-	local kept = cache and new_kept(cache, resolve, results)
+	local walk_file, parse
+	local kept = cache and new_kept(cache, resolve, results, function(path)
+		walk_file(path, parse(path, (read(path))))
+	end)
 	state.known_files, state.compared, state.passed, state.lent, state.extended = {}, {}, {}, {}, {}
 	local function know(files)
 		for path in pairs(files or {}) do
@@ -184,14 +195,13 @@ return function(repository, inside, files, read, has_facts, cache)
 	end
 
 	-- The result of a checked file, with its types.
-	local walk_file, parse
 	local function with_types(path)
 		local result = results[path]
 		if result.types_at then
 			result.packed, result.types_at = kept.types(result), nil
 			if not result.packed then
 				-- It was there when the result was found.
-				walk_file(path, parse(path, read(path)))
+				walk_file(path, parse(path, (read(path))))
 				result = results[path]
 			end
 		end
@@ -214,19 +224,41 @@ return function(repository, inside, files, read, has_facts, cache)
 		return result
 	end
 
-	-- What the file at the top of `checking` gets from one that it requires.
-	local function hand_out(path)
+	-- What the file at the top of `checking` gets from one that it requires. node: the call of `require`. fields?: the
+	-- keys that it reads of what it gets, if it does nothing else with it: see uses.lua
+	local function hand_out(path, node, fields)
 		local result = with_types(path)
 		for other in in_order(result.known_files or {}) do
 			-- What it says of the types of others.
 			with_types(other)
 		end
 		know(result.known_files)
-		if checking[#checking] and result.keeps_all then
-			results[checking[#checking]].keeps_all = true
+		local taker = results[checking[#checking]]
+		if result.keeps_all then
+			taker.keeps_all = true
 		end
+		local inner = result.file
+		local taken = taker.taken[node] or { fields = fields, names = {} }
+		taker.taken[node] = taken
+		if not fields then
+			taken.fields = nil
+		end
+		-- All that a file learns of the types that another one names, it learns here.
+		local file = inner and setmetatable({
+			type_named = function(name)
+				if taken.names then
+					taken.names[name] = true
+				end
+				return inner.type_named(name)
+			end,
+			-- A file that can't be parsed has none.
+			type_names = inner.type_names and function(...)
+				taken.names = false
+				return inner.type_names(...)
+			end,
+		}, { __index = inner })
 		-- What isn't known of a file that can't be read is found out by each one for itself.
-		return result.type or types.var(0), result.file
+		return result.type or types.var(0), file
 	end
 	local function pack(result, path, type)
 		local names, file = {}, result.file
@@ -265,25 +297,47 @@ return function(repository, inside, files, read, has_facts, cache)
 
 	-- has_circle[path]: whether it requires a file, directly or not, that requires itself. settling: those `settle` is at now
 	local has_circle, settling = {}, {}
+	-- only_kept: no file is walked. A file whose result isn't kept, or that requires such a file, is in `unkept` then,
+	-- and nothing else is known of it afterwards. first_unkept: those of them whose required files are all done
+	-- asked[path] = { source, key, requires, uses }: what was read of a file while only_kept, for when it is asked again
+	local only_kept, unkept, first_unkept, asked = false, {}, {}, {}
 	-- Checks a file and all that it requires, unless there is a circle in that. Returns whether it is done.
 	local function settle(path)
 		if results[path] then
 			return results[path].is_checked and not results[path].keeps_all
-		elseif settling[path] or has_circle[path] then
+		elseif settling[path] or has_circle[path] or only_kept and unkept[path] then
 			return false
 		end
 		settling[path] = true
-		local source, key, requires, own = read(path), nil, nil, nil
-		if kept then
-			key, requires = kept.requires(path, source)
+		local source, hash, key, requires, uses, own
+		local was_asked = asked[path]
+		if was_asked then
+			source, key, requires, uses = was_asked[1], was_asked[2], was_asked[3], was_asked[4]
+		else
+			source, hash = read(path)
 		end
-		if not requires then
+		if kept and not was_asked then
+			key, requires, uses = kept.requires(path, hash)
+		end
+		-- What isn't kept yet can be by the time it is asked again: another process may have walked the file.
+		if only_kept and requires then
+			asked[path] = { source, key, requires, uses }
+		end
+		if not requires and only_kept then
+			settling[path], unkept[path], first_unkept[#first_unkept + 1] = nil, true, path
+			return false
+		elseif not requires then
 			own = parse(path, source)
 			requires = own.requires
 		end
 		for _, other in ipairs(requires) do
 			if not settle(other) then
-				settling[path], has_circle[path] = nil, true
+				settling[path] = nil
+				if only_kept then
+					unkept[path] = true
+				else
+					has_circle[path] = true
+				end
 				return false
 			end
 		end
@@ -292,25 +346,56 @@ return function(repository, inside, files, read, has_facts, cache)
 			walk_file(path, own)
 			return true
 		end
-		local at, found = kept.find(key, requires)
+		local found = uses and kept.find(key, requires, uses)
 		if found then
-			results[path], checked[#checked + 1] = found, path
+			results[path], checked[#checked + 1], asked[path] = found, path, nil
 			return true
+		elseif only_kept then
+			unkept[path], first_unkept[#first_unkept + 1] = true, path
+			return false
 		end
-		local before = state.reports
-		own = own or parse(path, source)
-		walk_file(path, own)
-		if own.chunk then
-			kept.add(path, results[path], state.reports == before and { key = key, at = at, modules = own.modules } or nil)
-		end
+		asked[path] = nil
+		walk_file(path, own or parse(path, source), key)
 		return true
 	end
+	-- Finds the kept results of files and of all that they require, and walks none: -> those of `paths` that it has no
+	-- result for, and the files that have to be walked before more can be known.
+	local function find_kept(paths)
+		local left = {}
+		only_kept, unkept, first_unkept = true, {}, {}
+		for _, path in ipairs(paths) do
+			if not settle(path) and not results[path] then
+				left[#left + 1] = path
+			end
+		end
+		only_kept = false
+		return left, first_unkept
+	end
 
-	-- node?: the call of `require`, in the file being checked
-	local function check(path, node)
+	-- What a file that was walked took of each file that it requires, in the form that kept.lua keeps.
+	local function uses_of(result, own)
+		local uses = {}
+		for index, one in ipairs(own.names.requires) do
+			local taken = result.taken[one.call]
+			-- What the walk didn't come to isn't known.
+			uses[index] = false
+			if taken and taken.fields and taken.names then
+				local names = {}
+				for name in pairs(taken.names) do
+					names[#names + 1] = name
+				end
+				table.sort(names)
+				uses[index] = { fields = taken.fields, names = names }
+			end
+		end
+		return uses
+	end
+
+	-- node?: the call of `require`, in the file being checked. fields?: as `hand_out` has it
+	local function check(path, node, fields)
 		local result = results[path]
 		if result and result.is_checked then
-			return hand_out(path)
+			return hand_out(path, node, fields)
 		elseif result then
 			local files = { path }
 			for index = #checking, 1, -1 do
@@ -325,16 +410,17 @@ return function(repository, inside, files, read, has_facts, cache)
 			return types.var(0), result.file
 		end
 		if not settle(path) then
-			walk_file(path, parse(path, read(path)))
+			walk_file(path, parse(path, (read(path))))
 		end
 		if node then
-			return hand_out(path)
+			return hand_out(path, node, fields)
 		end
 	end
 
-	-- own: from `parse`
-	function walk_file(path, own)
-		local result, chunk, names = { file = own.file }, own.chunk, own.names
+	-- own: from `parse`. key?: of kept.lua, for a file that is kept if the walk finds no error
+	function walk_file(path, own, key)
+		local result, chunk, names = { file = own.file, taken = {} }, own.chunk, own.names
+		local reports = state.reports
 		results[path] = result
 		if not chunk then
 			state.report(own.problem)
@@ -351,6 +437,7 @@ return function(repository, inside, files, read, has_facts, cache)
 		state.level = 0
 		checking[#checking + 1] = path
 		local found = scan(chunk, names.declarations)
+		found.fields_read = find_uses(chunk, names)
 		if has_facts then
 			result.facts = read_facts.read(result.file, chunk, names, found)
 		end
@@ -374,9 +461,16 @@ return function(repository, inside, files, read, has_facts, cache)
 		state.compared, state.passed, state.lent, state.extended = compared, passed, lent, extended
 		lend(true)
 		checked[#checked + 1] = path
+		if kept and result.packed then
+			kept.add(path, result, key and state.reports == reports
+				and { key = key, modules = own.modules, requires = own.requires, uses = uses_of(result, own) } or nil)
+		end
+		result.taken = nil
 	end
 
-	return setmetatable({ facts = function(path)
+	return setmetatable({ resolve = resolve, find_kept = kept and find_kept, is_done = function(path)
+		return results[path] ~= nil
+	end, facts = function(path)
 		return results[path] and results[path].facts
 	end, checked = function()
 		return checked

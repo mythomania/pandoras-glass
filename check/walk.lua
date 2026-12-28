@@ -8,7 +8,8 @@
 --   files can name, besides those of annotations
 --   file: { path, source, kept? }. Gets `type_named(name)`: a type for the annotations of other files, or nil;
 --     `refused`: the annotations that are none; and in `kept` what facts.lua tells
---   names: the result of check/names.lua; found: that of scan.lua; require_file(path, node) -> its type, its file.
+--   names: the result of check/names.lua; found: that of scan.lua, with fields_read of uses.lua;
+--   require_file(path, node, fields) -> its type, its file. fields?: the keys that are read of the type, if nothing else is done with it
 --     node: the call
 local deep = require("deep")
 local in_order = require("in_order")
@@ -993,7 +994,7 @@ return function(state, types, annotations, library)
 				types.constrain(object, types.demand(name, { call = called, captures = captures }), where)
 				return called.results
 			elseif required[node] then
-				return { (require_file(required[node], node)) }
+				return { (require_file(required[node], node, nil)) }
 			elseif declarations[node.callee] == "require" then
 				local argument = node.args[1]
 				return { argument and library.globals[argument.value] or var() }, true
@@ -1541,7 +1542,7 @@ return function(state, types, annotations, library)
 					define_local(id, value, type_behind(id, value, true))
 					return
 				elseif value.type == "Call" and required[value] then
-					local type, other = require_file(required[value], value)
+					local type, other = require_file(required[value], value, found.fields_read[value])
 					modules[id] = other
 					keep("modules", id, other.path)
 					declare(id, type)
@@ -2172,7 +2173,8 @@ return function(state, types, annotations, library)
 					for index, id in ipairs(statement.names) do
 						local value = statement.values[index]
 						if required[value] then
-							modules[id] = select(2, require_file(required[value], value))
+							-- Only its types are named.
+							modules[id] = select(2, require_file(required[value], value, {}))
 						else
 							aliases[id] = resolve(value)
 						end
