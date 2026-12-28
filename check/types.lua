@@ -38,8 +38,8 @@
 -- pack: a list of types, and `rest`?: the type of any number of further ones. sure?: so many of the values are there; the
 --   others may be missing, rather than be nil. is_stated: it is from an annotation. is_partial: as parameters, there can be
 --   more that it doesn't tell of. is_exact: as results, there are none but these and those of `rest`. is_never: the
---   function doesn't return. present: as results, the pack that they are unless the first is nil, if more is known of that
---   than of all: a union of tuples, of which a loop only sees those that don't end it. is_there: none of that pack is nil
+--   function doesn't return. As results, for a loop, which ends when the first is nil: present: the pack that they are unless
+--   it is, so with those a union of tuples. are_together: unless it is, none is nil
 --
 -- table { fields = { [key] = entry }, index?, ... }. An entry has `get`, the type that is read, and `set`, what may be
 -- written, or no `set` if nothing may. A value has both, a demand usually one, or `call`: a
@@ -594,7 +594,7 @@ return function(state)
 		local copy_pack
 		function copy_pack(pack)
 			local result = { sure = pack.sure, is_stated = pack.is_stated, is_partial = pack.is_partial, is_exact = pack.is_exact,
-				is_never = pack.is_never, is_there = pack.is_there, rest = pack.rest and copy(pack.rest),
+				is_never = pack.is_never, are_together = pack.are_together, rest = pack.rest and copy(pack.rest),
 				present = pack.present and copy_pack(pack.present) }
 			local changed = result.rest ~= pack.rest or result.present ~= pack.present
 			for index = 1, #pack do
@@ -790,16 +790,6 @@ return function(state)
 			types.constrain(type, split, site)
 		end
 		return cache[id].yes, cache[id].no
-	end
-
-	-- The text that all values of a type are, or nil: nothing else can arrive in it either.
-	function types.text_of(type)
-		local seen = {}
-		while type.kind == "var" and (type.is_settled or type.closed == "read") and #type.lower == 1 and not seen[type] do
-			seen[type] = true
-			type = type.lower[1]
-		end
-		return type.base == STRING and type.value or nil
 	end
 
 	-- Calls visit(demand, site) for all that a value of a type has to be. What a test for nil lets pass is the same value.
@@ -1205,14 +1195,13 @@ return function(state)
 			state.site = site
 			return
 		end
-		if rhs.is_loop and given.present then
-			given = given.present
-			if given.is_there then
-				wanted = {}
-				for index, target in ipairs(rhs.results) do
-					wanted[index] = given[index] and { kind = "split", test = IS_NIL, yes = types.TOP, no = target } or target
-				end
+		if rhs.is_loop and given.are_together then
+			wanted = {}
+			for index, target in ipairs(rhs.results) do
+				wanted[index] = given[index] and { kind = "split", test = IS_NIL, yes = types.TOP, no = target } or target
 			end
+		elseif rhs.is_loop then
+			given = given.present or given
 		end
 		local is_open = wanted.rest and wanted.rest.packs
 		for index = 1, is_open and #wanted or math.max(#given, #wanted) do

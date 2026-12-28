@@ -44,10 +44,8 @@ return function(types)
 
 	local function signature(name, site)
 		local text, start, found, any = types.union({ STRING, NUMBER }), optional(NUMBER), {}, types.var()
-		local present = site.pattern and captures(site.pattern, name == "find")
-		if present then
-			present.is_there = true
-			for index, type in ipairs(present) do
+		if site.pattern then
+			for index, type in ipairs(captures(site.pattern, name == "find")) do
 				found[index] = name == "gsub" and type or optional(type)
 			end
 		else
@@ -63,7 +61,7 @@ return function(types)
 			return func({ STRING, STRING, start }, found)
 		elseif name == "gmatch" then
 			-- One match has all captures, so none is nil unless the first is.
-			found.sure, found.present = 0, present
+			found.sure, found.are_together = 0, true
 			return func({ STRING, STRING }, { func({ rest = types.TOP }, found) })
 		end
 		local replacement = types.union({ text, types.map(found[1] or any, text, false), func(found, { optional(text) }) })

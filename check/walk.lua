@@ -966,7 +966,8 @@ return function(state, types, annotations, library)
 			if path and known(path) or not path and not (node and node.type == "String") then
 				return nil
 			end
-			return types.text_of(expression(node))
+			local type = expression(node)
+			return type.kind == "literal" and type.base == STRING and type.value or nil
 		end
 
 		-- What is called, with new variables. Of a library function with several types the one for this number of arguments.

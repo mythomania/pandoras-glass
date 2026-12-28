@@ -503,7 +503,7 @@ return function(state, types, library, hashes)
 			put_ref(value.rest, "type")
 			put(value.sure or false)
 			put((value.is_stated and 1 or 0) + (value.is_partial and 2 or 0) + (value.is_exact and 4 or 0)
-				+ (value.is_never and 8 or 0) + (value.present and 16 or 0) + (value.is_there and 32 or 0))
+				+ (value.is_never and 8 or 0) + (value.present and 16 or 0) + (value.are_together and 32 or 0))
 			if value.present then
 				write.pack(value.present)
 			end
@@ -807,7 +807,7 @@ return function(state, types, library, hashes)
 			local flags = get()
 			result.is_stated, result.is_partial = flags % 2 >= 1 or nil, flags % 4 >= 2 or nil
 			result.is_exact, result.is_never = flags % 8 >= 4 or nil, flags % 16 >= 8 or nil
-			result.present, result.is_there = flags % 32 >= 16 and read.pack() or nil, flags >= 32 or nil
+			result.present, result.are_together = flags % 32 >= 16 and read.pack() or nil, flags >= 32 or nil
 			return result
 		end
 		function read.bounds(into, key)

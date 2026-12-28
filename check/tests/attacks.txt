@@ -5916,3 +5916,57 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 97 a function of ours through assert, called after a test
 4: 't.x' is possibly nil again after 'g()'
    help: test a local instead, which nothing else can change: local x = t.x
+== 97 what is after two ?. in a row
+4: 'p' is possibly nil
+   help: test it first, as in: if p then
+== 97 a field after a call behind ?.
+5: 'p.n' is possibly nil again after 'p.go?.(1)'
+   help: test a local instead, which nothing else can change: local n = p.n
+== 97 a key assigned beside the field that it leads to
+4: 't[k]' is possibly nil again after 'k'
+   help: test a local instead, which nothing else can change: local value = t[k]
+== 97 a module that returns nil on some paths
+2: 'm' is a Boolean, which has no field 'x'
+== 97 the else of a test with ?.
+3: 'p' is possibly nil
+   help: test it first, as in: if p then
+4: 'p.n' is possibly nil
+   help: test it first, as in: if p.n then
+== 97 a test for nil of what is after ?.
+3: 'p' is possibly nil
+   help: test it first, as in: if p then
+== 97 an object after a compound assignment behind ?.
+4: 'p' is possibly nil
+   help: test it first, as in: if p then
+== 97 a local that an argument behind ?. assigns
+6: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 a computed metamethod before the class is made
+4: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+5: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+== 97 a class changed by a function that takes a map
+3: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+6: 'C' has named functions or a declared type, so it cannot have items with computed keys
+   help: put the items in another table
+== 97 a computed metamethod for the class of another file
+2: 'C' has named functions or a declared type, so it cannot have items with computed keys
+   help: put the items in another table
+== 97 an iterator with two ways to go on, and a wrong value
+10: 'b' is a Number, which has no method 'upper'
+== 97 an iterator with two ways to go on, from another file
+2: 'upper' needs a String, but 'b' is a Number
+== 97 an iterator called by a function that takes it
+9: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 a ?. in an argument behind another one
+5: 'p' is possibly nil
+   help: test it first, as in: if p then
+== 97 an argument for a method that may be missing
+4: 's' is possibly nil
+   help: test it first, as in: if s then
+== 97 what is learned anew behind a call and an and
+7: 'p.n' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local n = p.n

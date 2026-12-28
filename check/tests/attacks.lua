@@ -16613,4 +16613,194 @@ local t = { x = 1 }
 local function f() t.x = nil end
 local g = assert(f)
 if t.x then g() return t.x + 1 end]] },
+{ "97 what is after two ?. in a row", "refused", [[
+--: P = { q = Optional({ r = Optional(Number) }), n = Optional(Number) }
+local function f(p) --: is(p, Optional(P))
+	local x = p?.q?.r
+	return p.n
+end
+return f(nil)]] },
+{ "97 a field after a call behind ?.", "refused", [[
+--: P = { go = Optional(Function({ Number }, { Number })), n = Optional(Number) }
+local function f(p) --: is(p, P)
+	if p.n then
+		p.go?.(1)
+		return p.n + 1
+	end
+end
+return f]] },
+{ "97 a key assigned beside the field that it leads to", "refused", [[
+local t = {} --: is(t, Map(String, Number))
+local k = "a"
+t[k], k = 1, "b"
+return t[k] + 1]] },
+{ "97 a module that returns nil on some paths", "refused", { main = [[
+local m = require("m")
+return m.x]],
+m = [[
+if #"a" == 1 then return { x = 1 } end
+return nil]] } },
+{ "97 two names of one field assigned at once", "passes", [[
+local a = { x = 1 } --: is(a, { x = Optional(Number) })
+local b = a
+a.x, b.x = 1, nil
+return a.x + 1]] },
+{ "97 the else of a test with ?.", "refused", [[
+--: P = { n = Optional(Number) }
+local function f(p) --: is(p, Optional(P))
+	if not p?.n then return p.n end
+	return p.n + 1
+end
+return f(nil)]] },
+{ "97 a test for nil of what is after ?.", "refused", [[
+--: P = { n = Optional(Number) }
+local function f(p) --: is(p, Optional(P))
+	if p?.n == nil then return p.n end
+	return 1
+end
+return f(nil)]] },
+{ "97 an object after a compound assignment behind ?.", "refused", [[
+--: P = { n = Number, m = Optional(Number) }
+local function f(p) --: is(p, Optional(P))
+	p?.n += 1
+	return p.n
+end
+return f(nil)]] },
+{ "97 a local that an argument behind ?. assigns", "refused", [[
+--: P = { set = Function({ Number }, {}) }
+local x --: is(x, Optional(Number))
+local function g() x = 1 return 1 end
+local function f(p) --: is(p, Optional(P))
+	p?.set(g())
+	return x + 1
+end
+return f(nil)]] },
+{ "97 a computed metamethod before the class is made", "refused", [[
+local C = {}
+local K = tostring("__add")
+C[K] = function() return "x" end
+C.__index = C
+function C.new() return setmetatable({}, C) end
+return (C.new() + 1)]] },
+{ "97 a class changed by a function that takes a map", "refused", [[
+local C = {}
+local function f(m, v) --: is(m, Map(String, T)); is(v, T)
+	m["__index"] = v
+end
+C.__index = C
+f(C, 1)
+function C.new() return setmetatable({ a = 1 }, C) end
+return C.new()]] },
+{ "97 a computed metamethod for the class of another file", "refused", { main = [[
+local C = require("m")
+C[tostring("__lt")] = function() return true end
+return C.new() ]],
+m = [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ a = 1 }, C) end
+return C]] } },
+{ "97 next and its table from another file", "passes", { main = [[
+local M = require("m")
+for k, v in M.all() do local x = k:upper() .. (v + 1) end]],
+m = [[
+local M = {}
+function M.all() return next, { a = 1 } end
+return M]] } },
+{ "97 an iterator with two ways to go on, for any value", "passes", [[
+local function make(x, y)
+	local n = 0
+	return function()
+		n = n + 1
+		if n == 1 then return n, x elseif n == 2 then return n, y end
+		return nil, nil
+	end
+end
+for _, b in make("a", "b") do local c = b:upper() end
+for _, b in make(1, 2) do local c = b + 1 end]] },
+{ "97 an iterator with two ways to go on, and a wrong value", "refused", [[
+local function make(x, y)
+	local n = 0
+	return function()
+		n = n + 1
+		if n == 1 then return n, x elseif n == 2 then return n, y end
+		return nil, nil
+	end
+end
+for _, b in make("a", "b") do local c = b:upper() end
+for _, b in make(1, 2) do local c = b:upper() end]] },
+{ "97 an iterator with two ways to go on, from another file", "refused", { main = [[
+local M = require("m")
+for _, b in M.make("a", 2) do local c = b:upper() end]],
+m = [[
+local M = {}
+function M.make(x, y)
+	local n = 0
+	return function()
+		n = n + 1
+		if n == 1 then return n, x elseif n == 2 then return n, y end
+		return nil, nil
+	end
+end
+return M]] } },
+{ "97 two tests of the type of one value", "passes", [[
+local function f(x)
+	if type(x) == "string" then x = 1 end
+	return x
+end
+local function g(x)
+	local a = type(x) == "string" ? x : "a"
+	local b = type(x) == "number" ? x : 1
+	return a:upper(), b + 1
+end
+return g(1), g("a")]] },
+{ "97 a tag that the file of the table tests", "passes", { main = [[
+local M = require("m")
+if M.item.kind == "a" then return M.item.n + 1 else return M.item.foo.bar end]],
+m = [[
+local M = { item = { kind = "a", n = 1 } }
+if M.item.kind == "a" then M.x = 1 else M.x = 2 end
+return M]] } },
+{ "97 an iterator called by a function that takes it", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 2 then return 1, "a" end
+	return nil, nil
+end
+local function use(f)
+	local i, x = f()
+	return x:upper()
+end
+return use(step)]] },
+{ "97 a ?. in an argument behind another one", "refused", [[
+--: Q = { n = Number, x = Number }
+--: P = { go = Function({ Optional(Number) }, { Optional(Q) }), n = Number }
+local function f(p, q) --: is(p, Optional(P)); is(q, Optional(Q))
+	local x = p?.go(q?.n)?.x
+	return p.n
+end
+return f(nil, nil)]] },
+{ "97 an argument for a method that may be missing", "refused", [[
+--: P = { go = Optional(Function({ P, String }, {})) }
+local function f(p, s) --: is(p, P); is(s, Optional(String))
+	p:go?.(assert(s))
+	return s:upper()
+end
+return f({ go = nil }, nil)]] },
+{ "97 what is learned anew behind a call and an and", "refused", [[
+--: P = { n = Optional(Number) }
+local p = { n = 1 } --: is(p, P)
+local function clear() p.n = nil return true end
+local function f(b) --: is(b, Boolean)
+	if p.n then
+		local x = b and clear() and p.n ~= nil
+		return p.n + 1
+	end
+end
+return f(true)]] },
+{ "97 a list of numbers or nil in pairs", "passes", [[
+local l = {} --: is(l, List(Optional(Number)))
+l[2] = 1
+for i, v in pairs(l) do local x = v + i end]] },
 }
