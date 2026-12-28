@@ -664,6 +664,9 @@ The user went through docs/questions.md. Their words, by entry:
   "rename_element". The browser's `Element` gets another name in our code, `dom_element`, as `html_element` could be taken for
   `HTMLElement`: "if the name may ever clash it's probably not too pedantic". On 21 types being called `Item`: "possibly worrying".
 
+- December 29, priority: "consistency work & e.g. the interface name uniqueness lint would be pretty important". On
+  `lua/formatting/repository.lua` being this repository's style: "that's terrible directory structure/naming".
+
 ### Said from December 23 to 28, written down on December 29
 
 A comparison of the whole conversation with these pages found that this was missing.

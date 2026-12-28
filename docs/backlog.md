@@ -28,6 +28,26 @@ These come before everything below, as annotating and formatting now would write
    writes those today. Attributes that other programs wrote can still be read.
 5. `Thing` and `Reach` are replaced by real interfaces (steps 3 to 8 of report a51a1252d56233cb4, to be compared with 2 to 4 first).
 
+## Consistency
+
+"pretty important" (the user, December 29), so it goes beside the list above and not after it. The order is the assistant's.
+
+1. **No two of our interfaces have a member of the same name,** as a check, first for new code. See below, under December 28.
+2. **Types that are declared more than once:** the list of them is being made. Those that are one thing become one before `File` is
+   designed.
+3. **Rules of form as data:** a form that is refused, what is written instead, and nothing about either in the program. "forbidding
+   inconsistency in general": the name of the module's table and whether there is one, `local function` or another way, several names
+   assigned at once, the case and construction of names. A rewrite that can't be shown to change nothing is reported, not written.
+4. **`error` goes** ("forbidden"), about 1,000 places: failures are results.
+5. **What is written twice,** functions as well as types, found by comparing their trees; and forms that are rare beside a common one,
+   which nobody has a rule for yet. Both are proposed to a person.
+6. **Where our conventions are.** The style, the rules of form and names, and `check/repository.lua` belong together in a place whose
+   name says that they are ours and what each is. The parts that apply them know nothing about ours.
+7. The formatter: named items of a table that doesn't fit get a line each, and only plain lists are filled (the assistant's choice, "up
+   to u"). Working out a style from existing code, with conditions "depending on whether 'exceptions' can be grouped", isn't built.
+
+Formatting the repository waits for 3 and 4, as they change the layout again.
+
 ## Next, in this order
 
 1. **Write inferred annotations in** (report ab25e3cc5f6427ef5), once the checker's branch is merged. Candidates: the types of
