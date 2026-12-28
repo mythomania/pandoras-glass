@@ -4,6 +4,7 @@
 --   kept_on_disk.new(options) -> Kept; options:
 --     status(path), volume(path), list(path): files.on_disk's, which block. read() -> what write(text) was given last, or nil. random(n): n random bytes
 --     follow(folder, name, hear) -> stop(): hear() whenever what has that name in the folder at that path may be another thing; nil: nothing is seen while it happens
+--     is_in_trash(path): names there are given again and nothing is saved there, so only the token says that it's the same; nil: there's no trash
 --     now_ms, wake, unix_time, log
 --   Kept:
 --     key_for(path) -> the key of what is at this path, which is kept from now on. key_at(path) -> the same, or nil if nothing keeps it
@@ -12,7 +13,7 @@
 --       was moved from there if nothing is there any more, else nil
 --     is_missing(key): it's known and nothing is known to be at its path
 --     look(key): looks whether it's still there, and for it where it was if not; what is found is told before this returns
---     moved(from, to): this program gave what was at `from`, with all that is in it, the path `to`. Who follows isn't told of these, only of what lost its path by it
+--     moved(from, to): this program gave what was at `from`, with all that is in it, the path `to`, which was free: what was kept there before has lost its path. Who follows isn't told of these, only of what lost its path by it
 --     met(path, device, number, born): a listing shows this item there (files.on_disk's Status). Costs one lookup, and only while something is missing
 --     follow(hear) -> stop(). hear(moves): each a Move: key; from: where it was, to: where it is now; to nil: something else has its path now, so it has none
 --     hold(keys): these are kept by something that lasts. sweep(): all others are forgotten if nothing has asked for them for KEEP_DAYS; to be called once all who hold have said so
@@ -46,6 +47,7 @@ local M = {}
 --:   write = Function({ String }, {}),
 --:   random = Function({ Number }, { String }),
 --:   follow = Optional(Function({ String, String, following.Hear }, { Function({}, {}) })),
+--:   is_in_trash = Optional(Function({ String }, { Boolean })),
 --:   now_ms = Function({}, { Number }),
 --:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
 --:   unix_time = Function({}, { Number }),
@@ -117,6 +119,12 @@ function M.new(o)
 		is_due = true
 		o.wake(function() if is_due then write() end end, o.now_ms() + WRITE_MS)
 	end
+	local function is_in_trash(path)
+		--: is(path, String)
+		local ask = o.is_in_trash
+		return ask ~= nil and ask(path)
+	end
+	--: is_function(is_in_trash, { String }, { Boolean })
 	local function today() return math.floor(o.unix_time() / 86400) end
 	--: is_function(today, {}, { Number })
 
@@ -309,7 +317,7 @@ function M.new(o)
 					set_state(one, "there")
 					changed()
 				end
-			elseif one.state == "gone" and one.token ~= "" then
+			elseif one.token ~= "" and (one.state == "gone" or is_in_trash(one.path)) then
 				local moves = {} --: is(moves, List(Move))
 				lose(one, moves)
 				changed()
@@ -421,8 +429,20 @@ function M.new(o)
 	end
 	--: is_function(strayed, { String, String }, { Optional(Record) })
 
-	local own = { key_for = function(path)
+	-- What is kept at this path. In the trash another item can have the name by now, also without anything having been heard of it.
+	local function known_at(path)
+		--: is(path, String)
 		local known = by_path[path]
+		if known and is_in_trash(path) then
+			look(known)
+			known = by_path[path]
+		end
+		return known
+	end
+	--: is_function(known_at, { String }, { Optional(Record) })
+
+	local own = { key_for = function(path)
+		local known = known_at(path)
 		if known then return M.PREFIX .. known.id end
 		local token = token_at(path) or ""
 		local moved = is_sure(token) and strayed(token, path) or nil
@@ -437,7 +457,7 @@ function M.new(o)
 		changed()
 		return M.PREFIX .. id
 	end, key_at = function(path)
-		local known = by_path[path]
+		local known = known_at(path)
 		return known and M.PREFIX .. known.id or nil
 	end, path_of = function(key)
 		local one = of(key)
@@ -458,6 +478,11 @@ function M.new(o)
 		if one then look(one) end
 	end, moved = function(from, to)
 		local moves = {} --: is(moves, List(Move))
+		-- Nothing was at `to` a moment ago, so what is still recorded there is gone, unless it's the moved thing itself, which was already found there.
+		for _, path in ipairs(sorted.from(to, to .. "/")) do
+			local one = by_path[path]
+			if one and one.token ~= "" and token_at(path) ~= one.token then lose(one, moves) end
+		end
 		for _, path in ipairs(sorted.from(from, from .. "/")) do
 			local one = by_path[path]
 			if one then put(one, to .. path:sub(#from + 1), moves) end

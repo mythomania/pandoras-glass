@@ -339,16 +339,13 @@ function M.new(o)
 		if not place then return results.later(o.tools, told, results.failed(NOT_HERE)) end
 		if what.told_by == "" or folders.problem_of_name(what.name) then return results.later(o.tools, told, results.failed("It can't be moved to the trash.")) end
 		change.trash.put(below(place.path, what.name), what.told_by, function(now, why)
-			local to, name = (now or ""):match("^(.*)/([^/]+)$")
-			if not now or not to or not name then return told(results.failed(why)) end
-			change.at(to).find_one(name, function(found)
-				local there = found.is == "done" and found.value
-				history.count = history.count + 1
-				local id = ("%d"):format(history.count)
-				if there then history.thrown[id] = { path = now, told_by = there.told_by } end
-				local put = { name = id } --: is(put, remote_files.Put)
-				told(results.done(put))
-			end)
+			if not now then return told(results.failed(why)) end
+			history.count = history.count + 1
+			local id = ("%d"):format(history.count)
+			-- Not what has the name in the trash by now, which can be another item.
+			history.thrown[id] = { path = now, told_by = what.told_by }
+			local put = { name = id } --: is(put, remote_files.Put)
+			told(results.done(put))
 		end)
 		return { stop = function() end }
 	end }, originals = originals, path_of = path_of }

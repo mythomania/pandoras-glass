@@ -223,7 +223,7 @@ return function(outside, start)
 	local lists = require("everything.listed_here")({ disk = disk, reached = reached, reach = reach, types = types, path_of = on_disk.path_of })
 	local given = require("everything.starting.given_files")({ sys = sys })
 	local follow = require("everything.following").new({ reach = reach, path_of = on_disk.path_of, at_path = function(path) return on_disk.folder_at(reach, path) end, now_ms = sys.now_ms, wake = sys.wake })
-	local kept = starting_kept.new({ sys = sys, state = state, saving = saving, reach = reach, follow = follow, log = log })
+	local kept = starting_kept.new({ sys = sys, state = state, saving = saving, reach = reach, follow = follow, is_in_trash = trash.is_in, log = log })
 	kept_early, met = kept, kept.on_disk.met
 	local fonts = require("everything.starting.fonts")({ sys = sys, root = root })
 	local person_of = fonts.person_of

@@ -611,11 +611,12 @@ local function work(disk, memory, random, now_ms)
 		local wanted = apart_values.unpacked(text(given[5]))
 		return in_folder(text(given[1]), given[2], function(from) return in_folder(text(given[3]), given[4], function(to)
 			local out, ended = {}, "" --: is(out, List(Value))
-			local function move(name, before, asked)
-				--: is(name, String); is(before, Optional(Status)); is(asked, String)
+			local function move(name, mark, asked)
+				--: is(name, String); is(mark, String); is(asked, String)
+				local before = mark ~= "" and mark ~= "file" and from_text(mark) or nil
 				local now = disk.status(at(from, name))
 				if not now then return nil, name .. " no longer exists" end
-				if before and not is_still(now, before) then return nil, name .. " has changed since it was loaded" end
+				if mark == "file" and now.kind ~= "file" or before and not is_still(now, before) then return nil, name .. " has changed since it was loaded" end
 				local stem, ending = name:match("^(.+)(%.[^.]+)$")
 				local first, last = name, "" --: is(first, String); is(last, String)
 				if now.kind ~= "dir" and stem and ending then first, last = stem, ending end
@@ -640,10 +641,9 @@ local function work(disk, memory, random, now_ms)
 				give_back(to, new, from, name)
 				return nil, name .. " has changed since it was loaded"
 			end
-			--: is_function(move, { String, Optional(Status), String }, { Optional(Boolean), Optional(String) })
+			--: is_function(move, { String, String, String }, { Optional(Boolean), Optional(String) })
 			for i = 1, #wanted, 3 do
-				local before = text(wanted[i + 1])
-				local ok, why = move(text(wanted[i]), before ~= "" and (from_text(before)) or nil, text(wanted[i + 2]))
+				local ok, why = move(text(wanted[i]), text(wanted[i + 1]), text(wanted[i + 2]))
 				if not ok then ended = why or "unknown reason" break end
 			end
 			-- Both, once for all of them. If the computer stops before that, some can still be in their old place.

@@ -236,7 +236,7 @@ If another program has changed the file, it isn't overwritten: the window offers
 - **From 200 items on, moving goes in batches of 500** (`move_all` in `folders/on_disk.lua`), several thousand per second. The disk process checks each file, renames it, and syncs both folders once per batch. If the first one can't be moved that way, such as to another disk, they are moved one by one, which is much slower. Undoing and redoing use the same batches. Escape stops them too, after the current batch or item; undo or redo again does the rest. Fewer items, copying and the trash go one by one.
 - Read-only files aren't replaced.
 - Deleted files go to the system's trash (`files/trash.lua`). "Trash" shows it as a place, with "Put back" and "Empty trash…" (lists.md, "As built: the trash").
-- "Delete permanently" (`deleting.lua`) counts what goes before it can be confirmed, and also removes unsaved changes, undo steps and index entries of it. Links are deleted themselves, except in a window that was opened through one: there the original is deleted, and the question says so. Folders that contain another file system are refused.
+- "Delete permanently" (`deleting.lua`) counts what goes before it can be confirmed, deletes only the items that were counted (it stops at one that is another by then), and also removes unsaved changes, undo steps and index entries of it. Links are deleted themselves, except in a window that was opened through one: there the original is deleted, and the question says so. Folders that contain another file system are refused.
 - **Copied content stays available after its window closes,** because the window's Wayland connection stays open until something else is copied. It's lost when the program ends. clipboard.md is the design for keeping it.
 
 **Pasting into a folder** adds one file for what is on the clipboard, as one step to undo: files under their own names, a picture as "Picture <date> <time>.png", a text as .txt, a web address by itself as a link file (.url, `files/link_files.lua`). HTML is pasted as its plain text; if the other program offers none, as .html. The web page can do the same, except that HTML without plain text isn't pasted.
@@ -280,6 +280,8 @@ PanelWindow { // one per screen, such as an existing background window
 ```
 
 **Undo** is separate for each window, continues after a restart, and says what was undone. If a step can't be undone, the window says why, and "Skip step" removes it. A text's own undo comes first.
+
+Undo and redo of files only act on the item that the step put there (`find_again` in `doing.lua`), and otherwise change nothing and say why. In an ordinary folder, a file that replaced the step's file under its name counts as that file, since many programs save so. A step can't tell that from an existing file that somebody moved to that name, so it acts on that one, too. A folder or link has to be the same one, and so does everything in the trash, where names are given again.
 
 **"History"** lists the steps of all open windows, and "Show history" those of one thing; a row goes back or forward to its step ([history.md](history.md)).
 ### Folders in a repository

@@ -3,7 +3,7 @@
 --
 --   kept.before(files, state, log): to be called before anything in the state folder is opened. The first time this version runs there, it copies what earlier versions
 --     wrote and this one writes in another form, each beside the original as NAME .. kept.BEFORE, so that an earlier version can be given its files back by hand
---   kept.new({ sys, state, saving, reach, follow, log }) -> { keeping, on_disk }. follow: everything.following's
+--   kept.new({ sys, state, saving, reach, follow, is_in_trash, log }) -> { keeping, on_disk }. follow: everything.following's. is_in_trash: files.trash' is_in
 --   kept.NAME: of the table in the state folder. kept.OLD: what is copied, as paths in the state folder, besides every file of typed and unsaved texts ("written.N")
 local abilities = require("computer.abilities")
 local following = require("everything.following")
@@ -23,6 +23,7 @@ local M = {}
 --:   saving = savings.Saving,
 --:   reach = reaching.Reach,
 --:   follow = following.Follow,
+--:   is_in_trash = Function({ String }, { Boolean }),
 --:   log = Function({ String }, {}),
 --: }
 
@@ -73,7 +74,7 @@ function M.new(o)
 	--: is_function(follow, { String, String, following.Hear }, { Function({}, {}) })
 	local own = kept_on_disk.new({ status = sys.files.status, volume = sys.files.volume, list = sys.files.list, read = function() return o.saving.read(path) end, write = function(text)
 		o.saving.replace(path, text, function(ok, why) if not ok then o.log("Can't save " .. path .. ": " .. (why or "")) end end)
-	end, random = sys.random, follow = follow, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, log = o.log })
+	end, random = sys.random, follow = follow, is_in_trash = o.is_in_trash, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, log = o.log })
 	local made = { on_disk = own, keeping = keeping.new({ keeping.on_disk(own, disk.path_of, function(at) return disk.at_of(o.reach, at) end) }) } --: is(made, Kept)
 	return made
 end
