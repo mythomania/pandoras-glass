@@ -783,6 +783,16 @@ return function(state)
 		return cache[id].yes, cache[id].no
 	end
 
+	-- The text that all values of a type are, or nil: nothing else can arrive in it either.
+	function types.text_of(type)
+		local seen = {}
+		while type.kind == "var" and (type.is_settled or type.closed == "read") and #type.lower == 1 and not seen[type] do
+			seen[type] = true
+			type = type.lower[1]
+		end
+		return type.base == STRING and type.value or nil
+	end
+
 	-- Calls visit(demand, site) for all that a value of a type has to be. What a test for nil lets pass is the same value.
 	-- seen: the variables that were visited. of_some: also for what only some of the values have to be, and for each case of
 	-- a union

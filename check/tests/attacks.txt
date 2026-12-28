@@ -3001,7 +3001,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 2: 'xs' contains a table, but it has to be a Map(String, String)
 == 38 found again by a search, 15
 1: 'format' needs a Number, but this is nil
-1: 'format' needs a Number, but this is a String
 1: invalid option '% %' to 'format'
 == 38 found again by a search, 16
 1: 'f' is not declared
@@ -5860,3 +5859,17 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 6: '+' needs a Number, but 'e.n' is a String
 == 97 tests of the item 1 and the field that is called 1
 6: '+' needs a Number, but 'e.n' is a String
+== 97 a wrong argument for a format in a local
+2: 'format' needs a Number, but "x" is a String
+== 97 a pattern that a call changes before it is used
+5: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then
+== 97 a pattern in a field that a call changes before it is used
+5: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then
+== 97 a pattern that a branch decides
+4: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then
+== 97 a pattern that the end of a loop changes
+4: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then

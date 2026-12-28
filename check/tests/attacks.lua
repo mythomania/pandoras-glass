@@ -16320,4 +16320,47 @@ local function f(e) --: is(e, OneOf(A, B))
 end
 local b = { ["1"] = "d", "c", n = "x" } --: is(b, B)
 return f(b)]] },
+{ "97 a pattern in a local", "passes", [[
+local PAIR = "(%a)=(%a)"
+for k, v in ("a=b"):gmatch(PAIR) do local x = v:upper() end]] },
+{ "97 a pattern and a format of another file", "passes", { main = [[
+local P = require("p")
+for k, v in ("a=b"):gmatch(P.PAIR) do local x = k:upper() .. v:upper() end
+return P.FORMAT:format(1), string.format(P.FORMAT, 2)]],
+p = [[
+return { PAIR = "(%a)=(%a)", FORMAT = "%d" }]] } },
+{ "97 a wrong argument for a format in a local", "refused", [[
+local FORMAT = "%d"
+return FORMAT:format("x")]] },
+{ "97 a pattern in a local that a function uses", "passes", [[
+local WORD = "()%a"
+local function f(s) --: is(s, String)
+	local at = s:match(WORD)
+	return at and at + 1
+end
+return f("abc")]] },
+{ "97 a pattern that a call changes before it is used", "refused", [[
+local P = "()"
+local function f() P = "(a)" return "abc" end
+P = "()"
+local a = string.match(f(), P)
+if a then return a + 1 end]] },
+{ "97 a pattern in a field that a call changes before it is used", "refused", [[
+local t = { P = "()" }
+local function f() t.P = "(a)" return "abc" end
+t.P = "()"
+local a = string.match(f(), t.P)
+if a then return a + 1 end]] },
+{ "97 a pattern that a branch decides", "refused", [[
+local P = "()"
+if #"a" == 1 then P = "(a)" end
+local a = ("abc"):match(P)
+if a then return a + 1 end]] },
+{ "97 a pattern that the end of a loop changes", "refused", [[
+local P = "()"
+for i = 1, 2 do
+	local a = ("abc"):match(P)
+	if a then local b = a + 1 end
+	P = "(a)"
+end]] },
 }

@@ -1,9 +1,9 @@
--- What a pattern or a format says about types, if it is written as a literal: typed by reading the text, as OCaml does
--- with the formats of `printf`. For a format that isn't a literal, library.lua has a type that fits any.
+-- What a pattern or a format says about types, if its text is known: typed by reading it, as OCaml does with the formats
+-- of `printf`. For a format that isn't known, library.lua has a type that nothing fits.
 --
 -- patterns(types) -> { signature, format }
 --   signature(name, site) -> the type of string.<name> for a call; name: find, match, gmatch or gsub. site: of the
---     captures, with `pattern`: the node of it. If that isn't a literal, any number of captures can be of either type
+--     captures, with `pattern`: its text. If that isn't known, any number of captures can be of either type
 --   format(text) -> the types of the arguments after the format, or nil and what is wrong
 local messages = require("messages")
 
@@ -44,8 +44,8 @@ return function(types)
 
 	local function signature(name, site)
 		local text, start, found, any = types.union({ STRING, NUMBER }), optional(NUMBER), {}, types.var()
-		if site.pattern and site.pattern.type == "String" then
-			for index, type in ipairs(captures(site.pattern.value, name == "find")) do
+		if site.pattern then
+			for index, type in ipairs(captures(site.pattern, name == "find")) do
 				found[index] = name == "gsub" and type or optional(type)
 			end
 		else

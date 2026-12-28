@@ -956,23 +956,34 @@ return function(state, types, annotations, library)
 			return instances
 		end
 
+		-- The text that an expression surely has, as its type is one text, or nil. What was only learned of a place doesn't count:
+		-- it may no longer hold when the call gets there.
+		local function text_in(node)
+			while node and node.type == "Paren" do
+				node = node.expr
+			end
+			local path = node and paths.of(node)
+			if path and known(path) or not path and not (node and node.type == "String") then
+				return nil
+			end
+			return types.text_of(expression(node))
+		end
+
 		-- What is called, with new variables. Of a library function with several types the one for this number of arguments.
 		local function function_of(func, node, offset)
 			func = types.instantiate(func)
 			local last = node.args[#node.args]
 			local facts = func.facts or {}
 			if facts.pattern then
-				return patterns.signature(facts.pattern, site("capture", node, { pattern = node.args[2 - offset] }))
+				return patterns.signature(facts.pattern, site("capture", node, { pattern = text_in(node.args[2 - offset]) }))
 			elseif facts.format then
 				local format = offset == 1 and node.object or node.args[1]
-				while format and format.type == "Paren" do
-					format = format.expr
-				end
-				if not format or format.type ~= "String" then
+				local format_text = text_in(format)
+				if not format_text then
 					return func
 				end
 				-- Too few of them, or none where a call gives none: nil is a value here, but no value isn't.
-				local wanted, problem = patterns.format(format.value)
+				local wanted, problem = patterns.format(format_text)
 				if not wanted then
 					report(format, problem)
 					return { kind = "function", params = { STRING, rest = types.TOP }, results = { STRING }, is_library = true }
@@ -1041,7 +1052,7 @@ return function(state, types, annotations, library)
 				local method = entry and types.instantiate(types.of_entry(entry))
 				local args = arguments(method, node.args, name, object, node.object)
 				local called = unknown_call(args, site("call", node.method, { callee = name, is_method = true }))
-				local captures = site("capture", node, { pattern = node.args[1] })
+				local captures = site("capture", node, { pattern = text_in(node.args[1]) })
 				types.constrain(object, types.demand(name, { call = called, captures = captures }), where)
 				return called.results
 			elseif required[node] then
