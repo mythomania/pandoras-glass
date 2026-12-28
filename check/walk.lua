@@ -288,19 +288,21 @@ return function(state, types, annotations, library)
 			return result
 		end
 
-		-- Runs run() where `said` holds, and undoes what it changes in env. Returns that as { types, assigned, is_dead }.
-		local function branch(said, run)
-			local outer, outer_dead = changes, is_dead
+		-- What follows runs where `said` holds, until end_branch gets what this returns.
+		local function begin_branch(said)
+			local begun = { changes = changes, is_dead = is_dead, here = here, mark = assigned.mark() }
 			changes, is_dead = { old = {}, order = {}, assigned = {} }, is_dead or said.is_dead or false
 			for declaration, type in in_order(said.types) do
 				set_type(declaration, type)
 			end
-			local outer_here, mark = here, assigned.mark()
 			here = {}
-			run()
-			here = outer_here
-			local result = { types = {}, order = {}, assigned = changes.assigned, is_dead = is_dead, added = assigned.since(mark) }
-			assigned.undo(mark)
+			return begun
+		end
+		-- Undoes what the branch has changed in env, and returns that as { types, order, assigned, is_dead, added }.
+		local function end_branch(begun)
+			local result = { types = {}, order = {}, assigned = changes.assigned, is_dead = is_dead,
+				added = assigned.since(begun.mark) }
+			assigned.undo(begun.mark)
 			for _, declaration in ipairs(changes.order) do
 				local before = changes.old[declaration]
 				if before ~= NONE or declaration.is_path then
@@ -309,25 +311,14 @@ return function(state, types, annotations, library)
 				end
 				env[declaration] = before ~= NONE and before or nil
 			end
-			changes, is_dead = outer, outer_dead
+			changes, is_dead, here = begun.changes, begun.is_dead, begun.here
 			return result
 		end
-
-		-- After an expression that may have run in a branch: what it lost is lost, also in what `said` says. Returns that.
-		local function after(said, ran)
-			local result = nothing_said(said.is_dead)
-			result.tag = said.tag
-			for declaration, type in pairs(said.types) do
-				result.types[declaration] = type
-			end
-			for _, path in ipairs(ran.order) do
-				local type = ran.types[path]
-				if path.is_path and type.kind == "lost" then
-					set_type(path, type, true)
-					result.types[path] = nil
-				end
-			end
-			return result
+		-- Runs run() where `said` holds, and returns what end_branch does.
+		local function branch(said, run)
+			local begun = begin_branch(said)
+			run()
+			return end_branch(begun)
 		end
 
 		-- What is known of a place where paths meet, from what is known on each; or nil if it isn't known on one.
@@ -340,6 +331,24 @@ return function(state, types, annotations, library)
 				end
 			end
 			return lost or join(list, node, declaration)
+		end
+
+		-- After an expression that may have run in a branch, or not: what it has changed is what it is on either path, and no
+		-- longer what `said` says. Returns that without it.
+		local function after(said, ran, node)
+			local result = nothing_said(said.is_dead)
+			result.tag = said.tag
+			for declaration, type in pairs(said.types) do
+				result.types[declaration] = type
+			end
+			for _, path in ipairs(ran.order) do
+				if ran.assigned[path] then
+					local type = ran.types[path]
+					set_type(path, type.kind == "lost" and type or meet({ type, env[path] }, 2, node, path), true)
+					result.types[path] = nil
+				end
+			end
+			return result
 		end
 
 		-- Whether the locals that a path is made of exist here: after a branch, those that were declared in it don't.
@@ -389,8 +398,27 @@ return function(state, types, annotations, library)
 			end
 		end
 
-		-- The local or the path that a test of this node says something about, and its type.
-		local function refinable(node)
+		-- The branches that the `?.` before this place in a Chain have begun: { begun, skipped }[], see in_chain
+		local chain
+		-- What comes after `?.` only runs if there is something before it. said: what holds then; skipped: what does otherwise
+		local function go_on_if(said, skipped)
+			chain[#chain + 1] = { begun = begin_branch(said), skipped = skipped }
+		end
+		-- Runs run() for a Chain, or for the statement that assigns to one, and returns what it does.
+		local function in_chain(node, run)
+			local outer = chain
+			chain = {}
+			local result = run()
+			for index = #chain, 1, -1 do
+				local ran = end_branch(chain[index].begun)
+				merge({ ran, branch(chain[index].skipped, function() end) }, node)
+			end
+			chain = outer
+			return result
+		end
+
+		-- The local or the path that a test of this node says something about, and its type. given?: that of the node
+		local function refinable(node, given)
 			while node.type == "Paren" do
 				node = node.expr
 			end
@@ -404,15 +432,15 @@ return function(state, types, annotations, library)
 				return nil
 			end
 			local path = paths.of(node)
-			local type = path and scheme(node)
+			local type = path and (given or scheme(node))
 			if type and type.kind ~= "poly" then
 				list_path(path)
 				return path, type
 			end
 		end
 
-		local function refine(node, condition, tag)
-			local declaration, type = refinable(node)
+		local function refine(node, condition, tag, given)
+			local declaration, type = refinable(node, given)
 			local yes, no = nothing_said(), nothing_said()
 			if declaration then
 				yes.types[declaration], no.types[declaration] = types.split(type, condition, site("value", node))
@@ -504,6 +532,8 @@ return function(state, types, annotations, library)
 		local function object_of(node, object)
 			local type = object_type(object)
 			if node.safe then
+				local skipped, said = refine(object, IS_NIL, nil, type)
+				go_on_if(said, skipped)
 				return (select(2, types.split(type, IS_NIL, site("value", object))))
 			end
 			return type
@@ -931,7 +961,8 @@ return function(state, types, annotations, library)
 		-- or else "library" if it calls none of ours
 		local function results_of(node)
 			if node.type == "Chain" then
-				local results, found = { rest = types.tail(), sure = 0 }, call(node.expr)
+				local results = { rest = types.tail(), sure = 0 }
+				local found = in_chain(node, function() return call(node.expr) end)
 				for index = 1, math.max(1, #found) do
 					results[index] = optional(at(found, index))
 				end
@@ -948,6 +979,7 @@ return function(state, types, annotations, library)
 				local func
 				if node.safe_method then
 					func = select(2, types.split(read_field(object, name, where), IS_NIL, site("value", node)))
+					go_on_if(nothing_said(), nothing_said())
 				elseif of.kind == "table" then
 					func = at_site(where, types.read, of, name, { call = true }, where, where) or var()
 				end
@@ -1090,7 +1122,7 @@ return function(state, types, annotations, library)
 				local ran = branch(refine(node.left, IS_NIL), function()
 					right = expression(node.right, wanted)
 				end)
-				after(nothing_said(), ran)
+				after(nothing_said(), ran, node)
 				return ran.is_dead and there or join({ there, right }, node), nothing_said(), nothing_said()
 			elseif kind == "Binary" and (node.op == "and" or node.op == "or") then
 				local is_and = node.op == "and"
@@ -1104,7 +1136,7 @@ return function(state, types, annotations, library)
 				local ran = branch(go_on, function()
 					right, right_yes, right_no = test(node.right, wanted)
 				end)
-				go_on = after(go_on, ran)
+				go_on = after(go_on, ran, node)
 				local short = is_and and falsy or truthy
 				local type = ran.is_dead and not is_dead and short or join({ short, right }, node)
 				if ran.is_dead then
@@ -1193,13 +1225,14 @@ return function(state, types, annotations, library)
 				for index, part in ipairs({ { yes, node.yes }, { no, node.no } }) do
 					after(nothing_said(), branch(part[1], function()
 						list[index] = expression(part[2], wanted)
-					end))
+					end), node)
 				end
 				return join(list, node)
 			end,
 			Chain = function(node)
 				local kind = node.expr.type
-				return (kind == "Call" or kind == "MethodCall") and at(call(node), 1) or optional(expression(node.expr))
+				return (kind == "Call" or kind == "MethodCall") and at(call(node), 1)
+					or optional(in_chain(node, function() return expression(node.expr) end))
 			end,
 		}
 		expression_of.Call = function(node) return at(call(node), 1) end
@@ -1568,7 +1601,7 @@ return function(state, types, annotations, library)
 			end
 		end
 
-		function statement_of.Assign(node)
+		local function assign_all(node)
 			local targets, values = node.targets, node.values
 			if #targets == 1 and #values == 1 then
 				local target, value = targets[1], values[1]
@@ -1611,9 +1644,22 @@ return function(state, types, annotations, library)
 			end
 		end
 
+		function statement_of.Assign(node)
+			-- After `?.`, nothing happens if there is no object. Such a target is the only one.
+			if node.targets[1].type == "Chain" then
+				in_chain(node, function() assign_all(node) end)
+			else
+				assign_all(node)
+			end
+		end
+
 		function statement_of.CompoundAssign(node)
-			-- After `?.`, nothing happens if there is no object.
-			local target = node.target.type == "Chain" and node.target.expr or node.target
+			local target = node.target
+			if target.type == "Chain" then
+				return in_chain(node, function()
+					statement_of.CompoundAssign({ target = target.expr, op = node.op, value = node.value })
+				end)
+			end
 			local store = place_of(target)
 			store(binary(node.op:gsub("=$", ""), target, node.value), node.value)
 		end
@@ -1632,7 +1678,7 @@ return function(state, types, annotations, library)
 				local yes, no
 				otherwise = after(otherwise, branch(otherwise, function()
 					yes, no = select(2, test(clause.test))
-				end))
+				end), clause.test)
 				local ran = branch(both(otherwise, yes), function()
 					statements(clause.body)
 				end)

@@ -15909,4 +15909,192 @@ return c:get()]] },
 { "97 setmetatable where any function fits", "refused", [[
 local function run(f) f() end --: is_function(run, { Function({}, {}) }, {})
 run(setmetatable)]] },
+{ "97 assert in an argument after ?.", "refused", [[
+--: Box = { set = Function({ String }, {}) }
+local function show(box, name)
+	--: is(box, Optional(Box))
+	--: is(name, Optional(String))
+	box?.set(assert(name))
+	return name:upper()
+end
+return show(nil, nil)]] },
+{ "97 assert in an argument after ?. of a call", "refused", [[
+local function show(f, name)
+	--: is(f, Optional(Function({ String }, {})))
+	--: is(name, Optional(String))
+	f?.(assert(name))
+	return name:upper()
+end
+return show(nil, nil)]] },
+{ "97 assert in a key after ?.", "refused", [[
+--: Box = { items = Map(String, Number) }
+local function show(box, name)
+	--: is(box, Optional(Box))
+	--: is(name, Optional(String))
+	local n = box?.items[assert(name)]
+	return name:upper()
+end
+return show(nil, nil)]] },
+{ "97 assert in the value of an assignment after ?.", "refused", [[
+--: Box = { name = String }
+local function show(box, name)
+	--: is(box, Optional(Box))
+	--: is(name, Optional(String))
+	box?.name = assert(name)
+	return name:upper()
+end
+return show(nil, nil)]] },
+{ "97 assert in a compound assignment after ?.", "refused", [[
+--: Box = { n = Number }
+local function show(box, n)
+	--: is(box, Optional(Box))
+	--: is(n, Optional(Number))
+	box?.n += assert(n)
+	return n + 1
+end
+return show(nil, nil)]] },
+{ "97 assert in the argument of a method after ?. on an object", "refused", [[
+--: Shape = { add = Method({ Number }, {}) }
+local function show(shape, n)
+	--: is(shape, Optional(Shape))
+	--: is(n, Optional(Number))
+	shape?.:add(assert(n))
+	return n + 1
+end
+return show(nil, nil)]] },
+{ "97 assert in an argument of a method that may be missing", "refused", [[
+--: Box = { set = Optional(Function({ String }, {})) }
+local function show(box, name)
+	--: is(box, Box)
+	--: is(name, Optional(String))
+	box.set?.(assert(name))
+	return name:upper()
+end
+return show({}, nil)]] },
+{ "97 error in an argument after ?.", "refused", [[
+--: Box = { set = Function({ String }, {}) }
+local function show(box)
+	--: is(box, Optional(Box))
+	box?.set(error("no"))
+	return nil
+end
+local function use(box) --: is(box, Optional(Box))
+	local x = show(box)
+	return x + 1
+end
+return use(nil)]] },
+{ "97 a call that never returns after ?.", "refused", [[
+local function fail() error("x") end
+--: Box = { set = Function({}, {}) }
+local function show(box)
+	--: is(box, Optional(Box))
+	local x = box?.set(fail())
+	return nil
+end
+return show(nil) + 1]] },
+{ "97 a branch that only ends after ?.", "refused", [[
+--: Box = { set = Function({}, {}) }
+local function fail() error("x") end
+local function show(box, name)
+	--: is(box, Optional(Box))
+	--: is(name, Optional(String))
+	if not name then
+		box?.set(fail())
+	end
+	return name:upper()
+end
+return show(nil, nil)]] },
+{ "97 a branch that only ends if a function is there", "refused", [[
+local function fail() error("x") end
+local function show(log, name)
+	--: is(log, Optional(Function({}, {})))
+	--: is(name, Optional(String))
+	if not name then log?.(fail()) end
+	return name:upper()
+end
+return show(nil, nil)]] },
+{ "97 a log line after ?. with a guard in it", "refused", [[
+--: Log = { write = Function({ String }, {}) }
+local function load(log, path)
+	--: is(log, Optional(Log))
+	--: is(path, Optional(String))
+	log?.write("loading " .. assert(path))
+	return path .. ".lua"
+end
+return load(nil, nil)]] },
+{ "97 a field set to nil after ?.", "refused", [[
+--: Box = { name = Optional(String) }
+local function f(box) --: is(box, Optional(Box))
+	local other = box
+	if box and box.name then
+		box?.name = nil
+		return box.name:upper()
+	end
+	return ""
+end
+return f({ name = "a" })]] },
+{ "97 learned after a call behind 'and'", "refused", [[
+--: X = { v = OneOf(Number, String) }
+local x = { v = 1 } --: is(x, X)
+local function f() x.v = "a" return 1 end
+local function g(on) --: is(on, Boolean)
+	x.v = 1
+	local t = on and { f(), assert(x.v) }
+	return x.v + 1
+end
+return g(true)]] },
+{ "97 learned after a call in a ternary", "refused", [[
+--: X = { v = OneOf(Number, String) }
+local x = { v = 1 } --: is(x, X)
+local function f() x.v = "a" return 1 end
+local function g(on) --: is(on, Boolean)
+	x.v = 1
+	local t = on ? { f(), assert(x.v) } : 1
+	return x.v + 1
+end
+return g(true)]] },
+{ "97 learned after a call behind '??'", "refused", [[
+--: X = { v = OneOf(Number, String) }
+local x = { v = 1 } --: is(x, X)
+local function f() x.v = "a" return 1 end
+local function g(on) --: is(on, Optional(Number))
+	x.v = 1
+	local t = on ?? { f(), assert(x.v) }
+	return x.v + 1
+end
+return g(nil)]] },
+{ "97 learned after a call in the test of an 'if'", "refused", [[
+--: X = { v = OneOf(Number, String) }
+local x = { v = 1 } --: is(x, X)
+local function f() x.v = "a" return 1 end
+local function g()
+	x.v = 1
+	if #{ f(), assert(x.v) } == 5 then return 1 end
+	return x.v + 1
+end
+return g()]] },
+{ "97 what is before ?. is there in its arguments", "passes", [[
+--: Box = { name = Optional(String), set = Function({ Optional(String) }, {}) }
+local function f(box) --: is(box, Optional(Box))
+	box?.set(box.name)
+	return 1
+end
+return f(nil)]] },
+{ "97 ordinary uses of ?.", "passes", [[
+--: Box = { next = Optional(Box), n = Number, add = Function({ Number }, { Number }) }
+local function f(box) --: is(box, Optional(Box))
+	local a = box?.next?.n ?? 1
+	local b = box?.next?.add(box?.n ?? 2) ?? 3
+	box?.n = a
+	box?.n += b
+	return a + b + (box?.n ?? 1)
+end
+return f(nil)]] },
+{ "97 two ?. and a guard behind the second", "refused", [[
+--: Box = { next = Optional(Box), add = Function({ Number }, { Number }) }
+local function f(box, x) --: is(box, Optional(Box)) is(x, Optional(Number))
+	local y = box?.next?.add(assert(x))
+	return x + 1
+end
+return f({ next = nil, add = |n| -> n }, nil)]] },
 }

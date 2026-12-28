@@ -5758,3 +5758,54 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 6: 'lib.set' needs a literal that is written there, but this is nil
 == 97 setmetatable where any function fits
 2: 'setmetatable' takes an argument that its type here doesn't have
+== 97 assert in an argument after ?.
+6: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 assert in an argument after ?. of a call
+5: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 assert in a key after ?.
+6: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 assert in the value of an assignment after ?.
+6: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 assert in a compound assignment after ?.
+6: 'n' is possibly nil
+   help: test it first, as in: if n then
+== 97 assert in the argument of a method after ?. on an object
+6: 'n' is possibly nil
+   help: test it first, as in: if n then
+== 97 assert in an argument of a method that may be missing
+6: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 error in an argument after ?.
+4: 'box?.set' needs a String as argument #1, which is missing
+9: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 a call that never returns after ?.
+8: 'show(nil)' is possibly nil
+   help: put it in a local and test that, as in: local value = show(nil)
+== 97 a branch that only ends after ?.
+9: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 a branch that only ends if a function is there
+6: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 a log line after ?. with a guard in it
+6: 'path' is possibly nil
+   help: test it first, as in: if path then
+== 97 a field set to nil after ?.
+6: 'box.name' is possibly nil
+   help: test it first, as in: if box.name then
+== 97 learned after a call behind 'and'
+7: '+' needs a Number, but 'x.v' is a String
+== 97 learned after a call in a ternary
+7: '+' needs a Number, but 'x.v' is a String
+== 97 learned after a call behind '??'
+7: '+' needs a Number, but 'x.v' is a String
+== 97 learned after a call in the test of an 'if'
+7: '+' needs a Number, but 'x.v' is a String
+== 97 two ?. and a guard behind the second
+4: 'x' is possibly nil
+   help: test it first, as in: if x then
