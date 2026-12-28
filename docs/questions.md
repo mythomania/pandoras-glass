@@ -847,7 +847,7 @@ The folders `tests/`, `check/tests/` and `check/javascript/tests/` were removed 
 history at 04d9584b.
 
 `check/tests/` is back, unchanged from 04d9584b: of it the user said "regression tests as in what if our checker becomes unsound
-again", so it is kept and run. That is for this folder only; the other two stay removed. `check/tests/attacks.lua` is the
+again", so it is kept and run. `check/javascript/tests/` came back after it (below); `tests/` stays removed. `check/tests/attacks.lua` is the
 collection of programs written to get something unsound past the type checker; `docs/types.md`, "Implementation and tests", says
 how it is run and what the first run after the restoring found. Open: what of it runs with every `check/all`. Taken until that is
 settled: the programs that attack it, those with a known outcome, and the guard of what it keeps between runs and of its processes
@@ -857,6 +857,28 @@ kept); `check/tests/all` is run by hand after a change to the checker.
 Also open: the mistakes that `check/tests/mistakes` plants in `kept.lua`, `uses.lua`, `workers.lua` and `check.lua` and that only cost
 time, or that an error elsewhere hides, are not in `unnoticed.txt`, so a run with another seed can name one. Taken: none was added
 there; whether they are listed is the user's to say.
+
+`check/javascript/tests/`, the guard of the compiler from Lua to JavaScript, is back as well. It was the only thing that ran TypeScript over
+what the compiler makes. Asked whether that should come back, the user said (as the coordinating agent passed it on): "yeah although it
+should be as a regression test not necessary for sound standard builds or no?", and "we can always check/fuzz against ts right?". So it is
+run on its own, by hand after a change to the compiler; `check/all` and `page/build` neither run it nor need Node or TypeScript.
+`docs/javascript.md`, "Tests", says what it covers and what its first run found. Open, for the user:
+
+- **No TypeScript ran.** This machine has no `tsc`: the store path of TypeScript 7.0.2 that the agents' environment names is gone (its
+  derivation files are there; building it is an install, which wasn't done). Present without installing, and not used, as neither is the
+  `tsc` that the collection calls: the TypeScript 6.0.3 library inside VS Code's store path (no `tsc` program with it; a short program of
+  ours would have to drive it), and Deno 2.9.8, which checks with a TypeScript of its own and its own settings. Which one supplies it is the
+  user's to say. Until one does, "TypeScript checks the output in strict mode" is not known of today's page, and the part that sends the
+  random modules through TypeScript has never run: it uses the page's settings, in which an unused local or parameter is an error, and
+  whether a random module may have one is only seen then.
+- Five programs of the removed `tests/page/` (they drive the UI's modules with random steps and say what happened, for the comparison of
+  LuaJIT, Node and the browsers) and `tests/apart` (it keeps a test's browsers from the folders, the screen and the network of whoever runs
+  it) came back with it, as `check/javascript/tests/page/` and `check/javascript/tests/apart`. Taken, as the collection compares nothing of
+  the UI without them; the rest of `tests/` stays removed.
+- Not back, as they test the line and not the compiler, and need more of `tests/`: `line_cases.mjs` and `line_random.mjs`. With them went
+  the one run of a compiled `handed.js` against `handed.lua` over a line, and TypeScript over a page with a `handed.js`. The second can't
+  come back from this folder as it is: `to_js.lua` puts `handed.lua` into the first folder of the path of the types it is made from, so for
+  types under `check/` it can't require the library.
 
 ## Things found again after another program moved them (December 28, 2026)
 

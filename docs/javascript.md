@@ -1,6 +1,6 @@
 # Compiling Lua to JavaScript
 
-> The programs under `tests/` and `check/javascript/tests/` that this page names were removed on December 28, 2026 (they are in the history at
+> The programs under `tests/` that this page names were removed on December 28, 2026 (they are in the history at
 > 04d9584b). What they found is as it stood then; nothing runs them now.
 
 `check/javascript/` compiles the UI's Lua modules to JavaScript, so that a web page can run the same UI code as a window. The page then responds to clicks and keys without waiting for the network, and only data is transferred.
@@ -127,10 +127,26 @@ starts with a new `page`. A program that passes `records` stores the numbers, so
 
 ## Tests
 
-`check/javascript/tests/all` runs the tests and skips tools that aren't installed. It runs the same programs in LuaJIT, Node and browsers and compares the output. `pairs` runs in random order, to find code that depends on it.
+`check/javascript/tests/` is the compiler's guard against regressions. `check/javascript/tests/all` runs it, by hand after a change to the compiler. `check/all` and `page/build` don't run it and need neither Node nor TypeScript: a build doesn't depend on it. It skips tools that aren't installed and says which. It runs the same programs in LuaJIT, Node and browsers and compares the output. `pairs` runs in random order, to find code that depends on it.
 
 - `forms.lua` combines every kind of value with every way it can reach every use. This finds errors that random functions don't.
-- TypeScript checks the output in strict mode. An error there is a compiler bug or a missing type declaration.
+- `random.lua` writes random typed modules, made so that the two languages would differ if the compiler were careless; what they say has to be the same in LuaJIT and Node.
+- `page/` there has five programs that drive the UI's modules with random steps and say what happened. They have to say the same in LuaJIT, Node, Chromium and Firefox, compiled one file for each module and all in one file. `apart` keeps the browsers from the folders, the screen and the network of whoever runs it.
+- TypeScript (`tsc` with `tsconfig.json` there: strict, and more) checks the page as `page/build` makes it, and the random modules. An error there is a compiler bug or a missing type declaration. **Without `tsc` this part is skipped, and no run since the collection came back has had one** (below).
 - Each refusal has an example that triggers it, and one that follows its advice and must compile.
+- `maps.mjs` follows each place of a source map and expects the name there in the Lua, unless the compiler made the name.
 - `mistakes.mjs` plants errors in the compiler to see whether the tests notice. `unnoticed.txt` lists those that weren't and for which no program with a different result is known.
-- `tests/page/line_cases.mjs` and `line_random.mjs` test the line with delays, broken connections and restarts.
+
+It was removed with the other tests on December 28, 2026 and restored the same day from 04d9584b. Changed in it, as the rest of `tests/` stays removed: the five programs and `apart` lie in its folder now (they were `tests/page/` and `tests/apart`), and it no longer runs the two programs that tested the line (`tests/page/line_cases.mjs`, `line_random.mjs`), nor TypeScript over a page that has a `handed.js`.
+
+What it said as it stood, on the tree of that day (the compiler was the same as at 04d9584b and the page's sources but for a few lines, so it will have said this before it was removed, too; that wasn't run):
+
+- Three refusals had no example: `browser_function`, `module_function`, `part_of_list`. `written.lua` has one for each now, with what its help leads to.
+- `maps.mjs` named 115 of 62,222 names as leading to the wrong place. They were of five kinds, each a name that the Lua doesn't have at that place: the helper `instance` of `page/lua.js` (57), `value` that the compiler makes for a value that is used twice (45), the helper `text` where it is called `text2` (10), a local that the file also gives out under another name (2), and a variable called `now`, which it took for one of the compiler's (1). Some places of each kind were read, and the map was right there. `maps.mjs` knows these kinds now.
+- Everything else passed.
+
+With that, the whole of it passes: 614 and 67 checks of messages, 30 of `one.lua`, 2,170 pieces of `forms.lua` compared (2,488 more are refused, which its lists allow), 40 random modules, 244,302 lines of the five programs the same in LuaJIT and Node, and the same in Chromium 158 and Firefox 160, 115,138 places of the maps. It takes about a minute on four cores.
+
+A sample of six planted mistakes (`mistakes.mjs 1 6`, four minutes with two copies at a time) then named three that nothing notices and that `unnoticed.txt` doesn't have: two in `handed.lua` (lines 50 and 705: with the second, a reading that takes nothing no longer counts what it is given), whose readings the removed tests of the line ran, and one in `compile.lua` (line 35), for a required file that can't be parsed. They aren't in `unnoticed.txt`, as they aren't without effect: no test here covers them.
+
+**TypeScript didn't run.** The machine it was restored on has no `tsc`, so whether today's page passes strict TypeScript isn't known, and the part that sends the random modules through TypeScript has never run. It uses the page's settings, in which an unused local or parameter is an error; whether a random module can have one is only seen once it runs. `docs/questions.md`, "The removed tests", has what would supply a `tsc`.
