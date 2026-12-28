@@ -10,9 +10,14 @@ Each on a branch of its own, from `together`.
 
 | Work | Then |
 |---|---|
-| Inferred annotations are written in: first tried on a copy and looked at (report ab25e3cc5f6427ef5) | format the repository |
-| Formatter: engine, composable styles, the shared part that writes fixes into files (report a1d2d395083dbe166) | format the repository |
 | Tests removed in bb5eb663: those that can catch a real mistake come back | – |
+| Undo brings back the wrong file if the name in the trash was used again | trash |
+| Design: windows get the real `File` or `Folder`; `Thing` and `Reach` go (report a51a1252d56233cb4, being redone in that part) | build it |
+
+These come before everything below, as annotating and formatting now would write types next to thousands of addresses that go:
+
+1. The trash hands out the trashed item itself, and Undo keeps that instead of a name (steps 1 and 2 of that report).
+2. `Thing` and `Reach` are replaced by the real interfaces, once that part of the design is done.
 
 ## Next, in this order
 
@@ -68,6 +73,9 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 - The type checker's nine causes of unsoundness are closed by general rules, and no program is known that it accepts and that then fails.
   Still refused though correct: `pairs` stored under an annotated function type, and using `b` after testing only `a` in
   `local a, b = s:match(...)`. What the guard doesn't notice is listed in `check/tests/unnoticed.txt`.
+- The formatter is in and switched off (`formatting` in `check/repository.lua`; docs/types.md, "Formatting"). Before it is used: a short
+  block may stay on one line only if there is no other block in it. The app's editor doesn't call it yet, and it wasn't run on Windows.
+  The generators that need downloaded sources weren't run with it.
 - What the computer gives the program has types now (`lua/computer/abilities.lua`), and the files that start the app are checked.
   Not run since: Windows, and anything that needs D-Bus.
 - The build scripts are Lua now. Not run for real since: ffmpeg, `write` and the grammars, anything for Windows, aarch64 or
@@ -76,6 +84,5 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 
 ## Questions for the user
 
-- Blank lines in this repository's style: keep the author's (at most one), or decide by rule? The best rule found disagrees with
-  the code in 16 % of places. Both are being built.
+- Blank lines in this repository's style: the author's are kept for now. Deciding by rule would change 38 more files.
 - Opening the page on another device: the windows and unsaved text of the desktop, or a fresh start there?

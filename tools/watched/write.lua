@@ -4,6 +4,7 @@
 --
 -- Without a name, all that are there already.
 local ROOT = arg[0]:match("^(.*)/tools/watched/[^/]*$") or "."
+local formatted = loadfile(ROOT .. "/tools/formatted.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local module = modules.load(ROOT .. "/tools/watched/module.lua")()
 local syntax = modules.load(ROOT .. "/check/syntax.lua")()
@@ -20,7 +21,7 @@ local function read(name)
 end
 for _, name in ipairs(names) do
 	local path = ROOT .. "/lua/" .. name:gsub("%.", "/")
-	local text = module.write(syntax.parse, name, read)
+	local text = formatted(module.write(syntax.parse, name, read))
 	local file = assert(io.open(path .. "_watched.lua", "wb"))
 	file:write(text)
 	file:close()

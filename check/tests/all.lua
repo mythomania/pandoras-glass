@@ -18,7 +18,7 @@ local function test(name, ...)
 	add(table.concat(words, " "), programs.checking(words))
 end
 -- Ten parts of a test that takes a seed and a number of programs
-for _, one in ipairs({ { "random", 1 }, { "order", 1 }, { "alone", 5 }, { "fields", 20 }, { "routes", 20 }, { "instances", 20 }, { "parameters", 20 }, { "functions", 20 }, { "variants", 8 }, { "library", 10 } }) do
+for _, one in ipairs({ { "random", 1 }, { "order", 1 }, { "alone", 5 }, { "fields", 20 }, { "routes", 20 }, { "instances", 20 }, { "parameters", 20 }, { "functions", 20 }, { "variants", 8 }, { "library", 10 }, { "formatting", 0.5 } }) do
 	local each = math.floor(amount * one[2] / 10)
 	for part = 0, 9 do test(one[1], seed + part * each, each) end
 end
@@ -27,6 +27,7 @@ for name in ("runner facts attack known patterns messages document deep hostile 
 test("names", programs.shown(programs.root))
 test("generated", seed, count)
 test("kept", seed, math.floor(amount / 10))
+add("places of the grammar", programs.checking({ "places.lua" }))
 add("processes", programs.checking({ "tests/kept.lua" }))
 
 -- As many files at a time as the arguments of a program can have: Windows takes 32767 characters, and Linux at least 128 KB.

@@ -6,6 +6,7 @@
 -- needed when chosen.lua or the version of the headers changes. Both files are published at
 -- https://github.com/KhronosGroup/Vulkan-Headers, in registry/, under Apache-2.0 OR MIT.
 local ROOT = arg[0]:match("^(.*)/tools/card/[^/]*$") or "."
+local formatted = loadfile(ROOT .. "/tools/formatted.lua")(ROOT)
 local chosen = dofile(ROOT .. "/tools/card/chosen.lua")
 local directory = assert(arg[1], "the directory of vk.xml is missing"):gsub("/?$", "/")
 
@@ -180,8 +181,8 @@ end
 local usage = read(directory .. "validusage.json")
 out.version = assert(usage:match('"api version": "([^"]*)"'))
 local file = assert(io.open(ROOT .. "/data/vulkan/registry.lua", "wb"))
-file:write("-- Made by tools/card/excerpt.lua from Khronos' vk.xml of Vulkan ", out.version, ".\n",
-	"-- Copyright 2015-2026 The Khronos Group Inc. SPDX-License-Identifier: Apache-2.0 OR MIT\nreturn ", show(out, 0), "\n")
+file:write(formatted(table.concat({ "-- Made by tools/card/excerpt.lua from Khronos' vk.xml of Vulkan ", out.version, ".\n",
+	"-- Copyright 2015-2026 The Khronos Group Inc. SPDX-License-Identifier: Apache-2.0 OR MIT\nreturn ", show(out, 0), "\n" })))
 file:close()
 
 local SIGNS = { ["&lt;"] = "<", ["&gt;"] = ">", ["&#8230;"] = "...", ["&#8217;"] = "'", ["&#8804;"] = "<=", ["&#8805;"] = ">=",
