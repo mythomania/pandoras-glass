@@ -638,6 +638,28 @@ The user went through docs/questions.md. Their words, by entry:
 - Whether a size that a person gave the window by hand stays when they go to the next item "depends on user's intent"; "for now it's
   fine to not support it and note down as unsolved".
 
+- December 28, sum types: "how are sum types acceptable - for trace perf - for compiling to any language - for extensibility etc etc"
+  (asked; nothing decided about `OneOf`). A name is an AST, not a sentence. How to say something in German is not a property of it.
+
+- December 28, interfaces. `Destructive(…)` around a function's type: "why tf is it in the type". A field of an interface "has to be
+  a thing", so an interface is code: "if not what's the alternative??". "for *our* usecases both interfaces and their fields need
+  runtime 'things' to hang their metadata on"; but types aren't forced to exist at runtime: "why force types to exist at runtime".
+  Classes: "why do we have classes at all :/", "i guess 'classes' are more ergonomic", "not an excuse to specialcase classes though".
+  A signature's type is "just something satisfying the interface". How one thing becomes another: "square to shape is just `T => U`".
+  A list of such functions is there "in the first place, to have defaults at all".
+- December 28, member names of interfaces: "we should never ever have overlap in our own interfaces, and this needs to be enforced. not
+  least because our interface member names must be self-descriptive". Something that is two interfaces with the same member is
+  "a nonsense type [unless it typechecks as both]".
+- December 28, one app: "wouldnt tools be in lua too? the app *is* everything, any scripts outside of it is a clear violation". Only
+  what starts it stays outside: "yes but that's one". Building, packaging and checking are things the app can do, "however again it
+  needs to be clear that it's our specific way". "other people's lua is other people's lua. our checker should be very clearly
+  demarcated as ours even in the codebase. just not alongside tools in some weird sidecar folder". Our conventions come with the app;
+  other people don't get them by default: "worst case just surface it like 'hey the config is here'".
+- December 28, files: "what the fuck is a File"; "why the fuck do files have properties". Extended attributes are "the wrong place" to
+  keep metadata in. This replaces what is said above on an identifier or properties in them.
+- December 28, views: "how image viewer view iamge"; "what if it's an infinite image field/sdf"; "svgs?"; "shader viewer when btw", and
+  GLSL mustn't become slow by it. The other viewers need to accept interfaces too.
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It

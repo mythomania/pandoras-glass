@@ -1,6 +1,6 @@
 # Backlog
 
-What is in progress, what comes next and what waits for an answer, as of December 28, 2026. What the user has decided is in
+What is in progress, what comes next and what waits for an answer, as of December 29, 2026. What the user has decided is in
 everything.md; the choices here that aren't marked as the user's were made by the assistant. "Report" names the transcript
 of the agent whose last message holds the design or findings, in the `subagents/` folder of the session.
 
@@ -10,13 +10,24 @@ Each on a branch of its own, from `together`.
 
 | Work | Then |
 |---|---|
-| Design: windows get the real `File` or `Folder`; `Thing` and `Reach` go (report a51a1252d56233cb4, being redone in that part) | build it |
+| Branch `file-views`: views that show a file get the real `File` instead of an address (reports a51a1252d56233cb4, ab3cd017a151fe59f). Finished, not merged: a good part of it only exists because a `File` is another one after each save | wait for the design of `File` |
+| What the user said before December 28 and what isn't written down here or built (report ae46b4866387c5177) | add it here |
 
 These come before everything below, as annotating and formatting now would write types next to thousands of addresses that go:
 
 1. The trash hands out the trashed item itself, and Undo keeps that instead of a name (steps 1 and 2 of that report).
    Until then, Undo of a move or rename still takes another existing file that was put at that name (docs/program.md).
-2. `Thing` and `Reach` are replaced by the real interfaces, once that part of the design is done.
+2. **The image viewer on an interface,** as a trial on a branch of its own: a photo, an SVG and a shader. The rest of this item is the
+   assistant's sketch. `ImageField`: draws an area of itself into a target, which can be on the graphics card; may have bounds; an
+   animated one is asked for a moment. The viewer knows nothing about files, paths or the next item. Functions make an `ImageField` from
+   a file's content, an SVG or a shader. The window steps to the next item and picks the view. Open: how an image says "not there yet";
+   what "actual size" is without pixels; a shader that never ends can freeze the desktop.
+3. **The text editor the same way,** as the first view that also changes what it shows. Then the other views in `lua/everything/ways/`.
+4. **`File` designed anew.** The assistant's judgment, which the user hasn't ruled on: the file is one reference that stays the same
+   through every save, and its content at one moment is something else, which never changes and can only be read. The four functions
+   for properties leave it, and metadata is kept in one place for everything, never in extended attributes. Look for where the app
+   writes those today. Attributes that other programs wrote can still be read.
+5. `Thing` and `Reach` are replaced by real interfaces (steps 3 to 8 of report a51a1252d56233cb4, to be compared with 2 to 4 first).
 
 ## Next, in this order
 
@@ -28,8 +39,9 @@ These come before everything below, as annotating and formatting now would write
    error, and a comment in `check/walk.lua` that rewriting is to be built only once it is needed.
 2. **Format the repository** in one commit with nothing else in it, once the branches above are merged, then list it in
    `.git-blame-ignore-revs` in a second commit.
-3. **`check/` and `tools/` under the type checker,** in one tree with the rest. With it, `io` in the tools: about 50 files may
-   reach outside, and the user wants one.
+3. **The checker, the tools and the tests become part of the app,** in `lua/`, named as our specific way of doing it, and typed like the
+   rest. One thing starts everything, where `check/`, `tests/` and each tool have a start of their own today. Each is handed what it may
+   read, write and start: about 50 files use `io` themselves, and the user wants one. The checker has to run when the app is broken.
 4. **UI description that holds everything** (report a5c556aa5dafe744b): only data, reads and tells; the app runs on the
    computer and is put together once; a page is real HTML without hand-written JavaScript. Its first step, a rule in the type
    checker, is dropped: the types in `lua/ui/things.lua` and the generated code that sends them do that. Unsolved: nothing
@@ -52,6 +64,15 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 - **Metadata on our own code:** arbitrary, typed, and no different from the properties of other things. It is ordinary code: a table with weak
   keys, the function being the key, and "should be an implementation detail". Ours has to be correct, and "that does not mean a user
   can't define their own". `shows_danger` is what it would replace first.
+- **Interfaces as code,** with a value for each field, so that metadata has something to be on (everything.md, December 28). Not
+  built. The type should come from that code, without being declared a second time; how isn't known. Members are found by name.
+- **No two of our interfaces have a member of the same name,** enforced by a convention of ours, not by the type checker. Not
+  built. Open: a member that means the same in two of them; the assistant suggested an interface of its own that both include.
+- **Functions from one thing to another, and defaults for them:** a list of such functions by what goes in and what comes out. The
+  running app finds the way from a file to an image in it.
+- **Other people's Lua** is left alone. The app only says that our conventions exist and where the config is.
+- Branch `known-keys`: the checker tells the fields of a table apart when their keys are functions or tables. It works, isn't fully
+  checked, and isn't merged, because nothing needs it now that members are found by name.
 - **To settle later:** how an action gives out a token that leads to it again after a restart. What people say about actions waits for
   that; ours doesn't.
 - History must not be what makes something else work: "what if history is corrupted".
