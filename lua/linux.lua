@@ -8,7 +8,7 @@
 --
 --   open(opts) -> sys, as linux.system describes both, but opts without c,
 --     hb, memory, getenv and architecture. opts.libraries: names of others in
---     native/ (bind.libraries) which the program uses itself, or nil; "rows" for sys.open_store;
+--     native/ (bind.libraries) which the program uses itself, or nil; "sqlite" for sys.open_store;
 --     sys.libraries has them by their names. NAME=PATH: with this file, and not the one in native/. opts.only_c: sys only has c,
 --     memory, architecture and libraries, for a process that needs no more
 --     (locked/start.lua). opts.companion_of: sys is an Inside of companions.lua, with libraries, or nil.
@@ -53,7 +53,7 @@ return function(opts)
 		return inside
 	end
 	for key, value in pairs(opts) do given[key] = value end
-	given.rows, given.tls = own.rows, own.tls
+	given.sqlite, given.tls = own.sqlite, own.tls
 	local sys = require("linux.system")(given)
 	sys.libraries = own
 	return sys

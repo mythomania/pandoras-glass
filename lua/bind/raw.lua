@@ -102,6 +102,20 @@ return function(outside)
 		end
 	end
 
+	-- `count` bytes from C as a String.
+	function tools.string_of(address, count)
+		if count < 0 then error("C returned a negative length", 3) end
+		return C_string(address, count)
+	end
+	-- How many bytes after `base` an address from C is. base: a String, or the address of a memory. size: of it
+	function tools.offset_in(label, address, base, size)
+		local at = tonumber(cast("intptr_t", address) - cast("intptr_t", cast("const char *", base)))
+		if not (at >= 0 and at <= size) then
+			error(label .. ": C returned an address outside of what was passed", 3)
+		end
+		return at
+	end
+
 	-- Values that C passes ---------------------------------------------------------------------------------------------
 
 	-- An entry of `library.ids`, for ids.lua. describe: { name, type, size }; check(value): the library's function
@@ -832,16 +846,22 @@ return function(outside)
 	end
 
 	-- The wrapper from its generated source. Compiling one takes 0.1 ms and most programs use few of them, so it's
-	-- compiled at the first call. started(): called before that.
-	function raw.wrapper(name, text, library, started)
+	-- compiled at the first call. started(): called before that. After it the wrapper itself is in its place in
+	-- `functions`, if it was there, as the way through here takes time at each call.
+	function raw.wrapper(name, text, library, started, functions)
 		local wrapper
-		return function(...)
+		local key = name:gsub("%.", "_")
+		local function first(...)
 			if not wrapper then
 				started()
 				wrapper = outside.compile(text, "=" .. name)(tools, library)
+				if functions[key] == first then
+					functions[key] = wrapper
+				end
 			end
 			return wrapper(...)
 		end
+		return first
 	end
 
 	-- See bind/memory.lua. make(layout, size), view(text): core.lua's

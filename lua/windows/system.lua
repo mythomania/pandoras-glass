@@ -6,7 +6,7 @@
 -- What isn't there yet: recording sound; a bus of programs (bus is nil) and screen
 -- readers. What would do it says docs/windows.md.
 local c_harfbuzz = require("c.harfbuzz")
-local c_rows = require("c.rows")
+local c_sqlite = require("c.sqlite")
 local c_tls = require("c.tls")
 local companions = require("windows.companions")
 local desks = require("windows.desk")
@@ -69,7 +69,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 local IN_USE = 32
 
 --: Which = OneOf("state", "cache", "data", "settings")
---: Options = { index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: Options = { index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: extends(on_disk.File, font_file.File)
 --: extends(inflate.Decoder, net_http.Decoder)
 
@@ -174,8 +174,8 @@ return function(opts)
 	end
 	local start_locked = locked({ start = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, notes = notes, now_ms = now_ms, log = log }), wake = turns.wake, now_ms = now_ms, log = log })
 	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms, drawings = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, wake = turns.wake, now_ms = now_ms }), containers = flattened_reading.new({ now_ms = now_ms, wake = turns.wake, unix_time = unix_time, memory = memory }) })
-	local rows = opts.rows
-	local open_store = rows and keepers({ start = start, memory = memory, library = rows, wake = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
+	local sqlite = opts.sqlite
+	local open_store = sqlite and keepers({ start = start, memory = memory, library = sqlite, wake = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
 	local index = indexes({ keeping = opts.index_keeping, start = start, wake = turns.wake, now_ms = now_ms, log = log })
 

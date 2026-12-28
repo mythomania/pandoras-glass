@@ -92,7 +92,7 @@ do
 		file:close()
 	end
 end
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" }, index_keeping = "everything/index_start.lua", process_name = require("everything.starting.process_names").name("everything/start") })
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "sqlite" }, index_keeping = "everything/index_start.lua", process_name = require("everything.starting.process_names").name("everything/start") })
 local home = sys.home
 if state then
 	state = assert(sys.files.written(state), "no folder can be called that")

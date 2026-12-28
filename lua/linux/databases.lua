@@ -15,7 +15,7 @@ return function(opts)
 		local root = files.realpath(opts.root) or opts.root
 		local begin = start or libraries.libraries({ c = opts.c, memory = opts.memory, architecture = opts.architecture, root = root, socket = opts.socket, now_ms = opts.now_ms, log = opts.log })
 		start = begin
-		return sqlite_apart.new({ tools = { now_ms = opts.now_ms, wake = opts.socket.wake }, start = begin, library = files.realpath(root .. "/native/linux-" .. opts.architecture .. "/librows.so") or "",
+		return sqlite_apart.new({ tools = { now_ms = opts.now_ms, wake = opts.socket.wake }, start = begin, library = files.realpath(root .. "/native/linux-" .. opts.architecture .. "/libsqlite.so") or "",
 			files = { kind = files.kind, realpath = function(p) return (files.realpath(p)) end }, path = path })
 	end
 	--: is_function(open, { String }, { sqlite.Asking })

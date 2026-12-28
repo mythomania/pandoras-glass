@@ -6,13 +6,13 @@ input ef8370c3c187ee35 data/c/claims/tls/looked-up.claims
 input - data/c/tls/stddef.h
 input b566cfc89fab6dbe data/c/tls/tls.h
 input 72faca084c790765 data/c/windows/stddef.h
-input 5178ae94d953665a lua/bind/cells.lua
-input b4d1db01a8e158aa lua/bind/checks.lua
+input 96850bf785ce7368 lua/bind/cells.lua
+input 0950cdbcc0663eb7 lua/bind/checks.lua
 input 0f60301b575fa9bc lua/bind/claims.lua
 input 029f2c68b1063028 lua/bind/comments.lua
-input ba94c6ecb19ff040 lua/bind/core.lua
+input 1794d8f1b0b83033 lua/bind/core.lua
 input 92fa740d707e77a8 lua/bind/declarations.lua
-input 1f4476b2568e2441 lua/bind/derive.lua
+input a7f3ad2731576dc3 lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
 input 45c308858b4c1198 lua/bind/expressions.lua
 input faf66ffabb3d71a4 lua/bind/fields.lua
@@ -21,15 +21,15 @@ input d3c02bd645ba1295 lua/bind/integers.lua
 input c577d4625171294a lua/bind/kept.lua
 input 47a07837e7ffcf68 lua/bind/library.lua
 input 63ed7a5e17b559ca lua/bind/passing.lua
-input acbb701c47579623 lua/bind/plan.lua
+input 116a38d56328b82b lua/bind/plan.lua
 input 4f43af0af314b3a7 lua/bind/platforms.lua
 input c7aabb73b92174f4 lua/bind/preprocess.lua
-input f5dbbe72151b2175 lua/bind/raw.lua
+input 8cf03bdb28770178 lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input f0be7ebc5b12331c lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
-input d900cb3e06323521 lua/bind/wrappers.lua
+input 511bd029b79034c9 lua/bind/wrappers.lua
 input d23a50793d105aa7 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	

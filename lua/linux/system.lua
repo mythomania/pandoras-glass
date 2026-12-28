@@ -5,7 +5,7 @@
 --   system(opts) -> sys; opts:
 --     c, hb: the C library and HarfBuzz (c.libc, c.harfbuzz)
 --     memory: bind.memory; share: bind.core's
---     rows: c.rows, or nil for a program that opens no store
+--     sqlite: c.sqlite, or nil for a program that opens no store
 --     architecture: "x86_64" or "aarch64"
 --     getenv(name) -> an environment variable, or nil
 --     root: the directory that holds native/ and data/
@@ -112,7 +112,7 @@ local capacities = require("linux.capacities")
 local cards = require("linux.card")
 local gpu_cards = require("gpu.cards")
 local c_harfbuzz = require("c.harfbuzz")
-local c_rows = require("c.rows")
+local c_sqlite = require("c.sqlite")
 local compose_files = require("input.compose_files")
 local clipboards = require("linux.clipboards")
 local companions = require("linux.companions")
@@ -187,7 +187,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { index_keeping = Optional(String), c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: Options = { index_keeping = Optional(String), c = libc.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: Which = OneOf("state", "cache", "data", "settings")
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(WindowOptions, windows.Options)
@@ -517,8 +517,8 @@ return function(opts)
 		share = function(size) return descriptor.shared_memory("model", size) end, which = wanted or "none", preferred = function() return card_of_all():preferred() end, files = on_disk,
 		reading = { start = start, memory = memory, root = opts.root, wake = socket.wake, now_ms = process.now_ms } })
 
-	local rows = opts.rows
-	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
+	local sqlite = opts.sqlite
+	local open_store = sqlite and keepers({ start = companion.start, memory = memory, library = sqlite, wake = socket.wake, files = on_disk,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
 	local capacity = capacities({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms })

@@ -13,7 +13,7 @@
 --   store: all things, or a thing with what is on it (within), always in the name of the same author
 --   thing: read, changed, its history, and all that it links to. Not what links to it, except its parts
 --   look: a thing as it is, or was, to read only. What it links to are looks as well
-local c_rows = require("c.rows")
+local c_sqlite = require("c.sqlite")
 local contents_of_stores = require("things.contents")
 local found = require("things.found")
 local fold = require("unicode.folding")
@@ -121,7 +121,7 @@ local M = {}
 --: Keeper = { person = Store, for_program = Function({ Author, Optional(Thing) }, { Store }), notice = Function({}, { Boolean }), work = Function({ Number }, { Optional(Number) }),
 --:     take_in = Function({ String, Function({ Optional(Content), Optional(String) }, {}) }, {}), taking = Function({}, { Number }), path_of = Function({ Content }, { String }),
 --:     erase = Function({ List(Thing), List(Word), Optional(Ended) }, { Boolean }), waiting = Function({}, { Number, Optional(Number), Optional(Number) }), settle = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
---: Options = { library = c_rows.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }),
+--: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }),
 --:     contents = Optional(contents_of_stores.Contents), now_ms = Function({}, { Number }), log = Function({ String }, {}), later = Optional(Function({}, {})), helper = Optional(Helper) }
 -- Another process, which does for this one what takes long. tidy(): there may be something. settle(done): calls done() once all that was
 -- written until now is on the disk. is_there() -> false once it has ended; then this process does it. What it was asked, too: done(false)
