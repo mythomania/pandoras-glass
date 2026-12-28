@@ -5830,3 +5830,15 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 97 a field assigned beside a field of it
 6: 'a.b.c' is possibly nil again after 'a.b'
    help: test a local instead, which nothing else can change: local c = a.b.c
+== 97 a key that is a number only in the first round
+6: 't.name' is possibly nil again after 't[k]'
+   help: test a local instead, which nothing else can change: local name = t.name
+== 97 a key that is a number until the end of the first round
+5: 'names.title' is possibly nil again after 'names[key]'
+   help: test a local instead, which nothing else can change: local title = names.title
+== 97 a key that is a number or a name by a branch
+8: 'names.title' is possibly nil again after 'names[key]'
+   help: test a local instead, which nothing else can change: local title = names.title
+== 97 a key that a function changes from a number to a name
+6: 't.name' is possibly nil again after 't[(set() or k)]'
+   help: test a local instead, which nothing else can change: local name = t.name

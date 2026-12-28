@@ -16166,4 +16166,58 @@ a.b.c, a.d = ("x"):rep(2), "y"
 local d = a.d:upper()
 a.b.c = ("x"):rep(2)
 return d .. a.b.c:upper()]] },
+{ "97 a key that is a number only in the first round", "refused", [[
+local t = { name = "x" } --: is(t, Map(OneOf(String, Number), String))
+local k = 1
+for i = 1, 2 do
+	if t.name then
+		t[k] = nil
+		local s = t.name:upper()
+	end
+	k = "name"
+end]] },
+{ "97 a key that is a number until the end of the first round", "refused", [[
+local names = { title = "x", "a", "b" } --: is(names, Map(OneOf(String, Number), String))
+local key = 1
+while names.title do
+	names[key] = nil
+	local s = names.title:upper()
+	key = "title"
+end]] },
+{ "97 a key that is a number or a name by a branch", "refused", [[
+--: Names = Map(OneOf(String, Number), String)
+local names = { title = "x" } --: is(names, Names)
+local function f(on) --: is(on, Boolean)
+	local key = 1
+	if on then key = "title" end
+	if names.title then
+		names[key] = nil
+		return names.title:upper()
+	end
+end
+return f(true)]] },
+{ "97 a counter as the key of a list keeps what is known of names", "passes", [[
+--: S = { n = Optional(String), list = List(Number) }
+local function f(s) --: is(s, S)
+	local i = 1
+	if s.n then
+		while i < 3 do
+			s.list[i] = i
+			i = i + 1
+		end
+	end
+	if s.n then
+		s.list[i] = 1
+		return s.n:upper()
+	end
+end
+return f({ n = "a", list = {} })]] },
+{ "97 a key that a function changes from a number to a name", "refused", [[
+local t = { name = "x" } --: is(t, Map(OneOf(String, Number), String))
+local k = 1
+local function set() k = "name" end
+if t.name then
+	t[(set() or k)] = nil
+	return t.name:upper()
+end]] },
 }

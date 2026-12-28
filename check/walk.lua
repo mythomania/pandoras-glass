@@ -602,8 +602,12 @@ return function(state, types, annotations, library)
 			local before = calls.count
 			local object, key = object_of(target, target.object), constant_key(target)
 			local unknown_key = key == nil and key_type(target.key)
+			-- Whether the key surely is a number, and not only as far as is known by now: the table takes no other, or no more can
+			-- arrive in its type.
 			local function changes_path(path)
-				return paths.reaches(path, key, unknown_key and types.is_number(unknown_key))
+				local is_number = unknown_key and (object.index and object.index.key.set == NUMBER
+					or types.is_settled(unknown_key) and types.is_number(unknown_key))
+				return paths.reaches(path, key, is_number)
 			end
 			local function store(type, value, copied)
 				if is_changed_since(target.object, before, copied) then
