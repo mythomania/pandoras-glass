@@ -32,9 +32,11 @@ These come before everything below, as annotating and formatting now would write
 
 "pretty important" (the user, December 29), so it goes beside the list above and not after it. The order is the assistant's.
 
-1. **No two of our interfaces have a member of the same name,** as a check, first for new code. See below, under December 28.
-2. **Types that are declared more than once:** the list of them is being made. Those that are one thing become one before `File` is
-   designed.
+1. **Every type name and every member name is declared once,** in plain records too, as a check of our conventions and not of the type
+   checker, first for new code. Several types can have the same field if they say that it is the same one; how is open. Names from
+   outside, such as the browser's, are only used where we talk to it.
+2. **Types that are declared more than once:** 729 of 2,081 names (report ad2d62fd697a65ca7). 98 groups are surely one thing, such as 28
+   rectangles, and become one before `File` is designed. `Options` alone is declared 528 times.
 3. **Rules of form as data:** a form that is refused, what is written instead, and nothing about either in the program. "forbidding
    inconsistency in general": the name of the module's table and whether there is one, `local function` or another way, several names
    assigned at once, the case and construction of names. A rewrite that can't be shown to change nothing is reported, not written.
@@ -120,6 +122,17 @@ might as well think carefully about it".
 - **Systems:** package managers, virtual machines in each other, a distribution of our own.
 - Token counts with several tokenizers ("low prio").
 
+## LuaJIT
+
+"minor perf improvements" that the user expected to be here. Neither is started or designed. The source stays ordinary Lua and still
+has to run on the stock LuaJIT, only slower (the assistant's condition).
+
+- **64-bit integers that aren't boxed.** By another session, compiled code already calculates with them natively; what costs is keeping
+  one in a table or taking it out of a trace.
+- **Vectorizing plain loops** by itself, for the simple cases.
+- A candidate, not asked for: compiling the making of a function whose captured variables never change (`FNEW`). A loop that makes a
+  callback each time isn't compiled today: about 80 ns for each, against 1.5 for returning the answer.
+
 ## Not planned yet
 
 - Trials of the app are driven by screenshots and pixel positions. The UI work may give them text to read instead.
@@ -143,6 +156,11 @@ might as well think carefully about it".
 - Dividing a disk anew: a volume whose format isn't recognized is listed as removed, without a warning that its data is lost
   (`plan_parts` in `lua/disks/division.lua`). It should warn, as the old test expects.
 - Connecting a device again with a new link leaves its earlier access valid, so ending only one of the two doesn't cut it off.
+- **How an operation says how it ended** is unsolved. Every one gives a `Result` with five endings, so by its type even reading a file can
+  end with "it's unknown whether it happened". Looked at: an ending for each operation, callbacks for each ending, `Result(T, E)`,
+  effects, coroutines, two return values. Two mistakes can be fixed before that: reading can't end with "unclear", and what did happen
+  but failed afterwards ("it was renamed, but can't be found") isn't "unclear". Where an answer is there at once, nothing should use a
+  callback at all.
 - `terminals: interrupts_here` fails now and then, about 1 in 8 under load; the cause isn't known.
 - `inline_for_typechecking()` was settled on December 23 for any function, and then left out when the checker was written, without a
   decision. Unfolding doesn't always end (a function passed to itself), which has to be noticed.

@@ -667,6 +667,17 @@ The user went through docs/questions.md. Their words, by entry:
 - December 29, priority: "consistency work & e.g. the interface name uniqueness lint would be pretty important". On
   `lua/formatting/repository.lua` being this repository's style: "that's terrible directory structure/naming".
 
+- December 29, names of types and members: "type names should be globally unique too"; that members are unique in plain records as well as
+  in interfaces: "yeah imo". "x, y fine, w, h not". The same field in several types, such as `x` in `Coordinate1D` to
+  `Coordinate3D`: "field can occur multiple times but it needs to be explicitly the same field (somehow)". "adding all these hyper strict
+  specialcases to the checker proper idk about". What a field is at runtime, so that metadata can be on it: "needs careful thought".
+- December 29, unions and results: "why do we have unions"; to "unclear" as an ending of every operation: "why is this in result".
+  How an ending is told: "either `E = enum` or effects"; the nesting of callbacks is "not ideal"; coroutines are "difficult to retarget
+  into other languages"; "weird control flow just seems... bad in general"; "my main concern is perf tbh". Nothing is decided.
+- LuaJIT: "minor perf improvements were supposed to be in the backlog (unboxed 64 bit integers, basic automatic loop vectorization)".
+  From other sessions, December 19 to 22: "no i mean vectorizing plain loops"; "isnt vectorization trivial"; "why not fork luajit";
+  "not having real 64 bit ops in luajit" is "not ideal".
+
 ### Said from December 23 to 28, written down on December 29
 
 A comparison of the whole conversation with these pages found that this was missing.
