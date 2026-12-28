@@ -3,9 +3,15 @@
 # a musl binary started through its own loader, so it runs on any
 # distribution.
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+# LuaJIT's own Lua files (bin/lua/jit), for -jdump, -jv, -jp, -b and the like. Only with an option before the script: what
+# the program starts has none, and the programs that a person starts from it must not inherit this.
+# luajit.exe looks there itself.
+with_modules() {
+	case "$1" in -*) export LUA_PATH="$DIR/lua/?.lua;${LUA_PATH-;}" ;; esac
+}
 case "$(uname -s)-$(uname -m)" in
-	Linux-x86_64) exec "$DIR/ld-musl-x86_64.so.1" "$DIR/luajit-bin" "$@" ;;
-	Linux-aarch64) exec "$DIR/ld-musl-aarch64.so.1" "$DIR/luajit-aarch64-bin" "$@" ;;
+	Linux-x86_64) with_modules "$1"; exec "$DIR/ld-musl-x86_64.so.1" "$DIR/luajit-bin" "$@" ;;
+	Linux-aarch64) with_modules "$1"; exec "$DIR/ld-musl-aarch64.so.1" "$DIR/luajit-aarch64-bin" "$@" ;;
 	# A shell on Windows, as Git for Windows brings one: for check/ there.
 	MINGW*-x86_64 | MSYS*-x86_64 | CYGWIN*-x86_64) exec "$DIR/luajit.exe" "$@" ;;
 	*) echo "no bundled LuaJIT for $(uname -s)-$(uname -m)" >&2; exit 1 ;;

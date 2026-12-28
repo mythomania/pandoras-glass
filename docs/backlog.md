@@ -85,7 +85,7 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 - What the computer gives the program has types now (`lua/computer/abilities.lua`), and the files that start the app are checked.
   Not run since: Windows, and anything that needs D-Bus.
 - The build scripts are Lua now. Not run for real since: ffmpeg, `write` and the grammars, anything for Windows, aarch64 or
-  glibc, and `tools/films.lua` and `tools/pictures.lua` from start to finish. Six short shell scripts are left, which only
+  glibc, and `tools/films.lua` and `tools/pictures.lua` from start to finish. Seven short shell scripts are left, which only
   find and start LuaJIT.
 
 ## Questions for the user

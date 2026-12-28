@@ -74,6 +74,8 @@ local function describe(target, name)
 	if name == "luajit" then
 		add(unit.sources, "luajit")
 		add(unit.outputs, LUAJIT[target])
+		-- Shared by all targets, so if the build for one makes another one of these, verify fails for the others.
+		add(unit.outputs, "bin/lua/jit")
 		local arch = target:match("^linux%-gnu%-(.*)$")
 		if arch then
 			for _, package in ipairs({ "libc6-", "libc6-dev-", "libgcc-dev-", "linux-libc-dev-" }) do add(unit.sources, package .. arch) end
@@ -257,7 +259,7 @@ function commands.place(from, by)
 					else
 						-- What carries a file between jobs drops whether it can be run: as git has it, and if git doesn't have it yet, like the others.
 						local mode = must({ "git", "ls-files", "-s", "--", path:sub(2) }, { at = root, output = "text" }):match("^%d%d%d(%d%d%d)")
-							or (path:find("%.gz$") or path:find("%.txt$")) and "644" or "755"
+							or (path:find("%.gz$") or path:find("%.txt$") or path:find("%.lua$")) and "644" or "755"
 						programs.write(root .. path, programs.read(from .. "/" .. folder .. path))
 						assert(files.set_rights(root .. path, tonumber(mode, 8)))
 					end

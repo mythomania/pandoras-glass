@@ -23,7 +23,7 @@ is named by platform (`windows-x86_64`), not by processor.
 **Building.** `bin/luajit tools/luajit.lua bin windows-x86_64` and `bin/luajit tools/native.lua native/windows-x86_64 windows-x86_64`, with a cross compiler of MinGW-w64 on any system. What comes out needs nothing but what Windows
 has. LuaJIT's manifest makes file names UTF-8, lifts the limit of 260 characters, and has the density of each screen told.
 
-**What has to be shipped**: `bin/*.exe`, `native/windows-x86_64`, `lua`, `data` and `tools/claims/keep.lua`. Without `data/c/kept/*.windows-x86_64` all bindings are made anew at each start. `bin/everything.exe` starts the program without a console, with files and folders to open as arguments, and says "Starting Everything…" if there is no window after 1.5 s; what goes wrong
+**What has to be shipped**: `bin/*.exe`, `bin/lua` (LuaJIT's own Lua files, for `luajit.exe -jdump` and the like), `native/windows-x86_64`, `lua`, `data` and `tools/claims/keep.lua`. Without `data/c/kept/*.windows-x86_64` all bindings are made anew at each start. `bin/everything.exe` starts the program without a console, with files and folders to open as arguments, and says "Starting Everything…" if there is no window after 1.5 s; what goes wrong
 is in a message box and in `%LOCALAPPDATA%\everything\log.txt`.
 
 **Its own folders**: settings in `%APPDATA%\everything`; state, data and what can be made again below `%LOCALAPPDATA%\everything`.

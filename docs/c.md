@@ -203,6 +203,7 @@ Parsing and deriving takes 100 to 200 ms, so the generated wrappers ship in `dat
 LuaJIT is built for musl, so it can't load libraries built for glibc, which includes most of a distribution's. The core refuses them.
 
 - Libraries we ship are built from source with `tools/native.lua`, from the downloads that `tools/sources.txt` pins. On GitHub, the workflow "Build vendored binaries" builds those whose pin changed, in the Alpine Linux pinned there, and commits them. `tools/vendored.txt` records the pin, the run and the SHA-256 of each; `tools/vendored.lua` explains it.
+- LuaJIT's own Lua files are in `bin/lua/jit`, unchanged, and recorded with each executable. So `bin/luajit -jdump`, `-jv`, `-jp` and `-b` work from any folder, and so does `bin/luajit-gnu` for the LuaJIT for glibc. A script that requires `jit.p` itself finds it if an option stands before the script, such as `bin/luajit -ljit.p SCRIPT`. Code inside (`lua/sandbox.lua`) can't require them.
 - Alpine's packages also work: they're built for musl and include headers. Unpacking them automatically isn't built.
 - Libraries that must come from the system, such as graphics drivers and PipeWire, run in a separate process that is started with the system's own loader (`lua/apart/loaders.lua`).
 

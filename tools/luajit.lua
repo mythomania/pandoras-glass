@@ -2,7 +2,9 @@
 --
 --   bin/luajit tools/luajit.lua OUT-FOLDER [TARGET]
 --
--- TARGET is the platform that this runs on if it isn't given.
+-- TARGET is the platform that this runs on if it isn't given. Beside the executable, each writes lua/jit/: the Lua files that belong to LuaJIT, unchanged,
+-- for its options -jdump, -jv, -jp and -b. bin/luajit and bin/luajit-gnu tell it where they are; luajit.exe looks there itself. All targets share them:
+-- jit.vmdef, which the build generates, is the same for each (if not, tools/vendored.lua verify fails).
 --
 --   linux-x86_64, linux-aarch64: on Alpine. Writes luajit-bin or luajit-aarch64-bin and the musl loader it is linked against (ld-musl-<arch>.so.1).
 --     The executable stays dynamic because ffi.load needs dlopen, but needs no library besides that loader (which is also libc); started through the
@@ -42,6 +44,15 @@ end
 local function put(from, to)
 	programs.write(to, programs.read(from))
 	assert(files.set_rights(to, 493)) -- 0755
+end
+-- Without the disassemblers for processors that bin/ has no LuaJIT for
+local function put_modules(source, out)
+	programs.make_dirs(out .. "/lua/jit")
+	for name in ("bc bcsave dis_arm64 dis_x64 dis_x86 dump p v vmdef zone"):gmatch("%S+") do
+		local to = out .. "/lua/jit/" .. name .. ".lua"
+		programs.write(to, programs.read(source .. "/jit/" .. name .. ".lua"))
+		assert(files.set_rights(to, 420)) -- 0644
+	end
 end
 
 local function build(out, target, work)
@@ -116,6 +127,7 @@ local function build(out, target, work)
 	else
 		programs.fail("unsupported target " .. target)
 	end
+	put_modules(source, out)
 end
 
 programs.main("luajit.lua", function()

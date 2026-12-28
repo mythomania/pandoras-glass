@@ -10,6 +10,8 @@
 -- absolute. unix_time(): in seconds.
 local outside = ...
 local new_sources = require("sources")
+local foreign = {}
+for _, folder in ipairs(require("repository").foreign) do foreign[folder] = true end
 local files, root = outside.files, outside.root .. "/"
 -- Loaded first, as nothing can be loaded once the cache is there.
 local programs = { ["to_js.lua"] = outside.load(outside.directory .. "to_js.lua"), ["javascript/one.lua"] = outside.load(outside.directory .. "javascript/one.lua") }
@@ -27,13 +29,15 @@ local function must(value, why)
 	return value
 end
 local function hex(bytes) return (bytes:gsub(".", function(c) return ("%02x"):format(c:byte()) end)) end
--- Calls seen(path, kind) for all that is below, folders too, without following links. list(directory): its entries, as files.list gives them.
+-- Calls seen(path, kind) for all that is below, folders too, without following links; not for the foreign folders of repository.lua. list(directory): its entries, as files.list gives them.
 local function each(list, directory, below, seen)
 	for _, entry in ipairs(list(directory .. below)) do
 		if entry.name ~= ".git" then
 			local path = below .. (below == "" and "" or "/") .. entry.name
-			seen(path, entry.kind)
-			if entry.kind == "dir" then each(list, directory, path, seen) end
+			if not foreign[path] then
+				seen(path, entry.kind)
+				if entry.kind == "dir" then each(list, directory, path, seen) end
+			end
 		end
 	end
 end

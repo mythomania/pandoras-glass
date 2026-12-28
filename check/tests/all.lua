@@ -36,7 +36,9 @@ local head = programs.checking({ "tests/corpus_test.lua", ("%d"):format(seed), (
 local length = 0
 for _, word in ipairs(head) do length = length + #word + 1 end
 local words, size = { unpack(head) }, length
-for path in programs.must({ programs.find("git"), "ls-files", "-z", "*.lua" }, { at = programs.root, output = "text" }):gmatch("[^%z]+") do
+local asked = { programs.find("git"), "ls-files", "-z", "*.lua" }
+for _, folder in ipairs(require("repository").foreign) do asked[#asked + 1] = ":!" .. folder .. "/" end
+for path in programs.must(asked, { at = programs.root, output = "text" }):gmatch("[^%z]+") do
 	path = programs.shown(programs.root .. "/" .. path)
 	if size + #path + 1 > MOST then
 		add("corpus", words)

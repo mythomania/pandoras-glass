@@ -21,6 +21,9 @@ return {
 		{ "tools/card/", "lua/" },
 	},
 
+	-- The folders with Lua files of others, which stay as they came (tools/vendored.lua): nothing here checks, formats or compiles them.
+	foreign = { "bin/lua" },
+
 	outside = {
 		["check/cache.lua"] = true,
 		["check/start.lua"] = true,
