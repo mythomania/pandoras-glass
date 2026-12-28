@@ -1,0 +1,56 @@
+#!/bin/sh
+# kept: the written steps of kept_steps.lua once more, with what kept_test.lua has only a likeness of: files in a folder,
+# cache.lua over a folder of its own, and check.lua --workers with real processes. After each step, a check with what
+# the steps before kept, and one with that and two more processes, have to print what a check without a cache prints.
+# The first step also from an empty cache. Fails if any differs or doesn't end.
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/tree" "$work/steps"
+"$here/run" tests/kept_test.lua trees | awk -v steps="$work/steps" '
+	/^==== $/ { close(out); out = "/dev/null"; print "" > (steps "/all"); next }
+	/^==== / { count++; close(out); out = "/dev/null"; system("mkdir " steps "/" count); print substr($0, 6) > (steps "/" count "/label"); next }
+	/^=== / {
+		close(out)
+		if ($3 == "gone") { print $2 >> (steps "/" count "/gone"); out = "/dev/null" }
+		else { out = steps "/" count "/files/" $2; system("mkdir -p \"$(dirname " out ")\"") }
+		next
+	}
+	{ print > out }'
+
+# check <cache or ""> [--workers <count>]: what check.lua prints of the tree, without the time it took.
+check() {
+	cache=$1
+	shift
+	(cd "$work/tree" && find . -name "*.lua" -printf "%P\0" | LC_ALL=C sort -z |
+		if [ -n "$cache" ]; then XDG_CACHE_HOME=$cache timeout 60 "$here/run" check.lua "$@" --all 2>&1
+		else env -u XDG_CACHE_HOME -u HOME timeout 60 "$here/run" check.lua "$@" --all 2>&1; fi
+		echo "ends with $?") | sed "s/ errors, [0-9.]* s;/ errors;/"
+}
+failures=0
+# same <which> <printed>: compares it with what the check without a cache printed
+same() {
+	if [ "$2" != "$alone" ]; then
+		failures=$((failures + 1))
+		printf 'FAIL %s, %s\n---- without a cache\n%s\n---- %s\n%s\n' "$(cat "$work/steps/$number/label")" "$1" "$alone" "$1" "$2"
+	fi
+}
+number=0
+while [ -d "$work/steps/$((number + 1))" ]; do
+	number=$((number + 1))
+	[ ! -d "$work/steps/$number/files" ] || cp -R "$work/steps/$number/files/." "$work/tree/"
+	if [ -f "$work/steps/$number/gone" ]; then
+		while read -r path; do rm "$work/tree/$path"; done < "$work/steps/$number/gone"
+	fi
+	alone=$(check "")
+	if [ "$number" = 1 ]; then
+		same "with an empty cache" "$(check "$work/empty")"
+		same "with an empty cache and processes" "$(check "$work/processes" --workers 2)"
+	fi
+	same "with what is kept" "$(check "$work/kept")"
+	same "with what is kept and processes" "$(check "$work/both" --workers 2)"
+done
+echo "kept, with real files and processes: $number steps, $failures failures"
+# all: written once every step was.
+[ "$failures" = 0 ] && [ -f "$work/steps/all" ]

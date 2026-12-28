@@ -440,7 +440,19 @@ Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the s
 outcome it must have, and `attacks.txt` with the errors of the refused ones. `check/run tests/attack_test.lua` runs them all in about 3 seconds.
 These tests call the checker directly: they don't cover what `kept.lua` and `cache.lua` keep between runs, or `check.lua`'s workers.
 
+`check/tests/kept_test.lua` guards those. A result that is out of date shows as a wrong "0 errors", which no other test sees. It edits a made-up
+repository step by step (`kept_steps.lua`: 71 written steps, one for each thing a file can take of another; then random edits) and after each step runs
+`check.lua` itself six ways, which all have to print the same: without a cache, with an empty one, with that of all steps before, with other processes
+from an empty cache and over a kept one, and with a cache that loses entries while it runs. The cache is a table in memory with the interface of
+`cache.lua`, and a process is `check.lua --worker` as a coroutine that stands still at any use of the cache, in an order that the seed decides. It also
+counts what the output can't show: no file is walked that can't have another result, a file is parsed once (twice in or above a circle), a process is told
+a file once those that it requires are done, and some written steps name the files that are walked. `check/tests/kept` repeats the written steps with files
+in a folder, `cache.lua` over a folder and real processes. Neither sees `cache.lua` writing a wrong entry that it also reads back wrongly the same way,
+nor two real processes writing at the same instant.
+
 `check/tests/` was removed with the other tests on December 28, 2026 and restored the same day, as it is the one set of tests that is to be run. The whole of
 `check/tests/all` then passed: every test without a failure, and 24 planted mistakes all noticed, in 374 seconds one test at a time on four cores.
-`check/all` doesn't run any of it yet.
+`check/all` runs three of them each time: `attack_test.lua`, `known_test.lua` and `kept_test.lua` with 6 random steps. That adds about 2 seconds to a run
+that keeps nothing (35 to 38 s on three cores) and under a second to one that finds everything kept (7.4 to 8.0 s), as they fill cores that are idle while
+the types are checked. `check/tests/mistakes` also plants its mistakes in `check.lua`, `interface.lua`, `kept.lua`, `uses.lua` and `workers.lua`.
 

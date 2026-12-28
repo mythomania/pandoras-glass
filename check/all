@@ -12,7 +12,9 @@ if command -v flock > /dev/null; then
 	flock -n 8 || flock -n 9 || flock 8
 fi
 
-printf 'check.lua --workers %d --all\ncheck_names.lua\nto_js.lua --page --check\n' "${CHECK_WORKERS:-1}" | xargs -P 3 -I{} sh -c '
+# The last three guard the checker itself: programs that it once let through unsoundly or that it has to judge in a known
+# way, and whether what it keeps between runs, or other processes, change what it prints. check/tests/all has the rest.
+printf 'check.lua --workers %d --all\ncheck_names.lua\nto_js.lua --page --check\ntests/attack_test.lua\ntests/known_test.lua\ntests/kept_test.lua\n' "${CHECK_WORKERS:-1}" | xargs -P 3 -I{} sh -c '
 	set -- {}
 	result=0
 	printed=$(find . -name .git -prune -o \( -name "*.lua" -o -path "./page/*.js" \) -printf "%P\0" | LC_ALL=C sort -z | check/run "$@" 2>&1) || result=$?
