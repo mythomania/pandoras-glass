@@ -561,6 +561,14 @@ The user went through docs/questions.md. Their words, by entry:
   "firstly the original hand motion can be approximately modeled, secondly it's irrelevant since it can still be manipulated".
   "does this apply at all to information in general though? what is the 'vector' for that" (not answered).
 
+- December 28, decisions on the checker and on what code may reach. To "no syntax tree": "well not necessarily 'no tree'
+  specifically just... all sources of slowdown.........". To FFI memory operations "allowed only in files named as trusted with
+  memory": "??????? ocaps": an ability is handed in, never granted by a list of files. To whether the checker's own code gets
+  type-checked: "wtf do u think is the point of the checker otherwise". "i hope ffi and io arent imported/accessible in any
+  file"; to "each tool would have one start file": "only one file ever is allowed io/os/ffi". Found that day: 5 files of `lua/`
+  take the FFI and 9 use `io` or `os`, listed by name in `check/repository.lua`; in `check/` and `tools/` 5 and 27, unconfined
+  and not type-checked.
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
