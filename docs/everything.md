@@ -539,6 +539,28 @@ The user went through docs/questions.md. Their words, by entry:
   relevant here". What is: "no fixed number of parts"; to "the same with one computer or with five": "or 3 (thing 1) + 2 (thing
   2)"; that wholes can split apart and come together again: "yes, the most critical part". Thinking aloud; nothing ordered.
 
+- December 28, the type checker. Of the collection in `check/tests/`, removed that day with the other tests: "regression tests",
+  "regression tests as in what if our checker becomes unsound again": it is kept and run, an exception to "no tests" for that
+  folder (new guard programs there: "up to u"). On speed: "i think we should be as fast as https://blood-lang.org/"; of that
+  project's 83 s for 1.6 million lines from nothing: "DAMN. we gotta do way better than that"; "tbf i feel like ideally we should
+  approach at least 100kloc/s for full typechecking. do we know what our asymptotics are like in terms of type propagation";
+  "but annotated = not inferring"; "fully annotated should mean cost shouldnt escape individual functions no?", and "tbf the same
+  should be true for unannotated ones too"; "also idk if gc pressure is still really bad but idk if it should at all". The
+  standard, a decision: "i mean what i think is subpar perf at all feels kinda unacceptable... like if we are basically
+  intentionally slower than we could be then why". On types as tables compared by a string: "ffi........"; on FFI values having
+  no types the checker can see: "bad checker"; on files without code checking at only 350,000 lines a second: "wait if no
+  typechecking is already only 0.3mloc/s..."; "why not streaming parser".
+- Of the repository's size against what the app does: "how do we have so little in 600k lines XDD".
+- Thinking aloud, December 28, tangents. "something else is missing direct manip", "about in general". "why is 3d animation
+  harder than vrchat"; to "performing and editing, both at once": "'both' is wrong", "there's no two ways nor one way", what
+  there is: "everything"; "hmm what does that mean for pose editor, timeline, graph editor etc". On a camera and a hand as input:
+  "this is about input in general"; "i think everything is heavily bandwidth limited"; "input and intent being the two perhaps
+  most prominent/obvious bottlenecks"; to people putting out ten bits a second: "that doesn't excuse us measuring in the wrong
+  bases." "sculpting"; "sculpting vs naive is like vector vs raster"; programs don't keep strokes: "nor drawing programs,
+  however. pen inputs. are just pen inputs." (meant: to the program they are only inputs), and of a kept stroke being raw:
+  "firstly the original hand motion can be approximately modeled, secondly it's irrelevant since it can still be manipulated".
+  "does this apply at all to information in general though? what is the 'vector' for that" (not answered).
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
