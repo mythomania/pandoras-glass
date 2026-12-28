@@ -74,6 +74,9 @@ return {
 		["tools/kernel/facts.lua"] = true,
 	},
 
+	-- How the code is written: the module of lua/ with the style, a value of lua/formatting/style.lua.
+	formatting = { style = "formatting.plainest" },
+
 	-- The files with the rules of form (check/form/rules.lua), which check/form.lua checks: one set.
 	forms = {},
 

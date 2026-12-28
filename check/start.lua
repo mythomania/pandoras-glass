@@ -2,6 +2,7 @@
 -- program returns whether all went well. It is handed:
 --   arguments: a list. directory: the path of this directory. input(): all of the standard input
 --   read(path): the bytes of a file. print(text), print_error(text): one line. clock(): processor time, in seconds
+--   library(name): what that module of lua/ returned, as `require` inside gives it
 --   output(path, text, key?): a file that the program makes, which ends with a line end, added if it has none. Here it is printed after a line
 --     "=== <path>". key: a text that is another one whenever the file's text is, if the program has one
 --   random(seed): math.random, started from the seed. collectgarbage
@@ -113,6 +114,14 @@ local modules = sandbox.modules(directory, nil, function(path)
 	return source
 end)
 local sha256 = sandbox.modules(directory .. "../lua/").require("web.hash").sha256
+local library = sandbox.modules(directory .. "../lua/", nil, function(path)
+	local source = read(path)
+	assert(loaded or not source, "loaded too late")
+	if source then
+		loaded[path] = source
+	end
+	return source
+end)
 -- What runs this, if it says so.
 local runner = arg and arg[-1]
 -- Loaded without `modules`.
@@ -181,6 +190,7 @@ local outside = {
 	clock = os.clock,
 	collectgarbage = collectgarbage,
 	load = modules.load,
+	library = library.require,
 	load_text = function(text, name, own) return assert(load(text, "=" .. name, "t", own)) end,
 	globals = globals,
 	compile = dump and function(source, with_operands)
