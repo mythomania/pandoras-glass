@@ -5850,3 +5850,9 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 3: 'm' is a Boolean, which has no field 'foo'
 == 97 a module that returns what a function doesn't give
 2: 'm' is a Boolean, which has no field 'foo'
+== 97 the type of what pairs returns
+3: 's' is an Iteration, which has no field 'foo'
+== 97 what pairs returns, used as a number in the branch of a table
+2: '+' needs a Number, but 's' is an Iteration
+== 97 what ipairs returns, tested the other way around
+2: 's' is an Iteration, which has no field 'x'

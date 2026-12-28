@@ -16256,4 +16256,31 @@ return type(m) == "table" and m.name:upper()]],
 maybe = [[
 local M = { name = "x" }
 if #("a") > 1 then return M end]] } },
+{ "97 the type of what pairs returns", "refused", [[
+local f, s = pairs({ a = 1 })
+if type(s) == "table" then
+	return s.foo.bar
+end]] },
+{ "97 what pairs returns, used as a number in the branch of a table", "refused", [[
+local f, s, c = pairs({ a = 1 })
+if type(s) == "table" then return s + 1 end
+return 1]] },
+{ "97 what ipairs returns, tested the other way around", "refused", [[
+local f, s = ipairs({ 1 })
+if type(s) ~= "table" then return 1 else return s.x.y end]] },
+{ "97 a class that is called String is a table", "passes", { main = [[
+local M = require("m")
+local function f(x) --: is(x, OneOf(M.String, Number))
+	if type(x) == "string" then return x + 1 end
+	if type(x) == "table" then return x.n + 1 end
+	return x + 1
+end
+return f(M.new())]],
+m = [[
+local String = {}
+String.__index = String
+local M = {}
+function M.new() return setmetatable({ n = 1 }, String) end
+function String:get() return self.n end
+return M]] } },
 }

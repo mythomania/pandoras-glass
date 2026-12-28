@@ -860,7 +860,12 @@ return function(state)
 			if kind == "top" then
 				return nil
 			end
-			return (kind == "literal" and LUA_TYPES[type.base.name] or LUA_TYPES[type.name] or kind) == test.name
+			local name = kind == "literal" and type.base.name or kind == "prim" and type.name
+			if name and not LUA_TYPES[name] then
+				-- One of library.lua that only has a name says nothing of what it is.
+				return nil
+			end
+			return (LUA_TYPES[name] or kind) == test.name
 		end
 		local entry = kind == "table" and type.fields[test.key]
 		local tag = entry and entry.tag
