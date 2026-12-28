@@ -27,7 +27,9 @@
 --     copy(thing, folder_at, name, told): with everything in it; the name must be free. told(nil, what it lost), or told(why, {}). Returns nil, and doesn't call told, if it can't copy between these places
 --
 --   Actions apply to the exact version that was displayed (Thing's `seen`), and fail if something else is there now. A folder counts as the same one however its content and its date have changed. Target folders go by their place. Copying is the exception: it uses the current content, since nothing can be lost.
---   Undo finds things by name. Moving back accepts a file that was edited since, but not a different folder. Undoing an addition fails if the item was changed since.
+--   Undo and redo find things by name, but only act on the item that the step put there, and otherwise fail and say so. In an ordinary folder, a file that has the name of the step's file is that file,
+--   edited or saved by replacing it since; a folder or link there has to be the same one. In the trash nothing is saved, and names are given again, so there it always has to be the same item.
+--   Undoing an addition also fails if the item was changed since.
 --   Nothing is overwritten: if a name is taken, a number is added. Removed things go to the system's trash.
 local described = require("web.described")
 local folders = require("folders.folder")
@@ -38,6 +40,7 @@ local reaching = require("everything.reach")
 local property = require("finding.property")
 local results = require("results")
 local thing = require("everything.thing")
+local told_bys = require("folders.told_by")
 local trashes = require("files.trash")
 local values = require("web.values")
 local way = require("everything.way")
@@ -212,20 +215,29 @@ function M.new(o)
 	--: is_function(why_into, { String, String, Told }, {})
 
 	-- Finds something that was moved, added or renamed earlier, for undo: told(the address with its version), or told(nil, why). is_own: only if it hasn't changed since.
-	local function find_again(folder_at, name, told_by, is_own, told)
-		--: is(folder_at, String); is(name, String); is(told_by, Optional(String)); is(is_own, Boolean)
+	-- called: what people know it as; its name in the trash can be another one.
+	local function find_again(folder_at, name, told_by, is_own, called, told)
+		--: is(folder_at, String); is(name, String); is(told_by, Optional(String)); is(is_own, Boolean); is(called, String)
 		--: is(told, Function({ Optional(String), String }, {}))
-		look(thing.in_folder(reach, folder_at, name), function(one, _)
-			if not one then return told(nil, "“" .. name .. "” no longer exists.") end
-			local now = thing.told_by(one)
-			if told_by and now and now ~= told_by then
-				if thing.part(types, one, "folders.folder.Folder") then return told(nil, "“" .. name .. "” was replaced by another folder.") end
-				if is_own then return told(nil, "“" .. name .. "” has changed on disk. To remove it, move it to the trash.") end
+		local at = thing.in_folder(reach, folder_at, name)
+		local is_in_trash = files.is_in_trash(at)
+		look(at, function(one, _)
+			if not one then return told(nil, "“" .. called .. (is_in_trash and "” is no longer in the trash." or "” no longer exists.")) end
+			local now, is_folder = thing.told_by(one), thing.part(types, one, "folders.folder.Folder") ~= nil
+			local is_file = not is_folder and thing.part(types, one, "files.file.File") ~= nil
+			-- Some servers have nothing to tell items apart by, and then don't for the one that is there now either.
+			if not told_by and (now or is_in_trash) then return told(nil, "Can't tell whether “" .. called .. "” is still the same item.") end
+			if is_in_trash then
+				if not told_by or not now or not told_bys.is_same_item(told_by, now) then return told(nil, "“" .. called .. "” is no longer in the trash. Another item has its name there now.") end
+			elseif told_by and now ~= told_by and (is_file and is_own or not (now and told_bys.is_same_item(told_by, now))) then
+				if is_folder then return told(nil, "“" .. called .. "” was replaced by another folder.") end
+				if not is_file or told_bys.is_of_file(told_by) == false then return told(nil, "“" .. called .. "” was replaced by another item.") end
+				if is_own then return told(nil, "“" .. called .. "” has changed on disk. To remove it, move it to the trash.") end
 			end
 			told(one.seen, "")
 		end)
 	end
-	--: is_function(find_again, { String, String, Optional(String), Boolean, Function({ Optional(String), String }, {}) }, {})
+	--: is_function(find_again, { String, String, Optional(String), Boolean, String, Function({ Optional(String), String }, {}) }, {})
 
 	local function losses_text(verb, losses)
 		--: is(verb, String); is(losses, List(results.Loss))
@@ -306,10 +318,9 @@ function M.new(o)
 				o.moved(at, to_at, name)
 				o.changed(folder_at)
 				o.changed(to_folder_at)
-				look(to_at, function(there)
-					local step = { folder_at = folder_at, name = name, to_folder_at = to_folder_at, to_name = to_name, told_by = there and thing.told_by(there) } --: is(step, Step)
-					told(step, "")
-				end)
+				-- It's the item that was looked at, or put_in_trash would have failed. What has the name by now can be another one.
+				local step = { folder_at = folder_at, name = name, to_folder_at = to_folder_at, to_name = to_name, told_by = thing.told_by(one) } --: is(step, Step)
+				told(step, "")
 			end, as)
 		end)
 	end
@@ -366,7 +377,7 @@ function M.new(o)
 				local one = steps[#steps + 1 - i]
 				if not one or one.is_back then return done(nil) end
 				if is_stopped then return done(way.STOPPED) end
-				find_again(one.to_folder_at, one.to_name, one.told_by, false, function(seen, trouble)
+				find_again(one.to_folder_at, one.to_name, one.told_by, false, files.is_in_trash(thing.in_folder(reach, one.to_folder_at, one.to_name)) and one.name or one.to_name, function(seen, trouble)
 					if not seen then return done(trouble) end
 					-- It came out of the trash: the trash takes it again, under a name that it chooses, with what it had noted.
 					if one.noted then
@@ -387,7 +398,7 @@ function M.new(o)
 				local one = steps[i]
 				if not one or not one.is_back then return done(nil) end
 				if is_stopped then return done(way.STOPPED) end
-				find_again(one.folder_at, one.name, one.told_by, false, function(seen, trouble)
+				find_again(one.folder_at, one.name, one.told_by, false, files.is_in_trash(thing.in_folder(reach, one.folder_at, one.name)) and one.to_name or one.name, function(seen, trouble)
 					if not seen then return done(trouble) end
 					if files.is_in_trash(thing.in_folder(reach, one.to_folder_at, one.to_name)) then
 						return throw_away(seen, one.folder_at, one.name, function(again, why)
@@ -450,10 +461,10 @@ function M.new(o)
 	end
 	--: is_function(in_batches, { String, String, Function({ Number }, { Optional(folders.ToMove) }), Function({ Number, folders.MovedItem }, {}), Function({}, { Boolean }), Told }, {})
 
-	-- As `moves`, for many from one folder to another. new_names: where they differ. folders: the status of those that are folders, as only the same one may be moved back.
+	-- As `moves`, for many from one folder to another. new_names: where they differ. marks: the status of those that aren't files, as only the same one may be moved back; another file counts as the same (above).
 	-- back_count: so many, from the first on, are back where they were.
-	local function moves_of_many(text, from_at, to_at, names, new_names, folders, back_count)
-		--: is(text, String); is(from_at, String); is(to_at, String); is(names, List(String)); is(new_names, Map(String, String)); is(folders, Map(String, String)); is(back_count, Number)
+	local function moves_of_many(text, from_at, to_at, names, new_names, marks, back_count)
+		--: is(text, String); is(from_at, String); is(to_at, String); is(names, List(String)); is(new_names, Map(String, String)); is(marks, Map(String, String)); is(back_count, Number)
 		local is_stopped = false
 		local function stopped() return is_stopped end
 		return { text = text, stop = function() is_stopped = true end, brought = function(is_forth)
@@ -461,11 +472,11 @@ function M.new(o)
 			for i, name in ipairs(names) do if is_forth == (i > back_count) then there[#there + 1] = is_forth and new_names[name] or name end end
 			return all_in(is_forth and to_at or from_at, there)
 		end, kept = function()
-			local items, renamed_ones, marks = {}, {}, {} --: is(items, List(Json)); is(renamed_ones, Map(String, Json)); is(marks, Map(String, Json))
+			local items, renamed_ones, folders = {}, {}, {} --: is(items, List(Json)); is(renamed_ones, Map(String, Json)); is(folders, Map(String, Json))
 			for i, name in ipairs(names) do items[i] = name end
 			for name, new in pairs(new_names) do renamed_ones[name] = new end
-			for name, mark in pairs(folders) do marks[name] = mark end
-			return object({ is = "moves of many", text = text, from = from_at, to = to_at, names = list(items), new_names = object(renamed_ones), folders = object(marks), back_count = back_count })
+			for name, mark in pairs(marks) do folders[name] = mark end
+			return object({ is = "moves of many", text = text, from = from_at, to = to_at, names = list(items), new_names = object(renamed_ones), folders = object(folders), back_count = back_count })
 		end, back = function(told)
 			local function ended(why) told(why or back_count < #names and way.STOPPED or nil) end
 			--: is(ended, Told)
@@ -473,7 +484,7 @@ function M.new(o)
 			local first = back_count
 			in_batches(to_at, from_at, function(i)
 				local name = names[first + i]
-				return name and { name = new_names[name] or name, mark = folders[name] or "", to_name = name } or nil
+				return name and { name = new_names[name] or name, mark = marks[name] or "file", to_name = name } or nil
 			end, function() back_count = back_count + 1 end, stopped, ended)
 		end, forth = function(told)
 			local function ended(why) told(why or back_count > 0 and way.STOPPED or nil) end
@@ -482,7 +493,7 @@ function M.new(o)
 			local first = back_count
 			in_batches(from_at, to_at, function(i)
 				local name = i <= first and names[first + 1 - i] or nil
-				return name and { name = name, mark = folders[name] or "", to_name = "" } or nil
+				return name and { name = name, mark = marks[name] or "file", to_name = "" } or nil
 			end, function(i, now)
 				local name = names[first + 1 - i]
 				if name then new_names[name] = now.name ~= name and now.name or nil end
@@ -493,7 +504,7 @@ function M.new(o)
 	--: is_function(moves_of_many, { String, String, String, List(String), Map(String, String), Map(String, String), Number }, { Change })
 
 	local move
-	-- If already the first can't be moved this way, they are moved one by one, which can also copy to another disk.
+	-- If already the first can't be moved this way, they are moved one by one, which can also copy to another disk. So are those of the trash, each of which has to be the same item when it's undone.
 	local function move_many(all, many, to_folder_at, verb, told)
 		--: is(all, List(Thing)); is(many, way.Many); is(to_folder_at, String); is(verb, String); is(told, Done)
 		local steps, from_at, to_at = results.steps_with_progress(), thing.place(many.folder_at), thing.place(to_folder_at)
@@ -501,18 +512,19 @@ function M.new(o)
 			told(nil, "")
 			return steps.running
 		end
-		local names, new_names, folders = {}, {}, {} --: is(names, List(String)); is(new_names, Map(String, String)); is(folders, Map(String, String))
-		in_batches(from_at, to_at, function(i) return i <= many.count and { name = many.name(i), mark = many.status(i), to_name = "" } or nil end, function(i, now)
+		local names, new_names, marks = {}, {}, {} --: is(names, List(String)); is(new_names, Map(String, String)); is(marks, Map(String, String))
+		local is_of_trash = files.is_in_trash(many.at(1)) or files.is_in_trash(thing.in_folder(reach, to_at, many.name(1)))
+		in_batches(from_at, to_at, function(i) return not is_of_trash and i <= many.count and { name = many.name(i), mark = many.status(i), to_name = "" } or nil end, function(i, now)
 			local name = many.name(i)
 			names[#names + 1] = name
 			if now.name ~= name then new_names[name] = now.name end
-			if many.is_folder(i) then folders[name] = now.mark end
+			if now.mark:match("^%a+") ~= "file" then marks[name] = now.mark end
 			if i % BATCH == 0 or i == many.count then steps.tell_progress({ done = i, total = many.count, unit = "files" }) end
 		end, steps.is_stopped, function(why)
-			local change = #names > 0 and moves_of_many(called(verb, all, #names), from_at, to_at, names, new_names, folders, 0) or nil
+			local change = #names > 0 and moves_of_many(called(verb, all, #names), from_at, to_at, names, new_names, marks, 0) or nil
 			if steps.is_stopped() then return told(change, "Moving was stopped.") end
 			local whole = o.many and o.many.whole
-			if change or not why or not whole then return told(change, why or "") end
+			if change or not why and not is_of_trash or not whole then return told(change, why or "") end
 			local stop = whole(all, function(each) steps.now(move(each, to_folder_at, verb, told)) end)
 			steps.now({ stop = function()
 				stop()
@@ -615,7 +627,7 @@ function M.new(o)
 			-- Check all of them first, so that either all or none are removed.
 			in_turn(#names, function(i, done)
 				local name = names[i] or ""
-				find_again(folder_at, name, told_by[i] ~= "" and told_by[i] or nil, true, function(seen, why)
+				find_again(folder_at, name, told_by[i] ~= "" and told_by[i] or nil, true, name, function(seen, why)
 					if not seen then return done(why) end
 					all[#all + 1] = { at = thing.place(seen), seen = seen, type = "", name = name, value = {}, can = {} }
 					done(nil)
@@ -843,7 +855,7 @@ function M.new(o)
 			--: is(from, String); is(to, String)
 			--: is(told, Told)
 			local at, to_at = thing.in_folder(reach, folder_at, from), thing.in_folder(reach, folder_at, to)
-			find_again(folder_at, from, told_by, false, function(seen, trouble)
+			find_again(folder_at, from, told_by, false, from, function(seen, trouble)
 				if not seen then return told(trouble) end
 				reach.call(seen, "rename", to, function(result)
 					if result.is ~= "done" then return why_not(folder_at, to, results.why(result), function(why) why_with(seen, from, why or "", told) end) end
@@ -866,7 +878,7 @@ function M.new(o)
 		--: is(at, String); is(name, String); is(told_by, Optional(String))
 		return { text = "create folder “" .. name .. "”", brought = function(is_forth) return is_forth and all_in(at, { name }) or {} end, kept = function() return object(with_mark({ is = "new folder", at = at, name = name }, told_by)) end, back = function(told)
 			local own = thing.in_folder(reach, at, name)
-			find_again(at, name, told_by, true, function(seen, trouble)
+			find_again(at, name, told_by, true, name, function(seen, trouble)
 				if not seen then return told(trouble) end
 				reach.call(seen, "remove_if_empty", nil, function(result)
 					o.changed(at)
@@ -914,7 +926,7 @@ function M.new(o)
 			in_turn(#links, function(i, done)
 				local one = links[i]
 				if not one then return done(nil) end
-				find_again(folder_at, one.name, one.told_by ~= "" and one.told_by or nil, true, function(seen, why)
+				find_again(folder_at, one.name, one.told_by ~= "" and one.told_by or nil, true, one.name, function(seen, why)
 					if not seen then return done(why) end
 					all[#all + 1] = seen
 					done(nil)

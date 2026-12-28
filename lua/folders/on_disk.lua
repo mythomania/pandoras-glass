@@ -34,7 +34,7 @@ local space_use = require("disks.space_use")
 --: Outline = { names = List(String), is_folder = Map(Number, Boolean), sizes = Map(Number, Number), times = Map(Number, Number), hidden = Map(Number, Boolean), marks = List(String), entry = Function({ Number }, { Optional(folders.Entry) }) }
 --: Glance = { count = Number, names = List(String) }
 --: Outlined = { outline = Function({ Function({ Optional(Outline), String }, {}) }, {}), glance = Function({ Number, Function({ Optional(Glance), String }, {}) }, {}) }
--- mark: of an Outline, "": whatever has the name now. to_name: "": its own, with a number if that is taken
+-- mark: of an Outline, "": whatever has the name now; "file": any file. to_name: "": its own, with a number if that is taken
 --: local Nothing = results.Nothing
 --: local Value = apart_values.Value
 --: local Status = on_disk.Status
@@ -84,7 +84,7 @@ return function(options)
 	end
 	--: is_function(is_same, { Optional(Known), Optional(Known) }, { Boolean })
 
-	-- Must use the same fields as disk_work's comparison.
+	-- Must use the same fields as disk_work's comparison. folders.told_by reads it.
 	local function told_by(status)
 		--: is(status, Status)
 		local own = ("%s %.0f %.0f %s"):format(status.kind, status.device, status.number, status.born)

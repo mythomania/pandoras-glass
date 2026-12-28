@@ -8,7 +8,7 @@
 --   Deleting: ask(items, from, as): asks, and deletes them if that's what the user wants. While it's asking, another ask is ignored, so a held key asks once
 --     as: how it's asked when the items aren't named one by one, as for emptying the trash: the question, the button that does it, and the first line below the question; nil: as for these items
 --     stop(from): stops what was started in that window -> whether there was anything. What is already deleted is gone
---   Item: path, and told_by as displayed: it fails if something else is there now. through: the path of a link that it was opened by
+--   Item: path, and told_by as displayed: it fails if something else is there now. nil: what is there when it's counted for the question, and nothing else later. through: the path of a link that it was opened by
 --
 --   Links are deleted themselves, never their targets. Folders that contain a mount point aren't deleted, since that may be a whole disk.
 local changes = require("things.changes")
@@ -60,9 +60,9 @@ function M.new(o)
 	--: is(o, Options)
 	local is_asking, now = false, {} --: is(now, List(Now))
 
-	-- Counts everything, without following links. counted(nil), or counted(why it can't be deleted).
-	local function count(items, sum, counted)
-		--: is(items, List(Item)); is(sum, Counted); is(counted, Function({ Optional(String) }, {}))
+	-- Counts everything, without following links. counted(nil), or counted(why it can't be deleted). seen: gets the items as they were counted.
+	local function count(items, sum, seen, counted)
+		--: is(items, List(Item)); is(sum, Counted); is(seen, List(Item)); is(counted, Function({ Optional(String) }, {}))
 		local steps = results.steps()
 		-- The folders left to look into, with the file system that they have to be on.
 		local left = {} --: is(left, List({ path = String, folder = folders.Folder, on = Optional(Number) }))
@@ -104,6 +104,7 @@ function M.new(o)
 				if found.is == "stopped" then return end
 				if found.is ~= "done" then return counted(results.why(found)) end
 				local entry = found.value
+				seen[i] = { path = item.path, told_by = entry.told_by, through = item.through }
 				sum.kind, sum.leads_to = entry.is, entry.is == "link" and entry.leads_to or ""
 				local why = add(entry, item.path, o.file_system_of(parent))
 				if why then return counted(why) end
@@ -114,7 +115,7 @@ function M.new(o)
 		begin(1)
 		return steps.running
 	end
-	--: is_function(count, { List(Item), Counted, Function({ Optional(String) }, {}) }, { results.Running })
+	--: is_function(count, { List(Item), Counted, List(Item), Function({ Optional(String) }, {}) }, { results.Running })
 
 	-- One after the other, until one fails.
 	local function delete(items, from)
@@ -217,10 +218,11 @@ function M.new(o)
 		local first = items[1]
 		if is_asking or not first then return end
 		is_asking = true
+		local seen = {} --: is(seen, List(Item))
 		local noted, sum = changes.new(), { links = 0, files = 0, folders = 0, bytes = 0, kind = "", leads_to = "" } --: is(sum, Counted)
 		local text, is_ready = "Counting…", false
 		local _, name = split(first.path)
-		local counting = count(items, sum, function(why)
+		local counting = count(items, sum, seen, function(why)
 			text, is_ready = why or about(items, sum, as), why == nil
 			noted:wrote("counted")
 		end)
@@ -230,7 +232,7 @@ function M.new(o)
 		end, is_ready = function()
 			noted:read("counted")
 			return is_ready
-		end, yes = as and as.yes or "Delete", run = function() delete(items, from) end, closed = function()
+		end, yes = as and as.yes or "Delete", run = function() delete(seen, from) end, closed = function()
 			is_asking = false
 			counting.stop()
 		end })

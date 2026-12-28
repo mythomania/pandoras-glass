@@ -35,7 +35,7 @@ file system. The path survives exactly the first of those. So neither alone is e
 
 1. **The path stands and the token is the same:** it is the thing.
 2. **The path stands with another token:** it is the same thing, and the record takes the new token (the coordinator's answer: "the path wins"). That is a save by
-   rename, by any program and for any kind of file. The exception is rule 5.
+   rename, by any program and for any kind of file. The exceptions are rules 5 and 8.
 3. **The path is gone:** the record's token is searched at once, only where the thing was: in the deepest folder of its path that still exists, each entry is tried in
    place of the missing name, with the rest of the path kept. That finds a rename, and a rename of any folder above it. A folder with more than 5000 entries isn't
    looked through (my pick: each entry is one look at the disk while the program waits; 5000 took about 50 ms here), and after 3 searches of
@@ -48,6 +48,10 @@ file system. The path survives exactly the first of those. So neither alone is e
    rule 2 holds: the default for what wasn't seen is "the same thing".
 6. **A copy has no key.** It gets its own when something keeps it.
 7. **A move to another file system** leaves the thing "Missing": the token doesn't cross, and nothing else is tried (the coordinator's answer).
+8. **In the trash, the path says nothing** (the coordinator's rule): a name there is given again once its item is gone, so another token at the path is another thing at once. It's also
+   compared whenever something asks for the key of a path there.
+
+When this program moves something, whatever was recorded at the new path before has lost it, as nothing was there a moment ago.
 
 When a record gets another path, every record below it gets its path changed with it, and whoever follows the table hears of each (`keeping.follow`): the program shows
 windows on it again where it is (`program.lua`'s `after_move`, the same code that runs after a move made in the program), and rewrites the paths in the look settings
