@@ -14,6 +14,7 @@ return {
 		{ "lua/", "lua/" },
 		-- The programs that the compiler's tests run in a page use the library as the page does.
 		{ "check/javascript/tests/page/", "lua/" },
+		{ "tests/", "lua/", "tests/" },
 		{ "check/", "check/" },
 		{ "page/", "lua/" },
 		{ "tools/dbus/", "lua/" },
@@ -34,6 +35,9 @@ return {
 		["lua/windows.lua"] = true,
 		["lua/everything/start.lua"] = true,
 		["lua/sandbox.lua"] = true,
+		["tests/run.lua"] = true,
+		["tests/bind/run.lua"] = true,
+		["tests/locked/calls.lua"] = true,
 		["tools/claims/keep.lua"] = true,
 		["tools/claims/write.lua"] = true,
 		["tools/dbus/write.lua"] = true,

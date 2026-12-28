@@ -1,0 +1,13 @@
+#!/bin/sh
+# The repository's LuaJIT for glibc, with the AddressSanitizer of the C compiler loaded before all else: what a library that was
+# built with -fsanitize=address does with memory is looked at, and all that is allocated and freed.
+set -eu
+root=$(cd "$(dirname "$0")/../.." && pwd)
+cc=${CC:-cc}
+case $(uname -m) in
+	x86_64) loader=ld-linux-x86-64.so.2 luajit=luajit-gnu-bin ;;
+	aarch64) loader=ld-linux-aarch64.so.1 luajit=luajit-gnu-aarch64-bin ;;
+esac
+libc=$("$cc" -print-file-name=libc.so.6)
+LD_PRELOAD=$("$cc" -print-file-name=libasan.so) ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=0:detect_stack_use_after_return=0} \
+	exec "$(dirname "$(realpath "$libc")")/$loader" "$root/bin/$luajit" "$@"
