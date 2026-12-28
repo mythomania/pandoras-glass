@@ -600,6 +600,18 @@ The user went through docs/questions.md. Their words, by entry:
   on one line: "irrelevant, formatter should be configurable/composable". Asked: "also is tree sitter lua too slow for us"
   (not measured yet); "transition rate matrix useful at all?"; "roadmap now?".
 
+- December 28, decisions on annotations and consistency. What the checker infers goes into the source: "inferred annotation ->
+  autofix?", "write it in", "similarly with the future immutable/linear work". What counts as inferable was said on
+  December 23: "maximal intent with minimal marginal annotations, but mandatory annotations (etc) where intent would otherwise
+  be missing"; "inference should collect candidates from everything in scope". `check/` doesn't do this yet: it demands the
+  type of every parameter whose fields are used. Edits after which a written annotation no longer fits: "however rare,
+  possibly we shouldn't build it and instead leave a 'landmine' that tells any future user to build it only when needed" (a
+  leaning). "writing annotations and formatting should be configurable but enabled by default? kinda like golang"; "we should
+  enforce consistency by default :) we just shouldn't care whose consistency". Agreed to: with no majority to go by, a person
+  is asked; what can't be rewritten safely is reported, not rewritten. Proposed by the assistant and not ruled on: a form
+  without a choice takes the one the code uses most, written into the settings once; the check command writes, continuous
+  integration only checks, the app writes on Ctrl+S.
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
