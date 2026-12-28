@@ -1,5 +1,5 @@
 -- What a look can say, once as CSS and once as a display list (draw.list), for
--- tests/looks/compare.lua to compare. Each case is drawn in a cell of 160 x 160
+-- tests/by_hand/looks_test.lua to compare. Each case is drawn in a cell of 160 x 160
 -- pixels, over white.
 --
 --   cases(list, pictures, text) -> { { name, html, draw = function(list) } }

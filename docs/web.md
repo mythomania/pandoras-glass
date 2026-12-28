@@ -1,8 +1,5 @@
 # One UI for windows and web pages
 
-> The programs under `tests/` that this page names were removed on December 28, 2026 (they are in the history at
-> 04d9584b). What they found is as it stood then; nothing runs them now.
-
 A UI is described once, by meaning rather than by boxes. `ui.shown` displays it in a window, `ui.page` and `ui.markup` turn it into HTML and CSS of the kind a person would write: real buttons, tables and dialogs, readable without scripts.
 In a page, the UI code runs in the browser (javascript.md), and the data stays with the program.
 
@@ -65,7 +62,7 @@ Making them all takes 0.5 s of work, spread over about 2 s. In larger tables, th
 - Browsers scroll to content that sticks out because it's `turned` or `scaled`.
 - The page's Content-Security-Policy blocks inline styles, so a plane's picture and marks only appear once the script has run.
 
-`tests/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `tests/plane_test.lua` compares planes.
+`tests/by_hand/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `tests/by_hand/plane_test.lua` compares planes. They take minutes and run in the development shell: `nix develop --command bin/luajit tests/all.lua page plane`.
 
 ## Connecting other devices
 

@@ -51,7 +51,9 @@ local function find(content)
 				if not name then continue end
 				local _, last = inner:find("\n", math.max(entry.last, 1), true)
 				if inner:sub(entry.last, entry.last) == "\n" then last = entry.last end
-				entries[#entries + 1] = { name = name, from_byte = inner_from + entry.from, to_byte = inner_from - 1 + (last or #inner), value = is_sound(one) and values.value(one) or nil }
+				local value = nil --: is(value, Optional(json.Json))
+				if is_sound(one) then value = values.value(one) end
+				entries[#entries + 1] = { name = name, from_byte = inner_from + entry.from, to_byte = inner_from - 1 + (last or #inner), value = value }
 			end
 			return { entries = entries, inner_from = inner_from, inner_to = at, body_from = next_at - 1, ends = ends }
 		end

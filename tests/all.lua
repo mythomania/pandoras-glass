@@ -8,6 +8,8 @@
 local ROOT = arg[0]:match("^(.*)/tests/[^/]*$") or "."
 local programs, building = dofile(ROOT .. "/tests/bind/building.lua")(ROOT, "tests/all.lua")
 local root = programs.root
+-- Files that take minutes, in parts that run at the same time: what the names of their tests contain. Each has to be in one.
+local PARTS = { page = { "in_chromium", "in_firefox" } }
 
 programs.main("all.lua", function()
 	return programs.temporary(function(folder)
@@ -31,7 +33,9 @@ programs.main("all.lua", function()
 		bind("words", "words")
 		for _, name in ipairs(programs.names(root .. "/tests/by_hand", "_test%.lua$")) do
 			local own = name:gsub("_test%.lua$", "")
-			add(own, programs.luajit({ root .. "/tests/run.lua", "by_hand/" .. own }))
+			for _, part in ipairs(PARTS[own] or { "" }) do
+				add(own .. (part ~= "" and " " .. part or ""), programs.luajit({ root .. "/tests/run.lua", "by_hand/" .. own, part ~= "" and part or nil }))
+			end
 		end
 		for _, library in ipairs({ "box3d", "libc", "harfbuzz", "ffmpeg", "rows" }) do
 			bind("fewer " .. library, "fewer", library)
