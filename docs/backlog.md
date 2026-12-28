@@ -21,6 +21,9 @@ These come before everything below, as annotating and formatting now would write
    animated one is asked for a moment. The viewer knows nothing about files, paths or the next item. Functions make an `ImageField` from
    a file's content, an SVG or a shader. The window steps to the next item and picks the view. Open: how an image says "not there yet";
    what "actual size" is without pixels; a shader that never ends can freeze the desktop.
+   The trial is on the branch `image-fields` (report a2c8b18b500683443), not merged: one interface held for all three, and stepping works.
+   Before the real viewer is built on it: a turned picture takes 53 to 341 ms a frame, as the edges of turned shapes are worked out
+   on the processor; "not there yet", "nothing here" and "reading failed" look the same; the app has no GLSL compiler; `w` and `h`.
 3. **The text editor the same way,** as the first view that also changes what it shows. Then the other views in `lua/everything/ways/`.
 4. **`File` designed anew.** The assistant's judgment, which the user hasn't ruled on: the file is one reference that stays the same
    through every save, and its content at one moment is something else, which never changes and can only be read. The four functions
@@ -127,6 +130,9 @@ might as well think carefully about it".
 "minor perf improvements" that the user expected to be here. Neither is started or designed. The source stays ordinary Lua and still
 has to run on the stock LuaJIT, only slower (the assistant's condition).
 
+In a fork of our own, as patches in this repository that `tools/luajit.lua` puts on the pinned version, one for each improvement. After every
+update, the result is compared with the unchanged LuaJIT on random programs, as a patch can still apply and be wrong.
+
 - **64-bit integers that aren't boxed.** By another session, compiled code already calculates with them natively; what costs is keeping
   one in a table or taking it out of a trace.
 - **Vectorizing plain loops** by itself, for the simple cases.
@@ -156,6 +162,10 @@ has to run on the stock LuaJIT, only slower (the assistant's condition).
   effects, coroutines, two return values. Two mistakes can be fixed before that: reading can't end with "unclear", and what did happen
   but failed afterwards ("it was renamed, but can't be found") isn't "unclear". Where an answer is there at once, nothing should use a
   callback at all.
+- `tests/by_hand/running_test.lua` can leave its endless loops running: 12 were found after five hours, each using a whole core. They
+  have to end with the test, also when it is stopped or fails.
+- The warning before a disk is divided also names volumes that are really empty, as the app can't tell them from those whose format it
+  doesn't recognize.
 - `terminals: interrupts_here` fails now and then, about 1 in 8 under load; the cause isn't known.
 - `inline_for_typechecking()` was settled on December 23 for any function, and then left out when the checker was written, without a
   decision. Unfolding doesn't always end (a function passed to itself), which has to be noticed.

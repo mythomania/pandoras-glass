@@ -678,6 +678,8 @@ The user went through docs/questions.md. Their words, by entry:
   From other sessions, December 19 to 22: "no i mean vectorizing plain loops"; "isnt vectorization trivial"; "why not fork luajit";
   "not having real 64 bit ops in luajit" is "not ideal".
 
+- December 29, how LuaJIT is changed: "own fork, i aint touching mike palls stuff with a 100 foot stick"; "patchset?".
+
 ### Said from December 23 to 28, written down on December 29
 
 A comparison of the whole conversation with these pages found that this was missing.
