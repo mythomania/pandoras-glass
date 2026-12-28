@@ -850,7 +850,13 @@ history at 04d9584b.
 again", so it is kept and run. That is for this folder only; the other two stay removed. `check/tests/attacks.lua` is the
 collection of programs written to get something unsound past the type checker; `docs/types.md`, "Implementation and tests", says
 how it is run and what the first run after the restoring found. Open: what of it runs with every `check/all`. Taken until that is
-settled: nothing does, and `check/tests/all` is run by hand after a change to the checker.
+settled: the programs that attack it, those with a known outcome, and the guard of what it keeps between runs and of its processes
+(`tests/attack_test.lua`, `tests/known_test.lua`, `tests/kept_test.lua`; together under a second more for a run that finds everything
+kept); `check/tests/all` is run by hand after a change to the checker.
+
+Also open: the mistakes that `check/tests/mistakes` plants in `kept.lua`, `uses.lua`, `workers.lua` and `check.lua` and that only cost
+time, or that an error elsewhere hides, are not in `unnoticed.txt`, so a run with another seed can name one. Taken: none was added
+there; whether they are listed is the user's to say.
 
 ## Things found again after another program moved them (December 28, 2026)
 

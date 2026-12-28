@@ -8,11 +8,12 @@
 local outside = ...
 local mistakes = require("tests.mistakes")
 
-local FILES = { "annotations", "assigned", "checker", "closing", "definitions", "generics", "library", "names", "parameters", "paths", "patterns", "reasons", "scan",
-	"types", "walk" }
+local FILES = { "annotations", "assigned", "check", "checker", "closing", "definitions", "generics", "interface", "kept", "library", "names", "parameters", "paths",
+	"patterns", "reasons", "scan", "types", "uses", "walk", "workers" }
+
 -- The quick tests first, as the first that fails ends it.
 local TESTS = {
-	{ "known" }, { "attack" }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
+	{ "known" }, { "attack" }, { "kept", 6 }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
 	{ "fields", 80 }, { "routes", 80 }, { "instances", 80 }, { "parameters", 80 }, { "functions", 80 }, { "order", 12 }, { "alone", 60 }, { "random", 2 }, { "growth" }, { "hostile" },
 }
 local NAMES = { "names", outside.directory .. ".." }
@@ -88,6 +89,13 @@ local function run(test)
 		given[name] = value
 	end
 	given.arguments = type(test[2]) == "number" and { seed, tostring(test[2]) } or { test[2] }
+	-- That one loads the checker from what it reads, as it runs check.lua, which no file can require.
+	if planted and test[1] == "kept" then
+		function given.read(path)
+			return path == outside.directory .. planted.file .. ".lua" and planted.source:sub(1, planted.from - 1) .. planted.text
+				.. planted.source:sub(planted.to + 1) or outside.read(path)
+		end
+	end
 	local printed = {}
 	function given.print(text)
 		printed[#printed + 1] = text
