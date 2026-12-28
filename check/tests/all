@@ -29,6 +29,7 @@ result=0
 	split tests/functions_test.lua "$((programs * 20))"
 	split tests/variants_test.lua "$((programs * 8))"
 	split tests/library_test.lua "$((programs * 10))"
+	split tests/formatting_test.lua "$((programs / 2))"
 	for part in 0 1 2 3 4 5 6 7 8 9; do
 		echo "tests/moments_test.lua $part 10"
 	done
@@ -38,6 +39,7 @@ result=0
 	echo "tests/names_test.lua $root"
 	echo "tests/generated_test.lua $seed $count"
 	echo "tests/kept_test.lua $seed $((programs / 10))"
+	echo "places.lua"
 	echo "processes"
 	echo "corpus"
 	echo "names"

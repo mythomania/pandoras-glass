@@ -293,12 +293,14 @@ function M.compile(style, grammar, listed, looks)
 	end
 	--: is_function(chosen, { List(Compiled), Number, Boolean }, { Optional(Number) })
 
+	-- Where the language allows nothing between the two, as in `+=`, whose parts are tokens of their own.
+	local is_tight = {} --: is(is_tight, Set(Number))
 	local function gap_code(number)
 		--: is(number, Number)
 		local at = place_of(number)
 		local allowed = listed[at.inside .. "\t" .. at.after .. "\t" .. at.before]
 		if allowed == "none" or at.before == "annotation_end" then
-			codes[number] = NONE
+			codes[number], is_tight[number] = NONE, true
 			return NONE
 		elseif not allowed and at.after ~= "comment" and at.after ~= "long_comment" and at.before ~= "comment" and at.before ~= "long_comment" then
 			problem("the grammar has a place that isn't in lua/formatting/listed_places.lua: " .. named(at) .. ". See check/places.lua")
@@ -355,7 +357,7 @@ function M.compile(style, grammar, listed, looks)
 			local is_joined = case.answer == "joined"
 			local only = case.conditions[1]
 			if not only then
-				own = own or (is_joined and 1 or 0)
+				own = is_joined and 1 or own or 0
 				break
 			elseif #case.conditions == 1 and only.is == "same operator" and is_joined and not own then
 				own = 2
@@ -408,7 +410,7 @@ function M.compile(style, grammar, listed, looks)
 		end
 		-- An empty line would end the annotation.
 		if is_noted and own > LINE then own = LINE end
-		if own == NONE then
+		if own == NONE and not is_tight[place[i] or 0] then
 			local one, other = source:byte(ends[token[i - 1] or 0] or 0) or 0, source:byte((ends[(token[i] or 0) - 1] or 0) + 1) or 0
 			if IS_WORD[one] and IS_WORD[other] or FUSED[one * 256 + other] then own = SPACE end
 		end
@@ -450,7 +452,7 @@ function M.compile(style, grammar, listed, looks)
 			if kind == SEMICOLON and noted > 0 and looks.parts_notes then
 				local above, from = depth, (ends[t - 1] or 0) + 1
 				while above > 1 and (node_to[open[above] or 0] or 0) < from do above = above - 1 end
-				is_dropped = node_kind[open[above] or 0] == ANNOTATION_NODE
+				is_dropped = is_dropped or node_kind[open[above] or 0] == ANNOTATION_NODE
 			end
 			if kind ~= WHITESPACE and kind ~= MARKER and not is_dropped then
 				local from = (ends[t - 1] or 0) + 1
@@ -704,6 +706,13 @@ function M.compile(style, grammar, listed, looks)
 
 	-- Aligned gaps: rows are neighbors on consecutive lines, each of which begins with its own node. Of several gaps in a row, those on the left are done first.
 	local padding, rank = {}, {} --: is(padding, Map(Number, Number)); is(rank, Map(Number, Number))
+	-- Before the same thing in the same kind of node: `a =` and `["b"] =`.
+	local function is_alike(one, other)
+		--: is(one, Number); is(other, Number)
+		if one == other then return true end
+		local a, b = place_of(one), place_of(other)
+		return a.inside == b.inside and a.before == b.before
+	end
 	local function align()
 		local most = 1
 		for index, i in ipairs(rows) do
@@ -718,27 +727,26 @@ function M.compile(style, grammar, listed, looks)
 				for index, i in ipairs(group) do padding[i] = widest - (places[index] or 0) end
 				group, places, widest = {}, {}, 0
 			end
-			local moved, moved_line = 0, 0
-			local function shift(i)
-				--: is(i, Number)
-				moved, moved_line = 0, line[i] or 0
-				for index = #rows, 1, -1 do
-					local other = rows[index] or 0
-					if other < i and line[other] == moved_line then moved = moved + (padding[other] or 0) elseif (line[other] or 0) < moved_line then break end
+			-- How far those on the left have moved the row's gap with this index.
+			local function shift(at)
+				--: is(at, Number)
+				local moved, index = 0, at - 1
+				while index >= 1 and line[rows[index] or 0] == line[rows[at] or 0] do
+					moved, index = moved + (padding[rows[index] or 0] or 0), index - 1
 				end
 				return moved
 			end
 			--: is_function(shift, { Number }, { Number })
-			for _, i in ipairs(rows) do
+			for at, i in ipairs(rows) do
 				if rank[i] == round then
 					local node = owner[i] or 0
 					local start = first[node] or 0
 					local begins = start == 1 or (code[start] or 0) >= LINE
 					local before = group[#group]
-					local is_next = before and place[before] == place[i] and node_parent[owner[before] or 0] == node_parent[node] and line[i] == (line[before] or 0) + 1
+					local is_next = before and is_alike(place[before] or 0, place[i] or 0) and node_parent[owner[before] or 0] == node_parent[node] and line[i] == (line[before] or 0) + 1
 					if not is_next then close() end
 					if begins and line[start] == line[i] then
-						local own = (column[i] or 0) + (round > 1 and shift(i) or 0)
+						local own = (column[i] or 0) + (round > 1 and shift(at) or 0)
 						group[#group + 1], places[#places + 1] = i, own
 						widest = math.max(widest, own)
 					end

@@ -67,6 +67,7 @@ return {
 		["lua/linux/terminal_keeper_start.lua"] = true,
 		["lua/apart/start.lua"] = true,
 		["tools/inline.lua"] = true,
+		["tools/formatted.lua"] = true,
 		["tools/windows/shut.lua"] = true,
 		["tools/windows/icon.lua"] = true,
 		["tools/windows/package.lua"] = true,
@@ -74,8 +75,11 @@ return {
 		["tools/kernel/facts.lua"] = true,
 	},
 
-	-- How the code is written: the module of lua/ with the style, a value of lua/formatting/style.lua.
-	formatting = { style = "formatting.plainest" },
+	-- How the code is written. style: the module of lua/ that returns it, a value of lua/formatting/style.lua
+	--   writes: format.lua changes the files; false: it only says which it would change, and fails if there are any
+	--   is_on: check/all formats all files, and the generators in tools/ what they write. False until all files were formatted in a commit of its own;
+	--     true belongs into that commit
+	formatting = { style = "formatting.repository", writes = true, is_on = false },
 
 	-- The files with the rules of form (check/form/rules.lua), which check/form.lua checks: one set.
 	forms = {},

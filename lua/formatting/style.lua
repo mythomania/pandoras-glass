@@ -511,7 +511,14 @@ function M.faults(style, questions)
 		if known.can_line then ask("depth", place, in_place(place), neighbors, nil) end
 	end
 	for _, join in ipairs(questions.joins) do
-		ask("run", { inside = join.parent, after = join.field, before = join.child }, "of " .. join.child .. " as " .. join.field .. " of " .. join.parent, { next = nil, last = nil }, nil)
+		local own = ask("run", { inside = join.parent, after = join.field, before = join.child }, "of " .. join.child .. " as " .. join.field .. " of " .. join.parent, { next = nil, last = nil }, nil)
+		for _, case in ipairs(M.cases(own)) do
+			local only = case.conditions[1]
+			if only and (#case.conditions > 1 or only.is ~= "same operator" or case.answer ~= "joined") then
+				fault("not allowed", "whether " .. join.child .. " as " .. join.field .. " of " .. join.parent .. " is joined to it depends on something, and only same_operator() can join two")
+				break
+			end
+		end
 	end
 	local choices = {} --: is(choices, List(String))
 	for choice in pairs(questions.spellings) do choices[#choices + 1] = choice end

@@ -107,7 +107,7 @@ function M.compile(style, grammar)
 	local STRING, LONG_STRING, NUMBER, MARK = number_of("string"), number_of("long_string"), number_of("number"), number_of("byte_order_mark")
 	local OPEN, CLOSE, OPEN_BRACKET, CLOSE_BRACKET = number_of("("), number_of(")"), number_of("["), number_of("]")
 	local COMMA, SEMICOLON, PERIOD, SAFE, BAR, BARS, ARROW, DO = number_of(","), number_of(";"), number_of("."), number_of("?."), number_of("|"), number_of("||"), number_of("->"), number_of("do")
-	local EQUAL, UNEQUAL = number_of("=="), number_of("~=")
+	local EQUAL, UNEQUAL, RETURNS = number_of("=="), number_of("~="), number_of("return")
 	local CALL, METHOD_CALL, INDEX, ITEM, TABLE, TEXT = node_of("Call"), node_of("MethodCall"), node_of("Index"), node_of("Item"), node_of("Table"), node_of("String")
 	local FUNCTION, RETURN, ANNOTATION, DECLARATION, COMPOUND = node_of("Function"), node_of("Return"), node_of("Annotation"), node_of("FunctionDecl"), node_of("CompoundAssign")
 	local BINARY, UNARY, TERNARY = node_of("Binary"), node_of("Unary"), node_of("Ternary")
@@ -179,6 +179,20 @@ function M.compile(style, grammar)
 		end
 		--: is_function(is_last, { Number }, { Boolean })
 
+		-- Whether nothing but a semicolon is between the end of the body and the "end" at `to`. An arrow function has no place for one.
+		local function ends_at(body, to)
+			--: is(body, Number); is(to, Number)
+			return last[body] == to - 1 or last[body] == to - 2 and kind_at(to - 1) == SEMICOLON
+		end
+		local function without_end(body, to)
+			--: is(body, Number); is(to, Number)
+			local final = last[body] or 0
+			if final == to - 2 then instead(to - 1, " ") end
+			-- The one that this round has put there.
+			local put = behind[final]
+			if put then behind[final] = put:gsub(";$", "") end
+			instead(to, " ")
+		end
 		local function close_function(node)
 			--: is(node, Number)
 			local from, to = first[node] or 0, last[node] or 0
@@ -191,10 +205,10 @@ function M.compile(style, grammar)
 				while kind_at(arrow) ~= ARROW do arrow = arrow + 1 end
 				local has_do = kind_at(arrow + 1) == DO
 				local return_at = first[body] or 0
-				if wants.functions == "arrow" and has_do and is_value and is_last(node) and return_at == arrow + 2 and last[body] == to - 1 then
+				if wants.functions == "arrow" and has_do and is_value and is_last(node) and return_at == arrow + 2 and ends_at(body, to) then
 					instead(arrow + 1, " ")
 					instead(return_at, " ")
-					instead(to, " ")
+					without_end(body, to)
 				elseif wants.functions == "function" or wants.functions == "arrow" and has_do then
 					if own == BARS then
 						instead(from, " function()")
@@ -228,12 +242,12 @@ function M.compile(style, grammar)
 				end
 			elseif wants.functions == "arrow" and is_value and is_last(node) then
 				local return_at = first[body] or 0
-				if kind_at(return_at - 1) == CLOSE and kind_at(from + 1) == OPEN and last[body] == to - 1 then
+				if kind_at(return_at - 1) == CLOSE and kind_at(from + 1) == OPEN and ends_at(body, to) then
 					instead(from, " ")
 					instead(from + 1, " |")
 					instead(return_at - 1, "| ->")
 					instead(return_at, " ")
-					instead(to, " ")
+					without_end(body, to)
 				end
 			end
 		end
@@ -249,7 +263,9 @@ function M.compile(style, grammar)
 			if IS_CALLED[own] then called_end = last_code end
 			if IS_BLOCK[own_field] then
 				statement_end = last_code
-				if semicolons == "always" and own ~= ANNOTATION and kind ~= SEMICOLON then after(last_code, ";") end
+				-- `x -> y` returns y without saying so, and nothing can end that.
+				local is_unsaid = own == RETURN and kind_at(first[node] or 0) ~= RETURNS
+				if semicolons == "always" and own ~= ANNOTATION and not is_unsaid and kind ~= SEMICOLON then after(last_code, ";") end
 			elseif own_field == ARGS and held[node_parent[node] or 0] == -1 then
 				after(count, ")")
 			end

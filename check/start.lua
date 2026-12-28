@@ -3,6 +3,7 @@
 --   arguments: a list. directory: the path of this directory. input(): all of the standard input
 --   read(path): the bytes of a file. print(text), print_error(text): one line. clock(): processor time, in seconds
 --   library(name): what that module of lua/ returned, as `require` inside gives it
+--   files(): what lua/text/source_edits.lua puts bytes into a file with
 --   output(path, text, key?): a file that the program makes, which ends with a line end, added if it has none. Here it is printed after a line
 --     "=== <path>". key: a text that is another one whenever the file's text is, if the program has one
 --   random(seed): math.random, started from the seed. collectgarbage
@@ -178,6 +179,98 @@ local function counted(most, body)
 	return good, message, count
 end
 
+-- For lua/text/source_edits.lua. Only Linux can exchange two names; elsewhere the caller renames.
+local function files()
+	local ffi = require("ffi")
+	ffi.cdef([[
+		int open(const char *path, int flags, ...);
+		int fchmod(int fd, unsigned int mode);
+		int fsync(int fd);
+		int close(int fd);
+		intptr_t write(int fd, const void *bytes, size_t count);
+		char *realpath(const char *path, char *to);
+		void free(void *at);
+		char *strerror(int number);
+		long syscall(long number, ...);
+	]])
+	local C = ffi.C
+	local is_linux = jit.os == "Linux" and (jit.arch == "x64" or jit.arch == "arm64")
+	-- The numbers of statx and renameat2 (asm/unistd.h). AT_FDCWD, RENAME_EXCHANGE, STATX_MODE; O_WRONLY + O_CREAT + O_EXCL + O_CLOEXEC, which are the same on both.
+	local STATX, RENAMEAT2 = jit.arch == "x64" and 332 or 291, jit.arch == "x64" and 316 or 276
+	local HERE, EXCHANGE, MODE, NEW = -100, 2, 2, 1 + 64 + 128 + 524288
+	local function int(value) return ffi.cast("int", value) end
+	local function long(value) return ffi.cast("long", value) end
+	local function trouble() return ffi.string(C.strerror(ffi.errno())) end
+	local own = { hash = sha256 }
+	function own.read(path)
+		local bytes = read(path)
+		return bytes, not bytes and "it can't be read" or nil
+	end
+	function own.real(path)
+		if not is_linux then
+			return path
+		end
+		local found = C.realpath(path, nil)
+		if found == nil then
+			return nil, trouble()
+		end
+		local result = ffi.string(found)
+		C.free(found)
+		return result
+	end
+	function own.write_beside(path, bytes)
+		-- Not a name that ends in .lua, which others might read as one of the sources.
+		local new = path .. ".formatted"
+		if not is_linux then
+			local file, why = io.open(new, "wb")
+			local good = file and file:write(bytes)
+			if file and file:close() and good then
+				return new
+			end
+			return nil, why or "it can't be written"
+		end
+		-- struct statx is 256 bytes, with stx_mode at 28 (linux/stat.h).
+		local about = ffi.new("uint8_t[256]")
+		if C.syscall(STATX, long(HERE), path, long(0), long(MODE), about) ~= 0 then
+			return nil, trouble()
+		end
+		local rights = (about[28] + 256 * about[29]) % 4096
+		local fd = C.open(new, NEW, int(384))
+		if fd < 0 then
+			return nil, new .. ": " .. trouble()
+		end
+		local start, done, why = ffi.cast("const char *", bytes), 0, nil
+		while done < #bytes and not why do
+			local count = tonumber(C.write(fd, start + done, #bytes - done))
+			if count <= 0 then
+				why = trouble()
+			else
+				done = done + count
+			end
+		end
+		-- On the disk before its name is, so that a computer that stops leaves one of the two.
+		if not why and (C.fchmod(fd, rights) ~= 0 or C.fsync(fd) ~= 0) then
+			why = trouble()
+		end
+		if C.close(fd) ~= 0 and not why then
+			why = trouble()
+		end
+		if why then
+			os.remove(new)
+			return nil, why
+		end
+		return new
+	end
+	function own.exchange(one, other)
+		if not is_linux or C.syscall(RENAMEAT2, long(HERE), one, long(HERE), other, long(EXCHANGE)) ~= 0 then
+			return nil, is_linux and trouble() or "only Linux can"
+		end
+		return true
+	end
+	own.rename, own.remove = os.rename, os.remove
+	return own
+end
+
 local program = modules.load(directory .. (given and given.program or arg[1]))
 local outside = {
 	arguments = given and given.arguments or { unpack(arg, 2) },
@@ -191,6 +284,7 @@ local outside = {
 	collectgarbage = collectgarbage,
 	load = modules.load,
 	library = library.require,
+	files = files,
 	load_text = function(text, name, own) return assert(load(text, "=" .. name, "t", own)) end,
 	globals = globals,
 	compile = dump and function(source, with_operands)

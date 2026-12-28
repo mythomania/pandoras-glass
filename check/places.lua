@@ -183,8 +183,16 @@ if outside.arguments[1] == "--write" then
 		end
 		return table.concat(parts)
 	end
-	outside.print("-- Made by check/places.lua --write from what check/syntax.lua reads. Which kinds of nodes have which neighbors in them, after what the language allows between the two; and which kinds each of their fields can have.\n"
-		.. "local M = {\n\tplaces = {\n" .. listed(lines) .. "\t},\n\tchildren = {\n" .. listed(kinds_of) .. "\t},\n}\n--: is(M, { places = List(String), children = List(String) })\n\nreturn M")
+	local text = "-- Made by check/places.lua --write from what check/syntax.lua reads. Which kinds of nodes have which neighbors in them, after what the language allows between the two; and which kinds each of their fields can have.\n"
+		.. "local M = {\n\tplaces = {\n" .. listed(lines) .. "\t},\n\tchildren = {\n" .. listed(kinds_of) .. "\t},\n}\n--: is(M, { places = List(String), children = List(String) })\n\nreturn M\n"
+	-- As the generators in tools/ do it.
+	local settings = require("repository").formatting
+	if settings.is_on then
+		local format = outside.library("formatting.formatter").new({ reader = flat, compile = outside.compile }, outside.library(settings.style))
+		local edits, result = format.edits(text)
+		text = edits and result or error(result, 0)
+	end
+	outside.print((text:gsub("\n$", "")))
 	return true
 end
 

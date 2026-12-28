@@ -30,11 +30,10 @@ function M.new(tools, style)
 	local tokens = programs.numbers(grammar)
 	local lay_out, respell = layout.compile(style, grammar, places.listed(), spelling.looks(style)), spelling.compile(style, grammar)
 
-	-- The edits in as many steps as it takes, the text that they make, or why there is none.
-	local function format(source)
-		--: is(source, String)
-		local program, mistake = read(source, false)
-		if not program then return nil, "it can't be read: " .. (mistake and mistake.message or "") end
+	-- The edits in as many steps as it takes, the text that they make, or why there is none. first: what `source` is read as
+	local function format(source, first)
+		--: is(source, String); is(first, programs.Program)
+		local program = first
 		local all, text = {}, source --: is(all, List(edits.Edit))
 		for round = 1, ROUNDS + 1 do
 			local own = respell(program)
@@ -43,8 +42,9 @@ function M.new(tools, style)
 			local both, new = edits.compose(source, all, own), edits.apply(text, own)
 			if not both or not new then return nil, "the edits of its spellings overlap" end
 			all, text = both, new
-			program, mistake = read(text, false)
-			if not program then return nil, "respelled, it can't be read: " .. (mistake and mistake.message or "") end
+			local next_one, mistake = read(text, false)
+			if not next_one then return nil, "respelled, it can't be read: " .. (mistake and mistake.message or "") end
+			program = next_one
 		end
 		local own, problems = lay_out(program)
 		if #problems > 0 then return nil, table.concat(problems, "; ") end
@@ -53,12 +53,10 @@ function M.new(tools, style)
 		if not both or not new then return nil, "the edits of its gaps overlap" end
 		return both, new
 	end
-	--: is_function(format, { String }, { Optional(List(edits.Edit)), String })
+	--: is_function(format, { String, programs.Program }, { Optional(List(edits.Edit)), String })
 
-	local function difference(source, new)
-		--: is(source, String); is(new, String)
-		local one, other = read(source, true), read(new, true)
-		if not one or not other then return "it couldn't be read any more" end
+	local function difference(source, new, one, other)
+		--: is(source, String); is(new, String); is(one, programs.Program); is(other, programs.Program)
 		local found = comparing.difference(one, other, tokens)
 		if found then return found end
 		local code, trouble = tools.compile(source)
@@ -67,15 +65,19 @@ function M.new(tools, style)
 		if code ~= other_code then return "its bytecode would be another one" end
 		return nil
 	end
-	--: is_function(difference, { String, String }, { Optional(String) })
+	--: is_function(difference, { String, String, programs.Program, programs.Program }, { Optional(String) })
 
 	return { edits = function(source)
 		--: is(source, String)
-		local all, new = format(source)
+		local program, mistake = read(source, true)
+		if not program then return nil, "it can't be read: " .. (mistake and mistake.message or "") end
+		local all, new = format(source, program)
 		if not all or new == source then return all, new end
-		local changed = difference(source, new)
+		local other = read(new, true)
+		if not other then return nil, "formatted, it couldn't be read any more" end
+		local changed = difference(source, new, program, other)
 		if changed then return nil, "formatted, " .. changed end
-		local again, last = format(new)
+		local again, last = format(new, other)
 		if not again or last ~= new then return nil, "formatting it twice would change it twice" end
 		return all, new
 	end }, {}

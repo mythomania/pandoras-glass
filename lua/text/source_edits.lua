@@ -10,7 +10,9 @@ local M = {}
 --: Edit = { from_byte = Number, to_byte = Number, replacement = String }
 -- read(path) -> its bytes. write_beside(path, bytes) -> the path of a new file in the same directory, with the same rights. exchange(one, other): swaps two names in one step; nil where that can't be.
 -- rename(from, to): in one step, replaces what is there. hash(bytes) -> a text that is another one for other bytes
+-- real(path) -> the path of the file that it leads to, if it is a link
 --: Files = {
+--:     real = Function({ String }, { Optional(String), Optional(String) }),
 --:     read = Function({ String }, { Optional(String), Optional(String) }), write_beside = Function({ String, String }, { Optional(String), Optional(String) }),
 --:     exchange = Function({ String, String }, { Optional(Boolean), Optional(String) }), rename = Function({ String, String }, { Optional(Boolean), Optional(String) }),
 --:     remove = Function({ String }, { Optional(Boolean), Optional(String) }), hash = Function({ String }, { String })
@@ -104,6 +106,9 @@ local CHANGED = "it was changed after it was read"
 
 function M.put(files, path, known, bytes)
 	--: is(files, Files); is(path, String); is(known, String); is(bytes, String)
+	local found, missing = files.real(path)
+	if not found then return nil, missing or "it isn't there" end
+	path = found
 	local before, trouble = files.read(path)
 	if not before then return nil, trouble or "it can't be read" end
 	if files.hash(before) ~= known then return nil, CHANGED end
