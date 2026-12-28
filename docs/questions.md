@@ -937,3 +937,12 @@ Open:
   `results`. To walk only the files that read the type, the checker would have to know which units a walk looked into, not which it could have reached.
   Units that are unpacked when first read would give that, if nothing can read an object of another file without it being noticed; with plain Lua tables
   that holds for `object.key` but not for `pairs` or `rawget`, so it isn't sound by construction yet.
+
+## Rules of form
+Taken by the agent that built the first step (`check/form/`, run with `check/run form.lua`), not settled by the user. No rule is in force: `forms` in `check/repository.lua` is empty.
+- **What a pattern of several statements is matched against.** Taken: the whole file, so `$$before local $m = {} $$rest return $m` is about a file's last statement and nothing in a function. A run of statements inside any block can't be written yet; it needs a way to say "in any list of statements".
+- **How a `where` names a kind of node.** Taken: as a name (`kind($x) == Table`), which is refused when the rules are loaded if no such kind exists. In quotes it is a text, and a misspelled one is never equal to anything, silently. Kinds and types share names (`String`, `Function`), which has to be decided before `is($x, String)` exists.
+- **`function($$p) $$b end` doesn't match a function that takes `...`**, since the reader keeps that as a field and not as a parameter. Taken: left so; such a rule needs a second pattern, `function($$p, ...) $$b end`.
+- **What a rule writes is put together from the source's own text**, since there is no printer yet: `$c and $a or $b` gets no parentheses around what the holes stand for, and a sequence that is empty leaves its commas behind. Taken: `write` is shown in messages only, and nothing is rewritten.
+- **Whether refusing happens while the file is read or in a pass after it.** Taken: a pass over the finished tree, which costs about a tenth of reading the file again (0.15 to 0.2 s for all files) before any rule is looked at; with no rules it isn't made. Doing it as each node is made would cost a lookup a node and puts that lookup into the reader that the type checker uses.
+- **A renamed field with one use missed** compares as "renamed" in `check/form/same.lua`: where one string names a renamed field and one that keeps its name, bytecode can't tell the missed use from the other field. Taken: the comparer says so in its header and leaves that to the type checker.
