@@ -11,12 +11,12 @@ Each on a branch of its own, from `together`.
 | Work | Then |
 |---|---|
 | Tests removed in bb5eb663: those that can catch a real mistake come back | – |
-| Undo brings back the wrong file if the name in the trash was used again | trash |
 | Design: windows get the real `File` or `Folder`; `Thing` and `Reach` go (report a51a1252d56233cb4, being redone in that part) | build it |
 
 These come before everything below, as annotating and formatting now would write types next to thousands of addresses that go:
 
 1. The trash hands out the trashed item itself, and Undo keeps that instead of a name (steps 1 and 2 of that report).
+   Until then, Undo of a move or rename still takes another existing file that was put at that name (docs/program.md).
 2. `Thing` and `Reach` are replaced by the real interfaces, once that part of the design is done.
 
 ## Next, in this order
