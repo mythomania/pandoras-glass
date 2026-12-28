@@ -119,8 +119,6 @@ might as well think carefully about it".
   `tests/all.lua`. Still out: Unicode's own test files, the keymaps compared with libxkbcommon, and what needs a program that the
   development shell doesn't have. Page layout differs from Chromium in 47 of 150 random pages, not all causes known
   (`tests/run.lua by_hand/pages_laid random`). Six generated files for pages differed from what their generator makes; nothing checks that.
-- Dividing a disk anew: a volume whose format isn't recognized is listed as removed, without a warning that its data is lost
-  (`plan_parts` in `lua/disks/division.lua`). It should warn, as the old test expects.
 - Connecting a device again with a new link leaves its earlier access valid, so ending only one of the two doesn't cut it off.
 - `terminals: interrupts_here` fails now and then, about 1 in 8 under load; the cause isn't known.
 - `inline_for_typechecking()` was settled on December 23 for any function, and then left out when the checker was written, without a

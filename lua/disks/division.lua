@@ -101,7 +101,8 @@ function M.plan_parts(division, name)
 	for _, part in ipairs(division.goes) do
 		local text = describe(part.volume.label, part.volume.format, part.size_bytes)
 		changes[#changes + 1] = { is = "removes", what = "a volume of " .. name, from = text, to = nil, waits_for_restart = false }
-		if part.volume.format then losses[#losses + 1] = { what = "everything on " .. text, why = "the volume goes" } end
+		-- Also without a format: that means that nobody knows it as well as that there is none (disks.disk).
+		losses[#losses + 1] = { what = "everything on " .. text, why = "the volume goes" }
 	end
 	for _, piece in ipairs(division.pieces) do
 		if not piece.kept then changes[#changes + 1] = { is = "adds", what = "a volume of " .. name, from = nil, to = describe(piece.label, piece.format, piece.size_bytes), waits_for_restart = false } end
