@@ -468,10 +468,9 @@ end
 
 -- Order ---------------------------------------------------------------------------------------------------------------
 
--- TS 2454, 2565: Variable 'x' is used before being assigned.
-function messages.unassigned(name, is_local)
-	return quoted(name) .. " is used before being assigned",
-		is_local and "if it can be nil, write local " .. name .. " = nil" or nil
+-- TS 2565: Property 'x' is used before being assigned.
+function messages.unassigned(name)
+	return quoted(name) .. " is used before being assigned"
 end
 -- TS 2448: Block-scoped variable 'f' used before its declaration.
 function messages.undefined_yet(name, is_local)
@@ -491,11 +490,6 @@ end
 
 -- Cases ---------------------------------------------------------------------------------------------------------------
 
--- TS 2367: This comparison appears to be unintentional because the types 'A' and 'B' have no overlap.
--- type?: what `what` is
-function messages.always_true(what, type)
-	return "this is always true, as " .. quoted(what) .. " is " .. (type and "always " .. type or "never anything else")
-end
 function messages.not_exhaustive(what, type)
 	return "this 'if' has no branch for " .. type .. ", which " .. quoted(what) .. " can also be",
 		"add a branch for " .. type .. ", or 'else'"

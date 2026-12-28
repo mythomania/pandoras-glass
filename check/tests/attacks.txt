@@ -39,8 +39,8 @@
 == a field changed after an insert
 3: '+' needs a Number, but 't[1]' is a String
 == a generic function that keeps its argument
-2: 'kept' is used before being assigned
-   help: if it can be nil, write local kept = nil
+5: 'n' is possibly nil
+   help: test it first, as in: if n then
 == a table shared by calls of a generic function
 6: '+' needs a Number, but 'v' is a String
 == a table made outside of the function
@@ -203,8 +203,8 @@
 3: 'f' is possibly nil
    help: test it first, as in: if f then
 == a definition in a function that isn't called
-3: 'f' is used before being assigned
-   help: if it can be nil, write local f = nil
+3: 'f' is possibly nil
+   help: test it first, as in: if f then
 == a position from a pattern
 2: 'at' is a Number, which has no method 'upper'
 == unpack
@@ -236,12 +236,8 @@
 3: no field 'x' on 't'
 == the same by an error
 4: no field 'x' on 't'
-9: 'kept' is used before being assigned
-   help: if it can be nil, write local kept = nil
 == the same by an error of the library
 4: no field 'x' on 't'
-9: 'kept' is used before being assigned
-   help: if it can be nil, write local kept = nil
 == the same by break
 4: no field 'x' on 't'
 == a local function that gets out before it is defined
@@ -440,17 +436,13 @@
 1: parameter 'xs' needs a type
    help: write what it is after the parameters, as in --: is(xs, List(String))
 == 3 kept by another before it is set
-2: 'kept' is used before being assigned
-   help: if it can be nil, write local kept = nil
-5: 't' is used before its field 'x' is assigned
+2: no field 'x' on 't'
 == 3 kept by another before it is set, used by a function made later
 4: 't' is used before its field 'x' is assigned
 5: 'hook' is used before its definition
    help: if it can be nil, write local hook = nil
 5: 'hook' is used before its definition
    help: if it can be nil, write local hook = nil
-9: 'kept' is used before being assigned
-   help: if it can be nil, write local kept = nil
 == 3 made by a function, extended by who called it
 4: no field 'x' on 't'
    help: write x = nil in the table where it is made, and assign it here
@@ -460,8 +452,6 @@
    help: if it can be nil, write local hook = nil
 6: 'hook' is used before its definition
    help: if it can be nil, write local hook = nil
-10: 'kept' is used before being assigned
-   help: if it can be nil, write local kept = nil
 == 4 match with a position as text
 2: 'at' is a Number, which has no method 'upper'
 == 4 gmatch with a position as text
@@ -485,7 +475,7 @@
 2: 'f()' may give no value, but 'format' needs one
    help: write (f()) in parentheses, which gives nil then
 == 4 a format that isn't known
-1: 'format' needs a format that is written there, but 's' is a String
+1: 'format' needs a literal that is written there, but 's' is a String
 == 2 a stated local is assigned something else
 2: 'x' needs a Number, but "a" is a String
 == 2 a stated local is assigned another table
@@ -507,8 +497,8 @@
 == 5 one used in a branch before the other is there
 2: 'M.b' is used before its definition
 == 5 a field that is only set in the branch that calls
-2: 'limit' is used before being assigned
-   help: if it can be nil, write local limit = nil
+2: 'limit' is possibly nil
+   help: test it first, as in: if limit then
 == 5 a method that an instance made between calls
 3: 'self.b' is used before its definition
 4: 'C' is used before its field 'b' is assigned
@@ -976,7 +966,7 @@
 4: 'tonumber' takes an optional argument that its type here doesn't have
    help: write a function around it that leaves it out, as in |x| -> tonumber(x)
 == 15 a table as a format
-1: 'string.format' needs a format that is written there, but this is a table
+1: 'string.format' needs a literal that is written there, but this is a table
 == 15 a table as what ipairs hands over
 1: 'f' needs an Iteration, but this is a table
 == 15 table.concat with all results of a call
@@ -1720,8 +1710,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 6: 'a' is possibly nil again after 'f()'
    help: test a local instead, which nothing else can change: local a = a
 == 21 a captured local that isn't set yet
-5: 'a' is used before being assigned
-   help: if it can be nil, write local a = nil
+5: 'a' is possibly nil
+   help: test it first, as in: if a then
 == 21 assert of a call
 5: 'b' is possibly nil
    help: test it first, as in: if b then
@@ -2090,11 +2080,11 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 24 a generic function of a table, by another name
 4: '+' needs a Number, but 'f("a")' is a String
 == 24 a captured local set by a function that isn't called
-3: 'x' is used before being assigned
-   help: if it can be nil, write local x = nil
+3: 'x' is possibly nil
+   help: test it first, as in: if x then
 == 24 a captured local set by one that is called
-4: 'x' is used before being assigned
-   help: if it can be nil, write local x = nil
+4: 'x' is possibly nil
+   help: test it first, as in: if x then
 == 24 the names of functions in a circle
 3: '+' needs a Number, but 'k' is a String
 == 24 another name for a function in a circle
@@ -2165,6 +2155,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 24 a table in a loop that a branch makes a class
 2: '__index' can only be the class itself
    help: write C.__index = C right after local C = {}
+2: 'C' is used before its field 'new' is assigned
 3: 'setmetatable' needs a table literal and a class
    help: write setmetatable({ ... }, C), with C.__index = C before it
 == 24 a list in what a function returns or nil
@@ -2225,6 +2216,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 26 setmetatable as a metamethod
 2: '__index' can only be the class itself
    help: write C.__index = C right after local C = {}
+2: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
 == 26 words of annotations with parentheses
 2: 'String' is not a type
    help: write a type, as in String, List(Number) or { name = String }
@@ -2727,6 +2720,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 31 found by a search, 86
 2: '__index' can only be the class itself
    help: write C.__index = C right after local C = {}
+2: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
 == 31 found by a search, 87
 1: 'use2' is not declared
 1: 'is' needs a local or a field, as in is(song, Song)
@@ -2952,8 +2947,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
    help: give each a field with its own text, as in kind = "circle"
 == 38 found again by a search, 2
 1: 'make' is not declared
-2: 'hook' is used before being assigned
-   help: if it can be nil, write local hook = nil
 == 38 found again by a search, 3
 1: 'C' is not declared
    help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
@@ -2996,7 +2989,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 2: 'xs' contains a table, but it has to be a Map(String, String)
 == 38 found again by a search, 15
 1: 'format' needs a Number, but this is nil
-1: 'format' needs a Number, but this is a String
 1: invalid option '% %' to 'format'
 == 38 found again by a search, 16
 1: 'f' is not declared
@@ -3016,8 +3008,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 4: 't[k]' is possibly nil again when this function runs
    help: test a local instead, which nothing else can change: local value = t[k]
 == 38 found again by a search, 19
-1: '__index' can only be the class itself
-   help: write C.__index = C right after local C = {}
+1: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
 1: 'a' is not declared
 1: 'B' is not declared
 1: 'A' is not declared
@@ -3094,7 +3086,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 44 fields that another file sets
 2: 'M.last' needs a type in m.lua, as this puts a String into it
    help: write --: is(M.last, Optional(String)) there
-4: 'M.title' needs a type in m.lua, as this puts a String into it
 7: no field 'fresh' on 'M'
    help: write fresh = nil in the table where it is made, and assign it here
 == 44 an object that another file changes
@@ -3225,8 +3216,6 @@ a.lua:3: 'g' needs an Animal, but 'x' is a Dog, which isn't declared as one
 3: 'f' returns 1 or 2 values, depending on which function it is
 == 48 functions with another number of results in another file
 2: cannot assign to 'm.run' because it is read-only
-== 49 a test that can't fail, and code after it
-3: this is always true, as 'f' is always A
 == 50 a list in a field that is a map
 2: 'r.m' needs a Map(Number, Number), but 'l' is a List(Number)
 == 52 letters where a text will do
@@ -3261,7 +3250,7 @@ b.lua:2: '#' needs a String or a List, but 'm.v' is a Number
 b.lua:2: '#' needs a String or a List, but 'm.all' is a Map(Number, ...)
 == 52 a table with items by a held text
 a.lua:2: '#' needs a String or a List, but 'm.all' is a table
-b.lua:5: 't' needs a type in m.lua, as this puts a String into it
+b.lua:5: 't' needs a type in m.lua, as this puts nil into it
 == 52 on or off, or a number, asked for
 a.lua:2: 'm.v' needs a Number, but 'true' is a Boolean
 b.lua:2: 'M.v' needs a type in m.lua, as this puts a Number into it
@@ -3462,8 +3451,8 @@ b.lua:2: 'm.v' needs a Number, but "a" is a String
 7: 'go' is possibly nil
    help: test it first, as in: if go then
 == 71 a captured local that is assigned after a continue
-2: 'x' is used before being assigned
-   help: if it can be nil, write local x = nil
+2: 'x' has to be a Number here, but is possibly nil
+   help: test it first, as in: if x then
 == 71 a local declared after a continue, in the test
 4: continue jumps into the scope of local 'y'
 == 72 a local after a continue that the test doesn't use
@@ -4088,7 +4077,6 @@ m.lua:2: 'f' is not declared
 39: 'step124' is not declared
 41: 'v125' is not declared
 41: 'f128' is not declared
-43: this is always true, as 'v119' is always value
 51: 'Main' is not declared
 == 82 found by a search, 68
 b.lua:1: 'x' is not declared
@@ -4124,7 +4112,7 @@ c.lua:2: 'x' is not declared
 == 82 found by a search, 76
 1: 'c' is not declared
 == 82 found by a search, 77
-b.lua:2: 'M.by_name' needs a type in m.lua, as this puts a String into it
+b.lua:2: 'M.by_name' needs a type in m.lua, as this puts a Number into it
 == 82 found by a search, 79
 a.lua:2: 'M.shared' needs a type in m.lua, as this puts a Number into it
 m.lua:5: 'has' is not declared
@@ -4197,8 +4185,6 @@ m2.lua:9: cannot call 'C57': it is a table, not a function
 6: 'f14' is not declared
 7: 'log' is not declared
 11: 'v19' is not declared
-11: 'v10' is used before being assigned
-   help: if it can be nil, write local v10 = nil
 == 82 found by a search, 87
 1: 'Queue' is not declared
 3: 'setmetatable' needs a table literal and a class
@@ -4434,7 +4420,6 @@ m2.lua:22: 'make110' is not declared
 13: 'v65' is not declared
 14: 'f66' is not declared
 19: 'why88' is not declared
-20: this is always true, as 'v86' is always nil
 20: 'v86' is possibly nil
    help: test it first, as in: if v86 then
 == 88 found by a search, 16
@@ -4556,7 +4541,6 @@ m1.lua:17: 'f25' returns nothing, but it has to return 2
 15: 'p68' is not declared
 15: '~' needs a Number, but this is nil
 15: 'v94' is not declared
-17: this is always true, as 'v61.nil' is always Number
 19: 'v96' is not declared
 19: '~' needs a Number, but this is nil
 20: 'v97' is not declared
@@ -4742,13 +4726,12 @@ a.lua:2: 'y' is not declared
 20: 'v136' is not declared
 20: 'f143' is not declared
 27: 'log' is not declared
-27: 'v107' is used before being assigned
-   help: if it can be nil, write local v107 = nil
+27: the key '( "" ? v107 : (false))' is possibly nil
+   help: put it in a local and test that, as in: local value = ( "" ? v107 : (false))
 == 88 found by a search, 56
 1: 'v111' is not declared
 2: cannot call 'string': it is the library string, not a function
 3: 'why115' is not declared
-4: this is always true, as 'v112' is always nil
 6: 'n110' is not declared
 7: 'v105' is not declared
 == 88 found by a search, 58
@@ -5706,3 +5689,292 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 4: 'use' needs a Blur or an Image, but 1 is a Number
 == 96 a record in the annotation after an extends with a letter
 9: no field 'v' on type { n = Number }
+== 97 a field added after an index was read, in a loop
+5: '+' needs a Number, but 'v' is a table
+== 97 totals by key, one more field, and pairs
+7: '+' needs a Number, but 'count' is a String
+== 97 an item read by number, then one more item
+7: '+' needs a Number, but 'x' is a table
+== 97 a field added after an index was read, and handed on
+9: '+' needs a Number, but 'v' is a String
+== 97 a field added between an index that is read and one that is written
+6: '+' needs a Number, but 'v' is a String
+== 97 a list that got something else after a computed key read it
+4: this table contains a Number, but it has to be a List(String)
+== 97 a key added after an index was read
+5: 'upper' needs a String, but 'key' is a Number
+== 97 a function added after an index was read
+5: '+' needs a Number, but 'n' is a function
+== 97 a metamethod as a text key in a literal
+1: metamethod '__newindex' is not supported
+   help: write a function with a name of its own, and call it
+== 97 __tostring as a text key
+1: metamethod '__tostring' is not supported
+   help: write a function with a name of its own, and call it
+== 97 __newindex in a multiple assignment
+4: metamethod '__newindex' is not supported
+   help: write a function with a name of its own, and call it
+== 97 __index in a multiple assignment, of what is a class
+4: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+== 97 a metamethod by a declared type of the class
+2: metamethod '__newindex' is not supported
+   help: write a function with a name of its own, and call it
+4: metamethod '__newindex' is not supported
+   help: write a function with a name of its own, and call it
+== 97 a metamethod through a parameter
+3: metamethod '__newindex' is not supported
+   help: write a function with a name of its own, and call it
+== 97 setmetatable through a function that calls it
+6: 'apply' needs a literal that is written there, but 'c' is a C
+6: 'apply' needs a literal that is written there, but this is nil
+== 97 setmetatable with a metamethod through a function that calls it
+4: 'apply' needs a literal that is written there, but 'box' is a Box
+4: 'apply' needs a literal that is written there, but this is a table
+== 97 setmetatable in a table
+6: 'lib.set' needs a literal that is written there, but 'c' is a C
+6: 'lib.set' needs a literal that is written there, but this is nil
+== 97 setmetatable where any function fits
+2: 'setmetatable' takes an argument that its type here doesn't have
+== 97 assert in an argument after ?.
+6: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 assert in an argument after ?. of a call
+5: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 assert in a key after ?.
+6: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 assert in the value of an assignment after ?.
+6: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 assert in a compound assignment after ?.
+6: 'n' is possibly nil
+   help: test it first, as in: if n then
+== 97 assert in the argument of a method after ?. on an object
+6: 'n' is possibly nil
+   help: test it first, as in: if n then
+== 97 assert in an argument of a method that may be missing
+6: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 error in an argument after ?.
+4: 'box?.set' needs a String as argument #1, which is missing
+9: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 a call that never returns after ?.
+8: 'show(nil)' is possibly nil
+   help: put it in a local and test that, as in: local value = show(nil)
+== 97 a branch that only ends after ?.
+9: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 a branch that only ends if a function is there
+6: 'name' is possibly nil
+   help: test it first, as in: if name then
+== 97 a log line after ?. with a guard in it
+6: 'path' is possibly nil
+   help: test it first, as in: if path then
+== 97 a field set to nil after ?.
+6: 'box.name' is possibly nil
+   help: test it first, as in: if box.name then
+== 97 learned after a call behind 'and'
+7: '+' needs a Number, but 'x.v' is a String
+== 97 learned after a call in a ternary
+7: '+' needs a Number, but 'x.v' is a String
+== 97 learned after a call behind '??'
+7: '+' needs a Number, but 'x.v' is a String
+== 97 learned after a call in the test of an 'if'
+7: '+' needs a Number, but 'x.v' is a String
+== 97 two ?. and a guard behind the second
+4: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 a key assigned beside the item that it leads to
+5: 't[k]' is possibly nil again after 'k'
+   help: test a local instead, which nothing else can change: local value = t[k]
+== 97 an object assigned beside its field
+4: 'a.name' is possibly nil again after 'a'
+   help: test a local instead, which nothing else can change: local name = a.name
+== 97 a list of nodes that moves on in one assignment
+6: 'a.next' is possibly nil again after 'a'
+   help: test a local instead, which nothing else can change: local next = a.next
+== 97 a field of a field, whose value changes the field between
+7: 'a.b.c' is possibly nil again after 'f()'
+   help: test a local instead, which nothing else can change: local c = a.b.c
+== 97 a field of a captured local, which its value changes
+7: 'a.c' is possibly nil
+   help: test it first, as in: if a.c then
+== 97 a compound assignment whose value changes what leads there
+8: 'a.b.c' is possibly nil again after 'f()'
+   help: test a local instead, which nothing else can change: local c = a.b.c
+== 97 a field assigned beside a field of it
+6: 'a.b.c' is possibly nil again after 'a.b'
+   help: test a local instead, which nothing else can change: local c = a.b.c
+== 97 a key that is a number only in the first round
+6: 't.name' is possibly nil again after 't[k]'
+   help: test a local instead, which nothing else can change: local name = t.name
+== 97 a key that is a number until the end of the first round
+5: 'names.title' is possibly nil again after 'names[key]'
+   help: test a local instead, which nothing else can change: local title = names.title
+== 97 a key that is a number or a name by a branch
+8: 'names.title' is possibly nil again after 'names[key]'
+   help: test a local instead, which nothing else can change: local title = names.title
+== 97 a key that a function changes from a number to a name
+6: 't.name' is possibly nil again after 't[(set() or k)]'
+   help: test a local instead, which nothing else can change: local name = t.name
+== 97 a module that returns nothing
+3: 'm' is a Boolean, which has no field 'foo'
+== 97 a module that returns nothing on one path
+2: 'm' is a Boolean, which has no field 'name'
+== 97 a module that returns nothing, compared with nil
+3: 'm' is a Boolean, which has no field 'foo'
+== 97 a module that returns what a function doesn't give
+2: 'm' is a Boolean, which has no field 'foo'
+== 97 the type of what pairs returns
+3: 's' is an Iteration, which has no field 'foo'
+== 97 what pairs returns, used as a number in the branch of a table
+2: '+' needs a Number, but 's' is an Iteration
+== 97 what ipairs returns, tested the other way around
+2: 's' is an Iteration, which has no field 'x'
+== 97 a key twice in a literal, the first with a value that isn't constant
+6: no field 'foo' on 't'
+== 97 an item twice in a literal, by its place and by its key
+3: no field 'foo' on 't'
+== 97 a key twice in a literal, the last with a value that isn't constant
+3: no field 'foo' on 't'
+== 97 tests of two fields that read the same with spaces
+6: '+' needs a Number, but 'e.n' is a String
+== 97 tests of the item 1 and the field that is called 1
+6: '+' needs a Number, but 'e.n' is a String
+== 97 a wrong argument for a format in a local
+2: 'format' needs a Number, but "x" is a String
+== 97 a pattern that a call changes before it is used
+5: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then
+== 97 a pattern in a field that a call changes before it is used
+5: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then
+== 97 a pattern that a branch decides
+4: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then
+== 97 a pattern that the end of a loop changes
+4: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then
+== 97 a getter of a local without a value, before it is set
+3: 'get()' is possibly nil
+   help: put it in a local and test that, as in: local value = get()
+== 97 a captured local that one path sets
+3: 'value' is possibly nil
+   help: test it first, as in: if value then
+== 97 an iterator whose second value is nil beside a first
+8: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 an iterator with a second value on some of its paths
+7: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 one of two iterators, of which one has no second value
+8: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 what an iterator of ours returns, called without a loop
+8: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 a third variable of a loop over two values
+7: 'z' is possibly nil
+   help: test it first, as in: if z then
+== 97 a text that has to be one of two, set by another file
+2: 'M.state.mode' needs "idle" or "busy", but this is "x"
+== 97 a tag from a field that any file can assign
+3: field 'kind' of Song needs "song", but 'M.SONG' is a String
+== 97 a tag that another file assigns
+3: no field 'foo' on 'M.item'
+== 97 a tag that a third file assigns
+4: no field 'foo' on 'M.item'
+== 97 a tag that its own file tests, assigned by another
+2: cannot assign to 'M.item.kind': it is always "song" here
+   help: make a new table with the other value
+== 97 a captured local set by the outer of two functions
+5: 'inner()' is possibly nil
+   help: put it in a local and test that, as in: local value = inner()
+== 97 a captured local that keeps what was last given
+9: 'y' is possibly nil
+   help: test it first, as in: if y then
+== 97 an iterator that returns the same possibly missing value twice
+8: 'b' is possibly nil
+   help: test it first, as in: if b then
+== 97 an iterator that calls itself
+8: 'b' is possibly nil
+   help: test it first, as in: if b then
+== 97 an iterator for any value, given nil
+11: 'b' is possibly nil
+   help: test it first, as in: if b then
+== 97 a pattern in a field that an alias changes
+5: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then
+== 97 a pattern that a test tells apart
+4: cannot use 'a' as a Number: it can be a String or a Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then
+== 97 an item without the fields of the others, from another file
+2: 'items' needs a type in m.lua, as this puts a table into it
+== 97 a function of ours through assert, called after a test
+4: 't.x' is possibly nil again after 'g()'
+   help: test a local instead, which nothing else can change: local x = t.x
+== 97 what is after two ?. in a row
+4: 'p' is possibly nil
+   help: test it first, as in: if p then
+== 97 a field after a call behind ?.
+5: 'p.n' is possibly nil again after 'p.go?.(1)'
+   help: test a local instead, which nothing else can change: local n = p.n
+== 97 a key assigned beside the field that it leads to
+4: 't[k]' is possibly nil again after 'k'
+   help: test a local instead, which nothing else can change: local value = t[k]
+== 97 a module that returns nil on some paths
+2: 'm' is a Boolean, which has no field 'x'
+== 97 the else of a test with ?.
+3: 'p' is possibly nil
+   help: test it first, as in: if p then
+4: 'p.n' is possibly nil
+   help: test it first, as in: if p.n then
+== 97 a test for nil of what is after ?.
+3: 'p' is possibly nil
+   help: test it first, as in: if p then
+== 97 an object after a compound assignment behind ?.
+4: 'p' is possibly nil
+   help: test it first, as in: if p then
+== 97 a local that an argument behind ?. assigns
+6: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 a computed metamethod before the class is made
+4: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+5: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+== 97 a class changed by a function that takes a map
+3: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+6: 'C' has named functions or a declared type, so it cannot have items with computed keys
+   help: put the items in another table
+== 97 a computed metamethod for the class of another file
+2: 'C' has named functions or a declared type, so it cannot have items with computed keys
+   help: put the items in another table
+== 97 an iterator with two ways to go on, and a wrong value
+10: 'b' is a Number, which has no method 'upper'
+== 97 an iterator with two ways to go on, from another file
+2: 'upper' needs a String, but 'b' is a Number
+== 97 an iterator called by a function that takes it
+9: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 97 a ?. in an argument behind another one
+5: 'p' is possibly nil
+   help: test it first, as in: if p then
+== 97 an argument for a method that may be missing
+4: 's' is possibly nil
+   help: test it first, as in: if s then
+== 97 what is learned anew behind a call and an and
+7: 'p.n' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local n = p.n
+== 97 a computed and then a named key in a literal
+2: '+' needs a Number, but 'v' is a String
+== 97 a named and then a computed key in a literal
+2: '+' needs a Number, but 'v' is a String
+== 97 a stated field of a table that is read with any key
+4: '+' needs a Number, but 'w' is a String
+== 97 a function of a table that is read with any key
+4: '+' needs a Number, but 'w' is a function

@@ -8396,7 +8396,7 @@ local function f(g) --: is(g, Function({ Number }, { Number, Number }))
 end
 local function down(n) if n > 0 then return down(n - 1) end return 1, 2 end
 return f(down)]] } },
-{ "49 a test that can't fail, and code after it", "refused", { main = [[
+{ "49 a test that can't fail, and code after it", "passes", { main = [[
 --: A = { name = Optional(String) }
 local function g(f, a) --: is(f, A); is(a, Optional(String))
 	if type(f) ~= "function" then error("no") end
@@ -15767,4 +15767,1083 @@ return M]] },
 local function f(x) return x end --: is_function(f, { Low(Number) }, { Top(Number) })
 local function g(x) return x end --: is_function(g, { Low(Number) }, { Right(Number) })
 return f, g]] },
+{ "97 a field added after an index was read, in a loop", "refused", [[
+local k = "b"
+local t = { a = 1 }
+for i = 1, 2 do
+	local v = t[k]
+	if v then local n = v + 1 end
+	t.b = {}
+end]] },
+{ "97 totals by key, one more field, and pairs", "refused", [[
+local function report(key)
+	--: is(key, String)
+	local totals = { songs = 2, albums = 1 }
+	local known = totals[key]
+	totals.title = "all"
+	local sum = 0
+	for _, count in pairs(totals) do sum = sum + count end
+	return sum
+end
+return report("songs")]] },
+{ "97 an item read by number, then one more item", "refused", [[
+local function f(i)
+	--: is(i, Number)
+	local t = { 1, 2 }
+	local first = t[i]
+	t[3] = { 1 }
+	local sum = 0
+	for _, x in ipairs(t) do sum = sum + x end
+	return sum
+end
+return f(1)]] },
+{ "97 a field added after an index was read, and handed on", "refused", [[
+local function make(k)
+	--: is(k, String)
+	local t = { a = 1 }
+	local v = t[k]
+	t.b = "x"
+	return t
+end
+local sum = 0
+for _, v in pairs(make("a")) do sum = sum + v end
+return sum]] },
+{ "97 a field added between an index that is read and one that is written", "refused", [[
+local k = "a"
+local t = { a = 1 }
+local v = t[k]
+t.b = "x"
+t[k] = 2
+for _, v in pairs(t) do local x = v + 1 end]] },
+{ "97 a list that got something else after a computed key read it", "refused", [[
+local k = 1
+local t = { "a" }
+local v = t[k]
+t[2] = 5
+--: is(t, List(String))
+for _, s in ipairs(t) do local x = s:upper() end]] },
+{ "97 a key added after an index was read", "refused", [[
+local k = "x"
+local t = { x = 1 }
+local v = t[k]
+t[1] = 5
+for key in pairs(t) do local z = key:upper() end]] },
+{ "97 a function added after an index was read", "refused", [[
+local k = "x"
+local t = { x = 1 }
+local v = t[k]
+function t.f() return 1 end
+for _, n in pairs(t) do local z = n + 1 end]] },
+{ "97 a field of the same type after an index was read", "passes", [[
+local k = "b"
+local t = { a = 1 }
+local before = t[k]
+t.b = 2
+local sum = t.b
+for _, n in pairs(t) do sum = sum + n end
+return sum + (t[k] or 0)]] },
+{ "97 a metamethod as a text key in a literal", "refused", [[
+local C = { ["__newindex"] = function(t, k, v) end }
+C.__index = C
+function C:set()
+	self.name = "x"
+	return self.name:upper()
+end
+return setmetatable({ name = nil }, C):set()]] },
+{ "97 __tostring as a text key", "refused", [[
+local C = { ["__tostring"] = function() return nil end }
+C.__index = C
+return tostring(setmetatable({}, C)):upper()]] },
+{ "97 __newindex in a multiple assignment", "refused", [[
+local C = {}
+C.__index = C
+local x
+C.__newindex, x = function(t, k, v) end, 1
+function C:set()
+	self.name = "x"
+	return self.name:upper()
+end
+return setmetatable({ name = nil }, C):set()]] },
+{ "97 __index in a multiple assignment, of what is a class", "refused", [[
+local C = {}
+C.__index = C
+local x
+C.__index, x = {}, 1
+function C:get() return 1 end
+return setmetatable({ name = nil }, C):get()]] },
+{ "97 a metamethod by a declared type of the class", "refused", [[
+--: P = { __newindex = Optional(Function({ Number }, {})), x = Optional(Number) }
+local C = {}
+--: is(C, P)
+C.__newindex = function(n) end
+return C]] },
+{ "97 a metamethod through a parameter", "refused", [[
+--: P = { __newindex = Optional(Function({ Number }, {})) }
+local function put(p) --: is(p, P)
+	p.__newindex = function(n) end
+end
+return put]] },
+{ "97 setmetatable through a function that calls it", "refused", [[
+local C = {}
+C.__index = C
+function C:name() return "x" end
+local c = setmetatable({ n = 1 }, C)
+local function apply(f, a, b) f(a, b) end
+apply(setmetatable, c, nil)
+return c:name()]] },
+{ "97 setmetatable with a metamethod through a function that calls it", "refused", [[
+--: Box = { name = Optional(String) }
+local box = {} --: is(box, Box)
+local function apply(f, a, b) f(a, b) end
+apply(setmetatable, box, { new_index = function(t, k, v) end })
+box.name = "a"
+return box.name:upper()]] },
+{ "97 setmetatable in a table", "refused", [[
+local lib = { set = setmetatable }
+local C = {}
+C.__index = C
+function C:get() return 1 end
+local c = setmetatable({ x = 1 }, C)
+lib.set(c, nil)
+return c:get()]] },
+{ "97 setmetatable where any function fits", "refused", [[
+local function run(f) f() end --: is_function(run, { Function({}, {}) }, {})
+run(setmetatable)]] },
+{ "97 assert in an argument after ?.", "refused", [[
+--: Box = { set = Function({ String }, {}) }
+local function show(box, name)
+	--: is(box, Optional(Box))
+	--: is(name, Optional(String))
+	box?.set(assert(name))
+	return name:upper()
+end
+return show(nil, nil)]] },
+{ "97 assert in an argument after ?. of a call", "refused", [[
+local function show(f, name)
+	--: is(f, Optional(Function({ String }, {})))
+	--: is(name, Optional(String))
+	f?.(assert(name))
+	return name:upper()
+end
+return show(nil, nil)]] },
+{ "97 assert in a key after ?.", "refused", [[
+--: Box = { items = Map(String, Number) }
+local function show(box, name)
+	--: is(box, Optional(Box))
+	--: is(name, Optional(String))
+	local n = box?.items[assert(name)]
+	return name:upper()
+end
+return show(nil, nil)]] },
+{ "97 assert in the value of an assignment after ?.", "refused", [[
+--: Box = { name = String }
+local function show(box, name)
+	--: is(box, Optional(Box))
+	--: is(name, Optional(String))
+	box?.name = assert(name)
+	return name:upper()
+end
+return show(nil, nil)]] },
+{ "97 assert in a compound assignment after ?.", "refused", [[
+--: Box = { n = Number }
+local function show(box, n)
+	--: is(box, Optional(Box))
+	--: is(n, Optional(Number))
+	box?.n += assert(n)
+	return n + 1
+end
+return show(nil, nil)]] },
+{ "97 assert in the argument of a method after ?. on an object", "refused", [[
+--: Shape = { add = Method({ Number }, {}) }
+local function show(shape, n)
+	--: is(shape, Optional(Shape))
+	--: is(n, Optional(Number))
+	shape?.:add(assert(n))
+	return n + 1
+end
+return show(nil, nil)]] },
+{ "97 assert in an argument of a method that may be missing", "refused", [[
+--: Box = { set = Optional(Function({ String }, {})) }
+local function show(box, name)
+	--: is(box, Box)
+	--: is(name, Optional(String))
+	box.set?.(assert(name))
+	return name:upper()
+end
+return show({}, nil)]] },
+{ "97 error in an argument after ?.", "refused", [[
+--: Box = { set = Function({ String }, {}) }
+local function show(box)
+	--: is(box, Optional(Box))
+	box?.set(error("no"))
+	return nil
+end
+local function use(box) --: is(box, Optional(Box))
+	local x = show(box)
+	return x + 1
+end
+return use(nil)]] },
+{ "97 a call that never returns after ?.", "refused", [[
+local function fail() error("x") end
+--: Box = { set = Function({}, {}) }
+local function show(box)
+	--: is(box, Optional(Box))
+	local x = box?.set(fail())
+	return nil
+end
+return show(nil) + 1]] },
+{ "97 a branch that only ends after ?.", "refused", [[
+--: Box = { set = Function({}, {}) }
+local function fail() error("x") end
+local function show(box, name)
+	--: is(box, Optional(Box))
+	--: is(name, Optional(String))
+	if not name then
+		box?.set(fail())
+	end
+	return name:upper()
+end
+return show(nil, nil)]] },
+{ "97 a branch that only ends if a function is there", "refused", [[
+local function fail() error("x") end
+local function show(log, name)
+	--: is(log, Optional(Function({}, {})))
+	--: is(name, Optional(String))
+	if not name then log?.(fail()) end
+	return name:upper()
+end
+return show(nil, nil)]] },
+{ "97 a log line after ?. with a guard in it", "refused", [[
+--: Log = { write = Function({ String }, {}) }
+local function load(log, path)
+	--: is(log, Optional(Log))
+	--: is(path, Optional(String))
+	log?.write("loading " .. assert(path))
+	return path .. ".lua"
+end
+return load(nil, nil)]] },
+{ "97 a field set to nil after ?.", "refused", [[
+--: Box = { name = Optional(String) }
+local function f(box) --: is(box, Optional(Box))
+	local other = box
+	if box and box.name then
+		box?.name = nil
+		return box.name:upper()
+	end
+	return ""
+end
+return f({ name = "a" })]] },
+{ "97 learned after a call behind 'and'", "refused", [[
+--: X = { v = OneOf(Number, String) }
+local x = { v = 1 } --: is(x, X)
+local function f() x.v = "a" return 1 end
+local function g(on) --: is(on, Boolean)
+	x.v = 1
+	local t = on and { f(), assert(x.v) }
+	return x.v + 1
+end
+return g(true)]] },
+{ "97 learned after a call in a ternary", "refused", [[
+--: X = { v = OneOf(Number, String) }
+local x = { v = 1 } --: is(x, X)
+local function f() x.v = "a" return 1 end
+local function g(on) --: is(on, Boolean)
+	x.v = 1
+	local t = on ? { f(), assert(x.v) } : 1
+	return x.v + 1
+end
+return g(true)]] },
+{ "97 learned after a call behind '??'", "refused", [[
+--: X = { v = OneOf(Number, String) }
+local x = { v = 1 } --: is(x, X)
+local function f() x.v = "a" return 1 end
+local function g(on) --: is(on, Optional(Number))
+	x.v = 1
+	local t = on ?? { f(), assert(x.v) }
+	return x.v + 1
+end
+return g(nil)]] },
+{ "97 learned after a call in the test of an 'if'", "refused", [[
+--: X = { v = OneOf(Number, String) }
+local x = { v = 1 } --: is(x, X)
+local function f() x.v = "a" return 1 end
+local function g()
+	x.v = 1
+	if #{ f(), assert(x.v) } == 5 then return 1 end
+	return x.v + 1
+end
+return g()]] },
+{ "97 what is before ?. is there in its arguments", "passes", [[
+--: Box = { name = Optional(String), set = Function({ Optional(String) }, {}) }
+local function f(box) --: is(box, Optional(Box))
+	box?.set(box.name)
+	return 1
+end
+return f(nil)]] },
+{ "97 ordinary uses of ?.", "passes", [[
+--: Box = { next = Optional(Box), n = Number, add = Function({ Number }, { Number }) }
+local function f(box) --: is(box, Optional(Box))
+	local a = box?.next?.n ?? 1
+	local b = box?.next?.add(box?.n ?? 2) ?? 3
+	box?.n = a
+	box?.n += b
+	return a + b + (box?.n ?? 1)
+end
+return f(nil)]] },
+{ "97 two ?. and a guard behind the second", "refused", [[
+--: Box = { next = Optional(Box), add = Function({ Number }, { Number }) }
+local function f(box, x) --: is(box, Optional(Box)) is(x, Optional(Number))
+	local y = box?.next?.add(assert(x))
+	return x + 1
+end
+return f({ next = nil, add = |n| -> n }, nil)]] },
+{ "97 a key assigned beside the item that it leads to", "refused", [[
+--: Names = { items = Map(String, String) }
+local t = {} --: is(t, Map(String, String))
+local k = "a"
+t[k], k = "x", "b"
+return t[k]:upper()]] },
+{ "97 an object assigned beside its field", "refused", [[
+--: Box = { name = Optional(String) }
+local a, b = { name = nil }, { name = nil } --: is(a, Box) is(b, Box)
+a.name, a = "x", b
+return a.name:upper()]] },
+{ "97 a list of nodes that moves on in one assignment", "refused", [[
+--: Node = { next = Optional(Node), name = Optional(String) }
+local function link(a, b)
+	--: is(a, Node)
+	--: is(b, Node)
+	a.next, a = b, b
+	return a.next.name
+end
+return link({}, {})]] },
+{ "97 a field of a field, whose value changes the field between", "refused", [[
+--: In = { c = Optional(String) }
+--: Out = { b = In }
+local a = { b = { c = nil } } --: is(a, Out)
+local other = { c = nil } --: is(other, In)
+local function f() a.b = other return "x" end
+a.b.c = f()
+return a.b.c:upper()]] },
+{ "97 a field of a captured local, which its value changes", "refused", [[
+--: In = { c = Optional(String) }
+local a = { c = nil } --: is(a, In)
+local other = { c = nil } --: is(other, In)
+local function f() a = other return "x" end
+local function g()
+	a.c = f()
+	return a.c:upper()
+end
+return g()]] },
+{ "97 a compound assignment whose value changes what leads there", "refused", [[
+--: In = { c = Optional(String) }
+--: Out = { b = In }
+local a = { b = { c = nil } } --: is(a, Out)
+local other = { c = nil } --: is(other, In)
+local function f() a.b = other return "x" end
+a.b.c = "u"
+a.b.c ..= f()
+return a.b.c:upper()]] },
+{ "97 a field assigned beside a field of it", "refused", [[
+--: In = { c = Optional(String) }
+--: Out = { b = In }
+local a = { b = { c = nil } } --: is(a, Out)
+local other = { c = nil } --: is(other, In)
+a.b.c, a.b = "x", other
+return a.b.c:upper()]] },
+{ "97 a field of a local that its value changes", "passes", [[
+--: In = { c = Optional(String) }
+local a = { c = nil } --: is(a, In)
+local other = { c = nil } --: is(other, In)
+local function f() a = other return "x" end
+a.c = f()
+return a.c:upper()]] },
+{ "97 a field of a field, whose value is only computed", "passes", [[
+--: In = { c = Optional(String) }
+--: Out = { b = In, d = Optional(String) }
+local a = { b = { c = nil }, d = nil } --: is(a, Out)
+a.b.c, a.d = ("x"):rep(2), "y"
+local d = a.d:upper()
+a.b.c = ("x"):rep(2)
+return d .. a.b.c:upper()]] },
+{ "97 a key that is a number only in the first round", "refused", [[
+local t = { name = "x" } --: is(t, Map(OneOf(String, Number), String))
+local k = 1
+for i = 1, 2 do
+	if t.name then
+		t[k] = nil
+		local s = t.name:upper()
+	end
+	k = "name"
+end]] },
+{ "97 a key that is a number until the end of the first round", "refused", [[
+local names = { title = "x", "a", "b" } --: is(names, Map(OneOf(String, Number), String))
+local key = 1
+while names.title do
+	names[key] = nil
+	local s = names.title:upper()
+	key = "title"
+end]] },
+{ "97 a key that is a number or a name by a branch", "refused", [[
+--: Names = Map(OneOf(String, Number), String)
+local names = { title = "x" } --: is(names, Names)
+local function f(on) --: is(on, Boolean)
+	local key = 1
+	if on then key = "title" end
+	if names.title then
+		names[key] = nil
+		return names.title:upper()
+	end
+end
+return f(true)]] },
+{ "97 a counter as the key of a list keeps what is known of names", "passes", [[
+--: S = { n = Optional(String), list = List(Number) }
+local function f(s) --: is(s, S)
+	local i = 1
+	if s.n then
+		while i < 3 do
+			s.list[i] = i
+			i = i + 1
+		end
+	end
+	if s.n then
+		s.list[i] = 1
+		return s.n:upper()
+	end
+end
+return f({ n = "a", list = {} })]] },
+{ "97 a key that a function changes from a number to a name", "refused", [[
+local t = { name = "x" } --: is(t, Map(OneOf(String, Number), String))
+local k = 1
+local function set() k = "name" end
+if t.name then
+	t[(set() or k)] = nil
+	return t.name:upper()
+end]] },
+{ "97 a module that returns nothing", "refused", { main = [[
+local m = require("empty")
+if m then
+	return m.foo.bar
+end]],
+empty = [[
+local x = 1]] } },
+{ "97 a module that returns nothing on one path", "refused", { main = [[
+local m = require("maybe")
+return m and m.name:upper()]],
+maybe = [[
+local M = { name = "x" }
+if #("a") > 1 then return M end
+return nil]] } },
+{ "97 a module that returns nothing, compared with nil", "refused", { main = [[
+local m = require("empty")
+if m == nil then return 1 end
+return m.foo.bar]],
+empty = [[
+local x = 1]] } },
+{ "97 a module that returns what a function doesn't give", "refused", { main = [[
+local m = require("m")
+if m then return m.foo.bar end]],
+m = [[
+local function f() end
+return f()]] } },
+{ "97 a module that returns nothing is true", "passes", { main = [[
+if require("empty") == true then return 1 end]],
+empty = [[
+local x = 1]] } },
+{ "97 a module that returns nothing or a table", "passes", { main = [[
+local m = require("maybe")
+return type(m) == "table" and m.name:upper()]],
+maybe = [[
+local M = { name = "x" }
+if #("a") > 1 then return M end]] } },
+{ "97 the type of what pairs returns", "refused", [[
+local f, s = pairs({ a = 1 })
+if type(s) == "table" then
+	return s.foo.bar
+end]] },
+{ "97 what pairs returns, used as a number in the branch of a table", "refused", [[
+local f, s, c = pairs({ a = 1 })
+if type(s) == "table" then return s + 1 end
+return 1]] },
+{ "97 what ipairs returns, tested the other way around", "refused", [[
+local f, s = ipairs({ 1 })
+if type(s) ~= "table" then return 1 else return s.x.y end]] },
+{ "97 a class that is called String is a table", "passes", { main = [[
+local M = require("m")
+local function f(x) --: is(x, OneOf(M.String, Number))
+	if type(x) == "string" then return x + 1 end
+	if type(x) == "table" then return x.n + 1 end
+	return x + 1
+end
+return f(M.new())]],
+m = [[
+local String = {}
+String.__index = String
+local M = {}
+function M.new() return setmetatable({ n = 1 }, String) end
+function String:get() return self.n end
+return M]] } },
+{ "97 a key twice in a literal, the first with a value that isn't constant", "refused", [[
+local s = ("a"):upper()
+local t = { kind = s, kind = "b" }
+if t.kind == "b" then
+	return 1
+else
+	return t.foo.bar
+end]] },
+{ "97 an item twice in a literal, by its place and by its key", "refused", [[
+local s = ("a"):upper()
+local t = { s, [1] = "b" }
+if t[1] == "b" then return 1 else return t.foo.bar end]] },
+{ "97 a key twice in a literal, the last with a value that isn't constant", "refused", [[
+local s = ("a"):upper()
+local t = { kind = "b", kind = s }
+if t.kind == "b" then return 1 else return t.foo.bar end]] },
+{ "97 tests of two fields that read the same with spaces", "refused", [[
+--: A = { ["a b"] = "c", a = "x", n = Number }
+--: B = { ["a b"] = "d", a = "b c", n = String }
+local function f(e) --: is(e, OneOf(A, B))
+	local r = 0
+	if e["a b"] == "c" then r = e.n + 1 else r = 0 end
+	if e.a == "b c" then r = e.n + 1 else r = 0 end
+	return r
+end
+return f({ ["a b"] = "d", a = "b c", n = "x" })]] },
+{ "97 tests of the item 1 and the field that is called 1", "refused", [[
+--: A = { ["1"] = "c", "x", n = Number }
+--: B = { ["1"] = "d", "c", n = String }
+local function f(e) --: is(e, OneOf(A, B))
+	local r = 0
+	if e["1"] == "c" then r = e.n + 1 else r = 0 end
+	if e[1] == "c" then r = e.n + 1 else r = 0 end
+	return r
+end
+local b = { ["1"] = "d", "c", n = "x" } --: is(b, B)
+return f(b)]] },
+{ "97 a pattern in a local", "passes", [[
+local PAIR = "(%a)=(%a)"
+for k, v in ("a=b"):gmatch(PAIR) do local x = v:upper() end]] },
+{ "97 a pattern and a format of another file", "passes", { main = [[
+local P = require("p")
+for k, v in ("a=b"):gmatch(P.PAIR) do local x = k:upper() .. v:upper() end
+return P.FORMAT:format(1), string.format(P.FORMAT, 2)]],
+p = [[
+--: Texts = { PAIR = "(%a)=(%a)", FORMAT = "%d" }
+local texts = { PAIR = "(%a)=(%a)", FORMAT = "%d" } --: is(texts, Texts)
+return texts]] } },
+{ "97 a wrong argument for a format in a local", "refused", [[
+local FORMAT = "%d"
+return FORMAT:format("x")]] },
+{ "97 a pattern in a local that a function uses", "passes", [[
+local WORD = "()%a"
+local function f(s) --: is(s, String)
+	local at = s:match(WORD)
+	return at and at + 1
+end
+return f("abc")]] },
+{ "97 a pattern that a call changes before it is used", "refused", [[
+local P = "()"
+local function f() P = "(a)" return "abc" end
+P = "()"
+local a = string.match(f(), P)
+if a then return a + 1 end]] },
+{ "97 a pattern in a field that a call changes before it is used", "refused", [[
+local t = { P = "()" }
+local function f() t.P = "(a)" return "abc" end
+t.P = "()"
+local a = string.match(f(), t.P)
+if a then return a + 1 end]] },
+{ "97 a pattern that a branch decides", "refused", [[
+local P = "()"
+if #"a" == 1 then P = "(a)" end
+local a = ("abc"):match(P)
+if a then return a + 1 end]] },
+{ "97 a pattern that the end of a loop changes", "refused", [[
+local P = "()"
+for i = 1, 2 do
+	local a = ("abc"):match(P)
+	if a then local b = a + 1 end
+	P = "(a)"
+end]] },
+{ "97 a setter and a getter around a local without a value", "passes", [[
+local value
+local function set(v) value = v end
+local function get() return value end
+set(1)
+return get()]] },
+{ "97 a getter of a local without a value, before it is set", "refused", [[
+local value
+local function get() return value end
+local x = get() + 1
+value = 1]] },
+{ "97 a captured local that every path sets first", "passes", [[
+local value
+if #"a" > 0 then value = 1 else value = 2 end
+local function get() return value + 1 end
+return get()]] },
+{ "97 a captured local that one path sets", "refused", [[
+local value
+if #"a" > 1 then value = 1 end
+local function get() return value + 1 end
+return get()]] },
+{ "97 an iterator of ours that returns two values or nil twice", "passes", [[
+local function each(xs)
+	--: is(xs, List(String))
+	local i = 0
+	return function()
+		i = i + 1
+		local x = xs[i]
+		if x then return i, x end
+		return nil, nil
+	end
+end
+for i, x in each({ "a" }) do local y = x:upper() end]] },
+{ "97 pairs returned by a function of ours", "passes", [[
+local function each(m)
+	--: is(m, Map(String, Number))
+	return pairs(m)
+end
+for k, v in each({ a = 1 }) do local y = v + 1 end]] },
+{ "97 one of two gmatch by a condition", "passes", [[
+local s = "a=b"
+local step = #s > 1 and s:gmatch("(%a)=(%a)") or s:gmatch("(%a):(%a)")
+for k, v in step do local x = v:upper() end]] },
+{ "97 an iterator of another file", "passes", { main = [[
+local M = require("m")
+for i, x in M.each({ "a" }) do local y = x:upper() .. i + 1 end]],
+m = [[
+local M = {}
+function M.each(xs) --: is(xs, List(String))
+	local i = 0
+	return function()
+		i = i + 1
+		local x = xs[i]
+		if x ~= nil then return i, x end
+		return nil, nil
+	end
+end
+return M]] } },
+{ "97 an iterator whose second value is nil beside a first", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	local list = { 1, 2 }
+	if n > 3 then return nil, nil end
+	return list[n], nil
+end
+for i, x in step do local y = x:upper() end]] },
+{ "97 an iterator with a second value on some of its paths", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 1 then return 1, "a" elseif n == 2 then return 2, nil end
+	return nil, nil
+end
+for i, x in step do local y = x:upper() end]] },
+{ "97 one of two iterators, of which one has no second value", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 1 then return 1, nil end
+	return nil, nil
+end
+local go = #"a" == 1 and step or ("a b"):gmatch("(a) (b)")
+for i, x in go do local y = x:upper() end]] },
+{ "97 what an iterator of ours returns, called without a loop", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 1 then return nil, nil end
+	return 1, "a"
+end
+local i, x = step()
+return x:upper()]] },
+{ "97 a third variable of a loop over two values", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 1 then return 1, "a" end
+	return nil, nil
+end
+for i, x, z in step do local y = z:upper() end]] },
+{ "97 a text that another file sets to another one", "passes", { main = [[
+local M = require("m")
+M.state.mode = "busy"
+if M.state.mode == "idle" then return 1 end
+return M.is_idle()]],
+m = [[
+local M = { state = { mode = "idle" } }
+function M.is_idle() return M.state.mode == "idle" end
+return M]] } },
+{ "97 a text that a function sets for another file", "passes", { main = [[
+local M = require("m")
+M.set("busy")
+return M.get()]],
+m = [[
+local M = {}
+local mode = "idle"
+function M.set(to) mode = to end
+function M.get() return mode end
+return M]] } },
+{ "97 a text that has to be one of two, set by another file", "refused", { main = [[
+local M = require("m")
+M.state.mode = "x"]],
+m = [[
+local M = { state = { mode = "idle" } }
+local function f(way) --: is(way, OneOf("idle", "busy"))
+end
+function M.go() f(M.state.mode) end
+return M]] } },
+{ "97 a tag from a field that any file can assign", "refused", { main = [[
+local M = require("m")
+--: Song = { kind = "song", n = Number }
+local s = { kind = M.SONG, n = 1 } --: is(s, Song)
+return s]],
+m = [[
+return { SONG = "song" }]] } },
+{ "97 a constant of another file that has a type", "passes", { main = [[
+local M = require("m")
+local function f(way) --: is(way, OneOf("up", "down"))
+	return way == "up" and 1 or 2
+end
+return f(M.UP)]],
+m = [[
+--: Ways = { UP = "up", DOWN = "down" }
+local ways = { UP = "up", DOWN = "down" } --: is(ways, Ways)
+return ways]] } },
+{ "97 a tag that another file assigns", "refused", { main = [[
+local M = require("m")
+M.item.kind = "other"
+if M.item.kind == "song" then return 1 else return M.item.foo.bar end]],
+m = [[
+return { item = { kind = "song" } }]] } },
+{ "97 a tag that a third file assigns", "refused", { main = [[
+local M = require("m")
+local b = require("b")
+b.go()
+if M.item.kind == "song" then return 1 else return M.item.foo.bar end]],
+b = [[
+local M = require("m")
+return { go = function() M.item.kind = "other" end }]],
+m = [[
+return { item = { kind = "song" } }]] } },
+{ "97 a tag that its own file tests, assigned by another", "refused", { main = [[
+local M = require("m")
+M.item.kind = "other"]],
+m = [[
+local M = { item = { kind = "song" } }
+if M.item.kind == "song" then M.x = 1 else M.x = 2 end
+return M]] } },
+{ "97 a captured local set by the outer of two functions", "refused", [[
+local v
+local function outer()
+	local function inner() return v end
+	v = "a"
+	return inner():upper()
+end
+local function other() return v end
+return outer(), other():upper()]] },
+{ "97 a captured local that keeps what was last given", "refused", [[
+local cached
+local function keep(x)
+	local old = cached
+	cached = x
+	return old
+end
+keep(1)
+local y = keep("a")
+return y + 1]] },
+{ "97 an iterator whose first value is false once", "passes", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 1 then return false, "a" elseif n == 2 then return nil, nil end
+	return nil, 1
+end
+for a, b in step do local c = b:upper() end]] },
+{ "97 an iterator that returns the same possibly missing value twice", "refused", [[
+local list = { "a" }
+local n = 0
+local function step()
+	n = n + 1
+	local x = list[n]
+	return x, x
+end
+for a, b in step do local c = b:upper() end]] },
+{ "97 an iterator that calls itself", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 1 then return 1, nil end
+	if n > 3 then return nil, nil end
+	return step()
+end
+for a, b in step do local c = b:upper() end]] },
+{ "97 an iterator for any value, given nil", "refused", [[
+local function make(x)
+	local n = 0
+	return function()
+		n = n + 1
+		if n > 1 then return nil, nil end
+		return n, x
+	end
+end
+for a, b in make("a") do local c = b:upper() end
+for a, b in make(1) do local c = b + 1 end
+for a, b in make(nil) do local c = b + 1 end]] },
+{ "97 a pattern in a field that an alias changes", "refused", [[
+local t = { P = "()" }
+local u = t
+u.P = "(a)"
+local a = ("abc"):match(t.P)
+if a then return a + 1 end]] },
+{ "97 a pattern that a test tells apart", "refused", [[
+local P = tostring("(a)")
+if P == "()" then return 1 end
+local a = ("abc"):match(P)
+if a then return a + 1 end]] },
+{ "97 an item without the fields of the others, from another file", "refused", { main = [[
+local M = require("m")
+M.items[1] = { k = "b" }
+for _, i in ipairs(M.items) do if i.k == "a" then local x = i.n + 1 end end]],
+m = [[
+return { items = { { k = "a", n = 1 } } }]] } },
+{ "97 a function of ours through assert, called after a test", "refused", [[
+local t = { x = 1 }
+local function f() t.x = nil end
+local g = assert(f)
+if t.x then g() return t.x + 1 end]] },
+{ "97 what is after two ?. in a row", "refused", [[
+--: P = { q = Optional({ r = Optional(Number) }), n = Optional(Number) }
+local function f(p) --: is(p, Optional(P))
+	local x = p?.q?.r
+	return p.n
+end
+return f(nil)]] },
+{ "97 a field after a call behind ?.", "refused", [[
+--: P = { go = Optional(Function({ Number }, { Number })), n = Optional(Number) }
+local function f(p) --: is(p, P)
+	if p.n then
+		p.go?.(1)
+		return p.n + 1
+	end
+end
+return f]] },
+{ "97 a key assigned beside the field that it leads to", "refused", [[
+local t = {} --: is(t, Map(String, Number))
+local k = "a"
+t[k], k = 1, "b"
+return t[k] + 1]] },
+{ "97 a module that returns nil on some paths", "refused", { main = [[
+local m = require("m")
+return m.x]],
+m = [[
+if #"a" == 1 then return { x = 1 } end
+return nil]] } },
+{ "97 two names of one field assigned at once", "passes", [[
+local a = { x = 1 } --: is(a, { x = Optional(Number) })
+local b = a
+a.x, b.x = 1, nil
+return a.x + 1]] },
+{ "97 the else of a test with ?.", "refused", [[
+--: P = { n = Optional(Number) }
+local function f(p) --: is(p, Optional(P))
+	if not p?.n then return p.n end
+	return p.n + 1
+end
+return f(nil)]] },
+{ "97 a test for nil of what is after ?.", "refused", [[
+--: P = { n = Optional(Number) }
+local function f(p) --: is(p, Optional(P))
+	if p?.n == nil then return p.n end
+	return 1
+end
+return f(nil)]] },
+{ "97 an object after a compound assignment behind ?.", "refused", [[
+--: P = { n = Number, m = Optional(Number) }
+local function f(p) --: is(p, Optional(P))
+	p?.n += 1
+	return p.n
+end
+return f(nil)]] },
+{ "97 a local that an argument behind ?. assigns", "refused", [[
+--: P = { set = Function({ Number }, {}) }
+local x --: is(x, Optional(Number))
+local function g() x = 1 return 1 end
+local function f(p) --: is(p, Optional(P))
+	p?.set(g())
+	return x + 1
+end
+return f(nil)]] },
+{ "97 a computed metamethod before the class is made", "refused", [[
+local C = {}
+local K = tostring("__add")
+C[K] = function() return "x" end
+C.__index = C
+function C.new() return setmetatable({}, C) end
+return (C.new() + 1)]] },
+{ "97 a class changed by a function that takes a map", "refused", [[
+local C = {}
+local function f(m, v) --: is(m, Map(String, T)); is(v, T)
+	m["__index"] = v
+end
+C.__index = C
+f(C, 1)
+function C.new() return setmetatable({ a = 1 }, C) end
+return C.new()]] },
+{ "97 a computed metamethod for the class of another file", "refused", { main = [[
+local C = require("m")
+C[tostring("__lt")] = function() return true end
+return C.new() ]],
+m = [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ a = 1 }, C) end
+return C]] } },
+{ "97 next and its table from another file", "passes", { main = [[
+local M = require("m")
+for k, v in M.all() do local x = k:upper() .. (v + 1) end]],
+m = [[
+local M = {}
+function M.all() return next, { a = 1 } end
+return M]] } },
+{ "97 an iterator with two ways to go on, for any value", "passes", [[
+local function make(x, y)
+	local n = 0
+	return function()
+		n = n + 1
+		if n == 1 then return n, x elseif n == 2 then return n, y end
+		return nil, nil
+	end
+end
+for _, b in make("a", "b") do local c = b:upper() end
+for _, b in make(1, 2) do local c = b + 1 end]] },
+{ "97 an iterator with two ways to go on, and a wrong value", "refused", [[
+local function make(x, y)
+	local n = 0
+	return function()
+		n = n + 1
+		if n == 1 then return n, x elseif n == 2 then return n, y end
+		return nil, nil
+	end
+end
+for _, b in make("a", "b") do local c = b:upper() end
+for _, b in make(1, 2) do local c = b:upper() end]] },
+{ "97 an iterator with two ways to go on, from another file", "refused", { main = [[
+local M = require("m")
+for _, b in M.make("a", 2) do local c = b:upper() end]],
+m = [[
+local M = {}
+function M.make(x, y)
+	local n = 0
+	return function()
+		n = n + 1
+		if n == 1 then return n, x elseif n == 2 then return n, y end
+		return nil, nil
+	end
+end
+return M]] } },
+{ "97 two tests of the type of one value", "passes", [[
+local function f(x)
+	if type(x) == "string" then x = 1 end
+	return x
+end
+local function g(x)
+	local a = type(x) == "string" ? x : "a"
+	local b = type(x) == "number" ? x : 1
+	return a:upper(), b + 1
+end
+return g(1), g("a")]] },
+{ "97 a tag that the file of the table tests", "passes", { main = [[
+local M = require("m")
+if M.item.kind == "a" then return M.item.n + 1 else return M.item.foo.bar end]],
+m = [[
+local M = { item = { kind = "a", n = 1 } }
+if M.item.kind == "a" then M.x = 1 else M.x = 2 end
+return M]] } },
+{ "97 an iterator called by a function that takes it", "refused", [[
+local n = 0
+local function step()
+	n = n + 1
+	if n == 2 then return 1, "a" end
+	return nil, nil
+end
+local function use(f)
+	local i, x = f()
+	return x:upper()
+end
+return use(step)]] },
+{ "97 a ?. in an argument behind another one", "refused", [[
+--: Q = { n = Number, x = Number }
+--: P = { go = Function({ Optional(Number) }, { Optional(Q) }), n = Number }
+local function f(p, q) --: is(p, Optional(P)); is(q, Optional(Q))
+	local x = p?.go(q?.n)?.x
+	return p.n
+end
+return f(nil, nil)]] },
+{ "97 an argument for a method that may be missing", "refused", [[
+--: P = { go = Optional(Function({ P, String }, {})) }
+local function f(p, s) --: is(p, P); is(s, Optional(String))
+	p:go?.(assert(s))
+	return s:upper()
+end
+return f({ go = nil }, nil)]] },
+{ "97 what is learned anew behind a call and an and", "refused", [[
+--: P = { n = Optional(Number) }
+local p = { n = 1 } --: is(p, P)
+local function clear() p.n = nil return true end
+local function f(b) --: is(b, Boolean)
+	if p.n then
+		local x = b and clear() and p.n ~= nil
+		return p.n + 1
+	end
+end
+return f(true)]] },
+{ "97 a list of numbers or nil in pairs", "passes", [[
+local l = {} --: is(l, List(Optional(Number)))
+l[2] = 1
+for i, v in pairs(l) do local x = v + i end]] },
+{ "97 the captures of a pattern, looped over in another file", "passes", { main = [[
+local M = require("m")
+for a, b in M.words("a b") do local x = a:upper() .. b:upper() end]],
+m = [[
+local M = {}
+function M.words(text) --: is(text, String)
+	return text:gmatch("(%a) (%a)")
+end
+return M]] } },
+{ "97 a computed and then a named key in a literal", "refused", [[
+local t = { [tostring("k")] = 1, a = "x" }
+for _, v in pairs(t) do local y = v + 1 end]] },
+{ "97 a named and then a computed key in a literal", "refused", [[
+local t = { a = "x", [tostring("k")] = 1 }
+for _, v in pairs(t) do local y = v + 1 end]] },
+{ "97 a local assigned beside a field that it isn't the key of", "passes", [[
+local t = { x = nil } --: is(t, { x = Optional(Number) })
+local y = 1
+t.x, y = 1, 2
+return t.x + y]] },
+{ "97 a stated field of a table that is read with any key", "refused", [[
+local M = {}
+local v = M[tostring("a")]
+M.a = "x" --: is(M.a, Optional(String))
+for _, w in pairs(M) do local y = w + 1 end
+return v]] },
+{ "97 a function of a table that is read with any key", "refused", [[
+local M = {}
+local v = M[tostring("a")]
+function M.go() return 1 end
+for _, w in pairs(M) do local y = w + 1 end
+return v]] },
+{ "97 a function that never returns, from another file", "passes", { main = [[
+local M = require("m")
+local function f(x) --: is(x, Optional(Number))
+	if not x then M.fail() end
+	return x + 1
+end
+return f(1)]],
+m = [[
+local M = {}
+function M.fail() error("no") end
+return M]] } },
 }

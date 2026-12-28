@@ -9,7 +9,8 @@ The second command needs the list of Lua files on standard input to resolve `req
 `check/repository.lua`, and checks only syntax and names in the others. `untyped` in the same file lists the exceptions, mostly FFI code and process entry points, with reasons.
 
 **Guarantee:** an accepted program never indexes, calls or does arithmetic on a value of the wrong type, and `nil` never appears where the type
-excludes it. It can still fail in other ways: `error`, a malformed pattern, a list with a gap, stack overflow, an endless loop. The guarantee is tested, not proven.
+excludes it. It can still fail in other ways: `error`, a malformed pattern, a list with a gap, a wrong key given to `next`, stack overflow, an endless loop.
+The guarantee is tested, not proven, and it holds as far as all files are checked: what an `untyped` file hands in, also as the `...` of a file, isn't.
 
 There is no `any`, no cast and no comment to suppress an error. An unchecked spot would make errors show up in other code that is correct.
 
@@ -158,7 +159,9 @@ follow(volume, function(value) return value * 100 end)
 ### nil
 
 Every read with a computed key can give `nil`, even `names[i]` in `for i = 1, #names`. `ipairs` and `pairs` never give `nil`. Any condition narrows:
-`if`, `and`, `or`, `not`, `while`, `assert`, or a comparison with `nil`.
+`if`, `and`, `or`, `not`, `while`, `assert`, or a comparison with `nil`. After `?.`, the rest of the expression is a branch in which the object isn't `nil`:
+in `song?.play(song.name)` the arguments aren't evaluated without a `song`. A `local x` without a value is `nil`, just as `local x = nil`, also for the
+functions that use it before it is assigned.
 
 Narrowing a field lasts until something might change it: any function call, an assignment to a field of the same name or with a computed key, or a loop
 boundary. Copy the field to a local to keep it:
@@ -189,12 +192,18 @@ main.lua:11:10: error: 'player.song' is possibly nil again after 'stop(player)'
   help: test a local instead, which nothing else can change: local song = player.song
 ```
 
-Results aren't correlated: after `local value, why = open(name)`, testing `value` says nothing about `why`. The exceptions are `pairs` and captures of a literal pattern.
+Results are correlated only in a `for`, which ends when the first one is `nil`: there the others are what they are beside a first one that isn't. That
+holds for `pairs`, `ipairs`, `next`, `gmatch` with a known pattern, and any function of yours that returns `nil` first on some paths, unless its results are
+annotated. Elsewhere they aren't: after `local value, why = open(name)`, testing `value` says nothing about `why`, and after `local a, b = text:match("(a)(b)")`,
+testing `a` says nothing about `b`.
 
 ### Unions
 
 The cases of a `OneOf` must be distinguishable with `type(x)` or by a field that has a different string literal in each. An `if` without `else` must cover every
-case, unless all its branches leave the block.
+case, unless all its branches leave the block. What follows a branch that is always taken is not reached, and that is no error.
+
+A field with a string literal only tells what a table is where nobody can assign another text. Once a file has tested such a field of its own table, assigning
+another text to it is an error; if it hasn't, a file that requires it can assign any text and learns nothing from testing the field.
 
 ```lua
 --: Key = { kind = "key", key = String }
@@ -242,8 +251,10 @@ local shapes = { Square.new(2) } --: is(shapes, List(Shape))
 return shapes
 ```
 
-Only this form is supported: `C.__index = C`, and `setmetatable` with a table literal. The class is also a type. A field that is missing or `nil` in the
-literal can be `nil` in every method. Instances only have named fields, so put a list in one of them. Write `extends` below the methods.
+Only this form is supported: `C.__index = C`, and `setmetatable` with a table literal, which can't be passed on as a value. A class gets no other metamethod,
+however it is written, since operators would then do something else than their types say: such a name is refused as a field of any table, and a class has no
+computed keys. The class is also a type. A field that is missing or `nil` in the literal can be `nil` in every method. Instances only have named fields, so
+put a list in one of them. Write `extends` below the methods.
 
 ### Files
 
@@ -272,7 +283,11 @@ return longer({ x = 1, y = 2 }, { x = 0, y = 1 })
 ```
 
 A file's errors depend only on the file and what it requires, never on its users. Its types are therefore fixed once it has been checked: a user can't
-determine the item type of an unannotated list, or add a field to the module. Files can't require each other in a cycle.
+determine the item type of an unannotated list, or add a field to the module. What others can assign gets the type of its literal, `Boolean` for
+`on = false` and `String` for `mode = "idle"`, unless the file itself needs less than that. A constant that has to stay one text, as a pattern or the
+`kind` of a table, says so in a declared type. Files can't require each other in a cycle.
+
+`require` of a file that returns nothing or `nil` gives `true`, as in Lua.
 
 ## Unsupported Lua
 
@@ -296,9 +311,12 @@ has a gap and tolerates an inconsistent comparison function.
 
 - List types don't express gaps. `table.concat` and `table.sort` raise an error at a gap.
 - A parameter that is only passed on needs no type, so a mistake in its fields is reported at the caller of the outer function, or never if nothing calls it.
-- Malformed patterns such as `("abc"):find("[")` aren't reported. Captures of a pattern that isn't a literal are `String` or `Number`, because `()` captures a position.
+- Malformed patterns such as `("abc"):find("[")` aren't reported. A pattern is read where its type is one text: written in the call, in a local that isn't
+  assigned again, or in a field whose type is that text. Captures of any other are `String` or `Number`, because `()` captures a position. A format has to be
+  known in the same way.
 - A table literal meant to be a `OneOf` needs an annotation if nothing before it determines its type, as in `self.state = { type = "idle" }`
-  above the method that reads `self.state` as a `State`. This is the only case where the order of definitions affects inference.
+  above the method that reads `self.state` as a `State`. The order also matters for a table literal without a type that is used both as a list and as a map: it is
+  what it is first used as.
 
 ## What is kept of a checked file
 
@@ -456,7 +474,7 @@ Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the s
 `check/run tests/all.lua` runs all tests, on at most a quarter of the cores. Beside the repository's LuaJIT it needs only `git`, which it finds on `PATH`; the shell of `flake.nix` (`nix develop`, or `.envrc` with nix-direnv) has it. Many of the tests generate random programs, run the accepted ones and fail if a value has the wrong type.
 `check/run tests/plant.lua` tests the tests: it plants bugs in the checker and reports those that no test detects. Known undetected ones are in `unnoticed.txt`.
 
-`check/tests/attacks.lua` is the guard against the checker becoming unsound again: 1,964 programs written to get something unsound past it, each with the
+`check/tests/attacks.lua` is the guard against the checker becoming unsound again: 2,101 programs written to get something unsound past it, each with the
 outcome it must have, and `attacks.txt` with the errors of the refused ones. `check/run tests/attack_test.lua` runs them all in about 3 seconds.
 These tests call the checker directly: they don't cover what `kept.lua` and `cache.lua` keep between runs, or `check.lua`'s workers.
 

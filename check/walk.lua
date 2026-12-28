@@ -32,12 +32,6 @@ return function(state, types, annotations, library)
 	-- Instead of a type in `old`: the local wasn't there before.
 	local NONE = {}
 	local ALL = setmetatable({}, { __index = function() return true end })
-	-- MMDEF in lj_obj.h of LuaJIT, and what its library looks up by name.
-	local METAMETHODS = {}
-	for name in ([[index newindex gc mode eq len lt le concat call add sub mul div mod pow unm metatable tostring new
-		pairs ipairs]]):gmatch("%a+") do
-		METAMETHODS["__" .. name] = true
-	end
 	-- The types that annotations have by themselves.
 	local WORDS = { Number = true, String = true, Boolean = true, Optional = true, List = true, Map = true, Set = true,
 		Function = true, OneOf = true }
@@ -192,14 +186,12 @@ return function(state, types, annotations, library)
 		local function lose_all(node, cause)
 			lose(node, function() return true end, cause)
 		end
-		-- With a local that is assigned: what begins with it, or has it as a key.
-		local function lose_local(node, declaration)
-			lose(node, function(path)
-				while path.parent and path.key ~= declaration do
-					path = path.parent
-				end
-				return path.key == declaration or path.root == declaration
-			end, "assignment")
+		-- Whether a path begins with a local, or has it as a key.
+		local function mentions(path, declaration)
+			while path.parent and path.key ~= declaration do
+				path = path.parent
+			end
+			return path.key == declaration or path.root == declaration
 		end
 
 		-- LuaJIT copies most operands before it goes on, but uses a local where it is: a function that is called later in the
@@ -294,19 +286,21 @@ return function(state, types, annotations, library)
 			return result
 		end
 
-		-- Runs run() where `said` holds, and undoes what it changes in env. Returns that as { types, assigned, is_dead }.
-		local function branch(said, run)
-			local outer, outer_dead = changes, is_dead
+		-- What follows runs where `said` holds, until end_branch gets what this returns.
+		local function begin_branch(said)
+			local begun = { changes = changes, is_dead = is_dead, here = here, mark = assigned.mark() }
 			changes, is_dead = { old = {}, order = {}, assigned = {} }, is_dead or said.is_dead or false
 			for declaration, type in in_order(said.types) do
 				set_type(declaration, type)
 			end
-			local outer_here, mark = here, assigned.mark()
 			here = {}
-			run()
-			here = outer_here
-			local result = { types = {}, order = {}, assigned = changes.assigned, is_dead = is_dead, added = assigned.since(mark) }
-			assigned.undo(mark)
+			return begun
+		end
+		-- Undoes what the branch has changed in env, and returns that as { types, order, assigned, is_dead, added }.
+		local function end_branch(begun)
+			local result = { types = {}, order = {}, assigned = changes.assigned, is_dead = is_dead,
+				added = assigned.since(begun.mark) }
+			assigned.undo(begun.mark)
 			for _, declaration in ipairs(changes.order) do
 				local before = changes.old[declaration]
 				if before ~= NONE or declaration.is_path then
@@ -315,25 +309,14 @@ return function(state, types, annotations, library)
 				end
 				env[declaration] = before ~= NONE and before or nil
 			end
-			changes, is_dead = outer, outer_dead
+			changes, is_dead, here = begun.changes, begun.is_dead, begun.here
 			return result
 		end
-
-		-- After an expression that may have run in a branch: what it lost is lost, also in what `said` says. Returns that.
-		local function after(said, ran)
-			local result = nothing_said(said.is_dead)
-			result.tag = said.tag
-			for declaration, type in pairs(said.types) do
-				result.types[declaration] = type
-			end
-			for _, path in ipairs(ran.order) do
-				local type = ran.types[path]
-				if path.is_path and type.kind == "lost" then
-					set_type(path, type, true)
-					result.types[path] = nil
-				end
-			end
-			return result
+		-- Runs run() where `said` holds, and returns what end_branch does.
+		local function branch(said, run)
+			local begun = begin_branch(said)
+			run()
+			return end_branch(begun)
 		end
 
 		-- What is known of a place where paths meet, from what is known on each; or nil if it isn't known on one.
@@ -346,6 +329,24 @@ return function(state, types, annotations, library)
 				end
 			end
 			return lost or join(list, node, declaration)
+		end
+
+		-- After an expression that may have run in a branch, or not: what it has changed is what it is on either path, and no
+		-- longer what `said` says. Returns that without it.
+		local function after(said, ran, node)
+			local result = nothing_said(said.is_dead)
+			result.tag = said.tag
+			for declaration, type in pairs(said.types) do
+				result.types[declaration] = type
+			end
+			for _, path in ipairs(ran.order) do
+				if ran.assigned[path] then
+					local type = ran.types[path]
+					set_type(path, type.kind == "lost" and type or meet({ type, env[path] }, 2, node, path), true)
+					result.types[path] = nil
+				end
+			end
+			return result
 		end
 
 		-- Whether the locals that a path is made of exist here: after a branch, those that were declared in it don't.
@@ -395,8 +396,27 @@ return function(state, types, annotations, library)
 			end
 		end
 
-		-- The local or the path that a test of this node says something about, and its type.
-		local function refinable(node)
+		-- The branches that the `?.` before this place in a Chain have begun: { begun, skipped }[], see in_chain
+		local chain
+		-- What comes after `?.` only runs if there is something before it. said: what holds then; skipped: what does otherwise
+		local function go_on_if(said, skipped)
+			chain[#chain + 1] = { begun = begin_branch(said), skipped = skipped }
+		end
+		-- Runs run() for a Chain, or for the statement that assigns to one, and returns what it does.
+		local function in_chain(node, run)
+			local outer = chain
+			chain = {}
+			local result = run()
+			for index = #chain, 1, -1 do
+				local ran = end_branch(chain[index].begun)
+				merge({ ran, branch(chain[index].skipped, function() end) }, node)
+			end
+			chain = outer
+			return result
+		end
+
+		-- The local or the path that a test of this node says something about, and its type. given?: that of the node
+		local function refinable(node, given)
 			while node.type == "Paren" do
 				node = node.expr
 			end
@@ -410,15 +430,15 @@ return function(state, types, annotations, library)
 				return nil
 			end
 			local path = paths.of(node)
-			local type = path and scheme(node)
+			local type = path and (given or scheme(node))
 			if type and type.kind ~= "poly" then
 				list_path(path)
 				return path, type
 			end
 		end
 
-		local function refine(node, condition, tag)
-			local declaration, type = refinable(node)
+		local function refine(node, condition, tag, given)
+			local declaration, type = refinable(node, given)
 			local yes, no = nothing_said(), nothing_said()
 			if declaration then
 				yes.types[declaration], no.types[declaration] = types.split(type, condition, site("value", node))
@@ -510,6 +530,8 @@ return function(state, types, annotations, library)
 		local function object_of(node, object)
 			local type = object_type(object)
 			if node.safe then
+				local skipped, said = refine(object, IS_NIL, nil, type)
+				go_on_if(said, skipped)
 				return (select(2, types.split(type, IS_NIL, site("value", object))))
 			end
 			return type
@@ -541,7 +563,7 @@ return function(state, types, annotations, library)
 			if not info then
 				return
 			end
-			lose_local(name, declaration)
+			lose(name, function(path) return mentions(path, declaration) end, "assignment")
 			if info.is_ref then
 				types.constrain(type, env[declaration], site("value", value))
 				if info.frame == returns then
@@ -564,20 +586,30 @@ return function(state, types, annotations, library)
 		end
 
 		-- Finds where a Name or an Index is assigned, which LuaJIT does before it evaluates the value.
-		-- Returns store(type, value, copied), copied as in is_changed_since
+		-- Returns { target, store, changes, path?, count }. store(type, value, copied): copied as in is_changed_since
+		--   changes(path): whether that can give the path another value. path: of an Index, if it has one. count: `calls.count`
 		local function place_of(target)
 			if target.type == "Chain" then
 				target = target.expr
 			end
 			if target.type == "Name" then
-				return function(type, value)
+				return { target = target, count = calls.count, changes = function(path)
+					return mentions(path, declarations[target])
+				end, store = function(type, value)
 					assign_name(target, type, value)
-				end
+				end }
 			end
 			local before = calls.count
 			local object, key = object_of(target, target.object), constant_key(target)
 			local unknown_key = key == nil and key_type(target.key)
-			return function(type, value, copied)
+			-- Whether the key surely is a number, and not only as far as is known by now: the table takes no other, or no more can
+			-- arrive in its type.
+			local function changes_path(path)
+				local is_number = unknown_key and (object.index and object.index.key.set == NUMBER
+					or types.is_settled(unknown_key) and types.is_number(unknown_key))
+				return paths.reaches(path, key, is_number)
+			end
+			local function store(type, value, copied)
 				if is_changed_since(target.object, before, copied) then
 					-- LuaJIT reads the local once more, without the test of `?.`.
 					object = object_type(target.object)
@@ -592,21 +624,56 @@ return function(state, types, annotations, library)
 					local index = { key = { set = unknown_key }, value = { set = type } }
 					types.constrain(object, { kind = "table", fields = {}, index = index }, where)
 				end
-				local is_number = unknown_key and types.is_number(unknown_key)
-				local function is_reached(path)
-					return paths.reaches(path, key, is_number)
+				lose(target, changes_path, "assignment")
+			end
+			return { target = target, store = store, changes = changes_path, path = paths.of(target), count = calls.count }
+		end
+
+		-- What may have made the path of a place lead to another one, or changed what is there, since the place was found:
+		-- a node and how likely that is; or nil. All of places are stored.
+		local function changed_by(place, places)
+			local path, root = place.path, locals[place.path.root]
+			-- What leads there was read before the value was evaluated, except for a local that LuaJIT uses where it is.
+			if calls.count > place.count and (path.parent.parent or root.is_ref and root.frame ~= returns) then
+				return calls.last, LIKELY.call
+			end
+			local is_later = true
+			for _, other in ipairs(places) do
+				is_later = is_later and other ~= place
+				-- Those stored later can be the same place by another name.
+				local name = declarations[other.target]
+				if other.changes(is_later and path or path.parent) or name and path.key == name then
+					return other.target, LIKELY.assignment
 				end
-				lose(target, is_reached, "assignment")
-				local path = paths.of(target)
-				-- In a circle of tables, what leads to the place can have changed with it.
-				if path and not is_reached(path.parent) and type.kind ~= "poly" then
-					learn(path, type.kind == "union" and from_here(type, value) or type, true)
+			end
+		end
+		-- Stores at places what they get, the last one first, as LuaJIT does: that counts if two of them are the same.
+		-- get(index) -> the type, the node of the value
+		local function store_all(places, get)
+			local copied = {}
+			for index = #places, 1, -1 do
+				local place = places[index]
+				local type, value = get(index)
+				place.store(type, value, copied)
+				-- LuaJIT copies a local when it comes to it as a target, for the places before that use it.
+				copied[declarations[place.target] or place.target] = place.count
+			end
+			for index = #places, 1, -1 do
+				local path, type, value = places[index].path, get(index)
+				local node, rank
+				if path and type.kind ~= "poly" then
+					node, rank = changed_by(places[index], places)
+				end
+				-- In a circle of tables a place can lead to itself. Then nothing is known of it, and nothing has to say why.
+				if path and type.kind ~= "poly" and node ~= places[index].target then
+					learn(path, node and { kind = "lost", node = node, rank = rank }
+						or type.kind == "union" and from_here(type, value) or type, true)
 					came_from(path, env[path], value)
 				end
 			end
 		end
 		local function assign(target, type, value)
-			place_of(target)(type, value)
+			store_all({ place_of(target) }, function() return type, value end)
 		end
 
 		-- The declared type that a literal is written for, or what is expected of its entries; or nil.
@@ -643,21 +710,20 @@ return function(state, types, annotations, library)
 					return add_unknown(types.literal(key), given, item)
 				end
 				local entry = result.fields[key]
-				if not entry then
+				if entry then
+					-- LuaJIT doesn't always take the last value of a key that is there twice.
+					entry.tag = nil
+				else
 					local slot = var()
 					slot.of = { table = result, key = key }
-					entry = { get = slot, set = slot, is_unread = true }
-					result.fields[key] = entry
+					entry = at_site(site("value", item), types.add_field, result, key, { get = slot, set = slot, is_unread = true,
+						tag = item.value.type == "String" and item.value.value or nil })
 				end
-				entry.tag = item.value.type == "String" and item.value.value or nil
 				types.constrain(given, entry.set, site("value", item.value))
 			end
 			for index, item in ipairs(node.items) do
 				local value = item.value
 				if item.key and (item.named or item.key.type == "String" or item.key.type == "Number") then
-					if item.named and METAMETHODS[item.key.value] then
-						report(item, messages.metamethod(item.key.value))
-					end
 					add(item.key.value, value_of(value, item.key.value), item)
 				elseif item.key then
 					local before = calls.count
@@ -721,24 +787,14 @@ return function(state, types, annotations, library)
 			stated = stated and not stated.is_wrong and stated or nil
 			local entry = { value = definition and NIL or stated or value, definition = definition or nil, stated = stated,
 				own = value, set_at = site("set", node) }
-			object.fields[key] = entry
+			at_site(entry.set_at, types.add_field, object, key, entry)
 			assigned.add(entry)
 			if definition then
 				when_done(definition, function(type)
 					entry.value, entry.own, entry.definition = stated or type, type, nil
 					types.adjust(type, object.level)
+					at_site(site("value", node), types.join_index, object, key, entry.value)
 				end)
-			end
-			if object.index then
-				local function add(type)
-					types.constrain(types.literal(key), object.index.key.set, site("value", node))
-					types.constrain(stated or type, object.index.value.set, site("value", node))
-				end
-				if definition then
-					when_done(definition, add)
-				else
-					add(value)
-				end
 			end
 		end
 
@@ -862,11 +918,6 @@ return function(state, types, annotations, library)
 		local function make_instance(node)
 			local literal, class = node.args[1], node.args[2]
 			local class_type = class and #node.args == 2 and expression(class)
-			local first = class_type and class.type == "Table" and class.items[1]
-			if first and first.named and METAMETHODS[first.key.value] then
-				-- That is refused already.
-				return var()
-			end
 			if not class_type or literal.type ~= "Table" or class_type.kind ~= "table" or not class_type.instances then
 				report(node, messages.setmetatable())
 				return var()
@@ -886,7 +937,7 @@ return function(state, types, annotations, library)
 				elseif not field then
 					types.adjust(entry.get, instances.level)
 					field = { get = entry.get, set = entry.set }
-					instances.fields[key] = field
+					types.add_field(instances, key, field)
 					for _, earlier in ipairs(instances.literals) do
 						types.is_absent(earlier, field, instances)
 					end
@@ -905,23 +956,35 @@ return function(state, types, annotations, library)
 			return instances
 		end
 
+		-- The text that an expression surely has, as its type is one text, or nil. What was only learned of a place doesn't count:
+		-- it may no longer hold when the call gets there.
+		local function text_in(node)
+			while node and node.type == "Paren" do
+				node = node.expr
+			end
+			local path = node and paths.of(node)
+			if path and known(path) or not path and not (node and node.type == "String") then
+				return nil
+			end
+			local type = expression(node)
+			return type.kind == "literal" and type.base == STRING and type.value or nil
+		end
+
 		-- What is called, with new variables. Of a library function with several types the one for this number of arguments.
 		local function function_of(func, node, offset)
 			func = types.instantiate(func)
 			local last = node.args[#node.args]
 			local facts = func.facts or {}
 			if facts.pattern then
-				return patterns.signature(facts.pattern, site("capture", node, { pattern = node.args[2 - offset] }))
+				return patterns.signature(facts.pattern, site("capture", node, { pattern = text_in(node.args[2 - offset]) }))
 			elseif facts.format then
 				local format = offset == 1 and node.object or node.args[1]
-				while format and format.type == "Paren" do
-					format = format.expr
-				end
-				if not format or format.type ~= "String" then
+				local format_text = text_in(format)
+				if not format_text then
 					return func
 				end
 				-- Too few of them, or none where a call gives none: nil is a value here, but no value isn't.
-				local wanted, problem = patterns.format(format.value)
+				local wanted, problem = patterns.format(format_text)
 				if not wanted then
 					report(format, problem)
 					return { kind = "function", params = { STRING, rest = types.TOP }, results = { STRING }, is_library = true }
@@ -943,10 +1006,8 @@ return function(state, types, annotations, library)
 			for index, param in ipairs(types.form(func, #args, args.rest).params) do
 				local arg = at(args, index)
 				local is_other = arg.kind == "prim" or arg.kind == "literal" or arg.kind == "table"
-				for _, one in ipairs(is_other and {} or param.members or { param }) do
-					if one.kind == "function" then
-						return nil
-					end
+				if not is_other and types.takes_function(param) then
+					return nil
 				end
 			end
 			return "library"
@@ -956,7 +1017,8 @@ return function(state, types, annotations, library)
 		-- or else "library" if it calls none of ours
 		local function results_of(node)
 			if node.type == "Chain" then
-				local results, found = { rest = types.tail(), sure = 0 }, call(node.expr)
+				local results = { rest = types.tail(), sure = 0 }
+				local found = in_chain(node, function() return call(node.expr) end)
 				for index = 1, math.max(1, #found) do
 					results[index] = optional(at(found, index))
 				end
@@ -973,6 +1035,7 @@ return function(state, types, annotations, library)
 				local func
 				if node.safe_method then
 					func = select(2, types.split(read_field(object, name, where), IS_NIL, site("value", node)))
+					go_on_if(nothing_said(), nothing_said())
 				elseif of.kind == "table" then
 					func = at_site(where, types.read, of, name, { call = true }, where, where) or var()
 				end
@@ -990,7 +1053,7 @@ return function(state, types, annotations, library)
 				local method = entry and types.instantiate(types.of_entry(entry))
 				local args = arguments(method, node.args, name, object, node.object)
 				local called = unknown_call(args, site("call", node.method, { callee = name, is_method = true }))
-				local captures = site("capture", node, { pattern = node.args[1] })
+				local captures = site("capture", node, { pattern = text_in(node.args[1]) })
 				types.constrain(object, types.demand(name, { call = called, captures = captures }), where)
 				return called.results
 			elseif required[node] then
@@ -1115,7 +1178,7 @@ return function(state, types, annotations, library)
 				local ran = branch(refine(node.left, IS_NIL), function()
 					right = expression(node.right, wanted)
 				end)
-				after(nothing_said(), ran)
+				after(nothing_said(), ran, node)
 				return ran.is_dead and there or join({ there, right }, node), nothing_said(), nothing_said()
 			elseif kind == "Binary" and (node.op == "and" or node.op == "or") then
 				local is_and = node.op == "and"
@@ -1129,7 +1192,7 @@ return function(state, types, annotations, library)
 				local ran = branch(go_on, function()
 					right, right_yes, right_no = test(node.right, wanted)
 				end)
-				go_on = after(go_on, ran)
+				go_on = after(go_on, ran, node)
 				local short = is_and and falsy or truthy
 				local type = ran.is_dead and not is_dead and short or join({ short, right }, node)
 				if ran.is_dead then
@@ -1179,9 +1242,8 @@ return function(state, types, annotations, library)
 					report(node, message, help)
 					return var()
 				elseif info and info.is_unset and not assigned.has(info) then
-					local message, help = messages.unassigned(node.name, true)
-					report(node, message, help, nil, nil, info)
-					return var()
+					-- It is nil then, as every local without a value.
+					types.constrain(NIL, type, site("value", declaration))
 				elseif type and type.kind == "table" then
 					at_site(site("use", node, { is_captured = type.frame ~= returns }), types.complete, type)
 				end
@@ -1218,13 +1280,14 @@ return function(state, types, annotations, library)
 				for index, part in ipairs({ { yes, node.yes }, { no, node.no } }) do
 					after(nothing_said(), branch(part[1], function()
 						list[index] = expression(part[2], wanted)
-					end))
+					end), node)
 				end
 				return join(list, node)
 			end,
 			Chain = function(node)
 				local kind = node.expr.type
-				return (kind == "Call" or kind == "MethodCall") and at(call(node), 1) or optional(expression(node.expr))
+				return (kind == "Call" or kind == "MethodCall") and at(call(node), 1)
+					or optional(in_chain(node, function() return expression(node.expr) end))
 			end,
 		}
 		expression_of.Call = function(node) return at(call(node), 1) end
@@ -1243,40 +1306,54 @@ return function(state, types, annotations, library)
 
 		-- Functions -------------------------------------------------------------------------------------------------------
 
-		local function function_results(func, node)
+		-- One pack for all that a function returns on some of its paths.
+		local function join_packs(packs)
 			local count = 0
-			for _, pack in ipairs(returns) do
+			for _, pack in ipairs(packs) do
 				count = math.max(count, #pack)
 			end
 			-- With a rest, more can be there than have a place of their own.
-			local results, sure, rests = {}, returns[1] and math.huge or 0, {}
-			for _, pack in ipairs(returns) do
+			local results, sure, rests = {}, packs[1] and math.huge or 0, {}
+			for _, pack in ipairs(packs) do
 				sure = math.min(sure, types.sure(pack))
 				if pack.rest then
 					rests[#rests + 1] = pack.rest
 				end
 			end
 			for index = 1, count do
-				if #returns == 1 then
-					results[index] = returns[1][index]
+				if #packs == 1 then
+					results[index] = packs[1][index]
 				else
 					results[index] = var()
-					for _, pack in ipairs(returns) do
+					for _, pack in ipairs(packs) do
 						local where = pack.sites[index] or site("missing", pack.node)
 						types.constrain(at(pack, index), results[index], where)
 					end
 				end
 			end
 			results.rest = rests[1]
-			if rests[1] and #returns > 1 then
+			if rests[1] and #packs > 1 then
 				-- Those that come after a rest of one path can be the values of another.
 				results.rest = types.tail()
-				for _, pack in ipairs(returns) do
+				for _, pack in ipairs(packs) do
 					types.add_pack(results.rest, pack, count, site("value", pack.node), site("missing", pack.node))
 				end
 			end
-			results.sure, results.is_never = sure, returns.is_never
-			func.results = results
+			results.sure = sure
+			return results
+		end
+		local function function_results()
+			local results, present = join_packs(returns), {}
+			for _, pack in ipairs(returns) do
+				if at(pack, 1) ~= NIL then
+					present[#present + 1] = pack
+				end
+			end
+			results.is_never = returns.is_never
+			if #results > 1 and present[1] and #present < #returns then
+				results.present = join_packs(present)
+			end
+			return results
 		end
 
 		-- self?: the FunctionDecl of a method; self_type: what its `self` is. wanted?: the type that is expected of it.
@@ -1337,7 +1414,7 @@ return function(state, types, annotations, library)
 				end
 			end)
 			returns.is_left = true
-			function_results(func, node)
+			func.results = function_results()
 			returns, rest, loop, is_dead = outer_returns, outer_rest, outer_loop, outer_dead
 			letters = outer_letters
 			calls.count, calls.last = count, last_call
@@ -1584,9 +1661,6 @@ return function(state, types, annotations, library)
 				end
 				return
 			end
-			if METAMETHODS[key] then
-				report(target, messages.metamethod(key))
-			end
 			local self_type = node.method and object_type(target.object) or nil
 			self_type = self_type and self_type.instances or self_type
 			if is_definition then
@@ -1596,7 +1670,7 @@ return function(state, types, annotations, library)
 			end
 		end
 
-		function statement_of.Assign(node)
+		local function assign_all(node)
 			local targets, values = node.targets, node.values
 			if #targets == 1 and #values == 1 then
 				local target, value = targets[1], values[1]
@@ -1604,13 +1678,9 @@ return function(state, types, annotations, library)
 				local key = target.type == "Index" and constant_key(target)
 				local is_late = (locals[declarations[target]] or {}).is_late
 				local given, generic = type_behind(target, value.type == "Function" and value, is_late or object and not object.fields[key])
-				if METAMETHODS[key] then
-					if object and key == "__index" and value.type == "Name" and object_type(value) == object
-						and not object.instances then
-						make_class(object)
-					else
-						report(target, messages.metamethod(key))
-					end
+				if object and key == "__index" and value.type == "Name" and object_type(value) == object
+					and not object.instances then
+					make_class(object)
 					return
 				elseif is_late then
 					define_local(declarations[target], value, given, generic)
@@ -1629,25 +1699,36 @@ return function(state, types, annotations, library)
 					end
 				end
 			end
-			local wanted, stores, counts, copied = {}, {}, {}, {}
+			local wanted, places = {}, {}
 			for index, target in ipairs(targets) do
 				wanted[index] = type_behind(target) or HAS_CONTEXT[values[index] and values[index].type] and expected_at(target) or nil
-				stores[index], counts[index] = place_of(target), calls.count
+				places[index] = place_of(target)
 			end
 			local pack = pack_of(values, function(index) return wanted[index] end)
-			-- LuaJIT stores the last one first, which counts if two of them are the same place.
-			for index = #targets, 1, -1 do
-				stores[index](at(pack, index), values[index] or values[#values], copied)
-				-- LuaJIT copies a local when it comes to it as a target, for the places before that use it.
-				copied[declarations[targets[index]] or targets[index]] = counts[index]
+			store_all(places, function(index)
+				return at(pack, index), values[index] or values[#values]
+			end)
+		end
+
+		function statement_of.Assign(node)
+			-- After `?.`, nothing happens if there is no object. Such a target is the only one.
+			if node.targets[1].type == "Chain" then
+				in_chain(node, function() assign_all(node) end)
+			else
+				assign_all(node)
 			end
 		end
 
 		function statement_of.CompoundAssign(node)
-			-- After `?.`, nothing happens if there is no object.
-			local target = node.target.type == "Chain" and node.target.expr or node.target
-			local store = place_of(target)
-			store(binary(node.op:gsub("=$", ""), target, node.value), node.value)
+			local target = node.target
+			if target.type == "Chain" then
+				return in_chain(node, function()
+					statement_of.CompoundAssign({ target = target.expr, op = node.op, value = node.value })
+				end)
+			end
+			local place = place_of(target)
+			local type = binary(node.op:gsub("=$", ""), target, node.value)
+			store_all({ place }, function() return type, node.value end)
 		end
 
 		function statement_of.CallStatement(node)
@@ -1664,7 +1745,7 @@ return function(state, types, annotations, library)
 				local yes, no
 				otherwise = after(otherwise, branch(otherwise, function()
 					yes, no = select(2, test(clause.test))
-				end))
+				end), clause.test)
 				local ran = branch(both(otherwise, yes), function()
 					statements(clause.body)
 				end)
@@ -1683,16 +1764,6 @@ return function(state, types, annotations, library)
 				if type.is_settled and #type.lower == 0 then
 					types.constrain(type, { kind = "handled", is_impossible = true },
 						site("handled", node, { of = tag and tag.of or declaration.name or "it" }))
-					local body = node.clauses[1].body
-					local last = body[#body]
-					-- A test too many is no mistake, unless it always ends in an error.
-					if #node.clauses == 1 and not falls_through and last and last.type == "CallStatement" and not is_dead
-						and not otherwise.is_dead then
-						local before = env[declaration]
-						report(node.clauses[1].test, messages.always_true(tag and tag.of or declaration.name
-							or declaration.root and declaration.root.name .. "." .. tostring(declaration.key) or "it",
-							before and show(before)))
-					end
 					otherwise.is_dead = true
 				end
 			end
@@ -1788,12 +1859,11 @@ return function(state, types, annotations, library)
 					{ is_missing = not pack[index + 1] and not pack.rest })
 			end
 			types.constrain(iterator, { kind = "function", params = { at(pack, 2), control }, results = results, sites = sites,
-				direct = where }, where)
+				direct = where, is_loop = true }, where)
 			loop_over(node, function()
 				branch(nothing_said(), function()
 					for index, id in ipairs(node.vars) do
-						local can_be_nil = index > (iterator.present_together or 1)
-						declare(id, can_be_nil and results[index] or present(results[index], site("value", id)), id)
+						declare(id, index == 1 and present(results[1], site("value", id)) or results[index], id)
 					end
 					statements(node.body)
 					go_round()
@@ -2277,6 +2347,14 @@ return function(state, types, annotations, library)
 		for _, type in in_order(own_types) do
 			named_types[#named_types + 1] = type.instances or type
 		end
-		return at(func.results, 1), named_types
+		-- `require` returns true for a file that returns nil, as in sandbox.lua.
+		local result = at(func.results, 1)
+		if types.passes(result, IS_NIL) ~= false then
+			local absent, there = types.split(result, IS_NIL, site("value", chunk_function))
+			if #absent.lower > 0 then
+				result = join({ there, types.literal(true) }, chunk_function)
+			end
+		end
+		return result, named_types
 	end
 end
