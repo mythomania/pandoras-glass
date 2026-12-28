@@ -16803,4 +16803,47 @@ return f(true)]] },
 local l = {} --: is(l, List(Optional(Number)))
 l[2] = 1
 for i, v in pairs(l) do local x = v + i end]] },
+{ "97 the captures of a pattern, looped over in another file", "passes", { main = [[
+local M = require("m")
+for a, b in M.words("a b") do local x = a:upper() .. b:upper() end]],
+m = [[
+local M = {}
+function M.words(text) --: is(text, String)
+	return text:gmatch("(%a) (%a)")
+end
+return M]] } },
+{ "97 a computed and then a named key in a literal", "refused", [[
+local t = { [tostring("k")] = 1, a = "x" }
+for _, v in pairs(t) do local y = v + 1 end]] },
+{ "97 a named and then a computed key in a literal", "refused", [[
+local t = { a = "x", [tostring("k")] = 1 }
+for _, v in pairs(t) do local y = v + 1 end]] },
+{ "97 a local assigned beside a field that it isn't the key of", "passes", [[
+local t = { x = nil } --: is(t, { x = Optional(Number) })
+local y = 1
+t.x, y = 1, 2
+return t.x + y]] },
+{ "97 a stated field of a table that is read with any key", "refused", [[
+local M = {}
+local v = M[tostring("a")]
+M.a = "x" --: is(M.a, Optional(String))
+for _, w in pairs(M) do local y = w + 1 end
+return v]] },
+{ "97 a function of a table that is read with any key", "refused", [[
+local M = {}
+local v = M[tostring("a")]
+function M.go() return 1 end
+for _, w in pairs(M) do local y = w + 1 end
+return v]] },
+{ "97 a function that never returns, from another file", "passes", { main = [[
+local M = require("m")
+local function f(x) --: is(x, Optional(Number))
+	if not x then M.fail() end
+	return x + 1
+end
+return f(1)]],
+m = [[
+local M = {}
+function M.fail() error("no") end
+return M]] } },
 }

@@ -5970,3 +5970,11 @@ c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 97 what is learned anew behind a call and an and
 7: 'p.n' is possibly nil again after 'clear()'
    help: test a local instead, which nothing else can change: local n = p.n
+== 97 a computed and then a named key in a literal
+2: '+' needs a Number, but 'v' is a String
+== 97 a named and then a computed key in a literal
+2: '+' needs a Number, but 'v' is a String
+== 97 a stated field of a table that is read with any key
+4: '+' needs a Number, but 'w' is a String
+== 97 a function of a table that is read with any key
+4: '+' needs a Number, but 'w' is a function
