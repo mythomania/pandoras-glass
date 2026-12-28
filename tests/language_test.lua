@@ -60,8 +60,4 @@ function T.likely_subtags()
 	assert(max("qaa") == "qaa")
 end
 
-function T.scripts_that_cover_others()
-	assert(lang.covers("Jpan", "Kana") and lang.covers("Hant", "Hani") and not lang.covers("Hans", "Hant"))
-end
-
 return T

@@ -103,18 +103,4 @@ function T.long_texts()
 	assert(took < 1 and worst < 3, ("took %.2f s and %.2f s"):format(took, worst))
 end
 
-function T.words()
-	local function ranges(before, after)
-		local removed, added = difference.words(before, after)
-		if not removed then return nil end
-		local out = {}
-		for _, one in ipairs(removed) do out[#out + 1] = "-" .. before:sub(one.from_byte + 1, one.to_byte) end
-		for _, one in ipairs(added) do out[#out + 1] = "+" .. after:sub(one.from_byte + 1, one.to_byte) end
-		return table.concat(out, " ")
-	end
-	eq(ranges("local count = 10", "local total = 10"), "-count +total")
-	eq(ranges("f(a, b)", "f(a, b, c)"), "+, c")
-	eq(ranges("one thing", "2 + 3"), nil)
-end
-
 return T

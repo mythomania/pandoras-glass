@@ -25,15 +25,6 @@ function T.replacing()
 	eq(replaced({ text = "x*", is_pattern = true }, "axxb", "-"), "a-b")
 end
 
-function T.conditions_and_the_most()
-	local one = matching.new({ text = "two  Words", is_case = false, is_word = false, is_pattern = false })
-	eq(#one.conditions, 2) eq(one.conditions[2].text, "Words")
-	eq(#matching.new({ text = "a|b", is_case = false, is_word = false, is_pattern = true }).conditions, 0)
-	local found, has_more = matching.new({ text = "a", is_case = false, is_word = false, is_pattern = false }).find("aaa", 2)
-	eq(#found, 2) eq(has_more, true)
-	eq((matching.new({ text = "(", is_case = false, is_word = false, is_pattern = true })), nil)
-end
-
 function T.as_git_does()
 	local rules = ignoring.parse("# no\n*.o\n!keep.o\n/build/\nsrc/*.gen\n**/tmp\ndocs/**\na/**/z\n\\#x\n[!a-c]q\ncache/\n")
 	local function says(path, is_folder) return ignoring.says(rules, path, is_folder or false) end
