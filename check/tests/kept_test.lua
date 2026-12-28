@@ -2,7 +2,7 @@
 -- without any of that prints? A wrong "0 errors" from a result that is out of date is how the checker would be unsound
 -- here without any other test noticing: they all call the checker directly. seed, count: 1 and 6 without them
 -- kept_test.lua show: prints what a check without a cache prints after each step
--- kept_test.lua trees: prints the written steps as files, for tests/kept, which checks them with real processes
+-- kept_test.lua trees: prints the written steps as files, for tests/kept.lua, which checks them with real processes
 --
 -- A made-up repository is edited step by step: the written steps of kept_steps.lua, then `count` random edits to the same
 -- files, then as many steps on random programs of modules.lua, of which one file is replaced at a time, and then

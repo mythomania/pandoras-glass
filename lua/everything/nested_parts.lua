@@ -82,6 +82,6 @@ return function(o)
 		end } --: is(out, way.Nest)
 		return out
 	end
-	--: is_function(nest, { thing.Thing, Function({ Boolean, String }, {}) }, { Optional(way.Nest) })
+	--: is(nest, presentations.Nester)
 	return routed, nest
 end

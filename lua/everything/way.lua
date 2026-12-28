@@ -301,9 +301,6 @@ M.STOPPED = "It was stopped."
 --: Searching = { set_text = Function({ String }, {}), page = Function({ looks.Sheet }, { things.Page }), out = Function({}, { Json }), actions = Function({}, { List(invoking.Action) }), ask = Function({}, {}), again = Function({}, {}), close = Function({}, {}) }
 --: Tool = { yields_escape = Optional(Boolean), press = Optional(Function({ String }, { Boolean })), stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
 -- A selection of very many things (everything.many): a List(Thing) with a few of them stands for it. of(list): nil: the list is all there is.
--- For moving many files at once, as in folders.on_disk's move_all.
---: ToMove = { name = String, mark = String, to_name = String }
---: MovedItem = { name = String, mark = String }
 -- status(i): as in everything.listed, "": unknown. is_folder(i)
 --: Many = { folder_at = String, status = Function({ Number }, { String }), is_folder = Function({ Number }, { Boolean }), count = Number, at = Function({ Number }, { String }), name = Function({ Number }, { String }), thing = Function({ Number }, { Optional(thing.Thing) }) }
 --: Manys = { of = Function({ List(thing.Thing) }, { Optional(Many) }), whole = Function({ List(thing.Thing), Function({ List(thing.Thing) }, {}) }, { Function({}, {}) }) }

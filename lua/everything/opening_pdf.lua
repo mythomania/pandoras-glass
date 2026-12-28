@@ -5,6 +5,7 @@ local addresses = require("net.addresses")
 local changes = require("things.changes")
 local dns = require("net.dns")
 local libraries = require("pdf.libraries")
+local networks = require("net.network")
 local openings = require("pdf.opening")
 local pdfs = require("pdf.pdf")
 local pdf_way = require("everything.ways.pdf")
@@ -12,10 +13,9 @@ local results = require("results")
 local savings = require("files.saving")
 local views = require("pdf.view")
 local visiting = require("net.visiting")
-local web_loading = require("everything.web_loading")
 
 --: extends(views.View, pdf_way.Shown)
---: Options = { pdf = openings.Opening, path_of = Function({ String }, { Optional(String) }), network = Optional(web_loading.Network), saving = savings.Saving, tools = libraries.Tools, screen = Function({}, { views.Screen }), fonts = Function({}, { List(pdfs.Font) }) }
+--: Options = { pdf = openings.Opening, path_of = Function({ String }, { Optional(String) }), network = Optional(networks.Network), saving = savings.Saving, tools = libraries.Tools, screen = Function({}, { views.Screen }), fonts = Function({}, { List(pdfs.Font) }) }
 
 -- A preview is only made of files up to this size (bytes).
 local MOST_SMALL = 256 * 2 ^ 20

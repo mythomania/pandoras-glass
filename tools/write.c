@@ -1,4 +1,4 @@
-// See data/c/write/write.h. tools/native.sh makes libwrite.so of this, libwebp, libavif and libaom. WRITE_WEBP and WRITE_AVIF say
+// See data/c/write/write.h. tools/native.lua makes libwrite.so of this, libwebp, libavif and libaom. WRITE_WEBP and WRITE_AVIF say
 // which of them are there; GIF is written here.
 #include <limits.h>
 #include <stdint.h>

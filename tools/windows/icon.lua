@@ -1,5 +1,5 @@
 -- Draws tools/windows/everything.ico, a placeholder until the program has an icon of its own: the six dots of the handle beside each window, which isn't meant as a design. Whatever else is put into that file is used
--- as well, after tools/luajit.sh.
+-- as well, after tools/luajit.lua.
 --
 --   bin/luajit tools/windows/icon.lua
 local root = arg[0]:match("^(.*)/tools/windows/[^/]*$") or "."

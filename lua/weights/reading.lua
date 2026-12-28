@@ -43,7 +43,7 @@ local M = {}
 --:   present_bytes = Optional(Number),
 --:   expected_bytes = Number,
 --: }
---: Shown = { json = String, open = List(String) }
+--: local Shown = entries.Shown
 --: Read = {
 --:   facts = Facts,
 --:   entries = List(Entry),

@@ -9,6 +9,9 @@ local M = { root = root, clock = outside.clock, collectgarbage = outside.collect
 	bytecode = outside.bytecode, library = outside.library, read = outside.read, remove = outside.remove, compile = outside.compile,
 	architecture = outside.architecture, platform = "linux-" .. outside.architecture }
 
+-- What a file of tests/ returns when it's handed this table.
+function M.load(path) return outside.load(path)(M) end
+
 local native = root .. "/native/" .. M.platform .. "/"
 M.HARFBUZZ, M.ROWS = native .. "libharfbuzz.so", native .. "librows.so"
 M.BUNDLED = root .. "/data/fonts/MPLUS1p-Regular.ttf"
@@ -55,7 +58,7 @@ function parts.zlib() return require("inflate")(M.memory) end
 function parts.hb() return require("text.harfbuzz")(M.harfbuzz, M.memory) end
 function parts.png() return require("draw.png")(M.memory, M.zlib) end
 function parts.outline() return require("text.outline")(M.memory) end
-function parts.compositor() return outside.load("compositor.lua")(M) end
+function parts.compositor() return M.load("compositor.lua") end
 function parts.paint() return require("text.paint")(M.memory, M.outline, M.png) end
 setmetatable(M, { __index = function(_, name)
 	local value = parts[name] and parts[name]()

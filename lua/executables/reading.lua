@@ -28,7 +28,7 @@ local windows = require("executables.window")
 local M = {}
 
 --: local Entry = entries.Entry
---: Shown = { json = String, open = List(String) }
+--: local Shown = entries.Shown
 --: Options = { is_there = Optional(Function({ String }, { Boolean })) }
 --: Reading = {
 --:   is_named = Function({ String }, { Boolean }),
