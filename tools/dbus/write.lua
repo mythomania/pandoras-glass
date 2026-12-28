@@ -7,6 +7,7 @@
 -- "networkmanager 1.58.1". A program that installs no such file says the same itself, as in
 -- busctl --xml-interface introspect <name> <path>.
 local ROOT = arg[0]:match("^(.*)/tools/dbus/[^/]*$") or "."
+local formatted = loadfile(ROOT .. "/tools/formatted.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local descriptions = modules.require("dbus.description")
 local module = modules.load(ROOT .. "/tools/dbus/module.lua")()
@@ -41,5 +42,5 @@ local names = io.popen("cd '" .. ROOT .. "/data/dbus' && LC_ALL=C ls")
 for name in names:lines() do
 	local interface = assert(descriptions.read(read(ROOT .. "/data/dbus/" .. name))).interfaces[1]
 	-- A "." in the name of a module is a directory.
-	write(ROOT .. "/lua/dbus/made/" .. interface.name:gsub("[^%w_]", "_") .. ".lua", module.write(interface, "data/dbus/" .. name))
+	write(ROOT .. "/lua/dbus/made/" .. interface.name:gsub("[^%w_]", "_") .. ".lua", formatted(module.write(interface, "data/dbus/" .. name)))
 end

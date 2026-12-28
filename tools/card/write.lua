@@ -18,6 +18,7 @@
 --   * What a command buffer was given is needed by it, and it by the fence it was handed over with. Before a fence ends, it's
 --     waited for. So nothing ends while the card may use it, whatever the callers do.
 local ROOT = arg[0]:match("^(.*)/tools/card/[^/]*$") or "."
+local formatted = loadfile(ROOT .. "/tools/formatted.lua")(ROOT)
 local registry = dofile(ROOT .. "/data/vulkan/registry.lua")
 local chosen = dofile(ROOT .. "/tools/card/chosen.lua")
 
@@ -628,7 +629,7 @@ for _, field in ipairs(constants) do fields[#fields + 1] = field end
 lines[#lines + 1] = "--: Library = { " .. table.concat(fields, ",\n--: \t") .. " }"
 lines[#lines + 1] = "\nreturn function(library)\n\t--: is(library, Library)\n\treturn library\nend\n"
 
-for target, text in pairs({ ["data/c/kept/vulkan.lua"] = table.concat(kept, "\n"), ["lua/c/vulkan.lua"] = table.concat(lines, "\n") }) do
+for target, text in pairs({ ["data/c/kept/vulkan.lua"] = formatted(table.concat(kept, "\n")), ["lua/c/vulkan.lua"] = formatted(table.concat(lines, "\n")) }) do
 	if arg[1] == "compare" then
 		local file = assert(io.open(ROOT .. "/" .. target, "rb"))
 		assert(file:read("*a") == text, target .. " would be another")

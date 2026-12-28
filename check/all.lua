@@ -1,5 +1,6 @@
 -- all.lua: checks the repository: the syntax and names of all Lua files, and at the same time the types of those that repository.lua lists for it. Also
 -- compiles the modules that a web page uses to JavaScript, as page/build does. Prints what each part found once it is done, and fails if there is any error.
+-- all.lua [--check]: before that, it formats all Lua files, if repository.lua says that formatting is on. --check: it changes none, and fails if one isn't formatted.
 local outside = ...
 local programs = outside.programs()
 local listed = require("listed")
@@ -9,6 +10,9 @@ local listed = require("listed")
 programs.lock_of_user("everything-check", 2)
 
 local files = listed(programs.files, programs.root, function(path) return path:find("%.lua$") or path:find("^page/.*%.js$") end)
+-- Alone, as the others read what it writes.
+local is_formatted = programs.run(programs.checking({ "format.lua", "--all", unpack(outside.arguments) }), { at = programs.root, input = files }) == 0
+
 local jobs = {}
 -- The last three guard the checker itself: programs that it once let through unsoundly or that it has to judge in a known way, and whether what it keeps
 -- between runs, or other processes, change what it prints. tests/all.lua has the rest.
@@ -16,7 +20,8 @@ for _, words in ipairs({ { "check.lua", "--workers", ("%d"):format(tonumber(prog
 	{ "tests/attack_test.lua" }, { "tests/known_test.lua" }, { "tests/kept_test.lua" } }) do
 	jobs[#jobs + 1] = { name = words[1], words = programs.checking(words), how = { at = programs.root, input = files, output = "text", said = "output" } }
 end
-return programs.each(jobs, 3, function(job, code, text)
+local all_good = programs.each(jobs, 3, function(job, code, text)
 	outside.print((text:gsub("\n+$", "")))
 	if code > 128 then outside.print(("%s was killed by signal %d, perhaps for want of memory: nothing is known about its part"):format(job.name, code - 128)) end
 end)
+return all_good and is_formatted

@@ -234,6 +234,7 @@ if not arg or not arg[0]:find("keep%.lua$") then
 end
 
 local ROOT = arg[0]:match("^(.*)/tools/claims/[^/]*$") or "."
+local formatted = loadfile(ROOT .. "/tools/formatted.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local function read(path)
 	local file = io.open(path, "rb")
@@ -278,5 +279,5 @@ for name, entry in pairs(libraries) do
 		shapes[#shapes + 1] = shape
 		put((entry.kept:gsub("PLATFORM", platform)), text)
 	end
-	put(ROOT .. "/lua/c/" .. name .. ".lua", make_types(entry, shapes))
+	put(ROOT .. "/lua/c/" .. name .. ".lua", formatted(make_types(entry, shapes)))
 end

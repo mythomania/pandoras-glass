@@ -5,6 +5,7 @@
 -- And beside it what its types are as data (lua/web/described.lua): lua/folders/folder_types.lua.
 -- Without a name, all that are there already.
 local ROOT = arg[0]:match("^(.*)/tools/carried/[^/]*$") or "."
+local formatted = loadfile(ROOT .. "/tools/formatted.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local module = modules.load(ROOT .. "/tools/carried/module.lua")()
 local types = modules.load(ROOT .. "/tools/carried/types.lua")()
@@ -24,7 +25,7 @@ local function read(name)
 end
 local function put(path, text)
 	local file = assert(io.open(path, "wb"))
-	file:write(text)
+	file:write(formatted(text))
 	file:close()
 end
 for _, name in ipairs(names) do

@@ -6,6 +6,7 @@
 -- FILE: as for describe.lua. Several may say something of the same command; what the first ones say counts more. No text of the
 -- sources gets into the result, only names, so their licenses don't either. data/commands/known.lua can say what they should have.
 local ROOT = arg[0]:match("^(.*)/tools/commands/[^/]*$") or "."
+local formatted = loadfile(ROOT .. "/tools/formatted.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local typed = modules.require("commands.typed")
 local sources = modules.require("commands.sources")
@@ -29,4 +30,4 @@ for _, path in ipairs(arg) do
 		if command.words[1] == program then commands[#commands + 1] = command end
 	end
 end
-io.write(typed(program, commands, #names <= 4 and table.concat(names, ", ") or #names .. " sources, " .. names[1] .. " to " .. names[#names]))
+io.write(formatted(typed(program, commands, #names <= 4 and table.concat(names, ", ") or #names .. " sources, " .. names[1] .. " to " .. names[#names])))

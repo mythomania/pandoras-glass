@@ -9,6 +9,7 @@
 -- children[type] names the fields that hold nodes or lists of nodes, in source order. Nothing is desugared, except
 -- that an operator with two spellings has one `op` and a bare name used as a key is a String.
 -- written[type] names its other fields, but `type`, `from` and `to`, where it has any.
+-- spelled[field]: such a field only says how the same thing is written.
 --
 --   Chunk { body, kinds, ends }
 -- Statements:
@@ -116,6 +117,8 @@ local written = {
 for name in pairs(children) do
 	written[name] = written[name] or {}
 end
+
+local spelled = { named = true, arrow = true }
 
 -- The kinds of tokens. Those from "annotation" on are not part of the code around them.
 local kind_names = {
@@ -2023,5 +2026,5 @@ end
 
 return {
 	parse = parse, required = required, read_pattern = read_pattern, children = children, written = written,
-	kind_names = kind_names,
+	spelled = spelled, kind_names = kind_names,
 }

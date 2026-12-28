@@ -5,6 +5,7 @@
 --       already, without a FILE: dav, imap, ipp, irc, sftp. MCP has no file: a server says what it has when it's connected
 --     Without an OPERATION, all of them. What couldn't be understood of the description is told on stderr.
 local root = arg[0]:match("^(.*)tools/net/[^/]*$")
+local formatted = loadfile(root .. "tools/formatted.lua")(root .. ".")
 local modules = dofile(root .. "lua/sandbox.lua").modules(root .. "lua/")
 local R = modules.require
 local json = R("web.json")
@@ -50,4 +51,4 @@ if not here and not (from and arg[2]) then error("which kind, and which file?", 
 local about = here and here() or from(arg[2])
 for _, gap in ipairs(about.gaps) do io.stderr:write(gap.place, ": ", gap.what, "\n") end
 local names = { select(here and 2 or 3, unpack(arg)) }
-io.write((R("net.modules").write(about, #names > 0 and names or nil, "From " .. (here and kind or arg[2]:match("[^/]*$")) .. ".")))
+io.write(formatted(R("net.modules").write(about, #names > 0 and names or nil, "From " .. (here and kind or arg[2]:match("[^/]*$")) .. ".")))
