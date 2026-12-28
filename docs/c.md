@@ -1,6 +1,6 @@
 # Calling C
 
-> The programs under `tests/` and `check/tests/` that this page names were removed on December 28, 2026 (they are in the history at
+> The programs under `tests/` that this page names were removed on December 28, 2026 (they are in the history at
 > 04d9584b). What they found is as it stood then; nothing runs them now.
 
 `lua/bind/` is the FFI layer. It turns C headers and additional facts, called **claims**, into type-checked, memory-safe Lua functions. The library calls C in no other way.
