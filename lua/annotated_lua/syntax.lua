@@ -1989,7 +1989,7 @@ local function required(text)
 		level = 0
 		-- The first token of code from `index` on.
 		local function code_from(index)
-			while kinds[index] >= ANNOTATION do
+			while (kinds[index] or END_OF_SOURCE) >= ANNOTATION do
 				if kinds[index] == ANNOTATION then
 					index = closing[index]
 				end
