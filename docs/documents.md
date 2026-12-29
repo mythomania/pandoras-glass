@@ -7,7 +7,7 @@ What docs/interfaces.md says holds here, too. This is what is particular to them
 | `documents.document`: Reader, Document, Writer | what a text says and how it's built, changing it, making a new one | Markdown, HTML, Org, plain text, docx, epub, odt (all ours; odt is only read); pandoc; pdftotext; Tesseract |
 | `documents.converter`: Converter | from one format to another | pandoc, LibreOffice, any Reader with any Writer |
 | `documents.syntax`: SyntaxReader | how a program is built | tree-sitter, our own parser of Lua |
-| `writing.helper`: Helper | mistakes, completion, definitions, renaming | language servers, Hunspell |
+| `writing.helper`: Helper | mistakes, completion, definitions, renaming | language servers, Hunspell, our type checker (types.md, "In an editor") |
 | `tables.table`: Table, Tables | rows and columns | CSV, SQLite, xlsx |
 
 Ordinary functions that work with any of them: `documents.comparing` (two versions), `documents.joining` (two texts that came from the same one), `documents.searching` (what is written in any file, for finding it: docs/finding.md), `writing.in_documents` (mistakes in a document),
@@ -220,6 +220,7 @@ How it looks is best settled on the first version.
 
 A spell checker and a language server answer the same question: where is something wrong, and what could be there instead? The other things are Optional: a spell checker knows no
 definitions. Places are bytes everywhere; that language servers count in halves of UTF-16 stays in the impl.
+`writing/lsp.lua` makes a Helper of a language server, and `writing/language_server.lua` a language server of any Helper.
 
 A Helper is told the text, as it need not be in a file yet. What it finds in other files it names as they are called in the folder that it was handed.
 

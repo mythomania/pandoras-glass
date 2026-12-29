@@ -1,0 +1,22 @@
+{
+	"name": "everything-lua",
+	"displayName": "Everything Lua",
+	"description": "Problems, types, definitions and uses in Lua, from the language server of the folder that is opened",
+	"publisher": "rhizone",
+	"version": "0.0.1",
+	"private": true,
+	"engines": { "vscode": "^1.100.0" },
+	"type": "module",
+	"main": "./entry.js",
+	"activationEvents": ["workspaceContains:lua/writing/language_server_start.lua"],
+	"capabilities": {
+		"untrustedWorkspaces": {
+			"supported": false,
+			"description": "It runs the language server that the folder contains."
+		},
+		"virtualWorkspaces": {
+			"supported": false,
+			"description": "It runs the language server that the folder contains."
+		}
+	}
+}

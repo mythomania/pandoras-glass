@@ -14,6 +14,7 @@ local folders = require("folders.folder")
 local helpers = require("writing.helper")
 local commands = require("commands.running")
 local json = require("web.json")
+local lsp_texts = require("writing.lsp_texts")
 local places_of = require("commands.places")
 local results = require("results")
 local rpc = require("net.rpc")
@@ -49,68 +50,20 @@ local function list(items)
 end
 --: is_function(list, { List(Json) }, { Json })
 
-local function escaped(path) return (path:gsub("[^%w/._~-]", function(sign) return ("%%%02X"):format(sign:byte() or 0) end)) end
---: is_function(escaped, { String }, { String })
+local escaped, plain_uri = lsp_texts.escaped, lsp_texts.plain
 
--- Lines are counted from 0, and in them halves of UTF-16, or bytes if the server agreed to that.
 local function position_of(text, byte, is_utf8)
 	--: is(text, String); is(byte, Number); is(is_utf8, Boolean)
-	local line, start = 0, 1
-	while true do
-		local at = text:find("\n", start, true)
-		if not at or at > byte then break end
-		line, start = line + 1, at + 1
-	end
-	local before = text:sub(start, byte)
-	local character = #before
-	if not is_utf8 then
-		character = 0
-		for first in before:gmatch("[%z\1-\127\194-\244][\128-\191]*") do if type(first) == "string" then character = character + (#first == 4 and 2 or 1) end end
-	end
+	local line, character = lsp_texts.position_of(text, lsp_texts.lines(text), byte, is_utf8)
 	return object({ line = line, character = character })
 end
 --: is_function(position_of, { String, Number, Boolean }, { Json })
 local function byte_of(text, position, is_utf8)
 	--: is(text, String); is(position, Optional(Json)); is(is_utf8, Boolean)
 	local own = fields_of(position) or NOTHING
-	local start = 1
-	for _ = 1, number_of(own.line) or 0 do
-		local at = text:find("\n", start, true)
-		if not at then return #text end
-		start = at + 1
-	end
-	local ends, left = (text:find("\n", start, true) or #text + 1) - 1, number_of(own.character) or 0
-	if is_utf8 then return math.min(start - 1 + left, ends) end
-	local at = start
-	while left > 0 and at <= ends do
-		local first = text:byte(at) or 0
-		local size = first < 0x80 and 1 or first < 0xE0 and 2 or first < 0xF0 and 3 or 4
-		at, left = at + size, left - (size == 4 and 2 or 1)
-	end
-	return math.min(at - 1, ends)
+	return lsp_texts.byte_of(text, lsp_texts.lines(text), number_of(own.line) or 0, number_of(own.character) or 0, is_utf8)
 end
 --: is_function(byte_of, { String, Optional(Json), Boolean }, { Number })
-
--- Messages have their length before them (the base protocol).
-local function framed(emit, fail)
-	--: is(emit, Function({ String }, {})); is(fail, Function({}, {}))
-	local kept = ""
-	return function(data)
-		--: is(data, String)
-		kept = kept .. data
-		while true do
-			local head, at = kept:match("^(.-)\r\n\r\n()")
-			if not head or not at then return end
-			local length = tonumber(("\r\n" .. head:lower()):match("\r\ncontent%-length:%s*(%d+)") or "")
-			if not length then return fail() end
-			if #kept < at + length - 1 then return end
-			local message = kept:sub(at, at + length - 1)
-			kept = kept:sub(at + length)
-			emit(message)
-		end
-	end
-end
---: is_function(framed, { Function({ String }, {}), Function({}, {}) }, { Function({ String }, {}) })
 
 function M.helper(options)
 	--: is(options, Options)
@@ -118,8 +71,6 @@ function M.helper(options)
 	local before = "file://" .. escaped((options.place.path:gsub("/$", ""))) .. "/"
 	local function uri_of(name) return before .. escaped(name) end
 	--: is_function(uri_of, { String }, { String })
-	local function plain_uri(uri) return (uri:gsub("%%(%x%x)", function(digits) return string.char(tonumber(digits, 16) or 0) end)) end
-	--: is_function(plain_uri, { String }, { String })
 	-- nil for what isn't in the folder, such as the libraries of a language.
 	local function name_of(uri)
 		--: is(uri, String)
@@ -167,7 +118,7 @@ function M.helper(options)
 			if why then ended(why) end
 		end
 		--: is_function(finish, { Optional(String) }, {})
-		local push = framed(function(message) if peer and not is_over then peer.got(message) end end, function() finish("the server said something that isn't in the protocol") end)
+		local push = lsp_texts.framed(function(message) if peer and not is_over then peer.got(message) end end, function() finish("the server said something that isn't in the protocol") end)
 		local run, why = program:run({ program = options.call.program, words = options.call.words, places = given }, { directory = options.work, environment = { "HOME=" .. options.work.path }, input = true, network = false, notes_files = nil }, {
 			output = function(bytes) if not is_over then push(bytes) end end, said = nil, ended = function() finish("the server ended") end })
 		if not run then
@@ -180,7 +131,7 @@ function M.helper(options)
 			own_run:stop()
 		end
 		local root = before:gsub("/$", "")
-		local new = rpc.peer(function(text) own_run:write("Content-Length: " .. #text .. "\r\n\r\n" .. text) end, heard, function(method, params)
+		local new = rpc.peer(function(text) own_run:write(lsp_texts.frame(text)) end, heard, function(method, params)
 			--: is(method, String); is(params, Fields)
 			-- What it asks: nothing is set, and what it wants to be told of is taken note of.
 			if method == "workspace/configuration" then

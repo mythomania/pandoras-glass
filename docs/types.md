@@ -430,6 +430,39 @@ units it leads to, so equal streams have equal edges.
 
 The hash of a stream is made while `divide` writes it (`stream`, `add` and `key_of` in `cache.lua`), so there is no list of its values.
 
+## In an editor
+
+`check/helper.lua` is the checker for open texts, as a `Helper` (`lua/writing/helper.lua`): problems with their other places, types, definitions and uses, also in other files. What the
+editor has counts, not the file on disk, also for the files that require it.
+
+- **Language server:** `lua/writing/language_server.lua` serves any `Helper` over the Language Server Protocol 3.17. `check/language_server.lua` hands it the checker, and an editor starts
+  `bin/luajit lua/writing/language_server_start.lua`, which speaks over its standard input and output. Linux only so far.
+- **Only what changed is checked again:** the results are those of "Checking only what changed", kept in memory while a text is being changed. Checking takes turns every 10 ms, or after the
+  step that it is in (up to about 0.2 s): questions about a place come first, then problems, then uses.
+- **A text that can't be parsed** shows its syntax error. Types, definitions and uses are then told from the last version that could be parsed, but only where the lines that changed since can't
+  have made them different (`check/still_true.lua`): names and declared types, no inferred ones. Otherwise there is no type, and definitions and uses say why there is no answer.
+- **Uses** are all or none: if a file that could contain some can't be parsed, the answer says which.
+- Problems are told for open files only, as a `Helper` has no way to tell others.
+
+### VS Code
+
+`lua/in_vscode/extension.lua` is an extension for VS Code 1.100 or later, compiled by `check/to_js.lua` (docs/javascript.md, "For other programs"). It uses no packages. For each opened folder that has
+`lua/writing/language_server_start.lua`, it starts that folder's own server, so each checkout is checked by its own rules. As this runs a program of the folder, it does nothing until VS Code
+is told to trust the folder.
+
+1. `vscode/build ~/.vscode/extensions/rhizone.everything-lua-0.0.1`
+2. Start VS Code, or run "Developer: Reload Window" if it is open.
+3. Open the folder of the repository itself, not one above or below it, and trust it.
+
+To try it without installing: `vscode/build /tmp/everything-lua`, then `code --extensionDevelopmentPath=/tmp/everything-lua .` in the repository. After a change of the extension, build it again; a change of
+the checker only needs step 2. What goes wrong is under "Output", "Everything Lua". To remove it, delete its folder.
+
+### Tests
+
+`check/run tests/helper_test.lua [SEED [COUNT]]` makes random changes in random programs and in some of our files, and compares every answer with that of a checker that keeps nothing. For lines that aren't
+finished, it compares with the same text without the mistake. `check/run tests/language_server_test.lua [SEED [COUNT]]` speaks the protocol as an editor does, with unsaved, broken, closed and
+changed files, and positions in UTF-16; and once with `lua/writing/lsp.lua` as the other side. `check/run tests/all.lua` runs both.
+
 ## Several processes
 
 `check.lua --workers N` starts N more processes of itself (`check/all` passes `CHECK_WORKERS`, and starts none without it). They only fill the cache: each

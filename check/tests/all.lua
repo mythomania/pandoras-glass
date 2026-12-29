@@ -24,6 +24,8 @@ for _, one in ipairs({ { "random", 1 }, { "order", 1 }, { "alone", 5 }, { "field
 end
 for part = 0, 9 do test("moments", part, 10) end
 for name in ("runner facts attack known patterns messages document deep hostile growth syntax conventions"):gmatch("%S+") do test(name) end
+for part = 0, 9 do test("helper", seed + part, 25) end
+test("language_server", seed, 30)
 test("names", programs.shown(programs.root))
 test("generated", seed, count)
 test("kept", seed, math.floor(amount / 10))

@@ -40,6 +40,16 @@ Objects of the browser have the names that they have in JavaScript, and null bec
 | `storage.getItem(name)` | `storage.getItem(name) ?? undefined` |
 | `local now = performance.now` | refused: a function of the browser needs its object |
 
+### For other programs
+
+What JavaScript itself provides has its types in the files of `check/javascript/provided.lua`: `lua/web/browser.lua` for browsers, `lua/in_vscode/` for VS Code and Node. `thing.on.data(hear)` is Node's `thing.on("data", hear)`.
+null becomes nil in what a field or a call gives, but not in what a callback gets.
+
+A program that loads our code calls a function of it, such as `activate`. `check/to_js.lua entry=FILE:FUNCTION` makes `entry.js` for that (`check/javascript/entry.lua`): it imports the modules that the types of the function's first
+parameter belong to, hands them over, and exports the function with the other parameters. So the Lua gets only what it is handed there, too. `vscode/build DIR` makes the extension for VS Code this way (types.md, "In an editor").
+
+### Limits
+
 **Unsupported constructs are compile errors** with a suggested alternative (`refusals.lua`): other metatables, `pcall`, varargs, coroutines, `goto`, custom iterators, `bit`, `%b` and `%f` patterns, most `string.format` directives, gaps in lists, and mutual recursion.
 
 **The compiler never assumes that something can't happen.** The checker's inferred types only include what it saw, which may be incomplete. `proof.lua` therefore relies only on declared types and on all assignments, calls and returns that lead to a value.

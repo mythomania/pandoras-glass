@@ -1,0 +1,4 @@
+#!/bin/sh
+# build <directory>: makes the extension for VS Code there, as check/extension.lua says. Needs nothing but what is in the repository.
+here=$(cd "$(dirname "$0")" && pwd)
+exec "$here/../bin/luajit" "$here/build.lua" "$here/.." "$@"

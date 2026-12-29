@@ -2280,6 +2280,7 @@ return function(state, types, annotations, library)
 				following = behind and behind.type == "Annotation" and behind or nil
 				literals = {}
 				block.mark = assigned.mark()
+				if state.pause then state.pause() end
 				statement_of[node.type](node)
 				if state.is_too_large then
 					state.is_too_large = report(node, messages.too_large())

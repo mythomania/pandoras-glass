@@ -4,7 +4,7 @@
 --     send(text): carries one message. on_note(method, params): a notification came. on_question(method, params) -> the result, or nil
 --       for one that isn't answered here
 --     on_slow_question(question) -> whether it's answered later, such as by a person; on_question isn't asked then. nil: none is. question: { id, method, params, answer }
---       answer(result): once. nil: it isn't answered here
+--       answer(result) or fail_with(code, message): once. answer(nil): it isn't answered here
 --     ask(method, params, done) -> its id. done(result, failure) once: failure: { code, message, data } from the other side; both nil: it never came
 --     note(method, params): a notification
 --     got(text): a message came, or a list of them. An error if it isn't one
@@ -20,7 +20,7 @@ local M = {}
 --: local Fields = schema.Fields
 --: Failure = { code = Number, message = String, data = Json }
 --: Done = Function({ Optional(Json), Optional(Failure) }, {})
---: SlowQuestion = { id = Json, method = String, params = Fields, answer = Function({ Optional(Json) }, {}) }
+--: SlowQuestion = { id = Json, method = String, params = Fields, answer = Function({ Optional(Json) }, {}), fail_with = Function({ Number, String }, {}) }
 --: Peer = { ask = Function({ String, Fields, Done }, { Number }), note = Function({ String, Fields }, {}), got = Function({ String }, {}), fail = Function({}, {}), forget = Function({ Number }, {}) }
 
 local DEEPEST = 256
@@ -47,16 +47,20 @@ function M.peer(send, on_note, on_question, on_slow_question)
 		if method then
 			local params = fields_of(fields.params) or {}
 			if id == nil then return on_note(method, params) end
+			local function refuse(code, why)
+				--: is(code, Number); is(why, String)
+				local failure = { is = "object", fields = { code = code, message = why } }
+				--: is(failure, Json)
+				write({ id = id, error = failure })
+			end
 			local function reply(answer)
 				--: is(answer, Optional(Json))
 				if answer ~= nil then return write({ id = id, result = answer }) end
 				-- Section 5.1.
-				local failure = { is = "object", fields = { code = -32601, message = "there is no " .. method } }
-				--: is(failure, Json)
-				write({ id = id, error = failure })
+				refuse(-32601, "there is no " .. method)
 			end
 			--: is_function(reply, { Optional(Json) }, {})
-			if on_slow_question and on_slow_question({ id = id, method = method, params = params, answer = reply }) then return end
+			if on_slow_question and on_slow_question({ id = id, method = method, params = params, answer = reply, fail_with = refuse }) then return end
 			return reply(on_question(method, params))
 		end
 		local number = type(id) == "number" and id or 0
