@@ -6,7 +6,7 @@
 -- FILE: as for describe.lua. Several may say something of the same command; what the first ones say counts more. No text of the
 -- sources gets into the result, only names, so their licenses don't either. data/commands/known.lua can say what they should have.
 local ROOT = arg[0]:match("^(.*)/lua/commands/from_manuals/[^/]*$") or "."
-local formatted = loadfile(ROOT .. "/lua/everything/formatted_text.lua")(ROOT)
+local formatted = loadfile(ROOT .. "/lua/pdog/formatted_text.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local typed = modules.require("commands.typed")
 local sources = modules.require("commands.sources")

@@ -90,8 +90,8 @@ Where the profiles are looked for, only after the browser's action was called: F
 | `lua/bookmarks/chromium.lua` | Chromium's JSON |
 | `lua/bookmarks/exported.lua` | the exported file, by `marks.netscape` |
 | `lua/bookmarks/importing.lua` | into the store, with what is remembered, and the step for Undo |
-| `lua/everything/bookmark_import.lua` | the actions and their texts |
-| `lua/everything/starting/bookmarks.lua` | the browsers' folders, and the private copy |
+| `lua/pdog/bookmark_import.lua` | the actions and their texts |
+| `lua/pdog/starting/bookmarks.lua` | the browsers' folders, and the private copy |
 | `lua/finding/settable_in_store.lua` | `held(key)` and `put_all`, one change in the store for many things |
 
 ## Tried

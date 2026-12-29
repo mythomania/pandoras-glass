@@ -1,4 +1,4 @@
-// everything.exe: runs lua/everything/start.lua, as bin/everything does elsewhere. luajit.exe would open a console window if it isn't started from one.
+// everything.exe: runs lua/pdog/start.lua, as bin/everything does elsewhere. luajit.exe would open a console window if it isn't started from one.
 #include <windows.h>
 #include <shlobj.h>
 #include <dwmapi.h>
@@ -112,7 +112,7 @@ static int start(int count, char **words)
 	lua_State *L = luaL_newstate();
 	if (!length || length >= sizeof script - 40 || !name || !L)
 		return 1;
-	strcpy(name, "\\..\\lua\\everything\\start.lua");
+	strcpy(name, "\\..\\lua\\pdog\\start.lua");
 	for (char *at = script; *at; at++)
 		if (*at == '\\')
 			*at = '/';

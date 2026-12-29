@@ -1,4 +1,4 @@
--- Runs a program of this folder, with what it is handed made of what lua/everything/start.lua hands a module that it starts.
+-- Runs a program of this folder, with what it is handed made of what lua/pdog/start.lua hands a module that it starts.
 --
 --   starting(outside, how) -> whether all went well, as the program says. how:
 --     program: its path in this folder. arguments: a list
@@ -40,7 +40,7 @@ local start_workers = require("annotated_lua.workers_apart").start
 -- In KB. The results for the whole repository take about 40 MB, and for a changed file only its own.
 local MOST_KEPT = 256 * 1024
 -- What decides about a result besides what `modules` below loads
-local OWN = { "everything/start.lua", "sandbox.lua", "web/hash.lua", "annotated_lua/starting.lua", "annotated_lua/cache.lua" }
+local OWN = { "pdog/start.lua", "sandbox.lua", "web/hash.lua", "annotated_lua/starting.lua", "annotated_lua/cache.lua" }
 
 local function names_of(value, depth)
 	if type(value) ~= "table" or depth == 0 then

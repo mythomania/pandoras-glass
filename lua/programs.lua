@@ -59,7 +59,7 @@ return function(given_root, modules)
 		return all
 	end
 	-- start.lua finds its folder by the "/" before its name, on Windows, too.
-	function M.checking(words) return M.luajit({ (M.shown(M.root):gsub("\\", is_windows and "/" or "%0")) .. "/lua/everything/start.lua", "start=annotated_lua.run", unpack(words) }) end
+	function M.checking(words) return M.luajit({ (M.shown(M.root):gsub("\\", is_windows and "/" or "%0")) .. "/lua/pdog/start.lua", "start=annotated_lua.run", unpack(words) }) end
 
 	-- Files ------------------------------------------------------------------------------------------
 

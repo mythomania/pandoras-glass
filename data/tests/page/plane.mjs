@@ -1,5 +1,5 @@
 // plane.mjs chromium|firefox <browser> <directory> <width> <height> <bars>: does the steps of <directory>/steps in <directory>/plane.html, or
-// plane_rtl.html after "== rtl", and writes to <directory>/said what one sees after each. lua/everything_tests/by_hand/plane_test.lua says what the steps mean and does
+// plane_rtl.html after "== rtl", and writes to <directory>/said what one sees after each. lua/pdog_tests/by_hand/plane_test.lua says what the steps mean and does
 // the same in a window. The browser gets a new profile in the directory.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

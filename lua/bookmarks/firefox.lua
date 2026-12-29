@@ -1,5 +1,5 @@
 -- The bookmarks of Firefox, from `places.sqlite` of a profile, by whoever asks that database (a tables.sqlite Asking). Who hands it in decides which file is opened
--- and how: everything.starting.bookmarks asks a private copy, so that the browser's file is never opened by SQLite.
+-- and how: pdog.starting.bookmarks asks a private copy, so that the browser's file is never opened by SQLite.
 -- The shape: `moz_bookmarks` has a row for each bookmark (type 1), folder (2) and separator (3), with `parent`, `title`, `dateAdded`, `guid`, and `fk`, the row of
 -- `moz_places` that has the `url` (the columns: Firefox's toolkit/components/places/nsPlacesTables.h; the types and the fixed guids of the folders at the top:
 -- Bookmarks.sys.mjs there). From memory, not from those: `dateAdded` is microseconds since 1970, and a tag is a folder below the one for tags, whose rows of type 1

@@ -1,21 +1,21 @@
--- Shows PDF files in a web page with the browser's own viewer, which has pages, zoom, search, selection, links and passwords. In windows, everything.ways.pdf does it.
+-- Shows PDF files in a web page with the browser's own viewer, which has pages, zoom, search, selection, links and passwords. In windows, pdog.ways.pdf does it.
 --
 --   pdf.new(browser, framed, types) -> a Way. framed(address) -> a Framed: the file at address() in a frame. nil: this browser has no viewer, as on phones
 --   Framed: shown: the content of its `document` element. reload(): after the file has changed
 local browsers = require("web.browser")
 local contents = require("in_page.contents")
-local formatted = require("everything.formatted")
+local formatted = require("pdog.formatted")
 local results = require("results")
 local shown = require("ui.shown")
 local described = require("web.described")
-local way = require("everything.way")
+local way = require("pdog.way")
 
 local M = {}
 
 --: Framed = { shown = shown.Shown, reload = Function({}, {}) }
 --: NewFramed = Function({ Function({}, { String }) }, { Framed })
 
--- Logical pixels: a page and the viewer's toolbar; and what is there without a viewer, as in everything.ways.pdf.
+-- Logical pixels: a page and the viewer's toolbar; and what is there without a viewer, as in pdog.ways.pdf.
 local WIDE, HIGH, SAYS_W, SAYS_H = 760, 900, 380, 110
 
 function M.new(browser, framed, types)

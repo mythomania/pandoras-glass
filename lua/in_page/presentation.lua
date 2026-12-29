@@ -1,4 +1,4 @@
--- How the windows of things are shown in a page (everything.presentation): each is an `article`, and in_page.desk has their places.
+-- How the windows of things are shown in a page (pdog.presentation): each is an `article`, and in_page.desk has their places.
 -- The tabs of a window are articles of their own, of which the desk shows one; the others stay in the page, hidden, and go on with what they do by themselves.
 --
 --   presentation.new(browser, bridge, shared) -> a Shown (in_page.parts). bridge: what it needs that is still written in JavaScript
@@ -20,7 +20,7 @@ local palettes = require("in_page.palette")
 local paints = require("draw.paint")
 local parts = require("in_page.parts")
 local pictures_of = require("in_page.pictures")
-local presentations = require("everything.presentation")
+local presentations = require("pdog.presentation")
 local selections = require("window.selections")
 local side_previews = require("in_page.side_preview")
 local sheets = require("in_page.sheets")
@@ -29,7 +29,7 @@ local styles = require("in_page.presentation_styles")
 local things = require("ui.things")
 local tiled = require("in_page.tiles")
 local transfer = require("in_page.transfer")
-local ways = require("everything.way")
+local ways = require("pdog.way")
 
 local M = {}
 
@@ -360,7 +360,7 @@ function M.new(browser, bridge, shared)
 			local was_active, left = false, (tabs_in[id] or 1) - 1
 			if docked then root.remove()
 			elseif left > 0 then
-				-- Another tab of the window is shown by then (everything.tabs).
+				-- Another tab of the window is shown by then (pdog.tabs).
 				tabs_in[id] = left
 				root.remove()
 			else

@@ -1,11 +1,11 @@
 # Questions for the user
 
-Open questions that work didn't wait for. The user asked for this list on December 27, 2026: "feel free to bypass for now, and instead put the questions in a backlog or something so i can revisit later". Each entry says what was taken meanwhile, so an answer only has to say where that's wrong. Answered ones are removed here; if the answer changes what is settled, the line in `docs/everything.md` that says it is changed.
+Open questions that work didn't wait for. The user asked for this list on December 27, 2026: "feel free to bypass for now, and instead put the questions in a backlog or something so i can revisit later". Each entry says what was taken meanwhile, so an answer only has to say where that's wrong. Answered ones are removed here; if the answer changes what is settled, the line in `docs/settled.md` that says it is changed.
 
 ## What things are
 
 - **What undo covers.** The user, thinking aloud: "what does undo mean."; "does the user consider it as a state"; "scroll should porbably count a bit
-  as position"; "scrubber position perhaps isn't conventionally considered a 'thing'". Nothing is settled beyond everything.md, "Things".
+  as position"; "scrubber position perhaps isn't conventionally considered a 'thing'". Nothing is settled beyond settled.md, "Things".
 
 ## Editing and cropping
 - **Dropping a cropped, unsaved image onto a folder** moves the uncropped original. Taken: left as it is.
@@ -22,14 +22,14 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 ## Files
 - **Keys while dragging, on empty space of the desktop or on something that isn't a folder.** Taken: they do nothing there, and the drop opens the thing. Open: whether Ctrl should put a copy into the folder for pasted things.
 - **A link to something in the same folder** gets a number, like a copy ("a 2.txt"). Taken: that; other file managers write "Link to a.txt".
-- **Opening many files at once.** Taken: at most 50 windows by "Open" or by dropping; more are refused with a message, instead of asking first. The number is `MOST_WINDOWS` in lua/everything/thing_window.lua, not a setting.
+- **Opening many files at once.** Taken: at most 50 windows by "Open" or by dropping; more are refused with a message, instead of asking first. The number is `MOST_WINDOWS` in lua/pdog/thing_window.lua, not a setting.
 
 ## Folders on servers
 - **How a server is reached.** Taken: through the installed `ssh` program, so keys, agent, `~/.ssh/config` and `known_hosts` are ssh's own, instead of an SSH client in the app that reads the config by its specification. Without `ssh` installed, there are no folders on servers.
 - **Passwords** are asked for at each login and never kept. Taken: that, as the keyring code (`lua/secrets`) couldn't be tried here: no keyring service runs without a desktop session. Open: keep them in the keyring, behind a checkbox in the question?
 - **Delete on a server.** Servers have no trash. Taken: "Move to trash" (Delete) says so and names "Delete permanently…" (Shift+Delete), which asks. Open: should Delete ask to delete permanently there right away?
 - **A server that is gone** stays gone until "Reconnect". Taken: no reconnecting by itself, since it could ask for a password out of nowhere. Open: reconnect by itself when the login needs no question (a key in the agent)?
-- **A long folder on a server** appears once all of it is read (it can be stopped, and other windows go on working). Showing it as it comes isn't a small change, so it isn't built. It takes three: (1) `net.sftp`'s `list` answers after the last READDIR; it has to tell each batch (`part`), and `folders.sftp`'s `list` has to hand out a `results.Part` with `list_more` per batch. (2) `thing.list` and `everything.listed` collect all parts before they tell anybody; they have to tell each part and whether it's the last. (3) The list view (`lua/everything/list_view.lua`) takes a whole listing from its feed: it has to add rows to what is shown, sort them in, keep the selection and the scroll position, and say "Reading… To stop, press Esc." until the end.
+- **A long folder on a server** appears once all of it is read (it can be stopped, and other windows go on working). Showing it as it comes isn't a small change, so it isn't built. It takes three: (1) `net.sftp`'s `list` answers after the last READDIR; it has to tell each batch (`part`), and `folders.sftp`'s `list` has to hand out a `results.Part` with `list_more` per batch. (2) `thing.list` and `pdog.listed` collect all parts before they tell anybody; they have to tell each part and whether it's the last. (3) The list view (`lua/pdog/list_view.lua`) takes a whole listing from its feed: it has to add rows to what is shown, sort them in, keep the selection and the scroll position, and say "Reading… To stop, press Esc." until the end.
 - **Logging in.** Only "Connect to server…", a saved server and "Reconnect" start a login. Anything else that leads to a server that isn't connected (a window of the last run, a recent item) shows "Not connected to “host”." with "Reconnect", and asks nothing. A file on a server isn't opened again at the start, only folders are.
 - **Undo on a server.** Rename and moves are undone. A copy to a server can't be undone, as that would move the copy to a trash: the window says so and names "Delete permanently…". Open: undo it by deleting, when the copy is unchanged?
 - **Dragging between a server and this computer** moves, as between two folders of this computer. Taken: left so, and it's undone like any move. Open: copy instead, as other file managers do between devices?
@@ -41,7 +41,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **HTML in a Markdown file** is shown as far as it can be read (tables, pictures, `<details>`, `<kbd>`), not as source text. Taken: sizes, alignment, sound, video and comments are left out without a message.
 - **A link in a Markdown file that begins with `/`** starts at the root of the file system, in a web page at the shared folder. Taken: yes, though on GitHub it starts at the repository.
 - **Markdown files over 1 MB** open as text, with a button to format them. Taken: yes.
-- **Text fields of a web page in Lua.** A browser counts UTF-16 units in a text and Lua counts bytes, so `#text` and `:sub` are refused in Lua for a page, and the code around text fields is still JavaScript (about 2,000 lines: `ui/field`, `edited`, `helped`, `colored`, `differences`, `everything/text_files`). To move it, a small module `unicode/utf16` could be added, whose positions are a type of their own, so that the check refuses to mix them with bytes: `at(text, byte)` and `byte(text, at)` to convert, `size(text)`, `part(text, from, to)`, `find(text, what, from)`, `lines(text)` for where each line starts, and `shared(one, other)` for how much two texts have in common at both ends, all counted from 0 as browsers do. Taken: not built, these files stay JavaScript. Open: whether that's worth it, as it means more code to maintain and the same behavior.
+- **Text fields of a web page in Lua.** A browser counts UTF-16 units in a text and Lua counts bytes, so `#text` and `:sub` are refused in Lua for a page, and the code around text fields is still JavaScript (about 2,000 lines: `ui/field`, `edited`, `helped`, `colored`, `differences`, `pdog/text_files`). To move it, a small module `unicode/utf16` could be added, whose positions are a type of their own, so that the check refuses to mix them with bytes: `at(text, byte)` and `byte(text, at)` to convert, `size(text)`, `part(text, from, to)`, `find(text, what, from)`, `lines(text)` for where each line starts, and `shared(one, other)` for how much two texts have in common at both ends, all counted from 0 as browsers do. Taken: not built, these files stay JavaScript. Open: whether that's worth it, as it means more code to maintain and the same behavior.
 - **Typing help (errors, completion, explanations) can be turned off for everything, a type or a file,** not for a single place in a text. Taken: not built.
 
 ## Films and models
@@ -206,7 +206,7 @@ Taken by the agent that built docs/archives.md, not settled by the user.
 - **Which files open as a folder.** Taken: every file that one of the formats recognizes and that no earlier view shows, so a docx, epub or jar opens as a folder of its parts. "Extract Here" is only offered by name (zip, tar, 7z, …) or in a window that shows an archive.
 - **The name of the action.** Taken: "Extract Here", found in the search as unpack, unzip and untar too.
 - **7z, RAR, xz, zstd and bzip2 need libarchive of the system.** Taken: found by the loader or `LD_LIBRARY_PATH`; it isn't shipped with the app, so on NixOS these formats don't open by default. Open, three ways:
-  - *A setting for its path:* one field in `settings.toml` (say `archives.libarchive_path`) read through `everything/settings.lua` and handed to `linux/archives.lua`, which already takes a path. Its dependencies (libz, liblzma, libzstd, libbz2) are found from the library itself on NixOS. Small, but the person has to know a store path that changes with updates.
+  - *A setting for its path:* one field in `settings.toml` (say `archives.libarchive_path`) read through `pdog/settings.lua` and handed to `linux/archives.lua`, which already takes a path. Its dependencies (libz, liblzma, libzstd, libbz2) are found from the library itself on NixOS. Small, but the person has to know a store path that changes with updates.
   - *An installed `7z` as an implementation:* a Format beside `files/formats/solid.lua` that lists with `7z l -slt -ba` and reads an entry with `7z x -so`, run through `linux/commands.lua` in its sandbox, found on `PATH`. Reading one entry starts a process each time, and for a solid archive unpacks what is before it, so unpacking everything should be one `7z x -so` of all entries read in the listing's order. It also covers formats that libarchive doesn't read (and `unrar` the newest RAR). About 200 lines; on NixOS `7z` isn't installed by default either.
   - *Shipping libarchive* in `native/`, built as the other libraries are: works everywhere without a setting, and costs about 1 MB per platform and its dependencies.
 - **A failed or stopped unpack** removes what it wrote. Open: keep it when it was stopped by the person.
@@ -313,7 +313,7 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **Sourced files:** ShellCheck follows them only if its settings say so (`external-sources=true`). Taken: its own default.
 - **The first line of a script is always checked;** only `problem_markers` turns its marks off. A switch of its own?
 - **ShellCheck itself wasn't run:** it isn't installed here. Built against shellcheck(1) (`--format=json1`), tried with a stand-in that prints one finding in that format.
-- **The web page** gets neither yet. The path exists (`everything/device_helpers.lua` gives a Helper by file name, `page/helped.js` marks what it finds). Needed: these Helpers added there, and a decision, as a device's text would be checked by programs of this computer: the first line tells the device which programs this computer has, and a checker would have to run with no folder at all.
+- **The web page** gets neither yet. The path exists (`pdog/device_helpers.lua` gives a Helper by file name, `page/helped.js` marks what it finds). Needed: these Helpers added there, and a decision, as a device's text would be checked by programs of this computer: the first line tells the device which programs this computer has, and a checker would have to run with no folder at all.
 - **Run starts a file with all that the person may do,** not shut in: a script is run to do something on this computer. So "Run…" is only an action, never what opening a file does, and it asks first. A setting to shut runs in?
 - **The question is asked once per version of a file** (its size and times), and again after the app restarts. Enter is on Cancel. Taken: agreement isn't kept on disk. The question isn't marked as dangerous yet: that marking (`is_destructive`, commit 7704509e) isn't in `together`.
 - **What runs is the file on disk.** With unsaved changes the question says so and its button is "Save and run"; nothing is saved without that.
@@ -327,7 +327,7 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 ## Texts that are long because the interface lacks something
 From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts was cut to the fact; what would let it be shorter, or say more where the person asks for it, isn't built. Most valuable first.
 
-- **A notice can't carry an action.** A notice is a string: `say(text)` in `lua/everything/thing_window.lua` keeps it in `said` and clears it on a timer, `everything.notice.open(options, text, clicked)` makes the whole notice one button, and the 68 `around.say` calls in the views pass a string through. So notices name an action in quotes and the person has to search for it. Texts it would shorten:
+- **A notice can't carry an action.** A notice is a string: `say(text)` in `lua/pdog/thing_window.lua` keeps it in `said` and clears it on a timer, `pdog.notice.open(options, text, clicked)` makes the whole notice one button, and the 68 `around.say` calls in the views pass a string through. So notices name an action in quotes and the person has to search for it. Texts it would shorten:
   - "Files dropped on the desktop now open in Everything. … To turn off: “Stop accepting drops on the desktop”." (button: Turn off)
   - "Clipboard history is on. … To turn it off: “Turn off clipboard history”." and "Clipboard history off. … To delete them now: “Clear clipboard history”."
   - "Notes in “x” are now searched. Names only. “Index this folder” adds their text." (button: Index)
@@ -337,7 +337,7 @@ From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts 
   - "Connection lost. This may not have been done." in a web page (button: Retry)
   - "The schema is on this computer or the local network: X. To use it, choose it with “Choose schema…”." (button: Allow)
 
-  What the notice code would need: `say(text, action)` with `action` an action id from `shipped.people`, so the label, the key and the search entry are the action's own and nothing is worded twice; the control that shows `said` beside the window's name draws that action as a button after the text, and the page's twin does the same; a notice with an action stays while the pointer is over it or the keyboard focus is on its button, and otherwise as long as now; `everything.notice.open` gets a second button beside the text, which today is the only one. `say(text)` without an action stays as it is, so no call has to change at once. Taken: nothing built.
+  What the notice code would need: `say(text, action)` with `action` an action id from `shipped.people`, so the label, the key and the search entry are the action's own and nothing is worded twice; the control that shows `said` beside the window's name draws that action as a button after the text, and the page's twin does the same; a notice with an action stays while the pointer is over it or the keyboard focus is on its button, and otherwise as long as now; `pdog.notice.open` gets a second button beside the text, which today is the only one. `say(text)` without an action stays as it is, so no call has to change at once. Taken: nothing built.
 - **A notice has no details.** A window shows one line. A model shows only the first notice that isn't minor, and nothing displays `lack.details` (which textures, which primitives), so the others are never seen. The same for "Unsaved changes that no longer apply: 3." on boards and tables (which ones), "items whose "x" can't be read: 12" in an index, and "No errors. Schema keywords not checked: …". A place in the info panel (Alt+Enter) for the notices of a window and their details would hold all of them. The models agent is moving the downscaled-textures note to the line beside the name; the list of textures still needs this place. Taken: nothing built.
 - **The sharing window explains in paragraphs:** the proxy, that the URL isn't encrypted, the warning about the home folder, what happens to previous versions. Shortened, still five. They need a help page or a part that opens on demand; a notice with an action doesn't fit, as they are about a state and not an event. Taken: nothing built.
 - **Missing libraries tell the person to run a script:** "Videos need FFmpeg, which isn't installed. To build it, run X.", "Can't load FFmpeg (…). To rebuild it, run X.", and the same for the image libraries. PDFium already has a Download button in its view. With an action on the notice (first entry) these become "FFmpeg isn't installed." and a Build button. Taken: nothing built.
@@ -451,7 +451,7 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **With the strip above the controls** (`strip_position = "above_controls"`), where the strip stands while the controls are hidden has not been looked at.
 
 ## Next item, previous item
-What is settled is in everything.md ("Opening and windows"); these were taken while building and nobody has said anything on them.
+What is settled is in settled.md ("Opening and windows"); these were taken while building and nobody has said anything on them.
 - **Keys:** Alt+Page Down and Alt+Page Up in every view; Right and Left where the view has no use for them.
 - **The order and filter are those of the moment of opening.** Sorting the folder's window otherwise afterwards doesn't change where an open image steps to; opening another one from it does.
 - **A folder that is opened from a list** is handed nothing, as it is a place itself: only files (archives among them) get "Next item". Stepping from a file still arrives at a folder that is its neighbor, and goes on from there.
@@ -574,7 +574,7 @@ From public sources, nothing run against a real client. The official client's pa
 ## Sound connections: not in the page (December 27, 2026)
 Decided by the coordinator of this work, not by the user.
 
-- **The page is what a device gets from "Share with a device…":** one folder, and nothing of the computer outside it (`lua/everything/web_page.lua`, its `begins`). A device with a link was handed that folder. What plays and records on the computer, and connecting it, isn't part of that, and `can_change` of a share is about the folder's files. Taken: the sound view and the list "Audio apps and devices" are not in the page until sharing can hand over something other than a folder. The same holds for running programs and services, which aren't there either.
+- **The page is what a device gets from "Share with a device…":** one folder, and nothing of the computer outside it (`lua/pdog/web_page.lua`, its `begins`). A device with a link was handed that folder. What plays and records on the computer, and connecting it, isn't part of that, and `can_change` of a share is about the folder's files. Taken: the sound view and the list "Audio apps and devices" are not in the page until sharing can hand over something other than a folder. The same holds for running programs and services, which aren't there either.
 - **Ready for that day:** `SoundGraph` and the keeper of remembered connections are carried as they are (`lua/sounds/sound_graph_carried.lua`, `connection_keeper_carried.lua`), and the view's Way only uses `reach`.
 - **Still to do then:** a line in the share's `begins`; the Way in `lua/in_page/views.lua`, with icons served to the page and no window titles; an action in the page's search; a trial in a browser.
 
@@ -702,7 +702,7 @@ The user said: "can be popups on compositors that arent wrong right". The adapte
 ## The waveform on an audio file's tile (December 27, 2026)
 The user said: "audio waveform in the folder item preview kinda really small", and of which preview: "thumbnail; it might be very quiet but still tiny line not super useful". What was built is the coordinating agent's pick, not the user's (media.md, "The waveform timeline"):
 
-- **The tile's waveform is scaled to the file's own loudness,** by one factor for the whole file, so that its shape fills the tile's height. So two tiles can't be compared: a quiet file and a loud one look alike. A different answer (true levels with a floor, or a logarithmic height) would keep them comparable and change only `picture` in `everything/sound_peaks.lua`.
+- **The tile's waveform is scaled to the file's own loudness,** by one factor for the whole file, so that its shape fills the tile's height. So two tiles can't be compared: a quiet file and a loud one look alike. A different answer (true levels with a floor, or a logarithmic height) would keep them comparable and change only `picture` in `pdog/sound_peaks.lua`.
 - **Nothing is cut off, but for a click** (the coordinator's correction of its first pick, which scaled by a high share of the stretches and so cut a file that is loud throughout flat): the scale is what makes the loudest stretch just fit. Only where that stretch is more than twice as loud as what all stretches but one in a hundred stay below, the scale is by those and the louder ones end at the edge, so a single click in quiet material doesn't bring the thin line back. Taken without asking: twice (6 dB), and one in a hundred. Just below twice, the body of the waveform has half the height; just above, it fills it.
 - **At most 1000 times (60 dB),** so a recording of silence shows a thin line and not its noise as sound. Taken without asking.
 - **Flat tops that are in the measured values:** a stereo file with like channels near full scale is cut at 1 when its channels are mixed (their sum times √½), in the timeline as on the tile. Open: whether the waveform should be of the mean of the channels instead, which would show every stereo file 3 dB lower in the timeline.
@@ -856,12 +856,12 @@ Taken without asking:
 
 ## The removed tests (December 28, 2026)
 
-The folders `lua/everything_tests/`, `lua/annotated_lua/tests/` and `lua/annotated_lua/javascript/tests/` were removed in bb5eb663, as nothing ran them. They are in the
+The folders `lua/pdog_tests/`, `lua/annotated_lua/tests/` and `lua/annotated_lua/javascript/tests/` were removed in bb5eb663, as nothing ran them. They are in the
 history at 04d9584b.
 
 `lua/annotated_lua/tests/` is back, unchanged from 04d9584b: of it the user said "regression tests as in what if our checker becomes unsound
-again", so it is kept and run. `lua/annotated_lua/javascript/tests/` came back after it (below). Of `lua/everything_tests/`, what can catch a mistake is back, as "no tests" was a
-misreading: the user doesn't want tests that assert that the feature is the feature. `lua/annotated_lua/all.lua` runs `lua/everything_tests/*_test.lua`; `lua/everything_tests/all.lua` runs what is slow or needs
+again", so it is kept and run. `lua/annotated_lua/javascript/tests/` came back after it (below). Of `lua/pdog_tests/`, what can catch a mistake is back, as "no tests" was a
+misreading: the user doesn't want tests that assert that the feature is the feature. `lua/annotated_lua/all.lua` runs `lua/pdog_tests/*_test.lua`; `lua/pdog_tests/all.lua` runs what is slow or needs
 the development shell, by hand. `lua/annotated_lua/tests/attacks.lua` is the
 collection of programs written to get something unsound past the type checker; `docs/types.md`, "Implementation and tests", says
 how it is run and what the first run after the restoring found. Open: what of it runs with every `lua/annotated_lua/all.lua`. Taken until that is
@@ -891,9 +891,9 @@ run on its own, by hand after a change to the compiler; `lua/annotated_lua/all.l
   libraries.
 - Five programs of the removed `tests/page/` (they drive the UI's modules with random steps and say what happened, for the comparison of
   LuaJIT, Node and the browsers) and `tests/apart` (it keeps a test's browsers from the folders, the screen and the network of whoever runs
-  it) came back with it, as `lua/annotated_lua/javascript/tests/page/` and what is `lua/everything_tests/apart.lua` now. Taken, as the collection compares nothing of
+  it) came back with it, as `lua/annotated_lua/javascript/tests/page/` and what is `lua/pdog_tests/apart.lua` now. Taken, as the collection compares nothing of
   the UI without them.
-- `line_cases.mjs` and `line_random.mjs` test the line and not the compiler: `lua/everything_tests/by_hand/line_test.lua` runs them. TypeScript over a page with a
+- `line_cases.mjs` and `line_random.mjs` test the line and not the compiler: `lua/pdog_tests/by_hand/line_test.lua` runs them. TypeScript over a page with a
   `handed.js` can't come back to this folder as it is: `to_js.lua` puts `handed.lua` into the first folder of the path of the types it is made from, so for
   types under `lua/annotated_lua/` it can't require the library.
 
@@ -977,7 +977,7 @@ comparison; "CI (full)" is those and `bin/everything start=annotated_lua.run tes
 - **crescent's fourth workflow** publishes its documentation as a site. Taken: none here, as `docs/` isn't built into one.
 
 ## Rules of form
-Taken by the agent that built the first step (`lua/annotated_lua/form/`, run with `bin/everything start=annotated_lua.run form.lua`), not settled by the user. No rule is in force: `forms` in `lua/everything/conventions.lua` is empty.
+Taken by the agent that built the first step (`lua/annotated_lua/form/`, run with `bin/everything start=annotated_lua.run form.lua`), not settled by the user. No rule is in force: `forms` in `lua/pdog/conventions.lua` is empty.
 - **What a pattern of several statements is matched against.** Taken: the whole file, so `$$before local $m = {} $$rest return $m` is about a file's last statement and nothing in a function. A run of statements inside any block can't be written yet; it needs a way to say "in any list of statements".
 - **How a `where` names a kind of node.** Taken: as a name (`kind($x) == Table`), which is refused when the rules are loaded if no such kind exists. In quotes it is a text, and a misspelled one is never equal to anything, silently. Kinds and types share names (`String`, `Function`), which has to be decided before `is($x, String)` exists.
 - **`function($$p) $$b end` doesn't match a function that takes `...`**, since the reader keeps that as a field and not as a parameter. Taken: left so; such a rule needs a second pattern, `function($$p, ...) $$b end`.
@@ -989,8 +989,8 @@ Taken by the agent that built the first step (`lua/annotated_lua/form/`, run wit
 
 `docs/javascript.md`, "JavaScript written by hand", has the rule that `lua/annotated_lua/all.lua` holds now: what stands in a page for a Lua module has what a use of that module can reach. The rule and where it is weaker are the pick of the agent that built it. Open:
 
-- **A field's text.** `field.on` is a `text.edit` in a window, and code that a page gets reaches into it (`field.on.caret`, `field.on:set_text`, twelve members in seven files). A page can't have all of `text.edit`, so what it has there is held only to what compiled code uses by name. If a field offered these as its own (`field:caret()`, `field:set_text(text)`) and nothing compiled read `on`, a page's field would be held to all of its class like every other, and the weaker rule would have nothing left to cover. That changes `lua/everything/list_view.lua`, `open_text.lua`, `thing_window.lua`, `ways/text.lua`, `lua/ui/kept.lua`, `palette.lua` and `styles.lua`. Not done: taken as it is.
+- **A field's text.** `field.on` is a `text.edit` in a window, and code that a page gets reaches into it (`field.on.caret`, `field.on:set_text`, twelve members in seven files). A page can't have all of `text.edit`, so what it has there is held only to what compiled code uses by name. If a field offered these as its own (`field:caret()`, `field:set_text(text)`) and nothing compiled read `on`, a page's field would be held to all of its class like every other, and the weaker rule would have nothing left to cover. That changes `lua/pdog/list_view.lua`, `open_text.lua`, `thing_window.lua`, `ways/text.lua`, `lua/ui/kept.lua`, `palette.lua` and `styles.lua`. Not done: taken as it is.
 - **Modules of which a page has a part.** `page/ui/typing.js` has `actions` of `lua/ui/typing.lua` and none of its six other functions, which are about drawing a field in a window; `page/web/json.js` has no `read_at` and `read_in_order`, `page/web/values.js` no `count` and `only`. Nothing compiled uses these, so nothing is wrong, and the day something does it's an error. Whether such a module should be two, one that both have and one for windows, so that the page's has all of it: not decided.
 - **What stands for a class without having its path.** `page/drawings/over.js` is what a page has for `draw.list`'s DisplayList, and nothing a program can read says so; compiled code calls `round_rect`, `stroke`, `shape` and `filter` on one, of which `Over` has all but `filter` (in `lua/backdrop/kinds`), and `close`, `popup` and `win` on a `ui.near` (in `lua/ui/marking.lua`), for which nothing was found. Whether these are reached in a page wasn't tried. Holding them needs the JavaScript to name the Lua class it stands for.
 - **Types.** Only TypeScript compares them, and nothing runs it by itself. The step that would need no second checker: the modules of `page/` that replace Lua become Lua themselves, written against `lua/web/browser.lua` as `lua/in_page` is, and the type checker compares the two modules.
-- **Conditions in a page.** A page's search window and its lists' filters get no conditions (`everything.typed_conditions`, `set_parts`), so `tag:blue` is words there and has no plate, though a page's field draws plates now (`page/tokened.js`).
+- **Conditions in a page.** A page's search window and its lists' filters get no conditions (`pdog.typed_conditions`, `set_parts`), so `tag:blue` is words there and has no plate, though a page's field draws plates now (`page/tokened.js`).

@@ -124,7 +124,7 @@ return function(c, memory, files, getenv, name)
 		local known = chosen[which]
 		if known then return known end
 		local at, begins = path.join(folder_of_all(which), name), BEGINS[which]
-		-- What can't be written to the settings file is kept with the state (everything.settings), so that one needs no stand-in.
+		-- What can't be written to the settings file is kept with the state (pdog.settings), so that one needs no stand-in.
 		local own = not begins and own_places.here(on_disk, at) or begins and (which == "state" and choose(at, begins) or shared_place(which, at, begins)) or own_places.here(on_disk, at)
 		chosen[which] = own
 		return own

@@ -1,0 +1,153 @@
+-- Where the program keeps what is its own when its folders can't be written to (files.own_places, linux.own_places), with real folders whose rights are taken away, and that it starts then.
+local own_places = require("files.own_places")
+local support = ...
+local eq = support.eq
+local T = {}
+
+-- The program's folders below `home`, with `run` as the folder of the session. on_disk: whether the disk is said to be one that lasts, as the tests can be in a memory file system.
+local function places(home, run, on_disk)
+	local files = setmetatable({ on_disk = function()
+		local own = support.files.on_disk()
+		own.is_in_memory = function() return not on_disk end
+		return own
+	end }, { __index = support.files })
+	return require("linux.own_places")(support.libc, support.memory, files, function(name) return ({ HOME = home, XDG_RUNTIME_DIR = run })[name] end, "everything")
+end
+local function made(...) assert(support.run(5, "mkdir", "-p", ...)) end
+local function rights(mode, ...) assert(support.run(5, "chmod", mode, ...)) end
+local function entries(path) return #assert(support.files.list(path)) end
+
+function T.a_folder_that_can_be_written_to_is_used_itself_and_nothing_is_created()
+	local own = support.directory()
+	made(own.path .. "/home", own.path .. "/run")
+	local at = places(own.path .. "/home", own.path .. "/run", true)
+	for _, which in ipairs({ "state", "cache", "data", "settings" }) do
+		local place = assert(at.own_place(which))
+		eq(place.place_path, place.stands_for)
+		eq(place.is_lasting, true) eq(place.is_stand_in, false) eq(place.why_stood_in, nil)
+	end
+	eq(entries(own.path .. "/home"), 0) eq(entries(own.path .. "/run"), 0)
+	-- It can be written to, but is gone with the next start of the computer.
+	local state = assert(places(own.path .. "/home", own.path .. "/run", false).own_place("state"))
+	eq(state.is_lasting, false) eq(state.is_stand_in, false)
+	own.remove()
+end
+
+function T.a_stand_in_has_what_was_kept_and_stays_for_the_next_start()
+	local own = support.directory()
+	local state = own.path .. "/home/.local/state/everything"
+	made(state .. "/stores", own.path .. "/run")
+	own.write("home/.local/state/everything/open.json", "before")
+	rights("500", state)
+	local first, second = assert(places(own.path .. "/home", own.path .. "/run", true).own_place("state")), assert(places(own.path .. "/home", own.path .. "/run", true).own_place("state"))
+	eq(first.is_stand_in, true) eq(first.is_lasting, false) eq(first.stands_for, state) eq(first.why_stood_in ~= nil, true)
+	-- A second start has to find the one that runs, and copies nothing.
+	eq(second.place_path, first.place_path)
+	eq(support.files.kind(first.place_path .. "/open.json"), nil)
+	first.begin_stand_in()
+	eq(support.files.read_file(first.place_path .. "/open.json"), "before")
+	assert(support.files.replace_file(first.place_path .. "/open.json", "after"))
+	eq(own.read("home/.local/state/everything/open.json"), "before")
+	-- The next one that can't write either goes on with it.
+	local next_one = assert(places(own.path .. "/home", own.path .. "/run", true).own_place("state"))
+	next_one.begin_stand_in()
+	eq(next_one.place_path, first.place_path) eq(support.files.read_file(next_one.place_path .. "/open.json"), "after") eq(next_one.left_over(), nil)
+	rights("700", state)
+	-- One that can has to know of it.
+	local writes = assert(places(own.path .. "/home", own.path .. "/run", true).own_place("state"))
+	eq(writes.is_stand_in, false) eq(writes.left_over(), first.place_path)
+	own.remove()
+end
+
+-- The one that runs and another start can find the folder in another state.
+function T.what_another_start_hands_over_is_found_where_it_could_write()
+	local own = support.directory()
+	local home, run, state = own.path .. "/home", own.path .. "/run", own.path .. "/home/.local/state/everything"
+	made(state, run)
+	local runs = assert(places(home, run, true).own_place("state"))
+	eq(#runs.other_paths(), 0)
+	rights("500", state)
+	local asks = assert(places(home, run, true).own_place("state"))
+	eq(table.concat(runs.other_paths(), " "), asks.place_path) eq(table.concat(asks.other_paths(), " "), state)
+	rights("700", state)
+	local again = assert(places(home, run, true).own_place("state"))
+	eq(table.concat(again.other_paths(), " "), asks.place_path)
+	-- It only has what was asked for, and nothing that a run kept.
+	eq(again.left_over(), nil)
+	-- One that can't be removed would come again each time.
+	local asked = require("pdog.asked").new({ files = support.files.on_disk(), directory = own.path .. "/asked", unix_time = function() return 0 end, random = support.files.random })
+	assert(asked.put({ "/one" }))
+	rights("500", own.path .. "/asked") eq(#asked.take(), 0)
+	rights("700", own.path .. "/asked") eq(#asked.take(), 1) eq(#asked.take(), 0)
+	own.remove()
+end
+
+-- Two with different states, one after the other or at once.
+function T.what_several_instances_share_stays_as_long_as_one_uses_it()
+	local own = support.directory()
+	local home, run = own.path .. "/home", own.path .. "/run"
+	local data, cache = home .. "/.local/share/everything", home .. "/.cache/everything"
+	made(data, cache, run)
+	own.write("home/.local/share/everything/things.txt", "on the disk")
+	rights("500", data, cache)
+	local first, second = places(home, run, true), places(home, run, true)
+	local shared, cached = assert(first.own_place("data")).place_path, assert(first.own_place("cache")).place_path
+	eq(assert(second.own_place("data")).place_path, shared) eq(assert(second.own_place("cache")).place_path, cached)
+	eq(support.files.read_file(shared .. "/things.txt"), "on the disk")
+	assert(support.files.replace_file(cached .. "/made", "again")) assert(support.files.replace_file(shared .. "/new.txt", "made in memory")) assert(support.files.replace_file(shared .. "/things.txt", "changed in memory"))
+	first.drop_cache()
+	eq(support.files.read_file(cached .. "/made"), "again")
+	rights("700", data, cache)
+	-- A third one, which can write, leaves alone what the two use.
+	local third = places(home, run, true)
+	eq(assert(third.own_place("data")).place_path, data) eq(assert(third.own_place("cache")).place_path, cache)
+	eq(support.files.read_file(shared .. "/new.txt"), "made in memory") eq(support.files.kind(data .. "/new.txt"), nil) eq(support.files.read_file(cached .. "/made"), "again")
+	first.release_all()
+	second.drop_cache()
+	eq(support.files.kind(cached), nil)
+	eq(assert(places(home, run, true).own_place("data")).is_stand_in, false) eq(support.files.kind(shared), "dir")
+	second.release_all()
+	-- Once nobody does, the next start puts it into the folder, where nothing is replaced.
+	local last = assert(places(home, run, true).own_place("data"))
+	eq(last.place_path, data) eq(support.files.kind(shared), nil)
+	eq(support.files.read_file(data .. "/new.txt"), "made in memory") eq(support.files.read_file(data .. "/things.txt"), "on the disk") eq(support.files.read_file(data .. "/things 2.txt"), "changed in memory")
+	eq(require("files.stand_ins").new(support.files.on_disk(), support.memory.view).renamed_in(data)[shared .. "/things.txt"], data .. "/things 2.txt")
+	own.remove()
+end
+
+function T.without_any_folder_in_memory_there_is_still_a_path()
+	local choose = own_places.new(support.files.on_disk(), support.files.random, support.memory.view, function() return nil end)
+	local place = choose("/proc/none/everything", function() return "nothing" end)
+	eq(place.place_path, "/proc/none/everything") eq(place.is_lasting, false) eq(place.why_stood_in ~= nil, true)
+end
+
+function T.what_fails_to_be_saved_is_told_until_it_is_saved()
+	local own = support.directory()
+	local sockets = support.connections(error)
+	local told = {}
+	local saving = require("files.saving")({ start = support.companions(sockets), files = support.files.on_disk(), memory = support.memory, wait = sockets.wait, log = error,
+		told_failing = function(path, is_failing) told[#told + 1] = path:match("[^/]*$") .. (is_failing and " fails" or " is kept") end })
+	made(own.path .. "/state")
+	local function save(bytes)
+		saving.replace(own.path .. "/state/open.json", bytes, function() end)
+		saving.finish()
+	end
+	save("one") rights("500", own.path .. "/state") save("two") save("three") rights("700", own.path .. "/state") save("four")
+	eq(table.concat(told, ", "), "open.json fails, open.json is kept")
+	own.remove()
+end
+
+-- Without a compositor it goes as far as opening the first window.
+function T.the_program_starts_whatever_it_cant_write_to()
+	for _, denied in ipairs({ "home", "home/.local/state/everything", "home/.local/share/everything", "home/.cache/everything", "home/.config/everything" }) do
+		local own = support.directory()
+		made(own.path .. "/run", own.path .. "/" .. denied)
+		rights("700", own.path .. "/run") rights("500", own.path .. "/" .. denied)
+		local _, printed = support.run(60, "env", "-u", "XDG_STATE_HOME", "-u", "XDG_CACHE_HOME", "-u", "XDG_DATA_HOME", "-u", "XDG_CONFIG_HOME", "HOME=" .. own.path .. "/home", "XDG_RUNTIME_DIR=" .. own.path .. "/run", support.root .. "/bin/luajit", support.root .. "/lua/pdog/start.lua")
+		assert(printed:find("no Wayland compositor", 1, true) and not printed:find("stack traceback", 1, true), denied .. ": " .. printed)
+		rights("700", own.path .. "/" .. denied)
+		own.remove()
+	end
+end
+
+return T

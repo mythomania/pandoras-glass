@@ -2,7 +2,7 @@
 -- programs here read. files: files.on_disk. Not what is in .git or in the foreign folders of repository.lua, and
 -- not what a link leads to.
 local foreign = {}
-for _, folder in ipairs(require("everything.conventions").foreign) do foreign[folder] = true end
+for _, folder in ipairs(require("pdog.conventions").foreign) do foreign[folder] = true end
 
 return function(files, root, is_wanted)
 	local all = {}

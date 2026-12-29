@@ -13,7 +13,7 @@ The user: "vsix viewer + install into vscode/codium/openvscode-server/code-serve
 ## The interface
 
 `lua/extensions/extensible.lua`: `list_extensions`, and as functions that a program needn't have `install_file`, `remove_extension`, `update_extension` and `pack_extension` (an installed one as a file that can be installed again, for undo). An extension can say why it can't be changed, and so can the whole program.
-`everything/changing_extensions.lua` does the asking, checking and undoing for all of them: it lists before and after, and undoes the difference instead of believing the command. `lua/extensions/vscode_relatives.lua` is VS Code and the three others: they differ only in the name of their command.
+`pdog/changing_extensions.lua` does the asking, checking and undoing for all of them: it lists before and after, and undoes the difference instead of believing the command. `lua/extensions/vscode_relatives.lua` is VS Code and the three others: they differ only in the name of their command.
 
 Checked on paper, not built:
 
@@ -49,4 +49,4 @@ It would take: a client for the gallery interface, choosing the marketplace for 
 - **VS Code 1.147**, shut in without network, with its own folders for extensions and data, and with extensions made by `lua/packages/vsix.lua`: install, replace by newer and older, undo, redo, both after a restart, uninstall, a pack, a dependency, one for a newer VS Code, an update without network. In the app's window: install, replace, undo, redo, uninstall, the list, a row's page.
 - **The other three** only as stand-ins that take the same words.
 - **Not tried:** an update that finds a newer version, as that needs the network.
-- `lua/everything_tests/extensions_test.lua`: the manifest, and undoing against a made-up program.
+- `lua/pdog_tests/extensions_test.lua`: the manifest, and undoing against a made-up program.

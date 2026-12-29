@@ -1,4 +1,4 @@
--- An index of the texts and names in a folder, for searches that find the same as reading all files would (everything.file_search, everything.looking). docs/finding.md, "Indexed folders".
+-- An index of the texts and names in a folder, for searches that find the same as reading all files would (pdog.file_search, pdog.looking). docs/finding.md, "Indexed folders".
 --
 --   indexed.open(options) -> Index, or nil and why. options:
 --     path; folder_at(path): the folder there; for work that nobody waits for. private: ignoring's Rules: names of files whose texts aren't indexed

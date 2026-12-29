@@ -4,7 +4,7 @@ local outside = ...
 local checker = require("annotated_lua.names")
 local compare = require("annotated_lua.tests.compare")(outside)
 local provided = require("annotated_lua.luajit")
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 local syntax = require("annotated_lua.syntax")
 local tree = require("annotated_lua.tests.tree")
 

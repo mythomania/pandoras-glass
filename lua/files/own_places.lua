@@ -1,6 +1,6 @@
 -- Where the program keeps what is its own: in the folder that the system has for it, or, where nothing can be written there, in one that stands in for it on a file system in memory.
 -- Only the start asks this. Whatever keeps something is handed the path of the place, and works the same in either. What is only in a stand-in goes back to the folder at the next start that can write
--- there (files.stand_ins, everything.starting.taking_over), so a stand-in with something in it is only removed after that.
+-- there (files.stand_ins, pdog.starting.taking_over), so a stand-in with something in it is only removed after that.
 --
 --   own_places.new(files, random, view, in_memory) -> choose; files: files.on_disk's Files; random(count) -> bytes that nobody can guess; view: bind.memory's
 --     in_memory(number, is_made) -> the folders in which a stand-in can be made, best first, from 1 on; nil: there are no more. Each has to be one that only this user can write to, as the name of a stand-in can be guessed
@@ -52,7 +52,7 @@ end
 
 local M = {}
 
--- What a stand-in for the state folder begins with. Of it only the stores are written in place, but not their large contents, nor what was set apart (everything.starting.taking_over). What was asked for is handed over once (everything.asked), and what is there
+-- What a stand-in for the state folder begins with. Of it only the stores are written in place, but not their large contents, nor what was set apart (pdog.starting.taking_over). What was asked for is handed over once (pdog.asked), and what is there
 -- for a moment only is no part of it: a write that was cut off, and the memory that the connections to a database share.
 function M.begins_state(name)
 	--: is(name, String)

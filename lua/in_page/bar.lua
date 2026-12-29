@@ -1,4 +1,4 @@
--- The bar at the top of a window in a page: the path, what is said about the thing, and the buttons. On the desktop these are beside the window (everything.presentation's controls). There is no room beside one in a page, and a finger can't point at something without pressing it.
+-- The bar at the top of a window in a page: the path, what is said about the thing, and the buttons. On the desktop these are beside the window (pdog.presentation's controls). There is no room beside one in a page, and a finger can't point at something without pressing it.
 --
 --   bar.with_rules(sheet, seen) -> the look of a view, with rules for the bar above it. The same one for the same sheet
 --   bar.changes(difference, go, rule) -> the group that shows what was changed in a text. go(line): shows this line of the text, counted from 1
@@ -15,8 +15,8 @@ local looks = require("ui.looks")
 local markings = require("ui.marking")
 local paints = require("draw.paint")
 local parts = require("in_page.parts")
-local presentations = require("everything.presentation")
-local seens = require("everything.seen")
+local presentations = require("pdog.presentation")
+local seens = require("pdog.seen")
 local signs = require("ui.signs")
 local texts = require("unicode.texts")
 local things = require("ui.things")

@@ -1,4 +1,4 @@
--- The spectrogram of a sound: the levels of its frequencies over time, as bytes, and their picture. everything.sound_spectrograms makes tiles of a file with it.
+-- The spectrogram of a sound: the levels of its frequencies over time, as bytes, and their picture. pdog.sound_spectrograms makes tiles of a file with it.
 --
 -- A Strip is what was measured of some columns of time: for each the level of each of BINS frequencies (the i-th is i * rate / SIZE Hz, from 0), as a byte from
 -- 0 (FLOOR decibels or less, also silence) to 255 (0 dB, a sine as loud as possible), and whether a sample in it reached full scale. is_whole: all samples of

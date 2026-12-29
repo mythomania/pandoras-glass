@@ -6,11 +6,11 @@
 # (names, sizes, times), with the path of the original in `source`. On Btrfs and XFS it shares the storage of the original.
 # Without GNU find, or when the copy fails, it runs from where it is.
 #
-#   everything start=MODULE ...  starts another program of lua/ from where it is, without a copy (lua/everything/start.lua)
+#   everything start=MODULE ...  starts another program of lua/ from where it is, without a copy (lua/pdog/start.lua)
 #   everything --files-id=FILE   only writes that name into FILE
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 ROOT=${DIR%/bin}
-case "$1" in start=*) exec "$DIR/luajit" "$ROOT/lua/everything/start.lua" "$@" ;; esac
+case "$1" in start=*) exec "$DIR/luajit" "$ROOT/lua/pdog/start.lua" "$@" ;; esac
 PARTS="bin data lua page native/linux-$(uname -m)"
 files_id() {
 	(cd "$ROOT" && find $PARTS -type f -printf '%p %s %T@\n' 2>/dev/null | sort | sha256sum | cut -c1-16) 2>/dev/null
@@ -50,4 +50,4 @@ copied() {
 	printf %s "$own"
 }
 own=$(copied 2>/dev/null)
-exec "${own:-$ROOT}/bin/luajit" "${own:-$ROOT}/lua/everything/start.lua" "$@"
+exec "${own:-$ROOT}/bin/luajit" "${own:-$ROOT}/lua/pdog/start.lua" "$@"

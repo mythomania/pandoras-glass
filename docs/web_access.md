@@ -27,7 +27,7 @@ A rule has **conditions** on the request, a **scope**, and allows or blocks. A r
   So "example.org with all below it" is the condition that `domain` is example.org, and no conditions at all are "everything". As everywhere in the search, upper and lower case are the same, also in a path.
 - They are stored as data, by the name of the property: `{ "scheme": "https" }`, `{ "domain": "example.org", "path": "/badges" }`, and `{}` for everything. A match pattern of browser extensions, such as
   `https://*.example.org/*`, could be a way to type or import one. It's never what is stored.
-- What is missing until rules, filters and searches are one thing for the person as well: all three store conditions in their own short form (everything.arranging's Filter, the words of the search field, and this one). They
+- What is missing until rules, filters and searches are one thing for the person as well: all three store conditions in their own short form (pdog.arranging's Filter, the words of the search field, and this one). They
   need one stored form of finding.property's Condition, with "not" and "any of", and one editor for it. The meaning is the same already.
 - Where a redirect leads elsewhere, the new address needs a rule, too.
 - **Lists of trackers** are more blocking rules, for the scope "everything". Two formats are worth reading, from files that the person chooses: that of Adblock Plus, which EasyPrivacy has (only its rules for requests:
@@ -74,8 +74,8 @@ Possible later: a separate process for loading, which can reach the network and 
 
 ## Built
 
-- The rules, with the scopes "file", "folder", "host" and "everything" (everything.web_access, everything.web_rules), for pictures in documents and for schemas. Blocking works by the settings file; there's no button for it.
-- Loading (everything.remote_pictures), at most 20 MB and 30 seconds each, six at a time. A server that sends nothing for 20 seconds counts as not answering.
+- The rules, with the scopes "file", "folder", "host" and "everything" (pdog.web_access, pdog.web_rules), for pictures in documents and for schemas. Blocking works by the settings file; there's no button for it.
+- Loading (pdog.remote_pictures), at most 20 MB and 30 seconds each, six at a time. A server that sends nothing for 20 seconds counts as not answering.
 - "Always in this file" and "Always in this folder" are taken back with the action "Stop loading pictures from the web", in windows. Pages don't have that action yet.
 - A page offers "Load once" and "Always in this file". The other two choices change the computer's settings, so they're only there.
 

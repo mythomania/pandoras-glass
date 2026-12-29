@@ -3,7 +3,7 @@
 | Part | State |
 |---|---|
 | Permanent deletion in the store | built, [store.md](store.md) |
-| Copies made in this program: history, rules, expiry, Pause, "Paste as…" | built, in `lua/clipboard` and `lua/everything/copies.lua` |
+| Copies made in this program: history, rules, expiry, Pause, "Paste as…" | built, in `lua/clipboard` and `lua/pdog/copies.lua` |
 | Putting the last copy back after a start, and when the clipboard becomes empty | built; the second only with data control, as Mutter doesn't report an empty clipboard |
 | Copies made in other programs, on from the first start | built with data control (both protocols), and through X11 for GNOME; not for Windows |
 | Windows, the web page, staying in the background, "Don't remember copies from this program" | not built |

@@ -5,7 +5,7 @@
 --   Boolean                    yes or no
 --   times.days.Day             a date
 --   OneOf("low", "high")       one of these texts
---   everything.thing.Thing     another thing, by its address or its path
+--   pdog.thing.Thing     another thing, by its address or its path
 --   List(…)                    several of one of the above
 -- A name without a declared kind has texts.
 --
@@ -20,7 +20,7 @@
 --     property_kind.readings(properties) -> these, and behind them what each text among them says when it's read as `to_text` writes: a number, a date, a yes or no, or
 --       several of one of these with commas between them. Whoever reads such storage without knowing the kinds (a search in files, an index) gives these, so that what
 --       is compared doesn't depend on who read it: the kind that is declared for a name decides what a search asks for, not what a reader finds
---   property_kind.conditions(kind, name, wanted) -> what the search compares for `name:wanted` (everything.typed_search), or nil if `wanted` isn't of the kind
+--   property_kind.conditions(kind, name, wanted) -> what the search compares for `name:wanted` (pdog.typed_search), or nil if `wanted` isn't of the kind
 --     Number and Date: one value, or a comparison as `compared` reads it. Boolean: yes, no
 --   property_kind.compared(wanted, read) -> the Bounds of what is typed behind a name whose values have an order; nil if it isn't such a comparison. This is the one
 --     reading of comparisons, for set properties and for what files have in them (a film's length, when a picture was taken)
@@ -53,7 +53,7 @@ local M = {}
 --: }
 
 local DAY = 86400
-local NAMES = { String = "text", Number = "number", Boolean = "yes or no", ["times.days.Day"] = "date", ["everything.thing.Thing"] = "thing" } --: is(NAMES, Map(String, String))
+local NAMES = { String = "text", Number = "number", Boolean = "yes or no", ["times.days.Day"] = "date", ["pdog.thing.Thing"] = "thing" } --: is(NAMES, Map(String, String))
 local YES = { yes = true, y = true, ["true"] = true, on = true } --: is(YES, Set(String))
 local NO = { no = true, n = true, ["false"] = true, off = true } --: is(NO, Set(String))
 
@@ -121,7 +121,7 @@ local function read(text, may_be_list)
 		return kind_of("one of", choices, false), nil
 	end
 	local is = NAMES[text]
-	if not is then return nil, "“" .. text .. "” is none of String, Number, Boolean, times.days.Day, everything.thing.Thing, OneOf(…) and List(…)" end
+	if not is then return nil, "“" .. text .. "” is none of String, Number, Boolean, times.days.Day, pdog.thing.Thing, OneOf(…) and List(…)" end
 	return kind_of(is, {}, false), nil
 end
 --: is_function(read, { String, Boolean }, { Optional(Kind), Optional(String) })

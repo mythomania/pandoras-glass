@@ -17,7 +17,7 @@
 -- upper case when U), as in libxkbcommon's src/keysym-case-mappings.c.
 local root = arg[0]:match("^(.*)lua/input/[^/]*$")
 local source = arg[1]
-local formatted = loadfile(root .. "lua/everything/formatted_text.lua")(root .. ".")
+local formatted = loadfile(root .. "lua/pdog/formatted_text.lua")(root .. ".")
 local ucd = dofile(root .. "lua/unicode/from_ucd/ucd.lua")(assert(arg[2], "lua/input/from_xkbcommon.lua XKBCOMMON UCD [OUT-FILE]"))
 local out = arg[3] or root .. "lua/input/keysyms.lua"
 local LEGACY_CASE_MAX = 0x13BE

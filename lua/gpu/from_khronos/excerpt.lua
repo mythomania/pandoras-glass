@@ -6,7 +6,7 @@
 -- needed when chosen.lua or the version of the headers changes. Both files are published at
 -- https://github.com/KhronosGroup/Vulkan-Headers, in registry/, under Apache-2.0 OR MIT.
 local ROOT = arg[0]:match("^(.*)/lua/gpu/from_khronos/[^/]*$") or "."
-local formatted = loadfile(ROOT .. "/lua/everything/formatted_text.lua")(ROOT)
+local formatted = loadfile(ROOT .. "/lua/pdog/formatted_text.lua")(ROOT)
 local chosen = dofile(ROOT .. "/lua/gpu/from_khronos/chosen.lua")
 local directory = assert(arg[1], "the directory of vk.xml is missing"):gsub("/?$", "/")
 

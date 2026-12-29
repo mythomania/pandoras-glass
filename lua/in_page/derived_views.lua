@@ -1,15 +1,15 @@
--- Other views of a file that the computer makes from it (everything.rendered_texts), such as a character card in an image: actions of the file's window, as everything.ways.also has them.
+-- Other views of a file that the computer makes from it (pdog.rendered_texts), such as a character card in an image: actions of the file's window, as pdog.ways.also has them.
 --
 --   derived_views.new({ documents, file_of, after }) -> a DerivedViews. documents: as in in_page.parts' DocumentOptions. after(ms, run): a timer
---     views.other({ format, as, action, endings, cant, open, first }) -> an Other. format: one of everything.formatted.PACKED. endings: of the names of files that can hold one. The computer is asked whether one does
+--     views.other({ format, as, action, endings, cant, open, first }) -> an Other. format: one of pdog.formatted.PACKED. endings: of the names of files that can hold one. The computer is asked whether one does
 --     views.ahead(way, endings) -> the same Way, but for files with these endings the computer is asked as soon as a file opens, not only when the file is there
-local also = require("everything.ways.also")
+local also = require("pdog.ways.also")
 local files = require("files.file")
-local rendered_texts = require("everything.rendered_texts")
+local rendered_texts = require("pdog.rendered_texts")
 local results = require("results")
 local texts = require("unicode.texts")
-local thing = require("everything.thing")
-local way = require("everything.way")
+local thing = require("pdog.thing")
+local way = require("pdog.way")
 
 local M = {}
 

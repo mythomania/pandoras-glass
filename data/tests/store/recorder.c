@@ -1,4 +1,4 @@
-// Notes what a program writes to a file called "things", to its log and to the files in "things-contents", in the order in which it does it, so that lua/everything_tests/store/run.lua can
+// Notes what a program writes to a file called "things", to its log and to the files in "things-contents", in the order in which it does it, so that lua/pdog_tests/store/run.lua can
 // put together what a power cut would have left. Loaded before the C library (LD_PRELOAD), of which it needs no headers.
 // TRACE: the file for it. Each entry is "<kind> <file> <offset> <length>\n" and as many bytes. Kinds: w written, t cut to the offset,
 // s waited for the disk, c a mark of the program itself. Files: 1 the database, 2 its log.

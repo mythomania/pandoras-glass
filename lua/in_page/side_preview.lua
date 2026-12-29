@@ -1,4 +1,4 @@
--- The preview beside what a folder's window in a page shows: what is chosen there, by its own Way (everything.presentation's preview_beside). It's docked in the window (in_page.desk) as an `article` of its own, so that the keys
+-- The preview beside what a folder's window in a page shows: what is chosen there, by its own Way (pdog.presentation's preview_beside). It's docked in the window (in_page.desk) as an `article` of its own, so that the keys
 -- and the focus of one don't reach the other.
 --
 --   side_preview({ browser, desk, owner, open }) -> preview_beside. owner() -> a function that gives the id of the window that is opened next, once that is open: until then it isn't known whether it gets a window or goes on in one. open: opens a presentation's Options as what a Named says
@@ -6,8 +6,8 @@ local browsers = require("web.browser")
 local changes = require("things.changes")
 local desks = require("in_page.desk")
 local parts = require("in_page.parts")
-local presentations = require("everything.presentation")
-local thing = require("everything.thing")
+local presentations = require("pdog.presentation")
+local thing = require("pdog.thing")
 
 --: Options = {
 --:   browser = browsers.Window,

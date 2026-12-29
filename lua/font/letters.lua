@@ -1,14 +1,14 @@
 -- A few letters of a font, for tiles of folders and other previews: drawn from their outlines, in the color of the text around them. Glyphs with colors of their own are a picture.
 --
 --   letters.outlined(font, face, told): told(placed, bounds, nil); told(nil, nil, id): this glyph has colors of its own; told(nil, nil, nil): there is nothing to see. Both in pixels at SIZE per em, y down
---   letters.small(font, face, side, told): told(small), a Small of everything.way, or told(nil). face: of the font, which it's at. side: of a picture, in pixels. The font can be closed after that
+--   letters.small(font, face, side, told): told(small), a Small of pdog.way, or told(nil). face: of the font, which it's at. side: of a picture, in pixels. The font can be closed after that
 local faces = require("font.face")
 local bars = require("ui.bar")
 local display = require("draw.list")
 local elements = require("ui.elements")
 local readings = require("font.reading")
 local shown = require("ui.shown")
-local way = require("everything.way")
+local way = require("pdog.way")
 
 local M = {}
 

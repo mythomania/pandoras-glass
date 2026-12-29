@@ -178,7 +178,7 @@ Taken from the specifications, where they say something:
 | corners that are too large, corners of a spread shadow | the factors of Backgrounds 3, 4.5 and 6.1.1 |
 | antialiasing, pictures made smaller or larger | no specification says. Ours: the exact area of the pixel that is covered; the mean of the area that a pixel stands for; between four pixels |
 
-**The tolerance is how far browsers are from each other.** `lua/everything_tests/by_hand/looks_test.lua` (`nix develop --command bin/luajit lua/everything_tests/all.lua looks`) draws 63 cases (4 of them text) here, in Chromium 158 with its CPU and
+**The tolerance is how far browsers are from each other.** `lua/pdog_tests/by_hand/looks_test.lua` (`nix develop --command bin/luajit lua/pdog_tests/all.lua looks`) draws 63 cases (4 of them text) here, in Chromium 158 with its CPU and
 its GPU drawing, and in Firefox 160, and compares them pixel by pixel. A case is marked if the nearest browser is further from us than the
 browsers are from each other (or than 3 of 255, for rounding). A fixed number would be wrong: along a round corner Chromium's own two
 ways differ by up to 58 of 255. The largest difference of a channel, at scale 1 [T]:
@@ -678,7 +678,7 @@ then or later in the settings. It wants a file `everything.desktop` among the ap
 | Windows | RegisterHotKey: no question, and it fails if somebody has the key |
 | macOS | RegisterEventHotKey [M] |
 
-**Nothing calls it yet**: `lua/everything/start.lua` has to follow it and call `program.find()`.
+**Nothing calls it yet**: `lua/pdog/start.lua` has to follow it and call `program.find()`.
 
 ### What isn't seamless on GNOME, the worst first
 
@@ -919,7 +919,7 @@ What no rule is about: how long drawing takes, and mistakes in the driver.
 **Windows and popups can be drawn by a graphics card.** It has only run on the built-in graphics of a Ryzen 9 9900X (Mesa's RADV) and on software drivers. The processor draws until the card's process is ready, and
 takes over again when that ends. Then it's started again after 1 s, and after four times as long each time, up to five times. A process that worked for ten minutes starts this count anew.
 
-Measured with `tests/looks/card.lua` at 04d9584b, which is no longer kept, as the development shell has no driver for it: of the 63 cases of `lua/everything_tests/looks`, 62 differ by at most 3 of 255 from the processor's, and one (cut to an ellipse) by 4, in 10 pixels. Pictures in steps, in four ways and at seven sizes and angles, differ by 1, but for nearest when it's turned: there, up to 11 of 97,200 pixels take the neighbor.
+Measured with `tests/looks/card.lua` at 04d9584b, which is no longer kept, as the development shell has no driver for it: of the 63 cases of `lua/pdog_tests/looks`, 62 differ by at most 3 of 255 from the processor's, and one (cut to an ellipse) by 4, in 10 pixels. Pictures in steps, in four ways and at seven sizes and angles, differ by 1, but for nearest when it's turned: there, up to 11 of 97,200 pixels take the neighbor.
 
 A page of text of 720x640 that turns and zooms, with a driver that calculates on two threads of the processor [T]:
 
@@ -1001,7 +1001,7 @@ Measured on the same graphics and in the same private sway, at 60 refreshes per 
 
 **What keeps this short:**
 
-- **LuaJIT keeps what it has compiled.** The program raises its limits to 8000 traces and 64 MB (`lua/everything/start.lua`). With the defaults, scrolling fills them after about eleven steps; then everything is thrown away and compiled again, which takes a third of the time. It costs 15 to 22 MB of memory.
+- **LuaJIT keeps what it has compiled.** The program raises its limits to 8000 traces and 64 MB (`lua/pdog/start.lua`). With the defaults, scrolling fills them after about eleven steps; then everything is thrown away and compiled again, which takes a third of the time. It costs 15 to 22 MB of memory.
 - **An order's memory is used again** for the one after the next (`Cards:finish`), so that it isn't garbage each time.
 - **The actions of a thing are worked out once per press,** although a step of the wheel can be bound to several.
 - **What an order needed in Vulkan ends with it,** instead of when the collector of the card's process finds it. Otherwise one order in about 80 has to wait until all of these are destroyed. What is still left to that collector, such as descriptor sets, which nothing in our binding ends, takes 4 to 6 ms once in about 65 orders.
@@ -1050,7 +1050,7 @@ Agreed with the agent for `on-windows`, who knows it from documentation and hasn
 ### In which order, and what is measured
 
 1. **The interface:** lists as data, `show`, `movable`, the tree of boxes, with the processor behind it. Moving works then, slowly. It's built on `on-windows`, where the window is already an interface, once that is merged.
-2. **The card's process on lavapipe,** into memory. The 63 cases of `lua/everything_tests/looks` get the card as one more column, with the same measure: not further from the nearest browser than browsers are from each other.
+2. **The card's process on lavapipe,** into memory. The 63 cases of `lua/pdog_tests/looks` get the card as one more column, with the same measure: not further from the nearest browser than browsers are from each other.
 3. **In a window,** in a private compositor without a screen. Then popups, several windows and scales, and ending the card's process and the compositor while something is typed.
 4. **Shortly on the real cards,** the small one first.
 
@@ -1115,7 +1115,7 @@ In `/tmp/claude-1000/s/208316410056/scratchpad/screens/trial/`. The scratchpad c
 
 ## Lenses
 
-A lens (`lens.lens`) is a round area that shows the content under it changed, such as larger. One function says which point of the content is shown at each point of the lens. Both drawing and the pointer use it, so a click hits what is seen there. Each kind of lens is an entry in a list in `everything.start`, with its label for the command palette.
+A lens (`lens.lens`) is a round area that shows the content under it changed, such as larger. One function says which point of the content is shown at each point of the lens. Both drawing and the pointer use it, so a click hits what is seen there. Each kind of lens is an entry in a list in `pdog.start`, with its label for the command palette.
 
 `lens.over_windows` puts one over all windows of the program. It's a small layer-shell surface on each screen that the lens reaches, moved by its margins in the same commit as its picture. Three things follow from how Wayland works:
 

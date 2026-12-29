@@ -115,7 +115,7 @@ function M.page(document, options)
 	local function around(mark, text)
 		--: is(mark, Mark); is(text, String)
 		if mark.is == "look" then return mark.look == "spoken" and new("span", { class = "spoken" }) or new(LOOKS[mark.look] or "span"), false
-		-- data-written: what copying gives instead of the text in it (pages.viewing, page/everything/drawing_documents.js).
+		-- data-written: what copying gives instead of the text in it (pages.viewing, page/pdog/drawing_documents.js).
 		elseif mark.is == "substituted" then return new("span", { class = "substituted", title = mark.written, ["data-written"] = mark.written }), false
 		elseif mark.is == "code" then return new("code"), false
 		elseif mark.is == "link" then

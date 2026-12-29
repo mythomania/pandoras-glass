@@ -6,7 +6,7 @@
     git ls-files -z '*.lua' | bin/everything start=annotated_lua.run check.lua lua/text/editor.lua  # one file and everything it requires
 
 `lua/annotated_lua/run.lua` runs any program of that folder so, with the words after it as its arguments. The second command needs the list of Lua files on standard input to resolve `require`. `lua/annotated_lua/all.lua` type-checks the files listed as `typed` in
-`lua/everything/conventions.lua`, and checks only syntax and names in the others. `untyped` in the same file lists the exceptions, mostly FFI code and process entry points, with reasons.
+`lua/pdog/conventions.lua`, and checks only syntax and names in the others. `untyped` in the same file lists the exceptions, mostly FFI code and process entry points, with reasons.
 
 **Guarantee:** an accepted program never indexes, calls or does arithmetic on a value of the wrong type, and `nil` never appears where the type
 excludes it. It can still fail in other ways: `error`, a malformed pattern, a list with a gap, a wrong key given to `next`, stack overflow, an endless loop.
@@ -484,7 +484,7 @@ The hash of a stream is made while `divide` writes it (`stream`, `add` and `key_
 editor has counts, not the file on disk, also for the files that require it.
 
 - **Language server:** `lua/writing/language_server.lua` serves any `Helper` over the Language Server Protocol 3.17. `lua/annotated_lua/language_server.lua` hands it the checker, and an editor starts
-  `bin/luajit lua/everything/start.lua start=annotated_lua.serving_editor`, which speaks over its standard input and output. Linux only so far.
+  `bin/luajit lua/pdog/start.lua start=annotated_lua.serving_editor`, which speaks over its standard input and output. Linux only so far.
 - **Only what changed is checked again:** the results are those of "Checking only what changed", kept in memory while a text is being changed. Checking takes turns every 10 ms, or after the
   step that it is in (up to about 0.2 s): questions about a place come first, then problems, then uses.
 - **A text that can't be parsed** shows its syntax error. Types, definitions and uses are then told from the last version that could be parsed, but only where the lines that changed since can't
@@ -545,9 +545,9 @@ or a few fixed texts, are left to a person too, as either could be meant. What i
     bin/everything start=annotated_lua.run format.lua lua/text/editor.lua           # writes these files
     bin/everything start=annotated_lua.run format.lua --check lua/text/editor.lua   # only says which would change, and fails if one would
 
-`lua/annotated_lua/all.lua` does the first with all files before it checks them, and `lua/annotated_lua/all.lua --check` the second, once `formatting.is_on` in `lua/everything/conventions.lua` is true. It is false
+`lua/annotated_lua/all.lua` does the first with all files before it checks them, and `lua/annotated_lua/all.lua --check` the second, once `formatting.is_on` in `lua/pdog/conventions.lua` is true. It is false
 until all files were formatted in a commit of their own. After that commit's formatting, `lua/web/carried_from_annotations/write.lua`, `lua/gpu/from_khronos/write.lua` and `lua/bind/from_headers/keep.lua` have to
-run, as what they write has hashes of sources. The generators format what they write by `lua/everything/formatted_text.lua`, under the same setting.
+run, as what they write has hashes of sources. The generators format what they write by `lua/pdog/formatted_text.lua`, under the same setting.
 
 **Guarantee:** a file is only written if its tree, annotations, comments and LuaJIT's bytecode are those from before, if formatting it again changes nothing, and if nobody changed
 it meanwhile (`lua/text/source_edits.lua`; on Windows, which can't exchange two names, a change in the last instant before the rename would be lost). Any other file is named, with why.
@@ -562,7 +562,7 @@ places are new, which of them only a general rule of the style answers, and whic
 
 ## Our conventions
 
-`conventions` in `lua/everything/conventions.lua` has what this repository demands of its own declarations. These aren't rules of the type checker, which knows nothing of them, and they hold
+`conventions` in `lua/pdog/conventions.lua` has what this repository demands of its own declarations. These aren't rules of the type checker, which knows nothing of them, and they hold
 for no other code. `check_names.lua` applies them to all files together. Each convention is a record: what it is about (`type` or `member`), a condition that refuses a declaration,
 what to write instead, and the file with its exceptions. `lua/annotated_lua/conventions.lua` applies any such record, and `lua/annotated_lua/declared.lua` says what is known of a declaration.
 

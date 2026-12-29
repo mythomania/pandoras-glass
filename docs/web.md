@@ -62,7 +62,7 @@ Making them all takes 0.5 s of work, spread over about 2 s. In larger tables, th
 - Browsers scroll to content that sticks out because it's `turned` or `scaled`.
 - The page's Content-Security-Policy blocks inline styles, so a plane's picture and marks only appear once the script has run.
 
-`lua/everything_tests/by_hand/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `lua/everything_tests/by_hand/plane_test.lua` compares planes. They take minutes and run in the development shell: `nix develop --command bin/luajit lua/everything_tests/all.lua page plane`.
+`lua/pdog_tests/by_hand/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `lua/pdog_tests/by_hand/plane_test.lua` compares planes. They take minutes and run in the development shell: `nix develop --command bin/luajit lua/pdog_tests/all.lua page plane`.
 
 ## Connecting other devices
 
@@ -89,7 +89,7 @@ The server also answers only requests with its own `Host` and `Origin`, which pr
 
 ### HTTPS
 
-The server listens only on localhost unless it's told otherwise, and doesn't do TLS itself. Put a reverse proxy such as `tailscale serve` in front, which must pass `Host` on unchanged, and tell the program its public address (`addresses` in the sharing settings, `lua/everything/sharing.lua`).
+The server listens only on localhost unless it's told otherwise, and doesn't do TLS itself. Put a reverse proxy such as `tailscale serve` in front, which must pass `Host` on unchanged, and tell the program its public address (`addresses` in the sharing settings, `lua/pdog/sharing.lua`).
 Without HTTPS, browsers disable clipboard access for scripts, and others in the network can read along. `tailscale serve` publishes the computer's name in the certificate transparency log. This setup was tested with a similar proxy (`data/tests/front.js`), not with Tailscale itself.
 
 If the address is `localhost`, no QR code is shown, because it would lead a phone to itself.
@@ -110,9 +110,9 @@ Browsers open at most six connections to a server that has no HTTP/2, so more th
 
 **Links in a shared folder** open what they lead to if that is shared as well. The computer never follows them; it only says where one inside leads, and the page opens that by its own address. For any other link the page says that it leads to something that isn't shared.
 
-**Search** is the same command palette as on the desktop (`everything/finder.lua`), with the same shortcuts, in a modal `dialog`. The computer searches (`everything/search.lua`), only in what the device's link gives, and sends results as it finds them. A search that nobody asks for any more ends after 10 seconds.
-The page itself has the actions, the open windows and what was opened recently. Calculator, unit conversion, notes and tasks are sources of the computer (`ask` in `everything/search.lua`): an entry says as data what picking it opens or copies, and one that says neither, such as an application, isn't sent.
-Notes and tasks are only searched in notebooks inside what is shared, or in the shared part of a notebook (`everything/shared_notebooks.lua`). As on the desktop, texts are found if the folder has an index, otherwise only names; for a single shared file its folder's index isn't asked.
+**Search** is the same command palette as on the desktop (`pdog/finder.lua`), with the same shortcuts, in a modal `dialog`. The computer searches (`pdog/search.lua`), only in what the device's link gives, and sends results as it finds them. A search that nobody asks for any more ends after 10 seconds.
+The page itself has the actions, the open windows and what was opened recently. Calculator, unit conversion, notes and tasks are sources of the computer (`ask` in `pdog/search.lua`): an entry says as data what picking it opens or copies, and one that says neither, such as an application, isn't sent.
+Notes and tasks are only searched in notebooks inside what is shared, or in the shared part of a notebook (`pdog/shared_notebooks.lua`). As on the desktop, texts are found if the folder has an index, otherwise only names; for a single shared file its folder's index isn't asked.
 
 ```sh
 bin/everything web=~/Pictures              # shares it until the program ends, and prints a link that connects one browser on this computer
@@ -120,10 +120,10 @@ bin/everything change=~/Pictures           # the same, and the browser can chang
 ```
 
 - The app builds the page's program when sharing is turned on, if the sources have changed since; that takes about 10 s the first time, and then only what changed is compiled again. The result and what was compiled are in the cache directory. That's another process of the repository's LuaJIT (`lua/annotated_lua/page_companion.lua`, started as in `lua/companions.lua`), which runs `lua/annotated_lua/page.lua`; it needs no shell and nothing from PATH. `lua/annotated_lua/page.lua` runs the same for other pages.
-- `lua/everything/web_page.lua` serves the page and says what a device can reach.
-- `lua/in_page/program.lua` is the page's program, started by `page/everything/start.js`: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
+- `lua/pdog/web_page.lua` serves the page and says what a device can reach.
+- `lua/in_page/program.lua` is the page's program, started by `page/pdog/start.js`: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
 - `lua/in_page/presentation.lua` shows the windows, with `desk.lua` (their places), `bar.lua` (the bar at the top of each) and `palette.lua`. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.
-- Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`, such as `everything/text_files`, `unicode/encodings` and `ui/field`; or `lua/in_page` has its own, which the page's program hands to the views, such as `in_page/opening_pictures.lua` for `everything/opening_pictures.lua`. The views themselves are the same.
+- Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`, such as `pdog/text_files`, `unicode/encodings` and `ui/field`; or `lua/in_page` has its own, which the page's program hands to the views, such as `in_page/opening_pictures.lua` for `pdog/opening_pictures.lua`. The views themselves are the same.
 - `lua/in_page/drawn.lua` has the `<canvas>` of a document that the program draws itself, such as a model, and tells it what the pointer, the wheel and two fingers do.
 - `lua/in_page/sheets.lua` turns looks into style sheets in the page, so the settings and the size of things apply there, too.
 
@@ -133,7 +133,7 @@ Not at `lua/window`: that interface passes drawings and raw input. A page made o
 
 The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua`, which takes a description (`ui.things`), a size, a shape, drag and drop, and callbacks. `ui.window` implements it on `lua/window`; the page implements it with elements.
 
-`thing_window.lua` is shared: what a window shows, what can be done with it, and which controls there are. How they are shown and reached is up to an `everything.presentation`: `desktop_presentation.lua` draws the handle, the name and the marking menu and handles raw input. `lua/in_page/presentation.lua` creates elements: a bar at the top of each window with the path, messages, the menu and Close, because a finger can't point at something without pressing it. Dragging the bar moves the window, and a double click on it maximizes it.
+`thing_window.lua` is shared: what a window shows, what can be done with it, and which controls there are. How they are shown and reached is up to an `pdog.presentation`: `desktop_presentation.lua` draws the handle, the name and the marking menu and handles raw input. `lua/in_page/presentation.lua` creates elements: a bar at the top of each window with the path, messages, the menu and Close, because a finger can't point at something without pressing it. Dragging the bar moves the window, and a double click on it maximizes it.
 
 ### Windows in a page
 
@@ -161,20 +161,20 @@ The page begins with the `appearance` of the computer's settings. What is change
 
 ### Changing files
 
-`everything/doing.lua` does and undoes things in the page as on the desktop. What differs is behind its interface `Files`: `files_here.lua` works on the disk, `files_there.lua` asks the computer (`everything/remote_files.lua`), so that copying a folder doesn't send its content to the browser and back. `everything/pasting.lua` is shared, too.
+`pdog/doing.lua` does and undoes things in the page as on the desktop. What differs is behind its interface `Files`: `files_here.lua` works on the disk, `files_there.lua` asks the computer (`pdog/remote_files.lua`), so that copying a folder doesn't send its content to the browser and back. `pdog/pasting.lua` is shared, too.
 
 - **Saving** fails if the file has changed since it was read. The page then offers to overwrite it or to load it, as the desktop does. A request that is sent again after a broken connection isn't carried out twice.
 - **Unsaved text** is kept in the browser's `localStorage` until it's saved, and is there again when the file is opened. If the browser refuses to keep it, the page says so.
 - **"Show changes"** lists what is different from the saved file beside the text, or below it in a narrow window, also while typing (`page/differences.js`, by lines). A button at each change goes to its place in the text. On the desktop the changes are shown in the text itself, which a `textarea` can't do.
-- **Drawing** uses the desktop's tools (`lua/drawings/tools.lua`). `page/drawings/drawn.js` replaces `lua/drawings/drawn.lua`, and `page/drawings/over.js` makes elements of an SVG over the picture from what the tools draw. Mouse, pen and finger draw while a tool is in use, and two fingers still zoom. When it's saved, the page sends the shapes and the computer draws them into the picture (`everything/editing_pictures.lua`), with its own font: a text can be slightly wider or narrower than it was in the browser. "Pick from screen" isn't offered.
-- **Cropping** looks the same as on the desktop. The page only sends the area; the computer cuts the picture (`everything/picture_edits.lua`, `everything/editing_pictures.lua`), so it keeps its bit depth, color profile and format. The computer keeps the result until the page has said where it goes: into a new file, or in place of the original, which goes to the trash. Undoing "Save" reads the original from there. Results that no longer fit into the memory (256 MB per device) are made again. Neither happens if the file has been changed since.
+- **Drawing** uses the desktop's tools (`lua/drawings/tools.lua`). `page/drawings/drawn.js` replaces `lua/drawings/drawn.lua`, and `page/drawings/over.js` makes elements of an SVG over the picture from what the tools draw. Mouse, pen and finger draw while a tool is in use, and two fingers still zoom. When it's saved, the page sends the shapes and the computer draws them into the picture (`pdog/editing_pictures.lua`), with its own font: a text can be slightly wider or narrower than it was in the browser. "Pick from screen" isn't offered.
+- **Cropping** looks the same as on the desktop. The page only sends the area; the computer cuts the picture (`pdog/picture_edits.lua`, `pdog/editing_pictures.lua`), so it keeps its bit depth, color profile and format. The computer keeps the result until the page has said where it goes: into a new file, or in place of the original, which goes to the trash. Undoing "Save" reads the original from there. Results that no longer fit into the memory (256 MB per device) are made again. Neither happens if the file has been changed since.
 - **Text encodings** are the same as on the desktop. The browser decodes them (`page/unicode/encodings.js`): the tables come from its `TextDecoder`, and are used the other way round for saving. The page guesses an encoding with the desktop's lists (`unicode/encoding_lists.lua`).
 - **Uploading:** files and folders can be dropped, pasted or chosen with "Upload files…". Above 1 MB they are sent in pieces of 4 MB. Escape stops it. Dropped files never replace the page.
 - **Clipboard:** browsers don't pass on our own type everywhere, so the page also remembers what was copied in it. Files copied in other programs can be pasted if the browser hands them over.
 
 ### Syntax highlighting
 
-The computer runs tree-sitter (`everything/coloring_texts.lua`) and answers with ranges and names; the page chooses the colors (`page/colored.js`) and applies them with the CSS Custom Highlight API, so the text stays one plain text without a `span` for each word. That API doesn't reach into a `textarea`. There, a `pre` with the same text lies over the field, hidden from screen readers and find in page, and the field's own text is transparent; the caret, selection and undo remain the browser's.
+The computer runs tree-sitter (`pdog/coloring_texts.lua`) and answers with ranges and names; the page chooses the colors (`page/colored.js`) and applies them with the CSS Custom Highlight API, so the text stays one plain text without a `span` for each word. That API doesn't reach into a `textarea`. There, a `pre` with the same text lies over the field, hidden from screen readers and find in page, and the field's own text is transparent; the caret, selection and undo remain the browser's.
 
 - After each pause in typing the whole text is sent, so texts longer than 262,144 characters stay plain.
 - Browsers without that API show plain text. With forced colors the text also stays plain.
@@ -182,9 +182,9 @@ The computer runs tree-sitter (`everything/coloring_texts.lua`) and answers with
 
 ### Errors, suggestions and explanations
 
-For data files (JSON, YAML, TOML and so on), the page shows the same help as a window (`page/helped.js`). The computer finds it (`everything/text_helping.lua`, `everything/helping_texts.lua`) and gets the file name and the whole text with each request, so texts longer than 262,144 characters get no help.
+For data files (JSON, YAML, TOML and so on), the page shows the same help as a window (`page/helped.js`). The computer finds it (`pdog/text_helping.lua`, `pdog/helping_texts.lua`) and gets the file name and the whole text with each request, so texts longer than 262,144 characters get no help.
 
-- **Schemas:** the text comes from the device, so it decides neither what is read on the computer nor what is downloaded. Only schemas from the shipped list and schemas that were already downloaded are used, never local files or the user's own choices (`everything/device_helpers.lua`).
+- **Schemas:** the text comes from the device, so it decides neither what is read on the computer nor what is downloaded. Only schemas from the shipped list and schemas that were already downloaded are used, never local files or the user's own choices (`pdog/device_helpers.lua`).
 - **Limits:** 1 MB per text, 4 requests at once, 10 s each.
 - **Markdown** in explanations is read on the computer and sent as paragraphs and runs of text. The page only creates elements with text from it. Links have no address and images are their alternative text.
 - **Drawing:** underlines are in a transparent copy of the text over the field, because Firefox can't underline with the Custom Highlight API. Accepting a suggestion uses `execCommand("insertText")`, so the browser can undo it.
@@ -204,16 +204,16 @@ What is shared is a thing: a file, a folder, or the whole app, which can open an
 "View" or "View and change" is chosen for each link; "View" is preselected. What a device gets is stored with it (`gives` in `web/devices.lua`, in `devices.json`), and the list of devices shows it. To change it, disconnect the device and make a new link.
 
 - **View:** the server offers only the functions that read (`web.reaching` without `change_key`), so it doesn't depend on hidden buttons.
-- **View and change:** saving, creating files and folders, renaming, moving, copying and moving to the trash, only within what is shared (`everything/shared_folder.lua`). Not possible: deleting permanently, creating links, making files executable, changing the app's settings. For a single file, only saving.
+- **View and change:** saving, creating files and folders, renaming, moving, copying and moving to the trash, only within what is shared (`pdog/shared_folder.lua`). Not possible: deleting permanently, creating links, making files executable, changing the app's settings. For a single file, only saving.
 - **The trash:** a page doesn't get the trash of the computer, only what was removed from that device (`removed`), so that it can undo that.
 - **Symbolic links** that lead out of the shared folder can't be followed, neither for reading nor for changing.
 - **Whoever can change scripts or settings files can run programs on the computer.** The window says so, and warns more clearly if the home folder is shared.
 
-"Share with a device…" in the menu of a file or folder opens `everything/sharing_window.lua`, with a link, a QR code and the connected devices. A single file is shared as a folder in which only that file can be seen (`folders/single.lua`). A device keeps its access until it's disconnected, also if sharing is turned off and on again.
+"Share with a device…" in the menu of a file or folder opens `pdog/sharing_window.lua`, with a link, a QR code and the connected devices. A single file is shared as a folder in which only that file can be seen (`folders/single.lua`). A device keeps its access until it's disconnected, also if sharing is turned off and on again.
 
 ### How it's reached
 
-Off until the user turns it on. `everything/sharing.lua` has its configuration under `sharing` in the [settings](settings.md). The window offers "Only this computer" and "Devices in the same network"; everything else is in the file:
+Off until the user turns it on. `pdog/sharing.lua` has its configuration under `sharing` in the [settings](settings.md). The window offers "Only this computer" and "Devices in the same network"; everything else is in the file:
 
 ```toml
 [sharing]
@@ -230,7 +230,7 @@ keep_previous_versions = true
 - While sharing is on, the program keeps running without windows. "Quit" ends it, and at the next start sharing is on again. The window says so.
 - **`public_addresses`:** how it's reached through a proxy or a name. The first is used for links, and the window lets one choose another. These decide which `Host` and `Origin` are accepted. The proxy in front (tailscale serve, Caddy, nginx, SSH) may remove the path prefix or keep it. If it listens on more than localhost, IP addresses are accepted as well: no other website can have one as its name, so DNS rebinding doesn't work with them.
 - **`allow_changes_without_encryption`:** whether devices can change files over a connection that isn't encrypted. Otherwise they can only view there, because others in the network could take over their access. The window explains this, marks which addresses are encrypted, and can turn it on. Connections from this computer don't need it.
-- **`keep_previous_versions`:** when a device saves over a file, the previous version goes to the trash, once per series of saves. The trash is temporary: these versions belong in the store with its history (store.md), but the app has no history of files there yet and no way to restore from it. `keep` in `everything/shared_folder.lua` is the only place that has to change.
+- **`keep_previous_versions`:** when a device saves over a file, the previous version goes to the trash, once per series of saves. The trash is temporary: these versions belong in the store with its history (store.md), but the app has no history of files there yet and no way to restore from it. `keep` in `pdog/shared_folder.lua` is the only place that has to change.
 - **Under a prefix,** the cookie, `/enter` and `/enter.js` are below it, too.
 - **Without HTTPS** browsers disable the clipboard, installing the page and service workers, and others in the network can read along. The window says so.
 

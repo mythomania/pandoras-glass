@@ -51,7 +51,7 @@ local KEPT = 2 ^ 20
 -- LuaJIT gives the memory of strings from 128 KB on back to the system.
 local HELD = 262144
 
--- A long text that only undoing or redoing needs. between(from, to): its bytes, or nil if they can't be read. At first it has the text itself; whoever writes the edits down (everything.journal)
+-- A long text that only undoing or redoing needs. between(from, to): its bytes, or nil if they can't be read. At first it has the text itself; whoever writes the edits down (pdog.journal)
 -- puts one there that reads the file, so that memory doesn't have the text. All copies of an edit have the same one.
 --: Held = { bytes = Number, between = Function({ Number, Number }, { Optional(String) }) }
 -- What is replaced in the text as it is: the bytes from `from` to before `to`.

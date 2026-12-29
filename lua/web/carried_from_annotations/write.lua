@@ -5,7 +5,7 @@
 -- And beside it what its types are as data (lua/web/described.lua): lua/folders/folder_types.lua.
 -- Without a name, all that are there already.
 local ROOT = arg[0]:match("^(.*)/lua/web/carried_from_annotations/[^/]*$") or "."
-local formatted = loadfile(ROOT .. "/lua/everything/formatted_text.lua")(ROOT)
+local formatted = loadfile(ROOT .. "/lua/pdog/formatted_text.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local module = modules.load(ROOT .. "/lua/web/carried_from_annotations/module.lua")()
 local types = modules.load(ROOT .. "/lua/web/carried_from_annotations/types.lua")()

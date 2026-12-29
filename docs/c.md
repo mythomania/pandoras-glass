@@ -187,7 +187,7 @@ Seven conditions hold before each call. Every rule in `derive` and every check i
 
 ## Names, types, layouts and constants
 
-`lua/bind/` has its own header parser with a preprocessor, 64-bit C arithmetic, and struct layouts, which are compared with LuaJIT's when a library is loaded. `lua/everything_tests/bind/layouts.lua` compares it with gcc on x86_64; for aarch64 it was compared with clang until December 2026. `cparser.lua` wasn't usable: it gets constants wrong silently (`256 >> 3` is 0) and ignores missing includes. A constant that can't be evaluated is a missing fact.
+`lua/bind/` has its own header parser with a preprocessor, 64-bit C arithmetic, and struct layouts, which are compared with LuaJIT's when a library is loaded. `lua/pdog_tests/bind/layouts.lua` compares it with gcc on x86_64; for aarch64 it was compared with clang until December 2026. `cparser.lua` wasn't usable: it gets constants wrong silently (`256 >> 3` is 0) and ignores missing includes. A constant that can't be evaluated is a missing fact.
 
 Constants and layouts differ between platforms, such as `O_DIRECTORY` and `struct stat` between x86_64 and aarch64. Never write them into Lua as numbers.
 
@@ -254,15 +254,15 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
 
 ## Tests
 
-`lua/annotated_lua/all.lua` runs `lua/everything_tests/bind_test.lua`. The longer ones are in `lua/everything_tests/bind/` and need a C compiler with AddressSanitizer. After a change to `lua/bind/`, `lua/bind/from_headers/` or a claim, run them in the development shell:
+`lua/annotated_lua/all.lua` runs `lua/pdog_tests/bind_test.lua`. The longer ones are in `lua/pdog_tests/bind/` and need a C compiler with AddressSanitizer. After a change to `lua/bind/`, `lua/bind/from_headers/` or a claim, run them in the development shell:
 
-    nix develop --command bin/luajit lua/everything_tests/all.lua bind
+    nix develop --command bin/luajit lua/pdog_tests/all.lua bind
 
 - `cases.lua` and `attack.lua` call a library made to be attacked (`victim.c`), with chosen and with random sequences.
 - `words.lua` puts every word that a claim can have into every place of one function. It lists which combinations make the function callable, and each of those was looked at.
 - `guarded.lua` runs calls with memory placed against guard pages, so a false claim crashes the test. It can only show that a claim is false.
 - `random.lua` generates C libraries together with true claims, and random programs that use them under AddressSanitizer. Every report is an error in a rule.
-- `mistakes.lua` plants 119 errors in `lua/bind/`, each of which a test must notice: `bin/luajit lua/everything_tests/bind/plant.lua`. If you change a line it refers to, update it.
+- `mistakes.lua` plants 119 errors in `lua/bind/`, each of which a test must notice: `bin/luajit lua/pdog_tests/bind/plant.lua`. If you change a line it refers to, update it.
 - `any.lua` calls everything in a library with everything the claims allow. This finds missing limits.
 - `fewer.lua` removes each claim in turn: no function may become more permissive.
 

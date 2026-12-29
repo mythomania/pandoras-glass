@@ -61,7 +61,7 @@ function M.new(opts)
 	local function start(file, arguments)
 		--: is(file, String); is(arguments, List(String))
 		local words = { root .. "/lua/" .. file, root, "1" }
-		if file:find("^start=") then words[1], words[2] = root .. "/lua/everything/start.lua", file end
+		if file:find("^start=") then words[1], words[2] = root .. "/lua/pdog/start.lua", file end
 		for _, one in ipairs(arguments) do words[#words + 1] = one end
 		local program, why = start_program({ path = opts.root .. "/bin/luajit.exe", words = words, directory = opts.root, environment = nil, container = nil, most_bytes = nil, pipes = c.WIN_PIPES_FOR_US })
 		if not program then return nil, why end

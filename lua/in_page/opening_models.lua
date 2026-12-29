@@ -1,5 +1,5 @@
--- Opens models for everything.ways.model in a page: the browser draws them itself with WebGL 2, from what the computer
--- sends of the file (everything.model_views, model.sent), so turning one asks the computer nothing. everything.opening_models is the one for windows.
+-- Opens models for pdog.ways.model in a page: the browser draws them itself with WebGL 2, from what the computer
+-- sends of the file (pdog.model_views, model.sent), so turning one asks the computer nothing. pdog.opening_models is the one for windows.
 --
 --   opening_models({ browser, models, buffers, file_of, canvas_shown, picture_at }) -> an Opener
 --     models(told): told(the ModelViews), which were made with buffers.side. file_of(part) -> the File that a Thing is
@@ -18,18 +18,18 @@ local cameras = require("model.camera")
 local controls = require("ui.control")
 local files = require("files.file")
 local folds = require("model.fold")
-local model_views = require("everything.model_views")
-local model_way = require("everything.ways.model")
+local model_views = require("pdog.model_views")
+local model_way = require("pdog.ways.model")
 local paints = require("draw.paint")
 local results = require("results")
 local shading = require("model.shading")
 local shown = require("ui.shown")
-local thing = require("everything.thing")
-local way = require("everything.way")
+local thing = require("pdog.thing")
+local way = require("pdog.way")
 
 local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
 
--- As everything.drawing_models takes them for a picture.
+-- As pdog.drawing_models takes them for a picture.
 local LARGEST, MOST_PIXELS = 8192, 2 ^ 24
 -- How many pieces are on their way at once: a browser has six connections to the computer, and the page needs some.
 local AT_ONCE = 2

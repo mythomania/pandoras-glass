@@ -4,14 +4,14 @@
 --     plane; origin(): the point of the board at the plane's top left corner
 --     board(): the one that there is now, or nil. edit(edits, text): makes a change, which has to be in board() afterwards. text: what it does, such as "move 2 items"
 --     changed(): what is shown is something else now
---     drag_of(input): "select area" or "pan view", or nil: what a drag that begins on empty space does, as everything.way has it. With a key held for it (hold), from anywhere
+--     drag_of(input): "select area" or "pan view", or nil: what a drag that begins on empty space does, as pdog.way has it. With a key held for it (hold), from anywhere
 --     can_change(): whether the board can be changed now. If not, things are only selected, and refused() is called for what would change it
 --     open(item): a double click on it, or Enter. open_empty(x, y): a double click where nothing is
 --   selecting.top(board, x, y, near) -> the item that a click there means, or nil. near: how far beside it still counts
 --   selecting.holder(board, x, y, near) -> the id of what the end of a line holds on to if it's put there, or nil. That is also a shape without a fill around it, the smallest
 --     new_id: boards.ids
 --   Selecting: hand: for plane:use. key(name) -> whether it used it; name: "left", "shift+left", …, "escape" or "enter"
---     hold(id, is_down, input): as everything.way's View has it: while the key of a drag such as "content:space+drag" is down, a drag is what that is bound to, also one that begins on an item
+--     hold(id, is_down, input): as pdog.way's View has it: while the key of a drag such as "content:space+drag" is down, a drag is what that is bound to, also one that begins on an item
 --     is_keyed() -> whether such a key is down: then the drag is the hand's in every tool
 --     shown() -> the board as it's seen, and a painting.Moved or nil. What a drag only shifts is still at its old place in that board, and is in the Moved: so a movement of very many items makes no new item.
 --       What a drag changes otherwise is as it's going to be: what is resized or turned, and lines of which one end stays

@@ -12,7 +12,7 @@ local PATH = "lua/random.lua"
 local seed, count = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
 local random = outside.random(seed)
 local made = new_random(function(n) return random(n) end, count)
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 
 local TEXTS, UTF8 = "lua/unicode/texts.lua", "lua/unicode/utf8.lua"
 -- What a page has in the place of TEXTS, which the compiler holds to it.

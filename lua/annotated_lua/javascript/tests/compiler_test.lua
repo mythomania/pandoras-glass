@@ -8,7 +8,7 @@ local refusals = require("annotated_lua.javascript.refusals")
 local show_all = require("annotated_lua.errors").show_all
 local written = require("annotated_lua.javascript.tests.written")
 
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 local TEXTS, UTF8, BROWSER = "lua/unicode/texts.lua", "lua/unicode/utf8.lua", "lua/web/browser.lua"
 -- What a page has in the place of TEXTS, which the compiler holds to it.
 local TEXTS_BY_HAND = "page/unicode/texts.js"

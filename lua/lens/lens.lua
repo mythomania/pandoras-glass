@@ -3,7 +3,7 @@
 -- Drawing and hit testing use the same function, a Kind's `at`. All in logical pixels.
 --
 -- Kind:
---   id, label, words: as an action in the command palette (everything.shipped's Person)
+--   id, label, words: as an action in the command palette (pdog.shipped's Person)
 --   at(x, y, r, amount) -> x, y: the point of the content that is shown at x, y. Both from the center of the lens. r: its radius. amount: how strong it is
 --   plain(amount) -> how much larger everything in it is, if `at` does nothing else; nil: `at` distorts
 --   draw(on, x, y, r, amount): what lies over the content, such as a reflection; nil: nothing

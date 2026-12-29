@@ -15,7 +15,7 @@
 --   scripts: English names ("key=name|..."), the plain forms (no -alt- or -menu- variants).
 --   names: the same of the languages, some with a script or region (en=English|pt-BR=Brazilian Portuguese|...).
 local root = arg[0]:match("^(.*)lua/text/[^/]*$")
-local formatted = loadfile(root .. "lua/everything/formatted_text.lua")(root .. ".")
+local formatted = loadfile(root .. "lua/pdog/formatted_text.lua")(root .. ".")
 local json = dofile(root .. "lua/sandbox.lua").modules(root .. "lua/").require("web.json")
 local folder = assert(arg[1], "lua/text/from_cldr.lua CLDR-JSON [OUT-FILE]")
 local out = arg[2] or root .. "lua/text/language_data.lua"

@@ -4,7 +4,7 @@
 --
 -- Without a name, all that are there already.
 local ROOT = arg[0]:match("^(.*)/lua/watching_from_annotations/[^/]*$") or "."
-local formatted = loadfile(ROOT .. "/lua/everything/formatted_text.lua")(ROOT)
+local formatted = loadfile(ROOT .. "/lua/pdog/formatted_text.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local module = modules.load(ROOT .. "/lua/watching_from_annotations/module.lua")()
 local syntax = modules.load(ROOT .. "/lua/annotated_lua/syntax.lua")()

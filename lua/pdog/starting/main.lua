@@ -1,0 +1,784 @@
+-- The program, for a start that isn't passed on (pdog.starting.passing): puts everything together, and runs until it ends.
+--
+--   main(outside, start): returns once the program is over, or doesn't return where it ends with a status. start: what passing gives. outside:
+--     computer(opts) -> what the program uses of the computer. root, is_linux, exit, execute, write: as passing has them
+--     guarded(f) -> nil once f has returned, or what went wrong in it, with where. After Ctrl+C it's INTERRUPTED
+--
+-- What each part needs of the computer is said by computer.abilities; pdog.start is what makes `outside`.
+local abilities = require("computer.abilities")
+local answers_of = require("pdog.starting.answers")
+local around = require("pdog.around")
+local arranging = require("pdog.arranging")
+local asking = require("pdog.asks")
+local asks = require("pdog.asked")
+local changes = require("things.changes")
+local colorers = require("pdog.open_text")
+local copying = require("pdog.copies")
+local declared = require("data.declared")
+local desktop_presentation = require("pdog.desktop_presentation")
+local display = require("draw.list")
+local drawing = require("draw.raster")
+local files_on_disk = require("files.on_disk")
+local following_files = require("pdog.following_files")
+local indexes_of = require("pdog.starting.indexes")
+local languages = require("writing.languages")
+local leading = require("files.leading")
+local listed_here = require("pdog.listed_here")
+local looking = require("pdog.looking")
+local looks = require("pdog.look")
+local notes_source = require("pdog.notes_source")
+local on_disks = require("folders.on_disk")
+local origins = require("pdog.origins")
+local own_places = require("files.own_places")
+local paints = require("draw.paint")
+local passing = require("pdog.starting.passing")
+local programs = require("pdog.program")
+local results = require("results")
+local saved_searches_of = require("pdog.saved_searches")
+local servers_of = require("web.server")
+local set_properties_of = require("pdog.set_properties")
+local shipped = require("pdog.shipped")
+local starting_kept = require("pdog.starting.kept")
+local starting_remote = require("pdog.starting.remote")
+local thing_windows = require("pdog.thing_window")
+local things_at = require("pdog.things_at")
+local ui_windows = require("ui.window")
+local versions_of = require("pdog.versions")
+
+--: extends(files_on_disk.Files, leading.WatchedFiles); extends(files_on_disk.Files, versions_of.Files); extends(files_on_disk.Files, origins.Options)
+--: extends(on_disks.DiskFolders, listed_here.Disk)
+
+--: ComputerOptions = { root = String, app_id = String, name = String, log = Function({ String }, {}), libraries = List(String), index_keeping = String, process_name = String }
+--: Outside = {
+--:   root = String,
+--:   is_linux = Boolean,
+--:   computer = Function({ ComputerOptions }, { abilities.Computer }),
+--:   exit = Function({ Number }, {}),
+--:   execute = Function({ String }, { Number }),
+--:   write = Function({ String }, {}),
+--:   guarded = Function({ Function({}, {}) }, { Optional(String) }),
+--: }
+
+-- What `guarded` gives after Ctrl+C.
+local INTERRUPTED = "interrupted!"
+
+return function(outside, start)
+	--: is(outside, Outside); is(start, passing.Start)
+	local root, source, log, own_state, on_web, dropped, named, action = outside.root, start.source, start.log, start.state, start.web, start.dropped, start.named, start.action
+	local sys = outside.computer({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "sqlite" }, index_keeping = "pdog/index_start.lua", process_name = require("pdog.starting.process_names").name("pdog/start") })
+	local home = sys.home
+	-- Where each kind of thing is kept: on the disk, or where nothing can be written there, in memory (files.own_places). Everything below is handed the path and works the same in either.
+	local function place_for(which)
+		--: is(which, own_places.OwnFolder)
+		local own = sys.own_places
+		return own and own.own_place(which) or own_places.here(sys.files, assert(sys.own_path(which)))
+	end
+	--: is_function(place_for, { own_places.OwnFolder }, { own_places.OwnPlace })
+	local function place_named(path)
+		--: is(path, String)
+		local own = sys.own_places
+		return own and own.state_place_for(path) or own_places.here(sys.files, path)
+	end
+	--: is_function(place_named, { String }, { own_places.OwnPlace })
+	local state_place = own_state and place_named(assert(sys.files.written(own_state), "no folder can be called that")) or place_for("state")
+	local state = state_place.place_path
+	local function prepare(path)
+		--: is(path, String)
+		local ok, why = sys.files.make_private(path)
+		if not ok then log("Can't create " .. path .. ": " .. tostring(why)) end
+	end
+	prepare(state)
+
+	local function asks_in(folder)
+		--: is(folder, String)
+		return asks.new({ files = sys.files, directory = folder .. "/asked", unix_time = sys.unix_time, random = sys.random })
+	end
+	local asked = asks_in(state)
+	-- Another start looks for itself where it can write, and hands over what it asks for there.
+	local function asked_in()
+		local out = { state .. "/asked" } --: is(out, List(String))
+		for _, one in ipairs(state_place.other_paths()) do out[#out + 1] = one .. "/asked" end
+		return out
+	end
+	--: is_function(asked_in, {}, { List(String) })
+	local wanted, not_there = asks.files_in(named, sys.files)
+	for _, one in ipairs(not_there) do log(one) end
+	if #named > 0 and #wanted == 0 then return outside.exit(1) end
+	-- Before it's known which instance opens them, so that none is lost when several are started at once.
+	local token = sys.launch_token()
+	if dropped then
+		local ok, trouble = asked.put_given(dropped, token)
+		if not ok then log("Can't pass on what was dropped: " .. tostring(trouble)) end
+	end
+	-- Here no instance runs: it would have been told above.
+	if start.is_handed and outside.is_linux and #named == 0 and not own_state and not on_web and outside.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((sys.files.realpath(source .. "/bin/everything") or source .. "/bin/everything"):gsub("'", "'\\''"))) == 0 then return outside.exit(0) end
+	if action and not start.is_passed then
+		local ok, trouble = asked.put_action(action, start.arguments, token, "")
+		if not ok then log("Can't pass on what to do: " .. tostring(trouble)) end
+	elseif (#wanted > 0 or token) and not start.is_passed then
+		local ok, trouble = asked.put(wanted, token)
+		if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
+	end
+
+	local program, indexes_early, windows_early = nil, nil, nil --: is(program, Optional(programs.Program)); is(indexes_early, Optional(indexes_of.Indexes)); is(windows_early, Optional(ui_windows.Windows))
+	-- For what only runs once they're there.
+	local function app() return assert(program, "the program isn't there yet") end
+	-- Where a start with `do` waits for its action's result: there once this is the one instance. nil where no system gives such a place.
+	local answers = nil --: is(answers, Optional(answers_of.Answers))
+	-- done: called when the actions that were asked for allow other windows to open.
+	local function hear_asked(is_start, done)
+		-- The same can have been asked for twice, such as by a start that failed.
+		local paths, by, is_given, is_in, acts = {}, nil, false, {}, {}
+		local all = asked.take()
+		for _, folder in ipairs(state_place.other_paths()) do for _, one in ipairs(asks_in(folder).take()) do all[#all + 1] = one end end
+		for _, one in ipairs(all) do
+			acts[#acts + 1] = one.action
+			for _, path in ipairs(one.paths) do
+				if not is_in[path] then paths[#paths + 1], is_in[path] = path, true end
+			end
+			by = one.token or by
+			local dropped_here = one.given
+			if dropped_here then
+				is_given = true
+				local it, trouble = require("pdog.handed_over").read(dropped_here, function(fn) sys.wake(fn, sys.now_ms()) end)
+				if it then app().dropped(it.given, it.spot) else app().say("Can't open the dropped item: " .. tostring(trouble)) end
+			end
+		end
+		if #paths > 0 or not is_start and not is_given and #acts == 0 then app().asked(paths, by) end
+		local function go(i)
+			local one = acts[i]
+			if not one then return done() end
+			-- Where nobody waits, what went wrong is said beside a window.
+			local waited = { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(status, text)
+				if status == asks.EXIT.wrong then app().say(text) end
+			end } --: is(waited, asking.Asker)
+			if one.ticket and answers then waited = answers.expect(one.ticket) end
+			app().act(one.id, one.args, by, waited, function() go(i + 1) end)
+		end
+		go(1)
+	end
+	-- Until the program is there, what is asked for waits in its folder.
+	local free, why = sys.only_one("everything " .. state_place.stands_for, function() if program then hear_asked(false, function() end) end end)
+	if not free then
+		if why ~= "it runs already" then log(why or "The program can't be started") end
+		return outside.exit(why == "it runs already" and #not_there == 0 and 0 or 1)
+	end
+	-- What earlier runs could only keep in memory. If it can't be put into the folder now, the program goes on where it is. Nothing in the folder is open yet.
+	local taken_over = {} --: is(taken_over, List(String))
+	do
+		local taking_over = require("pdog.starting.taking_over")
+		local stands = require("files.stand_ins").new(sys.files, sys.memory.view)
+		local left = state_place.left_over()
+		while left do
+			local tells, why_not = taking_over.take(sys, state, left, taking_over.moved(stands, { place_for("data"), state_place }))
+			if not tells then
+				state_place = state_place.go_on_in(left, why_not or "it can't be written to")
+				state = state_place.place_path
+				-- What this start asked for itself is found at the other places.
+				asked = asks_in(state)
+				break
+			end
+			for _, one in ipairs(tells) do taken_over[#taken_over + 1] = one log(one) end
+			left = state_place.left_over()
+		end
+		state_place.begin_stand_in()
+		if state_place.is_stand_in then taking_over.begun(sys.files, state) end
+		taking_over.lead_on(sys.files, stands, state, { place_for("data"), state_place })
+	end
+	if state_place.why_stood_in then log("The state is kept in memory: " .. state_place.why_stood_in) end
+	local answering = sys.answering
+	if answering then
+		prepare(state .. "/asked")
+		answers = require("pdog.starting.answers")({ serve = answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log, read_input = require("pdog.starting.asking")({ sys = sys, asked_folders = asked_in }).read_input, who_of = require("pdog.starting.asking")({ sys = sys, asked_folders = asked_in }).who_of })
+	end
+
+	local described = require("web.described")
+	local days, on_disk, zones = require("times.days"), require("pdog.disk"), require("times.zones")
+	-- How large pictures in lists are (device pixels: 8 lines of text on a screen of 200 %), and of how large files (bytes).
+	local SMALL, MOST_FOR_SMALL = 320, 64 * 2 ^ 20
+	-- What the program saves for itself. So much may wait in memory before long texts wait instead (bytes).
+	starting_kept.before(sys.files, state, log)
+	-- Whether what people do is lost with the next start of the computer: by where it's kept, or as a file of the state can't be written at the moment. By the places alone, so what is saved elsewhere isn't meant, and nor is the cache.
+	local is_kept_for_good = state_place.is_lasting and place_for("data").is_lasting and place_for("settings").is_lasting
+	local unwritten, losing = {}, changes.new() --: is(unwritten, Set(String))
+	local function loses()
+		losing:read("losing")
+		return not is_kept_for_good or next(unwritten) ~= nil
+	end
+	--: is_function(loses, {}, { Boolean })
+	local saving, MOST_WAITING = sys.saving(function(path, is_failing)
+		if path:sub(1, #state + 1) ~= state .. "/" then return end
+		unwritten[path] = is_failing or nil
+		losing:wrote("losing")
+	end), 8 * 2 ^ 20
+	local journal = require("pdog.journal").new({
+		read = function(name) return saving.read(state .. "/" .. name) end,
+		replace = function(name, bytes, done) saving.replace(state .. "/" .. name, bytes, done) end,
+		begin = function(name, failed) return saving.begin(state .. "/" .. name, failed) end,
+		remove = function(name) saving.remove(state .. "/" .. name) end,
+		part = function(name, from, count) return saving.part(state .. "/" .. name, from, count) end,
+		is_behind = function() return saving.waiting() > MOST_WAITING end,
+		freed = function() if windows_early then windows_early:freed() end end,
+		list = function()
+			local names = {}
+			for i, one in ipairs(sys.files.list(state) or {}) do names[i] = one.name end
+			return names
+		end,
+	}, log)
+
+	-- What there is ---------------------------------------------------------------------------------------
+	--
+	-- Each thing that is there from the start is a line in `begins`: what it's called in addresses, and what writes it. Only `open` is: nothing is there that nobody has opened.
+	-- What a folder's listing shows, for finding again what another program moved (pdog.keeping), once that is there.
+	local met = nil
+	local disk = sys.disk_folders(nil, function(path, status) if met then met(path, status.device, status.number, status.born) end end)
+	local trash = sys.trash(disk.at)
+	-- Folders on other machines: made once there are settings, which have the saved ones.
+	local remote_early = nil --: is(remote_early, Optional(starting_remote.Remote))
+	local opener = require("pdog.opening")({ place = function(address, told) return assert(remote_early, "no server can be reached yet").place(address, told) end, at = disk.at, kind = function(path) return sys.files.kind(path) end, home = home, tools = { now_ms = sys.now_ms, wake = sys.wake }, formats = require("pdog.starting.archives")(sys) })
+	local notations = require("colors.notation")
+	local tools_ = { now_ms = sys.now_ms, wake = sys.wake } --: is(tools_, results.Tools)
+	local json = require("web.json")
+	local clock = sys.zone()
+	local zone = clock and zones.read("here", clock) or zones.utc
+	-- Beside a window, once there is one.
+	local function say(text) if program then app().say(text) end end
+	local clipboard = require("pdog.starting.clipboard")({ sys = sys, log = log, state = state, zone = zone, say = say, file_name = require("pdog.settings").NAME })
+	local history = clipboard.history
+	local begins = { open = function(side) return require("pdog.opener_carried").Opener(side).write(opener, "open") end,
+		[copying.PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(require("clipboard.history_folder").folder(history, tools_), copying.PLACE) end }
+	-- What is at an address (pdog.things_at), for whatever keeps things by their addresses; made once the addresses can be reached.
+	local things_early = nil --: is(things_early, Optional(things_at.ThingsAt))
+	-- What keeps things by their keys (pdog.starting.kept), once the addresses can be reached.
+	local kept_early = nil --: is(kept_early, Optional(starting_kept.Kept))
+	-- The shelf has a file as the address that it had when it was put there; where that file is by now is asked each time the shelf is read.
+	local shelf_folder = require("pdog.shelf_folder").new({ history = history, folder_at = disk.at, path_of = on_disk.path_of, now = function(path) return kept_early and kept_early.on_disk.now_at(path) end, find = function(at, told) assert(things_early, "nothing can be found yet").find(at, told) end, tools = tools_ })
+	begins[require("pdog.shelf").PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(shelf_folder.folder, require("pdog.shelf").PLACE) end
+	-- What an address can lead to: with more here, other kinds of things are there.
+	local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("pdog.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types"), require("sounds.sound_graph_types"), require("sounds.connection_keeper_types"), require("pdog.sound_rows_types"), require("pdog.history_rows_types"), require("files.trashed_types"), require("pdog.search_rows_types"), require("software.software_rows_types"), require("finding.listing_types"), require("disks.drive_rows_types") })
+
+	-- Where things go that aren't put into a folder, and what is removed ------------------------------------
+
+	local function made(path)
+		local ok, trouble = sys.files.make_private(path)
+		if not ok then return nil, "Can't create " .. path .. ": " .. tostring(trouble) end
+		return path
+	end
+	local function own() return made(assert(sys.own_path("data")) .. "/things") end
+
+	local function clock_now()
+		local now = sys.unix_time()
+		local _, hour, minute, second = days.parts(zones.clock(zone, now))
+		local clock = { now = now, midnight = now - (hour * 3600 + minute * 60 + second) } --: is(clock, arranging.Clock)
+		return clock
+	end
+	local function date_text()
+		local day, hour, minute, second = days.parts(zones.clock(zone, sys.unix_time()))
+		return ("%04d-%02d-%02dT%02d:%02d:%02d"):format(day.year, day.month, day.day, hour, minute, second)
+	end
+
+	-- What it's shown with ---------------------------------------------------------------------------------
+
+	local count, session = 0, tostring(sys.unix_time())
+	local reached = require("web.reaching").new({ begins = begins, log = log, change_key = function()
+		count = count + 1
+		return session .. "-" .. count
+	end })
+	local reach = require("pdog.reach").here(reached, types)
+	-- The title that the store keeps for a thing (looking.settable_in_store), once there is a store.
+	local kept_title = nil --: is(kept_title, Optional(Function({ String, Function({ Optional(String) }, {}) }, {})))
+	local things = things_at.new({ reach = reach, types = types, title = function(at, told) if kept_title then kept_title(at, told) else told(nil) end end })
+	things_early = things
+	local lists = require("pdog.listed_here")({ disk = disk, reached = reached, reach = reach, types = types, path_of = on_disk.path_of })
+	local given = require("pdog.starting.given_files")({ sys = sys })
+	local follow = require("pdog.following").new({ reach = reach, path_of = on_disk.path_of, at_path = function(path) return on_disk.folder_at(reach, path) end, now_ms = sys.now_ms, wake = sys.wake })
+	local kept = starting_kept.new({ sys = sys, state = state, saving = saving, reach = reach, follow = follow, is_in_trash = trash.is_in, log = log })
+	kept_early, met = kept, kept.on_disk.met
+	local fonts = require("pdog.starting.fonts")({ sys = sys, root = root })
+	local person_of = fonts.person_of
+	local look_early = nil --: is(look_early, Optional(looks.Looks))
+	local function look_now() return assert(look_early, "the look isn't there yet") end
+	local person = person_of(function() return look_now().seen(nil, nil) end)
+	local bus = sys.accessibility_bus()
+	local copies_early = nil --: is(copies_early, Optional(copying.Copies))
+	local shows = { now_ms = sys.now_ms, open_window = sys.open_window, problem_with_window = sys.problem_with_window, before_waiting = sys.before_waiting, collect_for = sys.collect_for } --: is(shows, ui_windows.System)
+	local windows = ui_windows.new(shows, bus and require("ui.atspi").new(bus, "Everything"), function(offered) return copies_early and copies_early.heard(offered) or offered end)
+	windows_early = windows
+
+	-- The settings ---------------------------------------------------------------------------------------
+	--
+	-- One file for the person to read and change (docs/settings.md). It's made when they first change something, or open it. Only this part opens it.
+	local own_settings, declared_settings = require("pdog.settings"), require("pdog.declared_settings")
+	local settings_at = assert(sys.own_path("settings"))
+	local settings_path = settings_at .. "/" .. own_settings.NAME
+	-- early: what was wrong with the file before there were windows to say it in.
+	local early = nil --: is(early, Optional(String))
+	local function tell(why)
+		log(why)
+		if program then app().say(why) else early = why end
+	end
+	-- Where it's written: what a link leads to, if that can be; not one that Home Manager has put there, where what is changed would be gone with the next switch. Nor a file that somebody has made read-only, which could be replaced.
+	local function settings_target()
+		local is_link = sys.files.is_link(settings_path)
+		if not is_link and not sys.files.kind(settings_path) then return settings_path, nil end
+		local target = sys.files.realpath(settings_path)
+		local above = target and target:match("^(.*)/")
+		if target and above and sys.files.can_write(target) and sys.files.can_write(above) then return target, nil end
+		return nil, own_settings.NAME .. (is_link and " is a link to " .. tostring(target or sys.files.read_link(settings_path)) .. ", which is read-only" or " is read-only") .. ". Changes apply and are kept, but not in this file."
+	end
+	-- The names that the settings window offers where a declaration can't have them.
+	local known_commands, known_types, known_cards = {}, {}, {} --: is(known_commands, List(declared.Known)); is(known_types, List(declared.Known)); is(known_cards, List(declared.Known))
+	local function add_known(all, name)
+		--: is(all, List(declared.Known)); is(name, String)
+		all[#all + 1] = { name = name }
+	end
+	for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then add_known(known_cards, card.id) end end
+	for _, name in ipairs({ "folder", "picture", "film", "model", "data", "text", "unknown" }) do add_known(known_types, name) end
+	do
+		local seen = {}
+		for _, list in ipairs({ shipped.bindings, require("ui.text_commands").bindings }) do for _, one in ipairs(list) do
+			if not seen[one.id] then add_known(known_commands, one.id) end
+			seen[one.id] = true
+		end end
+		-- Actions without a key can get one.
+		for id in pairs(shipped.people) do if not seen[id] then add_known(known_commands, id) end end
+		table.sort(known_commands, function(a, b) return a.name < b.name end)
+	end
+	local known_names = { commands = known_commands, types = known_types, graphics_cards = known_cards }
+	local settings = own_settings.new({ problem = function()
+		local _, why = settings_target()
+		return why
+	end, description = { type = require("data.declared").type(declared_settings.read, known_names), names = {}, opens = { "appearance", "appearance/default" }, has_all = true, holds = function(names)
+		return look_early and look_early.holds(names)
+	end, note = function(names, said) return look_early and look_early.note(names, said) end },
+		now_ms = sys.now_ms, wake = sys.wake, told = tell, read = function() return saving.read(sys.files.realpath(settings_path) or settings_path) end, write = function(bytes, done)
+			local target, no = settings_target()
+			if not target then return done(false, no or "") end
+			local there, why = sys.files.make_private(settings_at)
+			if not there then return done(false, "Can't create " .. settings_at .. ": " .. tostring(why)) end
+			saving.replace(target, bytes, function(ok, trouble)
+				done(ok, trouble and "Can't save " .. own_settings.NAME .. ": " .. trouble or "")
+			end)
+		end })
+	-- Its path without links; it's created if necessary. Or nil and why.
+	local function settings_file()
+		settings.flush()
+		if not sys.files.kind(settings_path) then
+			local ok, why = sys.files.make_private(settings_at)
+			if ok then ok, why = sys.replace_file(settings_path, "", true) end
+			if not ok then return nil, "Can't save " .. own_settings.NAME .. ": " .. tostring(why) end
+			settings.again()
+		end
+		return sys.files.realpath(settings_path) or settings_path, ""
+	end
+	local function open_settings()
+		local path, why = settings_file()
+		if path then app().asked({ path }) else app().say(why) end
+	end
+	local look = require("pdog.look").new({ first = shipped.look, settings = settings, usual_font = fonts.usual })
+	look_early = look
+	-- changed: told when a machine comes or goes, once the windows are there to say it.
+	local remote_places = starting_remote({ sys = sys, root = root, state = state, log = log, confirm = function(asked) app().confirm(asked) end, changed = function(server) if program then app().remote_changed(server) end end,
+		settings = function() return settings end, again = function(server) if program then app().look_again(server) end end })
+	remote_early = remote_places
+	-- For other editors, which know settings.toml from this file (docs/settings.md). After the start, as nobody waits for it.
+	sys.wake(function()
+		local folder = sys.own_path("cache")
+		if not folder or not sys.files.make_private(folder) then return end
+		local path, type_ = folder .. "/settings.schema.json", require("data.declared").type(declared_settings.read, known_names)
+		local text = require("web.json").write_any(require("data.schema_of")(type_, "Everything settings"))
+		if saving.read(path) ~= text then saving.replace(path, text, function(_, trouble) if trouble then log("Can't save " .. path .. ": " .. trouble) end end) end
+	end, sys.now_ms() + 3000)
+	local backgrounds = require("pdog.starting.checking_names")({ sys = sys, log = log, look = look, settings = settings, home = home, shipped_face = fonts.shipped_face, say = say })
+	local graphics = sys.graphics
+	if graphics then
+		-- Why the usual card can't be used. It's only said once somebody chooses it.
+		local unsaid = nil --: is(unsaid, Optional(String))
+		local function card_changed()
+			local wanted, before = settings.now().graphics_card, unsaid
+			unsaid = nil
+			graphics.choose(wanted.value, function(why, was_counted_on)
+				log(why)
+				if wanted.own == nil and not was_counted_on then unsaid = why elseif program then app().say(why) end
+			end)
+			if before and wanted.own == nil then unsaid = before elseif before and wanted.own == "auto" and program then app().say(before) end
+		end
+		look.follow(card_changed)
+		card_changed()
+	end
+	clipboard.follow(settings)
+	require("pdog.starting.popups")({ sys = sys, settings = settings })
+	-- It can be a link, or be in a linked folder, and it doesn't have to be there yet.
+	require("pdog.following_files").new({ files = sys.files, follow = follow, at_of = function(path) return on_disk.folder_at(reach, path) end })(settings_path, function() settings.again() end)
+	sys.hear_shade(look.by_desktop)
+	sys.hear_stillness(function(is_still)
+		fonts.be_still(is_still)
+		look.redress()
+	end)
+	local outlined_languages = nil --: is(outlined_languages, Optional(List(languages.Language)))
+	local function outlined()
+		outlined_languages = outlined_languages or require("writing.outlines").languages(sys.languages)
+		return outlined_languages
+	end
+	local since = nil --: is(since, Optional(colorers.Since))
+	do
+		-- Those of other version control systems would come after it in this list.
+		local earlier = require("files.earlier").first({ sys.last_commit(disk.at) })
+		since = { of = function(at, told)
+			local path = on_disk.path_of(at)
+			if not path then return nil end
+			return earlier.follow(path, told)
+		end, later = function(f) sys.wake(f, 0) end }
+	end
+	local coloring = { since = since, languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale, outliner = sys.colorer(outlined), outlined = outlined } --: is(coloring, colorers.Coloring)
+	local schemas = require("pdog.starting.schemas")({ sys = sys, root = root, log = log, state = state, look = look, settings = settings, saving = saving, home = home, path_of = on_disk.path_of })
+	local function target_of(at)
+		local path = on_disk.path_of(at)
+		local real = path and sys.files.realpath(path)
+		return real and real ~= path and on_disk.at_of(reach, real) or at
+	end
+	local function picture_of(list, w, h, scale)
+		--: is(list, display.DisplayList); is(w, Number); is(h, Number); is(scale, Number)
+		local surface = drawing.new(sys.memory, w, h)
+		list:replay(surface, 0, 0, scale, sys.glyphs)
+		return surface
+	end
+	local models = require("pdog.starting.models")({ sys = sys, look = look, settings = settings, path_of = on_disk.path_of })
+	local character_names = require("pdog.character_names")({ read_file = function(path) return (sys.files.read_file(path)) end, memory = sys.memory, root = root })
+	-- Properties that people set (docs/properties.md). Without the store there is nowhere for those that a thing can't keep itself, so nothing is offered.
+	-- Searches saved as places (pdog.saved_searches), kept in the same store. They search as the search window does, which the program has once it's there.
+	local searches_early = nil --: is(searches_early, Optional(saved_searches_of.SavedSearches))
+	-- The places that aren't folders of a disk, by address (pdog.program's `places`), once the program has them.
+	local places_known = {}
+	-- What a row says of where the thing at an address is, whatever place that is: a web address itself; of what is in the trash, the trash; of a file or folder, the
+	-- folder that it's in; of a row of a list, the list.
+	local function where_is(at)
+		if require("pdog.links").is_web(at) then return at end
+		local path = on_disk.path_of(require("pdog.thing").place(at))
+		if path then
+			if trash.is_in(path) then return require("pdog.trash_place").TITLE end
+			local folder = path:match("^(.+)/[^/]+/*$") or "/"
+			return folder == home and "~" or folder:sub(1, #home + 1) == home .. "/" and "~" .. folder:sub(#home + 1) or folder
+		end
+		local place = require("pdog.thing").place_of(at)
+		local named = place and places_known[place]
+		return named and named.name or place or ""
+	end
+	local keeper = clipboard.keeper
+	local properties_made = nil --: is(properties_made, Optional(set_properties_of.SetProperties))
+	if keeper then
+		local places = require("pdog.kept_places").in_store(require("finding.settable_in_store")({ store = keeper.person, tools = tools_ }), kept.keeping, function(keys)
+			kept.on_disk.hold(keys)
+			kept.on_disk.sweep()
+		end)
+		kept_title = function(at, told)
+			places.of(at).list(function(listed) told(listed.is == "done" and require("finding.property").texts(listed.value, require("finding.property").names.title)[1] or nil) end)
+		end
+		-- With the actions that import bookmarks into the same store (docs/bookmarks.md).
+		local own_properties = require("pdog.starting.bookmarks")({ files = sys.files, random = sys.random, open_database = sys.open_database, cache = sys.own_path("cache"), home = home, config = sys.getenv("XDG_CONFIG_HOME"), tools = tools_,
+			kept = places, store = keeper.person, path_of = on_disk.path_of,
+			properties = set_properties_of.new({ kept = places, path_of = on_disk.path_of, at_of = function(path) return on_disk.at_of(reach, path) end, folder = disk.at,
+				kinds = require("finding.kinds_in_store")({ store = keeper.person }), find = things.find, where = where_is, today = function() return (days.parts(zones.clock(zone, sys.unix_time()))) end }) })
+		properties_made = own_properties
+		own_properties.follow(function(keys) if searches_early then searches_early.changed(keys) end end)
+	end
+	local set_properties = properties_made
+	local saved_searches = keeper and saved_searches_of.new({ store = keeper.person, tools = tools_, look = function(words, add, ended, reads, only) return app().search(words, add, ended, reads, only) end,
+		in_store = set_properties and set_properties.find_kept or nil, path_of = on_disk.path_of, folder = disk.at, roots = function() return app().searched_folders() end,
+		begin = function(at, listing) begins[at] = function(side) return require("pdog.search_rows_carried").Listing(side).write(listing, at) end end }) or nil
+	searches_early = saved_searches or nil
+	local kind_of = set_properties and set_properties.kind_of or nil
+	local extensions = require("pdog.starting.extensions").start({ on_computer = sys, open_archive = opener.open_inside, folder_on_disk = disk.at, new_archives = require("pdog.starting.packing")(sys), person_home = home,
+		shows_at = function(at, title) app().open(at, title) end, address_on_disk = function(path) return on_disk.at_of(reach, path) end, asks_person = function(asked) app().confirm(asked) end, tells_person = function(text) app().say(text) end })
+	local ways = require("pdog.starting.ways")({ things = things, where_is = where_is, sys = sys, shown_extensions = extensions.extensions_here, properties = set_properties, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = function(path) return disk.at(path) end,
+		open = function(at, title) app().open(at, title) end, at_of_path = function(path) return on_disk.at_of(reach, path) end,
+		index_of = function(path) return indexes_early and indexes_early.folders.place(path) end, wave_color = function() return look.seen(nil, nil).colors.pale end, log = log,
+		run_way = require("pdog.starting.running")({ sys = sys, path_of = on_disk.path_of }),
+		text_help = require("pdog.starting.text_helps")(sys, settings, sys.languages, on_disk.path_of, function(path) return disk.at(path) end),
+		repositories = require("pdog.starting.repositories")({ sys = sys, path_of = on_disk.path_of, log = log }),
+		above = function(at)
+			local place = (on_disk.path_of(at) or "/"):match("^(.*)/[^/]+$")
+			return place and on_disk.folder_at(reach, place == "" and "/" or place)
+		end, picture_of = function(list, w, h) 
+			local surface = picture_of(list, w, h, 1)
+			local image = { px = surface.px, w = surface.w, h = surface.h } --: is(image, paints.Image)
+			return image
+		end })
+
+	-- What is searched, and what is shared -----------------------------------------------------------------
+
+	local function index_of(path)
+		--: is(path, String)
+		return assert(indexes_early, "nothing is indexed yet").folders.place(path)
+	end
+	local function has_index(path) return index_of(path) ~= nil end
+	local notebooks = require("pdog.starting.notebooks")({ sys = sys, settings = settings, has_index = has_index })
+	local indexes = indexes_of({ sys = sys, log = log, state = state, settings = settings, properties = ways.metadata.properties, notebook_folders = notebooks.folders })
+	indexes_early = indexes
+	local sources = require("pdog.starting.search_sources")({ sys = sys, zone = zone })
+	local shares = require("pdog.starting.sharing")({ sys = sys, character_names = character_names, log = log, state = state, source = source, home = home, saving = saving, settings = settings, look = look, reach = reach, types = types, disk = disk, trash = trash, models = models, ways = ways, coloring = coloring, schemas = schemas, sources = sources,
+		notebook_folders = notebooks.folders, index_of = index_of })
+	local sharing = shares.sharing
+	local people = {} --: is(people, Map(String, shipped.Person))
+	for id, one in pairs(shipped.people) do people[id] = one end
+	local tools, lens_names = require("pdog.starting.lenses")({ sys = sys, windows = windows, person = person, settings = settings, log = log })
+	for id, one in pairs(lens_names) do people[id] = one end
+	-- What a text can do by keys. The text runs these itself (ui.typing); here they get their labels, and show their keys.
+	local keys, commands = {}, require("ui.text_commands")
+	for _, one in ipairs(shipped.bindings) do keys[#keys + 1] = one end
+	for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
+	for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
+
+	local copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):gsub(".", function(c) return ("%02x"):format(c:byte() or 0) end), others = clipboard.others, switch = clipboard.switch, history = history, reach = reach, path_of = on_disk.path_of, shown = sys.files.shown, read_file = sys.files.read_file, file_with = given.address_with, open_list = function(list) return app().open_list(list) end, open = function(at, name) app().open(at, name) end, confirm = function(asked) app().confirm(asked) end, settings = open_settings,
+		say = function(text) app().say(text) end, front = function() return app().front() end, place_of = function(path) return sys.place_of(path, state) end, clear_clipboard = function() windows:clear_clipboard() end, small = function(at) return app().small(at) end,
+		time_text = function(time)
+			local day, hour, minute = days.parts(zones.clock(zone, time))
+			local today = days.parts(zones.clock(zone, sys.unix_time()))
+			local text = ("%d:%02d"):format(hour, minute)
+			if day.year == today.year and day.month == today.month and day.day == today.day then return text end
+			local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
+			return (MONTHS[day.month] or "") .. " " .. day.day .. (day.year ~= today.year and ", " .. day.year or "") .. ", " .. text
+		end, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time })
+	copies_early = copies
+	local shelf
+	do
+	-- Where files are put for a short time: other programs, or a restart, can remove them.
+	local TEMPORARY = { "/tmp/", "/var/tmp/", (sys.getenv("TMPDIR") or "/tmp"):gsub("/*$", "/") .. "" }
+	shelf = require("pdog.shelf").new({ keep = function(paths)
+		local keys = {} --: is(keys, List(String))
+		-- What isn't there is either found again by the key that it has, or was never kept.
+		for _, path in ipairs(paths) do if sys.files.kind(path) then keys[#keys + 1] = kept.on_disk.key_for(path) end end
+		kept.on_disk.hold(keys)
+	end, history = history, folder = shelf_folder, reach = reach, things = things, place_of = function(path) return sys.place_of(path, state) end, kind = sys.files.kind, size = function(path)
+		local there = sys.files.status(path)
+		return there and there.size or 0
+	end, read_file = sys.files.read_file, lasts = function(path)
+		if given.holds(path) then return "removed" end
+		for _, one in ipairs(TEMPORARY) do if path:sub(1, #one) == one then return "unsure" end end
+		-- What a sandboxed program gives through the document portal is there as long as that allows it.
+		return path:find("^/run/user/%d+/doc/") and "unsure" or "stays"
+	end, is_in_trash = trash.is_in, copies = copies.known, offered_of = copies.offered_of, file_with = given.address_with, offer = function(things, verb) return require("pdog.handed").offer(things, verb, on_disk.path_of, sys.files.shown, sys.files.read_file) end,
+		say = function(text) app().say(text) end, later = function(fn) sys.wake(fn, sys.now_ms() + 1000) end })
+	end
+	tools[#tools + 1] = { id = "shelf", run = function() app().show_shelf(nil) end }
+	tools[#tools + 1] = { id = "hide_all_windows", run = function() app().toggle_windows() end }
+	local sound_connections = require("pdog.starting.sound_connections").places({ sys = sys, saving = saving, state = state, log = log, open = function(at, title) app().open(at, title) end })
+	local servers, remote, saved_servers = shipped.sources.servers, remote_places.remote, remote_places.saved
+	local remote_search = remote and saved_servers and servers and require("pdog.remote_source")({ id = "servers", label = servers.label, scope = servers.scope, saved = saved_servers, open = function(address, name)
+		-- Only what the person asks for here logs in.
+		remote.connect(address)
+		app().open(on_disk.place_at(reach, address), name)
+	end }) or nil
+	local words = require("pdog.words").new({ zone = zone, unix_time = sys.unix_time })
+	local listings = require("pdog.starting.lists")({ sys = sys, sounds = sound_connections.listed, extension_list = #extensions.extensions_here.found_programs > 0 and extensions.extensions_here.known_extensions or nil, software = require("pdog.starting.software")({ sys = sys, home = home }), trash = trash, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) app().open(at, title) end, reach = reach, written = function(name, value) return words.of(name, value) end,
+		say = say, notify = function(text, clicked) app().notify(text, clicked) end, notifies_drives = function() return settings.now().notify_connected_drives.value end })
+	for at, write in pairs(listings.begins) do reached.begins[at] = write end
+	-- After the windows are there: it connects to the system's bus.
+	if listings.watch_drives then sys.wake(listings.watch_drives, sys.now_ms() + 3000) end
+	for at, write in pairs(sound_connections.begins) do reached.begins[at] = write end
+	-- Among the lists' actions, which also work without a window.
+	for _, one in ipairs(sound_connections.tools) do listings.tools[#listings.tools + 1] = one end
+	-- In every window's search too, as the shelf is.
+	for _, one in ipairs(listings.tools) do tools[#tools + 1] = { id = one.id, run = function() one.run() end } end
+	for _, one in ipairs(copies.tools) do tools[#tools + 1] = { id = one.id, run = function(inside) one.run(inside) end } end
+	if remote_search then
+		local function connect() app().open_list(remote_search.listed) end
+		listings.tools[#listings.tools + 1] = { id = "connect_to_server", run = connect }
+		tools[#tools + 1] = { id = "connect_to_server", run = connect }
+	end
+	local show_font = require("pdog.font_shown")({ confirm = function(asked) app().confirm(asked) end, say = function(text) app().say(text) end, name_of = sys.fonts.name, shown = sys.files.shown })
+	tools[#tools + 1] = { id = show_font.id, run = function(inside, at) show_font.run(inside, at) end }
+	local pick = require("pdog.eyedropper").new({ windows = windows, person = person, stands = sys.stands, take_screens = sys.take_screens, pick_elsewhere = sys.pick_color, picture_of = picture_of, style = ways.letters,
+		colors = function() return look.seen(nil, nil).panel end, write = function(color) return notations.by_id(settings.now().color_notation.value).write(color) end,
+		now_ms = sys.now_ms, wake = sys.wake, log = log, say = function(text) app().say(text) end })
+	-- inside: the window that it was called from, or nil
+	local function copy_color(inside)
+		pick(function(color, at)
+			local own = at or inside
+			if not color then return end
+			local text = notations.by_id(settings.now().color_notation.value).write(color)
+			if own then own.copy_text("clipboard", text) end
+			app().say((own and "Copied " or "") .. text)
+		end)
+	end
+	tools[#tools + 1] = { id = "pick_color", run = copy_color }
+	tools[#tools + 1] = { id = "waiting", run = function() app().show_waiting() end }
+	if sys.capturing then tools[#tools + 1] = { id = "capture_screen", run = function() app().capture_screen() end } end
+	copies.restore(function(fn) windows:when_used(fn) end)
+	clipboard.watch(copies)
+
+	local endings = shipped.opens
+	for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
+
+	local open_address, applications, bus_of = sys.open_address, sys.applications, sys.bus
+	local open_with_system = sys.open_with and sys.open_with(endings)
+	local open_with = nil --: is(open_with, Optional(thing_windows.OpenWith))
+	if open_with_system then open_with = { is_on = open_with_system.is_on, set = open_with_system.set } end
+	local versions = versions_of.new({ source = source, root = root, id_path = state .. "/newest", files = sys.files, execute = function(line) outside.execute(line) end, wake = sys.wake, now_ms = sys.now_ms, own_state = own_state })
+	local made_program = require("pdog.program").new({ loses_changes = loses, history = listings.history, versions = versions, stands = sys.stands, hiding = require("pdog.hiding").new({ set_hidden = sys.set_windows_hidden, stage = ways.stage, sound = function() return settings.now().sound.while_windows_hidden.value end }), origin_of = origins.new(sys.files), open_link = open_address and function(address, told) open_address(address, function(why) if why then told(why) end end) end, is_gone = things.is_gone, keeping = kept.keeping,
+		download = sys.network and require("pdog.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, palette = shipped.palette, pick_color = function(got) pick(function(color) if color then got(color) end end) end, lists = listings.tools, copy_color = function() copy_color(nil) end, copies = copies, places = (function(all)
+			places_known = all
+			return saved_searches and saved_searches.named(all) or all
+		end)(listings.named({ [copying.PLACE] = { name = "Clipboard history", empty = nil }, [require("pdog.shelf").PLACE] = { name = require("pdog.shelf").TITLE, empty = "Drag files, images or text here" }, [require("pdog.trash_place").PLACE] = { name = require("pdog.trash_place").TITLE, empty = shipped.list_empty.trash } })), shelf = shelf, properties = set_properties, started_extensions = extensions, conditions = function(scopes) return set_properties and set_properties.suggest(true, scopes) or require("pdog.typed_conditions").plain(scopes) end, searches = saved_searches or nil, open_with = open_with, reach = reach, types = types, ways = ways.list, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+		present = function(bound)
+			return require("pdog.desktop_presentation")({ states = require("pdog.window_states").new({ stands = sys.stands, wake = sys.wake, now_ms = sys.now_ms }), windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = picture_of, tabs_above = function() return settings.now().tabs.strip_position.value == "above_controls" end })
+		end,
+		indexes = { folders = indexes.folders, open = function(bound, pending)
+			return require("pdog.indexed_window").open({ folders = indexes.folders, shown = sys.files.shown, bytes = require("pdog.words").bytes, open_settings = open_settings, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, pending)
+		end },
+		share = function(path, bound)
+			return require("pdog.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = open_settings, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
+		end,
+		list = lists.list, measure = require("pdog.starting.space")(disk), mount_image = listings.mount_image, move_all = disk.move_all, smalls = require("pdog.smalls")({ kept = require("pdog.starting.thumbnails")({ sys = sys, settings = settings, log = log, path_of = on_disk.path_of, ways = ways.list }), glance = lists.glance, reach = reach, types = types, ways = ways.list, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
+			-- A model's preview depends on settings, and the waveform of an audio file without a cover has the look's color (wave_color of starting.ways).
+			local name = one.name:lower()
+			if require("files.kinds").of(name) == "audio" then return ("%08x"):format(look.seen(nil, nil).colors.pale) end
+			if not models.way or not (name:find("%.glb$") or name:find("%.gltf$") or name:find("%.vrm$")) then return "" end
+			local how = require("pdog.ways.model").opens(look.seen("model", on_disk.path_of(one.at) or one.at).model)
+			local all = {}
+			for i, number in ipairs(how.light) do all[i] = ("%g"):format(number) end
+			return table.concat(all, " ") .. (" %g %s %g"):format(how.field or 0, how.file_camera and "camera" or "free", how.smooth or 0)
+		end }),
+		notebooks = notebooks,
+		anywhere = require("pdog.starting.anywhere")({ sys = sys, source = source, is_hyprland = sys.getenv("HYPRLAND_INSTANCE_SIGNATURE") ~= nil }),
+		sources = (function()
+			local out = sources.readings()
+			do
+				local look = looking.new({ tools = tools_, reach = reach, types = types, roots = function()
+					local roots = {} --: is(roots, List(looking.Root))
+					for i, one in ipairs(notebooks.folders()) do roots[i] = { at = on_disk.at_of(reach, one.path), name = one.name, folder = disk.at(one.path), path = one.path } end
+					return roots
+				end, read_properties = nil, folder_at = function(path) return disk.at(path) end, index = index_of, names = indexes.names, titled = true, kind_of = kind_of })
+				local function read(folder, paths, told) return require("notes.in_folder").read(tools_, disk.at(folder.path), paths, told) end
+				--: is(read, notes_source.Read)
+				local function open(at, title) app().open(at, title) end
+				for _, one in ipairs(sources.notes({ folders = notebooks.folders, look = look, has_texts = function(path) return has_index(path) end, path_of = on_disk.path_of, read = read, open = open })) do out[#out + 1] = one end
+			end
+			for _, one in ipairs(listings.sources) do out[#out + 1] = one end
+			if saved_searches and shipped.sources.searches then out[#out + 1] = saved_searches.source("searches", shipped.sources.searches.label, shipped.sources.searches.scope, function(at, title) app().open(at, title) end) end
+			if set_properties and shipped.sources.properties then out[#out + 1] = set_properties.source("properties", shipped.sources.properties.label, shipped.sources.properties.scope, function(at, title) app().open(at, title) end) end
+			if remote_search then out[#out + 1] = remote_search.source end
+			-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
+			local apps = shipped.sources.applications
+			if apps and applications then
+				out[#out + 1] = require("pdog.application_source")({ id = "applications", label = apps.label, scope = apps.scope, tools = tools_, say = function(text) app().say(text) end, load = function() return applications(disk.at) end })
+			end
+			return out
+		end)(),
+		-- Things that have no place yet, such as a picture of the screen: with the state, as they're unsaved changes of nothing (docs/capture.md).
+		drop_draft = function(path) sys.files.remove(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts",
+		capture_screen = require("pdog.starting.capture")(sys), blank_picture = require("pdog.starting.asking")({ sys = sys, asked_folders = asked_in }).blank_picture,
+		write_file = function(path, bytes)
+			local ok, why = sys.files.replace_file(path, bytes, false)
+			return not ok and (why or "it can't be written") or nil
+		end,
+		-- The desktop's own notifications. Without a session bus each call fails, and nobody is told.
+		notifier = bus_of and function() return require("notifications.desktop")(tools_, bus_of("session").service("org.freedesktop.Notifications"), "Everything") end or nil,
+		shipped = {
+			anywhere = shipped.anywhere,
+			sources = shipped.sources,
+			people = people,
+			bindings = keys,
+			drops = shipped.drops,
+			slots = shipped.slots,
+			most_buttons = shipped.most_buttons,
+			changes = shipped.changes,
+			offers = shipped.offers,
+			groups = shipped.groups,
+			layout = assert(around.all[shipped.around]),
+			blank = ways.blank,
+		},
+		remote = remote_places.places,
+		look = look, licenses = source .. "/licenses", settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
+		file_system_of = function(path)
+			local there = sys.files.status(path)
+			return there and there.device
+		end,
+		trash = trash, make_folders = function(path)
+			-- From the first folder that is missing on: those above it are there.
+			local missing = {} --: is(missing, List(String))
+			while path ~= "/" and path ~= "" and not sys.files.kind(path) do
+				missing[#missing + 1] = path
+				path = path:match("^(.+)/[^/]+$") or "/"
+			end
+			for i = #missing, 1, -1 do
+				local ok, why = sys.files.make_dir(assert(missing[i]))
+				if not ok then return why or "the folder can't be created" end
+			end
+			return nil
+		end, shown = sys.files.shown, file_with = given.file_with, own = own, home = home, clock = clock_now, written = function(name, value) return words.of(name, value) end, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
+		open_place = function(address, told) return remote_places.place(address, told) end,
+		open_inside = opener.open_inside, packing = require("pdog.starting.packing")(sys), given_place = given.place, room = sys.room,
+		folder = disk.at, copy = function(placed, place, told) return disk.copy(placed, place, told) end, find = function(roots) return looking.new({ tools = tools_, reach = reach, types = types, roots = roots, read_properties = ways.metadata.properties, folder_at = function(path) return disk.at(path) end, index = index_of, names = indexes.names, kind_of = kind_of }) end })
+
+	program = made_program
+	local page = nil --: is(page, Optional(servers_of.Handing))
+	if on_web then
+		local path = assert(sys.files.written(on_web), "no folder can be called that")
+		assert(sys.files.kind(path), path .. " doesn't exist")
+		shares.prepare(function(why)
+			if not why then page, why = shares.serve({ is_on = true, listen = { require("pdog.sharing").HERE }, port = 0, addresses = {}, changes_without_encryption = false, keeps_versions = true }, {}, {}, function() end) end
+			if not page then return log(tostring(why)) end
+			outside.write(page:invite(require("pdog.sharing").gives(path, start.can_change)) .. "\n")
+		end)
+	end
+
+	-- A mistake in one place isn't to close all windows: what is shown goes on from where it was. Only one that comes again and again ends the program, as it can't go on (so many in so many ms).
+	local MOST_FAULTS, WITHIN_MS = 5, 2000
+	local faults, is_started = {}, false --: is(faults, List(Number))
+	local trouble = nil --: is(trouble, Optional(String))
+	repeat
+		trouble = outside.guarded(function()
+			if not is_started then
+				is_started = true
+				-- Before the start, so that the search window isn't opened beside it.
+				-- An action that was asked for with the start is done before the windows of the last run come back: a picture of the screen is of what was there.
+				hear_asked(true, function() made_program.start() end)
+				local said = early
+				if said then sys.wake(function() made_program.say(said) end, sys.now_ms() + 1000) end
+				if #taken_over > 0 then sys.wake(function() made_program.say(table.concat(taken_over, "\n")) end, sys.now_ms() + 1000) end
+			end
+			-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
+			repeat
+				windows:run()
+				if made_program.is_opening() then sys.wait(100)
+				-- Others can go on looking at what is shared.
+				-- Nor does it end without a window if the person wants it to stay, to be called up again.
+				-- Nor while something that was copied in a window is still on the clipboard: it would be gone with the program (docs/capture.md).
+				elseif (sharing.handing() or sharing.is_preparing() or made_program.stays() or (sys.is_lending ~= nil and sys.is_lending())) and not made_program.is_ending() and not windows:is_open() then sys.wait(-1) end
+			until not windows:is_open() and not made_program.is_opening() and (made_program.is_ending() or not (sharing.handing() or sharing.is_preparing() or made_program.stays() or (sys.is_lending ~= nil and sys.is_lending())))
+		end)
+		local is_over = not trouble or trouble:sub(1, #INTERRUPTED) == INTERRUPTED
+		if trouble and not is_over then
+			faults[#faults + 1] = sys.now_ms()
+			local last, first = faults[#faults], faults[#faults - MOST_FAULTS + 1]
+			is_over = last and first and last - first < WITHIN_MS or false
+			if not is_over then log(trouble) end
+		end
+	until is_over
+	made_program.finish()
+	kept.on_disk.settle()
+	saving.finish()
+	-- What failed until now is part of the session: a setting that couldn't be saved, for example.
+	made_program.finish()
+	clipboard.close()
+	sharing.stop()
+	indexes.close()
+	if page then page:stop() end
+	remote_places.close()
+	disk.close()
+	saving.finish()
+	if answers then answers.stop() end
+	-- What stands in for the state and the data stays for the next start. Where a start only put what it asked for, nothing is left now, and only an empty folder can be removed so.
+	for _, one in ipairs(state_place.other_paths()) do
+		if one ~= state_place.stands_for then
+			sys.files.remove_dir(one .. "/asked")
+			sys.files.remove_dir(one)
+		end
+	end
+	local own_folders = sys.own_places
+	if own_folders then own_folders.drop_cache() end
+	free()
+	if versions then versions.finish() end
+	if trouble and trouble:sub(1, #INTERRUPTED) ~= INTERRUPTED then error(trouble, 0) end
+end

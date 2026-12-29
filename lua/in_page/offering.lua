@@ -1,10 +1,10 @@
 -- What is copied or dragged from a page: the files are on another computer, so other programs get no paths, but the names, and what they can download when it's dropped there.
 --
---   offering.offer(things, verb, download) -> an Offered of window.selections, as everything.handed.offer gives it. download: what offering.DOWNLOAD is to have, or nil
+--   offering.offer(things, verb, download) -> an Offered of window.selections, as pdog.handed.offer gives it. download: what offering.DOWNLOAD is to have, or nil
 local json = require("web.json")
-local handed = require("everything.handed")
+local handed = require("pdog.handed")
 local selections = require("window.selections")
-local thing = require("everything.thing")
+local thing = require("pdog.thing")
 
 local M = {}
 

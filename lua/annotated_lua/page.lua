@@ -3,14 +3,14 @@
 --   handed: the type of what a program hands to the page. Then handed.js in the directory has the stand-ins, and beside the directory, handed.lua is what
 --   the program gives the line, and `stamp` tells which page belongs to it, as stamp.js does there.
 --   one: a module of the page, which may lie in the directory already. All that it imports is put into it, so that a browser asks only for that.
--- page.lua to=<file>: writes the program of the app's web page (page/everything/start.js with all its imports) to the file. Beside it, <file>.sources
+-- page.lua to=<file>: writes the program of the app's web page (page/pdog/start.js with all its imports) to the file. Beside it, <file>.sources
 --   says what that was made of (sources.lua): while every file that the build read and every directory that it listed is as it was, nothing is made
 --   again, also not the mistakes that a build ended with, which are said again. The file is replaced in one step, so nobody reads half of it.
 -- Relative paths go from the root of the repository, except the directory's.
 local outside = ...
 local new_sources = require("annotated_lua.sources")
 local foreign = {}
-for _, folder in ipairs(require("everything.conventions").foreign) do foreign[folder] = true end
+for _, folder in ipairs(require("pdog.conventions").foreign) do foreign[folder] = true end
 local files, root = outside.files, outside.root .. "/"
 -- Loaded first, as nothing can be loaded once the cache is there.
 local programs = { ["to_js.lua"] = outside.load(outside.directory .. "to_js.lua"), ["javascript/one.lua"] = outside.load(outside.directory .. "javascript/one.lua") }
@@ -88,7 +88,7 @@ end
 local first = outside.arguments[1]
 local to = first:match("^to=(.*)$")
 if to then
-	local ONE = "everything/start.js"
+	local ONE = "pdog/start.js"
 	local kept_in = to .. ".sources"
 	local earlier = files.read_file(kept_in)
 	-- A change in the second in which it begins isn't known to be over, as clocks and files don't agree to the millisecond.

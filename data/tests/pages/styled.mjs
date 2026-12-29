@@ -1,5 +1,5 @@
 // styled.mjs <chromium> <directory>: what each element of the pages in <directory>/pages.json, a list of texts, looks like in the browser, to <directory>/styles.json: for each page a list of
-// its elements from <html> on, in their order, each { property: value } with values as lua/everything_tests/by_hand/pages_styles_test.lua writes its own. <directory>/values.json: a list of [property, value] ->
+// its elements from <html> on, in their order, each { property: value } with values as lua/pdog_tests/by_hand/pages_styles_test.lua writes its own. <directory>/values.json: a list of [property, value] ->
 // <directory>/taken.json: whether the browser takes each. The pages run no scripts.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

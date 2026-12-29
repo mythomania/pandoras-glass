@@ -1,6 +1,6 @@
 /* Aborts as soon as something was done to it that core.lua has to prevent: an object that is used after it was freed, memory
    that changed or went away while an object needs it, a callback that is gone. Freed objects are kept, so that their mark
-   shows, or with REUSE given back, so that others get their addresses. Built without any header but its own: see lua/everything_tests/bind/building.lua. */
+   shows, or with REUSE given back, so that others get their addresses. Built without any header but its own: see lua/pdog_tests/bind/building.lua. */
 #include "victim.h"
 
 void *malloc(unsigned long);

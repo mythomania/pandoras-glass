@@ -1,5 +1,5 @@
 // A browser without a window that a test tells what a person does: with real keys and presses, not calls of functions. It gets a
-// profile of its own in dir, listens on this machine only, and can't reach any other (lua/everything_tests/apart.lua): the machine's settings can have it load
+// profile of its own in dir, listens on this machine only, and can't reach any other (lua/pdog_tests/apart.lua): the machine's settings can have it load
 // extensions, which change pages and open tabs in front of ours, and no test needs the network.
 //
 //   const browser = await launch(kind, binary, dir, text, front); kind: "chromium", by the DevTools protocol, or "firefox", by WebDriver BiDi;
@@ -19,12 +19,12 @@
 //   await browser.end(): also of whatever else it has started
 // The browser ends with this process as well, also if that is killed, and then its profile is deleted. That needs bubblewrap.
 //
-// It starts nothing outside of lua/everything_tests/apart.lua: Chromium writes to the folders of whoever runs it even with a profile of its own.
+// It starts nothing outside of lua/pdog_tests/apart.lua: Chromium writes to the folders of whoever runs it even with a profile of its own.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 
-if (!process.env.TESTS_APART) throw new Error("lua/everything_tests/apart.lua has to run this, so that no browser reaches the folders and the screen of whoever does");
-if (!process.env.TESTS_OWN_NETWORK) throw new Error("no browser is started that could reach the network: lua/everything_tests/apart.lua needs unshare, setpriv and ip, and user namespaces");
+if (!process.env.TESTS_APART) throw new Error("lua/pdog_tests/apart.lua has to run this, so that no browser reaches the folders and the screen of whoever does");
+if (!process.env.TESTS_OWN_NETWORK) throw new Error("no browser is started that could reach the network: lua/pdog_tests/apart.lua needs unshare, setpriv and ip, and user namespaces");
 
 /**
  * How long a test waits for something that has to come (ms). Only what never comes takes so long. A computer that is busy with

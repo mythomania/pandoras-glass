@@ -15,7 +15,7 @@ local find_signatures = require("annotated_lua.signatures")
 local new_inferred = require("annotated_lua.inferred")
 local source_file = require("annotated_lua.source_file")
 local syntax = require("annotated_lua.syntax")
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 local source_edits = outside.library("text.source_edits")
 
 local writes, is_partly, says_all, paths, known = true, false, false, {}, {}

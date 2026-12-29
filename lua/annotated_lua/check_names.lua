@@ -6,7 +6,7 @@ local outside = ...
 local checker = require("annotated_lua.names")
 local conventions = require("annotated_lua.conventions")
 local declared = require("annotated_lua.declared")
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 local source_file = require("annotated_lua.source_file")
 local syntax = require("annotated_lua.syntax")
 

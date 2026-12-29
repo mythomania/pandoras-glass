@@ -1,4 +1,4 @@
-// Says where a headless browser draws what is in pages, for lua/everything_tests/by_hand/page_test.lua:
+// Says where a headless browser draws what is in pages, for lua/pdog_tests/by_hand/page_test.lua:
 //
 //   bun data/tests/browser.js chromium|firefox BINARY DIR FONT
 //

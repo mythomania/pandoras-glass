@@ -60,7 +60,7 @@ nothing remembered doesn't connect to PipeWire for this. The list is `sound_conn
 
 ## What is shown
 
-`sound_connections.shown` (`lua/everything/sound_connections.lua`) is the one place that decides it. Without "Show idle audio":
+`sound_connections.shown` (`lua/pdog/sound_connections.lua`) is the one place that decides it. Without "Show idle audio":
 
 1. a program or device that is busy or has a busy line;
 2. everything at a line that a person made;
@@ -75,11 +75,11 @@ A line is shown if both its ends are.
 
 - `lua/sounds/sound_graph.lua` (`SoundGraph`) and `lua/sounds/connection_keeper.lua` (`Keeper`: what is remembered, and its `graph`) are both carried to a view as they
   are (`lua/web/carried_from_annotations`). The view's address has the Keeper; the graph is its field, at `<address>/graph`. There is no adapter between them and the view.
-- `lua/everything/sound_connections.lua`: what is shown, where (columns; a tile keeps its row while the view is open), which things are one tile, the path of a selection, the curve of a line.
-- `lua/everything/ways/sound_connections.lua`: the Way. A plane with a mark per tile, the lines and meters drawn over it, and the plane's Hand for the pointer. The
+- `lua/pdog/sound_connections.lua`: what is shown, where (columns; a tile keeps its row while the view is open), which things are one tile, the path of a selection, the curve of a line.
+- `lua/pdog/ways/sound_connections.lua`: the Way. A plane with a mark per tile, the lines and meters drawn over it, and the plane's Hand for the pointer. The
   selection is a `ui.choice` with a `ui.list`, as in the squares.
-- `lua/everything/sound_rows.lua`, `lua/everything/listed_sounds.lua`: the same things as a list, "Audio apps and devices" (lists.md, "As built: audio apps and devices"): a row per tile, found in the search; opening one opens this view with it selected.
-- `lua/everything/starting/sound_connections.lua`: the address, the action, `sys.sound_graph`, the keeper and its file, and what the Way gets of the computer: icons, desktop entries' names, windows. On a system without one the view says "Can't show sound connections: PipeWire is required."
+- `lua/pdog/sound_rows.lua`, `lua/pdog/listed_sounds.lua`: the same things as a list, "Audio apps and devices" (lists.md, "As built: audio apps and devices"): a row per tile, found in the search; opening one opens this view with it selected.
+- `lua/pdog/starting/sound_connections.lua`: the address, the action, `sys.sound_graph`, the keeper and its file, and what the Way gets of the computer: icons, desktop entries' names, windows. On a system without one the view says "Can't show sound connections: PipeWire is required."
 
 ## Levels
 

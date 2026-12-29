@@ -232,7 +232,7 @@ function M.read(file, name, told)
 end
 --: is_function(M.read, { files.File, Optional(String), results.Told(Optional(Read)) }, { results.Running })
 
--- What everything.ways.facts takes.
+-- What pdog.ways.facts takes.
 function M.show(file, name, told)
 	--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(Shown)))
 	return read(file, name, function(found)
