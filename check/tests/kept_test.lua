@@ -391,6 +391,14 @@ local function check_tree(tree, how)
 	end
 	local ran, result = pcall(run_program, main)
 	printed[#printed + 1] = ran and "returns " .. tostring(result) or "fails: " .. tostring(result)
+	-- What all ways could have wrong alike.
+	local said_files, said_errors = table.concat(printed, "\n"):match("%f[^\n%z]types: (%d+) files, (%d+) errors")
+	if ran and tonumber(said_files) ~= #paths then
+		wrong[#wrong + 1] = ("it says %s files, and there are %d"):format(said_files, #paths)
+	end
+	if ran and result ~= (said_errors == "0" and #paths > 0) then
+		wrong[#wrong + 1] = ("it returns %s with %s errors in %d files"):format(tostring(result), said_errors, #paths)
+	end
 	if unstopped ~= 0 then
 		wrong[#wrong + 1] = "the processes are started and never ended"
 	end

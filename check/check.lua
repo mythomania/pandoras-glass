@@ -134,10 +134,19 @@ end
 if #errors > 0 then
 	outside.print_error(show_all(errors, read))
 end
+-- Counted here and not taken from the list, so that a file that was left out isn't counted.
+local done = 0
+for _, path in ipairs(paths) do
+	if check.is_done(path) then
+		done = done + 1
+	else
+		outside.print_error(path .. ": it wasn't checked")
+	end
+end
 local reasons = {}
 for path, reason in in_order(unchecked) do
 	reasons[#reasons + 1] = "\n  " .. path .. ": it " .. reason
 end
-outside.print(("types: %d files, %d errors, %.2f s"):format(#paths, #errors, outside.clock() - start)
+outside.print(("types: %d files, %d errors, %.2f s"):format(done, #errors, outside.clock() - start)
 	.. (is_all and "; " .. #reasons .. " not checked for types:" .. table.concat(reasons) or ""))
-return #errors == 0 and #paths > 0
+return #errors == 0 and #paths > 0 and done == #paths
