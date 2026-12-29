@@ -239,8 +239,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   like the names and the checker. So the checker keeps them, and our code should get rid of them: 490 places written by hand, 266 of them only fixed
   texts, 151 only types of ours. What takes their place isn't settled. One candidate, "worth evaluating as one potential solution with tradeoffs":
   `BoardEdit = { add = , remove = , new_place = , }`, the interpreter pattern. It says the same as a DU of steps, so the change alone gains nothing;
-  what counts is whether code has to know which kind it has at all ("possibly..."). Before readonly and before the renaming, as both write onto
-  interfaces that this changes.
+  what counts is whether code has to know which kind it has at all ("possibly...").
 - **What is there from the start is declared like anything else.** "built into checker is very worrying"; what the checker does itself "can be
   intrinsics/builtins". One file in our notation with `String`, `List`, `is`, `tostring`, `math`, so that hover and "go to definition" find them. In the
   way: there is no `Nil`, `OneOf` takes no `T`, and nothing can say that an argument is a type (`is`, `is_function`, `extends`).
