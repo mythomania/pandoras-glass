@@ -15,6 +15,8 @@
         pkgs = nixpkgs.legacyPackages.${system};
       in
       {
+        packages.default = pkgs.callPackage ./package.nix { };
+
         # mkShell also brings a C compiler: `cc` for tools/software/trial_root.js.
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
