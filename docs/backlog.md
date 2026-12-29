@@ -87,6 +87,14 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
   They are "valid only for annotations". Never in a circle: "i despise circular imports". After the checker's branch.
 - **Names that can't be wrong.** Built from a defined vocabulary only and checked against the signature (everything.md, "Code").
   "our names should be forbidden to be wrong"; what does something else is "a different action". Not built: `check/check_names.lua` has no vocabulary.
+  All of them, also of locals and parameters: "all names need to be clear", said of `hsl(r, g, b)`, `two` and `tenths` in `lua/colors/notation.lua`. That a
+  name is there twice "is not the real issue". The grammar to start from is the one in ~/git/rhizone/step-experiments, where `hsl` is `hsl_from_rgb`; what its
+  words mean is written there as sentences, "llm slop", and isn't taken over.
+- **"everything has to be semantic"** and "fully structured": what something is or means isn't text that only a person can read, as "just saying things is
+  bullshit". So `{ Number, Number, Number }` for a color is as wrong as the name `two`. "maybe a tiny fraction of stuff cant be checked", but that the
+  checker can't tell is no excuse for being sloppy. How far down it goes isn't settled.
+- **Many windows over each other:** a window under others is cut into parts, and their number grows with the square of the number of windows (`lua/ui/faded.lua`):
+  26,000 for one window under 160.
   Checking that a function named with a verb changes something, and that others don't, waits for readonly ("The language and the checker, later").
 - **Metadata on our own code:** arbitrary, typed, and no different from the properties of other things. It is ordinary code: a table with weak
   keys, the function being the key, and "should be an implementation detail". Ours has to be correct, and "that does not mean a user
