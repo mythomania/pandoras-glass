@@ -6,12 +6,13 @@
 -- somebody deleted, and adds it
 --   kept.requires(path, hash) -> key, requires, uses. hash: of its source. requires: the paths, in the order of the
 --     source, or nil if it isn't known. uses: what it took of each when it was last walked, see `add`
---   kept.find(key, requires, uses) -> the result, or nil if it isn't known
+--   kept.find(key, requires, uses) -> the result, or nil if it isn't known. at: the key that it is kept by, which `add` also gives to one
 --   kept.types(result) -> packed, as of interface.lua, or nil if somebody deleted it since then
 --   kept.add(path, result, keep): of a file that was walked: gives it an identity and its units. keep: { key, modules,
 --     requires, uses } if it has no error, and only then it is kept. modules: the names that it requires, as they are
 --     written. uses[index]: false if it can depend on all of that file, or { fields, names }: the keys that it reads of
 --     the table that the file returns, and the types of that file that it names, both sorted
+--   kept.forget(path): its result can be another one from now on. Only for a file that no other one requires
 --
 -- The entries of a file:
 --   what it requires and uses, by its path and its source: { modules, uses }
@@ -204,7 +205,7 @@ return function(cache, resolve, results, renew)
 		for _, other in ipairs(found[2]) do
 			known_files[other] = true
 		end
-		return { is_checked = true, identity = found[1], known_files = known_files, types_at = types_at, units_at = units_at }
+		return { is_checked = true, identity = found[1], known_files = known_files, types_at = types_at, units_at = units_at, at = at }
 	end
 
 	function kept.types(result)
@@ -245,7 +246,12 @@ return function(cache, resolve, results, renew)
 			cache.put(at, { result.identity, known })
 			cache.put(way_of(keep.key, keep.requires), { result.identity, known, at })
 			cache.put(keep.key, { keep.modules, keep.uses })
+			result.at = at
 		end
+	end
+
+	function kept.forget(path)
+		reaches[path] = nil
 	end
 
 	return kept

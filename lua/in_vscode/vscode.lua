@@ -1,0 +1,56 @@
+-- The types of what VS Code hands to an extension (the module "vscode"), under its names, and no code. web/browser.lua says how such calls are compiled.
+-- Only what is used is here: https://github.com/microsoft/vscode/blob/main/src/vscode-dts/vscode.d.ts
+--
+--: Disposable = { dispose = Function({}, {}) }
+--: function Event(E) return Function({ Function({ E }, {}) }, { Disposable }) end
+--: Uri = { scheme = String, fsPath = String, toString = Function({}, { String }) }
+-- parse(text), joinPath(base, name)
+--: Uris = { parse = Function({ String }, { Uri }), joinPath = Function({ Uri, String }, { Uri }) }
+-- Lines and UTF-16 units, both from 0, as in the Language Server Protocol
+--: Position = { line = Number, character = Number }
+--: Range = { isEmpty = Boolean }
+--: Ranges = { new = Function({ Number, Number, Number, Number }, { Range }) }
+--: Location = { uri = Uri, range = Range }
+--: Locations = { new = Function({ Uri, Range }, { Location }) }
+--: FoundLocations = List(Location)
+--: TextDocument = { uri = Uri, languageId = String, version = Number, getText = Function({}, { String }) }
+--: TextDocumentChangeEvent = { document = TextDocument }
+--: CancellationToken = { onCancellationRequested = Event(String) }
+--: MarkdownString = { value = String }
+--: MarkdownStrings = { new = Function({ String }, { MarkdownString }) }
+--: Hover = { contents = List(MarkdownString) }
+--: Hovers = { new = Function({ MarkdownString }, { Hover }) }
+--: RelatedInformation = { location = Location, message = String }
+--: RelatedInformations = { new = Function({ Location, String }, { RelatedInformation }) }
+--: Diagnostic = { message = String, relatedInformation = Optional(List(RelatedInformation)) }
+-- new(range, message, severity): 0: error, 1: warning, 2: information, 3: hint
+--: Diagnostics = { new = Function({ Range, String, Number }, { Diagnostic }) }
+--: DiagnosticCollection = { set = Function({ Uri, List(Diagnostic) }, {}), clear = Function({}, {}), dispose = Function({}, {}) }
+--: function Thenable(T) return { ["then"] = Function({ Function({ T }, {}), Optional(Function({ Problem }, {})) }, {}) } end
+--: Problem = { message = String }
+--: DocumentFilter = { scheme = String, language = String, pattern = RelativePattern }
+--: RelativePattern = { pattern = String }
+--: RelativePatterns = { new = Function({ Uri, String }, { RelativePattern }) }
+--: ReferenceContext = { includeDeclaration = Boolean }
+--: HoverProvider = { provideHover = Function({ TextDocument, Position, CancellationToken }, { Thenable(Optional(Hover)) }) }
+--: DefinitionProvider = { provideDefinition = Function({ TextDocument, Position, CancellationToken }, { Thenable(Optional(FoundLocations)) }) }
+--: ReferenceProvider = { provideReferences = Function({ TextDocument, Position, ReferenceContext, CancellationToken }, { Thenable(Optional(FoundLocations)) }) }
+--: FileSystemWatcher = { onDidCreate = Event(Uri), onDidChange = Event(Uri), onDidDelete = Event(Uri), dispose = Function({}, {}) }
+--: OutputChannel = { append = Function({ String }, {}), appendLine = Function({ String }, {}), dispose = Function({}, {}) }
+--: WorkspaceFolder = { uri = Uri, name = String }
+--: WorkspaceFoldersChangeEvent = { added = List(WorkspaceFolder), removed = List(WorkspaceFolder) }
+--: FileStat = { size = Number }
+--: FileSystem = { stat = Function({ Uri }, { Thenable(FileStat) }) }
+--: Workspace = { workspaceFolders = Optional(List(WorkspaceFolder)), textDocuments = List(TextDocument), fs = FileSystem, onDidChangeWorkspaceFolders = Event(WorkspaceFoldersChangeEvent),
+--:   onDidOpenTextDocument = Event(TextDocument), onDidCloseTextDocument = Event(TextDocument), onDidChangeTextDocument = Event(TextDocumentChangeEvent),
+--:   createFileSystemWatcher = Function({ RelativePattern }, { FileSystemWatcher }) }
+--: Languages = { createDiagnosticCollection = Function({ String }, { DiagnosticCollection }), registerHoverProvider = Function({ DocumentFilter, HoverProvider }, { Disposable }),
+--:   registerDefinitionProvider = Function({ DocumentFilter, DefinitionProvider }, { Disposable }), registerReferenceProvider = Function({ DocumentFilter, ReferenceProvider }, { Disposable }) }
+--: Shown = { createOutputChannel = Function({ String }, { OutputChannel }), showWarningMessage = Function({ String }, {}), showErrorMessage = Function({ String }, {}) }
+--: ExtensionContext = { subscriptions = List(Disposable) }
+--: Vscode = { workspace = Workspace, languages = Languages, window = Shown, Uri = Uris, Range = Ranges, Location = Locations, Hover = Hovers, MarkdownString = MarkdownStrings,
+--:   Diagnostic = Diagnostics, DiagnosticRelatedInformation = RelatedInformations, RelativePattern = RelativePatterns }
+--: extends(DiagnosticCollection, Disposable)
+--: extends(FileSystemWatcher, Disposable)
+--: extends(OutputChannel, Disposable)
+return {}

@@ -2,12 +2,13 @@
 -- texts, from which new tables are made when another file requires it. So nothing keeps the syntax tree and the variables
 -- of the file alive, and what other files see is the same whether the file was checked now or in an earlier run.
 --
--- interface(state, types, library) -> { pack, unpack }
+-- interface(state, types, library) -> { pack, unpack, file_of }
 --   library: the types of the global names, as in checker.lua
 --   pack(path, type, names) -> packed. type: of what the file returns. names: { name, type, is_listed }[]: the types that
 --     other files can name. Takes back what the file has added to the types of others, see state.extended in types.lua
 --   unpack(packed, path) -> type, names. Afterwards the types of the file are known by their names in `packed`. All of
 --     packed.files have to be unpacked before
+--   file_of(object) -> the path of the file that a type or a node was unpacked for, or nil for one that wasn't, such as those of the file being checked
 --   packed = { list, places, files, unit_keys, firsts, root, units? }
 --     list: strings, numbers and booleans
 --     places: the first and the last byte of each node, in the order of the nodes in the list. They only appear in messages
@@ -926,5 +927,10 @@ return function(state, types, library, hashes)
 		return root, names
 	end
 
-	return { pack = pack, unpack = unpack_file }
+	local function file_of(object)
+		local at = home[object]
+		return at and paths[math.floor(at / MANY)]
+	end
+
+	return { pack = pack, unpack = unpack_file, file_of = file_of }
 end

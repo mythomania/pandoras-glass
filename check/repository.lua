@@ -17,6 +17,7 @@ return {
 		{ "tests/", "lua/", "tests/" },
 		{ "check/", "check/" },
 		{ "page/", "lua/" },
+		{ "vscode/", "lua/" },
 		{ "tools/dbus/", "lua/" },
 		{ "tools/card/", "lua/" },
 	},
@@ -26,6 +27,7 @@ return {
 
 	outside = {
 		["check/cache.lua"] = true,
+
 		["check/start.lua"] = true,
 		["lua/computer.lua"] = true,
 		["lua/linux.lua"] = true,
@@ -85,6 +87,8 @@ return {
 		["lua/finding/filing_start.lua"] = true,
 		["lua/files/saving_start.lua"] = true,
 		["lua/writing/unpacking_start.lua"] = true,
+		["lua/writing/language_server_start.lua"] = true,
+		["vscode/build.lua"] = true,
 		["lua/linux/terminal_keeper_start.lua"] = true,
 		["lua/apart/start.lua"] = true,
 		["tools/inline.lua"] = true,
@@ -123,6 +127,9 @@ return {
 	made = { "^[^\n]*[Mm]ade by tools/", "^[^\n]*[Gg]enerated by tools/" },
 	named_by_others = {
 		["lua/web/browser.lua"] = "has what browsers have, under their names",
+		["lua/in_vscode/vscode.lua"] = "has what VS Code hands to extensions, under its names",
+		["lua/in_vscode/node.lua"] = "has what Node has, under its names",
+		["lua/in_vscode/child_process.lua"] = "has what Node has, under its names",
 	},
 
 	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
@@ -146,6 +153,7 @@ return {
 		["lua/everything/page_start.lua"] = "starts a program, with dofile, loadfile and pcall",
 		["lua/finding/filing_start.lua"] = "starts a program, with dofile",
 		["lua/files/saving_start.lua"] = "starts a program, with dofile",
+		["lua/writing/language_server_start.lua"] = "starts a program, with arg, io, os, dofile and loadfile",
 		["lua/writing/unpacking_start.lua"] = "starts a program, with dofile",
 		["lua/linux/terminal_keeper_start.lua"] = "starts a program, with dofile and pcall",
 		["lua/apart/start.lua"] = "starts a program, with the FFI, dofile and loadfile",

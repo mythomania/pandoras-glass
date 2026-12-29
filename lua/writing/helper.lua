@@ -11,7 +11,7 @@
 --     find_definitions(at_byte, told): where the thing whose name is there comes into being. find_uses(at_byte, told): where its name is, with that place
 --     explain(at_byte, told): what there is to say about it, as Markdown; "" for nothing
 --     rename(renaming, told): what has to change so that the thing at at_byte is called new_name everywhere
---   Problem: kind: "mistake": it's wrong; "doubt": it may be; "hint": it could be better. list_fixes(told): each of them mends it
+--   Problem: kind: "mistake": it's wrong; "doubt": it may be; "hint": it could be better. list_fixes(told): each of them mends it. related_places: others that explain why, with what they have to do with it
 --   Fix, Completion: changes: what has to change for it. title, label: for people
 --   TextChange: in the file with this name, instead of the bytes from from_byte (0 is the first) to before to_byte. All changes of a list speak of the files as they are before any of them
 --
@@ -29,7 +29,8 @@ local M = {}
 --: TextPlace = { name = String, from_byte = Number, to_byte = Number }
 --: Fix = { title = results.Content(String), changes = List(TextChange) }
 --: ProblemKind = OneOf("mistake", "doubt", "hint")
---: Problem = { from_byte = Number, to_byte = Number, kind = ProblemKind, message = results.Content(String), list_fixes = results.ReadOnly(Function({ results.Told(List(Fix)) }, { Running })) }
+--: RelatedPlace = { related_place = TextPlace, how_related = results.Content(String) }
+--: Problem = { from_byte = Number, to_byte = Number, kind = ProblemKind, message = results.Content(String), related_places = Optional(List(RelatedPlace)), list_fixes = results.ReadOnly(Function({ results.Told(List(Fix)) }, { Running })) }
 --: Completion = { label = results.Content(String), explanation = Optional(results.Content(String)), changes = List(TextChange) }
 --: Renaming = { at_byte = Number, new_name = results.Content(String) }
 --: OpenText = { name = String, content = results.Content(String), list_problems = Function({ results.Told(List(Problem)) }, { Running }), change = results.Idempotent(Function({ results.Content(String), results.Told(OpenText) }, { Running })), edit = Optional(results.Idempotent(Function({ List(TextEdit), results.Told(OpenText) }, { Running }))), close = results.Idempotent(Function({ results.Told(results.Nothing) }, { Running })), complete = Optional(results.ReadOnly(Function({ Number, results.Told(List(Completion)) }, { Running }))), find_definitions = Optional(results.ReadOnly(Function({ Number, results.Told(List(TextPlace)) }, { Running }))), find_uses = Optional(results.ReadOnly(Function({ Number, results.Told(List(TextPlace)) }, { Running }))), explain = Optional(results.ReadOnly(Function({ Number, results.Told(results.Content(String)) }, { Running }))), rename = Optional(results.ReadOnly(Function({ Renaming, results.Told(List(TextChange)) }, { Running }))) }

@@ -1,21 +1,22 @@
--- Calls and fields of what the browser has, which lua/web/browser.lua gives types to and says how it's used.
+-- Calls and fields of what the browser or another program has, which the files in provided.lua give types to; lua/web/browser.lua says how it's used.
 --
 -- browser(c) adds to c, the state of lower.lua:
 --   browser_call(call, args, mode) -> what is made of it, or nil if it isn't one of the browser. args(): its arguments in JavaScript
 --   browser_field(index) -> the same for a field that is read
 local nodes = require("javascript.nodes")
+local provided = require("javascript.provided")
 local shapes = require("javascript.shapes")
 local tree = require("javascript.tree")
 local strip = tree.strip
 
-local PATH = "lua/web/browser.lua"
-local METHODS = { listen = "addEventListener", unlisten = "removeEventListener" }
+-- on: of Node's emitters. No type of what browsers have has a field of that name.
+local METHODS = { listen = "addEventListener", unlisten = "removeEventListener", on = "on" }
 
 return function(c)
 	local function is_browser(node)
 		local list = shapes.members(c.type_of(node))
 		for _, one in ipairs(list) do
-			if (one.bound or one).file == PATH then return true end
+			if provided[(one.bound or one).file] then return true end
 		end
 		return false
 	end

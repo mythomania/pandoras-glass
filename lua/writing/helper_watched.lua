@@ -3,12 +3,13 @@ local helper = require("writing.helper")
 local results = require("results")
 local watching = require("watching")
 
---: Place = OneOf("Completion.explanation", "Completion.label", "Fix.title", "NewText.content", "OpenText.change", "OpenText.content", "OpenText.explain", "Problem.message", "Renaming.new_name", "TextChange.text", "TextEdit.text")
+--: Place = OneOf("Completion.explanation", "Completion.label", "Fix.title", "NewText.content", "OpenText.change", "OpenText.content", "OpenText.explain", "Problem.message", "RelatedPlace.how_related", "Renaming.new_name", "TextChange.text", "TextEdit.text")
 --: NewText = { name = String, content = watching.Content }
 --: TextChange = { name = String, from_byte = Number, to_byte = Number, text = watching.Content }
 --: TextEdit = { from_byte = Number, to_byte = Number, text = watching.Content }
 --: Fix = { title = watching.Content, changes = List(TextChange) }
---: Problem = { from_byte = Number, to_byte = Number, kind = helper.ProblemKind, message = watching.Content, list_fixes = Function({ results.Told(List(helper.Fix)) }, { results.Running }) }
+--: RelatedPlace = { related_place = helper.TextPlace, how_related = watching.Content }
+--: Problem = { from_byte = Number, to_byte = Number, kind = helper.ProblemKind, message = watching.Content, related_places = Optional(List(RelatedPlace)), list_fixes = Function({ results.Told(List(helper.Fix)) }, { results.Running }) }
 --: Completion = { label = watching.Content, explanation = Optional(watching.Content), changes = List(TextChange) }
 --: Renaming = { at_byte = Number, new_name = watching.Content }
 --: OpenText = { name = String, content = watching.Content, list_problems = Function({ results.Told(List(helper.Problem)) }, { results.Running }), change = Function({ results.Content(String), results.Told(helper.OpenText) }, { results.Running }), edit = Optional(Function({ List(helper.TextEdit), results.Told(helper.OpenText) }, { results.Running })), close = Function({ results.Told(results.Nothing) }, { results.Running }), complete = Optional(Function({ Number, results.Told(List(helper.Completion)) }, { results.Running })), find_definitions = Optional(Function({ Number, results.Told(List(helper.TextPlace)) }, { results.Running })), find_uses = Optional(Function({ Number, results.Told(List(helper.TextPlace)) }, { results.Running })), explain = Optional(Function({ Number, results.Told(results.Content(String)) }, { results.Running })), rename = Optional(Function({ helper.Renaming, results.Told(List(helper.TextChange)) }, { results.Running })) }
@@ -125,12 +126,28 @@ function texts.ProblemKind(value)
 	return watching.quoted(value)
 end
 
+function kinds.RelatedPlace(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, helper.RelatedPlace)
+		local own = { related_place = value.related_place, how_related = watching.content(keeps(watcher, "RelatedPlace.how_related")).note(value.how_related) } --: is(own, RelatedPlace)
+		return own
+	end
+	--: is_function(note, { helper.RelatedPlace }, { RelatedPlace })
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+end
+--: is_function(kinds.RelatedPlace, { Watcher }, { watching.Kind(helper.RelatedPlace, RelatedPlace) })
+function texts.RelatedPlace(value)
+	--: is(value, RelatedPlace)
+	return watching.fields("RelatedPlace", watching.field("related_place", texts.TextPlace(value.related_place)) .. watching.field("how_related", watching.content_text(value.how_related)))
+end
+
 function kinds.Problem(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, helper.Problem)
-		local own = { from_byte = value.from_byte, to_byte = value.to_byte, kind = value.kind, message = watching.content(keeps(watcher, "Problem.message")).note(value.message), list_fixes = value.list_fixes } --: is(own, Problem)
-		if keeps(watcher, "Problem.message") then Problem_whole[own] = value end
+		local own = { from_byte = value.from_byte, to_byte = value.to_byte, kind = value.kind, message = watching.content(keeps(watcher, "Problem.message")).note(value.message), related_places = watching.optional(watching.list(kinds.RelatedPlace(watcher))).note(value.related_places), list_fixes = value.list_fixes } --: is(own, Problem)
+		if keeps(watcher, "Problem.message") and keeps(watcher, "RelatedPlace.how_related") then Problem_whole[own] = value end
 		return own
 	end
 	--: is_function(note, { helper.Problem }, { Problem })
@@ -149,6 +166,7 @@ function kinds.Problem(watcher)
 			to_byte = value.to_byte,
 			kind = value.kind,
 			message = value.message,
+			related_places = value.related_places,
 			list_fixes = watching.called(own_list_fixes, watching.list(kinds.Fix(watcher)), watcher.began, function(result)
 				local call = { does = "helper.Problem.list_fixes", on = on(), result = result } --: is(call, Problem_list_fixes)
 				return call
@@ -164,7 +182,7 @@ end
 --: is_function(kinds.Problem, { Watcher }, { watching.Kind(helper.Problem, Problem) })
 function texts.Problem(value)
 	--: is(value, Problem)
-	return watching.fields("Problem", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("kind", texts.ProblemKind(value.kind)) .. watching.field("message", watching.content_text(value.message)))
+	return watching.fields("Problem", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("kind", texts.ProblemKind(value.kind)) .. watching.field("message", watching.content_text(value.message)) .. watching.field("related_places", watching.optional_text(watching.list_text(texts.RelatedPlace))(value.related_places)))
 end
 function walks.Problem(value, visitor)
 	--: is(value, Problem)

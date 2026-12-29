@@ -4,10 +4,18 @@
 -- check.find_kept(paths) -> left, first: finds the kept results of files and of all that they require without walking
 --   any. left: those of `paths` that it has no result for. first: the files that have to be walked before more can be
 --   known. It is nil without a cache. check.is_done(path): whether it has a result. check.resolve: of names.lua
--- checker(repository, inside, files, read, has_facts, cache) -> check. The first three as names.lua wants them; read(path) -> its
+-- checker(repository, inside, files, read, has_facts, cache, staying) -> check. The first three as names.lua wants them; read(path) -> its
 -- source, and with a cache the SHA-256 of that; has_facts?: whether check.facts is there. Then nothing of a file is dropped, and
 -- otherwise all but what interface.lua keeps. cache?: a store of cache.lua, for what earlier runs found, see kept.lua. A file with
 -- an error is never in it
+-- staying?: for a program that stays and checks again and again, each time with a new checker and the same cache (helper.lua):
+--   wants_facts(path, at) -> whether take_facts(path, facts, at) is to be called once this file was walked, which it then is even
+--     if its result is kept. at: a text that stands for the file and all that its types depend on, or nil if nothing is kept of it
+--   find_failed(path) -> what keep_failed(path, failed) was told of a file with errors, if nothing that it depends on has changed
+--   pause(): called again and again while a file is walked
+--   check.forget(path): makes it as if this file hadn't been checked, so that it can be checked again with another source. Only for the one that was walked
+--     last, if none of the others requires it, directly or not
+--   check.file_of(object): of interface.lua, for the types in facts
 -- check(path); check.errors() -> all errors so far, in the form of check/source_file.lua, sorted
 -- check.facts(path): see facts.lua. check.checked() -> the paths of all files that were checked, each after those it requires
 local new_assigned = require("assigned")
@@ -104,8 +112,8 @@ local function read_library(state, types, annotations)
 	return globals
 end
 
-return function(repository, inside, files, read, has_facts, cache)
-	local state = { level = 0, assigned = new_assigned() }
+return function(repository, inside, files, read, has_facts, cache, staying)
+	local state = { level = 0, assigned = new_assigned(), pause = staying and staying.pause }
 	local types = new_types(state)
 	state.use = new_definitions(state, types).use
 	local close = new_closing(types)
@@ -200,6 +208,9 @@ return function(repository, inside, files, read, has_facts, cache)
 	-- The result of a checked file, with its types.
 	local function with_types(path)
 		local result = results[path]
+		if state.pause then
+			state.pause()
+		end
 		if result.types_at then
 			result.packed, result.types_at = kept.types(result), nil
 			if not result.packed then
@@ -282,9 +293,9 @@ return function(repository, inside, files, read, has_facts, cache)
 
 	-- -> { file, chunk?, problem?, names?, errors?, requires, modules }. requires: the paths, in the order of the source;
 	-- modules: the same as they are written there
-	function parse(path, source)
+	function parse(path, source, wants_facts)
 		local file = { path = path, source = source, type_named = function() end }
-		file.kept = has_facts and read_facts.new() or nil
+		file.kept = (has_facts or wants_facts) and read_facts.new() or nil
 		local chunk, problem = syntax.parse(file.source)
 		if not chunk then
 			problem.file = path
@@ -350,15 +361,25 @@ return function(repository, inside, files, read, has_facts, cache)
 			return true
 		end
 		local found = uses and kept.find(key, requires, uses)
-		if found then
+		local failed = not found and staying and staying.find_failed(path)
+		local wants_facts = staying and staying.wants_facts(path, found and found.at)
+		if found and not wants_facts then
 			results[path], checked[#checked + 1], asked[path] = found, path, nil
+			return true
+		elseif failed and not wants_facts then
+			local again = failed.result
+			results[path], checked[#checked + 1], asked[path] = { is_checked = true, known_files = again.known_files, packed = again.packed,
+				identity = again.identity, units = again.units }, path, nil
+			for _, problem in ipairs(failed.problems) do
+				state.report(problem)
+			end
 			return true
 		elseif only_kept then
 			unkept[path], first_unkept[#first_unkept + 1] = true, path
 			return false
 		end
 		asked[path] = nil
-		walk_file(path, own or parse(path, source), key)
+		walk_file(path, not wants_facts and own or parse(path, source, wants_facts), key)
 		return true
 	end
 	-- Finds the kept results of files and of all that they require, and walks none: -> those of `paths` that it has no
@@ -413,7 +434,7 @@ return function(repository, inside, files, read, has_facts, cache)
 			return types.var(0), result.file
 		end
 		if not settle(path) then
-			walk_file(path, parse(path, (read(path))))
+			walk_file(path, parse(path, (read(path)), staying and staying.wants_facts(path)))
 		end
 		if node then
 			return hand_out(path, node, fields)
@@ -423,7 +444,7 @@ return function(repository, inside, files, read, has_facts, cache)
 	-- own: from `parse`. key?: of kept.lua, for a file that is kept if the walk finds no error
 	function walk_file(path, own, key)
 		local result, chunk, names = { file = own.file, taken = {} }, own.chunk, own.names
-		local reports = state.reports
+		local reports, first_problem = state.reports, #problems + 1
 		results[path] = result
 		if not chunk then
 			state.report(own.problem)
@@ -441,9 +462,8 @@ return function(repository, inside, files, read, has_facts, cache)
 		checking[#checking + 1] = path
 		local found = scan(chunk, names.declarations)
 		found.fields_read = find_uses(chunk, names)
-		if has_facts then
-			result.facts = read_facts.read(result.file, chunk, names, found)
-		end
+		local facts = result.file.kept and read_facts.read(result.file, chunk, names, found)
+		result.facts = has_facts and facts or nil
 		local type, named_types = walk(result.file, chunk, names, found, check)
 		types.check_counts()
 		close(type, named_types, path)
@@ -469,11 +489,45 @@ return function(repository, inside, files, read, has_facts, cache)
 				and { key = key, modules = own.modules, requires = own.requires, uses = uses_of(result, own) } or nil)
 		end
 		result.taken = nil
+		if staying and result.packed and state.reports > reports then
+			local own = {}
+			for index = first_problem, #problems do
+				own[#own + 1] = problems[index]
+			end
+			staying.keep_failed(path, { problems = own, result = { known_files = result.known_files, packed = result.packed,
+				identity = result.identity, units = result.units } })
+		end
+		if staying and facts then
+			staying.take_facts(path, facts, result.at)
+		end
+	end
+
+	-- See the head.
+	local function forget(path)
+		local left = {}
+		for _, problem in ipairs(problems) do
+			if problem.file ~= path then
+				left[#left + 1] = problem
+			end
+		end
+		-- Those that aren't in `problems`, as another one names them, are here too.
+		for place, problem in pairs(by_place) do
+			if problem.file == path then
+				by_place[place] = nil
+			end
+		end
+		problems, results[path], by_origin[path], has_circle[path] = left, nil, nil, nil
+		if kept then
+			kept.forget(path)
+		end
+		if checked[#checked] == path then
+			checked[#checked] = nil
+		end
 	end
 
 	return setmetatable({ resolve = resolve, find_kept = kept and find_kept, is_done = function(path)
 		return results[path] ~= nil
-	end, facts = function(path)
+	end, forget = forget, file_of = interface.file_of, facts = function(path)
 		return results[path] and results[path].facts
 	end, checked = function()
 		return checked

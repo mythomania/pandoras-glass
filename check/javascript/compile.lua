@@ -6,6 +6,7 @@
 --       a compiled file uses is held to the Lua file (stands_in.lua); TypeScript checks its types where the compiled files use it. repository: that of repository.lua
 --     handed?: { path, name }: the type of what the page is handed, see handed.lua. Then there is a "handed.js", and module
 --       is the source of the Lua for the other side of the line
+--     entry?: { path, name }: a function that a program of others calls, see entry.lua. Then there is an "entry.js"
 --     read(path): the source. new_check(): a new checker of checker.lua, with facts
 --     store?: of cache.lua, for what earlier runs made. What is made of a file depends on its text and on those of all that it requires, directly or not:
 --       what is kept has these in its key. So only files where one of these has changed are checked and compiled. What can't be compiled is kept like
@@ -20,6 +21,7 @@
 local asked = require("javascript.asked")
 local by_hand = require("javascript.by_hand")
 local declare = require("javascript.declare")
+local new_entry = require("javascript.entry")
 local hand_out = require("javascript.handed")
 local lower = require("javascript.lower")
 local paths = require("javascript.paths")
@@ -133,6 +135,7 @@ return function(options)
 	local function errors()
 		for _, path in ipairs(options.paths) do look_at(path) end
 		if options.handed then look_at(options.handed.path) end
+		if options.entry then look_at(options.entry.path) end
 		if store then store.finish() end
 		return outputs, check.errors(), needed_by
 	end
@@ -180,6 +183,18 @@ return function(options)
 		end
 		for path, wanted in pairs(made.needs or {}) do
 			add_types(path, wanted)
+		end
+	end
+	if options.entry then
+		local made, key = kept("entry", options.entry.path, { options.entry.name }, function()
+			local text, wrong = new_entry(check.facts, options.entry.path, options.entry.name)
+			return { text = text, problems = wrong }
+		end)
+		if not made then return errors() end
+		problems[#problems + 1] = made.failed or made.problems and made.problems[1]
+		if made.text then
+			outputs[#outputs + 1] = { name = "entry.js", text = made.text, key = key and store.key("text", key) }
+			waiting[#waiting + 1] = options.entry.path
 		end
 	end
 	while #waiting > 0 do

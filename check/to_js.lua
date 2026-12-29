@@ -1,6 +1,7 @@
--- to_js.lua [--page] [--check] [handed=<file>:<type>] <file>...: puts out files, and all that they need, as JavaScript for a page.
+-- to_js.lua [--page] [--check] [handed=<file>:<type>] [entry=<file>:<function>] <file>...: puts out files, and all that they need, as JavaScript for a page.
 -- --page: adds the Lua modules that the JavaScript in page/ imports. --check: only reports errors, and adds the *_carried.lua modules. handed: the
 -- type of what the page is handed; then there is also handed.js for it, and "../handed.lua" for the line's other side.
+-- entry: a function that a program of others calls; then there is entry.js, which imports what it uses (javascript/entry.lua).
 -- docs/javascript.md says how it looks. The standard input lists all files of the repository, each followed by a zero byte. All paths are from its root,
 -- which is the current directory. For a Lua file that has a .js of the same path in page/, that one is used, and held to the Lua file (javascript/stands_in.lua).
 -- Each goes to output(path, text, key), which start.lua says. fact?(path, name, make): as compile.lua wants it, from one that remembers; without it,
@@ -24,14 +25,16 @@ local function read(path)
 	return sources[path]
 end
 local repository = require("repository")
-local paths, handed = {}, nil
+local paths, handed, entry = {}, nil, nil
 local is_page, is_check = false, false
 for _, one in ipairs(outside.arguments) do
 	is_page, is_check = is_page or one == "--page", is_check or one == "--check"
 	if one:sub(1, 2) == "--" then continue end
 	local path, name = one:match("^handed=(.*):(.-)$")
 	handed = path and { path = path, name = name } or handed
-	paths[#paths + 1] = not path and one or nil
+	local begins, called = one:match("^entry=(.*):(.-)$")
+	entry = begins and { path = begins, name = called } or entry
+	paths[#paths + 1] = not path and not begins and one or nil
 end
 if is_page then
 	-- Resolves "." and ".." in a module path.
@@ -57,7 +60,7 @@ if is_page then
 	for _, path in ipairs(is_check and known or {}) do if path:find("_carried%.lua$") then add(path) end end
 end
 local outputs, problems, needed_by, module = compile({
-	paths = paths, handed = handed, known = known, replaced = replaced, repository = repository, read = read,
+	paths = paths, handed = handed, entry = entry, known = known, replaced = replaced, repository = repository, read = read,
 	fact = outside.fact or function(path, _, make) return make(read(path)) end,
 	store = outside.cache(), new_check = function() return checker(repository, outside.names, known, read, true) end,
 })
