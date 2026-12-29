@@ -46,7 +46,7 @@ What JavaScript itself provides has its types in the files of `check/javascript/
 null becomes nil in what a field or a call gives, but not in what a callback gets.
 
 A program that loads our code calls a function of it, such as `activate`. `check/to_js.lua entry=FILE:FUNCTION` makes `entry.js` for that (`check/javascript/entry.lua`): it imports the modules that the types of the function's first
-parameter belong to, hands them over, and exports the function with the other parameters. So the Lua gets only what it is handed there, too. `vscode/build DIR` makes the extension for VS Code this way (types.md, "In an editor").
+parameter belong to, hands them over, and exports the function with the other parameters. So the Lua gets only what it is handed there, too. `vscode/build FILE` makes the extension for VS Code this way (types.md, "In an editor").
 
 ### Limits
 

@@ -1,8 +1,8 @@
--- extension.lua <directory>: makes the extension for VS Code there: vscode/package.json, and lua/in_vscode/extension.lua as JavaScript with all that it imports.
--- Besides what start.lua hands to all, it uses: files (files.on_disk) and root: the repository. The directory is absolute.
+-- extension.lua: makes the JavaScript of the extension for VS Code: lua/in_vscode/extension.lua with all that it imports.
+-- Besides what start.lua hands to all, it uses: files (files.on_disk), root: the repository, and add(path, text), which gets each file.
 local outside = ...
 local listed = require("listed")
-local files, root, directory = outside.files, outside.root .. "/", outside.arguments[1]
+local files, root, add = outside.files, outside.root .. "/", outside.add
 local ENTRY = "entry=lua/in_vscode/extension.lua:activate"
 
 local function must(value, why)
@@ -26,8 +26,8 @@ while #waiting > 0 do
 	if not is_written[path] then
 		is_written[path] = true
 		local text = must(texts[path], path .. " is imported, but there is no such file")
-		must(files.replace_file(directory .. "/" .. path, text, true))
-		if texts[path .. ".map"] then must(files.replace_file(directory .. "/" .. path .. ".map", texts[path .. ".map"], true)) end
+		add(path, text)
+		if texts[path .. ".map"] then add(path .. ".map", texts[path .. ".map"]) end
 		for line in text:gmatch("[^\n]+") do
 			local other = line:match('^import .* from "(%..*)";$') or line:match('^} from "(%..*)";$')
 			if other then
@@ -40,6 +40,4 @@ while #waiting > 0 do
 		end
 	end
 end
-must(files.replace_file(directory .. "/package.json", read("vscode/package.json"), true))
-outside.print("made in " .. directory)
 return true

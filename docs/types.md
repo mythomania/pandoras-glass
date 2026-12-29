@@ -450,12 +450,11 @@ editor has counts, not the file on disk, also for the files that require it.
 `lua/writing/language_server_start.lua`, it starts that folder's own server, so each checkout is checked by its own rules. As this runs a program of the folder, it does nothing until VS Code
 is told to trust the folder.
 
-1. `vscode/build ~/.vscode/extensions/rhizone.everything-lua-0.0.1`
-2. Start VS Code, or run "Developer: Reload Window" if it is open.
+1. `vscode/build everything-lua.vsix`
+2. `code --install-extension everything-lua.vsix`
 3. Open the folder of the repository itself, not one above or below it, and trust it.
 
-To try it without installing: `vscode/build /tmp/everything-lua`, then `code --extensionDevelopmentPath=/tmp/everything-lua .` in the repository. After a change of the extension, build it again; a change of
-the checker only needs step 2. What goes wrong is under "Output", "Everything Lua". To remove it, delete its folder.
+After a change of the extension, do both again with `--force`; after a change of the checker, run "Developer: Reload Window". What goes wrong is under "Output", "Everything Lua". To remove it: `code --uninstall-extension rhizone.everything-lua`.
 
 ### Tests
 
