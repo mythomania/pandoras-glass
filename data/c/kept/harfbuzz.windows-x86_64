@@ -3,7 +3,7 @@ version harfbuzz 15.2.0
 entry harfbuzz harfbuzz 15.2.0 windows-x86_64 hb.h hb-ot.h hb-subset.h ; data/c/harfbuzz/ data/c/LIBC/ ; data/c/claims/harfbuzz/comments.claims data/c/claims/harfbuzz/looked-up.claims ; ;
 file ef4261cd36172d52
 input 478273cd7bb549a7 data/c/claims/harfbuzz/comments.claims
-input c6ad418f578816df data/c/claims/harfbuzz/looked-up.claims
+input 28184d3d7ddc435e data/c/claims/harfbuzz/looked-up.claims
 input a843e71da1c86fea data/c/harfbuzz/hb-blob.h
 input a84e6e6e90793b3c data/c/harfbuzz/hb-buffer.h
 input 21df671a12f1859f data/c/harfbuzz/hb-common.h
@@ -46,7 +46,7 @@ input 580ffd3eaed13f4d lua/bind/cells.lua
 input 0950cdbcc0663eb7 lua/bind/checks.lua
 input 869e8ab72deae298 lua/bind/claims.lua
 input 029f2c68b1063028 lua/bind/comments.lua
-input 1794d8f1b0b83033 lua/bind/core.lua
+input f941a9002d695389 lua/bind/core.lua
 input 860aa826a1bc1106 lua/bind/declarations.lua
 input dc3eea9d51af83fb lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
@@ -60,13 +60,13 @@ input 63ed7a5e17b559ca lua/bind/passing.lua
 input 116a38d56328b82b lua/bind/plan.lua
 input 4f43af0af314b3a7 lua/bind/platforms.lua
 input c7aabb73b92174f4 lua/bind/preprocess.lua
-input 8cf03bdb28770178 lua/bind/raw.lua
+input 847d056c7eda03eb lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input f0be7ebc5b12331c lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
 input e8c964f7acc29605 lua/bind/wrappers.lua
-input 5bb5b3ec2c0f6766 tools/claims/keep.lua
+input 8feb965c0a14ff77 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	

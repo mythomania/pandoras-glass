@@ -252,7 +252,7 @@ Modules for the process have the whole C library until it locks itself. So `sys`
 
 ### What it may still do
 
-`lua/linux/lock.lua` uses `seccomp` and Landlock, which need no privileges. `tests/locked/calls.lua` tries every system call number up to 1023 that isn't allowed, other flags for `clone`, and executable memory.
+`lua/linux/lock.lua` uses `seccomp` and Landlock, which need no privileges. `lua/everything_tests/locked/calls.lua` tries every system call number up to 1023 that isn't allowed, other flags for `clone`, and executable memory.
 
 | | |
 |---|---|
@@ -514,7 +514,7 @@ Both builds have the same version and functions, so `lua/c/ffmpeg.lua` works wit
 ## Tests
 
 - **Exact positions:** 71 films of 600 pictures and 38 sound tracks, made by FFmpeg with various codecs, open GOPs, variable rates and late starts. All jumps, steps and numbers gave the same picture as playing. Sounds are at the right position; AC-3 and E-AC-3 differ by added noise, MP2 and Opus by about one step of 16 bits.
-- **Damaged films:** 32,000 randomly damaged variants of 465 small films. FFmpeg crashed on one, which divides 0 by 0 for a reserved color matrix number (ITU-T H.273); we now treat that as unspecified. Another had times that no Number can hold. Both are in `tests/film/` (`odd.mov`, `when.ivf`). One process out of about 30,000 exited with status 1 while opening a film. This couldn't be reproduced, and the cause is unknown.
+- **Damaged films:** 32,000 randomly damaged variants of 465 small films. FFmpeg crashed on one, which divides 0 by 0 for a reserved color matrix number (ITU-T H.273); we now treat that as unspecified. Another had times that no Number can hold. Both are in `data/tests/film/` (`odd.mov`, `when.ivf`). One process out of about 30,000 exited with status 1 while opening a film. This couldn't be reproduced, and the cause is unknown.
 - **Damaged pictures:** 15,000 variants of 27 pictures in 14 formats, and 6,000 of HEIC files. No process crashed.
 - **HEIC with tiles:** 15 files from phones, cameras and test suites, compared with libheif 1.23.7. In 13, all colors are within 4 of 255. One has transparent overlays, which aren't supported. In one from a Sony camera, the bitstream and the container disagree about the black level; we follow the container, as the standard says.
 - **FFmpeg 9.1 has two bugs with overlaid pictures in HEIC:** negative positions are read as unsigned, which we correct, and the background color uses the lower 8 of 16 bits, which we can't detect.

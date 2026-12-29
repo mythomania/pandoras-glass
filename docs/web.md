@@ -62,7 +62,7 @@ Making them all takes 0.5 s of work, spread over about 2 s. In larger tables, th
 - Browsers scroll to content that sticks out because it's `turned` or `scaled`.
 - The page's Content-Security-Policy blocks inline styles, so a plane's picture and marks only appear once the script has run.
 
-`tests/by_hand/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `tests/by_hand/plane_test.lua` compares planes. They take minutes and run in the development shell: `nix develop --command bin/luajit tests/all.lua page plane`.
+`lua/everything_tests/by_hand/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `lua/everything_tests/by_hand/plane_test.lua` compares planes. They take minutes and run in the development shell: `nix develop --command bin/luajit lua/everything_tests/all.lua page plane`.
 
 ## Connecting other devices
 
@@ -90,7 +90,7 @@ The server also answers only requests with its own `Host` and `Origin`, which pr
 ### HTTPS
 
 The server listens only on localhost unless it's told otherwise, and doesn't do TLS itself. Put a reverse proxy such as `tailscale serve` in front, which must pass `Host` on unchanged, and tell the program its public address (`addresses` in the sharing settings, `lua/everything/sharing.lua`).
-Without HTTPS, browsers disable clipboard access for scripts, and others in the network can read along. `tailscale serve` publishes the computer's name in the certificate transparency log. This setup was tested with a similar proxy (`tests/front.js`), not with Tailscale itself.
+Without HTTPS, browsers disable clipboard access for scripts, and others in the network can read along. `tailscale serve` publishes the computer's name in the certificate transparency log. This setup was tested with a similar proxy (`data/tests/front.js`), not with Tailscale itself.
 
 If the address is `localhost`, no QR code is shown, because it would lead a phone to itself.
 

@@ -41,7 +41,7 @@
 --:   seen_in_code("harfbuzz 15.2.0", "src/hb-object.hh:240")
 -- A buffer holds characters or glyphs. The functions for one are called on the other without harm to memory: this is
 -- only asserted, which our build leaves out, and they use nothing but the length, which is the same for both.
--- tests/bind/guarded.lua calls them in random orders.
+-- lua/everything_tests/bind/guarded.lua calls them in random orders.
 --: takes_any_order(hb_buffer_t)
 --:   seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.hh:584-594")
 --    assert ((content_type == HB_BUFFER_CONTENT_TYPE_GLYPHS) ||

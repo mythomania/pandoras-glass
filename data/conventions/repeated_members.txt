@@ -4932,56 +4932,56 @@ lua/x11/clipboard.lua Options: stream wake now_ms log
 lua/x11/clipboard.lua Reading: target property told pieces size till is_over
 lua/x11/clipboard.lua Sending: property kind bytes at till
 lua/x11/clipboard.lua Client: o input had output written state count waiting most window atoms names events changed hear ours queue
-tests/asking_test.lua Late: asking asked come
-tests/by_hand/page_test.lua Directory: path write read remove
-tests/by_hand/page_test.lua Png: decode
-tests/by_hand/page_test.lua Support: root BUNDLED read style glyphs memory png directory LONGEST run program skip setting
-tests/by_hand/page_test.lua Act: does path id
-tests/by_hand/page_test.lua Case: name page act so sizes high said also
-tests/by_hand/page_test.lua Seen: kind name numbers colors room
-tests/by_hand/page_test.lua Said: word says on
-tests/by_hand/page_test.lua Asked: name on when act so w met only
-tests/by_hand/page_test.lua Made: fields sheet targets count kept
-tests/by_hand/page_test.lua Drawn: name says
-tests/by_hand/pages_laid_test.lua Directory: path write read remove
-tests/by_hand/pages_styles_test.lua Directory: path write read remove
-tests/by_hand/pages_styles_test.lua Support: root directory run program setting
-tests/by_hand/pages_styles_test.lua Made: element styling
-tests/by_hand/plane_test.lua Directory: path write read remove
-tests/by_hand/plane_test.lua Support: root BUNDLED read style glyphs memory directory LONGEST run program skip setting
-tests/by_hand/plane_test.lua Used: area trial plane kept last percent rtl
-tests/by_hand/plane_test.lua State: area text percent numbers focus
-tests/connecting_test.lua Support: style glyphs memory
-tests/connecting_test.lua Written: bytes size hash
-tests/connecting_test.lua Started: trial handing copied picture time now
-tests/html_test.lua Line: depth says is_text
-tests/noted.lua Noted: records out
-tests/page/plane.lua Model: area list plane turned turn w h
-tests/page/things.lua Song: id title seconds
-tests/page/things.lua Tree: name inside
-tests/page/things.lua Got: is song
-tests/page/things.lua Ids: is ids
-tests/page/things.lua Found: is by first who
-tests/page/things.lua Ended: is why
-tests/page/things.lua Place: is tree song
-tests/page/things.lua Count: is
-tests/page/things.lua Titles: count
-tests/page/things.lua Songs: get ids find rename move all titles
-tests/page/things.lua Handed: songs
-tests/pages/lines.lua Line: depth says is_text
-tests/screen_reader_test.lua Support: style glyphs memory
-tests/screen_reader_test.lua Loop: conn far
-tests/screen_reader_test.lua Texts: status done
-tests/screen_reader_test.lua Shown: trial loop reader choice heard pressed field said texts
-tests/ui_test.lua Support: style glyphs memory
-tests/ui_test.lua Boxes: root set
-tests/ui_window_test.lua Request: payload
-tests/ui_window_test.lua Compositor: waiting now surface open event id find frame release
-tests/ui_window_test.lua Size: width height read_keymap
-tests/ui_window_test.lua Support: style glyphs memory compositor new
-tests/web_test.lua Support: libc memory setting
-tests/web_test.lua Songs: titles changes waiting ends done
-tests/web_test.lua Clock: now
-tests/web_test.lua Tab: came got code unsent connection
-tests/web_test.lua Desk: songs line clock log noted
-tests/web_test.lua House: noted devices songs handing clock come log
+lua/everything_tests/asking_test.lua Late: asking asked come
+lua/everything_tests/by_hand/page_test.lua Directory: path write read remove
+lua/everything_tests/by_hand/page_test.lua Png: decode
+lua/everything_tests/by_hand/page_test.lua Support: root BUNDLED read style glyphs memory png directory LONGEST run program skip setting
+lua/everything_tests/by_hand/page_test.lua Act: does path id
+lua/everything_tests/by_hand/page_test.lua Case: name page act so sizes high said also
+lua/everything_tests/by_hand/page_test.lua Seen: kind name numbers colors room
+lua/everything_tests/by_hand/page_test.lua Said: word says on
+lua/everything_tests/by_hand/page_test.lua Asked: name on when act so w met only
+lua/everything_tests/by_hand/page_test.lua Made: fields sheet targets count kept
+lua/everything_tests/by_hand/page_test.lua Drawn: name says
+lua/everything_tests/by_hand/pages_laid_test.lua Directory: path write read remove
+lua/everything_tests/by_hand/pages_styles_test.lua Directory: path write read remove
+lua/everything_tests/by_hand/pages_styles_test.lua Support: root directory run program setting
+lua/everything_tests/by_hand/pages_styles_test.lua Made: element styling
+lua/everything_tests/by_hand/plane_test.lua Directory: path write read remove
+lua/everything_tests/by_hand/plane_test.lua Support: root BUNDLED read style glyphs memory directory LONGEST run program skip setting
+lua/everything_tests/by_hand/plane_test.lua Used: area trial plane kept last percent rtl
+lua/everything_tests/by_hand/plane_test.lua State: area text percent numbers focus
+lua/everything_tests/connecting_test.lua Support: style glyphs memory
+lua/everything_tests/connecting_test.lua Written: bytes size hash
+lua/everything_tests/connecting_test.lua Started: trial handing copied picture time now
+lua/everything_tests/html_test.lua Line: depth says is_text
+lua/everything_tests/noted.lua Noted: records out
+lua/everything_tests/page/plane.lua Model: area list plane turned turn w h
+lua/everything_tests/page/things.lua Song: id title seconds
+lua/everything_tests/page/things.lua Tree: name inside
+lua/everything_tests/page/things.lua Got: is song
+lua/everything_tests/page/things.lua Ids: is ids
+lua/everything_tests/page/things.lua Found: is by first who
+lua/everything_tests/page/things.lua Ended: is why
+lua/everything_tests/page/things.lua Place: is tree song
+lua/everything_tests/page/things.lua Count: is
+lua/everything_tests/page/things.lua Titles: count
+lua/everything_tests/page/things.lua Songs: get ids find rename move all titles
+lua/everything_tests/page/things.lua Handed: songs
+lua/everything_tests/pages/lines.lua Line: depth says is_text
+lua/everything_tests/screen_reader_test.lua Support: style glyphs memory
+lua/everything_tests/screen_reader_test.lua Loop: conn far
+lua/everything_tests/screen_reader_test.lua Texts: status done
+lua/everything_tests/screen_reader_test.lua Shown: trial loop reader choice heard pressed field said texts
+lua/everything_tests/ui_test.lua Support: style glyphs memory
+lua/everything_tests/ui_test.lua Boxes: root set
+lua/everything_tests/ui_window_test.lua Request: payload
+lua/everything_tests/ui_window_test.lua Compositor: waiting now surface open event id find frame release
+lua/everything_tests/ui_window_test.lua Size: width height read_keymap
+lua/everything_tests/ui_window_test.lua Support: style glyphs memory compositor new
+lua/everything_tests/web_test.lua Support: libc memory setting
+lua/everything_tests/web_test.lua Songs: titles changes waiting ends done
+lua/everything_tests/web_test.lua Clock: now
+lua/everything_tests/web_test.lua Tab: came got code unsent connection
+lua/everything_tests/web_test.lua Desk: songs line clock log noted
+lua/everything_tests/web_test.lua House: noted devices songs handing clock come log

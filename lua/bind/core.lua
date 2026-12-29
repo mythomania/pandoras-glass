@@ -1,6 +1,6 @@
 -- Calls C for checked code: memory, callbacks, and loading libraries. This file decides what is allowed, and raw.lua
 -- executes it: raw.lua contains everything that touches C values, and this file has no FFI. A wrong rule here can still corrupt memory,
--- and no type checker detects that. docs/c.md, "What the rules assume", lists what it must guarantee, and tests/bind
+-- and no type checker detects that. docs/c.md, "What the rules assume", lists what it must guarantee, and lua/everything_tests/bind
 -- attacks it. cells.lua tracks lifetimes, checks.lua checks plain values, and wrappers.lua generates the wrappers, which
 -- call C using the functions below.
 --

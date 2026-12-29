@@ -3,7 +3,7 @@
 --
 --   bin/luajit tools/claims/keep.lua
 --
--- Needed after each change of a header, a claim, a library, or lua/bind. tests/bind_test.lua says when it was forgotten.
+-- Needed after each change of a header, a claim, a library, or lua/bind. lua/everything_tests/bind_test.lua says when it was forgotten.
 --
 --   bin/luajit tools/claims/keep.lua compare       only says whether they would be the same
 --   bin/luajit tools/claims/keep.lua why <library> <function>...       says what is missing to call these

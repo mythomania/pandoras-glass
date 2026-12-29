@@ -852,12 +852,12 @@ Taken without asking:
 
 ## The removed tests (December 28, 2026)
 
-The folders `tests/`, `lua/annotated_lua/tests/` and `lua/annotated_lua/javascript/tests/` were removed in bb5eb663, as nothing ran them. They are in the
+The folders `lua/everything_tests/`, `lua/annotated_lua/tests/` and `lua/annotated_lua/javascript/tests/` were removed in bb5eb663, as nothing ran them. They are in the
 history at 04d9584b.
 
 `lua/annotated_lua/tests/` is back, unchanged from 04d9584b: of it the user said "regression tests as in what if our checker becomes unsound
-again", so it is kept and run. `lua/annotated_lua/javascript/tests/` came back after it (below). Of `tests/`, what can catch a mistake is back, as "no tests" was a
-misreading: the user doesn't want tests that assert that the feature is the feature. `check/all` runs `tests/*_test.lua`; `tests/all.lua` runs what is slow or needs
+again", so it is kept and run. `lua/annotated_lua/javascript/tests/` came back after it (below). Of `lua/everything_tests/`, what can catch a mistake is back, as "no tests" was a
+misreading: the user doesn't want tests that assert that the feature is the feature. `check/all` runs `lua/everything_tests/*_test.lua`; `lua/everything_tests/all.lua` runs what is slow or needs
 the development shell, by hand. `lua/annotated_lua/tests/attacks.lua` is the
 collection of programs written to get something unsound past the type checker; `docs/types.md`, "Implementation and tests", says
 how it is run and what the first run after the restoring found. Open: what of it runs with every `check/all`. Taken until that is
@@ -889,7 +889,7 @@ run on its own, by hand after a change to the compiler; `check/all` and `page/bu
   LuaJIT, Node and the browsers) and `tests/apart` (it keeps a test's browsers from the folders, the screen and the network of whoever runs
   it) came back with it, as `lua/annotated_lua/javascript/tests/page/` and what is `tools/apart.lua` now. Taken, as the collection compares nothing of
   the UI without them.
-- `line_cases.mjs` and `line_random.mjs` test the line and not the compiler: `tests/by_hand/line_test.lua` runs them. TypeScript over a page with a
+- `line_cases.mjs` and `line_random.mjs` test the line and not the compiler: `lua/everything_tests/by_hand/line_test.lua` runs them. TypeScript over a page with a
   `handed.js` can't come back to this folder as it is: `to_js.lua` puts `handed.lua` into the first folder of the path of the types it is made from, so for
   types under `lua/annotated_lua/` it can't require the library.
 

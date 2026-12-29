@@ -21,11 +21,11 @@ for _, words in ipairs({ { "check.lua", "--workers", ("%d"):format(tonumber(prog
 	{ "tests/attack_test.lua" }, { "tests/known_test.lua" }, { "tests/kept_test.lua" }, { "tests/conventions_test.lua" } }) do
 	jobs[#jobs + 1] = { name = words[1], words = programs.checking(words), how = { at = programs.root, input = files, output = "text", said = "output" } }
 end
--- tests/run.lua runs only those that a change can have affected. tests/all.lua has those that are slow or need the development shell. They run on Linux only.
+-- lua/everything_tests/run.lua runs only those that a change can have affected. lua/everything_tests/all.lua has those that are slow or need the development shell. They run on Linux only.
 if programs.os == "Linux" then
-	for _, name in ipairs(programs.names(programs.root .. "/tests", "_test%.lua$")) do
+	for _, name in ipairs(programs.names(programs.root .. "/lua/everything_tests", "_test%.lua$")) do
 		local own = name:gsub("_test%.lua$", "")
-		jobs[#jobs + 1] = { name = own, words = programs.luajit({ programs.root .. "/tests/run.lua", own }), how = { at = programs.root, input = "", output = "text", said = "output" } }
+		jobs[#jobs + 1] = { name = own, words = programs.luajit({ programs.root .. "/lua/everything_tests/run.lua", own }), how = { at = programs.root, input = "", output = "text", said = "output" } }
 	end
 end
 -- How many files check.lua and check_names.lua have to say that they checked, counted without listed.lua and without their own way of choosing them.

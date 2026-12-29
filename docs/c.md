@@ -187,7 +187,7 @@ Seven conditions hold before each call. Every rule in `derive` and every check i
 
 ## Names, types, layouts and constants
 
-`lua/bind/` has its own header parser with a preprocessor, 64-bit C arithmetic, and struct layouts, which are compared with LuaJIT's when a library is loaded. `tests/bind/layouts.lua` compares it with gcc on x86_64; for aarch64 it was compared with clang until December 2026. `cparser.lua` wasn't usable: it gets constants wrong silently (`256 >> 3` is 0) and ignores missing includes. A constant that can't be evaluated is a missing fact.
+`lua/bind/` has its own header parser with a preprocessor, 64-bit C arithmetic, and struct layouts, which are compared with LuaJIT's when a library is loaded. `lua/everything_tests/bind/layouts.lua` compares it with gcc on x86_64; for aarch64 it was compared with clang until December 2026. `cparser.lua` wasn't usable: it gets constants wrong silently (`256 >> 3` is 0) and ignores missing includes. A constant that can't be evaluated is a missing fact.
 
 Constants and layouts differ between platforms, such as `O_DIRECTORY` and `struct stat` between x86_64 and aarch64. Never write them into Lua as numbers.
 
@@ -254,15 +254,15 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
 
 ## Tests
 
-`check/all` runs `tests/bind_test.lua`. The longer ones are in `tests/bind/` and need a C compiler with AddressSanitizer. After a change to `lua/bind/`, `tools/claims/` or a claim, run them in the development shell:
+`check/all` runs `lua/everything_tests/bind_test.lua`. The longer ones are in `lua/everything_tests/bind/` and need a C compiler with AddressSanitizer. After a change to `lua/bind/`, `tools/claims/` or a claim, run them in the development shell:
 
-    nix develop --command bin/luajit tests/all.lua bind
+    nix develop --command bin/luajit lua/everything_tests/all.lua bind
 
 - `cases.lua` and `attack.lua` call a library made to be attacked (`victim.c`), with chosen and with random sequences.
 - `words.lua` puts every word that a claim can have into every place of one function. It lists which combinations make the function callable, and each of those was looked at.
 - `guarded.lua` runs calls with memory placed against guard pages, so a false claim crashes the test. It can only show that a claim is false.
 - `random.lua` generates C libraries together with true claims, and random programs that use them under AddressSanitizer. Every report is an error in a rule.
-- `mistakes.lua` plants 119 errors in `lua/bind/`, each of which a test must notice: `bin/luajit tests/bind/plant.lua`. If you change a line it refers to, update it.
+- `mistakes.lua` plants 119 errors in `lua/bind/`, each of which a test must notice: `bin/luajit lua/everything_tests/bind/plant.lua`. If you change a line it refers to, update it.
 - `any.lua` calls everything in a library with everything the claims allow. This finds missing limits.
 - `fewer.lua` removes each claim in turn: no function may become more permissive.
 
@@ -271,7 +271,7 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
 - **HarfBuzz** validates a font once and then trusts its memory, so fonts are copied, never mapped. Large tables (`glyf`, `CFF` and bitmaps above 2 MB) aren't loaded: shaping uses a font without them, and each glyph is drawn from a small font containing only that glyph (`lua/text/one_glyph.lua`).
   Fonts with `COLR`, `sbix`, variations without `HVAR` or large subroutines are read whole. This saves up to 140 MB with CJK and emoji fonts, and costs 0.18 ms when a CJK glyph is first drawn.
 - **Box3D** produces the same results for the same steps on x86_64 and aarch64, with any number of threads, if the library version is the same. So a history can store inputs instead of positions, as long as that version is kept.
-  Some functions are restricted because of bugs in the library: `SetAwake` can only wake a body, pre-solve events are unavailable and meshes are static. `tests/bind/box_mistakes.c` reproduces them; they haven't been reported.
+  Some functions are restricted because of bugs in the library: `SetAwake` can only wake a body, pre-solve events are unavailable and meshes are static. `data/tests/bind/box_mistakes.c` reproduces them; they haven't been reported.
 - **SQLite** is bound from its own header, without C of ours (docs/store.md). `sqlite3_reset` lets go of nothing that is bound; only a new value for the same `?`, or the end of the statement does.
 - **`qsort`** isn't available: an inconsistent comparison corrupts memory in some C libraries, and `table.sort` is faster.
 - **`setsockopt`** only allows `SO_REUSEADDR` and `TCP_NODELAY`. Each further option must be examined, since some take addresses.

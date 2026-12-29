@@ -1206,18 +1206,18 @@ lua/writing/tree_colors_work.lua: System Asked
 lua/writing/unclosed.lua: Patch
 lua/writing/unpacking.lua: Options Places Question
 lua/x11/clipboard.lua: Stream Options Got Reading Sending Client
-tests/asking_test.lua: Late
-tests/by_hand/page_test.lua: Directory Png Support Act Case Seen Said Asked Made Drawn
-tests/by_hand/pages_laid_test.lua: Directory
-tests/by_hand/pages_styles_test.lua: Directory Support Made
-tests/by_hand/plane_test.lua: Directory Support State
-tests/connecting_test.lua: Support Written Started
-tests/html_test.lua: Line
-tests/noted.lua: Saved Noted
-tests/page/plane.lua: Model
-tests/page/things.lua: Tree Got Ids Found Ended Place Count Songs Handed
-tests/pages/lines.lua: Line
-tests/screen_reader_test.lua: Support Texts Shown
-tests/ui_test.lua: Support Root
-tests/ui_window_test.lua: Request Size Support
-tests/web_test.lua: Support Songs Clock Tab Desk
+lua/everything_tests/asking_test.lua: Late
+lua/everything_tests/by_hand/page_test.lua: Directory Png Support Act Case Seen Said Asked Made Drawn
+lua/everything_tests/by_hand/pages_laid_test.lua: Directory
+lua/everything_tests/by_hand/pages_styles_test.lua: Directory Support Made
+lua/everything_tests/by_hand/plane_test.lua: Directory Support State
+lua/everything_tests/connecting_test.lua: Support Written Started
+lua/everything_tests/html_test.lua: Line
+lua/everything_tests/noted.lua: Saved Noted
+lua/everything_tests/page/plane.lua: Model
+lua/everything_tests/page/things.lua: Tree Got Ids Found Ended Place Count Songs Handed
+lua/everything_tests/pages/lines.lua: Line
+lua/everything_tests/screen_reader_test.lua: Support Texts Shown
+lua/everything_tests/ui_test.lua: Support Root
+lua/everything_tests/ui_window_test.lua: Request Size Support
+lua/everything_tests/web_test.lua: Support Songs Clock Tab Desk

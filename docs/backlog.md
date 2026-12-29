@@ -70,7 +70,7 @@ all code is gone through once. 2 waits for the rules of form ("Consistency").
 2. **Format the repository** in one commit with nothing else in it, once the branches above are merged, then list it in
    `.git-blame-ignore-revs` in a second commit.
 3. **The checker, the tools and the tests become part of the app,** in `lua/`, named as our specific way of doing it, and typed like the
-   rest. One thing starts everything, where `lua/annotated_lua/`, `tests/` and each tool have a start of their own today. Each is handed what it may
+   rest. One thing starts everything, where `lua/annotated_lua/`, `lua/everything_tests/` and each tool have a start of their own today. Each is handed what it may
    read, write and start: about 50 files use `io` themselves, and the user wants one. What starts everything only loads what it's asked to start, so
    that something broken takes nothing else down.
 4. **UI description that holds everything** (report a5c556aa5dafe744b): only data, reads and tells; the app runs on the
@@ -289,9 +289,9 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   Still refused though correct: `pairs` stored under an annotated function type, and using `b` after testing only `a` in
   `local a, b = s:match(...)`. What the guard doesn't notice is listed in `data/tests/annotated_lua/unnoticed.txt`.
 - The tests that can catch a mistake are back (report a66197f05a51e15bc): the quick ones run in `check/all`, the others with
-  `tests/all.lua`. Still out: Unicode's own test files, the keymaps compared with libxkbcommon, and what needs a program that the
+  `lua/everything_tests/all.lua`. Still out: Unicode's own test files, the keymaps compared with libxkbcommon, and what needs a program that the
   development shell doesn't have. Page layout differs from Chromium in 47 of 150 random pages, not all causes known
-  (`tests/run.lua by_hand/pages_laid random`). Six generated files for pages differed from what their generator makes; nothing checks that.
+  (`lua/everything_tests/run.lua by_hand/pages_laid random`). Six generated files for pages differed from what their generator makes; nothing checks that.
 - Connecting a device again with a new link leaves its earlier access valid, so ending only one of the two doesn't cut it off.
 - **How an operation says how it ended** is unsolved. Every one gives a `Result` with five endings, so by its type even reading a file can
   end with "it's unknown whether it happened". Looked at: an ending for each operation, callbacks for each ending, `Result(T, E)`,
@@ -330,7 +330,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - **`dig`, `netcat`, IRC, HTTP requests, services described by OpenAPI or GraphQL:** the code below exists in part, and nothing in the app offers it. Missing below: other
   records than addresses, UDP. ~/git/lua has a lookup with all kinds of records (`lib/dns`).
 - Closing an image window: "sometimes closing image window takes a while idk why" (the user). Closed pictures have been freed since; whether that was it isn't known.
-- `tests/by_hand/running_test.lua` can leave its endless loops running: 12 were found after five hours, each using a whole core. They
+- `lua/everything_tests/by_hand/running_test.lua` can leave its endless loops running: 12 were found after five hours, each using a whole core. They
   have to end with the test, also when it is stopped or fails.
 - The warning before a disk is divided also names volumes that are really empty, as the app can't tell them from those whose format it
   doesn't recognize.
