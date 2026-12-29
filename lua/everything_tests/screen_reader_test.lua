@@ -65,6 +65,7 @@ local function turn(l)
 	if got and got.data ~= "" then l.far:send(got.data) end
 	while l.conn:pump(0) do end
 end
+--: is_function(turn, { Loop }, {})
 
 local NAMES = { "Ada", "Bert", "Cleo", "Dora", "Emil", "Fay", "Gus", "Hal", "Ida", "Jon", "Kim", "Lea" }
 
@@ -261,6 +262,7 @@ function T.what_there_is_and_what_it_is_called()
 	eq(get(shown, "1/_2fnowhere", "Accessible", "Name"), "error UnknownObject")
 	eq(call(shown, FIELD, "Accessible.DoSomething", {}), "error UnknownMethod")
 end
+--: is_function(T.what_there_is_and_what_it_is_called, {}, {})
 
 function T.an_item_that_is_not_made()
 	local shown = start(false)
@@ -276,6 +278,7 @@ function T.an_item_that_is_not_made()
 	eq(shown.choice:has("Kim"), true)
 	eq(has_state(shown, FAR, 23), true, "selected")
 end
+--: is_function(T.an_item_that_is_not_made, {}, {})
 
 function T.a_table_has_rows_of_cells()
 	local shown = start(false, false, true)
@@ -308,6 +311,7 @@ function T.a_table_has_rows_of_cells()
 	local plain_list = start(false).trial.ui
 	eq(meanings.new(plain_list):at(node.sx + 2, node.sy + 2), "/people/Ada")
 end
+--: is_function(T.a_table_has_rows_of_cells, {}, {})
 
 function T.pressing()
 	local shown = start(false)
@@ -318,6 +322,7 @@ function T.pressing()
 	eq(shown.trial.ui.hub.focus, "/Go")
 	eq(call(shown, "1/_2fStop", "Component.GrabFocus", {}), "false")
 end
+--: is_function(T.pressing, {}, {})
 
 function T.what_is_chosen()
 	local shown = start(false)
@@ -330,6 +335,7 @@ function T.what_is_chosen()
 	eq(call(shown, LIST, "Selection.SelectAll", {}), "true")
 	eq(shown.choice.count, 12)
 end
+--: is_function(T.what_is_chosen, {}, {})
 
 function T.text_by_characters_words_and_lines()
 	local shown = start(false)
@@ -346,6 +352,7 @@ function T.text_by_characters_words_and_lines()
 	eq(call(shown, FIELD, "EditableText.DeleteText", { 0, 4 }), "true")
 	eq(shown.field.on:text(), "läuft weg")
 end
+--: is_function(T.text_by_characters_words_and_lines, {}, {})
 
 function T.a_password_is_not_told()
 	local shown = start(true, true)
@@ -358,6 +365,7 @@ function T.a_password_is_not_told()
 	eq(call(shown, FIELD, "Text.GetCharacterAtOffset", { 0 }), "8226")
 	eq(call(shown, FIELD, "Accessible.GetRoleName", {}), "password text")
 end
+--: is_function(T.a_password_is_not_told, {}, {})
 
 function T.what_happens_is_told_to_who_listens()
 	local shown = start(true)
@@ -373,6 +381,7 @@ function T.what_happens_is_told_to_who_listens()
 	shown.trial:key("down")
 	eq(told(shown), "SelectionChanged  0 , StateChanged focused 0 , StateChanged focused 1 , StateChanged selected 1 ")
 end
+--: is_function(T.what_happens_is_told_to_who_listens, {}, {})
 
 function T.how_something_went_is_read_out_wherever_the_focus_is()
 	local shown = start(true, false, false, true)
@@ -389,6 +398,7 @@ function T.how_something_went_is_read_out_wherever_the_focus_is()
 	shown.said:wrote("texts")
 	eq(told(shown):match("Announcement[^,]*"), nil, "nothing is said when it goes")
 end
+--: is_function(T.how_something_went_is_read_out_wherever_the_focus_is, {}, {})
 
 function T.how_far_something_is()
 	local shown = start(true, false, false, true)
@@ -405,6 +415,7 @@ function T.how_far_something_is()
 	shown.said:wrote("texts")
 	eq(told(shown):match("accessible%-value"), nil, "only when it's something else")
 end
+--: is_function(T.how_far_something_is, {}, {})
 
 function T.nothing_is_told_while_nobody_listens()
 	local shown = start(false)
@@ -412,6 +423,7 @@ function T.nothing_is_told_while_nobody_listens()
 	shown.trial:type("ab")
 	eq(told(shown), "")
 end
+--: is_function(T.nothing_is_told_while_nobody_listens, {}, {})
 
 -- A table that draws its cells itself (ui.grid_shown).
 function T.cells_that_are_only_drawn()
@@ -437,6 +449,7 @@ function T.cells_that_are_only_drawn()
 		told(results.done(found))
 		return results.steps().running
 	end
+	--: is_function(read_rows, { tables.Asked, results.Told(tables.Rows) }, { results.Running })
 	local count_rows = function(_, told)
 		--: is(told, results.Told(Number))
 		told(results.done(300))
@@ -473,9 +486,11 @@ function T.cells_that_are_only_drawn()
 		local answer = server({ path = path, interface = "org.freedesktop.DBus.Properties", member = "Get", body = { v.text(SPI .. interface), v.text(name) }, sender = nil })
 		return plain(answer.body[1])
 	end
+	--: is_function(get, { String, String }, { String })
 	eq(get("TableCell", "Position") .. get("Accessible", "Name"), "[299 1]300", "what a client hears")
 	path = path:match("^(.*)_23_23") or ""
 	eq(get("Table", "NRows") .. " " .. get("Table", "NColumns"), "300 2", "how large it is")
 end
+--: is_function(T.cells_that_are_only_drawn, {}, {})
 
 return T

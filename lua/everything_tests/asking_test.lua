@@ -66,6 +66,7 @@ function T.what_was_done_later_waits_for_the_answer()
 	eq(table.concat(did, ", "), "first a, turn, 5 keys") eq(l.asking:is_busy(), false)
 	eq(l.come(), false, "nothing was asked twice")
 end
+--: is_function(T.what_was_done_later_waits_for_the_answer, {}, {})
 
 function T.what_an_answer_asks_comes_before_what_waited()
 	local l, did = late(), {}
@@ -78,6 +79,7 @@ function T.what_an_answer_asks_comes_before_what_waited()
 	while l.come() do end
 	eq(table.concat(did, ", "), "c, turn")
 end
+--: is_function(T.what_an_answer_asks_comes_before_what_waited, {}, {})
 
 function T.what_comes_after_a_change_waits_for_its_end()
 	local l, did, ends = late(), {}, {}
@@ -96,6 +98,7 @@ function T.what_comes_after_a_change_waits_for_its_end()
 	ended()
 	eq(table.concat(did, ", "), "sent, turn", "an end counts once")
 end
+--: is_function(T.what_comes_after_a_change_waits_for_its_end, {}, {})
 
 function T.what_is_let_go_does_not_happen_and_nothing_hangs()
 	local l, did = late(), {}
@@ -114,5 +117,6 @@ function T.what_is_let_go_does_not_happen_and_nothing_hangs()
 	l.come()
 	eq(table.concat(did, ", "), "after, c")
 end
+--: is_function(T.what_is_let_go_does_not_happen_and_nothing_hangs, {}, {})
 
 return T

@@ -54,6 +54,8 @@ return function(state, types, annotations, library)
 		-- definitions.lua; mark: what was assigned when the statement began
 		local block
 		-- An annotation right behind the statement being walked, or nil. stated[declaration]: the type that `is` gave it.
+		-- write_types.lua writes annotations, but never changes one: where one no longer fits, that is an ordinary error, and a person decides which of the two is wrong. Rewriting
+		-- them is only to be built once it is needed.
 		local following, stated = nil, {}
 		-- The parameters whose types have to be known at the end, see parameters.lua. literals: those of the function
 		-- literals in this statement. visible: the types that annotations declared in the blocks around here.
@@ -85,6 +87,10 @@ return function(state, types, annotations, library)
 				local param = table.remove(parameters)
 				local problem = not param.is_known and not excused[param.node] and check_parameters.find(param, file.path)
 				if problem then
+					if kept then
+						-- What was demanded of it, as nothing is left of that below.
+						kept.demanded[param.node] = { kind = "var", level = param.type.level, lower = param.type.lower, upper = param.type.upper, upper_from = param.type.upper_from }
+					end
 					untyped[#untyped + 1] = problem
 					types.give_up(param.type)
 				end

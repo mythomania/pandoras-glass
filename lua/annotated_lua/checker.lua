@@ -16,6 +16,8 @@
 --   check.forget(path): makes it as if this file hadn't been checked, so that it can be checked again with another source. Only for the one that was walked
 --     last, if none of the others requires it, directly or not
 --   check.file_of(object): of interface.lua, for the types in facts
+-- check.types: of types.lua, for the types in facts, with string_library: what a String has as fields
+-- check.file(path) -> { type_names(), type_named(name) } of a file that was checked: what it declares, for those that require it
 -- check(path); check.errors() -> all errors so far, in the form of lua/annotated_lua/source_file.lua, sorted
 -- check.facts(path): see facts.lua. check.checked() -> the paths of all files that were checked, each after those it requires
 local new_assigned = require("annotated_lua.assigned")
@@ -124,6 +126,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 	local library = { globals = read_library(state, types, annotations), instead = signatures.instead }
 	state.string_library = { kind = "table", declared = true, name = "String", fields = library.globals.string.fields,
 		order = {} }
+	types.string_library = state.string_library
 
 	local interface = new_interface(state, types, library.globals, cache)
 
@@ -476,7 +479,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 				places = { { file = path, from = put.from, to = put.to, text = messages.label.put } } })
 		end)
 		types.check_counts()
-		close(type, named_types, path)
+		close(type, named_types, path, chunk)
 		report_names(result.file, own.errors, found.annotations)
 		result.is_checked = true
 		if #state.extended == 0 then
@@ -537,7 +540,9 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 
 	return setmetatable({ resolve = resolve, find_kept = kept and find_kept, is_done = function(path)
 		return results[path] ~= nil
-	end, forget = forget, file_of = interface.file_of, facts = function(path)
+	end, forget = forget, file_of = interface.file_of, types = types, file = function(path)
+		return results[path] and results[path].is_checked and with_types(path).file
+	end, facts = function(path)
 		return results[path] and results[path].facts
 	end, checked = function()
 		return checked

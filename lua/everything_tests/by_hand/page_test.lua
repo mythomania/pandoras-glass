@@ -45,6 +45,7 @@ local floor = math.floor
 -- Always the same after the same seed (Park and Miller's).
 local drawn = 1
 local function seeded(seed) drawn = (seed * 7919 + 1) % 2147483647 end
+--: is_function(seeded, { Number }, {})
 -- A whole number from a to b, or from 1 to a.
 local function random(a, b)
 	--: is(a, Number)
@@ -79,6 +80,7 @@ local function hex(color)
 	--: is(color, Optional(Number))
 	return ("%08x"):format(color or 0)
 end
+--: is_function(hex, { Optional(Number) }, { String })
 
 -- Written when the dialog of a page opens.
 local opened = changes.new()
@@ -106,6 +108,7 @@ local function bmp_of(px, w, h, stride)
 		for i = 1, bytes do out[i] = string.char(floor(n / 256 ^ (i - 1)) % 256) end
 		return table.concat(out)
 	end
+	--: is_function(number, { Number, Number }, { String })
 	local size = (w * 3 + w % 4) * h
 	local out = { "BM", number(54 + size, 4), number(0, 4), number(54, 4), number(40, 4), number(w, 4), number(h, 4), number(1, 2), number(24, 2),
 		number(0, 4), number(size, 4), number(2835, 4), number(2835, 4), number(0, 8) }
@@ -116,6 +119,7 @@ local function bmp_of(px, w, h, stride)
 	end
 	return table.concat(out)
 end
+--: is_function(bmp_of, { memory.UInt32s, Number, Number, Number }, { String })
 local function cat() return { address = "cat.bmp", w = CAT.w, h = CAT.h } end
 --: is(cat, filling_css.Pictures)
 
@@ -159,6 +163,7 @@ local function box_in(node, seen, at)
 	if at <= #seen and under and under.name == (node.path:match("^(.*)/") or "") .. "/#1" and under.kind == "box" then under.colors[3] = box.colors[3]
 	else table.insert(seen, at, box) end
 end
+--: is_function(box_in, { tree.Node, List(Seen), Number }, {})
 
 local function lines_in(node, words, color, seen)
 	--: is(node, tree.Node)
@@ -178,6 +183,7 @@ local function lines_in(node, words, color, seen)
 		end
 	end
 end
+--: is_function(lines_in, { tree.Node, String, Number, List(Seen) }, {})
 
 -- last: gets what stands at the end of a page, though it is shown from where it is opened.
 local function walk(node, seen, last)
@@ -250,6 +256,7 @@ local function window(case, page, kept, w, rtl, scale)
 	local function away()
 		if fills then t.input:move(w - 1, (case.high or HIGH) - 1) else t.input:move(0, 0) end
 	end
+	--: is_function(away, {}, {})
 	if fills and (not act or act.does == "focus") then
 		away()
 		t:settle()
@@ -338,6 +345,7 @@ local function told(one)
 	for i, n in ipairs(one.numbers) do numbers[i] = ("%.2f"):format(n) end
 	return one.kind .. " " .. one.name .. " at " .. table.concat(numbers, " ") .. " in " .. table.concat(one.colors, " ")
 end
+--: is_function(told, { Optional(Seen) }, { String })
 
 -- Firefox makes each field a whole number of pixels high, which moves what is below it.
 local FIELD_OFF = 0.5
@@ -619,6 +627,7 @@ local function browser(kind)
 		or kind == "chromium" and support.program("CHROMIUM", "chromium", "", "") or nil
 	return bun or "", path or ""
 end
+--: is_function(browser, { String }, { String, String })
 
 -- All cases, in both directions and at each of their sizes.
 -- scale: how much larger than usual the person wants text; 1 if it's nil.
@@ -772,6 +781,7 @@ local function check(kind, cases, scale)
 	if not keep then directory.remove() end
 	if not done then error((why or "") .. (keep and "\nThe pages are in " .. directory.path or ""), 0) end
 end
+--: is_function(check, { String, List(Case), Optional(Number) }, {})
 
 -- Each word ----------------------------------------------------------------------------------------
 
@@ -796,6 +806,7 @@ end
 --: is_function(count_source, { List(String) }, { controls.Source })
 
 local function nothing() end
+--: is_function(nothing, {}, {})
 
 -- Everything there is, once or twice. row_look, cells: the rules of the table.
 local function sample(sheet, kept)
@@ -1214,6 +1225,7 @@ local function some(most)
 	for i = 1, random(1, most) do words[i] = TEXTS[random(#TEXTS)] or "" end
 	return table.concat(words, " ")
 end
+--: is_function(some, { Number }, { String })
 
 local function maybe(chance) return random(1000) <= chance * 1000 end
 --: is_function(maybe, { Number }, { Boolean })
@@ -1328,6 +1340,7 @@ local function any_condition(w, around)
 	if #around > 0 and which ~= 5 and maybe(0.25) then w.within = around[random(#around)] end
 	if maybe(0.15) then w.below = random(30, 60) end
 end
+--: is_function(any_condition, { looks.When, List(String) }, {})
 
 local function any_rule(kind, around, holds)
 	--: is(kind, String)
@@ -1369,11 +1382,13 @@ local function name_for(made, kind)
 	made.count = made.count + 1
 	return kind .. "-" .. made.count
 end
+--: is_function(name_for, { Made, String }, { String })
 
 local function is_tiles(lay)
 	--: is(lay, Optional(lays.Lay))
 	return lay ~= nil and lay.kind == "tiles"
 end
+--: is_function(is_tiles, { Optional(lays.Lay) }, { Boolean })
 
 -- Firefox gets no tiles in groups. Elsewhere they have no widest width there: how many columns that makes in something that
 -- is as wide as what is in it depends in browsers on what that is.
@@ -1453,6 +1468,7 @@ local function like_a_field(rule)
 	rule.across, rule.before, rule.after, rule.line = 0, nil, nil, nil
 	for _, w in ipairs(rule.when or {}) do w.across, w.before, w.after, w.line = nil, nil, nil, nil end
 end
+--: is_function(like_a_field, { looks.Rule }, {})
 
 -- What can't be said of a mark.
 local function like_a_mark(rule)
@@ -1464,6 +1480,7 @@ local function like_a_mark(rule)
 		if not w.within then w.active, w.open, w.off = nil, nil, nil end
 	end
 end
+--: is_function(like_a_mark, { looks.Rule }, {})
 
 -- One of the kinds that came later. The same as in any_thing holds for what is as wide as a field.
 function any_other(made, path, around, deep)
