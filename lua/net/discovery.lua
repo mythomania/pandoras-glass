@@ -68,7 +68,6 @@ function M.read(document)
 				fields[#fields + 1] = { name = name, type = own_type, is_required = parameter.required == true, about = text_of(parameter.description), usual = parameter.default }
 				local is_path = parameter.location == "path"
 				places[#places + 1] = { field = name, name = name, is = is_path and "path" or "query", style = is_path and "simple" or "form", is_exploded = not is_path }
-				parameter.required = nil
 			end
 		end
 		local method = text_of(own.httpMethod) or "GET"
