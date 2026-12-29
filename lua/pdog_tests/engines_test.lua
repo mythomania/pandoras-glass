@@ -1,5 +1,7 @@
 -- What pages from strangers are made into for the engines that show them (lua/pages/framed.lua, steering.lua).
-local support = ...
+local handed = require("pdog_tests.handed")
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 local steering = require("pages.steering")
 local M = {}
 

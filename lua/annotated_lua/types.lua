@@ -1235,11 +1235,11 @@ return function(state)
 	end
 
 	-- Checks a key that is written in the program against what the index of a table takes. demand?: the site that uses it,
-	-- which isn't state.site if the table only gets there now
+	-- which isn't state.site if the table only gets there now. One of another file doesn't count: what is wrong is in this one
 	local function constrain_key(key, table, demand)
 		local before = state.site
 		state.site = key_site(before)
-		if demand and state.site.node.value ~= key then
+		if demand and demand.file == state.site.file and state.site.node.value ~= key then
 			state.site = key_site(demand)
 		end
 		constrain(literal(key), index_of(table).key.set, state.site, state.site)
@@ -1376,7 +1376,7 @@ return function(state)
 				end
 			end
 		else
-			entry = { value = value, set = value, table = table }
+			entry = { value = value, set = value, held_by = table }
 		end
 		return types.add_field(table, key, entry), table
 	end
@@ -1409,7 +1409,7 @@ return function(state)
 		if not entry and is_followed and table.open and not table.class and not table.bound then
 			types.incomplete(table, key, state.site)
 			local value = var(table.level)
-			entry, owner = { value = value, set = value, table = table }, table
+			entry, owner = { value = value, set = value, held_by = table }, table
 			-- Its index gets nothing, as that would be a second error.
 			table.fields[key] = entry
 		end

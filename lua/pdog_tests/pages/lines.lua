@@ -1,5 +1,7 @@
 -- What the tests of HTML have in common: a tree as lines, as html5lib's tests write it, and values of JSON.
-local support = ...
+local handed = require("pdog_tests.handed")
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 local eq = support.eq
 local json = require("web.json")
 local tree = require("pages.tree")

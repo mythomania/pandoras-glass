@@ -5,14 +5,18 @@
 --
 -- Lua's patterns match bytes, a regular expression with `u` matches characters. They agree on what is ASCII, and on any
 -- number of other characters together, but not on a single one: `.` is only the first byte of "é".
+--: PatternUse = OneOf("test", "text", "all")
 local CLASSES = { a = "A-Za-z", c = "\\x00-\\x1f\\x7f", d = "0-9", l = "a-z", p = "!-\\/:-@\\[-`\\{-~", s = "\\t-\\r ", u = "A-Z",
 	w = "A-Za-z0-9", x = "0-9A-Fa-f", z = "\\x00" }
 
-local CONTROLS = { ["\t"] = "\\t", ["\n"] = "\\n", ["\r"] = "\\r" }
+-- What `%c` matches, by the character
+local CONTROLS = { ["\127"] = "\\x7f" }
+for byte = 0, 31 do CONTROLS[string.char(byte)] = ("\\x%02x"):format(byte) end
+CONTROLS["\t"], CONTROLS["\n"], CONTROLS["\r"] = "\\t", "\\n", "\\r"
 
 local SINGLE = "'.', '%A' or '[^...]' without '*' or '+' behind it, which is one byte in Lua and one letter in JavaScript"
 
-return function(pattern, use)
+local function regular(pattern, use)
 	if pattern:find("[\128-\255][*+?-]") then
 		return nil, "a '*', '+', '-' or '?' after a non-ASCII character"
 	end
@@ -29,6 +33,7 @@ return function(pattern, use)
 		local set = CLASSES[letter:lower()]
 		return set, letter:find("%u") ~= nil
 	end
+	--: is_function(class, { String }, { Optional(String), Boolean })
 
 	while at <= #pattern do
 		local char = pattern:sub(at, at)
@@ -66,7 +71,9 @@ return function(pattern, use)
 			local first = at
 			while pattern:sub(at, at) ~= "]" or at == first do
 				local one = pattern:sub(at, at)
-				if one:byte() >= 128 then
+				if one == "" then
+					return nil, "a '[' without a ']'"
+				elseif one:find("[\128-\255]") then
 					return nil, "non-ASCII characters in '[]'"
 				elseif one == "%" then
 					local letter = pattern:sub(at + 1, at + 1)
@@ -112,6 +119,8 @@ return function(pattern, use)
 		return nil, "a pattern that can match an empty string"
 	end
 	-- A line can't end in a regular expression.
-	local text = table.concat(parts):gsub("%c", function(char) return CONTROLS[char] or ("\\x%02x"):format(char:byte()) end)
+	local text = table.concat(parts):gsub("%c", CONTROLS)
 	return text, captures
 end
+--: is_function(regular, { String, PatternUse }, { Optional(String), OneOf(String, Number) })
+return regular

@@ -5,7 +5,7 @@
     bin/pdog start=annotated_lua.run all.lua                          # the whole repository
     git ls-files -z '*.lua' | bin/pdog start=annotated_lua.run check.lua lua/text/editor.lua  # one file and everything it requires
 
-`lua/annotated_lua/run.lua` runs any program of that folder so, with the words after it as its arguments. The second command needs the list of Lua files on standard input to resolve `require`. `lua/annotated_lua/all.lua` type-checks the files listed as `typed` in
+`lua/annotated_lua/run.lua` runs any program of that folder so, with the words after it as its arguments. The second command needs the list of Lua files on standard input to resolve `require`. `lua/annotated_lua/all.lua` type-checks the files listed as `typed_places` in
 `lua/pdog/conventions.lua`, and checks only syntax and names in the others. `untyped` in the same file lists the exceptions, mostly FFI code and process entry points, with reasons.
 
 **Guarantee:** an accepted program never indexes, calls or does arithmetic on a value of the wrong type, and `nil` never appears where the type

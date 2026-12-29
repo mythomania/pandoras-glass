@@ -39,7 +39,7 @@ lua/bind/expressions.lua: Value Cursor Type Param Field Record Types
 lua/bind/fields.lua: Index Level Only Said Condition Within Field About Found Base
 lua/bind/ids.lua: Owner Kind Kept
 lua/bind/kept.lua: Entry Span Asking
-lua/bind/library.lua: Trouble Where Problem
+lua/bind/library.lua: Trouble
 lua/bind/library_file.lua: File
 lua/bind/memory.lua: Bytes View Memory
 lua/bind/passing.lua: Leaf
@@ -1204,17 +1204,17 @@ lua/writing/unclosed.lua: Patch
 lua/writing/unpacking.lua: Options Places Question
 lua/x11/clipboard.lua: Stream Options Got Reading Sending Client
 lua/pdog_tests/asking_test.lua: Late
-lua/pdog_tests/by_hand/page_test.lua: Directory Png Support Act Case Seen Said Asked Made Drawn
+lua/pdog_tests/by_hand/page_test.lua: Png Act Case Seen Said Asked Made Drawn
 lua/pdog_tests/by_hand/pages_laid_test.lua: Directory
-lua/pdog_tests/by_hand/pages_styles_test.lua: Directory Support Made
-lua/pdog_tests/by_hand/plane_test.lua: Directory Support State
-lua/pdog_tests/connecting_test.lua: Support Written Started
+lua/pdog_tests/by_hand/pages_styles_test.lua: Made
+lua/pdog_tests/by_hand/plane_test.lua: State
+lua/pdog_tests/connecting_test.lua: Written Started
 lua/pdog_tests/html_test.lua: Line
+lua/pdog_tests/handed.lua: Request Size Directory
 lua/pdog_tests/noted.lua: Saved Noted
 lua/pdog_tests/page/plane.lua: Model
 lua/pdog_tests/page/things.lua: Tree Got Ids Found Ended Place Count Songs Handed
 lua/pdog_tests/pages/lines.lua: Line
-lua/pdog_tests/screen_reader_test.lua: Support Texts Shown
-lua/pdog_tests/ui_test.lua: Support Root
-lua/pdog_tests/ui_window_test.lua: Request Size Support
-lua/pdog_tests/web_test.lua: Support Songs Clock Tab Desk
+lua/pdog_tests/screen_reader_test.lua: Texts Shown
+lua/pdog_tests/ui_test.lua: Root
+lua/pdog_tests/web_test.lua: Songs Clock Tab Desk

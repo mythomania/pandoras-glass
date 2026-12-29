@@ -40,7 +40,7 @@ local function count(folder)
 		elseif path:sub(-4) == ".lua" then
 			wanted["check_names.lua"] = wanted["check_names.lua"] + 1
 			local typed, later = 0, 0
-			for _, directory in ipairs(repository.typed) do typed = path:find(directory, 1, true) == 1 and math.max(typed, #directory) or typed end
+			for _, directory in ipairs(repository.typed_places) do typed = path:find(directory, 1, true) == 1 and math.max(typed, #directory) or typed end
 			for _, directory in ipairs(repository.not_yet_typed) do later = path:find(directory, 1, true) == 1 and math.max(later, #directory) or later end
 			if typed > later and not repository.untyped[path] then wanted["check.lua"] = wanted["check.lua"] + 1 end
 		end

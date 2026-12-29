@@ -1,9 +1,8 @@
 -- What elements look like by lua/pages/styles.lua, and what it says it doesn't do: against what a browser says of the same random pages. Whatever differs has to be among what is outside of the
 -- subset, so that nothing goes wrong without a word.
---: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
---: Support = { root = String, eq = Function({ Number, Number, String }, {}), directory = Function({}, { Directory }), run = Function({ Number, String, String, String, String }, { Boolean, String }), program = Function({ String, String, Optional(String), Optional(String) }, { Optional(String) }), setting = Function({ String, Number }, { Number }) }
+local handed = require("pdog_tests.handed")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
---: is(support, Support)
+--: is(support, handed.Support)
 local css = require("pages.css")
 local eq = support.eq
 local html = require("pages.html")
@@ -355,7 +354,6 @@ function T.random_styles_are_what_chromium_says()
 			-- Everything can come from what is around it: "inherit" is said of anything.
 			for name in pairs(parent and unsure[parent] or {}) do not_sure[name] = true end
 			for _, mark in ipairs(one.computed.marks) do about(mark, not_sure) end
-			unsure[element] = not_sure
 			local style = one.computed.style
 			local got = written(style)
 			for _, which in ipairs({ "before", "after" }) do
@@ -365,6 +363,7 @@ function T.random_styles_are_what_chromium_says()
 					if mark.what:find("^content") or mark.what:find("^all") or mark.what:find("^%-%-") then not_sure[which] = true end
 				end
 			end
+			unsure[element] = not_sure
 			for name, value in pairs(got) do
 				local want = own[name]
 				if type(want) == "string" and not not_sure["*"] and not not_sure[name] then

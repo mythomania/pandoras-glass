@@ -1,6 +1,8 @@
 -- Regular expressions (text.pattern).
+local handed = require("pdog_tests.handed")
 local pattern = require("text.pattern")
-local support = ...
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 local eq = support.eq
 local T = {}
 
@@ -43,12 +45,12 @@ function T.capitals()
 end
 
 function T.groups()
-	local one = pattern.new("(\\w+)=(\\d+)|(x)", false)
-	local match = one.find("a b=12", 0)
-	eq(match.from, 2) eq(match.groups[1].to, 3) eq(match.groups[2].from, 4) eq(match.groups[3], nil)
+	local match = assert((assert(pattern.new("(\\w+)=(\\d+)|(x)", false)).find("a b=12", 0)))
+	local name, number = assert(match.groups[1]), assert(match.groups[2])
+	eq(match.from, 2) eq(name.to, 3) eq(number.from, 4) eq(match.groups[3] == nil, true)
 	-- What a branch saved that led nowhere isn't there afterwards.
-	eq(pattern.new("(?:(a)b|ac)", false).find("ac", 0).groups[1], nil)
-	eq(pattern.new("hel+o wor", false).needs, "o wor") eq(pattern.new("a|b", false).needs, nil)
+	eq(assert((assert(pattern.new("(?:(a)b|ac)", false)).find("ac", 0))).groups[1] == nil, true)
+	eq(assert(pattern.new("hel+o wor", false)).needs, "o wor") eq(assert(pattern.new("a|b", false)).needs, nil)
 end
 
 function T.what_is_wrong()
@@ -61,7 +63,7 @@ end
 -- With backtracking alone these would take years.
 function T.never_long()
 	eq(all("(a*)*b", ("a"):rep(20000)), "") eq(all("(a|a)*b", ("a"):rep(20000)), "") eq(all("(x+x+)+y", ("x"):rep(20000)), "")
-	eq(pattern.new("(a*)*", false).find("aab", 0).to, 2)
+	eq(assert((assert(pattern.new("(a*)*", false)).find("aab", 0))).to, 2)
 end
 
 return T

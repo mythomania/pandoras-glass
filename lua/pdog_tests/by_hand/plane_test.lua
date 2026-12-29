@@ -9,6 +9,7 @@
 --   pinch X Y FROM TO: two fingers, that far apart; a window isn't told of them yet, so there the plane is
 --   again: as after the next start
 -- "== NAME" begins anew; "== rtl NAME" from right to left.
+local handed = require("pdog_tests.handed")
 local elements = require("ui.elements")
 local images = require("text.glyphs")
 local keeping = require("ui.kept")
@@ -23,10 +24,8 @@ local shown = require("ui.shown")
 local trials = require("ui.trial")
 local changes = require("things.changes")
 
---: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
---: Support = { root = String, BUNDLED = String, read = Function({ String }, { String }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, directory = Function({}, { Directory }), LONGEST = Number, run = Function({ Number, String, String, Optional(String), Optional(String), Optional(String) }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }), through_text = Function({ keeping.Saved }, { keeping.Saved }) }
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
---: is(support, Support)
+--: is(support, handed.Support)
 
 local W, H, BAR = 760, 520, 14
 -- Logical pixels. Browsers scroll to whole ones, before a step and after it, and lay out in 64ths. What it was off by already grows with the scale.
@@ -390,9 +389,9 @@ end
 local DOT = "BM" .. "\58\0\0\0" .. "\0\0\0\0" .. "\54\0\0\0" .. "\40\0\0\0" .. "\1\0\0\0" .. "\1\0\0\0" .. "\1\0" .. "\24\0" .. ("\0"):rep(24) .. "\80\120\200\0"
 
 local function write_page(directory)
-	--: is(directory, Directory)
+	--: is(directory, handed.Directory)
 	directory.write("base.css", pages.BASE)
-	directory.write("letters.ttf", support.read(support.BUNDLED))
+	directory.write("letters.ttf", assert(support.read(support.BUNDLED)))
 	directory.write("map.bmp", DOT)
 	directory.write("same.css", ('@font-face { font-family: Same; src: url(letters.ttf); } html { font-family: Same; line-height: 1.485; } figure::-webkit-scrollbar { width: %dpx; height: %dpx; }'):format(BAR, BAR))
 	for name, rtl in pairs({ plane = false, plane_rtl = true }) do
@@ -402,7 +401,7 @@ local function write_page(directory)
 		directory.write(name .. ".html", pages.html(page, { language = "en", rtl = rtl, rows = 1, styles = { "base.css", "plane.css", "same.css" }, scripts = { "plane_program.js" },
 			pictures = function() return { address = "map.bmp", w = 12, h = 18 } end }))
 	end
-	directory.write("plane_program.js", support.read(support.root .. "/data/tests/page/plane_program.js"))
+	directory.write("plane_program.js", assert(support.read(support.root .. "/data/tests/page/plane_program.js")))
 	local built, problem = support.run(60, support.root .. "/bin/pdog", "start=annotated_lua.run", "page.lua", directory.path, "lua/pdog_tests/page/plane.lua", "lua/in_page/showing.lua")
 	if not built then error("lua/annotated_lua/page.lua: " .. problem, 0) end
 end

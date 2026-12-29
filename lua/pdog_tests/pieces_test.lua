@@ -1,7 +1,9 @@
 -- A text as a tree of pieces (text.pieces), against the same edits on a string.
+local handed = require("pdog_tests.handed")
 local pieces = require("text.pieces")
 local brackets = require("data.brackets")
-local support = ...
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 
 local eq = support.eq
 
@@ -9,7 +11,10 @@ local T = {}
 
 local BITS = { "a", "word ", "\n", "\r\n", "\r", "é", "日本", "👩", "\128\191\191\191\191", ("long "):rep(700), ("x\r\n"):rep(500) }
 
-local function deep(all) return math.max(1, all.height) end
+local function deep(all)
+	--: is(all, pieces.Pieces)
+	return math.max(1, all.height)
+end
 
 -- From nothing on, and from a string that is long enough to stay one.
 local function edited(text)
@@ -23,7 +28,7 @@ local function edited(text)
 	for i = 1, 3000 do
 		local from = random(#text + 1)
 		local to = math.min(#text, from + (random(4) == 0 and random(5000) or random(4)))
-		local new = random(5) == 0 and "" or BITS[random(#BITS) + 1]
+		local new = random(5) == 0 and "" or assert(BITS[random(#BITS) + 1])
 		text = text:sub(1, from) .. new .. text:sub(to + 1)
 		all = pieces.replaced(all, from, to, new)
 		if i % 50 == 0 then
@@ -40,8 +45,9 @@ local function edited(text)
 			end
 			eq(pieces.measured(all, pieces.lines)[1], #starts - 1)
 			local line = random(#starts) + 1
-			eq(pieces.line_start(all, line), starts[line])
-			eq(pieces.before(all, starts[line], pieces.lines)[1], line - 1)
+			local start = assert(starts[line])
+			eq(pieces.line_start(all, line), start)
+			eq(pieces.before(all, start, pieces.lines)[1], line - 1)
 			states[#states + 1] = { text = text, all = all }
 		end
 	end
@@ -64,7 +70,7 @@ function T.parts_of_a_long_string()
 		local out = {}
 		local function go(one)
 			local left, right = pieces.halves(one)
-			if left then
+			if left and right then
 				go(left)
 				return go(right)
 			end
@@ -93,11 +99,12 @@ function T.code_points()
 	local utf8 = require("unicode.utf8")
 	local text = ("a é\n日本語 👩‍👧x"):rep(9000)
 	local _, starts = utf8.decode(text)
-	local all = pieces.replaced(pieces.of(text), starts[5001], starts[5003], "")
-	all = pieces.replaced(all, starts[5001], starts[5001], text:sub(starts[5001] + 1, starts[5003]))
+	local from, to = assert(starts[5001]), assert(starts[5003])
+	local all = pieces.replaced(pieces.of(text), from, to, "")
+	all = pieces.replaced(all, from, from, text:sub(from + 1, to))
 	assert(pieces.whole(all) == text)
 	for i = 1, #starts + 20, 37 do
-		local at = starts[math.min(i, #starts)]
+		local at = assert(starts[math.min(i, #starts)])
 		assert(pieces.point_start(all, i - 1) == at)
 		assert(pieces.points_before(all, at) == math.min(i, #starts) - 1)
 	end

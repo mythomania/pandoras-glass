@@ -1,9 +1,11 @@
 -- Texts in other encodings than UTF-8 (lua/unicode/encodings.lua).
+local handed = require("pdog_tests.handed")
 local encodings = require("unicode.encodings")
 local json = require("web.json")
 local pieces = require("text.pieces")
 local text_files = require("pdog.text_files")
-local support = ...
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 local eq = support.eq
 local T = {}
 
@@ -20,7 +22,7 @@ local SAMPLES = {
 
 function T.the_encoding_is_guessed()
 	for _, one in ipairs(SAMPLES) do
-		local bytes = encodings.encoded(one[2], encodings.new(one[1]))
+		local bytes = assert((encodings.encoded(one[2], encodings.new(one[1]))))
 		eq((encodings.decoded(bytes, one[1])), one[2], one[1])
 		eq(encodings.guessed(bytes, nil), one[1], one[2])
 	end
@@ -79,21 +81,23 @@ function T.a_file_in_parts()
 		end
 		return reader.finish()
 	end
+	--: is_function(read, { String, Number, Optional(String) }, { Optional(text_files.Read) })
 	local LINES = { "\239\187\191one é 👩\r\ntwo\r\n", "one\r\ntwo\nthree\r\n", "a\r\r\nb\r", "a\195\r\nb", "\n" }
 	for _, one in ipairs(SAMPLES) do LINES[#LINES + 1] = encodings.encoded(one[2] .. "\r\n" .. one[2] .. "\r\n", encodings.new(one[1])) end
 	for i, bytes in ipairs(LINES) do
-		local id = SAMPLES[i - 5] and SAMPLES[i - 5][1] or i == 4 and "utf-8" or nil
+		local sample = SAMPLES[i - 5]
+		local id = sample and sample[1] or i == 4 and "utf-8" or nil
 		local text, form = text_files.read((text_files.decoded(bytes, id or "utf-8")))
 		for size = 1, 7 do
-			local found = read(bytes, size, id)
+			local found = assert(read(bytes, size, id))
 			eq(pieces.whole(found.content), text)
 			eq(found.form.ends, form.ends)
 			eq(found.form.mark, form.mark)
 			eq((text_files.writer(found.content, found.form, found.written)()), bytes)
 		end
 	end
-	eq(read("plain, then f\252r", 6, nil).id, "windows-1252")
-	eq(read("a\1b", 2, nil), nil)
+	eq(assert(read("plain, then f\252r", 6, nil)).id, "windows-1252")
+	eq(read("a\1b", 2, nil) == nil, true)
 end
 
 return T

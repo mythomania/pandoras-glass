@@ -72,6 +72,13 @@ all code is gone through once. 2 waits for the rules of form ("Consistency").
 3. **The checker, the tools and the tests are part of the app,** in `lua/`. They lie there, and `lua/pdog/start.lua start=MODULE` starts the checker, the page's
    program, the language server and ssh's question. It loads only what it's asked to start, so that something broken takes nothing else down. Still to do: the tools
    and tests get what they may read, write and start handed instead of taking it, and are started the same way; then types for them.
+   - **Types for them:** the files that have some are in `typed_places` of `lua/pdog/conventions.lua`; 364 have none yet. What the tests are handed has one type, `Support` in
+     `lua/pdog_tests/handed.lua`. Two questions come before most of the rest, both about names that other types have already:
+     - `Support` lacks what 40 tests need and more: `files`, `now_ms`, `sqlite`, `architecture`, `fonts`, `hb` and others. Either the fields get other names, or they are added to the list of exceptions.
+     - The nodes of `syntax.lua`, which most of the checker reads, have `type`, `from`, `to`, `name` and `value`, which 144 to 843 fields of declared types are called already. The same choice, for the whole checker.
+
+     The checker also refuses what some of these files are made of: `pcall` (`syntax.lua`), `coroutine` (`deep.lua`), `select`, and the metamethods `__mode`, `__newindex` and `__call`. The tools use `arg`, `io`, `os` and `dofile`,
+     which goes once they are handed what they need.
    - **One file with `io`, `os` and `ffi`:** "only one file ever is allowed io/os/ffi" (the user). It needs a design of its own. In the way, of what the app itself runs:
      - `lua/linux.lua` and `lua/windows.lua` take `ffi`, files and the environment themselves; `lua/computer.lua` takes the collector and loads them with `dofile`.
      - `lua/bind/raw.lua`, `raw_linux.lua` and `raw_windows.lua` are handed `ffi`, so they don't take it, but have all of it. So do `lua/apart/inside.lua`, `lock.lua` and the
