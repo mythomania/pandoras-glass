@@ -1364,6 +1364,8 @@ function M.new(o)
 	local function toggle_windows()
 		local now, shown = not is_hidden, finder
 		if now and shown then shown.close() end
+		-- As when the app is started by this: its windows come back after it, and are to be seen.
+		if now and #all == 0 then return end
 		o.hiding.set(now, function(ok, why) if ok then is_hidden = now else notice((now and "Can't hide windows" or "Can't show windows") .. (why and ": " .. why or "") .. ".", nil) end end)
 	end
 	quit = function()
