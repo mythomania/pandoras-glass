@@ -150,6 +150,13 @@ might as well think carefully about it".
   or a Btrfs snapshot; elsewhere it has to be kept before the update. In the way: encrypted disks, Secure Boot, small boot partitions, and that there is no
   desktop for windows. It would also help with a full disk, a forgotten password, and getting files off a system that doesn't start.
 - **Going back to the app's own last version.** `bin/everything` deletes the copies of older versions that don't run, so after a broken update there is only git.
+- **Getting what isn't here,** begun with "automatic lsp acquisition? or does that belong as part of a broader thing". It isn't only for programs ("'get me
+  this... *program*' specifically?"): also fonts, dictionaries, models, schemas, extensions. Places to get things from, by the user: "dafont, google fonts",
+  "github, huggingface, maybe gitlab, codeberg, sourcehut, s3/b2/r2 etc", SMB. Installing is separate: "if it has reason to be separate then it just is separate".
+  The assistant's: whoever needs something only says what, and not where it comes from. Some places know projects, versions and licenses, others only hold
+  files. Either it's known what is needed, or somebody looks through a catalog. Where it came from and its license stay with it. Nothing is downloaded without
+  asking, unless a setting allows it. A project can say which version it needs. Schemas are downloaded already, in a way of their own.
+- **Folders on SMB,** such as a NAS or a Windows share: one more implementation of `Folder`, beside SFTP, WebDAV and S3.
 - **Extensions of other programs:** "extension managers for various apps", "updating etc etc". Built for VS Code and its relatives ([extensions.md](extensions.md)). Missing:
   which updates there are, which needs a marketplace to be asked; other programs, GNOME Shell being the next that fits.
 - **Who gets which version:** "phased rollouts should just be compositions", and "same with perhaps a/b testing, feature flags etc". Picking computers, waiting,
