@@ -1,7 +1,7 @@
 // Makes a made-up system to try the sources of installed software against (lua/software/, docs/software.md): a root with the records of Nix, Flatpak, dpkg, pacman
 // and apk, and a home with a Nix profile, programs that are only files, and settings. Nothing in it is real software; every name begins with "trial".
 //
-//   bun tools/software/trial_root.js ROOT HOME DATA_HOME CONFIG_HOME [CONFIGURATION]
+//   bun data/tests/software/trial_root.js ROOT HOME DATA_HOME CONFIG_HOME [CONFIGURATION]
 //
 // CONFIGURATION: which NixOS configuration ROOT/etc/nixos has (lua/software/nixos_configuration.lua): "plain" (the default): configuration.nix with an import,
 //   older than the system. "flake": the same behind a flake.nix. "newer": as plain, but changed after the system was built. "none": no configuration.

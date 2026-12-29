@@ -963,7 +963,7 @@ comparison; "CI (full)" is those and `check/run tests/all.lua` on Linux x86-64, 
 - **Nothing recorded what built the binaries that are there.** No file named a compiler, a system or a run for any of them, and
   `native/linux-x86_64/libffmpeg.so` isn't the build whose checksum `lua/film/libraries.lua` has (the same size, another SHA-256).
   `data/built_from_source/vendored.txt` records them now as "by-hand" with the pins of today, so that the first run doesn't put all 104 MB into the history a second
-  time. Left out are the two `libcolors.so` for Linux, which are older than the last change of `tools/colors.c`: the first run builds those two
+  time. Left out are the two `libcolors.so` for Linux, which are older than the last change of `data/c/colors/source/colors.c`: the first run builds those two
   (0.5 MB). Open: whether everything should be built once by the workflow, so that each binary has a run that made it; that adds about 50 MB to what
   a clone downloads. To do it, delete a unit's lines from `data/built_from_source/vendored.txt`, or the file.
 - **The workflow commits to the branch it was started on,** as crescent's does, and what it commits has run nowhere: the libraries for Windows would

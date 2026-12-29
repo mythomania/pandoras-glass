@@ -27,7 +27,7 @@ local programs = dofile(ROOT .. "/lua/programs.lua")(ROOT, modules)
 local sources = modules.load(ROOT .. "/lua/built_from_source/sources.lua")()(programs)
 local platforms = modules.load(ROOT .. "/lua/built_from_source/platforms.lua")()(programs)
 local files, get, must = programs.files, programs.get, programs.must
-local here = programs.root .. "/tools"
+local here = programs.root .. "/data/built_from_source"
 
 -- The libraries that a program asks for
 local function needed(readelf, program)

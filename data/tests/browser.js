@@ -7,7 +7,7 @@
 // focus, what else is so (dark, still, no_hover), its name and "painted" if there has to be a picture of it, too, DIR/NAME.png. DIR/NAME.out: a line for each painted box and each line of text, as page_test reads
 // them. DIR/NAME.so: what is hovered, pressed and focused in the page. The browser is driver.js's.
 import fs from "node:fs";
-import { launch } from "../../tools/css/driver.js";
+import { launch } from "../browsers/driver.js";
 
 const [kind, binary, dir, font] = process.argv.slice(2);
 // How large the person wants text, 16 if they didn't say.

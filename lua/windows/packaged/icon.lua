@@ -1,4 +1,4 @@
--- Draws tools/windows/everything.ico, a placeholder until the program has an icon of its own: the six dots of the handle beside each window, which isn't meant as a design. Whatever else is put into that file is used
+-- Draws data/built_from_source/windows/everything.ico, a placeholder until the program has an icon of its own: the six dots of the handle beside each window, which isn't meant as a design. Whatever else is put into that file is used
 -- as well, after lua/built_from_source/luajit.lua.
 --
 --   bin/luajit lua/windows/packaged/icon.lua
@@ -66,6 +66,6 @@ for i, size in ipairs(SIZES) do
 	head[#head + 1] = number(size % 256, 1):rep(2) .. "\0\0" .. number(1, 2) .. number(32, 2) .. number(#bodies[i], 4) .. number(at, 4)
 	at = at + #bodies[i]
 end
-local file = assert(io.open(root .. "/tools/windows/everything.ico", "wb"))
+local file = assert(io.open(root .. "/data/built_from_source/windows/everything.ico", "wb"))
 file:write(table.concat(head), table.concat(bodies))
 file:close()

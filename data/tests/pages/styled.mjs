@@ -3,7 +3,7 @@
 // <directory>/taken.json: whether the browser takes each. The pages run no scripts.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { launch } from "../../../tools/css/driver.js";
+import { launch } from "../../browsers/driver.js";
 
 const [binary, directory] = process.argv.slice(2);
 

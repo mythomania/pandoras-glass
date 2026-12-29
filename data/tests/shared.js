@@ -5,7 +5,7 @@
 // DIR/link and DIR/link2: links; it waits for them. It writes a number and what the program has to do into DIR/ask, and
 // goes on when that number is in DIR/did. DIR/out: what was not as it should be, a line for each; it comes last.
 import fs from "node:fs";
-import { launch, PATIENCE } from "../../tools/css/driver.js";
+import { launch, PATIENCE } from "../browsers/driver.js";
 
 const [kind, binary, dir] = process.argv.slice(2);
 const wrong = [], browsers = [];

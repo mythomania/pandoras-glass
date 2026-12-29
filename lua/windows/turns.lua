@@ -1,7 +1,7 @@
 -- waiting.lua's Waiting on Windows, and what is asked whether it's ready each time something happened.
 --
 --   turns(c, log) -> { watch, wake, wait }; log(message) hears of a handler that failed, which is then no longer called
---   watch(is_ready, handler) -> stop. handler() runs whenever is_ready() after something happened. What makes it ready has to be something of tools/win, as only that ends the waiting
+--   watch(is_ready, handler) -> stop. handler() runs whenever is_ready() after something happened. What makes it ready has to be something of data/c/win/source, as only that ends the waiting
 local win = require("c.win")
 
 --: Watched = { is_ready = Function({}, { Boolean }), handler = Function({}, {}) }

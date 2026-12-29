@@ -68,7 +68,7 @@ Interlaced pictures contain the even lines of one moment and the odd lines of th
 - **They're detected per picture.** The field that is shown first is kept, and the other lines are interpolated, using also the pictures before and after. It's automatic, and also works in films that contain both kinds.
 - **One picture per picture in the file,** so that numbers, times and `picture_after` work as in other films. The second field isn't shown, so 25 pictures per second stay 25 instead of 50, and fast motion is less smooth than on a television.
 - **The result doesn't depend on how the picture was reached.** So the previous picture is decoded as well. Only `key_picture` skips this, and its interpolated lines can differ slightly.
-- **The algorithm is FFmpeg's bwdif** (LGPL). We don't export FFmpeg's filter functions, because calling them on an unconnected filter reads invalid memory. The library only has our function `comb_remove` in `tools/comb.c`, which takes three pictures and keeps no state.
+- **The algorithm is FFmpeg's bwdif** (LGPL). We don't export FFmpeg's filter functions, because calling them on an unconnected filter reads invalid memory. The library only has our function `comb_remove` in `data/c/ffmpeg/source/comb.c`, which takes three pictures and keeps no state.
 - **Limits:** a picture that is wrongly marked as interlaced loses some sharpness where it moves, and an unmarked one keeps its comb artifacts. Telecined films aren't restored. Packed raw formats such as UYVY aren't deinterlaced.
 
 ## Pictures
@@ -109,7 +109,7 @@ Interlaced pictures contain the even lines of one moment and the odd lines of th
 | 8000×8000 as 300×300: JPEG, PNG, WebP, TIFF | 0.15, 0.39, 0.47, 1.4 s | 30, 233, 108, 323 MB |
 | 20,000×20,000 as 300×300: JPEG, progressive JPEG, PNG | 1.3, 2.3, 2.5 s | 183, 1325, 1300 MB |
 
-**Maximum size:** FFmpeg assumes 8 bytes per pixel while the format is unknown and allows 2^31 bytes, about 16,000×16,000 (`av_image_check_size2`). `tools/ffmpeg.patch` changes this to 4 bytes for JPEG and PNG, about 23,000×23,000. It isn't safe for other formats: `libavcodec/pnmdec.c` calculates `width * height * 6` in 32 bits, which overflows from 358 million pixels.
+**Maximum size:** FFmpeg assumes 8 bytes per pixel while the format is unknown and allows 2^31 bytes, about 16,000×16,000 (`av_image_check_size2`). `data/c/ffmpeg/source/ffmpeg.patch` changes this to 4 bytes for JPEG and PNG, about 23,000×23,000. It isn't safe for other formats: `libavcodec/pnmdec.c` calculates `width * height * 6` in 32 bits, which overflows from 358 million pixels.
 JPEGs and PNGs just below the new limit were tested with a build that checks for overflows and invalid memory access.
 
 **Not supported:**
@@ -499,7 +499,7 @@ Both builds have the same version and functions, so `lua/c/ffmpeg.lua` works wit
 - **The small one plays** MP3, MP2, AAC, ALAC, FLAC, Opus, Vorbis, WavPack, Monkey's Audio, AC-3, E-AC-3, WMA 1 and 2, and common WAV and AIFF files, also in MP4, Matroska, WebM, Ogg and CAF.
 - **Both are a single library** with `libdav1d` and zlib included. FFmpeg's own AV1 decoder needs a GPU.
 - **Not included:** encoders, filters except bwdif, devices, network and FFmpeg's programs. Code that isn't there can't have security holes. For a film from the network, the program passes the bytes.
-- **Our changes** are in `tools/ffmpeg.patch` (the size limit for JPEG and PNG) and `tools/comb.c` (deinterlacing). The LGPL requires publishing them.
+- **Our changes** are in `data/c/ffmpeg/source/ffmpeg.patch` (the size limit for JPEG and PNG) and `data/c/ffmpeg/source/comb.c` (deinterlacing). The LGPL requires publishing them.
 
 `data/c/claims/ffmpeg/looked-up.claims` has the checked facts about FFmpeg's functions, each with its place in the source. They were looked up by hand, as FFmpeg's comments have no fixed form. A mistake there can only affect the media process. `AV_NOPTS_VALUE` (-2^63) is the only integer beyond 2^53 that Lua gets.
 

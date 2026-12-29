@@ -1,4 +1,4 @@
--- What Chromium 158 and Firefox 160 know of CSS by name, as they said themselves (tools/css/names.mjs). What neither knows, both leave out, and so do we. What one of them
+-- What Chromium 158 and Firefox 160 know of CSS by name, as they said themselves (data/browsers/names.mjs). What neither knows, both leave out, and so do we. What one of them
 -- knows and we don't is outside of what we show (pages.outside). Left out are the names that begin with -moz-, which only Firefox knows.
 --
 --   known.properties, known.pseudo_classes, known.pseudo_elements: Set(String)

@@ -1,4 +1,4 @@
--- Starts the processes of locked.process, on Windows: LuaJIT anew, in an AppContainer that is given nothing (tools/win/locked.c). If Windows can't do that, none is started. docs/windows.md
+-- Starts the processes of locked.process, on Windows: LuaJIT anew, in an AppContainer that is given nothing (data/c/win/source/locked.c). If Windows can't do that, none is started. docs/windows.md
 --
 --   locked({ c, memory, turns, root, random, notes, now_ms, log }) -> a locked.process StartOther; as windows.system has them. notes: win_shut's
 local lines = require("windows.starting")

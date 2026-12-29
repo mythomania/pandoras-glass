@@ -1,4 +1,4 @@
--- Builds the library that writes WebP, AVIF and GIF (tools/write.c with libwebp, libavif and libaom), and puts it into the user's data folder, where
+-- Builds the library that writes WebP, AVIF and GIF (data/c/write/source/write.c with libwebp, libavif and libaom), and puts it into the user's data folder, where
 -- lua/picture/libraries.lua finds it (lua/built_from_source/at_home.lua).
 --
 --   bin/luajit lua/built_from_source/pictures.lua

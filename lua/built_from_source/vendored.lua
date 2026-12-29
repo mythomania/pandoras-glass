@@ -50,17 +50,17 @@ local LUAJIT = {
 	["linux-gnu-x86_64"] = "bin/luajit-gnu-bin", ["linux-gnu-aarch64"] = "bin/luajit-gnu-aarch64-bin", ["windows-x86_64"] = "bin/luajit.exe bin/everything.exe",
 }
 -- sources: the names in data/built_from_source/sources.txt it is built from. files: the files and folders of the repository that go into it. packages: what apk adds to build it
-local FFMPEG = { sources = "zlib dav1d ffmpeg", files = "tools/ffmpeg.patch tools/comb.c data/c/ffmpeg/comb.h", packages = "meson nasm patch pkgconf" }
+local FFMPEG = { sources = "zlib dav1d ffmpeg", files = "data/c/ffmpeg/source/ffmpeg.patch data/c/ffmpeg/source/comb.c data/c/ffmpeg/comb.h", packages = "meson nasm patch pkgconf" }
 local KINDS = {
 	zlib = { sources = "zlib" }, harfbuzz = { sources = "harfbuzz" }, box3d = { sources = "box3d" }, ffmpeg = FFMPEG, ffmpeg_small = FFMPEG,
 	sqlite = { sources = "sqlite" },
-	tls = { sources = "mbedtls", files = "tools/tls.c tools/tls_config.h data/c/tls" },
+	tls = { sources = "mbedtls", files = "data/c/tls/source/tls.c data/c/tls/source/tls_config.h data/c/tls" },
 	-- data/c/linux: the kernel's headers, which Alpine's compiler doesn't bring
-	colors = { sources = "tree-sitter zlib", files = "tools/colors.c data/c/colors data/c/linux" },
+	colors = { sources = "tree-sitter zlib", files = "data/c/colors/source/colors.c data/c/colors data/c/linux" },
 	languages = { sources = table.concat(sources.names("^arborium%-.*$"), " ") .. " tree-sitter-rust tree-sitter-markdown jinja2-parser jinja2-scanner" },
-	win = { files = "tools/win data/c/win" }, shut = { files = "tools/shut.c data/c/shut" },
+	win = { files = "data/c/win/source data/c/win" }, shut = { files = "data/c/shut/source/shut.c data/c/shut" },
 }
-local WINDOWS_COLORS = { sources = "tree-sitter musl", files = "tools/colors.c data/c/colors" }
+local WINDOWS_COLORS = { sources = "tree-sitter musl", files = "data/c/colors/source/colors.c data/c/colors" }
 
 -- -> { target, name, sources, files, packages, outputs, alpine }, lists of those above. outputs: the files and folders it consists of. alpine: the name in
 -- data/built_from_source/sources.txt of the Alpine Linux it is built in
@@ -80,7 +80,7 @@ local function describe(target, name)
 		if arch then
 			for _, package in ipairs({ "libc6-", "libc6-dev-", "libgcc-dev-", "linux-libc-dev-" }) do add(unit.sources, package .. arch) end
 			add(unit.packages, "clang lld llvm")
-		elseif is_windows then add(unit.files, "tools/windows/everything.c tools/windows/everything.ico tools/windows/luajit.manifest") end
+		elseif is_windows then add(unit.files, "data/built_from_source/windows/everything.c data/built_from_source/windows/everything.ico data/built_from_source/windows/luajit.manifest") end
 		return unit
 	end
 	local kind = is_windows and name == "colors" and WINDOWS_COLORS or KINDS[name]

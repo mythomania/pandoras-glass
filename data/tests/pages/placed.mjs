@@ -2,7 +2,7 @@
 // elements: of each element from <html> on, in their order, the rectangles that it has, as [x, y, w, h], or null if that can't be compared; words: of each word, by its node and what stands between spaces, [text, rectangle, ...], none if it isn't shown. The pages run no scripts.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { launch } from "../../../tools/css/driver.js";
+import { launch } from "../../browsers/driver.js";
 
 const [binary, directory] = process.argv.slice(2);
 

@@ -119,7 +119,7 @@ return {
 		},
 	},
 	-- Where the conventions don't hold, as the names aren't ours: files whose first line says that a program of ours made them, and these, each with the reason.
-	made = { "^[^\n]*[Mm]ade by lua/[%w_/]*from_", "^[^\n]*[Gg]enerated by lua/[%w_/]*from_", "^[^\n]*[Gg]enerated by tools/" },
+	made = { "^[^\n]*[Mm]ade by lua/[%w_/]*from_", "^[^\n]*[Gg]enerated by lua/[%w_/]*from_", "^[^\n]*[Gg]enerated by data/browsers/" },
 	named_by_others = {
 		["lua/web/browser.lua"] = "has what browsers have, under their names",
 		["lua/in_vscode/vscode.lua"] = "has what VS Code hands to extensions, under its names",

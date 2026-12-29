@@ -841,19 +841,19 @@
 --:     documented("ffmpeg 9.1", "data/c/ffmpeg/comb.h:12")
 --      @param before the picture before it, or picture itself if there is none
 --:   keeps_nothing(before)
---:     seen_in_code("ffmpeg 9.1", "tools/comb.c:85")
+--:     seen_in_code("ffmpeg 9.1", "data/c/ffmpeg/source/comb.c:85")
 --      return av_frame_clone(picture);
 --:   is_handle(picture, AVFrame)
 --:     documented("ffmpeg 9.1", "data/c/ffmpeg/comb.h:8")
 --      An interlaced picture has two halves of different moments, one in the even and one in the odd lines. This gives one of
 --:   keeps_nothing(picture)
---:     seen_in_code("ffmpeg 9.1", "tools/comb.c:85")
+--:     seen_in_code("ffmpeg 9.1", "data/c/ffmpeg/source/comb.c:85")
 --      return av_frame_clone(picture);
 --:   is_handle(after, AVFrame)
 --:     documented("ffmpeg 9.1", "data/c/ffmpeg/comb.h:13")
 --      @param after the picture after it, or picture itself if there is none
 --:   keeps_nothing(after)
---:     seen_in_code("ffmpeg 9.1", "tools/comb.c:85")
+--:     seen_in_code("ffmpeg 9.1", "data/c/ffmpeg/source/comb.c:85")
 --      return av_frame_clone(picture);
 --:   is_between(is_second, 0, 1)
 --:     documented("ffmpeg 9.1", "data/c/ffmpeg/comb.h:14")

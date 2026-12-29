@@ -2,7 +2,7 @@ Made by lua/bind/from_headers/keep.lua. docs/c.md, "What is kept between starts"
 version colors 2
 entry colors colors 2 linux-x86_64 colors.h ; data/c/colors/ data/c/LIBC/ ; data/c/claims/colors/looked-up.claims ; ;
 file 00286a5dba888002
-input a3c0c0a25a54b211 data/c/claims/colors/looked-up.claims
+input e509b2dea0af5eab data/c/claims/colors/looked-up.claims
 input - data/c/colors/bits/alltypes.h
 input - data/c/colors/bits/stdint.h
 input 35f5be7c14805baa data/c/colors/colors.h
@@ -35,7 +35,7 @@ input 4f43af0af314b3a7 lua/bind/platforms.lua
 input c7aabb73b92174f4 lua/bind/preprocess.lua
 input 847d056c7eda03eb lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
-input f0be7ebc5b12331c lua/bind/raw_windows.lua
+input ada7660794d933a6 lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
 input e8c964f7acc29605 lua/bind/wrappers.lua

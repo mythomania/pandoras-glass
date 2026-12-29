@@ -39,11 +39,11 @@ local function add(name, path)
 	files[name], names[#names + 1] = path, name
 end
 local git = "git -C " .. quoted(root) .. " "
-for name in said(git .. "ls-files -z bin/everything.exe bin/luajit.exe bin/lua " .. NATIVE .. " lua data licenses tools"):gmatch("[^%z]+") do
+for name in said(git .. "ls-files -z bin/everything.exe bin/luajit.exe bin/lua " .. NATIVE .. " lua data licenses"):gmatch("[^%z]+") do
 	-- What is kept of bindings for Linux
 	if not name:find("^data/c/kept/.*%.linux%-") then add(name, root .. "/" .. name) end
 end
-add("README.txt", root .. "/tools/windows/download.txt")
+add("README.txt", root .. "/data/built_from_source/windows/download.txt")
 for name in ("bin/everything.exe bin/luajit.exe bin/lua/jit/vmdef.lua " .. NATIVE .. "win.dll " .. NATIVE .. "shut.dll " .. NATIVE .. "colors.dll " .. NATIVE .. "ffmpeg.dll " .. NATIVE .. "harfbuzz.dll " .. NATIVE .. "sqlite.dll " .. NATIVE .. "tls.dll"):gmatch("%S+") do
 	assert(files[name], "git doesn't have " .. name)
 end

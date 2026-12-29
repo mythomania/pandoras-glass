@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "../../../page/serve.mjs";
-import { launch } from "../../../tools/css/driver.js";
+import { launch } from "../../browsers/driver.js";
 
 const [kind, binary, directory, width, height, bars] = process.argv.slice(2);
 // As lua/web/server.lua has it.

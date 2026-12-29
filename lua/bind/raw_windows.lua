@@ -1,6 +1,6 @@
 -- The parts of raw.lua that depend on the system, for Windows. raw_linux.lua documents the functions. Like raw.lua, it isn't type-checked and makes no decisions.
 --
--- Paths are in UTF-8, as set in the program's manifest (tools/windows/luajit.manifest):
+-- Paths are in UTF-8, as set in the program's manifest (data/built_from_source/windows/luajit.manifest):
 -- https://learn.microsoft.com/en-us/windows/apps/design/globalizing/use-utf8-code-page
 return function(ffi)
 	local cast = ffi.cast
@@ -22,7 +22,7 @@ return function(ffi)
 		kernel.bind_SetLastError(code)
 	end })
 
-	-- Lua code calls Windows itself through a library of ours (tools/win), like any other library.
+	-- Lua code calls Windows itself through a library of ours (data/c/win/source), like any other library.
 	function system.library()
 		error("libraries of Windows aren't supported yet", 0)
 	end

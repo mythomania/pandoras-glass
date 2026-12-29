@@ -1,4 +1,4 @@
--- What a locked process does to write a picture with the encoders of tools/write.c: locked.process starts it, and picture.writing asks. Its file is what picture.writing wrote: the color
+-- What a locked process does to write a picture with the encoders of data/c/write/source/write.c: locked.process starts it, and picture.writing asks. Its file is what picture.writing wrote: the color
 -- profile, EXIF and XMP, and then each picture after how long it's seen (ms, 4 bytes, the lowest first): red, green, blue, alpha, a byte each.
 --
 --   The one question: width, height, quality, effort, loops, how many pictures, bytes of the profile, bytes of EXIF; and "FORMAT BYTES-OF-XMP" -> the size of the file that it made.

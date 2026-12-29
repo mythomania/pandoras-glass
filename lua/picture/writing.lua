@@ -16,7 +16,7 @@ local results = require("results")
 
 local M = {}
 
--- What the library has (tools/write.c).
+-- What the library has (data/c/write/source/write.c).
 local FORMATS = { webp = true, avif = true, gif = true } --: is(FORMATS, Set(String))
 -- For how long it may calculate (ms): a large AVIF takes minutes. And until it has started.
 local MOST_MS, START_MS = 1800000, 20000

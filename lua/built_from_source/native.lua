@@ -18,7 +18,6 @@ local programs = dofile(ROOT .. "/lua/programs.lua")(ROOT, modules)
 local sources = modules.load(ROOT .. "/lua/built_from_source/sources.lua")()(programs)
 local platforms = modules.load(ROOT .. "/lua/built_from_source/platforms.lua")()(programs)
 local must, read, write, make_dirs, remove_all = programs.must, programs.read, programs.write, programs.make_dirs, programs.remove_all
-local here = programs.root .. "/tools"
 local headers = programs.root .. "/data/c"
 
 local host = platforms.host()
@@ -143,7 +142,7 @@ local function make_ffmpeg(library, exported, flags, dav1d_options, options)
 	must(joined("meson", "setup", "build", "--prefix=" .. prefix, "--libdir=lib", "--buildtype=release", "--default-library=static", "-Denable_tools=false", "-Denable_tests=false",
 		dav1d_options, #cross_options > 0 and "--cross-file=" .. work .. "/cross" or {}), loud(dav1d))
 	must({ "ninja", "-j", jobs, "-C", "build", "install" }, loud(dav1d))
-	must({ "patch", "-p1" }, { at = ffmpeg, output = "error", input = read(here .. "/ffmpeg.patch") })
+	must({ "patch", "-p1" }, { at = ffmpeg, output = "error", input = read(headers .. "/ffmpeg/source/ffmpeg.patch") })
 	must(joined("./configure", "--cc=" .. table.concat(cc, " "), "--ar=" .. ar, "--arch=" .. arch, cross_options,
 		"--pkg-config=pkg-config", "--extra-cflags=-I" .. prefix .. "/include" .. flags, "--extra-ldflags=-L" .. prefix .. "/lib",
 		"--disable-autodetect", "--disable-programs", "--disable-doc", "--disable-debug", "--enable-pic", "--disable-avdevice", options),
@@ -156,7 +155,7 @@ local function make_ffmpeg(library, exported, flags, dav1d_options, options)
 	local ends
 	if is_windows then
 		-- The linker takes no such list for Windows, but one of all names, with those that aren't functions marked.
-		must(joined(cc, "-c", "-O2", "-I.", "-I" .. headers .. "/ffmpeg", "-o", work .. "/comb.o", here .. "/comb.c"), { at = ffmpeg })
+		must(joined(cc, "-c", "-O2", "-I.", "-I" .. headers .. "/ffmpeg", "-o", work .. "/comb.o", headers .. "/ffmpeg/source/comb.c"), { at = ffmpeg })
 		local archives = {}
 		for _, folder in ipairs(programs.names(ffmpeg, "^lib")) do
 			if programs.files.kind(ffmpeg .. "/" .. folder) == "dir" then
@@ -181,7 +180,7 @@ local function make_ffmpeg(library, exported, flags, dav1d_options, options)
 		ends = { "-Wl,-Bsymbolic", "-Wl,-z,defs", "-Wl,--version-script=" .. work .. "/public" }
 	end
 	-- -s: the names of what isn't exported are 2 MB.
-	shared(cc, "lib" .. library .. ".so", ffmpeg, "-Wl,-s", ends, "-Wl,--gc-sections", "-I.", "-I" .. headers .. "/ffmpeg", here .. "/comb.c",
+	shared(cc, "lib" .. library .. ".so", ffmpeg, "-Wl,-s", ends, "-Wl,--gc-sections", "-I.", "-I" .. headers .. "/ffmpeg", headers .. "/ffmpeg/source/comb.c",
 		"-Wl,--whole-archive", "libavformat/libavformat.a", "libavcodec/libavcodec.a", "libswscale/libswscale.a",
 		"libswresample/libswresample.a", "libavutil/libavutil.a", "-Wl,--no-whole-archive", "libavfilter/libavfilter.a",
 		prefix .. "/lib/libdav1d.a", prefix .. "/lib/libz.a", "-lm")
@@ -228,8 +227,8 @@ end
 function build.tls()
 	local source = sources.fetch("mbedtls", work)
 	shared(cc, "libtls.so", nil, "-I" .. source .. "/include", "-I" .. source .. "/library", "-I" .. headers .. "/tls", "-I" .. source .. "/3rdparty/everest/include", "-I" .. source .. "/3rdparty/p256-m",
-		"-fvisibility=hidden", "-DMBEDTLS_NO_UDBL_DIVISION", '-DMBEDTLS_USER_CONFIG_FILE="' .. here .. '/tls_config.h"', "-Wl,-z,defs", paths(source .. "/library", "%.c$"),
-		source .. "/3rdparty/p256-m/p256-m_driver_entrypoints.c", source .. "/3rdparty/p256-m/p256-m/p256-m.c", here .. "/tls.c")
+		"-fvisibility=hidden", "-DMBEDTLS_NO_UDBL_DIVISION", '-DMBEDTLS_USER_CONFIG_FILE="' .. headers .. '/tls/source/tls_config.h"', "-Wl,-z,defs", paths(source .. "/library", "%.c$"),
+		source .. "/3rdparty/p256-m/p256-m_driver_entrypoints.c", source .. "/3rdparty/p256-m/p256-m/p256-m.c", headers .. "/tls/source/tls.c")
 end
 
 -- SQLite as it is, with its public functions, which Lua calls. data/c/sqlite/sqlite3.h is the header of the same version. One process has one thread for it. A
@@ -286,7 +285,7 @@ function build.write()
 	write(work .. "/public", "{ global: write_*; local: *; };\n")
 	-- -s: as for FFmpeg.
 	shared(cc, "libwrite.so", yuv, "-Wl,-s", "-Wl,--gc-sections", "-Wl,-Bsymbolic", "-Wl,-z,defs", "-Wl,--version-script=" .. work .. "/public", "-fvisibility=hidden",
-		"-DWRITE_WEBP", "-DWRITE_AVIF", "-I" .. headers .. "/write", "-I" .. libwebp .. "/src", "-I" .. libavif .. "/include", here .. "/write.c",
+		"-DWRITE_WEBP", "-DWRITE_AVIF", "-I" .. headers .. "/write", "-I" .. libwebp .. "/src", "-I" .. libavif .. "/include", headers .. "/write/source/write.c",
 		paths(webp, "%.o$"), paths(avif, "%.o$"), paths(yuv, "%.o$"), aom .. "/libaom.a", "-lm")
 	for _, folder in ipairs({ libwebp, libaom, libavif, webp, aom, avif, yuv }) do remove_all(folder) end
 end
@@ -319,13 +318,13 @@ static inline int one_letter(wchar_t *to, const char *from, size_t most) {
 ]])
 		for _, name in ipairs({ "regcomp.c", "regexec.c", "tre-mem.c" }) do write(regex .. "/" .. name, '#include <stdlib.h>\n#include "around.h"\n' .. read(regex .. "/" .. name)) end
 		shared(cc, "libcolors.so", nil, "-std=gnu11", tree, "-I" .. regex, "-DTREE_SITTER_HIDE_SYMBOLS", "-DNDEBUG",
-			source .. "/lib/src/lib.c", here .. "/colors.c", regex .. "/regcomp.c", regex .. "/regexec.c", regex .. "/tre-mem.c")
+			source .. "/lib/src/lib.c", headers .. "/colors/source/colors.c", regex .. "/regcomp.c", regex .. "/regexec.c", regex .. "/tre-mem.c")
 		return
 	end
 	local zlib, unpacking = sources.fetch("zlib", work), {}
 	for index, name in ipairs(words("adler32.c crc32.c inflate.c inffast.c inftrees.c zutil.c")) do unpacking[index] = zlib .. "/" .. name end
 	shared(cc, "libcolors.so", nil, "-std=gnu11", "-idirafter", headers .. "/linux/" .. target:match("^linux%-(.*)$"), "-idirafter", headers .. "/linux", tree, "-I" .. zlib, "-fvisibility=hidden",
-		"-DTREE_SITTER_HIDE_SYMBOLS", "-DNDEBUG", "-Wl,-z,defs", source .. "/lib/src/lib.c", here .. "/colors.c", unpacking)
+		"-DTREE_SITTER_HIDE_SYMBOLS", "-DNDEBUG", "-Wl,-z,defs", source .. "/lib/src/lib.c", headers .. "/colors/source/colors.c", unpacking)
 end
 
 -- Grammars, each a library of its own in languages/, packed, for libcolors.so to load: what they consist of is mostly numbers that repeat, so all take 13 MB
@@ -375,15 +374,15 @@ function build.languages()
 	build_language("jinja2", jinja2, "-I" .. markdown .. "/tree-sitter-markdown/src")
 end
 
--- What Lua needs of Windows, tools/win.
+-- What Lua needs of Windows, data/c/win/source.
 function build.win()
-	shared(cc, "libwin.so", nil, "-std=gnu17", "-I" .. headers .. "/win", paths(here .. "/win", "%.c$"), words([[-lmswsock -lshell32 -lshlwapi -lole32 -loleaut32 -luuid -luserenv -lgdi32 -limm32
+	shared(cc, "libwin.so", nil, "-std=gnu17", "-I" .. headers .. "/win", paths(headers .. "/win/source", "%.c$"), words([[-lmswsock -lshell32 -lshlwapi -lole32 -loleaut32 -luuid -luserenv -lgdi32 -limm32
 		-ldwmapi -lntdll]]))
 end
 
 -- The inside of a process that is shut in on Windows. Nothing here may need user32.dll, which such a process can't load.
 function build.shut()
-	shared(cc, "libshut.so", nil, "-std=gnu17", "-I" .. headers .. "/shut", here .. "/shut.c")
+	shared(cc, "libshut.so", nil, "-std=gnu17", "-I" .. headers .. "/shut", headers .. "/shut/source/shut.c")
 end
 
 programs.main("native.lua", function()

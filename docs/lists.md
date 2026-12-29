@@ -121,7 +121,7 @@ To check when building: whether `lua/web/carried_from_annotations` generates for
 - **Opening a row** opens a page (`ways/software.lua`, through the Way for documents as a character card): a table of what the columns have, then "Files" and "Settings" (links that open the folders), "Running" (links to rows of "Running programs"), "Needed by" and "Needs" (links to rows of this list), and "Changes": what installing, updating and removing through the source needs. A settings folder that was only found by its name says "(found by name)".
 - **Icons of rows:** `everything/smalls.lua` made previews only for files and folders. A thing that is neither is now handed to the Way that shows its type, if that Way has `small`; the software row's reads the icon file that the row names.
 - **In the search window** it's a source like the running programs ("Installed software", `software NAME` or `package NAME`): rows by their names, with the note "Installed · Version 1.2 · Source NixOS". It answers from what was read last.
-- **Tried** against a made-up system (`tools/software/trial_root.js`) in the box, and read-only against this computer without a window (counts only). What was pressed and what wasn't is in software.md.
+- **Tried** against a made-up system (`data/tests/software/trial_root.js`) in the box, and read-only against this computer without a window (counts only). What was pressed and what wasn't is in software.md.
 
 ## As built: drives
 
@@ -322,7 +322,7 @@ Each of those still needs its own access handed in `start.lua` (a bus name, a se
 
 The coordinator's pick of a topic, after the user's "not everything is a file. probably very little". Each list was pressed in a box for the nine things a file gets; the columns "was" are the branch before this, "is" after it. What was changed is under the table, what wasn't is in [questions.md](questions.md) ("Things that aren't files").
 
-**Pressed:** "Running programs" (the box's own processes), "Installed software" (a made-up system from `tools/software/trial_root.js`, behind `EVERYTHING_SYSTEM_ROOT`), "History" (two files moved to the trash), "Drives" (a stand-in for the disk service on a private bus), "Trash" (the box's own data folder). **Not pressed:** "Services": the box has neither systemd nor runit, so the list says "Can't list services: no systemd or runit found." and has no row; pressing it would need the real system bus. "Audio apps and devices": the box has no sound server, so the action isn't offered and the search says "Can't list audio apps and devices: no PipeWire server found.". Both lists are shown by the same Way and the same view as "Running programs" (`ways/list.lua`, `list_view.lua`), so what holds for its rows is expected of theirs; it wasn't seen.
+**Pressed:** "Running programs" (the box's own processes), "Installed software" (a made-up system from `data/tests/software/trial_root.js`, behind `EVERYTHING_SYSTEM_ROOT`), "History" (two files moved to the trash), "Drives" (a stand-in for the disk service on a private bus), "Trash" (the box's own data folder). **Not pressed:** "Services": the box has neither systemd nor runit, so the list says "Can't list services: no systemd or runit found." and has no row; pressing it would need the real system bus. "Audio apps and devices": the box has no sound server, so the action isn't offered and the search says "Can't list audio apps and devices: no PipeWire server found.". Both lists are shown by the same Way and the same view as "Running programs" (`ways/list.lua`, `list_view.lua`), so what holds for its rows is expected of theirs; it wasn't seen.
 
 | A file gets | Running programs | Installed software | History | Drives | Trash |
 |---|---|---|---|---|---|
@@ -412,7 +412,7 @@ addresses without a scheme through (`pages/viewing.lua`), and widening that is a
 
 **Tried** in a private box (Hyprland, a made-up home, no network, no session bus), with keys and the pointer, seen in screenshots. Running programs: a made-up program
 that only waits. Bookmarks: an exported file written for the run. Drives: the stand-in for the disk service on a private bus. Installed software and its history
-step: a made-up system from `tools/software/trial_root.js` behind `EVERYTHING_SYSTEM_ROOT`.
+step: a made-up system from `data/tests/software/trial_root.js` behind `EVERYTHING_SYSTEM_ROOT`.
 
 - **Saved search:** `bookmark:` saved from the search lists the three imported bookmarks by their titles with their URLs. On one: the menu (Open, "Open as…"), Enter
   (the browser is asked; the box has none, and a notice says "Can't open the link: …"), "Set property…" with `sea` ("Done: set “sea” on “Kite shop”"). A running

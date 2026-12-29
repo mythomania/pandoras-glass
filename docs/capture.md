@@ -90,7 +90,7 @@ What exists: `copy` on a picture offers the edited version as `image/png`, encod
    stays for `sharing` and `stays`; this is one more reason).
 3. **The clipboard history is not the mechanism.** It can be off, and it has rules about what it remembers. With it on, the copy is in the history like any other.
 4. **Formats.** Only `image/png` is offered. That's enough on Linux and macOS [M]. On Windows the clipboard wants `CF_DIBV5` (and many programs only read `CF_DIB`), with "PNG"
-   as an extra registered format [M]; `tools/win/passing.c` would have to offer both. Not verified.
+   as an extra registered format [M]; `data/c/win/source/passing.c` would have to offer both. Not verified.
 5. **Closing after copying** is question 3.
 
 ### Ctrl+S, and the dialog

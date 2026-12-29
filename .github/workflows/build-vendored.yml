@@ -7,11 +7,7 @@ on:
   # push:
   #   paths:
   #     - "data/built_from_source/sources.txt"
-  #     - "tools/*.c"
-  #     - "tools/ffmpeg.patch"
-  #     - "tools/tls_config.h"
-  #     - "tools/win/**"
-  #     - "lua/windows/packaged/**"
+  #     - "data/built_from_source/windows/**"
   #     - "data/c/**"
 
 permissions:

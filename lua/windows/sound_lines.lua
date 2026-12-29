@@ -1,7 +1,7 @@
 -- sounds.sound_line's SoundLines for playing on Windows, on the speaker that the person chose there. If they choose another one, the line is over, and a new one is on that.
 --
 --   sound_lines({ c, memory, turns, now_ms }) -> a SoundLines; as windows.system has them
--- What has a deadline is a thread in tools/win/sound.c, so a pause of this program only makes a gap if it's longer than the delay that was asked for.
+-- What has a deadline is a thread in data/c/win/source/sound.c, so a pause of this program only makes a gap if it's longer than the delay that was asked for.
 -- TODO: recording. Windows asks nobody for programs outside its store, so it needs what tells people that it happens (sounds.own_recordings).
 local memories = require("bind.memory")
 local results = require("results")
