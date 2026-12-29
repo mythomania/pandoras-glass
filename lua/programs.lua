@@ -3,7 +3,7 @@
 --
 --   dofile(root .. "/lua/programs.lua")(root, modules) -> programs. modules: sandbox.modules() of root's lua/, which it installs
 --
---   root: of the repository, absolute. files: files.on_disk of this computer. memory: bind.memory. shown(path): as other programs take it. os, arch: LuaJIT's jit.os and jit.arch
+--   root: of the repository, absolute. files: files.on_disk of this computer. memory: bind.memory. c: the C library, or on Windows win. shown(path): as other programs take it. os, arch: LuaJIT's jit.os and jit.arch
 --   get(name) -> of the environment, or nil if it's missing or empty; get(name, true): also ""
 --   find(name) -> its path by PATH, or nil
 --   run(words, how?) -> its exit code; 128 and the signal if one ended it, as shells have it; 127 if there is no such program. how, each if wanted:
@@ -15,7 +15,7 @@
 --   each(jobs, most, ended?) -> whether all returned 0. job: { words = , how = }. So many run at the same time, in this order; ended(job, code, text) is called as each ends, and nothing more
 --     is started once it returns false
 --   leave(words, how?): starts it, and nobody waits for it
---   luajit(words) -> the words that run a Lua file with this repository's LuaJIT. checking(words) -> those that run a program of lua/annotated_lua/, as check/run does
+--   luajit(words) -> the words that run a Lua file with this repository's LuaJIT. checking(words) -> those that run a program of lua/annotated_lua/ (run.lua there)
 --   replace(words, how): this process becomes that program, with the same id. Only returns if it can't. Only on Linux
 --   processors() -> how many this process may use. lock_of_user(name, count): waits until fewer than `count` others of this user have a lock of this name, and takes one, which is
 --     given back when this process and all that it starts from then on have ended. On Windows it does nothing
@@ -35,7 +35,7 @@ return function(given_root, modules)
 	local own_files = modules.require(is_windows and "windows.files" or "linux.files")(c, memory)
 	local files = is_windows and own_files.on_disk or own_files.on_disk()
 	local path, hash = modules.require("path"), modules.require("web.hash")
-	local M = { files = files, memory = memory, shown = files.shown, os = jit.os, arch = jit.arch }
+	local M = { files = files, memory = memory, c = c, shown = files.shown, os = jit.os, arch = jit.arch }
 
 	local Failure = {}
 	Failure.__index = Failure
@@ -59,7 +59,7 @@ return function(given_root, modules)
 		return all
 	end
 	-- start.lua finds its folder by the "/" before its name, on Windows, too.
-	function M.checking(words) return M.luajit({ (M.shown(M.root):gsub("\\", is_windows and "/" or "%0")) .. "/lua/annotated_lua/start.lua", unpack(words) }) end
+	function M.checking(words) return M.luajit({ (M.shown(M.root):gsub("\\", is_windows and "/" or "%0")) .. "/lua/everything/start.lua", "start=annotated_lua.run", unpack(words) }) end
 
 	-- Files ------------------------------------------------------------------------------------------
 

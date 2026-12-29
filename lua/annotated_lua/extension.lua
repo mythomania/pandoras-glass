@@ -1,8 +1,14 @@
--- extension.lua: makes the JavaScript of the extension for VS Code: lua/in_vscode/extension.lua with all that it imports.
--- Besides what start.lua hands to all, it uses: files (files.on_disk), root: the repository, and add(path, text), which gets each file.
+-- extension.lua <file.vsix>: makes the extension for VS Code, for `code --install-extension`: vscode/package.json, and the JavaScript of lua/in_vscode/extension.lua with all that it imports.
 local outside = ...
 local listed = require("annotated_lua.listed")
-local files, root, add = outside.files, outside.root .. "/", outside.add
+-- First, as nothing can be loaded once to_js.lua has the cache.
+local inflate, vsix = outside.library("inflate"), outside.library("packages.vsix")
+local files, root, made = outside.files, outside.root .. "/", {}
+local to = outside.arguments[1]
+if not to then
+	outside.print_error("extension.lua <file.vsix>")
+	return false
+end
 local ENTRY = "entry=lua/in_vscode/extension.lua:activate"
 
 local function must(value, why)
@@ -26,8 +32,7 @@ while #waiting > 0 do
 	if not is_written[path] then
 		is_written[path] = true
 		local text = must(texts[path], path .. " is imported, but there is no such file")
-		add(path, text)
-		if texts[path .. ".map"] then add(path .. ".map", texts[path .. ".map"]) end
+		made[path], made[path .. ".map"] = text, texts[path .. ".map"]
 		for line in text:gmatch("[^\n]+") do
 			local other = line:match('^import .* from "(%..*)";$') or line:match('^} from "(%..*)";$')
 			if other then
@@ -40,4 +45,7 @@ while #waiting > 0 do
 		end
 	end
 end
+if to:sub(1, 1) ~= "/" then to = must(files.cwd()) .. "/" .. to end
+must(files.replace_file(to, vsix(inflate(outside.programs().memory).crc32, read("vscode/package.json"), made), true))
+outside.print("made " .. to)
 return true

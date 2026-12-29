@@ -55,6 +55,7 @@ function M.new(opts)
 		local ours, theirs, reason = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
 		if not ours or not theirs then return nil, "cannot make sockets: " .. (reason and c.strerror(reason) or "") end
 		local all = { opts.root .. "/lua/" .. file, opts.root, ("%d"):format(c.getpid()) }
+		if file:find("^start=") then all[1], all[2] = opts.root .. "/lua/everything/start.lua", file end
 		for _, one in ipairs(arguments) do all[#all + 1] = one end
 		local id, why = program.start(all, nil, theirs)
 		c.close(theirs)

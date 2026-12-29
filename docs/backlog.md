@@ -69,10 +69,23 @@ all code is gone through once. 2 waits for the rules of form ("Consistency").
    error, and a comment in `lua/annotated_lua/walk.lua` that rewriting is to be built only once it is needed.
 2. **Format the repository** in one commit with nothing else in it, once the branches above are merged, then list it in
    `.git-blame-ignore-revs` in a second commit.
-3. **The checker, the tools and the tests become part of the app,** in `lua/`, named as our specific way of doing it, and typed like the
-   rest. One thing starts everything, where `lua/annotated_lua/`, `lua/everything_tests/` and each tool have a start of their own today. Each is handed what it may
-   read, write and start: about 50 files use `io` themselves, and the user wants one. What starts everything only loads what it's asked to start, so
-   that something broken takes nothing else down.
+3. **The checker, the tools and the tests are part of the app,** in `lua/`. They lie there, and `lua/everything/start.lua start=MODULE` starts the checker, the page's
+   program, the language server and ssh's question. It loads only what it's asked to start, so that something broken takes nothing else down. Still to do: the tools
+   and tests get what they may read, write and start handed instead of taking it, and are started the same way; then types for them.
+   - **One file with `io`, `os` and `ffi`:** "only one file ever is allowed io/os/ffi" (the user). It needs a design of its own. In the way, of what the app itself runs:
+     - `lua/linux.lua` and `lua/windows.lua` take `ffi`, files and the environment themselves; `lua/computer.lua` takes the collector and loads them with `dofile`.
+     - `lua/bind/raw.lua`, `raw_linux.lua` and `raw_windows.lua` are handed `ffi`, so they don't take it, but have all of it. So do `lua/apart/inside.lua`, `lock.lua` and the
+       library files beside them.
+     - `lua/card.lua` and `lua/gpu/start.lua` run with the C library of the machine and not with ours. What they take can't come from `linux.lua` as it is.
+     - Processes that lock themselves in: `lua/locked/start.lua` loads its libraries and opens its files, turns the compiler off and then locks itself; `lua/apart/start.lua`
+       holds one library, uses `ffi` for its first calls and hands it, `io` and the lock to `inside.lua`. What starts them has to load, hand and forget in just that order.
+     - The helpers with a start of their own, which only take `dofile`: `everything/index_start.lua`, `files/disk_start.lua`, `files/saving_start.lua`, `finding/filing_start.lua`,
+       `linux/terminal_keeper_start.lua`, `things/helping_start.lua`, `writing/unpacking_start.lua`. Companions can be started with `start=MODULE` now, as the page's is.
+     - `lua/sandbox.lua` reads the modules with `io` and is loaded before there is anything that could be handed to it.
+     - `lua/programs.lua` takes `ffi`, `io` and `os`, for the tools, the tests and the checker.
+     Then the tools and the tests: they are what else `outside` in `lua/everything/conventions.lua` lists.
+   - **`lua/writing/language_server_start.lua` goes** once the user has installed the extension for VS Code anew (types.md, "VS Code"). It only passes on: the extension that
+     is installed looks for the language server there.
 4. **UI description that holds everything** (report a5c556aa5dafe744b): only data, reads and tells; the app runs on the
    computer and is put together once; a page is real HTML without hand-written JavaScript. Its first step, a rule in the type
    checker, is dropped: the types in `lua/ui/things.lua` and the generated code that sends them do that. Unsolved: nothing
@@ -288,7 +301,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - The type checker's nine causes of unsoundness are closed by general rules, and no program is known that it accepts and that then fails.
   Still refused though correct: `pairs` stored under an annotated function type, and using `b` after testing only `a` in
   `local a, b = s:match(...)`. What the guard doesn't notice is listed in `data/tests/annotated_lua/unnoticed.txt`.
-- The tests that can catch a mistake are back (report a66197f05a51e15bc): the quick ones run in `check/all`, the others with
+- The tests that can catch a mistake are back (report a66197f05a51e15bc): the quick ones run in `lua/annotated_lua/all.lua`, the others with
   `lua/everything_tests/all.lua`. Still out: Unicode's own test files, the keymaps compared with libxkbcommon, and what needs a program that the
   development shell doesn't have. Page layout differs from Chromium in 47 of 150 random pages, not all causes known
   (`lua/everything_tests/run.lua by_hand/pages_laid random`). Six generated files for pages differed from what their generator makes; nothing checks that.

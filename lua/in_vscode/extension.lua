@@ -1,4 +1,4 @@
--- The extension for VS Code: shows what the language server of an opened folder says (docs/types.md, "In an editor"). vscode/build makes it.
+-- The extension for VS Code: shows what the language server of an opened folder says (docs/types.md, "In an editor"). lua/annotated_lua/extension.lua makes it.
 -- A folder that has no such server is left alone. It only knows what this server does: problems, types, definitions and uses.
 local child_processes = require("in_vscode.child_process")
 local json = require("web.json")
@@ -16,7 +16,8 @@ local M = {}
 --: ExtensionParts = { vscode = vscodes.Vscode, child_process = child_processes.ChildProcess, node_global = nodes.Global, hovering = nodes.Promising(Optional(vscodes.Hover)), locating = nodes.Promising(Optional(Locations)) }
 --: ServerAnswered = Function({ Optional(Json), Optional(Json) }, {})
 
-local PROGRAM, SERVER, NAME = "bin/luajit", "lua/writing/language_server_start.lua", "Everything Lua"
+local PROGRAM, START, NAME = "bin/luajit", "lua/everything/start.lua", "Everything Lua"
+local SERVER = "lua/annotated_lua/serving_editor.lua"
 -- "Error Codes" of the protocol: these say that the editor itself took the question back, or has another text by now.
 local CANCELLED, CHANGED = -32800, -32801
 -- How deep the JSON of a message may be.
@@ -91,7 +92,7 @@ local function start(given, folder, output)
 	--: is(given, ExtensionParts); is(folder, Uri); is(output, vscodes.OutputChannel)
 	local vscode, node = given.vscode, given.node_global
 	local root = folder.fsPath
-	local child = given.child_process.spawn(root .. "/" .. PROGRAM, { root .. "/" .. SERVER }, { cwd = root })
+	local child = given.child_process.spawn(root .. "/" .. PROGRAM, { root .. "/" .. START, "start=annotated_lua.serving_editor" }, { cwd = root })
 	local encoder = node.TextEncoder.new()
 	local diagnostics = vscode.languages.createDiagnosticCollection(NAME)
 	local disposables = { diagnostics } --: is(disposables, List(vscodes.Disposable))

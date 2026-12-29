@@ -4,7 +4,7 @@
 -- entry: a function that a program of others calls; then there is entry.js, which imports what it uses (javascript/entry.lua).
 -- docs/javascript.md says how it looks. The standard input lists all files of the repository, each followed by a zero byte. All paths are from its root,
 -- which is the current directory. For a Lua file that has a .js of the same path in page/, that one is used, and held to the Lua file (javascript/stands_in.lua).
--- Each goes to output(path, text, key), which start.lua says. fact?(path, name, make): as compile.lua wants it, from one that remembers; without it,
+-- Each goes to output(path, text, key), which starting.lua says. fact?(path, name, make): as compile.lua wants it, from one that remembers; without it,
 -- everything is made of the sources anew. may_differ?(): told when the compiler itself fails, so that nobody takes that for what follows from the sources.
 local outside = ...
 local checker = require("annotated_lua.checker")

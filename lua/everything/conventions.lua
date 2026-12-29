@@ -1,4 +1,4 @@
--- What names.lua and checker.lua are handed for this repository, and what check/all checks.
+-- What names.lua and checker.lua are handed for this repository, and what lua/annotated_lua/all.lua checks.
 return {
 	provided = require("annotated_lua.luajit"),
 
@@ -13,17 +13,12 @@ return {
 	module_roots = {
 		{ "lua/", "lua/" },
 		{ "lua/everything_tests/", "lua/", "lua/everything_tests/" },
-		{ "page/", "lua/" },
-		{ "vscode/", "lua/" },
 	},
 
 	-- The folders with Lua files of others, which stay as they came (lua/built_from_source/vendored.lua): nothing here checks, formats or compiles them.
 	foreign = { "bin/lua" },
 
 	outside = {
-		["lua/annotated_lua/cache.lua"] = true,
-
-		["lua/annotated_lua/start.lua"] = true,
 		["lua/computer.lua"] = true,
 		["lua/linux.lua"] = true,
 		["lua/card.lua"] = true,
@@ -75,15 +70,11 @@ return {
 		["lua/locked/start.lua"] = true,
 		["lua/things/helping_start.lua"] = true,
 		["lua/files/disk_start.lua"] = true,
-		["lua/everything/page_start.lua"] = true,
 		["lua/everything/index_start.lua"] = true,
-		["lua/everything/starting/askpass.lua"] = true,
-		["page/build.lua"] = true,
 		["lua/finding/filing_start.lua"] = true,
 		["lua/files/saving_start.lua"] = true,
 		["lua/writing/unpacking_start.lua"] = true,
 		["lua/writing/language_server_start.lua"] = true,
-		["vscode/build.lua"] = true,
 		["lua/linux/terminal_keeper_start.lua"] = true,
 		["lua/apart/start.lua"] = true,
 		["lua/apart/inline_functions.lua"] = true,
@@ -97,7 +88,7 @@ return {
 
 	-- How the code is written. style: the module of lua/ that returns it, a value of lua/formatting/style.lua
 	--   writes: format.lua changes the files; false: it only says which it would change, and fails if there are any
-	--   is_on: check/all formats all files, and the generators what they write. False until all files were formatted in a commit of its own;
+	--   is_on: lua/annotated_lua/all.lua formats all files, and the generators what they write. False until all files were formatted in a commit of its own;
 	--     true belongs into that commit
 	formatting = { style = "formatting.repository", writes = true, is_on = false },
 
@@ -127,7 +118,7 @@ return {
 		["lua/in_vscode/child_process.lua"] = "has what Node has, under its names",
 	},
 
-	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
+	-- Whose types lua/annotated_lua/all.lua checks: all files in these directories, except those that can't be, each with the reason.
 	typed = { "lua/", "lua/annotated_lua/javascript/tests/page/" },
 	-- Folders in those whose files have no types yet. Of two folders that a file is in, the longer one decides.
 	not_yet_typed = { "lua/annotated_lua/", "lua/everything_tests/",
@@ -158,11 +149,9 @@ return {
 		["lua/things/helping_start.lua"] = "starts a program, with dofile",
 		["lua/files/disk_start.lua"] = "starts a program, with dofile",
 		["lua/everything/index_start.lua"] = "starts a program, with dofile",
-		["lua/everything/starting/askpass.lua"] = "starts a program, with arg, io, os and dofile",
-		["lua/everything/page_start.lua"] = "starts a program, with dofile, loadfile and pcall",
 		["lua/finding/filing_start.lua"] = "starts a program, with dofile",
 		["lua/files/saving_start.lua"] = "starts a program, with dofile",
-		["lua/writing/language_server_start.lua"] = "starts a program, with arg, io, os, dofile and loadfile",
+		["lua/writing/language_server_start.lua"] = "starts a program, with arg and dofile",
 		["lua/writing/unpacking_start.lua"] = "starts a program, with dofile",
 		["lua/linux/terminal_keeper_start.lua"] = "starts a program, with dofile and pcall",
 		["lua/apart/start.lua"] = "starts a program, with the FFI, dofile and loadfile",

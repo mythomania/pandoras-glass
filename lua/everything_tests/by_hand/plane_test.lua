@@ -403,8 +403,8 @@ local function write_page(directory)
 			pictures = function() return { address = "map.bmp", w = 12, h = 18 } end }))
 	end
 	directory.write("plane_program.js", support.read(support.root .. "/data/tests/page/plane_program.js"))
-	local built, problem = support.run(60, support.root .. "/page/build", directory.path, "lua/everything_tests/page/plane.lua", "lua/in_page/showing.lua")
-	if not built then error("page/build: " .. problem, 0) end
+	local built, problem = support.run(60, support.root .. "/bin/everything", "start=annotated_lua.run", "page.lua", directory.path, "lua/everything_tests/page/plane.lua", "lua/in_page/showing.lua")
+	if not built then error("lua/annotated_lua/page.lua: " .. problem, 0) end
 end
 
 -- In ui/plane.lua: how far from an edge it's still taken hold of; how far apart two corners have to be.

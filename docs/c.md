@@ -254,7 +254,7 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
 
 ## Tests
 
-`check/all` runs `lua/everything_tests/bind_test.lua`. The longer ones are in `lua/everything_tests/bind/` and need a C compiler with AddressSanitizer. After a change to `lua/bind/`, `lua/bind/from_headers/` or a claim, run them in the development shell:
+`lua/annotated_lua/all.lua` runs `lua/everything_tests/bind_test.lua`. The longer ones are in `lua/everything_tests/bind/` and need a C compiler with AddressSanitizer. After a change to `lua/bind/`, `lua/bind/from_headers/` or a claim, run them in the development shell:
 
     nix develop --command bin/luajit lua/everything_tests/all.lua bind
 

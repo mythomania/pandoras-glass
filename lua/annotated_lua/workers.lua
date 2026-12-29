@@ -4,7 +4,7 @@
 -- run does, and whoever started them finds them kept, or checks a file itself. So an order that is wrong, a process
 -- that fails or a file that two of them check can only cost time.
 --
--- workers(started, count, paths, requires_of): started: of start.lua, see `start_workers` there. paths: the files to
+-- workers(started, count, paths, requires_of): started: of starting.lua, see `start_workers` there. paths: the files to
 --   check. requires_of(path) -> the paths that it seems to require: more or fewer than it does are both allowed
 -- A process is told a file once those that it seems to require are done, so it finds them kept and walks that one alone.
 return function(started, count, paths, requires_of)

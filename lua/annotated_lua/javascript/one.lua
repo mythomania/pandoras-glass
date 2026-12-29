@@ -1,5 +1,5 @@
 -- one.lua <directory> <file>: puts a module of a page and all that it imports into one file, in the place of the first. What
--- page/build has written lies in the directory. Puts out that file and its source map as to_js.lua does.
+-- lua/annotated_lua/page.lua has written lies in the directory. Puts out that file and its source map as to_js.lua does.
 --
 -- Each module becomes a function that is called once, after those that it imports, and what it exports is what that gives. That's the
 -- same as long as nobody writes to what it exports and no two import each other. It knows the forms that we write, each on a line of

@@ -584,7 +584,7 @@ return function(opts)
 		process_rows = require("linux.running_rows")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, root = opts.root }),
 		build_page = function(to)
 			--: is(to, String)
-			return companion.start("everything/page_start.lua", { to })
+			return companion.start("start=annotated_lua.page_companion", { to })
 		end,
 		saving = function(told)
 			--: is(told, Optional(Function({ String, Boolean }, {})))

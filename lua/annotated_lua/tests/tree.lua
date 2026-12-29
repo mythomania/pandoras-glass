@@ -41,7 +41,7 @@ local finishes = {
 	GenericFor = { ["end"] = true }, Label = { ["::"] = true }, Table = { ["}"] = true }, Paren = { [")"] = true },
 }
 
--- Checks the tokens and all ranges of a Chunk against its source. evaluate: that of start.lua
+-- Checks the tokens and all ranges of a Chunk against its source. evaluate: that of starting.lua
 function tree.check(chunk, source, evaluate)
 	local kinds, ends = chunk.kinds, chunk.ends
 	assert(#kinds == #ends and ends[0] == 0 and ends[#ends] == #source, "tokens do not cover the source")
@@ -251,7 +251,7 @@ function tree.print(chunk, source, names)
 	return block(chunk.body)
 end
 
--- Whether LuaJIT compiles the printed tree to the same bytecode as the source. compile: that of start.lua
+-- Whether LuaJIT compiles the printed tree to the same bytecode as the source. compile: that of starting.lua
 function tree.same_code(chunk, source, compile, names)
 	-- The space keeps a first name that starts like a byte order mark a name.
 	local printed = " " .. tree.print(chunk, source, names)

@@ -1,4 +1,4 @@
--- Runs what check/all leaves out as it is slow or needs a program of the development shell, in that shell:
+-- Runs what lua/annotated_lua/all.lua leaves out as it is slow or needs a program of the development shell, in that shell:
 --
 --   nix develop --command bin/luajit lua/everything_tests/all.lua [name]...
 --

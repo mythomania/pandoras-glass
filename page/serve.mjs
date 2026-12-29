@@ -1,4 +1,4 @@
-// serve.mjs <directory> [port]: shows what page/build has written there to browsers on this machine, for trying it out.
+// serve.mjs <directory> [port]: shows what lua/annotated_lua/page.lua has written there to browsers on this machine, for trying it out.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";

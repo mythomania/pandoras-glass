@@ -14,7 +14,7 @@ local APP = "everything"
 -- What a helper's name has after "everything-": at most 4 bytes.
 local HELPERS = {
 	["everything/index_start"] = "idx",
-	["everything/page_start"] = "page",
+	["annotated_lua/page_companion"] = "page",
 	["files/disk_start"] = "disk",
 	["files/saving_start"] = "save",
 	["finding/filing_start"] = "find",

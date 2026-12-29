@@ -178,7 +178,7 @@ Reading it to view or convert to Excalidraw is worthwhile before editing it in p
 
 ## Stages
 
-Each ends with check/all and a trial in windows and in the page.
+Each ends with lua/annotated_lua/all.lua and a trial in windows and in the page.
 
 1. **Model** (built): ids, edits as data, one place for the rules, writing only differences, the missing properties.
 2. **Viewing** (built): the Way, the plane without an edge, the painter, only what's visible, files as previews.

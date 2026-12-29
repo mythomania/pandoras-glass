@@ -6,7 +6,7 @@
 -- start loads. KEEP=no runs it anyway.
 -- lua/annotated_lua/cache.lua keeps that, where the type checker's results are.
 --
--- Those in lua/everything_tests/by_hand/ are slow or use a program of the development shell (flake.nix): lua/everything_tests/all.lua runs them, there, and check/all
+-- Those in lua/everything_tests/by_hand/ are slow or use a program of the development shell (flake.nix): lua/everything_tests/all.lua runs them, there, and lua/annotated_lua/all.lua
 -- doesn't. One of them alone: run.lua by_hand/<name>. They run each time.
 --
 -- The tests run inside, as the library does. Each file is handed what lua/everything_tests/support.lua returns.
@@ -52,6 +52,7 @@ local function digest_of_all()
 	end
 	return (sha256(table.concat(all, "\n")):gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
 end
+local function programs() return dofile(root .. "/lua/programs.lua")(root, plain) end
 local ALL = "*"
 local function digest_now(path) return path == ALL and digest_of_all() or digest(path) end
 
@@ -59,11 +60,8 @@ local place = os.getenv("TESTS_KEPT") or os.getenv("XDG_CACHE_HOME") or (os.gete
 local is_whole = #arg == 1 and not name:find("/", 1, true) and os.getenv("KEEP") ~= "no" and place:sub(1, 1) == "/"
 local store, key
 local function open_store()
-	-- cache.lua finds its place in the environment, which is another one in here.
-	local getenv = os.getenv
-	os.getenv = function(variable) return variable == "XDG_CACHE_HOME" and place or getenv(variable) end
-	store = is_whole and dofile(root .. "/lua/annotated_lua/cache.lua")(sha256(read(root .. "/lua/everything_tests/run.lua") .. jit.version .. digest(arg[-1] or "")), sha256) or nil
-	os.getenv = getenv
+	store = is_whole and plain.require("annotated_lua.cache")(sha256(read(root .. "/lua/everything_tests/run.lua") .. jit.version .. digest(arg[-1] or "")), sha256, require("string.buffer"),
+		programs().files, { directory = place .. "/everything-check/", most = 256 * 1024 }) or nil
 	-- What a file read is kept with its path, so each checkout has its own results.
 	key = store and store.key("tests", lines("cd " .. quoted(root) .. " && pwd -P")[1], name)
 end
@@ -78,8 +76,8 @@ if not is_apart then
 		os.exit(true)
 	end
 	-- Again, as the same process, where no test can reach what the person has.
-	local programs = dofile(root .. "/lua/programs.lua")(root, plain)
-	programs.replace(programs.luajit({ root .. "/lua/everything_tests/apart.lua", unpack(programs.luajit({ root .. "/lua/everything_tests/run.lua", unpack(arg) })) }), { set = { TESTS_KEPT = place } })
+	local starting = programs()
+	starting.replace(starting.luajit({ root .. "/lua/everything_tests/apart.lua", unpack(starting.luajit({ root .. "/lua/everything_tests/run.lua", unpack(arg) })) }), { set = { TESTS_KEPT = place } })
 end
 
 -- The tests ---------------------------------------------------------------------------------------------------------------

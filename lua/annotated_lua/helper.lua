@@ -1,7 +1,7 @@
 -- The checker as a Helper of lua/writing/helper.lua: errors, types, where a name comes from and where it is used, for the Lua files of a folder with the
 -- texts that are open. What it says of a text is what a new check of the same texts says.
 --
--- helper(outside, { tools, read, list }) -> helper, texts. outside: of start.lua. tools: { now_ms, wake } of lua/results.lua. read, list: as in texts.lua
+-- helper(outside, { tools, read, list }) -> helper, texts. outside: of starting.lua. tools: { now_ms, wake } of lua/results.lua. read, list: as in texts.lua
 --   texts: of texts.lua. texts.was_changed has to be called when others change files of the folder: the answers are about what they were until then
 --
 -- What it does after a change: every answer is from a checker over the store that check.lua also uses (kept.lua), so a file is only walked if it can have

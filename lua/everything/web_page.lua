@@ -4,7 +4,7 @@
 --     web: linux.system's. port, places, devices, keep: as for web.server. bases: the public addresses, the one for links first
 --     begin(gives, device, is_private) -> the Beginning of a device, or nil and why there is none. gives, is_private: what web.devices stores for the device. The device can reach everything from there
 --     Beginning: { folder, name, notebooks, shows, can_change, files, removed }. notebooks(): those in it, as everything.shared_notebooks' Shared. can_change: nil: the device can only read. files, removed: as everything.shared_folder has them. name: the folder's display name. shows: the address below the folder of what is shown first; nil: the folder itself
---     search(root, notebooks): an everything.search for what is in everything.looking's Root. tiles: picture.tiles'. colors: everything.text_colors'. boards(side): everything.board_views'. helping: everything.text_helping's. script: page/everything/start.js with all its imports (page/build). look() -> the fields of the user's settings
+--     search(root, notebooks): an everything.search for what is in everything.looking's Root. tiles: picture.tiles'. colors: everything.text_colors'. boards(side): everything.board_views'. helping: everything.text_helping's. script: page/everything/start.js with all its imports (lua/annotated_lua/page.lua). look() -> the fields of the user's settings
 --     background(path) -> a folder.Folder with only the picture there, which only reads. It's asked for the settings' background pictures; the device isn't told their paths, but names that are made up here
 local backgrounds = require("everything.backgrounds")
 local carried = require("web.carried")

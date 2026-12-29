@@ -857,30 +857,30 @@ history at 04d9584b.
 
 `lua/annotated_lua/tests/` is back, unchanged from 04d9584b: of it the user said "regression tests as in what if our checker becomes unsound
 again", so it is kept and run. `lua/annotated_lua/javascript/tests/` came back after it (below). Of `lua/everything_tests/`, what can catch a mistake is back, as "no tests" was a
-misreading: the user doesn't want tests that assert that the feature is the feature. `check/all` runs `lua/everything_tests/*_test.lua`; `lua/everything_tests/all.lua` runs what is slow or needs
+misreading: the user doesn't want tests that assert that the feature is the feature. `lua/annotated_lua/all.lua` runs `lua/everything_tests/*_test.lua`; `lua/everything_tests/all.lua` runs what is slow or needs
 the development shell, by hand. `lua/annotated_lua/tests/attacks.lua` is the
 collection of programs written to get something unsound past the type checker; `docs/types.md`, "Implementation and tests", says
-how it is run and what the first run after the restoring found. Open: what of it runs with every `check/all`. Taken until that is
+how it is run and what the first run after the restoring found. Open: what of it runs with every `lua/annotated_lua/all.lua`. Taken until that is
 settled: the programs that attack it, those with a known outcome, and the guard of what it keeps between runs and of its processes
 (`tests/attack_test.lua`, `tests/known_test.lua`, `tests/kept_test.lua`; together under a second more for a run that finds everything
-kept); `check/run tests/all.lua` is run by hand after a change to the checker.
+kept); `bin/everything start=annotated_lua.run tests/all.lua` is run by hand after a change to the checker.
 
-Also open: the mistakes that `check/run tests/plant.lua` plants in `kept.lua`, `uses.lua`, `workers.lua` and `check.lua` and that only cost
+Also open: the mistakes that `bin/everything start=annotated_lua.run tests/plant.lua` plants in `kept.lua`, `uses.lua`, `workers.lua` and `check.lua` and that only cost
 time, or that an error elsewhere hides, are not in `unnoticed.txt`, so a run with another seed can name one. Taken: none was added
 there; whether they are listed is the user's to say.
 
 `lua/annotated_lua/javascript/tests/`, the guard of the compiler from Lua to JavaScript, is back as well. It was the only thing that ran TypeScript over
 what the compiler makes. Asked whether that should come back, the user said (as the coordinating agent passed it on): "yeah although it
 should be as a regression test not necessary for sound standard builds or no?", and "we can always check/fuzz against ts right?". So it is
-run on its own, by hand after a change to the compiler; `check/all` and `page/build` neither run it nor need Node or TypeScript.
+run on its own, by hand after a change to the compiler; `lua/annotated_lua/all.lua` and `lua/annotated_lua/page.lua` neither run it nor need Node or TypeScript.
 `docs/javascript.md`, "Tests", says what it covers and what its first run found. Open, for the user:
 
 - **TypeScript ran on December 28, and fails.** The first runs had no `tsc`. The tools are declared in `flake.nix` now and pinned by
-  `flake.lock` (Node 24.22.2, TypeScript 7.0.2, Chromium 158, Firefox 160): `nix develop --command check/run javascript/tests/all.lua`, or
-  `.envrc` with nix-direnv. With them, TypeScript finds 573 errors in the page as `page/build` makes it, and errors in all 40 random
+  `flake.lock` (Node 24.22.2, TypeScript 7.0.2, Chromium 158, Firefox 160): `nix develop --command bin/everything start=annotated_lua.run javascript/tests/all.lua`, or
+  `.envrc` with nix-direnv. With them, TypeScript finds 573 errors in the page as `lua/annotated_lua/page.lua` makes it, and errors in all 40 random
   modules. So "TypeScript checks the output in strict mode" does not hold of today's page. Open: whether the compiler, the page's own
   JavaScript or the settings in `tsconfig.json` change for it.
-- The random module of seed 25 is not the same in every run (two of three runs of `check/run javascript/tests/random_test.lua 25 40`
+- The random module of seed 25 is not the same in every run (two of three runs of `bin/everything start=annotated_lua.run javascript/tests/random_test.lua 25 40`
   printed the same, one another), so the number of errors TypeScript counts in it varies. Not looked into.
 - The shell of `flake.nix` leaves out what `lua/built_from_source/native.lua` and `lua/built_from_source/luajit.lua` need: they build on Alpine with `apk`, and for
   Windows with MinGW-w64, so they don't run from that shell as written. Open: whether the shell should be able to rebuild the bundled
@@ -920,9 +920,9 @@ and answered by the coordinating agent. Open:
 
 Taken without asking:
 
-- **No more processes unless asked.** `check/all` starts worker processes only if `CHECK_WORKERS` is set, as each takes a core and up to 0.6 GB, and agents
+- **No more processes unless asked.** `lua/annotated_lua/all.lua` starts worker processes only if `CHECK_WORKERS` is set, as each takes a core and up to 0.6 GB, and agents
   are held to four cores. Open: what the number should be on a person's own computer when nothing is set, such as one per core.
-- **The garbage collector's settings stay** (`setpause` 160, `setstepmul` 400 in `lua/annotated_lua/start.lua`). Measured on a full check: pause 180 with stepmul 1000
+- **The garbage collector's settings stay** (`setpause` 160, `setstepmul` 400 in `lua/annotated_lua/starting.lua`). Measured on a full check: pause 180 with stepmul 1000
   takes 6 to 9% less time and 6% more memory (0.80 GB for 0.76), pause 200 takes 12% less time for the same memory as 180. Open: whether the time is worth
   the memory.
 - **Generated files are checked like any other.** The 323 files under `lua/dbus/made` and `lua/commands/made` are written by `lua/dbus/from_descriptions/write.lua` and
@@ -953,8 +953,8 @@ Open:
 
 ## GitHub CI (December 28, 2026)
 The user: "not on push eww", "i mean see fucking crescent master ci". Three workflows after crescent's (`.github/workflows/`), none of which has run:
-"Build vendored binaries" builds what of `bin/` and `native/` has another pin than the recorded one and commits it; "CI" is `check/all` and the claims
-comparison; "CI (full)" is those and `check/run tests/all.lua` on Linux x86-64, Linux aarch64 and Windows, and `check/run javascript/tests/all.lua` with the tools of
+"Build vendored binaries" builds what of `bin/` and `native/` has another pin than the recorded one and commits it; "CI" is `lua/annotated_lua/all.lua` and the claims
+comparison; "CI (full)" is those and `bin/everything start=annotated_lua.run tests/all.lua` on Linux x86-64, Linux aarch64 and Windows, and `bin/everything start=annotated_lua.run javascript/tests/all.lua` with the tools of
 `flake.nix`. Taken by the agent that wrote them, not settled by the user:
 
 - **Nothing runs on a push.** crescent's "CI" runs on each push and pull request to master, and its build of binaries on each push that changes a
@@ -973,7 +973,7 @@ comparison; "CI (full)" is those and `check/run tests/all.lua` on Linux x86-64, 
 - **crescent's fourth workflow** publishes its documentation as a site. Taken: none here, as `docs/` isn't built into one.
 
 ## Rules of form
-Taken by the agent that built the first step (`lua/annotated_lua/form/`, run with `check/run form.lua`), not settled by the user. No rule is in force: `forms` in `lua/everything/conventions.lua` is empty.
+Taken by the agent that built the first step (`lua/annotated_lua/form/`, run with `bin/everything start=annotated_lua.run form.lua`), not settled by the user. No rule is in force: `forms` in `lua/everything/conventions.lua` is empty.
 - **What a pattern of several statements is matched against.** Taken: the whole file, so `$$before local $m = {} $$rest return $m` is about a file's last statement and nothing in a function. A run of statements inside any block can't be written yet; it needs a way to say "in any list of statements".
 - **How a `where` names a kind of node.** Taken: as a name (`kind($x) == Table`), which is refused when the rules are loaded if no such kind exists. In quotes it is a text, and a misspelled one is never equal to anything, silently. Kinds and types share names (`String`, `Function`), which has to be decided before `is($x, String)` exists.
 - **`function($$p) $$b end` doesn't match a function that takes `...`**, since the reader keeps that as a field and not as a parameter. Taken: left so; such a rule needs a second pattern, `function($$p, ...) $$b end`.
@@ -983,7 +983,7 @@ Taken by the agent that built the first step (`lua/annotated_lua/form/`, run wit
 
 ## JavaScript written by hand (December 28, 2026)
 
-`docs/javascript.md`, "JavaScript written by hand", has the rule that `check/all` holds now: what stands in a page for a Lua module has what a use of that module can reach. The rule and where it is weaker are the pick of the agent that built it. Open:
+`docs/javascript.md`, "JavaScript written by hand", has the rule that `lua/annotated_lua/all.lua` holds now: what stands in a page for a Lua module has what a use of that module can reach. The rule and where it is weaker are the pick of the agent that built it. Open:
 
 - **A field's text.** `field.on` is a `text.edit` in a window, and code that a page gets reaches into it (`field.on.caret`, `field.on:set_text`, twelve members in seven files). A page can't have all of `text.edit`, so what it has there is held only to what compiled code uses by name. If a field offered these as its own (`field:caret()`, `field:set_text(text)`) and nothing compiled read `on`, a page's field would be held to all of its class like every other, and the weaker rule would have nothing left to cover. That changes `lua/everything/list_view.lua`, `open_text.lua`, `thing_window.lua`, `ways/text.lua`, `lua/ui/kept.lua`, `palette.lua` and `styles.lua`. Not done: taken as it is.
 - **Modules of which a page has a part.** `page/ui/typing.js` has `actions` of `lua/ui/typing.lua` and none of its six other functions, which are about drawing a field in a window; `page/web/json.js` has no `read_at` and `read_in_order`, `page/web/values.js` no `count` and `only`. Nothing compiled uses these, so nothing is wrong, and the day something does it's an error. Whether such a module should be two, one that both have and one for windows, so that the page's has all of it: not decided.

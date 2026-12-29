@@ -2,4 +2,4 @@
 # What ssh starts when it has a question for the person, such as for a password, while the app has a folder on another machine open (SSH_ASKPASS in ssh(1)).
 # The app answers it in a window: lua/everything/starting/askpass.lua.
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-exec "$DIR/luajit" "$DIR/../lua/everything/starting/askpass.lua" "$@"
+exec "$DIR/luajit" "$DIR/../lua/everything/start.lua" start=everything.starting.askpass "$@"

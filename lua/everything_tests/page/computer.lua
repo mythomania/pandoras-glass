@@ -1,6 +1,6 @@
 -- The computer's side of the line, web.line with the songs of shared.lua, for a test that has its own clock.
 --
--- make, say -> obey(command). make: what page/build made. say(...): what the line does: "send C MESSAGE", "close C CODE",
+-- make, say -> obey(command). make: what lua/annotated_lua/page.lua made. say(...): what the line does: "send C MESSAGE", "close C CODE",
 --   "log TEXT" and "dump x JSON"
 --   "connect C", "msg C MESSAGE", "gone C": of the connection with that name
 --   "time MS"; "own ID TITLE": somebody else renames a song, or deletes it if there is no title

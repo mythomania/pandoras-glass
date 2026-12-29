@@ -11,8 +11,14 @@
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
 --   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
 --   bin/everything change=PATH  the same, and it can be changed there
+--   bin/everything start=MODULE [ARGUMENT]...  starts another program than the app, from where it is and not from a copy: a module of lua/ that returns a function. That is handed `outside` as it is
+--                            below, with `extended`, and returns whether all went well. Elsewhere: bin/luajit lua/everything/start.lua start=MODULE [ARGUMENT]...
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
-dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/").install()
+-- sandbox.lua takes it away.
+local dump = string.dump
+local sandbox = dofile(root .. "/lua/sandbox.lua")
+local modules = sandbox.modules(root .. "/lua/")
+modules.install()
 
 -- LuaJIT's own error at Ctrl+C.
 local INTERRUPTED = "interrupted!"
@@ -48,5 +54,74 @@ local outside = {
 		return not ok and trouble or nil
 	end,
 }
+-- A table's names: true, or for a table among its values, down to `depth` of them, a table of its names
+local function names_of(value, depth)
+	if type(value) ~= "table" or depth == 0 then return true end
+	local names = {}
+	for name, field in pairs(value) do names[name] = names_of(field, depth - 1) end
+	return names
+end
+-- What a program gets that is started by its name, besides what the app does:
+--   modules: of sandbox.lua, and names. programs() -> lua/programs.lua, for what starts other programs and changes files. runner: the file of LuaJIT that runs this
+--   clock(): processor time, in seconds. unix_time(). random(seed) -> math.random, started from the seed. collectgarbage
+--   luajit: version, os, arch, and what loads and looks at code: load(text, name, globals), globals_of(function), dump(function): its bytecode without debug information, util: jit.util,
+--     buffer: string.buffer
+--     tune(pause, step, option...): of the collector, and for jit.opt.start. counted(most, body) -> as pcall(body) says, and how many thousand instructions it took: there may be no more than `most`
+--     has() -> { globals, modules }: the names that this LuaJIT has
+local function extended()
+	outside.modules, outside.names, outside.runner = sandbox.modules, sandbox.names, arg[-1]
+	outside.clock, outside.unix_time, outside.collectgarbage = os.clock, os.time, collectgarbage
+	outside.random = function(seed)
+		math.randomseed(seed)
+		return math.random
+	end
+	local programs
+	outside.programs = function()
+		programs = programs or dofile(root .. "/lua/programs.lua")(root, modules)
+		return programs
+	end
+	outside.luajit = {
+		version = jit.version, os = jit.os, arch = jit.arch,
+		load = function(text, name, globals) return load(text, "=" .. name, "t", globals) end,
+		globals_of = getfenv,
+		dump = function(code) return dump(code, "sd") end,
+		util = require("jit.util"), buffer = require("string.buffer"),
+		tune = function(pause, step, ...)
+			collectgarbage("setpause", pause)
+			collectgarbage("setstepmul", step)
+			require("jit.opt").start(...)
+		end,
+		counted = function(most, body)
+			jit.off()
+			local count = 0
+			debug.sethook(function()
+				count = count + 1
+				if count > most then error("endless", 0) end
+			end, "", 1000)
+			local good, message = pcall(body)
+			debug.sethook()
+			jit.on()
+			return good, message, count
+		end,
+		has = function()
+			local globals, own = {}, {}
+			for name in pairs(package.preload) do own[name] = true end
+			for name, module in pairs({ ffi = require("ffi"), ["jit.opt"] = require("jit.opt"), ["jit.profile"] = require("jit.profile"), ["jit.util"] = require("jit.util"),
+				["string.buffer"] = require("string.buffer") }) do own[name] = names_of(module, 1) end
+			for name, value in pairs(_G) do
+				globals[name] = name == "_G" or name == "arg" or names_of(value, 2)
+				if type(value) == "table" and name ~= "arg" then own[name] = globals[name] end
+			end
+			globals.string.dump = true
+			return { globals = globals, modules = own }
+		end,
+	}
+	return outside
+end
+local named = (arg[1] or ""):match("^start=(.*)$")
+if named then
+	table.remove(outside.arguments, 1)
+	os.exit(modules.require(named)(extended()) == true)
+end
 local start = require("everything.starting.passing")(outside)
 if start then require("everything.starting.main")(outside, start) end

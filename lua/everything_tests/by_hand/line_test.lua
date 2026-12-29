@@ -7,12 +7,12 @@ local LONGEST = 100
 
 local T = {}
 
--- Runs a program of data/tests/page/ with the page that page/build makes for lua/everything_tests/page/things.lua. more(folder) -> its other arguments
+-- Runs a program of data/tests/page/ with the page that lua/annotated_lua/page.lua makes for lua/everything_tests/page/things.lua. more(folder) -> its other arguments
 local function run(name, more)
 	local node, directory = support.program("NODE", "node"), support.directory()
 	local at = directory.path
 	local ok, why = pcall(function()
-		local built, said = support.run(LONGEST, support.root .. "/page/build", at .. "/page", "handed=lua/everything_tests/page/things.lua:Handed")
+		local built, said = support.run(LONGEST, support.root .. "/bin/everything", "start=annotated_lua.run", "page.lua", at .. "/page", "handed=lua/everything_tests/page/things.lua:Handed")
 		if not built then error(said, 0) end
 		directory.write("page/package.json", '{ "type": "module" }')
 		local passed, printed = support.run(LONGEST, node, support.root .. "/data/tests/page/" .. name, at .. "/page", unpack(more(at)))
