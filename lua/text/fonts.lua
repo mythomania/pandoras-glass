@@ -412,8 +412,9 @@ function FontList:itemize(cps, scripts, gb, language)
 			if stretch and stretch.face == face then
 				stretch.last = k
 			else
-				stretch = { first = first, last = k, face = face }
-				stretches[#stretches + 1] = stretch
+				local place = #stretches + 1
+				stretches[place] = { first = first, last = k, face = face }
+				stretch = stretches[place]
 			end
 			for i = 2, #cluster.needs do cluster.needs[i] = nil end
 			first = k + 1

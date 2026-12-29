@@ -546,14 +546,17 @@ return function(given, words, source)
 						if directive then
 							new.name = directive
 							page.directives[#page.directives + 1] = new
+							item, item_depth = page.directives[#page.directives], block.depth
 						elseif variable and (place:find("environ") or variable:find("_")) then
 							new.name = variable
 							page.variables[#page.variables + 1] = new
+							item, item_depth = page.variables[#page.variables], block.depth
 						elseif word and (place:find("command") or place:find("^subcommand") or own_word or is_offered
 							or takes_command and (source:find("%.help$") and not place:find("argument") or place == "description" and rest and (rest:find("[%[<]") or head_fonts:find("^B+$")))) and not place:find("options") and block.depth <= 7 and (rest == "" or rest and rest:find("^[%s,]")) then
 							new.name = word
 							page.commands[#page.commands + 1] = new
 							local own_fonts = head_fonts
+							item, item_depth = page.commands[#page.commands], block.depth
 							if rest and (rest:find("[%[<]") or head_fonts:find("I", 1, true) or rest:find("^%s+%u")) or following and following.text:find("^%-") then
 								local below = {}
 								for _, part in ipairs(page.words) do below[#below + 1] = part end
@@ -566,7 +569,6 @@ return function(given, words, source)
 								use(current, head, own_fonts)
 							end
 						end
-						if new.name ~= "" then item, item_depth = new, block.depth end
 					elseif block.kind == "line" and (place:find("command") or place:find("topic")) and source:find("%.help$") then
 						-- Nothing but names: "add  commit  diff", "blame (praise, ann)".
 						for word in text:gsub("%s*%b()", ""):gmatch("%S+") do

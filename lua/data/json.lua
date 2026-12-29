@@ -292,7 +292,8 @@ local function read_inside(r, at, key, o, some)
 		end
 		local entry = { key = own_key, kind = is, name = name, name_from = start - 1, name_to = name_to, value_from = value_from - 1, value_to = value_to, from = start - 1, to = to, first = first - 1, last = comma and comma + 1 or to, index = index, count = count, comma = comma, has_above = first < start, behind = nil, why = why, note = nil }
 		--: is(entry, Entry)
-		entries[#entries + 1], items[#items + 1], before = entry, entry, entry
+		entries[#entries + 1], items[#items + 1] = entry, entry
+		before = entries[#entries]
 		if some and #entries >= some.most then return { at = at, key = key, kind = kind, items = items, entries = entries, ends = 0, is_closed = true } end
 		p = entry.last + 1
 	end
@@ -644,8 +645,8 @@ return function(o)
 				local now = above(one.entry)
 				if not now then return nil, FAILED end
 				local group = groups[now.key] or {} --: is(group, List(language.Value))
-				if #group == 0 then groups[now.key], order[#order + 1] = group, now end
 				group[#group + 1] = one
+				if #group == 1 then groups[now.key], order[#order + 1] = group, now end
 			end
 			local key, after, step = nil, 0, step_in(head()) --: is(key, Optional(String)); is(after, Number)
 			for _, now in ipairs(order) do
@@ -712,8 +713,8 @@ return function(o)
 					if not group then
 						group = { now = now, gone = {}, from = entry.index, to = entry.index } --: is(group, Group)
 					end
-					groups[i], of[now.key] = group, i
 					group.gone[entry.key], group.from, group.to = true, min(group.from, entry.index), max(group.to, entry.index)
+					groups[i], of[now.key] = group, i
 				end
 			end
 			local key, after = nil, 0 --: is(key, Optional(String)); is(after, Number)

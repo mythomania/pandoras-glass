@@ -1136,3 +1136,85 @@ check/walk.lua: only the right of: type.kind == "lost" and type
 
 == Nothing is numbered 0, so nothing is renamed from it, and 0 stays 0 either way
 check/interface.lua: >= for >: values[at] > 0
+
+== Of "Filled first": tried with every test and read, but not searched for. Most only make it slower or refuse less exactly, or change nothing as another line has the same effect
+check/filled.lua: always: called == "insert" and #node.args > 1
+check/filled.lua: always: count > before
+check/filled.lua: always: ends_after
+check/filled.lua: always: kind == "Call"
+check/filled.lua: always: not origins[one]
+check/filled.lua: always: not reported[change.node]
+check/filled.lua: always: one and not was_put[one]
+check/filled.lua: always: one ~= other
+check/filled.lua: always: position[one]
+check/filled.lua: always: set
+check/filled.lua: always: state.made[one]
+check/filled.lua: always: #targets > 0
+check/filled.lua: >= for >: count > before
+check/filled.lua: >= for >: #group.of > 1
+check/filled.lua: < for <=: handed[low].at <= node.to
+check/filled.lua: <= for <: handed[middle].at < node.from
+check/filled.lua: < for <=: low <= high
+check/filled.lua: >= for >: #node.args > 1
+check/filled.lua: >= for >: #targets > 0
+check/filled.lua: left out: exit = meet({ exit }, count)
+check/filled.lua: left out: group.near[other] = true
+check/filled.lua: left out: position[live[index]] = nil
+check/filled.lua: left out: reported[change.node] = true
+check/filled.lua: left out: state.near[other][one] = nil
+check/filled.lua: left out: state = state and meet({ state }, before)
+check/filled.lua: left out: target = strip(target)
+check/filled.lua: never: handed[middle].at < node.from
+check/filled.lua: never: not before
+check/filled.lua: never: while low <= high
+check/filled.lua: one less or more: index - 1
+check/filled.lua: one less or more: #list + 1
+check/filled.lua: only the left of: called == "insert" and #node.args > 1
+check/filled.lua: only the left of: callee and callee.type == "Index" and callee.object.type == "Name"
+check/filled.lua: only the left of: callee and callee.type == "Index" and callee.object.type == "Name" and declarations[callee.object] == "table" and callee.key.value or nil
+check/filled.lua: only the left of: callee and callee.type == "Name"
+check/filled.lua: only the left of: callee and callee.type == "Name" and locals[declarations[callee]] and locals[declarations[callee]].count == 0
+check/filled.lua: only the left of: CHANGING[called] or 0
+check/filled.lua: only the left of: exit.put[one] or exit.made[one] and was_put[origin] or nil
+check/filled.lua: only the left of: given[index].made or nil
+check/filled.lua: only the left of: group and #group.of > 1
+check/filled.lua: only the left of: handed[low] and handed[low].at <= node.to
+check/filled.lua: only the left of: kind == "Binary" and (node.op == "or" or node.op == "??")
+check/filled.lua: only the left of: kind == "Call" and node.callee.type == "Name"
+check/filled.lua: only the left of: kind == "Call" and node.callee.type == "Name" and declarations[node.callee] == "setmetatable"
+check/filled.lua: only the left of: kind == "Call" and node.callee.type == "Name" and declarations[node.callee] == "setmetatable" and node.args[1]
+check/filled.lua: only the left of: last.from[other][one] and last.made[other]
+check/filled.lua: only the left of: last.from[other][one] and last.made[other] and not last.put[other]
+check/filled.lua: only the left of: last.put[live[index]] and live[index] or nil
+check/filled.lua: only the left of: node.type == "Paren" or node.type == "Chain"
+check/filled.lua: only the left of: one and not was_put[one]
+check/filled.lua: only the left of: state and meet({ state }, before)
+check/filled.lua: only the left of: state.put[other] or state.made[other] and place or nil
+check/filled.lua: only the left of: target.type == "Name" and declarations[target] or false
+check/filled.lua: only the left of: values[index] or { list = {}, is_new = false }
+check/filled.lua: only the right of: called and (node.args[CHANGING[called] or 0] or called == "move" and node.args[1])
+check/filled.lua: only the right of: called == "insert" and #node.args > 1
+check/filled.lua: only the right of: callee and callee.type == "Name"
+check/filled.lua: only the right of: callee and callee.type == "Name" and locals[declarations[callee]]
+check/filled.lua: only the right of: can_be_made[id] and not locals[id].is_assigned_inside
+check/filled.lua: only the right of: exit.made[one] and was_put[origin]
+check/filled.lua: only the right of: is_first or is_second
+check/filled.lua: only the right of: kind == "Binary" and node.op == "and"
+check/filled.lua: only the right of: kind == "Binary" and (node.op == "or" or node.op == "??")
+check/filled.lua: only the right of: kind == "Call" and node.callee.type == "Name" and declarations[node.callee] == "setmetatable"
+check/filled.lua: only the right of: late and origins_of(live[index])
+check/filled.lua: only the right of: loop.changed[origin] or now
+check/filled.lua: only the right of: name.type == "Name" and declarations[name]
+check/filled.lua: only the right of: next(above) and count
+check/filled.lua: only the right of: node.type == "Call" and node.callee
+check/filled.lua: only the right of: now.made or state.made[source]
+check/filled.lua: only the right of: of and meet({ of }, count)
+check/filled.lua: only the right of: one and not was_put[one]
+check/filled.lua: only the right of: outer and count
+check/filled.lua: only the right of: outer.changed[origin] or late
+check/filled.lua: only the right of: state and meet({ state }, before)
+check/filled.lua: only the right of: state.made[other] and place
+check/filled.lua: only the right of: state.put[one] or place
+check/filled.lua: only the right of: state.put[other] or state.made[other] and place
+check/filled.lua: only the right of: target.type == "Name" and declarations[target]
+check/filled.lua: only the right of: to.made[one] or other.made[one]

@@ -266,20 +266,20 @@ function Cards:put_planes(p, w, h)
 	--: is(p, planes.Planes); is(w, Number); is(h, Number)
 	local all, count = self.converted[p.words] or {}, rewritten.count(p.words)
 	--: is(all, Map(Number, Converted))
-	self.converted[p.words] = all
-	local known = all[w * 65536 + h]
+	local size = w * 65536 + h
+	local known = all[size]
 	local place = known and self.pictures[known.image.px]
 	local is_new = not place
 	if not known or not place then
 		-- While a window is resized, each size would stay otherwise.
-		for size, other in pairs(all) do
+		for other_size, other in pairs(all) do
 			local before = self.pictures[other.image.px]
 			local own = before and self.large[before.page.id]
 			if before and own and own.used < self.order - 1 then
 				orders.code.gone(self.before, before.page.id)
 				self.large[before.page.id], self.pictures[other.image.px], self.epoch = nil, nil, self.epoch + 1
 			end
-			if not before or not self.pictures[other.image.px] then all[size] = nil end
+			if not before or not self.pictures[other.image.px] then all[other_size] = nil end
 		end
 		local page, px = self:new_page("color", w, h), self.memory.UInt32s(1)
 		local own = { px = px, used = self.order } --: is(own, Large)
@@ -287,7 +287,9 @@ function Cards:put_planes(p, w, h)
 		--: is(there, Place); is(image, Image)
 		local new = { image = image, count = count } --: is(new, Converted)
 		self.large[page.id], self.pictures[px], self.counts[px] = own, there, 0
-		place, known, all[w * 65536 + h] = there, new, new
+		all[size] = new
+		place, known = there, all[size]
+		self.converted[p.words] = all
 	end
 	local id = place.page.id
 	local own = self.large[id]
@@ -1074,11 +1076,15 @@ function Cards:new_scene(what, place, x0, y0, x1, y1, top, bottom, contents)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: is(top, Optional(Number)); is(bottom, Optional(Number))
 	--: is(contents, painters.Contents)
-	local piece = { id = self:new_id(), items = 0, draws = {} }
-	--: is(piece, Piece)
-	local scene = { pieces = { piece }, what = what, place = place, x0 = x0, y0 = y0, x1 = x1, y1 = y1, layers = {}, nested = {}, looked = {}, stands_in = false, is_moving = false, epoch = self.epoch,
+	local new = { id = self:new_id(), items = 0, draws = {} }
+	--: is(new, Piece)
+	local scene = { pieces = {}, what = what, place = place, x0 = x0, y0 = y0, x1 = x1, y1 = y1, layers = {}, nested = {}, looked = {}, stands_in = false, is_moving = false, epoch = self.epoch,
 		used = self.order }
 	--: is(scene, Scene)
+	-- What is drawn into it asks for its number.
+	local pieces = scene.pieces
+	pieces[1] = new
+	local piece = pieces[1]
 	local a, b, c, d = shapes.around(place.by, x0, y0, x1, y1)
 	a, b, c, d = floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
 	if top and bottom then b, d = max(b, top), max(min(d, bottom), max(b, top)) end
@@ -1123,8 +1129,9 @@ function Target:waits(movable, what, old, rest, x0, y0, x1, y1, contents)
 		top, bottom = floor(top) - 1, ceil(bottom) + 1
 		local new = { what = what, place = rest, x0 = a, y0 = b, x1 = c, y1 = d, top = top, count = ceil((bottom - top) / ROWS), made = {}, used = cards.order }
 		--: is(new, Pending)
-		one = new
-		cards.pending[movable] = new
+		local waiting = cards.pending
+		waiting[movable] = new
+		one = waiting[movable]
 	end
 	one.used = cards.order
 	local asked = one
@@ -1168,7 +1175,6 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 	if s0 >= s1 or t0 >= t1 then return end
 	local list, scene, where = cards.scenes[movable] or {}, nil, 0
 	--: is(list, List(Scene)); is(scene, Optional(Scene))
-	cards.scenes[movable] = list
 	for index, one in ipairs(list) do
 		if one.what == what then scene, where = one, index end
 	end
@@ -1223,6 +1229,7 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 		list[where], scene = new, new
 		if rest then step_x, step_y = whole_step(place, rest) end
 	end
+	cards.scenes[movable] = list
 	if not scene then return end
 	scene.used, scene.is_moving = cards.order, not rest
 	self:end_draw()

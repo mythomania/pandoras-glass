@@ -592,8 +592,10 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		local at_x, at_y = corner()
 		local w, h = side, side
 		if desktop.animates_gaps then w, h = screen.w, screen.h end
-		local pane = { screen = screen, opened = nil, inside = nil, x = gx, y = gy, at_x = at_x, at_y = at_y, dirty = {}, count = -1, taken = "", is_stale = true } --: is(pane, Pane)
-		panes[screen.name] = pane
+		local new = { screen = screen, opened = nil, inside = nil, x = gx, y = gy, at_x = at_x, at_y = at_y, dirty = {}, count = -1, taken = "", is_stale = true } --: is(new, Pane)
+		local name = screen.name
+		panes[name] = new
+		local pane = panes[name]
 		local where = { is = "pinned", level = "above all", edges = { top = true, right = false, bottom = false, left = true }, gaps = { top = gy - screen.y, right = 0, bottom = 0, left = gx - screen.x },
 			width = w, height = h, room = { is = "ignores" }, screen = screen.name, keyboard = "never" }
 		--: is(where, places.Pinned)

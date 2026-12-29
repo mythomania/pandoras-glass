@@ -243,9 +243,9 @@ function M.connect(tools, carrier, done)
 				if cursor then params.cursor = cursor end
 				own.ask(one[2], params, function(result)
 					local list = all[one[1]] or {}
-					all[one[1]] = list
 					local fields = fields_of(result) or NONE
 					for _, each in ipairs(items_of(fields[one[3]]) or {}) do list[#list + 1] = each end
+					all[one[1]] = list
 					local following = text_of(fields.nextCursor)
 					step(page < MOST_PAGES and following or nil, page + 1)
 				end)

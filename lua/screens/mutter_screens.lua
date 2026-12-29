@@ -150,12 +150,13 @@ return function(tools, service)
 					--: is(area, Optional(Area))
 					local number = turns.number(shown)
 					for _, one in ipairs(areas) do if one.item1 == shown.x and one.item2 == shown.y and one.item3 == shown.scale and one.item4 == number then area = one end end
+					local is_new = not area
 					if not area then
 						area = { item1 = shown.x, item2 = shown.y, item3 = shown.scale, item4 = number, item5 = false, item6 = {} }
-						areas[#areas + 1] = area
 					end
 					if now.name == main then area.item5, has_main = true, true end
 					area.item6[#area.item6 + 1] = { item1 = now.name, item2 = mode_name, item3 = properties }
+					if is_new then areas[#areas + 1] = area end
 				end
 			end
 			local first = areas[1]

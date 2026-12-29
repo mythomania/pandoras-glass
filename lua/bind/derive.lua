@@ -748,9 +748,12 @@ function Deriver:id_of(record)
 		return nil
 	end
 	local struct = shape.layout.c_name
-	local id = { name = name, type = passing.integer(record) or struct, struct = struct, size = record.size, check = "" }
-	--: is(id, Id)
-	self.library.ids[name] = id
+	local new = { name = name, type = passing.integer(record) or struct, struct = struct, size = record.size, check = "" }
+	--: is(new, Id)
+	-- What checks it can take one itself, so it's there before that is looked at.
+	local ids = self.library.ids
+	ids[name] = new
+	local id = ids[name]
 	self.texts[name] = name .. " = { is_open = Method({}, { Boolean }) }"
 	id.check = self:asked(by.text, record, "")
 	return id
@@ -1612,13 +1615,17 @@ function Deriver:shape_of(record)
 	end
 	local is_id = self:claim_about(record.tag, "is_id") ~= nil
 	name = is_id and name .. "s" or name
-	local layout = { name = name, c_name = "@type_" .. name, size = record.size, fields = {}, element = "struct",
+	local new_layout = { name = name, c_name = "@type_" .. name, size = record.size, fields = {}, element = "struct",
 		has_addresses = false, constants = {}, size_path = "", kind = "", release = "", unknown = "", starts = "", checks = {},
 		orders = self.orders[record.tag] or {} }
-	--: is(layout, Layout)
-	local shape = { layout = layout, trouble = "", inside = {}, record = record, is_open = false }
-	--: is(shape, Shape)
-	self.shapes[record] = shape
+	--: is(new_layout, Layout)
+	local new = { layout = new_layout, trouble = "", inside = {}, record = record, is_open = false }
+	--: is(new, Shape)
+	-- Its fields can lead back to it, so it's there before they are looked at.
+	local shapes = self.shapes
+	shapes[record] = new
+	local shape = shapes[record]
+	local layout = shape.layout
 	self.library.layouts[name] = layout
 	-- Must precede the declarations for its fields.
 	local list = self.library.declarations
@@ -3026,7 +3033,8 @@ function Deriver:call(name)
 				end
 			end
 			if type then
-				params[index] = { type = type, name = label, from = fn.from, to = fn.to }
+				local added = { type = type, name = label, from = fn.from, to = fn.to } --: is(added, Param_)
+				self.params[index] = added
 			else
 				self:lack("no claim says which type `" .. label .. "` has" .. (why and ": " .. why or ""),
 					"has_type(it, \"...\")", "", nil)
@@ -3095,13 +3103,14 @@ function Deriver:call(name)
 	if not start then
 		self:lack("no claim says whether the library has to be started first", "needs_no_start(), or is_started_by(...)", "", nil)
 	end
-	local plans, arguments, types = {}, {}, {}
-	--: is(plans, List(Param)); is(arguments, List(String)); is(types, List(String))
-	local call = { name = name, symbol = fn.symbol, c_name = "@" .. name:gsub("%.", "_"), params = plans, results = {},
+	local arguments, types = {}, {}
+	--: is(arguments, List(String)); is(types, List(String))
+	local call = { name = name, symbol = fn.symbol, c_name = "@" .. name:gsub("%.", "_"), params = {}, results = {},
 		failure = { how = "never", value = 0, name = "" }, sets_errno = self:answer("", "errno") ~= nil,
 		arguments = 0, asks = {}, remembers = 0, empties = {}, unfinished = 0, until_ = "", finisher = 0, access = own_field and own_field.access or "",
 		is_set = own_field ~= nil and own_field.is_set }
 	--: is(call, Call)
+	local plans = call.params
 	local has_places, releases = false, 0
 	for index, param in ipairs(params) do
 		local plan, text = self:parameter(index, param)

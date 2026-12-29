@@ -128,10 +128,12 @@ function M.new(o)
 	local function get(tile)
 		--: is(tile, Tile)
 		local name = steps.name(tile)
-		local one = { name = name, stop = function() end, is_over = false }
+		local stop_it = function() end
+		--: is_function(stop_it, {}, {})
+		local one = { name = name, stop = function() stop_it() end, is_over = false }
 		--: is(one, Getting)
 		getting[#getting + 1] = one
-		one.stop = source.get(tile, function(image, trouble)
+		stop_it = source.get(tile, function(image, trouble)
 			if one.is_over then return end
 			one.is_over = true
 			for i = #getting, 1, -1 do if getting[i] == one then table.remove(getting, i) end end

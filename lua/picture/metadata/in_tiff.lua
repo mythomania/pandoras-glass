@@ -9,9 +9,9 @@ local M = {}
 
 -- What a reader needs for the pixels (TIFF 6.0, and the supplements for Adobe Photoshop and for JPEG), with pixel density and orientation.
 local NEEDED = {} --: is(NEEDED, Set(Number))
-M.NEEDED = NEEDED
 for _, one in ipairs({ 254, 255, 256, 257, 258, 259, 262, 263, 264, 265, 266, 273, 274, 277, 278, 279, 280, 281, 282, 283, 284, 290, 291, 292, 293, 296, 297, 301, 317, 318, 319, 320, 321, 322, 323, 324, 325, 332, 334, 336, 338, 339, 340, 341, 342, 347,
 	512, 513, 514, 515, 517, 518, 519, 520, 521, 529, 530, 531, 532, 34675 }) do NEEDED[one] = true end
+M.NEEDED = NEEDED
 local XMP, IPTC, PHOTOSHOP, PROFILE, LAYERS = 700, 33723, 34377, 34675, 37724
 
 function M.read(s, found)

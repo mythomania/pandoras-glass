@@ -419,8 +419,8 @@ function M.of(page, styling, options)
 		elseif GROUPS[display] or display == "table-row" or display == "table-cell" or display == "table-caption" or display == "table-column" or display == "table-column-group" then
 			local parts = into.parts or {}
 			--: is(parts, List(Part))
-			into.parts = parts
 			parts[#parts + 1] = { what = display, style = style, element = element, box = nil }
+			into.parts = parts
 		else add_block(into, box_of(element, style)) end
 	end
 

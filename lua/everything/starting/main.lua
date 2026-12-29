@@ -328,7 +328,6 @@ return function(outside, start)
 	end
 	-- The names that the settings window offers where a declaration can't have them.
 	local known_commands, known_types, known_cards = {}, {}, {} --: is(known_commands, List(declared.Known)); is(known_types, List(declared.Known)); is(known_cards, List(declared.Known))
-	local known_names = { commands = known_commands, types = known_types, graphics_cards = known_cards }
 	local function add_known(all, name)
 		--: is(all, List(declared.Known)); is(name, String)
 		all[#all + 1] = { name = name }
@@ -345,6 +344,7 @@ return function(outside, start)
 		for id in pairs(shipped.people) do if not seen[id] then add_known(known_commands, id) end end
 		table.sort(known_commands, function(a, b) return a.name < b.name end)
 	end
+	local known_names = { commands = known_commands, types = known_types, graphics_cards = known_cards }
 	local settings = own_settings.new({ problem = function()
 		local _, why = settings_target()
 		return why
@@ -565,10 +565,10 @@ return function(outside, start)
 	local words = require("everything.words").new({ zone = zone, unix_time = sys.unix_time })
 	local listings = require("everything.starting.lists")({ sys = sys, sounds = sound_connections.listed, software = require("everything.starting.software")({ sys = sys, home = home }), trash = trash, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) app().open(at, title) end, reach = reach, written = function(name, value) return words.of(name, value) end,
 		say = say, notify = function(text, clicked) app().notify(text, clicked) end, notifies_drives = function() return settings.now().notify_connected_drives.value end })
-	for at, write in pairs(listings.begins) do begins[at] = write end
+	for at, write in pairs(listings.begins) do reached.begins[at] = write end
 	-- After the windows are there: it connects to the system's bus.
 	if listings.watch_drives then sys.wake(listings.watch_drives, sys.now_ms() + 3000) end
-	for at, write in pairs(sound_connections.begins) do begins[at] = write end
+	for at, write in pairs(sound_connections.begins) do reached.begins[at] = write end
 	-- Among the lists' actions, which also work without a window.
 	for _, one in ipairs(sound_connections.tools) do listings.tools[#listings.tools + 1] = one end
 	-- In every window's search too, as the shelf is.

@@ -24,8 +24,8 @@ local function sections(text)
 	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 		local name = line:match("^%%(.+)%%$")
 		if name then
-			local new = {} --: is(new, List(String))
-			all[name], now = new, new
+			all[name] = {}
+			now = all[name]
 		elseif line == "" then now = nil
 		elseif now then now[#now + 1] = line end
 	end

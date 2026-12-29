@@ -465,12 +465,10 @@ function M.language(spec)
 					over, key = whole.over, whole.entry.key
 				end
 				if not over or goes(over) then continue end
-				local gone = groups[over]
-				if not gone then
-					gone = {} --: is(gone, Set(String))
-					groups[over], order[#order + 1] = gone, over
-				end
+				local known = groups[over]
+				local gone = known or {} --: is(gone, Set(String))
 				gone[key] = true
+				if not known then groups[over], order[#order + 1] = gone, over end
 			end
 			local made, changed, first_index = {}, {}, 1
 			--: is(made, List(Part)); is(changed, Map(Node, List(Want)))

@@ -451,23 +451,20 @@ function M.group(table_, conditions, by, told)
 		local value = M.NOTHING
 		if by then value = plain(row.values[by]) end
 		local key = M.kind(value) .. "\0" .. (inside(value) or type(value) == "number" and ("%.17g"):format(value) or M.text(value))
-		local group = known[key]
-		if not group then
-			local new = { value = value, count_of_rows = 0, columns = {} } --: is(new, Group)
-			group, known[key] = new, new
-			groups[#groups + 1] = new
-		end
+		local before = known[key]
+		local group = before or { value = value, count_of_rows = 0, columns = {} } --: is(group, Group)
 		group.count_of_rows = group.count_of_rows + 1
 		for i = 1, math.max(#row.values, #table_.columns) do
 			local own = group.columns[i] or { count_of_numbers = 0, sum = 0, lowest = nil, highest = nil }
 			--: is(own, Summary)
-			group.columns[i] = own
 			local number = plain(row.values[i])
 			if type(number) == "number" then
 				own.count_of_numbers, own.sum = own.count_of_numbers + 1, own.sum + number
 				own.lowest, own.highest = math.min(own.lowest or number, number), math.max(own.highest or number, number)
 			end
+			group.columns[i] = own
 		end
+		if not before then known[key], groups[#groups + 1] = group, group end
 	end
 	--: is_function(add, { Row }, {})
 	local function hear(part)

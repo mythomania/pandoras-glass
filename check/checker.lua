@@ -25,6 +25,7 @@ local new_walker = require("walk")
 local signatures = require("library")
 local in_order = require("in_order")
 local scan = require("scan")
+local find_changes = require("filled")
 local syntax = require("syntax")
 local find_uses = require("uses")
 
@@ -445,6 +446,15 @@ return function(repository, inside, files, read, has_facts, cache)
 			result.facts = read_facts.read(result.file, chunk, names, found)
 		end
 		local type, named_types = walk(result.file, chunk, names, found, check)
+		find_changes(chunk, names, found, function(node, put, name, is_earlier)
+			-- What is in the brackets of an item without a name, as in list[#list + 1], is another one by then.
+			local target = put.type == "Index" and own.file.source:sub(put.from, put.to)
+			local can_reach = target and (put.named or put.key.type == "String")
+			target = target and #target <= 50 and not target:find("\n") and target
+			local message, help = messages.changed_after(name.name, target and "'" .. target .. "'" or "a table", is_earlier, can_reach and target or nil)
+			state.report({ file = path, from = node.from, to = node.to, message = message, help = help,
+				places = { { file = path, from = put.from, to = put.to, text = messages.label.put } } })
+		end)
 		types.check_counts()
 		close(type, named_types, path)
 		report_names(result.file, own.errors, found.annotations)

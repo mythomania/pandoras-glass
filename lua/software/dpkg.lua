@@ -32,8 +32,9 @@ local function paragraphs(text)
 			local name, value = line:match("^([^:%s]+):%s*(.-)%s*$")
 			if name and value then
 				if not now then
-					now = {}
-					all[#all + 1] = now
+					local place = #all + 1
+					all[place] = {}
+					now = all[place]
 				end
 				now[name], last = value, name
 			end

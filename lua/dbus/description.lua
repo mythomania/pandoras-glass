@@ -112,7 +112,7 @@ local function keys_of(docs)
 			local key = { name = name, signature = signature, docs = "", is_result = is_result }
 			--: is(key, Key)
 			keys[#keys + 1] = key
-			last, depth = key, #space
+			last, depth = keys[#keys], #space
 		elseif line:find("%S") then
 			local indent = #(line:match("^%s*") or "")
 			if last and indent > depth then

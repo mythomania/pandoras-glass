@@ -808,9 +808,9 @@ function M.new(o)
 		--: is(dress, Dress)
 		--: is(kind, String)
 		--: is(look, Optional(looks.Rule))
-		local by = dress.worn[kind] or {}
-		--: is(by, Map(looks.Rule, Worn))
-		dress.worn[kind] = by
+		local all_worn = dress.worn
+		if not all_worn[kind] then all_worn[kind] = {} end
+		local by = all_worn[kind]
 		local known = by[look or NONE]
 		if known then return known end
 		local under, over = dress.sheet[kind] or kind == "draft" and looks.DRAFT or nil, look

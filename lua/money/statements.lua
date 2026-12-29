@@ -127,8 +127,10 @@ local function mt940(text)
 	for _, tag in ipairs(tags) do
 		local name, value = tag.name, tag.value
 		if name == "25" then
-			own = { account = trimmed(value), balance = nil, bookings = {} }
-			all[#all + 1] = own
+			local place, new = #all + 1, { account = trimmed(value), balance = nil, bookings = {} }
+			--: is(new, Statement)
+			all[place] = new
+			own = all[place]
 			booking = nil
 		elseif not own then continue
 		elseif name:find("^60") then currency = value:match("^[CD]%d%d%d%d%d%d(%u%u%u)") or ""
@@ -147,8 +149,11 @@ local function mt940(text)
 				local year = on.year + (month == 1 and on.month == 12 and 1 or month == 12 and on.month == 1 and -1 or 0)
 				on = day_of(("%04d%s"):format(year, booked))
 			end
-			booking = { on = on, amount = amount_of(currency, (amount:gsub(",", ".")), (side == "D") ~= (is_back == "R")), with = "", text = trimmed((rest:match("\n(.*)$") or "")), is_pending = false, categories = {} }
-			own.bookings[#own.bookings + 1] = booking
+			local bookings, new = own.bookings, { on = on, amount = amount_of(currency, (amount:gsub(",", ".")), (side == "D") ~= (is_back == "R")), with = "", text = trimmed((rest:match("\n(.*)$") or "")), is_pending = false, categories = {} }
+			--: is(new, accounts.Said)
+			local place = #bookings + 1
+			bookings[place] = new
+			booking = bookings[place]
 		elseif name == "86" and booking then
 			if value:find("^%d%d%d[?]") then
 				-- 20 to 29 and 60 to 63 is the text, 32 and 33 the name. A break belongs to the file, not to the text.

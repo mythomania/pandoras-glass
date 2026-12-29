@@ -488,11 +488,12 @@ function Input:down(x, y, button, how)
 	local field = is and is.edit
 	local lifts = node and field and self.dragged and self.last_count == 1 and not how.shift and is_on_selected(node, field, x, y)
 	if node and field and not lifts then press_field(node, field, x, y, self.last_count, how.shift, how.alt) end
-	local gesture = { painting = nil, framing = nil, lifting = lifts and path or nil, how = how, x = x, y = y, last_y = y, paths = paths, selecting = nil, scrolling = nil,
+	local new = { painting = nil, framing = nil, lifting = lifts and path or nil, how = how, x = x, y = y, last_y = y, paths = paths, selecting = nil, scrolling = nil,
 		dragging = is and is.drag and not is.press and not is.disabled and path or nil, over = false,
 		count = self.last_count, was = before, at = nil, is_loose = false }
-	--: is(gesture, Gesture)
-	self.gesture = gesture
+	--: is(new, Gesture)
+	self.gesture = new
+	local gesture = self.gesture
 	if gesture.dragging then drag(node, x, y, true, how) end
 	catch_up(self)
 	local now = node_of(self, path)

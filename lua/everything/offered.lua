@@ -24,25 +24,25 @@ end
 
 function M.groups(ids, groups, choice_of)
 	--: is(ids, List(String)); is(groups, List(Group)); is(choice_of, Function({ String }, { choosers.Choice }))
-	local there, rest = {}, {} --: is(there, Set(String)); is(rest, List(choosers.Choice))
+	local there, lists = {}, {} --: is(there, Set(String)); is(lists, List(List(choosers.Choice)))
 	for _, id in ipairs(ids) do there[id] = true end
-	local out = {} --: is(out, List(choosers.Group))
 	for i, group in ipairs(groups) do
-		local all = i == 1 and rest or {} --: is(all, List(choosers.Choice))
+		local all = {} --: is(all, List(choosers.Choice))
 		for id in group.ids:gmatch("%S+") do
 			if there[id] then
 				local one = choice_of(id)
 				all[#all + 1], there[id] = one, nil
 			end
 		end
-		out[#out + 1] = { label = group.label, is = "do", choices = all }
+		lists[#lists + 1] = all
 	end
-	for _, id in ipairs(ids) do if there[id] then
-		local one = choice_of(id)
-		rest[#rest + 1] = one
-	end end
+	local first = lists[1] or {}
+	for _, id in ipairs(ids) do if there[id] then first[#first + 1] = choice_of(id) end end
 	local shown = {} --: is(shown, List(choosers.Group))
-	for _, one in ipairs(out) do if #one.choices > 0 then shown[#shown + 1] = one end end
+	for i, group in ipairs(groups) do
+		local all = lists[i] or {}
+		if #all > 0 then shown[#shown + 1] = { label = group.label, is = "do", choices = all } end
+	end
 	return shown
 end
 --: is_function(M.groups, { List(String), List(Group), Function({ String }, { choosers.Choice }) }, { List(choosers.Group) })

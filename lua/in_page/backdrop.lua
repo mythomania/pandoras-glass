@@ -42,6 +42,19 @@ function M.new(browser)
 		canvas.convertToBlob()["then"](function(blob) told("url(" .. browser.URL.createObjectURL(blob) .. ")") end, function() told("none") end)
 	end
 
+	local function add(amount)
+		--: is(amount, Number)
+		local tile = { url = nil, waits = {} } --: is(tile, Tile)
+		tiles[amount] = tile
+		drawn(amount, function(url)
+			tile.url = url
+			for _, one in ipairs(tile.waits) do one(url) end
+			tile.waits = {}
+		end)
+		return tile
+	end
+	--: is_function(add, { Number }, { Tile })
+
 	local function put(style, name, list, opacity)
 		--: is(style, browsers.Style); is(name, String); is(list, List(kinds.Effect)); is(opacity, Number)
 		style.setProperty("--" .. name, effects.css(list))
@@ -51,17 +64,7 @@ function M.new(browser)
 			return
 		end
 		style.setProperty("--noise-size", SIDE / browser.devicePixelRatio .. "px")
-		local tile = tiles[amount]
-		if not tile then
-			local new = { url = nil, waits = {} } --: is(new, Tile)
-			tile = new
-			tiles[amount] = new
-			drawn(amount, function(url)
-				new.url = url
-				for _, one in ipairs(new.waits) do one(url) end
-				new.waits = {}
-			end)
-		end
+		local tile = tiles[amount] or add(amount)
 		local url = tile.url
 		if url then
 			style.setProperty(property, url)

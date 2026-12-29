@@ -335,14 +335,16 @@ function Header:read_record()
 		cursor.at = cursor.at + 1
 	end
 	local key = word .. " " .. (tag or "(without a name, " .. start .. ")")
-	local record = self.records[key]
+	local records = self.records
+	local record = records[key]
 	if not record then
 		local new = { tag = key, is_union = word == "union", is_complete = false, fields = {}, size = 4, align = 4, pack = 0,
 			is_packed = false, demanded = 0, at = start, is_enum = word == "enum",
 			constants = {} }
 		--: is(new, Record)
-		record = new
-		self.records[key] = record
+		-- Its fields can lead back to it, so it's there before they are read.
+		records[key] = new
+		record = records[key]
 	end
 	local type = new_type(word == "enum" and "enum" or "record", word == "enum" and 4 or 0, true)
 	type.record = record

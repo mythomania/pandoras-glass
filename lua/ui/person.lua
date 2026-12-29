@@ -24,9 +24,9 @@ function M.new(list, scale, rtl, weighted, lettered, chosen)
 	local function style_of(fonts, size)
 		--: is(fonts, layouts.Fonts); is(size, Number)
 		local by = styles[fonts] or {} --: is(by, Map(Number, layouts.Wanted))
-		styles[fonts] = by
 		local style = by[size] or { fonts = fonts, size = size * scale } --: is(style, layouts.Wanted)
 		by[size] = style
+		styles[fonts] = by
 		return style
 	end
 	--: is_function(style_of, { layouts.Fonts, Number }, { layouts.Wanted })

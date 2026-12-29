@@ -587,7 +587,9 @@ function M.tables(options)
 					local column, hidden = text_of(line[4]), line[6]
 					if not shape then
 						local new = { name = text_of(line[1]), columns = {}, are_texts = {}, can_change = {}, keys = {}, has_number = false, is_view = line[2] == "view" } --: is(new, Shape)
-						shape, shapes[#shapes + 1], marks[new], numbers[new] = new, new, {}, {}
+						local place = #shapes + 1
+						shapes[place], marks[new], numbers[new] = new, {}, {}
+						shape = shapes[place]
 					end
 					-- 1: a column that a virtual table hides; 2 and 3: calculated.
 					local kind = text_of(line[7])

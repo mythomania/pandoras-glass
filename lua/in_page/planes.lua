@@ -92,6 +92,13 @@ function M.new(o)
 		return nil
 	end
 	--: is_function(known_of, { Element }, { Optional(One) })
+	local function add(node)
+		--: is(node, Element)
+		local one = { node = node, reader = changes.reader(o.soon), style = "", at = nil, wide = 0, tiles = nil, drawn = "", seen = nil } --: is(one, One)
+		all[#all + 1] = one
+		return one
+	end
+	--: is_function(add, { Element }, { One })
 	-- As in a window: where it begins from the top, and from the side where the person begins to read.
 	local function place_of(node, on)
 		--: is(node, Element); is(on, Element)
@@ -139,9 +146,7 @@ function M.new(o)
 		local plane, before = el.plane, nil --: is(before, Optional(spots.At))
 		if not one then
 			before = o.kept:place(name_of(node)):out()
-			local new = { node = node, reader = changes.reader(o.soon), style = "", at = nil, wide = 0, tiles = nil, drawn = "", seen = nil } --: is(new, One)
-			one = new
-			all[#all + 1] = new
+			one = add(node)
 		elseif is_resized then before = one.at end
 		local where, style = before or place_of(node, on), markup.plane_style(el, o.pictures)
 		local name = el.picture

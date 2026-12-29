@@ -132,9 +132,9 @@ local function parameters(value)
 		local base, number, is_escaped = name:match("^([^*]+)%*(%d*)(%*?)$")
 		if base and number then
 			local list = pieces[base] or {}
-			pieces[base] = list
 			if number == "" or is_escaped == "*" then text = "%" .. (text or "") end
 			list[(tonumber(number) or 0) + 1] = text or ""
+			pieces[base] = list
 		elseif text then found[name] = M.words(text) end
 	end
 	for name, list in pairs(pieces) do

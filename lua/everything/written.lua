@@ -251,10 +251,12 @@ function M.new(o)
 			begin(one, { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone })
 		end,
 		heard = function(key, name, how, edit, field)
-			local one = live[key .. "\n" .. name]
+			local place = key .. "\n" .. name
+			local one = live[place]
 			if not one then
 				local new = { key = key, name = name, number = nil, waiting = nil, since = 0 } --: is(new, Live)
-				live[key .. "\n" .. name], one = new, new
+				live[place] = new
+				one = live[place]
 			end
 			if how == "anew" then
 				one.waiting = nil

@@ -374,14 +374,11 @@ local function build(root, source, bin, most_made)
 	local function lack(kind, detail)
 		--: is(kind, String)
 		--: is(detail, String)
-		local list = details[kind]
-		if not list then
-			list = {}
-			details[kind] = list
-			kinds[#kinds + 1] = kind
-		end
+		local list = details[kind] or {}
+		if #list == 0 then kinds[#kinds + 1] = kind end
 		counts[kind] = (counts[kind] or 0) + 1
 		list[#list + 1] = detail
+		details[kind] = list
 	end
 	local lacks = {}
 	--: is(lacks, List(scenes.Lack))

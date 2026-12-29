@@ -518,9 +518,9 @@ function M.new(o)
 			--: is_function(now, {}, { List(menus.Item) })
 			known = { menu = menus.new({ name = name, asking = asking, timers = o.kept:timers(), rtl = rtl, items = now }), items = items }
 			--: is(known, Menu)
-			opened[path] = known
 		end
 		known.items, known.menu.o.name = items, name
+		opened[path] = known
 		return known.menu
 	end
 	--: is_function(menu_at, { String, String, Function({}, { List(things.Item) }) }, { menus.Menu })
@@ -809,11 +809,12 @@ function M.new(o)
 					return letters and letters(key) or nil
 				end }
 			--: is(whole, controls.Source)
-			kept = { el = el, radios = radios.new(), bar = bars.new(), option = function() return nothing() end, dress = dress, ink = inside.ink, near = near, value = nil,
+			local new = { el = el, radios = radios.new(), bar = bars.new(), option = function() return nothing() end, dress = dress, ink = inside.ink, near = near, value = nil,
 				select = selects.new({ name = el.label, source = whole, asked = asking:of(whole), value = function() return now().value end,
 					set = function(key) now().set(key) end, disabled = function() return now().off == true end }) }
-			--: is(kept, Choosing)
-			choosing[path] = kept
+			--: is(new, Choosing)
+			choosing[path] = new
+			kept = choosing[path]
 		end
 		kept.el, kept.select.o.name = el, el.label
 		if spread then
@@ -1008,7 +1009,7 @@ function M.new(o)
 			new.fill = arrange.plane(plane, w, h, across, path .. "/all", function() return new.el end)
 			new.make = function() return on_plane(new, path .. "/all/all") end
 			planes[path] = new
-			kept = new
+			kept = planes[path]
 		end
 		kept.el, kept.near = el, near
 		local view = elements.only(elements.part("all", kept.make, given), kept.fill, bar, false)
@@ -1234,7 +1235,7 @@ function M.new(o)
 				sheet = elements.part("menu", function() return menu_of(dress, around, menu, inside) end) }
 			--: is(new, Table)
 			tables[path] = new
-			kept = new
+			kept = tables[path]
 		end
 		kept.el, kept.near = el, near
 		local part, thumb = elements.part("", kept.view), thumb_of(el.name, bar, ink, path)

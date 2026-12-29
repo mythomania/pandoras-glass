@@ -202,7 +202,6 @@ return function(opts)
 		--: is(one, Waiting)
 		-- If the connection was lost while sending, nobody has been told of this call.
 		if self.phase == "lost" then return fail("lost", self.why) end
-		self.waiting[serial] = one
 		local function stop()
 			self.waiting[serial] = nil
 			local expire = one.expire
@@ -218,6 +217,7 @@ return function(opts)
 			one.expire = expire
 			opts.sockets.wake(expire, now_ms() + within)
 		end
+		self.waiting[serial] = one
 		return stop
 	end
 	--: is_function(Connection.call, { Connection, Request, Done }, { Function({}, {}) })
@@ -299,8 +299,8 @@ return function(opts)
 		--: is(one, Listening)
 		local place = place_of(rule.path, rule.member)
 		local list = self.listening[place] or {}
-		self.listening[place] = list
 		list[#list + 1] = one
+		self.listening[place] = list
 		local is_on = true
 		local function forget()
 			if not is_on then return end
@@ -349,14 +349,16 @@ return function(opts)
 			end)
 			return function() is_stopped = true end
 		end
-		local found = self.owners[name]
+		local owners = self.owners
+		local found = owners[name]
 		local owner = found or { name = nil, is_known = false, tells = {}, stops = {} }
 		--: is(owner, Owner)
 		owner.tells[#owner.tells + 1] = one
 		if not found then
-			self.owners[name] = owner
+			owners[name] = owner
+			local stops = owners[name].stops
 			-- In this order nothing is missed: the bus handles one message after the other.
-			owner.stops[1] = add_listener(self, { from = BUS, member = "NameOwnerChanged", interface = BUS, first = name }, function(got)
+			stops[1] = add_listener(self, { from = BUS, member = "NameOwnerChanged", interface = BUS, first = name }, function(got)
 				if not got then return end
 				local body = got.body
 				body:s()
@@ -364,7 +366,7 @@ return function(opts)
 				local new = body:s()
 				set_owner(owner, new ~= "" and new or nil)
 			end)
-			owner.stops[2] = ask(self, "GetNameOwner", "s", function(to) to:s(name) end, function(got)
+			stops[2] = ask(self, "GetNameOwner", "s", function(to) to:s(name) end, function(got)
 				set_owner(owner, got and got.body:s() or nil)
 			end)
 		elseif owner.is_known then

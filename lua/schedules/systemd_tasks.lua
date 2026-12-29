@@ -87,14 +87,14 @@ return function(options)
 						local invocation, message, at = first.INVOCATION_ID, first.MESSAGE_ID, seconds(raw)
 						if invocation then
 							-- The newest come first, so what is known at first is how it ended.
-							local run = by_invocation[invocation]
+							local known = by_invocation[invocation]
+							local run = known
 							if not run then
 								local is_now, is_of_before = is_active and invocation:lower() == current, newest and first._BOOT_ID ~= newest.first._BOOT_ID
 								run = { began_at_unix_seconds = at, ended_at_unix_seconds = nil, became = "running", why = nil }
 								--: is(run, tasks.Run)
 								if is_of_before then run.became, run.why = "cut short", "the computer went off"
 								elseif not is_now then run.became, run.why = "unknown", "systemd didn't say how it ended" end
-								all[#all + 1], by_invocation[invocation] = run, run
 							end
 							run.began_at_unix_seconds = math.min(run.began_at_unix_seconds, at)
 							if message == FAILED then
@@ -105,6 +105,7 @@ return function(options)
 								-- A oneshot that ends without having finished was stopped by somebody.
 								run.became, run.ended_at_unix_seconds, run.why = "cut short", at, "it was stopped"
 							end
+							if not known then all[#all + 1], by_invocation[invocation] = run, run end
 						end
 					end
 					table.sort(all, function(a, b) return a.began_at_unix_seconds > b.began_at_unix_seconds end)

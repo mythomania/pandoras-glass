@@ -110,6 +110,7 @@ function M.new(o, saved, beside)
 	local tokens = nil --: is(tokens, Optional(editors.Tokens))
 	local new = setmetatable({ on = on, together = together, outline = outline, help = help, tokens = tokens, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false, sought = false, worn = worn, finds = finds, opens = opens, begins = begins }, Field)
+	together = new.together
 	if other and #together == 0 then together[1] = other end
 	if other then together[#together + 1] = new end
 	return new

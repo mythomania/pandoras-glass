@@ -373,12 +373,13 @@ function M.new(o)
 				if not is_new[one] or tables.kind(one.value) == "nothing" then return nil end
 				local source, no = source_of(one.value, one.text)
 				if not source then return no or "" end
-				local place = by_index[one.index]
+				local known = by_index[one.index]
+				local place = known
 				if not place then
 					place = { at = record.value_from, key = record.key, after = inside.count, new = {} } --: is(place, language.Place)
-					by_index[one.index], places[#places + 1] = place, place
 				end
 				place.new[#place.new + 1] = { name = names[one.column], source = source }
+				if not known then by_index[one.index], places[#places + 1] = place, place end
 				return nil
 			end)
 			if why then return nil, why end

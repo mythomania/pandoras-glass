@@ -371,12 +371,12 @@ local function write_layout(layout)
 	--: is(inner, Map(String, List(String))); is(outers, List(Field)); is(asked, Map(String, Boolean))
 	local function add_checked(field, line)
 		--: is(field, Field); is(line, String)
-		local list = field.outer ~= "" and inner[field.outer] or checked
 		if field.outer ~= "" and not inner[field.outer] then
-			list = {}
-			inner[field.outer] = list
+			inner[field.outer] = { line }
 			outers[#outers + 1] = field
+			return
 		end
+		local list = inner[field.outer] or checked
 		list[#list + 1] = line
 	end
 	for _, check in ipairs(layout.checks) do

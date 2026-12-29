@@ -98,7 +98,6 @@ return function(tools, bus, radio)
 		if going[path] then return results.later(tools, told, { is = "not now", why = "it's being paired already", again_in_ms = nil }) end
 		local device, stop_call = service.object(path), function() end
 		local own = { tell = told, ended = nil, stop = function() end } --: is(own, Going)
-		going[path] = own
 		local function finish(result)
 			--: is(result, results.Result(nearby.Pairing))
 			if own.ended then return end
@@ -114,6 +113,7 @@ return function(tools, bus, radio)
 			device_made.call.CancelPairing(device, OPTIONS, function() end)
 			finish({ is = "unclear", why = "it was stopped on the way" })
 		end
+		going[path] = own
 		stop_call = device_made.call.Pair(device, PAIRING, function(answer, problem)
 			if not answer then return finish(bus_outcomes.trouble(problem, true)) end
 			device_made.write.Trusted(device, true, OPTIONS, function()

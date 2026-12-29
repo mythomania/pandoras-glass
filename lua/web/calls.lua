@@ -125,9 +125,11 @@ local function begin(self, key, question, is_patient, hear, start)
 		hear(not_now("Too many requests at once."))
 		return function() end
 	end
-	local call = { key = key, question = question, is_late = false, running = nil, answer = nil, hearers = {}, waiting = {}, forgets_at = nil }
-	--: is(call, Call)
-	self.all[key] = call
+	local new = { key = key, question = question, is_late = false, running = nil, answer = nil, hearers = {}, waiting = {}, forgets_at = nil }
+	--: is(new, Call)
+	local all = self.all
+	all[key] = new
+	local call = all[key]
 	local leave = listen(self, call, is_patient, hear)
 	local running = start(function(answer)
 		if call.answer then return end

@@ -100,18 +100,15 @@ function M.new(o)
 	--: is_function(pass_of, { String }, { Optional(Pass) })
 	local function begin(root)
 		--: is(root, String)
-		local pass = { root = root, uses = {}, state = "running", why = nil, files = 0, stop = function() end } --: is(pass, Pass)
+		local running, stop_it = o.listing_of(root).follow_changes, function() end --: is_function(stop_it, {}, {})
+		local pass = { root = root, uses = {}, state = running and "running" or "failed", why = not running and "it can't be measured" or nil, files = 0, stop = function() stop_it() end } --: is(pass, Pass)
 		passes[#passes + 1] = pass
+		if not running then return end
 		local function key_of(own)
 			--: is(own, String)
 			return root == "" and own or own == "" and root or root .. "/" .. own
 		end
 		--: is_function(key_of, { String }, { String })
-		local running = o.listing_of(root).follow_changes
-		if not running then
-			pass.state, pass.why = "failed", "it can't be measured"
-			return
-		end
 		local going = running({ started = function() end, heard = function(changed)
 			if pass.state ~= "running" then return end
 			for _, key in ipairs(changed.gone) do pass.uses[key_of(key)] = nil end
@@ -126,7 +123,7 @@ function M.new(o)
 			pass.state, pass.why = "failed", why
 			tell()
 		end })
-		pass.stop = going.stop
+		stop_it = going.stop
 		local follow = going.follow_progress
 		if follow then
 			follow(function(progress)
@@ -160,12 +157,9 @@ function M.new(o)
 			for key, use in pairs(pass.uses) do
 				local parent = parent_of(key)
 				if not parent or pass_of(key) ~= pass then continue end
-				local list = all[parent]
-				if not list then
-					list = {}
-					all[parent] = list
-				end
+				local list = all[parent] or {}
 				list[#list + 1], bytes[key] = key, use.bytes
+				all[parent] = list
 			end
 		end
 		for _, list in pairs(all) do

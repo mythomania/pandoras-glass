@@ -202,7 +202,6 @@ function Painter:picture_source(image, by)
 	if not first then return nil end
 	local across, down = size_of(affine.times(by, { a = image.w / first.w, b = 0, c = 0, d = image.h / first.h, e = 0, f = 0 }))
 	local levels = self.levels[image.address] or { first }
-	self.levels[image.address] = levels
 	local wanted, scale = 1, min(1, max(across, down))
 	while scale < 0.5 do
 		scale, wanted = scale * 2, wanted + 1
@@ -225,6 +224,7 @@ function Painter:picture_source(image, by)
 			levels[wanted] = new
 		end
 	end
+	self.levels[image.address] = levels
 	local level = levels[wanted]
 	if not level then return nil end
 	local back = paths.inverse(affine.times(by, { a = image.w / level.w, b = 0, c = 0, d = image.h / level.h, e = 0, f = 0 }))

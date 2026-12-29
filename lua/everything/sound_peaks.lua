@@ -346,7 +346,8 @@ function M.new(o)
 			local stamp = ("%d %d"):format(status.mtime, status.size)
 			local found = kept(path, stamp)
 			local new = { stamp = stamp, peaks = found, is_settled = found ~= nil, used = uses, hearing = {}, wave = nil, wave_of = nil, wave_length = 0 } --: is(new, Entry)
-			entry, entries[path], count = new, new, count + 1
+			entries[path], count = new, count + 1
+			entry = entries[path]
 			if count > KEPT then forget_oldest() end
 			if not found then
 				waiting[#waiting + 1] = path

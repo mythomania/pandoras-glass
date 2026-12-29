@@ -110,13 +110,14 @@ end
 
 function M.new(graph, o)
 	--: is(graph, graphs.Graph); is(o, Options)
-	local around, curves, by_node, heights = {}, {}, {}, {} --: is(around, List(boxes.Box)); is(curves, List(Curve)); is(by_node, Map(graphs.Node, List(Curve))); is(heights, Map(graphs.Node, Heights))
+	local around, heights = {}, {} --: is(around, List(boxes.Box)); is(heights, Map(graphs.Node, Heights))
 	for i, node in ipairs(graph.nodes) do
 		around[i] = { x0 = node.x, y0 = node.y, x1 = node.x + node.w, y1 = node.y + node.h }
 		heights[node] = { inputs = graphs.heights(node, node.inputs), outputs = graphs.heights(node, node.outputs) }
 	end
 	local drawn = {} --: is(drawn, Map(graphs.Node, Drawn))
-	local drawing = setmetatable({ graph = graph, o = o, nodes = boxes(around), curves = curves, tree = boxes({}), by_node = by_node, heights = heights, drawn = drawn }, Drawing)
+	local drawing = setmetatable({ graph = graph, o = o, nodes = boxes(around), curves = {}, tree = boxes({}), by_node = {}, heights = heights, drawn = drawn }, Drawing)
+	local curves, by_node = drawing.curves, drawing.by_node
 	local bounds = {} --: is(bounds, List(boxes.Box))
 	for i, link in ipairs(graph.links) do
 		local curve = curve_of(drawing, link)

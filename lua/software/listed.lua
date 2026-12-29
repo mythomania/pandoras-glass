@@ -134,15 +134,14 @@ function M.listing(o)
 					continue
 				end
 				local folder = member.package.folders[1]
-				local joined = folder and by_folder[folder]
+				local known = folder and by_folder[folder]
+				local joined = known
 				if not joined then
 					local new = { key = key_of(member.source.id .. "/" .. member.package.key), name = member.package.name, members = {}, ids = {}, shown = 0, icon = nil, about = member.package.about,
 						needs = {}, needed_by = {}, is_requested = nil, is_guessed = false } --: is(new, Joined)
-					all[#all + 1], by_key[new.key], joined = new, new, new
-					if folder then by_folder[folder] = new end
+					joined = new
 				end
 				joined.members[#joined.members + 1] = member
-				by_member[member.source.id .. "/" .. member.package.key] = joined
 				local is_requested = member.package.is_requested
 				if is_requested then
 					-- Asked for in one source without a guess counts over a guess in another.
@@ -150,6 +149,11 @@ function M.listing(o)
 					if not joined.is_requested or not guessed then joined.is_guessed = guessed end
 				end
 				if is_requested ~= nil then joined.is_requested = joined.is_requested or is_requested end
+				by_member[member.source.id .. "/" .. member.package.key] = joined
+				if not known then
+					all[#all + 1], by_key[joined.key] = joined, joined
+					if folder then by_folder[folder] = joined end
+				end
 			end
 		end
 		-- A program that is only a file is a row unless a package has that file.

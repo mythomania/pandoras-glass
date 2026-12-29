@@ -74,18 +74,14 @@ function Changes:read(key)
 	--: is(key, String)
 	local reader = current
 	if not reader then return end
-	local noted = self.readers[key]
-	if not noted then
-		local by = {}
-		--: is(by, Map(Reader, Boolean))
-		noted = { by = by, count = 0, key = key, of = self.readers }
-		--: is(noted, Noted)
-		self.readers[key] = noted
-	end
+	local known = self.readers[key]
+	local noted = known or { by = {}, count = 0, key = key, of = self.readers }
+	--: is(noted, Noted)
 	if not noted.by[reader] then
 		noted.by[reader], noted.count = true, noted.count + 1
 		reader.reads[#reader.reads + 1] = noted
 	end
+	if not known then self.readers[key] = noted end
 end
 
 -- Tells who reads a key, without remembering it: for what follows from the things and isn't one, such as how far a list is.

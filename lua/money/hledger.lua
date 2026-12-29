@@ -74,12 +74,12 @@ return function(options)
 				end
 				local new = { name = name, bookings = {} } --: is(new, Known)
 				local known = by_name[name] or new
-				if known == new then all[#all + 1], by_name[name] = new, new end
 				for _, amount in ipairs(amounts_of(posting.pamount)) do
 					local booking = { on = { year = tonumber(year) or 1970, month = tonumber(month) or 1, day = tonumber(day) or 1 }, amount = amount, with = with or "", text = text or schema.text(own.tdescription) or "",
 						is_pending = own.tstatus == "Pending" or posting.pstatus == "Pending", categories = categories } --: is(booking, accounts.Said)
 					known.bookings[#known.bookings + 1] = booking
 				end
+				if known == new then all[#all + 1], by_name[name] = new, new end
 			end
 		end
 		return all

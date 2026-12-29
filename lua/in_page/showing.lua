@@ -204,10 +204,10 @@ function M.new(browser, native, o)
 				return piece
 			end })
 			local active, asked = asked_of(el)
-			local new = { rows = shown, el = el, reader = changes.reader(soon), shows = el.shows, asked = asked, active = active, first = nil } --: is(new, Shown)
-			own = new
-			tables[id] = new
-			place = place or kept_place(id, el.shows)
+			local at = place or kept_place(id, el.shows)
+			tables[id] = { rows = shown, el = el, reader = changes.reader(soon), shows = el.shows, asked = asked, active = active, first = at and at.first }
+			shown:update(el)
+			return shown:go(at)
 		end
 		local shows = own.shows
 		own.el, own.shows, own.first = el, el.shows, place and place.first

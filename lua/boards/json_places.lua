@@ -141,8 +141,8 @@ function M.outline(text, each, pause)
 		if not comes(":") then return nil, INVALID end
 		local hear, place = each[name], nil --: is(place, Optional(Place))
 		if hear and comes("[") then
-			local items = {} --: is(items, List(Place))
-			local own = { from_byte = at - 1, to_byte = at, value = NOTHING, is_open = true, fields = NO_FIELDS, items = items, names = NO_NAMES, name_places = NO_PLACES } --: is(own, Place)
+			local own = { from_byte = at - 1, to_byte = at, value = NOTHING, is_open = true, fields = NO_FIELDS, items = {}, names = NO_NAMES, name_places = NO_PLACES } --: is(own, Place)
+			local items = own.items
 			local is_end = comes("]")
 			while not is_end do
 				local item, from_byte = value_here()

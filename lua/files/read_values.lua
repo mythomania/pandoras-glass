@@ -107,9 +107,9 @@ function M.new(o)
 	local function folder_of(where)
 		--: is(where, String)
 		local folder = folders[where] or { files = {}, count = 0, used = 0 } --: is(folder, Folder)
-		folders[where] = folder
 		uses = uses + 1
 		folder.used = uses
+		folders[where] = folder
 		return folder
 	end
 	--: is_function(folder_of, { String }, { Folder })
@@ -282,8 +282,8 @@ function M.new(o)
 	local function ask_index_soon(one)
 		--: is(one, Wanted)
 		local list = asking[one.where] or {} --: is(list, List(Wanted))
-		asking[one.where] = list
 		list[#list + 1] = one
+		asking[one.where] = list
 		if is_asking then return end
 		is_asking = true
 		tools.wake(ask_index, tools.now_ms())

@@ -45,8 +45,10 @@ function M.open(s, is_file)
 		seen[at] = true
 		local count = number(s, at, 2, is_little)
 		if count > MOST_TAGS then error("too many tags", 0) end
-		local list = { name = name, at = at, end_at = at + 2 + count * 12, tags = {}, from = from } --: is(list, List_)
-		tiff.lists[#tiff.lists + 1] = list
+		local new = { name = name, at = at, end_at = at + 2 + count * 12, tags = {}, from = from } --: is(new, List_)
+		local lists, place = tiff.lists, #tiff.lists + 1
+		lists[place] = new
+		local list = lists[place]
 		for i = 0, count - 1 do
 			local entry_at = at + 2 + i * 12
 			local kind, amount = number(s, entry_at + 2, 2, is_little), number(s, entry_at + 4, 4, is_little)

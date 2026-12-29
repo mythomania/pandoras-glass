@@ -271,9 +271,9 @@ return function(opts)
 			local sides = {} --: is(sides, Map(Number, Map(String, Boolean)))
 			for _, port in pairs(seen.ports) do
 				local has, node = sides[port.node] or {}, seen.nodes[port.node]
-				sides[port.node] = has
 				local side = node and side_of(node, port)
 				if side then has[side] = true end
+				sides[port.node] = has
 			end
 			local known = {} --: is(known, Set(String))
 			for id, node in pairs(seen.nodes) do
@@ -308,12 +308,10 @@ return function(opts)
 				-- it for somebody and left, or this one did before it was started again.
 				local maker = seen.clients[link.client or -1]
 				local is_system = maker ~= nil and MANAGERS[maker.name] == true
-				local line = lines[from_key .. ">" .. to_key]
-				if not line then
-					local new = { from = from_key, to = to_key, is_busy = from.state == RUNNING and to.state == RUNNING, made_by = "system" } --: is(new, sound_graph.Line)
-					line, lines[from_key .. ">" .. to_key], graph.lines[#graph.lines + 1] = new, new, new
-				end
+				local known = lines[from_key .. ">" .. to_key]
+				local line = known or { from = from_key, to = to_key, is_busy = from.state == RUNNING and to.state == RUNNING, made_by = "system" } --: is(line, sound_graph.Line)
 				if not is_system then line.made_by = "person" end
+				if not known then lines[from_key .. ">" .. to_key], graph.lines[#graph.lines + 1] = line, line end
 			end
 			table.sort(graph.things, function(a, b) return a.key < b.key end)
 			told(results.done(graph))

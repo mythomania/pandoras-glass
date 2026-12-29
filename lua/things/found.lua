@@ -682,8 +682,8 @@ local function look_back(self, now, change, order)
 		local on = kept:on(thing, change)
 		if not on then return end
 		local list = parts_then[on] or {}
-		parts_then[on] = list
 		list[#list + 1] = thing
+		parts_then[on] = list
 	end
 	-- By what they were sorted by when the list was taken, as they can change later.
 	local function by_of(thing)

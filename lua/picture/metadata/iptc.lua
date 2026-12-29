@@ -45,8 +45,8 @@ function M.read(s)
 	each(s, function(record, field, from, size)
 		if record ~= 2 or field == 0 then return end
 		local list = out[field] or {} --: is(list, List(String))
-		out[field] = list
 		list[#list + 1] = PREVIEWS[field] and size .. " bytes" or bytes.text((bytes.part(s, from, size):gsub("%z+$", "")))
+		out[field] = list
 	end)
 	return out
 end

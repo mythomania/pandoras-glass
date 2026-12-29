@@ -8,13 +8,13 @@
 local outside = ...
 local mistakes = require("tests.mistakes")
 
-local FILES = { "annotations", "assigned", "check", "checker", "closing", "definitions", "generics", "interface", "kept", "library", "names", "parameters", "paths",
+local FILES = { "annotations", "assigned", "check", "checker", "closing", "definitions", "filled", "generics", "interface", "kept", "library", "names", "parameters", "paths",
 	"patterns", "reasons", "scan", "types", "uses", "walk", "workers" }
 
 -- The quick tests first, as the first that fails ends it.
 local TESTS = {
-	{ "known" }, { "attack" }, { "kept", 6 }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
-	{ "fields", 80 }, { "routes", 80 }, { "instances", 80 }, { "parameters", 80 }, { "functions", 80 }, { "order", 12 }, { "alone", 60 }, { "random", 2 }, { "growth" }, { "hostile" },
+	{ "known" }, { "attack" }, { "filled" }, { "kept", 6 }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
+	{ "fields", 80 }, { "routes", 80 }, { "instances", 80 }, { "parameters", 80 }, { "functions", 80 }, { "order", 12 }, { "alone", 60 }, { "filled_random", 400 }, { "random", 2 }, { "growth" }, { "hostile" },
 }
 local NAMES = { "names", outside.directory .. ".." }
 

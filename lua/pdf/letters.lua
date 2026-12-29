@@ -134,7 +134,9 @@ function M.rects(own, from, to)
 				now.left, now.top, now.right, now.bottom = min(now.left, left), min(now.top, top), max(now.right, right), max(now.bottom, bottom)
 			else
 				local new = { left = left, top = top, right = right, bottom = bottom } --: is(new, Rect)
-				out[#out + 1], last = new, new
+				local place = #out + 1
+				out[place] = new
+				last = out[place]
 			end
 		end
 	end

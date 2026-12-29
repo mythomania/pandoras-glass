@@ -219,12 +219,15 @@ function claims.read(path, text)
 				end
 			else
 				local stop = reading.items[reading.at - 1]
-				last = { name = name, arguments = arguments, subject = subject, params = params, evidence = {}, file = path, from = start,
+				local new = { name = name, arguments = arguments, subject = subject, params = params, evidence = {}, file = path, from = start,
 					to = stop and stop.at or start }
+				--: is(new, Claim)
 				if common then
-					last.evidence[1] = common
+					new.evidence[1] = common
 				end
-				list[#list + 1] = last
+				local place = #list + 1
+				list[place] = new
+				last = list[place]
 			end
 		end
 	end

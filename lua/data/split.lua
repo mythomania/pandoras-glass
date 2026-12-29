@@ -753,6 +753,16 @@ function M.language(whole, o)
 		return doc
 	end
 	--: is_function(document, { pieces.Pieces, String, Whole, Map(String, Core) }, { Doc })
+	-- The wholes in its parts know where they are.
+	local function linked(all)
+		--: is(all, Whole)
+		for _, one in ipairs(all.parts) do
+			local inner = one.inner
+			if inner then inner.over, inner.over_part = all, one end
+		end
+		return all
+	end
+	--: is_function(linked, { Whole }, { Whole })
 
 	local function built(text, held, key, known, new)
 		--: is(text, String); is(held, cuts.Held); is(key, String); is(known, Map(String, Core)); is(new, Map(String, Core))
@@ -761,9 +771,8 @@ function M.language(whole, o)
 			local inner = one.inner
 			if inner then
 				local path = inner.cuts[1] and inner.cuts[1].path or ""
-				local own = built(text, inner, key .. (path:match("/[^/]*$") or ""), known, new)
 				local part = part_of(one.from, one.to, one.path, core_of(""), 1)
-				own.over, own.over_part, part.inner = out, part, own
+				part.inner = built(text, inner, key .. (path:match("/[^/]*$") or ""), known, new)
 				out.parts[i] = part
 			else
 				local source = text:sub(one.from + 1, one.to)
@@ -772,7 +781,7 @@ function M.language(whole, o)
 				out.parts[i] = part_of(one.from, one.to, one.path, core, one.count)
 			end
 		end
-		return out
+		return linked(out)
 	end
 	--: is_function(built, { String, cuts.Held, String, Map(String, Core), Map(String, Core) }, { Whole })
 	-- The same with another text in the part that the change is in, or nil if that may change what others are. is_broken: the whole can't be cut any more, so it's only right if something in the part is wrong now; then what is behind it is read as before.
@@ -804,13 +813,10 @@ function M.language(whole, o)
 					own = part_of(one.from + off, one.to + (one.to > to and by or 0), one.path, one.core, one.is_known and one.entries or nil)
 					own.items = one.items
 				end
-				if inner then
-					local below = copied(inner)
-					below.over, below.over_part, own.inner = out, own, below
-				end
+				if inner then own.inner = copied(inner) end
 				out.parts[i] = own
 			end
-			return out
+			return linked(out)
 		end
 		--: is_function(copied, { Whole }, { Whole })
 		return copied(was.top)

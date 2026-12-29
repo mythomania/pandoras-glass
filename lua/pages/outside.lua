@@ -40,17 +40,18 @@ function M.of(page, sheets, options)
 	local function add(what, why, place, element, is_pointed)
 		--: is(what, String); is(why, String); is(place, styles.Place); is(element, Element); is(is_pointed, Boolean)
 		local key = what .. "\0" .. why .. (is_pointed and "\1" or "\0") .. place.sheet .. (place.sheet == "" and "" or "\0" .. place.from_byte)
-		local item = found[key]
-		if not item then
-			item = { what = what, why = why, sheet = place.sheet, line = place.line, from_byte = place.from_byte, count = 0 }
-			--: is(item, Item)
-			found[key], counted[item] = item, {}
-			if is_pointed then pointed_order[#pointed_order + 1] = item else order[#order + 1] = item end
-		end
-		local seen = counted[item]
-		if seen and not seen[element] then
+		local known = found[key]
+		local item = known or { what = what, why = why, sheet = place.sheet, line = place.line, from_byte = place.from_byte, count = 0 }
+		--: is(item, Item)
+		local seen = counted[item] or {}
+		if not seen[element] then
 			seen[element] = true
 			item.count = item.count + 1
+		end
+		counted[item] = seen
+		if not known then
+			found[key] = item
+			if is_pointed then pointed_order[#pointed_order + 1] = item else order[#order + 1] = item end
 		end
 	end
 	local function add_marks(marks, element)

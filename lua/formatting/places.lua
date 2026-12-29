@@ -32,11 +32,11 @@ function M.questions(grammar, choices)
 		local parent, field, kinds = one:match("^(%S+)\t(%S+)\t(.*)$")
 		if parent and field and kinds then
 			local own = {} --: is(own, Set(String))
-			children[parent .. "\t" .. field] = own
 			for child in kinds:gmatch("%S+") do
 				own[child] = true
 				joins[#joins + 1] = { parent = parent, field = field, child = child }
 			end
+			children[parent .. "\t" .. field] = own
 		end
 	end
 	local known, at = {}, {} --: is(known, List(styles.Known)); is(at, Map(String, styles.Known))

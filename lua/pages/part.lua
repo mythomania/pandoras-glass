@@ -382,10 +382,12 @@ end
 -- One for each as long as the piece is the same, as an element that is given another one is arranged anew: so it's higher as soon as a picture in it has arrived.
 local function arranged(self, key, name, areas)
 	--: is(self, Part); is(key, String); is(name, String); is(areas, Function({}, { List(Area) }))
-	local one, own = self.viewing:piece(key), self.arranges[key]
+	local one, arranges = self.viewing:piece(key), self.arranges
+	local own = arranges[key]
 	if not own or own.of ~= one then
-		own = { of = one, made = {} } --: is(own, Arranged)
-		self.arranges[key] = own
+		local new = { of = one, made = {} } --: is(new, Arranged)
+		arranges[key] = new
+		own = arranges[key]
 	end
 	local made = own.made[name]
 	if not made then

@@ -206,18 +206,24 @@ return function(o)
 		if not several then return { title = "", look = options.seen().unknown, top = {}, main = { kind = "text", key = "says", text = says } } end
 		local look, now = several.look, facts
 		local children = {} --: is(children, List(things.Thing))
-		local all = { kind = "group", key = "several", look = look.several, children = children } --: is(all, things.Thing)
-		local whole = { title = "", look = look, top = is_whole and { all } or {}, main = is_whole and { kind = "text", key = "nothing", text = "" } or all } --: is(whole, things.Page)
+		local function whole()
+			local all = { kind = "group", key = "several", look = look.several, children = children } --: is(all, things.Thing)
+			return { title = "", look = look, top = is_whole and { all } or {}, main = is_whole and { kind = "text", key = "nothing", text = "" } or all }
+		end
+		--: is_function(whole, {}, { things.Page })
 		if not is_whole and several.count > MOST then children[1] = several.tiles() end
 		local said = { { kind = "text", key = "count", look = look.count, text = json.number(several.count) .. " items" } } --: is(said, List(things.Thing))
-		children[#children + 1] = { kind = "group", key = "facts", look = look.facts, children = said }
 		-- Until it has stayed the same for a moment, only how many they are is said.
-		if not now or now.count ~= several.count then return whole end
+		if not now or now.count ~= several.count then
+			children[#children + 1] = { kind = "group", key = "facts", look = look.facts, children = said }
+			return whole()
+		end
 		local summed = now.summed
 		if summed.kinds ~= "" then said[#said + 1] = { kind = "text", key = "kinds", look = look.kinds, text = summed.kinds } end
 		for i, line in ipairs(summed.lines) do
 			said[#said + 1] = { kind = "group", key = "fact " .. i, look = look.fact, children = { { kind = "text", key = "label", look = look.fact_label, text = line.label }, { kind = "text", key = "text", look = look.fact_text, text = line.text } } }
 		end
+		children[#children + 1] = { kind = "group", key = "facts", look = look.facts, children = said }
 		local unread = summed.unread
 		if #unread > 0 then
 			children[#children + 1] = { kind = "group", key = "unread", look = look.unread, children = { { kind = "text", key = "count", look = look.fact_label, text = #unread == 1 and "1 file not read" or json.number(#unread) .. " files not read" },
@@ -229,7 +235,7 @@ return function(o)
 			buttons[i] = { kind = "button", key = "do " .. id, look = look.action, states = one.is_destructive and { "destructive" } or nil, text = one.label, press = function() o.run(id) end }
 		end
 		if #buttons > 0 then children[#children + 1] = { kind = "group", key = "actions", look = look.actions, label = "Actions", children = buttons } end
-		return whole
+		return whole()
 	end
 	--: is_function(page, { Boolean }, { things.Page })
 	-- Below several previews, where all of it has room. Another one than what scrolls, as that is never asked how high it would be.

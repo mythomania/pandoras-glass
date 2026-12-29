@@ -196,13 +196,15 @@ return function(options)
 			running.look(runner, steps, tmsu.tags.call(arguments), fail, function(output)
 				local i, tags = 0, {}
 				--: is(tags, List(named_texts.NamedText))
-				if is_alone then i, found[first] = 1, tags end
+				if is_alone then
+					found[first] = {}
+					i, tags = 1, found[first]
+				end
 				for line in output:gmatch("([^\n]*)\n") do
 					local following = asked[i + 1]
 					if not is_alone and following and line == "./" .. following .. ":" then
-						i, tags = i + 1, {}
-						--: is(tags, List(named_texts.NamedText))
-						found[following] = tags
+						found[following] = {}
+						i, tags = i + 1, found[following]
 					elseif line ~= "" then tags[#tags + 1] = read_tag(line) end
 				end
 				if i ~= #asked then return fail(results.failed("what TMSU says about its tags can't be understood")) end

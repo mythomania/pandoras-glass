@@ -294,14 +294,14 @@ return function(connection, notes)
 			--: is(is_there, Boolean)
 			for _, name in ipairs(wire.items(got.body, 4, |from| -> from:s())) do
 				if name:sub(1, 1) ~= ":" then
-					local one = found[name]
+					local known = found[name]
+					local one = known
 					if not one then
 						one = { name = name, is_there = false, can_start = false }
 						--: is(one, Name)
-						found[name] = one
-						list[#list + 1] = one
 					end
 					if is_there then one.is_there = true else one.can_start = true end
+					if not known then found[name], list[#list + 1] = one, one end
 				end
 			end
 		end

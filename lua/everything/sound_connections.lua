@@ -400,11 +400,8 @@ function M.lay(shown, before, windows)
 			units[#units + 1] = { tiles = { tile }, group = nil, row = 0, was = nil }
 		elseif one.kind == "program" then
 			local program = (one.gives and "gives " or "takes ") .. program_of(one)
-			local unit = by_program[program]
-			if not unit then
-				local new = { tiles = {}, group = nil, row = 0, was = nil } --: is(new, Unit)
-				unit, by_program[program], units[#units + 1] = new, new, new
-			end
+			local known = by_program[program]
+			local unit = known or { tiles = {}, group = nil, row = 0, was = nil } --: is(unit, Unit)
 			local place = program .. "\n" .. (said(one) or "") .. (M.is_absent(one.key) and "\n" .. ABSENT or "")
 			local tile = placed[place]
 			if tile then tile.members[#tile.members + 1] = one.key else
@@ -412,6 +409,7 @@ function M.lay(shown, before, windows)
 				placed[place], unit.tiles[#unit.tiles + 1] = tile, tile
 			end
 			laid.of_thing[one.key] = tile.key
+			if not known then by_program[program], units[#units + 1] = unit, unit end
 		else
 			local tile = tile_of(one, one.gives and 1 or 3, M.WIDE, windows)
 			laid.of_thing[one.key] = tile.key
@@ -425,29 +423,25 @@ function M.lay(shown, before, windows)
 		local giver, taker = things[line.from], things[line.to]
 		if from and to and giver and taker and giver.gives and not taker.gives and from.column < to.column then
 			local key = "line\n" .. from.key .. "\n" .. to.key
-			local known = laid.line_by_key[key]
-			if not known then
-				local new = { key = key, from = from.key, to = to.key, is_busy = false, made_by = "system", pairs = {}, remembered = {} } --: is(new, Line)
-				known, laid.line_by_key[key], laid.lines[#laid.lines + 1] = new, new, new
-			end
+			local there = laid.line_by_key[key]
+			local known = there or { key = key, from = from.key, to = to.key, is_busy = false, made_by = "system", pairs = {}, remembered = {} } --: is(known, Line)
 			local pair = { from = line.from, to = line.to } --: is(pair, Pair)
 			known.pairs[#known.pairs + 1] = pair
 			known.is_busy = known.is_busy or line.is_busy
 			if line.made_by == "person" then known.made_by = "person" end
+			if not there then laid.line_by_key[key], laid.lines[#laid.lines + 1] = known, known end
 		end
 	end
 	for _, one in ipairs(shown.kept) do
 		local from, to = laid.by_key[laid.of_thing[one.from] or ""], laid.by_key[laid.of_thing[one.to] or ""]
 		if from and to and from.gives_key and to.takes_key and from.column < to.column then
 			local key = "line\n" .. from.key .. "\n" .. to.key
-			local known = laid.line_by_key[key]
-			if not known then
-				local new = { key = key, from = from.key, to = to.key, is_busy = false, made_by = "person", pairs = {}, remembered = {} } --: is(new, Line)
-				known, laid.line_by_key[key], laid.lines[#laid.lines + 1] = new, new, new
-			end
+			local there = laid.line_by_key[key]
+			local known = there or { key = key, from = from.key, to = to.key, is_busy = false, made_by = "person", pairs = {}, remembered = {} } --: is(known, Line)
 			local is_there = false
 			for _, other in ipairs(known.remembered) do is_there = is_there or other == one.remembered end
 			if not is_there then known.remembered[#known.remembered + 1] = one.remembered end
+			if not there then laid.line_by_key[key], laid.lines[#laid.lines + 1] = known, known end
 		end
 	end
 

@@ -579,9 +579,9 @@ function M.leads_to(reading, place_of)
 		local to = last and last.to_source or place and place.empty_at
 		if place and to then
 			local those = ends[place.part] or {}
-			ends[place.part] = those
 			local own = { to = to, block = block } --: is(own, End)
 			those[#those + 1] = own
+			ends[place.part] = those
 		end
 	end
 	for _, those in pairs(ends) do table.sort(those, function(a, b) return a.to < b.to end) end

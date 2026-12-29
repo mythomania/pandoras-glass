@@ -579,9 +579,11 @@ function M.new(boxed, options)
 
 			local container = { style = style, element = box.element, is_own = true, x = at, w = w, before = 0, after = 0, first = 0, last = 0 }
 			--: is(container, Container)
-			local mine = { container = container, top = nil, has_leaf = false }
-			--: is(mine, Open)
-			open[#open + 1] = mine
+			local new = { container = container, top = nil, has_leaf = false }
+			--: is(new, Open)
+			local place = #open + 1
+			open[place] = new
+			local mine = open[place]
 			-- The outermost one holds the margins of what's in it, but can be laid out piece by piece all the same.
 			local is_root = box == boxed.root
 			if edges.top > 0 or is_root then
@@ -629,7 +631,7 @@ function M.new(boxed, options)
 				if not mine.has_leaf then add_leaf(inner_x, inner_w, huge, 0, nil, function() return placed.new(inner_x, 0, inner_w, 0) end) else settle() end
 				offset = offset + edges.bottom
 			end
-			container.after = offset
+			mine.container.after = offset
 			if mine.has_leaf then flow.containers[#flow.containers + 1] = container end
 			for i = #open, 1, -1 do
 				if open[i] == mine then

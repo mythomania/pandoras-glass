@@ -51,8 +51,8 @@ local function words_of(query)
 				for _, word in ipairs(last) do
 					if not known[word] then
 						local list = by_name[name] or {}
-						if not by_name[name] then by_name[name], names[#names + 1] = list, name end
 						known[word], list[#list + 1] = true, word
+						if not by_name[name] then by_name[name], names[#names + 1] = list, name end
 					end
 				end
 			end
