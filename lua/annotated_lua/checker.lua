@@ -148,8 +148,8 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 		by_place[place] = problem
 		if origin and by_origin[origin] then
 			local first = by_origin[origin]
-			first.also = first.also or {}
-			first.also[#first.also + 1] = { file = problem.file, from = problem.from, to = problem.to }
+			first.repeated_at = first.repeated_at or {}
+			first.repeated_at[#first.repeated_at + 1] = { file = problem.file, from = problem.from, to = problem.to }
 			return
 		elseif origin then
 			by_origin[origin] = problem

@@ -1,8 +1,9 @@
--- typed(repository, path) -> whether the types of that file are to be checked, as `typed`, `not_yet_typed` and `untyped` of repository.lua say: the longest folder that it is
+-- typed(repository, path) -> whether the types of that file are to be checked, as `typed_places`, `not_yet_typed` and `untyped` of repository.lua say: the longest folder that it is
 -- in decides. If not, why, unless none of them has it; and then, for one of `not_yet_typed`, that folder.
-return function(repository, path)
+--: TypedPlaces = { typed_places = List(String), not_yet_typed = List(String), untyped = Map(String, String) }
+local function is_checked(repository, path)
 	local longest, is_typed = "", false
-	for _, folder in ipairs(repository.typed) do
+	for _, folder in ipairs(repository.typed_places) do
 		if #folder > #longest and path:sub(1, #folder) == folder then longest, is_typed = folder, true end
 	end
 	for _, folder in ipairs(repository.not_yet_typed) do
@@ -12,3 +13,5 @@ return function(repository, path)
 	if is_typed or longest == "" then return is_typed end
 	return false, "has no types yet", longest
 end
+--: is_function(is_checked, { TypedPlaces, String }, { Boolean, Optional(String), Optional(String) })
+return is_checked

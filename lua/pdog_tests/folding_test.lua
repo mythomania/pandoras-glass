@@ -1,7 +1,9 @@
 -- Folding lines by their indentation (text.folding).
+local handed = require("pdog_tests.handed")
 local edits = require("text.edit")
 local folding = require("text.folding")
-local support = ...
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 local eq = support.eq
 local T = {}
 
@@ -14,8 +16,8 @@ local function start(text)
 end
 -- What is folded moves with edits elsewhere, and is opened by those that reach it.
 function T.edits_beside_folds()
-	local first = CODE:find("\tif a", 1, true) - 1
-	local after = CODE:find("\nend\n\n", 1, true)
+	local first = assert(CODE:find("\tif a", 1, true)) - 1
+	local after = assert(CODE:find("\nend\n\n", 1, true))
 	for _, case in ipairs({ { 0, 0, "x\n", 2 }, { first - 1, first - 1, "x", 2 }, { first - 1, first - 1, "\n", 1 }, { first - 1, first, "", 1 }, { first, first, "x", 1 }, { after - 1, after, "", 1 }, { after, after, "x", 2 }, { after, after, "\tx\n", 2 } }) do
 		local on, own = start(CODE)
 		own:fold_all()

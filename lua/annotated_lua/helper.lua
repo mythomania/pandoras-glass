@@ -381,9 +381,9 @@ return function(outside, options)
 			message[#message + 1] = one.text
 		end
 		local function add(place, words)
-			if place.line then
+			if place.outside_line then
 				-- It is in no file.
-				message[#message + 1] = (words and words .. ": " or "") .. place.line
+				message[#message + 1] = (words and words .. ": " or "") .. place.outside_line
 				return
 			end
 			related[#related + 1] = { related_place = place_of(place.file or path, place.from, math.max(place.to, place.from - 1)), how_related = words or "here" }
@@ -391,7 +391,7 @@ return function(outside, options)
 		for _, place in ipairs(one.places or {}) do
 			add(place, place.text)
 		end
-		for _, place in ipairs(one.also or {}) do
+		for _, place in ipairs(one.repeated_at or {}) do
 			add(place, "also here")
 		end
 		if one.help then

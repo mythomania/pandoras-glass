@@ -1,4 +1,5 @@
 -- A UI in a window (ui.window), on the tests' own compositor, which draws no title bar.
+local handed = require("pdog_tests.handed")
 local arrange = require("ui.arrange")
 local behaviors = require("ui.behaviors")
 local elements = require("ui.elements")
@@ -17,13 +18,8 @@ local trials = require("ui.trial")
 local windows = require("window.window")
 local wire = require("wayland.wire")
 
---: Request = { payload = String }
---: Compositor = { waiting = Optional(Function({ Number }, { Boolean })), now = Number, surface = Number, open = Method({ Size }, { windows.Window }), event = Method({ Number, Number, String, Optional(List(String)) }, {}), id = Method({ String }, { Number }), find = Method({ String, Number }, { Optional(Request) }), frame = Method({}, {}), release = Method({}, {}) }
---: Size = { width = Number, height = Number, read_keymap = Optional(Function({ String }, { Optional(keyboards.Kb), Optional(String) })) }
---: Globals = { globals = Map(String, Number) }
---: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, compositor = { new = Function({ Globals }, { Compositor }) } }
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
---: is(support, Support)
+--: is(support, handed.Support)
 
 local u32 = wire.u32
 

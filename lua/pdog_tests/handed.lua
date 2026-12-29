@@ -1,0 +1,34 @@
+-- What lua/pdog_tests/run.lua hands each test: lua/pdog_tests/support.lua says what is in it.
+--
+--   local support = ... --: is(support, handed.Support)
+local glyphs = require("text.glyphs")
+local inflate = require("inflate")
+local keeping = require("ui.kept")
+local layouts = require("text.layout")
+local keyboards = require("input.keyboard")
+local libc = require("c.libc")
+local memories = require("bind.memory")
+local png = require("draw.png")
+local sockets = require("linux.sockets")
+local descriptors = require("linux.descriptors")
+local windows = require("window.window")
+
+--: Request = { payload = String }
+--: Size = { width = Number, height = Number, read_keymap = Optional(Function({ String }, { Optional(keyboards.Kb), Optional(String) })) }
+--: Compositor = { waiting = Optional(Function({ Number }, { Boolean })), now = Number, surface = Number, open = Method({ Size }, { windows.Window }), event = Method({ Number, Number, String, Optional(List(String)) }, {}), id = Method({ String }, { Number }), find = Method({ String, Number }, { Optional(Request) }), frame = Method({}, {}), release = Method({}, {}) }
+--: Globals = { globals = Map(String, Number) }
+-- A new directory, which the test takes away itself.
+--: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
+--: ComparedValue = OneOf(String, Number, Boolean)
+--: Support = { root = String, BUNDLED = String, WEIGHTS = String, HARFBUZZ = String, SQLITE = String,
+--:     test_font = Function({ String }, { String }), read = Function({ String }, { Optional(String) }),
+--:     directory = Function({}, { Directory }), run = Function({ Number, Rest(String) }, { Boolean, String }),
+--:     program = Function({ String, Rest(String) }, { String }), setting = Function({ String, Number }, { Number }),
+--:     eq = Function({ Optional(ComparedValue), Optional(ComparedValue), Optional(String) }, {}), traceback = Function({ String }, { String }),
+--:     memory = memories.Memory, libc = libc.Library, zlib = inflate.inflate, png = png.M, glyphs = Function({ Optional(Number) }, { glyphs.M }),
+--:     style = Function({ Optional(Number) }, { layouts.Wanted }),
+--:     weighing = Function({ Number }, { layouts.Fonts }), through_text = Function({ keeping.Saved }, { keeping.Saved }),
+--:     connections = Function({ Function({ String }, {}) }, { sockets.M, descriptors.M, Function({}, { sockets.Socket, sockets.Socket }) }),
+--:     socket_pair = Function({}, { sockets.Socket, sockets.Socket }), compositor = { new = Function({ Globals }, { Compositor }) }, is_close_on_exec = Function({ Number }, { Boolean }) }
+
+return {}

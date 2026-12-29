@@ -1,8 +1,10 @@
 -- Finding and replacing in an editable text (ui.field_search).
+local handed = require("pdog_tests.handed")
 local field_search = require("ui.field_search")
 local fields = require("ui.field")
 local timers = require("ui.timer")
-local support = ...
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 
 local eq = support.eq
 local T = {}
@@ -12,28 +14,30 @@ local function new(text)
 	field:select(0, 0)
 	local running = timers.new()
 	local own = field_search.new(field, running)
-	own.editing.begins()
-	return field, own, running
+	local editing = assert(own.editing)
+	editing.begins()
+	return field, own, editing
 end
 
 local function chosen(field)
+	--: is(field, fields.Field)
 	local anchor, caret = field:selection()
 	return anchor .. "-" .. caret
 end
 
 function T.going_through_matches()
-	local field, own = new("one two one\nOne")
+	local field, own, editing = new("one two one\nOne")
 	own.find("one")
 	eq(chosen(field), "0-3")
 	eq(own.state().count, 3) eq(own.state().at, 1)
 	own.go(1) eq(chosen(field), "8-11")
 	own.go(1) own.go(1) eq(own.state().at, 1)
 	own.go(-1) eq(chosen(field), "12-15")
-	own.editing.check("case", true)
+	editing.check("case", true)
 	eq(own.state().count, 2)
 	own.find("(")
 	eq(own.state().wrong, nil)
-	own.editing.check("pattern", true)
+	editing.check("pattern", true)
 	eq(type(own.state().wrong), "string")
 end
 
@@ -46,34 +50,34 @@ function T.searching_follows_edits()
 end
 
 function T.replacing()
-	local field, own = new("one two one two one")
+	local field, own, editing = new("one two one two one")
 	field:select(9, 9)
-	own.editing.begins()
+	editing.begins()
 	own.find("one")
 	eq(chosen(field), "16-19")
 	own.go(-1)
-	own.editing.replace("1")
+	editing.replace("1")
 	eq(field:text(), "one two 1 two one")
 	eq(chosen(field), "14-17")
-	eq(own.editing.replace_all("three"), 2)
+	eq(editing.replace_all("three"), 2)
 	eq(field:text(), "three two 1 two three")
 	field:step(false)
 	eq(field:text(), "one two 1 two one")
 	field.on:set_text(("ab\n"):rep(500))
-	own.editing.check("pattern", true)
+	editing.check("pattern", true)
 	own.find("(a)b")
-	eq(own.editing.replace_all("$1c"), 500)
+	eq(editing.replace_all("$1c"), 500)
 	eq(field:text(), ("ac\n"):rep(500))
 end
 
 function T.going_to_a_line()
-	local field, own = new("a\n\tbéc\nd")
-	eq(own.editing.count_lines(), 3)
-	eq(own.editing.go_to_line("2"), true) eq(chosen(field), "2-2")
-	own.editing.go_to_line("2:4") eq(chosen(field), "6-6")
-	own.editing.go_to_line("2:99") eq(chosen(field), "7-7")
-	own.editing.go_to_line("99") eq(chosen(field), "8-8")
-	eq(own.editing.go_to_line("x"), false)
+	local field, own, editing = new("a\n\tbéc\nd")
+	eq(editing.count_lines(), 3)
+	eq(editing.go_to_line("2"), true) eq(chosen(field), "2-2")
+	editing.go_to_line("2:4") eq(chosen(field), "6-6")
+	editing.go_to_line("2:99") eq(chosen(field), "7-7")
+	editing.go_to_line("99") eq(chosen(field), "8-8")
+	eq(editing.go_to_line("x"), false)
 end
 
 return T

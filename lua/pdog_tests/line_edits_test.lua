@@ -1,10 +1,12 @@
 -- Several selections, and what is done to lines (text.edit, text.editor, text.line_edits, text.brackets).
+local handed = require("pdog_tests.handed")
 local brackets = require("text.brackets")
 local edits = require("text.edit")
 local editor = require("text.editor")
 local line_edits = require("text.line_edits")
 local pieces = require("text.pieces")
-local support = ...
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 
 local eq = support.eq
 local style = support.style(16)
@@ -12,7 +14,8 @@ local T = {}
 
 -- "|" is a caret, "[" and "]" are the ends of a selection.
 local function new(marked)
-	local text, all, from = "", {}, nil
+	local text, all, from = "", {}, 0
+	--: is(all, List(edits.Selection))
 	for part, mark in (marked .. "\0"):gmatch("([^|%[%]%z]*)([|%[%]%z])") do
 		text = text .. part
 		if mark == "|" then all[#all + 1] = { anchor = #text, caret = #text }
@@ -40,6 +43,7 @@ local function shown(on)
 	upto(on:length(), "")
 	return table.concat(out)
 end
+--: is_function(shown, { edits.Text }, { String })
 
 -- What it makes of a text, and that undoing and redoing it leads there and back.
 local function does(run, before, after)
@@ -93,7 +97,7 @@ function T.adding_carets()
 end
 
 function T.new_lines_in_blocks()
-	local code = { unit = "\t", line = "--", blocks = { opens = { "then", "do", "else", "repeat" }, heads = { "function" }, closes = { "end", "else", "elseif", "until" } } }
+	local code = { unit = "\t", line = "--", blocks = { opens = { "then", "do", "else", "repeat" }, heads = { "function" }, closes = { "end", "else", "elseif", "until" } } } --: is(code, line_edits.CodeLines)
 	local function breaks(before, after) does(function(on) line_edits.break_line(on, code) end, before, after) end
 	breaks("if a then|", "if a then\n\t|")
 	breaks("\tx = f({|", "\tx = f({\n\t\t|")

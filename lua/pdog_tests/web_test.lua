@@ -1,5 +1,6 @@
 -- The line between a page and this computer (web.line), who is let in (web.devices), and both over sockets (web.server).
 -- It listens on ports of this machine that are free.
+local handed = require("pdog_tests.handed")
 local changes = require("things.changes")
 local devices_of = require("web.devices")
 local files_of = require("web.files")
@@ -18,11 +19,10 @@ local servers = require("web.server")
 local sockets_of = require("linux.sockets")
 local values = require("web.values")
 
---: Support = { connections = Function({ Function({ String }, {}) }, { sockets_of.M, OneOf(String, Number, Boolean, Map(String, String)), Function({}, { sockets_of.Socket, sockets_of.Socket }) }), libc = libc.Library, memory = memories.Memory, setting = Function({ String, Number }, { Number }) }
 --: extends(connections.Connection, servers.Connection)
 --: extends(listeners.Listener, servers.Listener)
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
---: is(support, Support)
+--: is(support, handed.Support)
 
 local function eq(got, want, what)
 	--: is(got, Optional(json.Json))
