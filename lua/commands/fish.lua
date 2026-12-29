@@ -94,7 +94,6 @@ return function(text, source)
 					local letter = LONG[long]
 					if letter then
 						local list = given[letter] or {}
-						given[letter] = list
 						if TAKES[letter] and value == "" and not word.text:find("=") then
 							index = index + 1
 							list[#list + 1] = words[index] or word
@@ -102,13 +101,13 @@ return function(text, source)
 							local same = { text = value or "", is_code = word.is_code } --: is(same, Word)
 							list[#list + 1] = same
 						end
+						given[letter] = list
 					end
 				elseif letters then
 					local at = 1
 					while at <= #letters do
 						local letter = letters:sub(at, at)
 						local list = given[letter] or {}
-						given[letter] = list
 						if TAKES[letter] then
 							if at < #letters then
 								local rest = { text = letters:sub(at + 1), is_code = word.is_code } --: is(rest, Word)
@@ -117,9 +116,11 @@ return function(text, source)
 								index = index + 1
 								list[#list + 1] = words[index] or word
 							end
+							given[letter] = list
 							break
 						end
 						list[#list + 1] = word
+						given[letter] = list
 						at = at + 1
 					end
 				else

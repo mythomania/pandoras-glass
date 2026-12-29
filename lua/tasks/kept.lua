@@ -260,8 +260,8 @@ function M.task_list(options)
 		for _, one in ipairs(all) do
 			if one.part_of == one.uid then continue end
 			local list = parts[one.part_of] or {}
-			parts[one.part_of] = list
 			list[#list + 1] = one
+			parts[one.part_of] = list
 		end
 	end
 	local function read_all(listed)

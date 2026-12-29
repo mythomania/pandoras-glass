@@ -52,7 +52,6 @@ return function(options)
 			return wait(hear)
 		end } --: is(play, games.Play)
 		local mine = all[start.key] or {}
-		all[start.key] = mine
 		local function hear_text(bytes)
 			--: is(bytes, String)
 			said = (said .. bytes):sub(-MOST_SAID)
@@ -75,6 +74,7 @@ return function(options)
 		if not started then return results.later(tools, told, results.failed(problem or "")) end
 		run = started
 		mine[#mine + 1] = play
+		all[start.key] = mine
 		tools.wake(function()
 			if is_told then return end
 			is_told = true

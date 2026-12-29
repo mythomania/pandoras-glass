@@ -198,15 +198,13 @@ function M.reader(document, gaps, among)
 			elseif one.is == "null" then others[#others + 1] = { is = "null" }
 			else gap(place, "a choice that is a list or a record") return types.anything("one of several lists or records") end
 		end
-		if #texts > 0 then others[#others + 1] = { is = "text", choices = texts, format = text_of(value.format) } end
-		if #numbers > 0 then
-			-- Some write the choices of a text as numbers.
-			if value.type == "string" then
-				for _, n in ipairs(numbers) do texts[#texts + 1] = json.number(n) end
-				return { is = "text", choices = texts }
-			end
-			others[#others + 1] = { is = "number", is_whole = value.type == "integer", choices = numbers }
+		-- Some write the choices of a text as numbers.
+		if #numbers > 0 and value.type == "string" then
+			for _, n in ipairs(numbers) do texts[#texts + 1] = json.number(n) end
+			return { is = "text", choices = texts }
 		end
+		if #texts > 0 then others[#others + 1] = { is = "text", choices = texts, format = text_of(value.format) } end
+		if #numbers > 0 then others[#others + 1] = { is = "number", is_whole = value.type == "integer", choices = numbers } end
 		if #others == 1 then return others[1] end
 		if #others == 0 then
 			gap(place, "a choice of nothing")

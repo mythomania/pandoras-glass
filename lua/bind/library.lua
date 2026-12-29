@@ -153,7 +153,8 @@ function Library:problems(derived, file, places)
 	local counts = {}
 	--: is(counts, Map(String, Number))
 	for _, missing in ipairs(derived.missing) do
-		local problem = by_name[missing.name]
+		local name = missing.name
+		local problem = by_name[name]
 		local place = missing.from > 0 ? (self.header:place(missing.from, missing.to)) : nil
 		-- Claims for other versions only explain what is missing.
 		local count = (counts[missing.name] or 0) + (missing.is_old ? 0 : 1)
@@ -163,8 +164,8 @@ function Library:problems(derived, file, places)
 			local new = { file = file, from = own.from, to = own.to, message = "`" .. missing.name
 				.. "` can't be used: " .. missing.question, text = "looked in " .. self:sources(place and place.file), places = {} }
 			--: is(new, Problem)
-			problem = new
-			by_name[missing.name] = new
+			by_name[name] = new
+			problem = by_name[name]
 			problems[#problems + 1] = new
 		end
 		local answers = missing.answers ~= "" and ": " .. missing.answers or ""

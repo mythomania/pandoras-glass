@@ -240,8 +240,8 @@ local function read_orders(self)
 		for i = 1, 3 do all[#all + 1] = query:number(i) or 0 end
 		local kind = query:number(1) or 0
 		local fields = orders[kind] or {}
-		orders[kind] = fields
 		fields[#fields + 1] = query:number(2) or 0
+		orders[kind] = fields
 		if query:number(3) == 0 then unmade[#unmade + 1] = { kind = kind, field = query:number(2) or 0 } end
 		return false
 	end)
@@ -345,7 +345,7 @@ function M.open(options)
 	--: is(self.current, Optional(Current))
 	--: is(self.folded, Optional(Folded))
 	own = self
-	for name, sql in pairs(SQL) do queries[name] = db:query(sql) end
+	for name, sql in pairs(SQL) do self.queries[name] = db:query(sql) end
 	local place = db:query("select place from store")
 	place:one({})
 	self.place = place:number(1) or 0
@@ -854,8 +854,8 @@ local function add_order(self, kind, field, is_made)
 	--: is(order, Order)
 	if not is_made then self.unmade[#self.unmade + 1] = order end
 	local fields = self.orders[kind] or {}
-	self.orders[kind] = fields
 	fields[#fields + 1] = field
+	self.orders[kind] = fields
 end
 
 -- Stores what the change has written until now.

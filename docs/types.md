@@ -289,6 +289,54 @@ determine the item type of an unannotated list, or add a field to the module. Wh
 
 `require` of a file that returns nothing or `nil` gives `true`, as in Lua.
 
+## Filled first
+
+A table is filled, then put somewhere, and after that not changed through the name that it was filled by:
+
+```lua
+--: Page = { title = String, lines = List(String) }
+
+local function page_of(text)
+	--: is(text, String)
+	local lines = {}
+	local page = { title = "", lines = lines } --: is(page, Page)
+	for line in text:gmatch("[^\n]+") do
+		lines[#lines + 1] = line
+	end
+	return page
+end
+return page_of
+```
+```
+main.lua:8:3: error: 'lines' is changed after it was put into a table
+  6 |     local page = { title = "", lines = lines } --: is(page, Page)
+    |                                ^^^^^^^^^^^^^ put there here
+  8 |         lines[#lines + 1] = line
+    |         ^^^^^^^^^^^^^^^^^
+  help: change it before that
+```
+
+So what is in a page is changed through the page, and nobody has to look for other names of the same table. Either fill `lines` first and make `page` below the loop, or, if something
+has to find the page before it's complete, change it through what it's in: `page.lines[#page.lines + 1] = line` is allowed.
+
+- **Put somewhere** is what is assigned to a field or an item, is an item of a table that is written out, or is added with `table.insert`. It doesn't matter whether that can be changed itself.
+  Returning a table isn't that, and neither is putting it into itself.
+- **Changed** is a table by an assignment to a field or item of it, or of anything in it, by a function defined in it, and by `table.insert`, `remove`, `sort` and `move`.
+- One table can be in several places (`by_id[id], all[#all + 1] = one, one`), and be changed through each of them.
+- All names of the table count, in all branches and rounds of loops: `local last = lines` is another name for it. A name that is read from where the table is put isn't: `local lines = page.lines`.
+- Within one assignment there is no first and last, so `lines[1], page.lines = "a", lines` is allowed.
+
+The rule holds for the locals of one function, and for tables that this function makes: a table that is written out, also in `setmetatable` or behind `or`. There is nothing to write for it, and no
+way to make an exception. It isn't about:
+
+- **A table that is handed to a function,** which may put it somewhere, or change it after it was put: `add(lines)` counts as neither.
+- **A function inside** that changes or puts a table of the function around it: it can run at any time, or never. Such a table is mostly one that goes on changing,
+  as what a window shows. A local that a function inside assigns isn't looked at.
+- **A table from elsewhere:** from a parameter, the result of a call, or read from a field or an item. It may have been somewhere before, which the code there doesn't show.
+- **A part with a name of its own.** After `local first = lines[1]`, `first.text = "a"` is a change of what is in `lines`, which isn't noticed even if `lines` was put somewhere.
+
+It judges by names, not by what a condition says. So a way that can't be taken counts as well: after `if is_new then all[1] = one end`, `if not is_new then one.count = 1 end` is refused.
+
 ## Unsupported Lua
 
 | | Instead |
@@ -522,12 +570,14 @@ type, and one that is a `Method` in one type and a `Function` in the other. New 
 
 Inference is Simple-sub (Parreaux, "The Simple Essence of Algebraic Subtyping", ICFP 2020), extended with mutable fields, nominal types and flow-sensitive narrowing.
 Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the sources of the individual rules. No proof covers the combination.
+"Filled first" is checked by itself, after the types (`filled.lua`), from names and the order of the code only.
 
 `check/run tests/all.lua` runs all tests, on at most a quarter of the cores. Beside the repository's LuaJIT it needs only `git`, which it finds on `PATH`; the shell of `flake.nix` (`nix develop`, or `.envrc` with nix-direnv) has it. Many of the tests generate random programs, run the accepted ones and fail if a value has the wrong type.
 `check/run tests/plant.lua` tests the tests: it plants bugs in the checker and reports those that no test detects. Known undetected ones are in `unnoticed.txt`.
 
 `check/tests/attacks.lua` is the guard against the checker becoming unsound again: 2,101 programs written to get something unsound past it, each with the
 outcome it must have, and `attacks.txt` with the errors of the refused ones. `check/run tests/attack_test.lua` runs them all in about 3 seconds.
+`check/tests/filled_random_test.lua` does the same for "Filled first": it runs random programs that put and change tables, and none that is accepted may change one too late.
 These tests call the checker directly: they don't cover what `kept.lua` and `cache.lua` keep between runs, or `check.lua`'s workers.
 
 `check/tests/kept_test.lua` guards those. A result that is out of date shows as a wrong "0 errors", which no other test sees. It edits a made-up

@@ -197,19 +197,6 @@ return function(o)
 		local before = known[latest[one.at] or ""]
 		latest[one.at] = key
 		local new = { at = one.at, small = before and before.small, number = last, ask = nil } --: is(new, One)
-		known[key], count = new, count + 1
-		if count > KEPT then
-			local all = {} --: is(all, List(Number))
-			for _, each in pairs(known) do all[#all + 1] = each.number end
-			table.sort(all)
-			local least = all[KEPT / 2] or 0
-			for name, each in pairs(known) do
-				if each.number < least then
-					known[name], count = nil, count - 1
-					if latest[each.at] == name then latest[each.at] = nil end
-				end
-			end
-		end
 		local function ask()
 			waiting[#waiting + 1] = function(done)
 				local found, is_done = nil, false --: is(found, Optional(way.Small))
@@ -231,6 +218,19 @@ return function(o)
 		end
 		--: is_function(ask, {}, {})
 		new.ask = ask
+		known[key], count = new, count + 1
+		if count > KEPT then
+			local all = {} --: is(all, List(Number))
+			for _, each in pairs(known) do all[#all + 1] = each.number end
+			table.sort(all)
+			local least = all[KEPT / 2] or 0
+			for name, each in pairs(known) do
+				if each.number < least then
+					known[name], count = nil, count - 1
+					if latest[each.at] == name then latest[each.at] = nil end
+				end
+			end
+		end
 		ask()
 		return new.small
 	end

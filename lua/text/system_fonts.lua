@@ -378,8 +378,8 @@ return function(opts)
 					for _, fam in ipairs(r.families) do
 						local k = describe.family_key(fam)
 						local family = by_family[k] or {}
-						by_family[k] = family
 						family[#family + 1] = face
+						by_family[k] = family
 					end
 				end
 			end

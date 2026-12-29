@@ -30,11 +30,11 @@ function M.new(state, changed)
 			for _, name in ipairs(contexts) do
 				local context = state[name] or { clock = 0, uses = {} }
 				--: is(context, Context)
-				state[name] = context
 				local before = weight_in(context, id)
 				context.clock = context.clock + 1
 				local now = { at = context.clock, weight = before * 2 ^ (-1 / HALF_LIFE) + (weight or 1) } --: is(now, Use)
 				context.uses[id] = now
+				state[name] = context
 			end
 			changed()
 		end,

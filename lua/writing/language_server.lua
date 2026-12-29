@@ -243,8 +243,8 @@ function M.serve(tools, helper, folder, options)
 		if not name then return end
 		local own = all[name] or { edited_name = name, editor_uri = uri, told_version = nil, wanted_text = nil, helper_text = nil, is_changing = false, is_refused = false, once_followed = {}, problem_search = nil }
 		--: is(own, EditorText)
-		all[name], latest = own, name
 		own.editor_uri, own.told_version, own.wanted_text, own.is_refused = uri, number_of(about.version), lined(text_of(about.text) or ""), false
+		all[name], latest = own, name
 		follow(own, true)
 	end
 	local function open_one(params)

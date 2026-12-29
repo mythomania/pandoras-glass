@@ -1,14 +1,18 @@
 -- What the walk has to know of a local before it gets there: whether it is assigned later, and in which loops.
 --
--- scan(chunk, declarations) -> { locals, assigned, declared_types, later, annotations, functions }
+-- scan(chunk, declarations) -> { locals, assigned, handed, made, declared_types, later, annotations, functions }
 --   declarations: those of check/names.lua
 --   locals: { [declaration] = { is_ref, is_late, count, value } }
 --     value: the expression that it's declared with, or nil
 --     is_ref: a function inside captures it, and it is assigned after its declaration. Such a local has one type
 --     is_late: `local f` without a value, and a function is assigned to it further down in the same block and nowhere else
+--     is_assigned_inside: a function inside assigns it
 --     count: of assignments after the declaration; assigned_at: where the first of them is, or nil
 --   later: { [declaration] = { [key] = Index } }: the functions that are defined as fields of a local, `function M.f`
 --   assigned: { [loop] = declaration[] }: the locals from outside of the loop that are assigned in it
+--   handed: { from, to, at }[]: the declarations of a local and of one that gets its value, as in `to = other or from`. at: where the
+--     statement begins; in the order of the source
+--   made: the declarations of locals that get a value that is or may be a table written there, once for each time
 --   declared_types: { [Name] = value }: the value of `Song = { ... }` in an annotation, by the Name that declares it, and
 --     the FunctionDecl of `function Signal(T) return ... end`
 --   annotations: a list of all. functions: { [value] = node }: what it is assigned to, for messages
@@ -18,7 +22,7 @@ local deep = require("deep")
 local LOOPS = { While = true, Repeat = true, NumericFor = true, GenericFor = true }
 
 return function(chunk, declarations)
-	local locals, assigned, declared_types, later, annotations, functions = {}, {}, {}, {}, {}, {}
+	local locals, assigned, handed, made, declared_types, later, annotations, functions = {}, {}, {}, {}, {}, {}, {}, {}
 	local depth, loops, block = 1, {}, nil
 
 	local function declare(id)
@@ -33,12 +37,37 @@ return function(chunk, declarations)
 		info.count = info.count + 1
 		info.assigned_at = info.assigned_at or name.from
 		info.captured = info.captured or depth > info.depth
+		info.is_assigned_inside = info.is_assigned_inside or depth > info.depth
 		for index = info.loops + 1, #loops do
 			local list = assigned[loops[index]]
 			if not list[info] then
 				list[info] = true
 				list[#list + 1] = declarations[name]
 			end
+		end
+	end
+
+	-- What a local gets, if that is or may be what another local has, or a table
+	local function hand(to, value, at)
+		local kind = value and value.type
+		if kind == "Name" then
+			if locals[to] and locals[declarations[value]] then
+				handed[#handed + 1] = { from = declarations[value], to = to, at = at }
+			end
+		elseif kind == "Table" and locals[to] then
+			made[#made + 1] = to
+		elseif kind == "Paren" or kind == "Chain" then
+			hand(to, value.expr, at)
+		elseif kind == "Binary" then
+			if value.op ~= "and" then
+				hand(to, value.left, at)
+			end
+			hand(to, value.right, at)
+		elseif kind == "Ternary" then
+			hand(to, value.yes, at)
+			hand(to, value.no, at)
+		elseif kind == "Call" and value.callee.type == "Name" and declarations[value.callee] == "setmetatable" then
+			hand(to, value.args[1], at)
 		end
 	end
 
@@ -113,6 +142,7 @@ return function(chunk, declarations)
 			for index = 1, #node.names do
 				declare(node.names[index])
 				locals[node.names[index]].value = node.values[index]
+				hand(node.names[index], node.values[index], node.from)
 				locals[node.names[index]].home = #node.values == 0 and block or nil
 			end
 			return
@@ -136,9 +166,10 @@ return function(chunk, declarations)
 				define(node.targets[1])
 			end
 			functions[node.values[1]] = node.targets[1]
-			for _, target in ipairs(node.targets) do
+			for index, target in ipairs(node.targets) do
 				if target.type == "Name" then
 					assign(target)
+					hand(declarations[target], node.values[index], node.from)
 				else
 					walk(target)
 				end
@@ -148,6 +179,7 @@ return function(chunk, declarations)
 		elseif kind == "CompoundAssign" and node.target.type == "Name" then
 			walk(node.target)
 			assign(node.target)
+			hand(declarations[node.target], node.value, node.from)
 		end
 		if LOOPS[kind] then
 			assigned[node] = {}
@@ -174,6 +206,6 @@ return function(chunk, declarations)
 		info.is_late = info.is_late and info.count == 1
 		info.is_ref = info.captured and info.count > 0 and not info.is_late
 	end
-	return { locals = locals, assigned = assigned, declared_types = declared_types, later = later,
+	return { locals = locals, assigned = assigned, handed = handed, made = made, declared_types = declared_types, later = later,
 		annotations = annotations, functions = functions }
 end

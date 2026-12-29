@@ -27,11 +27,8 @@ function M.features(all)
 			local offset = number(view, record + 4, 2)
 			if not offset then break end
 			local tag = view:text(record, 4)
-			local one = by_tag[tag]
-			if not one then
-				one = { tag = tag, name = nil } --: is(one, Feature)
-				by_tag[tag], out[#out + 1] = one, one
-			end
+			local known = by_tag[tag]
+			local one = known or { tag = tag, name = nil } --: is(one, Feature)
 			local feature = (list or 0) + offset
 			local parameters = number(view, feature, 2)
 			-- Stylistic sets have a version and a name there, character variants a format and a name.
@@ -39,6 +36,7 @@ function M.features(all)
 				local name = number(view, feature + parameters + 2, 2)
 				one.name = name and name >= 256 and name or nil
 			end
+			if not known then by_tag[tag], out[#out + 1] = one, one end
 		end
 	end
 	table.sort(out, function(a, b) return a.tag < b.tag end)

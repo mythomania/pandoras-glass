@@ -90,13 +90,13 @@ return function(options, kind)
 						end
 						local item = { path = entry.path, is = entry.is, size_bytes = entry.size_bytes, changed_at_unix_seconds = entry.seconds, is_program = nil, leads_to = entry.leads_to, file_id = nil } --: is(item, archives.Item)
 						local own = { index = #items + 1, before_bytes = before, first = nil, is_encrypted = entry.is_encrypted } --: is(own, Entry)
-						items[#items + 1], known[item], streams[item] = item, own, stream
 						if item.is == "file" then
-							item.is_program, item.file_id = math.floor(entry.mode / 64) % 2 == 1, tostring(#items)
+							item.is_program, item.file_id = math.floor(entry.mode / 64) % 2 == 1, tostring(own.index)
 							before = before + (entry.size_bytes or 0)
 							local other = entry.same_as and by_path[entry.same_as]
 							if other then own.first, item.file_id, item.size_bytes = known[other] and known[other].first or other, other.file_id, other.size_bytes end
 						elseif item.is == "link" and not item.leads_to then item.is = "other" end
+						items[#items + 1], known[item], streams[item] = item, own, stream
 						by_path[entry.path] = item
 						if #items > archives.MOST_ITEMS then
 							archive.close()

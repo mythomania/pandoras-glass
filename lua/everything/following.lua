@@ -28,13 +28,19 @@ function M.new(o)
 	--: is(o, Options)
 	local folders, last = {}, 0
 	--: is(folders, Map(String, Folder)); is(last, Number)
+	local function add(key)
+		--: is(key, String)
+		local folder = { by_name = {}, names = {}, is_due = false, is_begun = false, waiting = {}, count = 0, running = nil } --: is(folder, Folder)
+		folders[key] = folder
+		return folder
+	end
+	--: is_function(add, { String }, { Folder })
 	local function follow(folder_at, name, hear, began)
 		--: is(folder_at, String); is(name, Optional(String)); is(hear, Hear); is(began, Optional(Hear))
 		local path, at_path = o.path_of(folder_at), o.at_path
 		local key, wanted = path or folder_at, name or ANY
-		local known, new = folders[key], { by_name = {}, names = {}, is_due = false, is_begun = false, waiting = {}, count = 0, running = nil } --: is(new, Folder)
-		local folder, is_new = known or new, known == nil
-		folders[key] = folder
+		local known = folders[key]
+		local folder, is_new = known or add(key), known == nil
 		last = last + 1
 		local mine, by_number = last, folder.by_name[wanted] or {} --: is(by_number, Map(Number, Hear))
 		folder.by_name[wanted], by_number[mine], folder.count = by_number, hear, folder.count + 1

@@ -137,11 +137,13 @@ end
 local function lay(self, row)
 	--: is(self, Drawn)
 	--: is(row, Row)
-	local known = self.laid[row]
+	local all_laid = self.laid
+	local known = all_laid[row]
 	if known then return known end
-	local laid = { pieces = {}, stripes = {}, places = nil, columns = nil }
-	--: is(laid, Laid)
-	self.laid[row] = laid
+	local new = { pieces = {}, stripes = {}, places = nil, columns = nil }
+	--: is(new, Laid)
+	all_laid[row] = new
+	local laid = all_laid[row]
 	local turns, all, codes, till = false, {}, {}, 1
 	--: is(turns, Boolean); is(all, List(Character)); is(codes, List(Number))
 	-- The first letters from right to left are those of Hebrew, from U+0590 on.

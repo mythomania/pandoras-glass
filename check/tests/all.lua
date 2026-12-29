@@ -18,12 +18,12 @@ local function test(name, ...)
 	add(table.concat(words, " "), programs.checking(words))
 end
 -- Ten parts of a test that takes a seed and a number of programs
-for _, one in ipairs({ { "random", 1 }, { "order", 1 }, { "alone", 5 }, { "fields", 20 }, { "routes", 20 }, { "instances", 20 }, { "parameters", 20 }, { "functions", 20 }, { "variants", 8 }, { "library", 10 }, { "formatting", 0.5 } }) do
+for _, one in ipairs({ { "random", 1 }, { "order", 1 }, { "alone", 5 }, { "fields", 20 }, { "routes", 20 }, { "instances", 20 }, { "parameters", 20 }, { "functions", 20 }, { "variants", 8 }, { "library", 10 }, { "filled_random", 20 }, { "formatting", 0.5 } }) do
 	local each = math.floor(amount * one[2] / 10)
 	for part = 0, 9 do test(one[1], seed + part * each, each) end
 end
 for part = 0, 9 do test("moments", part, 10) end
-for name in ("runner facts attack known patterns messages document deep hostile growth syntax conventions"):gmatch("%S+") do test(name) end
+for name in ("runner facts attack filled known patterns messages document deep hostile growth syntax conventions"):gmatch("%S+") do test(name) end
 for part = 0, 9 do test("helper", seed + part, 25) end
 test("language_server", seed, 30)
 test("names", programs.shown(programs.root))

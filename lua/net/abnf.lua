@@ -836,13 +836,9 @@ function M.speaker(grammar, options)
 		--: is(name, String)
 		--: is(value, Json)
 		if not many[name] then found.fields[name] = value return end
-		local list = found.lists[name]
-		if not list then
-			list = {}
-			found.lists[name] = list
-			found.fields[name] = { is = "list", items = list }
-		end
+		local list = found.lists[name] or {}
 		list[#list + 1] = value
+		if #list == 1 then found.lists[name], found.fields[name] = list, { is = "list", items = list } end
 	end
 	--: Shape = { only = Optional(Part), many = Set(String), nodes = List(Node) }
 	local shapes = {}
@@ -1172,8 +1168,8 @@ function M.speaker(grammar, options)
 	function write_rule(name, value)
 		--: is(name, String)
 		--: is(value, Json)
-		local own = under_way[name] or {}
-		under_way[name] = own
+		if not under_way[name] then under_way[name] = {} end
+		local own = under_way[name]
 		if own[value] then return nil end
 		own[value] = true
 		local text = write_once(name, value)

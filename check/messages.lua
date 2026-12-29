@@ -19,6 +19,7 @@ messages.label = {
 	gives_nothing = "returns no value here",
 	changed = "this may set it to nil",
 	loop = "tested before this loop",
+	put = "put there here",
 	library = "called after the test",
 	gives = function(count) return "returns " .. count_of(count, "value") end,
 	captured = "'()' in a pattern gives a Number, all else a String",
@@ -486,6 +487,12 @@ function messages.incomplete(name, key, is_captured, is_sometimes)
 	return (is_captured and "a function uses " .. this(name, "this table") or this(name, "this table") .. " is used")
 		.. " before its field " .. quoted(key) .. " is assigned",
 		is_sometimes and "assign it on every path, or write " .. entry(key, "nil") .. " in the table" or nil
+end
+
+-- name: a local. where: "'page.lines'", or "a table". is_earlier: an earlier round of the loop did that. place?: how to reach it there
+function messages.changed_after(name, where, is_earlier, place)
+	return quoted(name) .. " is changed after " .. (is_earlier and "an earlier round of the loop put it" or "it was put") .. " into " .. where,
+		"change it before that" .. (place and ", or change " .. place .. " instead" or "")
 end
 
 -- Cases ---------------------------------------------------------------------------------------------------------------

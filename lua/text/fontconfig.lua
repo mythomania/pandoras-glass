@@ -874,8 +874,8 @@ H.pattern = function(_, _, items)
 			known = known and it.known or false
 			for object, values in pairs(it.pattern) do
 				local all = pattern[object] or {}
-				pattern[object] = all
 				for _, v in ipairs(values) do all[#all + 1] = v end
+				pattern[object] = all
 			end
 		end
 	end

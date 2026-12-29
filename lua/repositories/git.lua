@@ -221,15 +221,13 @@ return function(options)
 				for _, line in ipairs(lines) do
 					local id, stage, path = line:match("^%d+ (%x+) (%d)\t(.*)$")
 					if id and path then
-						local one = by_path[path]
-						if not one then
-							one = { path = path, before = nil, ours = nil, theirs = nil }
-							--: is(one, keeping.OpenConflict)
-							by_path[path], conflicts[#conflicts + 1] = one, one
-						end
+						local known = by_path[path]
+						local one = known or { path = path, before = nil, ours = nil, theirs = nil }
+						--: is(one, keeping.OpenConflict)
 						local side = { id = CONTENT .. id, path = path }
 						--: is(side, keeping.Side)
 						if stage == "1" then one.before = side elseif stage == "2" then one.ours = side else one.theirs = side end
+						if not known then by_path[path], conflicts[#conflicts + 1] = one, one end
 					end
 				end
 				next_({ conflicts = conflicts, can_give_up = true })

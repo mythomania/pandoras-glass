@@ -139,8 +139,8 @@ function M.listing(options)
 			local from, to = laid.by_key[line.from], laid.by_key[line.to]
 			if from and to and #line.pairs > 0 then
 				local at_from, at_to = beside[from.key] or {}, beside[to.key] or {}
-				beside[from.key], beside[to.key] = at_from, at_to
 				at_from[#at_from + 1], at_to[#at_to + 1] = sound_connections.full_title(laid, to), sound_connections.full_title(laid, from)
+				beside[from.key], beside[to.key] = at_from, at_to
 			end
 		end
 		local found = {} --: is(found, List(Known))

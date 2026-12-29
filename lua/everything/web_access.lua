@@ -179,11 +179,11 @@ function M.new(o)
 		end
 		local entry, status = find(path, is_folder), o.files.status(path)
 		if not status then return done("it no longer exists") end
-		if not entry then
-			local new = { is_folder = is_folder, path = path, device = status.device, number = status.number, born = status.born, allow = {}, block = {} } --: is(new, Entry)
-			entry, entries[#entries + 1] = new, new
+		if entry then entry.allow = { {} }
+		else
+			local new = { is_folder = is_folder, path = path, device = status.device, number = status.number, born = status.born, allow = { {} }, block = {} } --: is(new, Entry)
+			entries[#entries + 1] = new
 		end
-		entry.allow = { {} }
 		save(done)
 		noted:wrote("*")
 	end, has_own = function(path)

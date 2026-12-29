@@ -83,9 +83,9 @@ function M.new(o)
 								local x0, y0 = max(win.x + max(0, rect.x), under.x), max(win.y + max(0, rect.y), under.y)
 								local x1, y1 = min(win.x + min(win.w, rect.x + rect.w), under.x + under.w), min(win.y + min(win.h, rect.y + rect.h), under.y + under.h)
 								local list = holes[below] or {}
-								holes[below] = list
 								local hole = { x = x0 - under.x, y = y0 - under.y, w = x1 - x0, h = y1 - y0, fade = cover.fade } --: is(hole, Hole)
 								if x0 < x1 and y0 < y1 then list[#list + 1] = hole end
+								holes[below] = list
 							end
 						end
 					end

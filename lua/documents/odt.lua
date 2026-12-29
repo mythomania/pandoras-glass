@@ -322,6 +322,8 @@ local function read(parts)
 
 	-- What a paragraph is, by its style and those above it.
 	--: Kind = { is_quote = Boolean, is_code = Boolean, is_title = Boolean, is_line = Boolean, level = Optional(Number), looks = Set(String) }
+	-- Code that goes on, with what gathers its text.
+	--: OpenCode = { open_block = documents.Code, gathered_text = source.Builder }
 	local function kind_of(name)
 		--: is(name, Optional(String))
 		local out, is_own = { is_quote = false, is_code = false, is_title = false, is_line = false, level = nil, looks = {} }, true --: is(out, Kind); is(is_own, Boolean)
@@ -359,8 +361,9 @@ local function read(parts)
 		local go = blocks_in
 		if not go then return end
 		-- Each line of code is a paragraph of its own. The one that is still open:
-		local code, code_text = nil, nil --: is(code, Optional(documents.Code)); is(code_text, Optional(source.Builder))
-		local quote = nil --: is(quote, Optional(documents.Quote))
+		local code = nil --: is(code, Optional(OpenCode))
+		-- Where the quote is that goes on.
+		local quote = nil --: is(quote, Optional(Number))
 		local function table_of(whole)
 			--: is(whole, Element)
 			local rows = {} --: is(rows, List(List(documents.Cell)))
@@ -414,13 +417,13 @@ local function read(parts)
 			if one.name == "p" or one.name == "h" then
 				local kind, after = kind_of(attribute(one, "style-name")), {} --: is(after, List(Block))
 				local level = one.name == "h" and (number_of(one, "outline-level") or 1) or kind.is_title and 1 or kind.level
-				local open, open_text = code, code_text
-				if kind.is_code and not level and open and open_text then
-					open_text.add("\n", one.from, one.from, false, "")
-					say(open_text, one, {}, after)
-					open.text = open_text.text()
+				local open = code
+				if kind.is_code and not level and open then
+					open.gathered_text.add("\n", one.from, one.from, false, "")
+					say(open.gathered_text, one, {}, after)
+					open.open_block.text = open.gathered_text.text()
 				else
-					code, code_text = nil, nil
+					code = nil
 					local own = source.texts(1, reading.marks)
 					local name = say(own, one, level and {} or kind.looks, after)
 					local block = { is = "paragraph", text = own.text(), marks = own.marks } --: is(block, documents.TextBlock)
@@ -430,27 +433,26 @@ local function read(parts)
 						ids[own.text() .. "|outline"] = one.from
 					elseif kind.is_code then
 						local new = { is = "code", text = own.text(), marks = own.marks, language = nil } --: is(new, documents.Code)
-						block, code, code_text = new, new, own
+						block, code = new, { open_block = new, gathered_text = own }
 					end
 					reading.texts[block] = own.place("text", not one.is_single and one.inner_to or nil, "")
 					local is_empty = own.length() == 0 and #own.marks == 0
 					if is_empty and kind.is_line then out[#out + 1] = { is = "line" }
 					elseif is_empty and #after > 0 then -- It only holds what comes now.
 					elseif kind.is_quote and not level then
-						local known = quote
-						if not known then
-							local new = { is = "quote", blocks = {} } --: is(new, documents.Quote)
-							known, out[#out + 1] = new, new
+						local known = quote and out[quote]
+						if known and known.is == "quote" then known.blocks[#known.blocks + 1] = block
+						else
+							quote = #out + 1
+							out[quote] = { is = "quote", blocks = { block } }
 						end
-						known.blocks[#known.blocks + 1] = block
-						quote = known
 					else out[#out + 1] = block end
 				end
-				if #after > 0 then code, code_text = nil, nil end
+				if #after > 0 then code = nil end
 				if not kind.is_quote or #after > 0 then quote = nil end
 				for _, each in ipairs(after) do out[#out + 1] = each end
 			else
-				if not APART[one.name] then code, code_text, quote = nil, nil, nil end
+				if not APART[one.name] then code, quote = nil, nil end
 				if one.name == "list" then list_of(one)
 				elseif one.name == "table" then out[#out + 1] = table_of(one)
 				elseif one.name == "frame" then

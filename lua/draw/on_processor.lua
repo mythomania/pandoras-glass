@@ -25,9 +25,9 @@ local function new(s)
 	local on = s.painter
 	if not on then
 		on = setmetatable({ s = s, x0 = s.x0, y0 = s.y0, x1 = s.x1, y1 = s.y1, w = s.w, cover = s.cover, is_slow = true, is_going_on = false, is_bending = false }, Processor)
-		s.painter = on
 	end
 	on.x0, on.y0, on.x1, on.y1 = s.x0, s.y0, s.x1, s.y1
+	s.painter = on
 	return on
 end
 --: is_function(new, { raster.Surface }, { Painter })

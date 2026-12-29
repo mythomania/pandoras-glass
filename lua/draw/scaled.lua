@@ -557,7 +557,6 @@ function Scaler:grid(source, by, scaling)
 	--: is(scaling, Scaling)
 	local list, x, y, own = self.grids[source] or {}, 0, 0, by
 	--: is(list, List(Grid))
-	self.grids[source] = list
 	if by.b == 0 and by.c == 0 then
 		x, y = floor(-by.e / by.a), floor(-by.f / by.d)
 		local near = { a = by.a, b = 0, c = 0, d = by.d, e = by.e + by.a * x, f = by.f + by.d * y }
@@ -574,6 +573,7 @@ function Scaler:grid(source, by, scaling)
 	local new = { by = own, scaling = scaling, cells = {} }
 	--: is(new, Grid)
 	list[#list + 1] = new
+	self.grids[source] = list
 	return new, x, y
 end
 --: is_function(Scaler.grid, { Scaler, Key, Affine, Scaling }, { Grid, Number, Number })

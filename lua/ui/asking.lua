@@ -152,8 +152,11 @@ local function go_on(self, work)
 	end)
 	self.inside = nil
 	if round == self.round then
-		for _, question in ipairs(self.due) do inside[#inside + 1] = question end
-		self.due, self.waits = inside, false
+		local all = {}
+		--: is(all, List(Question))
+		for _, question in ipairs(inside) do all[#all + 1] = question end
+		for _, question in ipairs(self.due) do all[#all + 1] = question end
+		self.due, self.waits = all, false
 	end
 	if not ok then error(why or "an answer failed", 0) end
 end

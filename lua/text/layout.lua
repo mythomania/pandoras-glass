@@ -615,9 +615,9 @@ local function clusters(run)
 			-- left to right, before it when right to left.
 			local last = current and run.rtl and current.cp - 1 or run.last
 			if current and not run.rtl then current.last = cp - 1 end
-			current = { cp = cp, last = last, left = pen, right = pen }
-			--: is(current, Cluster)
-			out[#out + 1] = current
+			local place = #out + 1
+			out[place] = { cp = cp, last = last, left = pen, right = pen }
+			current = out[place]
 		end
 		pen = pen + g.adv
 		current.right = pen

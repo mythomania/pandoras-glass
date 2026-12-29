@@ -100,17 +100,19 @@ function M.new(o)
 		-- What the source has for an address now: an import doesn't take that from the thing there, whichever bookmark lost it.
 		local wanted = {} --: is(wanted, Map(String, List(Property)))
 		for _, one in ipairs(bookmarks) do
-			local same = by_id[one.id]
+			local known = by_id[one.id]
+			local same = known
 			if not same then
 				local new = { id = one.id, address = one.address, properties = { flag } } --: is(new, sources.Bookmark)
-				same, all[#all + 1], by_id[one.id] = new, new, new
+				same = new
 			end
 			local at = wanted[same.address] or { flag }
-			wanted[same.address] = at
 			for _, each in ipairs(one.properties) do
 				if not has(same.properties, each) then same.properties[#same.properties + 1] = each end
 				if not has(at, each) then at[#at + 1] = each end
 			end
+			wanted[same.address] = at
+			if not known then all[#all + 1], by_id[one.id] = same, same end
 		end
 
 		local now, did, order = {}, {}, {} --: is(now, Map(String, List(Property))); is(did, Map(String, Did)); is(order, List(String))

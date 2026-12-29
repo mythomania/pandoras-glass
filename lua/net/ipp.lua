@@ -67,7 +67,6 @@ function M.read(text)
 		local kind, a, b, c, d = parts[1], parts[2] or "", parts[3] or "", parts[4] or "", parts[5]
 		if kind == "attribute" and d then
 			local group = registry.groups[a] or {}
-			registry.groups[a] = group
 			local own = parse(d)
 			if c == "-" then group[b] = group[b] or own
 			elseif c == "=" then
@@ -78,11 +77,12 @@ function M.read(text)
 				if whole and inner and inner ~= "" then whole = whole.members[member or ""] end
 				if whole then whole.members[inner ~= "" and inner or c] = own end
 			end
+			registry.groups[a] = group
 		elseif kind == "enum" then
 			local values = registry.enums[a] or {}
-			registry.enums[a] = values
 			local number = tonumber(b:match("^(%w+)%f[^%w-]") or "")
 			if number and not c:find(" ", 1, true) then values[number] = c end
+			registry.enums[a] = values
 		elseif kind == "group" then registry.group_tags[tonumber(a) or 0] = (b:gsub("%-tag$", ""))
 		elseif kind == "syntax" then registry.tags[b:match("^%S+") or b] = tonumber(a) or 0
 		elseif kind == "status" then
@@ -350,11 +350,9 @@ function M.parse(registry, text)
 		if tag == 3 then break end
 		if tag < 0x10 then
 			group = registry.group_tags[tag] or "unknown"
-			local own = {}
-			--: is(own, Fields)
-			now = own
-			local whole = { is = "object", fields = own }
+			local whole = { is = "object", fields = {} }
 			--: is(whole, Json)
+			now = schema.fields(whole)
 			local list = groups[group]
 			if list then list[#list + 1] = whole else groups[group] = { whole } end
 			self.at = self.at + 1

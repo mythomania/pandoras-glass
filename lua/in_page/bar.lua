@@ -362,8 +362,8 @@ function M.new(picture_of)
 		-- The settings of a tool have to stay within reach, so these have a line of their own, or two.
 		local with_choices = #tools > 0 and tools or first
 		for _, one in ipairs(choices) do with_choices[#with_choices + 1] = one end
-		if #tools > 0 then bar[#bar + 1] = { kind = "group", key = "tools", look = rule("bar_buttons"), label = "Tools", children = tools } end
 		for _, one in ipairs(actions) do first[#first + 1] = one end
+		if #tools > 0 then bar[#bar + 1] = { kind = "group", key = "tools", look = rule("bar_buttons"), label = "Tools", children = tools } end
 		if #first > 0 then bar[#bar + 1] = { kind = "group", key = M.BUTTONS, look = rule("bar_buttons"), label = "Actions", children = first } end
 		local children = {} --: is(children, List(things.Thing))
 		if strip and o.tabs_above then children[1] = strip end

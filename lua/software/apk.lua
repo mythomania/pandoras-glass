@@ -48,7 +48,9 @@ return function(o)
 				if requested then is_requested = requested[value] == true end
 				local new = { key = value, name = value, version = nil, about = nil, size_bytes = nil, installed_unix_seconds = nil, is_requested = is_requested, is_request_guessed = nil, origin = nil, folders = {},
 					settings = nil, needs = {}, program = nil, entry = nil } --: is(new, sources.Package)
-				all[#all + 1], needed[#all + 1], now, by_name[value] = new, "", new, value
+				local place = #all + 1
+				all[place], needed[place], by_name[value] = new, "", value
+				now = all[place]
 			elseif not now then continue
 			elseif field == "V" then now.version = value
 			elseif field == "T" then now.about = value

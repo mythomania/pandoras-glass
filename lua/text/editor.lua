@@ -641,8 +641,8 @@ function Editor:set_rows(parts)
 	local comparison, caret = self.comparison, self.on.caret
 	if not comparison or self.compared == comparison.stamp and not parts:is_hidden(caret) then return end
 	self.compared = comparison.stamp
-	local rows, folds, next_fold, known, before = {}, comparison:folds(), 1, {}, self.removed
-	--: is(rows, List(long.Row)); is(known, Map(String, long.Long))
+	local rows, folds, next_fold, before = {}, comparison:folds(), 1, self.removed
+	--: is(rows, List(long.Row))
 	local function add_folds(upto)
 		--: is(upto, Number)
 		local one = folds[next_fold]
@@ -652,14 +652,14 @@ function Editor:set_rows(parts)
 			one = folds[next_fold]
 		end
 	end
-	self.removed, self.tail = known, 0
+	self.removed, self.tail = {}, 0
 	for _, one in ipairs(comparison.regions) do
 		if one.to_before > one.from_before then
 			add_folds(one.from_after)
 			local name = name_of(one)
 			local sub = before[name] or long.new(pieces.of(comparison:base_text(one)), parts.style, nil)
 			sub:set_width(self.width)
-			known[name] = sub
+			self.removed[name] = sub
 			if self.is_beside then
 				local gap = gap_of(self, parts, one)
 				if self:is_open_end(one.to_after) then self.tail = gap

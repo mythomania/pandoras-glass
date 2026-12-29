@@ -3972,9 +3972,20 @@ end
 local one = { x = 1 }
 for i = 1, 3 do
 	one.y = i
-	list[i] = one
+	if i == 3 then
+		list[i] = one
+		break
+	end
 end
 return list[1]]==] },
+{ "17 one table for all rounds of a loop", "refused", [[
+local list = {}
+local one = { x = 1 }
+for i = 1, 3 do
+	one.y = i
+	list[i] = one
+end
+return list[1] ]] },
 { "17 a field set to what is a map there", "passes", [[
 local function f(k) --: is(k, String)
 	local M = {}

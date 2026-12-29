@@ -98,7 +98,6 @@ function M.taps(memory, scaling, ratio)
 	local kernel, stretch = is_smaller and scaling.smaller or scaling.larger, is_smaller and ratio or 1
 	local list = known[kernel] or {}
 	--: is(list, List(Known))
-	known[kernel] = list
 	for _, one in ipairs(list) do
 		if one.memory == memory and abs(one.ratio - stretch) < 1e-6 * stretch then return one.taps end
 	end
@@ -114,6 +113,7 @@ function M.taps(memory, scaling, ratio)
 	--: is(taps, Taps)
 	table.insert(list, 1, { ratio = stretch, memory = memory, taps = taps })
 	list[KEPT + 1] = nil
+	known[kernel] = list
 	return taps
 end
 --: is_function(M.taps, { memories.Memory, Scaling, Number }, { Taps })

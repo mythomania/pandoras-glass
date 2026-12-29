@@ -209,8 +209,7 @@ return function(options)
 				user = nil, memory = nil, read = nil, written = nil, share = nil, read_rate = nil, written_rate = nil, row = nil, started = 0, counted = 0, pass = passes, is_measured = false }
 			--: is(own, Known)
 			if not known[pid] then count = count + 1 end
-			known[pid], is_new = own, true
-			by_key[own.key] = own
+			is_new = true
 		end
 		own.pass = passes
 		local seconds = (now_ms - own.at_ms) / 1000
@@ -237,6 +236,7 @@ return function(options)
 			own.read_rate, own.written_rate, is_other = own.read_rate and 0, own.written_rate and 0, true
 		end
 		if not is_new and seconds > 0 then own.share, own.ticks, own.at_ms = share, ticks, now_ms end
+		if is_new then known[pid], by_key[own.key] = own, own end
 		return true, is_other
 	end
 	--: is_function(look, { Number, Number }, { Boolean, Boolean })

@@ -97,8 +97,8 @@ function M.read(s, found)
 				-- The hash that all parts of one have in common, its whole size, and where this part goes.
 				local id, size, at = data:sub(#EXTENDED + 1, #EXTENDED + 32), number(data, #EXTENDED + 33, 4, false), number(data, #EXTENDED + 37, 4, false)
 				local parts = extended[id] or {} --: is(parts, List(bytes.Patch))
-				extended[id], sizes[id] = parts, size
 				parts[#parts + 1] = { at = at + 1, bytes = data:sub(#EXTENDED + 41) }
+				extended[id], sizes[id] = parts, size
 			elseif marker == 0xE2 and data:sub(1, #ICC) == ICC then profiles[number(data, #ICC + 1, 1, false)] = data:sub(#ICC + 3)
 			elseif marker == 0xED and data:sub(1, #PHOTOSHOP) == PHOTOSHOP then resources[#resources + 1] = data:sub(#PHOTOSHOP + 1)
 			elseif marker == 0xEE and data:sub(1, 5) == "Adobe" then return

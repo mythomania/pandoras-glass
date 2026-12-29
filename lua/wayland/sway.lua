@@ -122,7 +122,7 @@ function M.new(o)
 		focus, in_use, shown = nil, nil, {}
 		local on = {} --: is(on, Map(String, String))
 		-- The scratchpad counts as visible, because the user has put the window there deliberately and knows where it is.
-		local now = { screens = {}, on = on, visible = { [SCRATCH] = true }, windows = {} } --: is(now, Seen)
+		local now = { screens = {}, on = nil, visible = { [SCRATCH] = true }, windows = {} } --: is(now, Seen)
 		for _, each in ipairs(values.items(values.fields(tree).nodes)) do
 			local f = values.fields(each)
 			local name, box, current = values.text(f.name), box_of(f.rect), type(f.current_workspace) == "string" and f.current_workspace or ""
@@ -143,6 +143,7 @@ function M.new(o)
 				now.screens[#now.screens + 1] = { name = name, about = about:find("^Unknown") and "" or about, x = box.x, y = box.y, w = box.w, h = box.h, work = work, is_active = in_use ~= was }
 			end
 		end
+		now.on = on
 		-- Put away by set_hidden: its place is the one it comes back to.
 		for _, kept in ipairs(away or {}) do
 			local was = kept.shown

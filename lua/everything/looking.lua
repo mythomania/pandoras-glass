@@ -139,8 +139,10 @@ local function wanted_below(top, root, only, with_inside)
 		local first = top or { is_meant = false, all = false, below = {} } --: is(first, Wanted)
 		local at = first
 		for name in path:sub(#base + 1):gmatch("[^/]+") do
-			local next_ = at.below[name] or { is_meant = false, all = false, below = {} } --: is(next_, Wanted)
-			at.below[name], at = next_, next_
+			local below = at.below
+			local next_ = below[name] or { is_meant = false, all = false, below = {} } --: is(next_, Wanted)
+			below[name] = next_
+			at = below[name]
 		end
 		if at ~= first then top, at.is_meant, at.all = first, true, at.all or with_inside end
 	end

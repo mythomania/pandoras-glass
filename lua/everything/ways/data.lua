@@ -67,11 +67,11 @@ local swatches = {} --: is(swatches, Map(looks.Rule, Map(Number, looks.Rule)))
 local function swatch_of(color, rule)
 	--: is(color, Number); is(rule, looks.Rule)
 	local all = swatches[rule] or {} --: is(all, Map(Number, looks.Rule))
-	swatches[rule] = all
 	local known = all[color]
 	if known then return known end
 	local new = { name = "mark", least_h = rule.least_h, most_h = rule.most_h, line = rule.line, round = rule.round, fill = looks.color(("swatch-%06x"):format(color % 2 ^ 24), color) } --: is(new, looks.Rule)
 	all[color] = new
+	swatches[rule] = all
 	return new
 end
 --: is_function(swatch_of, { Number, looks.Rule }, { looks.Rule })
@@ -239,8 +239,12 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				--: is(key, String)
 				local draws = drawing
 				if not draws then error("nothing draws documents here", 0) end
-				local known = documents[key] or { drawn = draws.draw(around, function() end, "document " .. key), content = nil, worn = nil, scale = 0 } --: is(known, Unfolded)
-				documents[key] = known
+				local known = documents[key]
+				if not known then
+					local new = { drawn = draws.draw(around, function() end, "document " .. key), content = nil, worn = nil, scale = 0 } --: is(new, Unfolded)
+					documents[key] = new
+					known = documents[key]
+				end
 				local look, line = around.seen("text", around.thing).document, structure.line(key)
 				if known.worn ~= look or known.scale ~= scale then
 					known.worn, known.scale = look, scale

@@ -662,9 +662,11 @@ local function declare_modifiers(mods, decls)
 		local mod = index and mods[index + 1]
 		if mod and mod.real then fail("virtual modifier named like a real one: " .. d.name) end
 		if not mod then
-			mod = { name = d.name, mapping = 0, real = false }
-			--: is(mod, Modifier)
-			mods[#mods + 1] = mod
+			local new = { name = d.name, mapping = 0, real = false }
+			--: is(new, Modifier)
+			local place = #mods + 1
+			mods[place] = new
+			mod = mods[place]
 		end
 		if d.value then mod.mapping = eval_mask(d.value, mods) end
 	end
@@ -730,15 +732,13 @@ local function compile_types(mods, decls)
 			for _, v in ipairs(type_.body) do
 				if v.field == "modifiers" then declared = eval_mask(v.value, mods) end
 			end
-			local ty = by_name[type_.name]
-			--: is(ty, Optional(Type))
-			if not ty then
-				ty = { mods = 0, mask = 0, levels = 1, entries = {} }
-				list[#list + 1] = ty
-				by_name[type_.name] = ty
-			end
+			local known = by_name[type_.name]
+			--: is(known, Optional(Type))
+			local ty = known or { mods = 0, mask = 0, levels = 1, entries = {} }
+			--: is(ty, Type)
 			ty.mods = declared
 			ty.entries, ty.levels = type_entries(type_.body, declared, mods)
+			if not known then list[#list + 1], by_name[type_.name] = ty, ty end
 		end
 	end
 	local default = list[1] or { mods = 0, mask = 0, levels = 1, entries = {} }

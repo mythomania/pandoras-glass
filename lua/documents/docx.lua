@@ -365,8 +365,8 @@ local function read(parts)
 				elseif one.name == "bookmarkStart" then
 					local own_name, ids = tags.attribute(one, "name"), reading.ids[number] or {}
 					name = name or own_name
-					reading.ids[number] = ids
 					if own_name then ids[own_name] = one.from end
+					reading.ids[number] = ids
 				elseif one.name == "sdt" then
 					local inner = child(one, "sdtContent")
 					if inner and go then go(inner, {}) end
@@ -414,8 +414,8 @@ local function read(parts)
 		-- The lists that are open, from the outermost.
 		local open = {}
 		--: is(open, List(Open))
-		local quote = nil
-		--: is(quote, Optional(documents.Quote))
+		-- Where the quote is that goes on.
+		local quote = nil --: is(quote, Optional(Number))
 		local function one_by_one(inside)
 			--: is(inside, Element)
 			for _, one in ipairs(children(inside, nil)) do
@@ -444,28 +444,26 @@ local function read(parts)
 							--: is(whole, source.BlockPlace)
 							reading.blocks_at[list] = whole
 							local new = { list = list, id = id, level = own.level, at = whole } --: is(new, Open)
-							last = new
-							open[#open + 1] = new
+							local place = #open + 1
+							open[place] = new
+							last = open[place]
 						end
 						for _, each in ipairs(open) do each.at.to_source = one.to end
 						last.list.items[#last.list.items + 1] = { blocks = { own.block }, is_checked = nil }
 					else
 						open = {}
 						if own.is_quote then
-							local known = quote
-							if not known then
-								local new = { is = "quote", blocks = {} } --: is(new, documents.Quote)
-								known, quote = new, new
-								out[#out + 1] = new
+							local known = quote and out[quote]
+							if known and known.is == "quote" then
+								local whole = reading.blocks_at[known]
+								if whole then whole.to_source = one.to end
+								known.blocks[#known.blocks + 1] = own.block
+							else
+								local new = { is = "quote", blocks = { own.block } } --: is(new, documents.Quote)
+								local whole = { part = number, from_source = one.from, to_source = one.to, before = "" } --: is(whole, source.BlockPlace)
+								quote = #out + 1
+								out[quote], reading.blocks_at[new] = new, whole
 							end
-							local whole = reading.blocks_at[known]
-							if not whole then
-								local new = { part = number, from_source = one.from, to_source = one.to, before = "" } --: is(new, source.BlockPlace)
-								whole = new
-							end
-							whole.to_source = one.to
-							reading.blocks_at[known] = whole
-							known.blocks[#known.blocks + 1] = own.block
 						else
 							quote = nil
 							out[#out + 1] = own.block
@@ -874,9 +872,9 @@ local function language_of()
 				while open > 0 and text:sub(open, open) ~= "<" do open = open - 1 end
 				local close = text:match("^<w:t()>", open)
 				local seen = done[edit.part] or {}
-				done[edit.part] = seen
 				if close and not seen[close] then
 					seen[close] = true
+					done[edit.part] = seen
 					all[#all + 1] = { part = edit.part, from_source = close - 1, to_source = close - 1, text = ' xml:space="preserve"' }
 				end
 			end

@@ -211,8 +211,9 @@ function M.read(pieces, root, options)
 			count = count + 1
 			local made = { id = count, style = style, element = piece.element, outer = box, is_start = piece.is_start, is_end = false, font = font_of(style), size = properties.shown_size(style) }
 			--: is(made, InlineBox)
-			box = made
-			waiting[#waiting + 1] = made
+			local place = #waiting + 1
+			waiting[place] = made
+			box = waiting[place]
 			if style.isolates == "isolate" then put(style.is_rtl and RLI or LRI, span_of(style, piece.element, nil, true)) elseif style.isolates == "plaintext" then put(FSI, span_of(style, piece.element, nil, true)) end
 		elseif piece.is == "close" then
 			local own = box
@@ -827,7 +828,6 @@ function M.read(pieces, root, options)
 					if part then close_box(own) else order[#order + 1] = own end
 					part = { x0 = x0, x1 = x1, at = i, has_left = false, has_right = false, depth = depth }
 					--: is(part, Part)
-					open[own] = part
 				end
 				if is_left then
 					local all_edge, own_margin = edge(own.style, true, room)
@@ -840,6 +840,7 @@ function M.read(pieces, root, options)
 					part.x1, part.has_right = x1 - own_margin, true
 					x1 = x1 - all_edge
 				end
+				open[own] = part
 			end
 		end
 		for _, one in ipairs(order) do close_box(one) end
@@ -1106,8 +1107,9 @@ function M.rects(laid, from, to)
 			for _, part in ipairs(parts) do
 				if current and part.x0 <= current.x + current.w + 0.5 then current.w = max(current.w, part.x1 - current.x)
 				else
-					current = { x = part.x0, y = line.top, w = part.x1 - part.x0, h = line.h }
-					out[#out + 1] = current
+					local place = #out + 1
+					out[place] = { x = part.x0, y = line.top, w = part.x1 - part.x0, h = line.h }
+					current = out[place]
 				end
 			end
 		end

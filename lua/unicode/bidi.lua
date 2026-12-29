@@ -198,9 +198,12 @@ local function level_runs(cls, match, para_level, levels)
 			if not run or run.level ~= level then
 				local before = run and run.level or para_level
 				if run then run.after = level end
-				run = { first = i, level = level, before = before, after = para_level, at = {}, types = {},
+				local new = { first = i, level = level, before = before, after = para_level, at = {}, types = {},
 					ends_in_initiator = false, pdi = nil }
-				runs[#runs + 1] = run
+				--: is(new, Run)
+				local place = #runs + 1
+				runs[place] = new
+				run = runs[place]
 			end
 			run.at[#run.at + 1] = i
 			run.types[#run.types + 1] = c ~= B and own.override or c
@@ -440,8 +443,9 @@ function M.stretches(para, count)
 		if current and current.level == level then
 			current.last = i
 		else
-			current = { first = i, last = i, level = level }
-			out[#out + 1] = current
+			local place = #out + 1
+			out[place] = { first = i, last = i, level = level }
+			current = out[place]
 		end
 	end
 	return out
@@ -472,8 +476,9 @@ local function logical_runs(para, first, last)
 		if run and run.level == level then
 			run.first = i
 		else
-			run = { first = i, last = i, level = level }
-			runs[#runs + 1] = run
+			local place = #runs + 1
+			runs[place] = { first = i, last = i, level = level }
+			run = runs[place]
 		end
 	end
 	reverse(runs, 1, #runs)

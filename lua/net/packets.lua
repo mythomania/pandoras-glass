@@ -37,16 +37,18 @@ function M.read(text)
 			--: is(all, List(Field))
 			local own = { all = all, each = nil }
 			--: is(own, Fields)
-			now, into = own, all
 			local names, rest = line:match("^(.-) %-> (.*)$")
 			local list = {}
 			--: is(list, List(String))
 			for one in (rest or ""):gmatch("%S+") do list[#list + 1] = one end
-			for one in (names or line):gmatch("%S+") do packets[one], after[one] = own, list end
+			for one in (names or line):gmatch("%S+") do
+				packets[one], after[one] = own, list
+				now = packets[one]
+			end
+			into = now and now.all
 		elseif line:find("repeated:", 1, true) and now then
-			local each = {}
-			--: is(each, List(Field))
-			now.each, into = each, each
+			now.each = {}
+			into = now.each
 		else
 			local kind, called, flag = line:match("^%s+(%S+) (%S+) if (%S+)$")
 			if not kind then kind, called = line:match("^%s+(%S+) (%S+)$") end

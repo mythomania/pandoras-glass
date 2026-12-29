@@ -302,19 +302,15 @@ function Paints:smaller(image, across, w, down, h)
 		for _, c in ipairs(list) do name[#name + 1] = c.p0 .. "," .. c.p1 .. "," .. c.u1 end
 		name[#name + 1] = "/"
 	end
-	local key, sizes = table.concat(name, " "), self.sizes[image]
-	if not sizes then
-		local list = {}
-		--: is(list, Sizes)
-		sizes = list
-		self.sizes[image] = list
-	end
+	local key, sizes = table.concat(name, " "), self.sizes[image] or {}
+	--: is(sizes, Sizes)
 	for _, s in ipairs(sizes) do
 		if s[1] == key then return s[2] end
 	end
 	local new = resized(self.memory, image, across, w, down, h)
 	table.insert(sizes, 1, { key, new })
 	sizes[SIZES + 1] = nil
+	self.sizes[image] = sizes
 	return new
 end
 --: is_function(Paints.smaller, { Paints, Image, List(Piece), Number, List(Piece), Number }, { Image })

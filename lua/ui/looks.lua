@@ -175,15 +175,15 @@ M.words = words
 function M.over(rule, other)
 	--: is(rule, Optional(Rule))
 	--: is(other, Optional(Rule))
-	local out, all = { name = other and other.name, of = other and other.of }, {}
+	local out, all, parts = { name = other and other.name, of = other and other.of }, {}, {}
 	--: is(out, Rule)
-	--: is(all, List(When))
-	for _, one in ipairs({ rule or out, other or out }) do
-		if one ~= out then
-			put(out, words(one))
-			out.spread = one.spread or out.spread
-			for _, w in ipairs(one.when or {}) do all[#all + 1] = w end
-		end
+	--: is(all, List(When)); is(parts, List(Rule))
+	if rule then parts[1] = rule end
+	if other then parts[#parts + 1] = other end
+	for _, one in ipairs(parts) do
+		put(out, words(one))
+		out.spread = one.spread or out.spread
+		for _, w in ipairs(one.when or {}) do all[#all + 1] = w end
 	end
 	if #all > 0 then out.when = all end
 	return out

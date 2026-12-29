@@ -297,7 +297,6 @@ local function lay(self)
 	local color, bare = paint.canvas(self.page, styling)
 	local own = { styling = styling, boxed = boxed, layer = layer, flow = flow, keys = {}, index = {}, canvas = color, bare = bare, marked_w = styles.widths(self.sheets, setting), w = room.w }
 	--: is(own, Laid)
-	self.laid, self.texts, self.pieces, self.formula = own, {}, {}, formula
 	local counts = {}
 	--: is(counts, Map(String, Number))
 	for i, leaf in ipairs(flow.leaves) do
@@ -316,6 +315,7 @@ local function lay(self)
 		if count > 1 then name = name .. "." .. count end
 		own.keys[i], own.index[name] = name, i
 	end
+	self.laid, self.texts, self.pieces, self.formula = own, {}, {}, formula
 	return own
 end
 --: is_function(lay, { Viewing }, { Laid })
@@ -555,7 +555,8 @@ function Viewing:piece(key)
 		--: is(element, Optional(Element)); is(rect, inline.Rect)
 		local around = lead_of(element)
 		if not around then return end
-		local lead = by_element[around]
+		local known = by_element[around]
+		local lead = known
 		if not lead then
 			local is_link, details = around.name == "a", around.parent
 			local is_open = nil
@@ -566,9 +567,9 @@ function Viewing:piece(key)
 			end
 			lead = { element = around, to = is_link and around.attributes.href or nil, name = inline.plain(tree.words(around)):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", rects = {}, is_open = is_open }
 			--: is(lead, Lead)
-			by_element[around], leads[#leads + 1] = lead, lead
 		end
 		lead.rects[#lead.rects + 1] = rect
+		if not known then by_element[around], leads[#leads + 1] = lead, lead end
 	end
 	for _, one in ipairs(all) do
 		for _, line in ipairs(one.laid.lines) do

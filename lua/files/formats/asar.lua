@@ -173,10 +173,12 @@ return function(tools)
 			--: is(fields, Map(String, json.Json))
 			local tree = top
 			for _, name in ipairs(names) do
-				local inner = tree.files[name]
+				local files = tree.files
+				local inner = files[name]
 				if not inner then
-					inner = { fields = { files = { is = "object", fields = {} } }, files = {} } --: is(inner, Tree)
-					tree.files[name] = inner
+					local new = { fields = { files = { is = "object", fields = {} } }, files = {} } --: is(new, Tree)
+					files[name] = new
+					inner = files[name]
 				end
 				tree = inner
 			end

@@ -332,12 +332,12 @@ return function(outside)
 			error(label .. ": what keeps it isn't an object that only Lua owns, so nobody knows how long it's needed", 3)
 		end
 		local places = keeper.places or {}
-		keeper.places = places
 		local held = places[name]
 		if not held then
 			held = { kept = {}, next = {} }
 			--: is(held, Held)
 			places[name] = held
+			keeper.places = places
 		end
 		return held
 	end

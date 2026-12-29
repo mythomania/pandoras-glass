@@ -900,12 +900,12 @@ local function uses_of(page)
 		if not known then
 			known = { name = name, kinds = {} }
 			--: is(known, Use)
-			uses[#uses + 1], by[name] = known, known
 		end
 		for _, one in ipairs(known.kinds) do
 			if one == kind then return end
 		end
 		known.kinds[#known.kinds + 1] = kind
+		if not by[name] then uses[#uses + 1], by[name] = known, known end
 	end
 	local function walk(el)
 		--: is(el, things.Thing)

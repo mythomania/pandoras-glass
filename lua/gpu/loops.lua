@@ -107,14 +107,16 @@ return function(words)
 		if op == CONSTANT then
 			constants[b] = c
 		elseif op == FUNCTION then
-			own, blocks, list, current = {}, {}, {}, nil
-			calls[b] = own
+			blocks, list, current = {}, {}, nil
+			calls[b] = {}
+			own = calls[b]
 		elseif op == CALL and own then
 			own[#own + 1] = c
 		elseif op == LABEL then
 			local block = { id = a, place = #list + 1, steps = {}, to = {}, loop = nil }
 			--: is(block, Block)
-			list[#list + 1], blocks[a], current = block, block, block
+			list[#list + 1], blocks[a] = block, block
+			current = blocks[a]
 		elseif op == FUNCTION_END then
 			for _, block in ipairs(list) do
 				for _, to in ipairs(block.to) do

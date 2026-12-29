@@ -86,15 +86,15 @@ local function form_of(element, base, labels, at)
 				if kind == "hidden" then
 					add_hidden(name, said.value or "")
 				elseif kind == "radio" then
-					local all = radios[name]
-					if not all then
-						all = field
-						all.is, all.value, all.label = "choice", "", around
+					local known = radios[name]
+					local all = known or field
+					if not known then all.is, all.value, all.label = "choice", "", around end
+					all.choices[#all.choices + 1] = { text = text, value = said.value or "on" }
+					if said.checked then all.value, all.is_chosen = said.value or "on", true end
+					if not known then
 						radios[name] = all
 						add(all)
 					end
-					all.choices[#all.choices + 1] = { text = text, value = said.value or "on" }
-					if said.checked then all.value, all.is_chosen = said.value or "on", true end
 				else
 					field.is = kind == "password" and "secret" or kind == "checkbox" and "yes or no" or kind == "file" and "file" or "text"
 					if kind == "checkbox" then field.value, field.is_chosen = said.value or "on", said.checked ~= nil end

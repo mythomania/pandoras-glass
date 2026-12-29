@@ -311,10 +311,10 @@ local function raise(node, up)
 	for _, top in ipairs(hub.tops) do
 		if top ~= node then tops[#tops + 1] = top end
 	end
+	if up then tops[#tops + 1] = node end
 	hub.tops = tops
 	local focus, is = hub.focus, node.el.is
 	if up then
-		tops[#tops + 1] = node
 		node.back = focus
 		if is and is.modal then hub.opened = node end
 	-- If a submenu closes together with its parent menu, the parent has already restored the focus.
@@ -661,12 +661,12 @@ local function number_layout(style, number)
 	if not known or known.count > 2000 then
 		known = { count = 0, layouts = {} }
 		--: is(known, Numbered)
-		numbered[style] = known
 	end
 	local layout = known.layouts[number]
 	if not layout then
 		layout = layouts.new(("%d"):format(number), { fonts = style.fonts, size = style.size })
 		known.layouts[number], known.count = layout, known.count + 1
+		numbered[style] = known
 	end
 	return layout
 end
@@ -1789,9 +1789,9 @@ local signs = weak_map()
 local function sign_layout(style, text)
 	--: is(style, layouts.Wanted); is(text, String)
 	local known = signs[style] or {} --: is(known, Map(String, layouts.Layout))
-	signs[style] = known
 	local layout = known[text] or layouts.new(text, { fonts = style.fonts, size = style.size })
 	known[text] = layout
+	signs[style] = known
 	return layout
 end
 --: is_function(sign_layout, { layouts.Wanted, String }, { layouts.Layout })

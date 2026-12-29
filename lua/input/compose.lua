@@ -232,16 +232,14 @@ local function add(root, lhs, text, sym)
 	local nodes = root
 	for i, ks in ipairs(lhs) do
 		local node = nodes[ks]
-		local following = node and node.next
-		if i == #lhs then
-			nodes[ks] = { next = nil, text = text, sym = sym }
-		elseif following then
-			nodes = following
-		else
-			local empty = {}
-			nodes[ks] = { next = empty, text = nil, sym = nil }
-			nodes = empty
+		local following = i < #lhs and node and node.next
+		if not following then
+			local rest = { next = nil, text = text, sym = sym } --: is(rest, Node)
+			for k = #lhs, i + 1, -1 do rest = { next = { [lhs[k] or 0] = rest }, text = nil, sym = nil } end
+			nodes[ks] = rest
+			return
 		end
+		nodes = following
 	end
 end
 

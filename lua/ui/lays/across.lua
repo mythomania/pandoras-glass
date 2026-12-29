@@ -24,23 +24,24 @@ return function(o)
 		place = function(room, kids)
 			--: is(room, types.Room)
 			--: is(kids, types.Kids)
-			local lines, xs, ws, hs, x = {}, {}, {}, {}, 0
+			local lines, xs, ws, hs, x, line = {}, {}, {}, {}, 0, nil
 			--: is(lines, List(Line))
+			--: is(line, Optional(Line))
 			--: is(xs, List(Number))
 			--: is(ws, List(Number))
 			--: is(hs, List(Number))
 			for i = 1, kids.count do
 				local a, b = kids.widths(i)
 				local w = max(kids.least(i) or a, min(b, room.w))
-				local h, line = kids.height(i, w), lines[#lines]
+				local h = kids.height(i, w)
 				if not line or x + w > room.w + 1e-4 then
-					local new = { first = i, last = i, high = 0 }
-					--: is(new, Line)
-					line, x, lines[#lines + 1] = new, 0, new
+					if line then lines[#lines + 1] = line end
+					line, x = { first = i, last = i, high = 0 }, 0
 				end
 				line.last, line.high = i, max(line.high, h)
 				xs[i], ws[i], hs[i], x = x, w, h, x + w + gap
 			end
+			if line then lines[#lines + 1] = line end
 			local high = max(0, #lines - 1) * gap
 			for _, line in ipairs(lines) do high = high + line.high end
 			local more, y = max(0, (room.h or 0) - high) / max(1, #lines), 0

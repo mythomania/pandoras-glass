@@ -215,7 +215,8 @@ function M.new_texts(differences)
 				elseif part.is == "removed" then
 					local new = { is = "new text", block = one.before, from_byte = at, to_byte = at + #part.text, text = "" }
 					--: is(new, documents.NewText)
-					all[#all + 1], last, at = new, new, at + #part.text
+					all[#all + 1], at = new, at + #part.text
+					last = all[#all]
 				elseif last then last.text = part.text
 				else all[#all + 1] = { is = "new text", block = one.before, from_byte = at, to_byte = at, text = part.text } end
 			end

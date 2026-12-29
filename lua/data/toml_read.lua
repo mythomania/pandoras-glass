@@ -147,8 +147,8 @@ end
 local function put(r, over, key, node)
 	--: is(r, Reading); is(over, Node); is(key, Key); is(node, Node)
 	local names = r.names[over] or {}
-	r.names[over] = names
 	if not names[key.name] then names[key.name] = node end
+	r.names[over] = names
 	local entry = node.entry
 	entry.name, entry.name_from, entry.name_to, entry.from, entry.first = key.name, key.from, key.to, key.from, key.from
 	tree.add_spot(node, { from = key.from, to = key.to })

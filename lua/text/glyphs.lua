@@ -56,17 +56,11 @@ return function(outline, paint, budget, memory)
 
 	local function store(face, px, key, entry)
 		--: is(entry, Entry)
-		local by_size = newer[face]
-		if not by_size then
-			by_size = {}
-			newer[face] = by_size
-		end
-		local by_key = by_size[px]
-		if not by_key then
-			by_key = {}
-			by_size[px] = by_key
-		end
+		local by_size = newer[face] or {}
+		local by_key = by_size[px] or {}
 		by_key[key] = entry
+		by_size[px] = by_key
+		newer[face] = by_size
 		count(entry.bytes)
 	end
 
@@ -119,7 +113,6 @@ return function(outline, paint, budget, memory)
 		--: is(image, Image); is(far, Number)
 		far = max(0.75, min(FARTHEST, floor(far * 4 + 0.5) / 4))
 		local known = edges[image] or {}
-		edges[image] = known
 		local before = known[far]
 		if before then return before end
 		local more, w, h = ceil(far * 1.5), image.w, image.h
@@ -149,6 +142,7 @@ return function(outline, paint, budget, memory)
 		end
 		local new = { w = wide, h = high, left = image.left - more, top = image.top + more, alpha = out } --: is(new, Image)
 		known[far] = new
+		edges[image] = known
 		return new
 	end
 

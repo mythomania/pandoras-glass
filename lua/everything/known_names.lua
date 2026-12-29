@@ -230,8 +230,9 @@ function M.new(o)
 				if oldest.running then oldest.running.stop() end
 			end
 			local new = { by_path = {}, count = 0, is_whole = false, is_looking = false, looked_ms = 0, used = clock, running = nil, waiting = {} } --: is(new, Root)
-			root, roots[path] = new, new
-			look_again(path, new, folder, rules)
+			roots[path] = new
+			root = roots[path]
+			look_again(path, root, folder, rules)
 		elseif tools.now_ms() - root.looked_ms >= CHECK_MS then look_again(path, root, folder, rules) end
 		root.used = clock
 		local own = root

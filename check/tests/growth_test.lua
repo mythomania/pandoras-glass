@@ -52,6 +52,20 @@ end]]):gsub("%$", index):gsub("#%(songs%)", index - 1 .. "(songs)")
 			return "\tif x > y then y = x + 1 else y = y * 2 end"
 		end) .. "\treturn y\nend\nlocal y = f(1)\n" }
 	end },
+	{ "tables that are put somewhere in loops", 40, function(size)
+		return { ["main.lua"] = "local function any() return #tostring({}) > 3 end\nlocal all = {}\n" .. each(1, size, function()
+			return [[
+do
+	local a, b, c = { n = 0 }, { n = 0 }, { n = 0 }
+	while any() do
+		if any() then a = b elseif any() then b = c break end
+		a.n = 1
+		if any() then c = { n = 0 } continue end
+	end
+	for _ = 1, 2 do all[#all + 1] = a end
+end]]
+		end) }
+	end },
 	{ "types and what uses them", 60, function(size)
 		return { ["main.lua"] = "local M = {}\n" .. each(1, size, function(index)
 			return (([[

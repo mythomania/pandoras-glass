@@ -80,7 +80,6 @@ local function secured(settings, key, login)
 	--: is(login, results.Login)
 	local own = {} --: is(own, Map(String, values.Variant))
 	for name, value in pairs(settings[SECURITY] or {}) do own[name] = value end
-	settings[SECURITY] = own
 	if key == "account" then
 		own["key-mgmt"] = text("wpa-eap")
 		-- What the profile checks of the other side stays.
@@ -92,6 +91,7 @@ local function secured(settings, key, login)
 		own["key-mgmt"] = own["key-mgmt"] or text(key == "sae" and "sae" or "wpa-psk")
 		own.psk = text(login.password)
 	end
+	settings[SECURITY] = own
 end
 
 return function(tools, bus)
@@ -298,13 +298,14 @@ return function(tools, bus)
 						if point and name then
 							local protection, key = protection_of(point)
 							local strength, id = (bus_objects.number(point, "Strength") or 0) / 100, name .. "\0" .. (key or "")
-							local own = by_key[id]
+							local known = by_key[id]
+							local own = known
 							if not own then
 								local new = { name = name, protection = protection, key = key, strength = -1, point = path, device = device.path, profiles = {} } --: is(new, Found)
-								own, by_key[id] = new, new
-								found[#found + 1] = new
+								own = new
 							end
 							if strength > own.strength then own.strength, own.point, own.device = strength, path, device.path end
+							if not known then by_key[id], found[#found + 1] = own, own end
 						end
 					end
 				end
