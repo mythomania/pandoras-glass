@@ -1,5 +1,5 @@
--- Draws data/built_from_source/windows/everything.ico, a placeholder until the program has an icon of its own: the six dots of the handle beside each window, which isn't meant as a design. Whatever else is put into that file is used
--- as well, after lua/built_from_source/luajit.lua.
+-- Draws data/built_from_source/windows/everything.ico, the program's icon: three cards of clear glass, fanned out, the right one in front. A card hides what is behind it, so that no two are seen through each other. Whatever else is
+-- put into that file is used as well, after lua/built_from_source/luajit.lua.
 --
 --   bin/luajit lua/windows/packaged/icon.lua
 local root = arg[0]:match("^(.*)/lua/windows/packaged/[^/]*$") or "."
@@ -7,27 +7,91 @@ local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, log = print })
 
--- In 32 units, as wide as the icon is.
-local EDGE, ROUND, DOT = 1, 7, 2.6
-local DOTS = { { 11, 8.5 }, { 21, 8.5 }, { 11, 16 }, { 21, 16 }, { 11, 23.5 }, { 21, 23.5 } }
-local BACK, FRONT = { 0x2E, 0x34, 0x40 }, { 0xE5, 0xE9, 0xF0 }
-local EACH = 8 -- points of a pixel along each side that are looked at
+-- Lengths are in 64ths of the icon's width.
+local HALF_WIDTH, HALF_HEIGHT, ROUND, BEVEL = 12, 21, 5.5, 2.6
+local PIVOT_X, PIVOT_Y, PIVOT_BELOW = 32, 56, 27 -- the point the cards turn around, and how far it is below their centers
+local TURN = math.rad(23)
+local CARDS = { TURN, 0, -TURN } -- from the front to the back
+local DARKER = 0.07 -- each card than the one in front of it
+local OUTLINE = 0.4
+local DARK = { 34, 40, 52 }
+
+local exp, sqrt, max, min = math.exp, math.sqrt, math.max, math.min
+local COS, SIN = {}, {}
+for i, turn in ipairs(CARDS) do COS[i], SIN[i] = math.cos(turn), math.sin(turn) end
+
+local function part(value) return max(0, min(1, value)) end
+-- From 0 at `from` to 1 at `to`, which may be the smaller one.
+local function step(from, to, value)
+	value = part((value - from) / (to - from))
+	return value * value * (3 - 2 * value)
+end
+-- A point as seen from the center of a card.
+local function on_card(i, x, y)
+	x, y = x - PIVOT_X, y - PIVOT_Y
+	return x * COS[i] + y * SIN[i], y * COS[i] - x * SIN[i] + PIVOT_BELOW
+end
+-- How far a point is from the edge of a card, less than 0 inside.
+local function distance(i, x, y)
+	local across, down = on_card(i, x, y)
+	across, down = math.abs(across) - HALF_WIDTH + ROUND, math.abs(down) - HALF_HEIGHT + ROUND
+	return sqrt(max(across, 0) ^ 2 + max(down, 0) ^ 2) + min(max(across, down), 0) - ROUND
+end
+
+-- How much white light and how much dark there is on a point of a card, 0 to 1. `inside` is how far the point is from the card's edge, `front` how far from the nearest card in front of it.
+local function glass(i, x, y, inside, front, outline_width)
+	local e = 0.05
+	local slope_x, slope_y = (distance(i, x + e, y) - distance(i, x - e, y)) / (2 * e), (distance(i, x, y + e) - distance(i, x, y - e)) / (2 * e)
+	local steep = 1 - part(inside / BEVEL)
+	local nx, ny, nz = slope_x * steep, slope_y * steep, sqrt(1 - steep * steep)
+	local across, down = on_card(i, x, y)
+	local to_light = -0.6 * slope_x - 0.8 * slope_y -- the light is at the top left
+	local dark = 0.10 + 0.42 * steep ^ 2.2 * (1 - 0.5 * part(to_light)) + 0.05 * part(down / HALF_HEIGHT + 0.3)
+	if front then dark = dark + 0.38 * exp(-max(front, 0) / 1.6) end
+	local light = 0.10 + 0.16 * step(HALF_HEIGHT, -HALF_HEIGHT, down)
+	-- Two slanted streaks, which bend at the edge
+	local along = across * 0.8 + down * 0.6 + (nx * 0.8 + ny * 0.6) * 5
+	light = light + 0.50 * step(-9.5, -7.5, along) * step(-1.5, -3.5, along) + 0.28 * step(0, 1, along) * step(3, 2, along)
+	-- The rim, where the light comes in and where it goes out
+	light = light + step(0, 0.25, inside) * step(1.5, 0.45, inside) * (0.95 * part(to_light) ^ 1.5 + 0.7 * part(-to_light) ^ 2.5 + 0.12)
+	light = light + 0.9 * part(-0.42 * nx - 0.56 * ny + 0.71 * nz) ^ 40 * step(0, 0.5, steep)
+	light = light + 0.22 * part(-to_light) ^ 2 * step(BEVEL * 2, BEVEL * 0.6, inside) * step(0.4, 1.4, inside)
+	local behind = DARKER * (i - 1)
+	dark, light = dark + (1 - dark) * behind, light * (1 - behind)
+	local line = OUTLINE * step(0.55 * outline_width, 0.1 * outline_width, inside)
+	return part(light * (1 - 0.9 * line)), part(dark + (1 - dark) * line * 0.8)
+end
+local function shadow(x, y, outline_width)
+	local below, near = math.huge, math.huge
+	for i = 1, #CARDS do below, near = min(below, distance(i, x, y - 1.2)), min(near, distance(i, x, y)) end
+	local dark = 0.22 * exp(-max(below, 0) / 1.1)
+	return 0, part(dark + (1 - dark) * OUTLINE * 0.75 * exp(-max(near, 0) / (0.45 * outline_width)))
+end
+local function light_and_dark(x, y, outline_width)
+	local front
+	for i = 1, #CARDS do
+		local away = distance(i, x, y)
+		if away < 0 then return glass(i, x, y, -away, front, outline_width) end
+		front = min(front or away, away)
+	end
+	return shadow(x, y, outline_width)
+end
 
 -- Red, green, blue and alpha of a pixel, 0 to 255, not multiplied.
 local function pixel(size, px, py)
-	local back, front = 0, 0
-	for i = 0, EACH * EACH - 1 do
-		local x, y = (px + (i % EACH + 0.5) / EACH) * 32 / size, (py + (math.floor(i / EACH) + 0.5) / EACH) * 32 / size
-		local dx, dy = math.max(EDGE + ROUND - x, 0, x - (32 - EDGE - ROUND)), math.max(EDGE + ROUND - y, 0, y - (32 - EDGE - ROUND))
-		if dx * dx + dy * dy <= ROUND * ROUND then
-			back = back + 1
-			for _, dot in ipairs(DOTS) do if (x - dot[1]) ^ 2 + (y - dot[2]) ^ 2 <= DOT * DOT then front = front + 1 end end
-		end
+	local each = size > 48 and 4 or 16 -- points of a pixel along each side that are looked at
+	local outline_width = size >= 48 and 1 or size > 16 and 1.8 or 3 -- wider where it would be lost
+	local sum, alpha = { 0, 0, 0 }, 0
+	for i = 0, each * each - 1 do
+		local light, dark = light_and_dark((px + (i % each + 0.5) / each) * 64 / size, (py + (math.floor(i / each) + 0.5) / each) * 64 / size, outline_width)
+		dark = dark * (1 - light)
+		for c = 1, 3 do sum[c] = sum[c] + 255 * light + DARK[c] * dark end
+		alpha = alpha + light + dark
 	end
-	if back == 0 then return 0, 0, 0, 0 end
-	local part, out = front / back, {}
-	for i = 1, 3 do out[i] = math.floor(BACK[i] + (FRONT[i] - BACK[i]) * part + 0.5) end
-	return out[1], out[2], out[3], math.floor(back / (EACH * EACH) * 255 + 0.5)
+	local a = math.floor(alpha / (each * each) * 255 + 0.5)
+	if a == 0 then return 0, 0, 0, 0 end
+	for c = 1, 3 do sum[c] = math.floor(sum[c] / alpha + 0.5) end
+	return sum[1], sum[2], sum[3], a
 end
 
 local function number(value, bytes)
