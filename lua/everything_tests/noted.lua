@@ -38,8 +38,8 @@ function M.new(saved)
 			if page.is_open then return end
 			local pages = devices[device] or {}
 			--: is(pages, Map(String, lines.Page))
-			devices[device] = pages
 			pages[id] = copy(page)
+			devices[device] = pages
 			ended()
 		end,
 		forget = function(device, id)

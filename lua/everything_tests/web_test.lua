@@ -30,11 +30,13 @@ local function eq(got, want, what)
 	--: is(what, Optional(String))
 	if got ~= want then error((what and what .. ": " or "") .. "expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
 end
+--: is_function(eq, { Optional(json.Json), Optional(OneOf(String, Number, Boolean)), Optional(String) }, {})
 local function has(text, part)
 	--: is(text, Optional(String))
 	--: is(part, String)
 	if not text or not text:find(part, 1, true) then error("no " .. part .. " in " .. tostring(text), 2) end
 end
+--: is_function(has, { Optional(String), String }, {})
 
 local T = {}
 
@@ -58,6 +60,7 @@ function T.hashes()
 	end
 	eq(hash.base64("a") .. hash.base64("ab") .. hash.base64("abc"), "YQ==YWI=YWJj")
 end
+--: is_function(T.hashes, {}, {})
 
 function T.json_from_strangers()
 	for _, text in ipairs({ "", " ", "nul", "[1,]", "[1", "[,1]", "{", '{"a"}', '{"a":1,}', '{"a":1,"a":2}', "{a:1}", "01", "1.", ".5", "+1", "1e999", "-", "0x10", "nan", "1 2",
@@ -72,6 +75,7 @@ function T.json_from_strangers()
 	for _, s in ipairs({ "", "abc", "é日😀x", "\237\159\191", "\244\143\191\191" }) do eq(json.is_utf8(s), true) end
 	for _, n in ipairs({ 0 / 0, 1 / 0, -1 / 0 }) do eq(attempt(function() return json.number(n) end), nil) end
 end
+--: is_function(T.json_from_strangers, {}, {})
 
 function T.values_from_strangers()
 	local function reads(text, how)
@@ -91,6 +95,7 @@ function T.values_from_strangers()
 	eq(reads('{"a":1,"b":2}', function(v) values.only(values.fields(v), { a = true }) end), false) eq(reads("[1]", function(v) values.count(values.items(v), 2) end), false)
 	eq(values.is_nil(nil), true) eq(attempt(function() return values.text(nil) end), nil)
 end
+--: is_function(T.values_from_strangers, {}, {})
 
 -- Songs as they'd be handed out -------------------------------------------------------------------------
 
@@ -106,6 +111,7 @@ local function songs_of()
 	--: is(songs, Songs)
 	return songs
 end
+--: is_function(songs_of, {}, { Songs })
 
 -- As the build writes it for the type of the songs.
 local function things_of(songs)
@@ -134,6 +140,7 @@ local function things_of(songs)
 				songs.titles[id] = to
 				songs.changes:wrote(id)
 			end
+			--: is_function(change, {}, {})
 			if to:sub(1, 5) == "later" then
 				songs.ends[#songs.ends + 1] = function(why)
 					if not why then change() end
@@ -155,6 +162,7 @@ local function things_of(songs)
 	--: is(things, lines.Things)
 	return things
 end
+--: is_function(things_of, { Songs }, { lines.Things })
 
 -- A page on a line without sockets. came: messages that the line gets; got: what it said; code: why it ended.
 --: Clock = { now = Number }
@@ -208,6 +216,7 @@ local function hello(page, known, sent)
 	--: is(sent, Number)
 	return ('["hello","s1","%s",%d,%d]'):format(page, known, sent)
 end
+--: is_function(hello, { String, Number, Number }, { String })
 
 function T.reading_and_changing()
 	local desk = desk_of()
@@ -231,6 +240,7 @@ function T.reading_and_changing()
 	eq(say(desk, one, '[["drop",[1,3]]]'), "")
 	desk.songs.titles.a = "Unseen" desk.songs.changes:wrote("a") eq(say(desk, one, "[]"), "")
 end
+--: is_function(T.reading_and_changing, {}, {})
 
 -- No message can say another device: each does only what its own things do.
 function T.each_device_is_handed_its_own()
@@ -263,6 +273,7 @@ function T.each_device_is_handed_its_own()
 		eq(ok, nil) has(said, why)
 	end
 end
+--: is_function(T.each_device_is_handed_its_own, {}, {})
 
 function T.asking()
 	local desk = desk_of()
@@ -271,6 +282,7 @@ function T.asking()
 	local first, second = desk.songs.waiting[1], desk.songs.waiting[2]
 	assert(first and second)
 	local function value() return '["a","b"]' end
+	--: is_function(value, {}, { String })
 	second(value) second(value)
 	eq(say(desk, one, "[]"), '[["answer",2,["a","b"]]]')
 	first(function() return json.text("\255") end) eq(say(desk, one, "[]"), '[["failed","ask",1]]')
@@ -281,6 +293,7 @@ function T.asking()
 	assert(third)
 	third(value) desk.line:turn()
 end
+--: is_function(T.asking, {}, {})
 
 -- What a page did just before the line broke is done once, and its answer comes later.
 function T.a_line_that_breaks()
@@ -314,6 +327,7 @@ function T.a_line_that_breaks()
 	local stamp = tab_of(empty, "d1")
 	say(empty, stamp, '[["hello","s2","' .. P2 .. '",0,0],["change",1,"songs","rename",["b","z"]]]') eq(stamp.code, 4003) eq(desk.songs.titles.b, "y")
 end
+--: is_function(T.a_line_that_breaks, {}, {})
 
 -- Something else is storing, or it's very much, so it takes a while until a change is done. What the page changes after it waits, and only that page.
 -- What it reads and asks is answered.
@@ -350,6 +364,7 @@ function T.a_change_that_ends_later()
 	local third = desk.songs.ends[3]
 	assert(third) third(nil) desk.line:turn() assert(not desk.noted.out().d1)
 end
+--: is_function(T.a_change_that_ends_later, {}, {})
 
 -- A page doesn't wait for ever for somebody who forgets to say how it ended.
 function T.a_change_that_never_says_how_it_ended()
@@ -365,12 +380,14 @@ function T.a_change_that_never_says_how_it_ended()
 	assert(first) first(nil)
 	eq(say(desk, one, "[]"), "", "too late")
 end
+--: is_function(T.a_change_that_never_says_how_it_ended, {}, {})
 
 -- One of which it's certain that its end will be told, such as a large one, takes as long as it takes.
 function T.a_change_that_takes_very_long()
 	local desk = desk_of()
 	local one, is_going = tab_of(desk, "d1"), true
 	desk.line.is_going = function() return is_going end
+	--: is_function(desk.line.is_going, {}, { Boolean })
 	say(desk, one, "[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","later"]],["change",2,"songs","rename",["a","x"]]]')
 	one.got = {}
 	for i = 1, 9 do
@@ -383,6 +400,7 @@ function T.a_change_that_takes_very_long()
 	end
 	assert(table.concat(one.got):find('["refused",1,"The connection timed out', 1, true)) eq(#desk.songs.done, 2)
 end
+--: is_function(T.a_change_that_takes_very_long, {}, {})
 
 -- Many of them don't fill the memory while the first one takes long.
 function T.a_page_that_changes_too_much_meanwhile()
@@ -392,6 +410,7 @@ function T.a_page_that_changes_too_much_meanwhile()
 	for n = 2, 65 do say(desk, one, '[["change",' .. n .. ',"songs","rename",["a","x"]]]') end
 	eq(one.code, nil) say(desk, one, '[["change",66,"songs","rename",["a","x"]]]') eq(one.code, 4000)
 end
+--: is_function(T.a_page_that_changes_too_much_meanwhile, {}, {})
 
 -- If the program were killed before that is noted, the page would know more than the next one.
 function T.an_end_is_told_once_it_is_noted()
@@ -402,6 +421,7 @@ function T.an_end_is_told_once_it_is_noted()
 	records.put = function(device, id, page, ended)
 		waiting[#waiting + 1] = function() put(device, id, page, ended) end
 	end
+	--: is_function(records.put, { String, String, lines.Page, Function({}, {}) }, {})
 	local one = tab_of(desk, "d1")
 	eq(say(desk, one, "[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","x"]],["change",2,"songs","rename",["a",""]]]'), '[["hello",0]]')
 	eq(table.concat(desk.songs.done, " "), "a=x a=", "both are done")
@@ -414,6 +434,7 @@ function T.an_end_is_told_once_it_is_noted()
 	eq(say(desk, again, "[]"), '[["done",1],["refused",2,"A title can\'t be empty."]]')
 	eq(say(desk, again, "[]"), "", "once")
 end
+--: is_function(T.an_end_is_told_once_it_is_noted, {}, {})
 
 -- What isn't noted could be done twice, so it isn't done at all.
 function T.a_change_that_cannot_be_noted()
@@ -422,6 +443,7 @@ function T.a_change_that_cannot_be_noted()
 	eq(say(desk, tab_of(desk, "d1"), "[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","x"]]]'), '[["hello",0],["refused",1,"This couldn\'t be stored: the disk is full"]]')
 	eq(#desk.songs.done, 0)
 end
+--: is_function(T.a_change_that_cannot_be_noted, {}, {})
 
 -- It counts at once: for the rest of the message, and for all pages of the device.
 function T.ending_a_device_while_it_is_being_served()
@@ -444,11 +466,13 @@ function T.ending_a_device_while_it_is_being_served()
 	assert(not desk.noted.out().d1)
 	-- Also when somebody else does it, between two pages of one turn.
 	desk.songs.during = function() desk.line:forget("d2") end
+	--: is_function(desk.songs.during, {}, {})
 	other.got = {}
 	local third = tab_of(desk, "d3")
 	table.insert(other.came, '[["change",1,"songs","rename",["b","Never"]]]')
 	eq(say(desk, third, "[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["b","Third"]]]'), '[["hello",0],["done",1]]')
 end
+--: is_function(T.ending_a_device_while_it_is_being_served, {}, {})
 
 function T.a_slow_line_gets_the_newest()
 	local desk = desk_of()
@@ -464,6 +488,7 @@ function T.a_slow_line_gets_the_newest()
 	one.unsent = 0
 	eq(say(desk, one, "[]"), '[["value",1,"t100"],["done",1]]')
 end
+--: is_function(T.a_slow_line_gets_the_newest, {}, {})
 
 function T.who_is_silent_is_gone()
 	local desk = desk_of()
@@ -475,6 +500,7 @@ function T.who_is_silent_is_gone()
 	desk.clock.now = 44999 desk.line:turn() eq(one.code, nil)
 	desk.clock.now = 45000 desk.line:turn() eq(one.code, 1001) eq(desk.line:turn(), nil)
 end
+--: is_function(T.who_is_silent_is_gone, {}, {})
 
 function T.what_ends_a_connection()
 	local start, change = "[" .. hello(P1, 0, 0) .. ",", '["change",1,"songs","rename",["a","x"]]'
@@ -516,6 +542,7 @@ function T.what_ends_a_connection()
 	for i = 1, 17 do say(desk, i == 1 and first or tab_of(desk, "d1"), "[" .. hello(("%032x"):format(i), 0, 0) .. "]") end
 	eq(first.code, 4000) eq(desk.line:pages("d1"), 16)
 end
+--: is_function(T.what_ends_a_connection, {}, {})
 
 local seed = support.setting("SEED", 1)
 local function random(n)
@@ -549,6 +576,7 @@ function T.nonsense_on_the_line()
 		eq(other.code, nil) eq(say(desk, other, '[["read",2,"songs","get",["none"]]]'):find('["value",2,null]', 1, true) ~= nil, true)
 	end
 end
+--: is_function(T.nonsense_on_the_line, {}, {})
 
 -- Over sockets ------------------------------------------------------------------------------------------
 
@@ -565,6 +593,7 @@ local function pump()
 		if not got or not got.served then return end
 	end
 end
+--: is_function(pump, {}, {})
 
 local OWN = "https://machine.example"
 --: House = { noted = noted.Noted, devices = Function({}, { devices_of.Saved }), songs = Songs, handing = servers.Handing, clock = Clock, come = Function({}, { sockets_of.Socket }), log = List(String) }
@@ -659,6 +688,7 @@ local function at(cookie, path)
 	--: is(path, String)
 	return (ways[cookie] or "") .. path
 end
+--: is_function(at, { String, String }, { String })
 
 -- The cookie that a new device got.
 local function enter(house)
@@ -737,6 +767,7 @@ function T.getting_in_and_being_ended()
 	two:send(masked("[" .. hello(P2, 0, 0) .. "]")) eq((hear(two)), frames.text('[["hello",0]]'))
 	eq(house.handing:pages(device.id), 2)
 	house.songs.during = function() house.handing:finish(device.id) end
+	--: is_function(house.songs.during, {}, {})
 	two:send(masked('[["change",1,"songs","rename",["a","First"]],["change",2,"songs","rename",["a","Second"]]]'))
 	eq((hear(two)), frames.close(4001)) eq((hear(one)), frames.close(4001))
 	eq(house.songs.titles.a, "First")
@@ -747,6 +778,7 @@ function T.getting_in_and_being_ended()
 	_, after = open(house, cookie) eq(after, frames.close(4001))
 	house.handing:stop() eq(attempt(function() return connect(house.handing.port) end) == nil, true) eq(#house.log, 0)
 end
+--: is_function(T.getting_in_and_being_ended, {}, {})
 
 -- A browser sends the key wherever that path is asked for, also to another port. So it is as secret as the key.
 function T.nobody_is_told_the_path_of_a_device()
@@ -769,6 +801,7 @@ function T.nobody_is_told_the_path_of_a_device()
 		--: is(more, String)
 		return fetch(house, request("GET", path .. "/line", ORIGIN .. UPGRADE .. more))
 	end
+	--: is_function(line_at, { String, String }, { String })
 	for _, one in ipairs({ { own, "" }, { own, other }, { "", cookie }, { unknown, cookie } }) do
 		eq(line_at(one[1] or "", one[2] or ""):match("\r\n\r\n(.*)$"), frames.close(4001))
 	end
@@ -785,6 +818,7 @@ function T.nobody_is_told_the_path_of_a_device()
 	eq(fetch(house, request("GET", own .. "/", cookie)), no) eq(line_at(own, cookie):match("\r\n\r\n(.*)$"), frames.close(4001))
 	house.handing:stop() eq(#house.log, 0)
 end
+--: is_function(T.nobody_is_told_the_path_of_a_device, {}, {})
 
 -- What a frame of the page shows has headers of its own, and what only tells something leaves the page where it is.
 function T.a_frame_in_the_page()
@@ -801,6 +835,7 @@ function T.a_frame_in_the_page()
 	eq(frame:find("frame-src", 1, true), nil)
 	has(pressed, "HTTP/1.1 204 No Content\r\n") eq(pressed:find("Content-Length", 1, true), nil)
 end
+--: is_function(T.a_frame_in_the_page, {}, {})
 
 -- A request that fails is written down without its path.
 -- Only what has a hash in its address is kept, and that holds nothing of the person's.
@@ -844,6 +879,7 @@ function T.what_a_browser_may_keep()
 	end
 	eq(#house.log, 0)
 end
+--: is_function(T.what_a_browser_may_keep, {}, {})
 
 function T.a_path_is_in_no_message()
 	local house = house_of(nil, nil, function() error("no such song") end)
@@ -852,6 +888,7 @@ function T.a_path_is_in_no_message()
 	eq(#house.log > 1, true) eq(table.concat(house.log, " "):find((ways[cookie] or ""):sub(2), 1, true), nil)
 	house.handing:stop()
 end
+--: is_function(T.a_path_is_in_no_message, {}, {})
 
 function T.a_device_stays_after_a_new_start()
 	local house = house_of()
@@ -865,6 +902,7 @@ function T.a_device_stays_after_a_new_start()
 	other:send(masked("[" .. hello(P1, 0, 1) .. "]")) eq((hear(other)), frames.text('[["hello",1],["done",1]]'))
 	again.handing:stop()
 end
+--: is_function(T.a_device_stays_after_a_new_start, {}, {})
 
 function T.requests_of_others()
 	local house = house_of()
@@ -899,6 +937,7 @@ function T.requests_of_others()
 	pump() eq(status(request("GET", at(cookie, "/"), cookie)), "200")
 	house.handing:stop()
 end
+--: is_function(T.requests_of_others, {}, {})
 
 function T.frames_in_every_size()
 	local house = house_of()
@@ -939,6 +978,7 @@ function T.frames_in_every_size()
 	other:close() pump()
 	house.handing:stop()
 end
+--: is_function(T.frames_in_every_size, {}, {})
 
 function T.a_reader_that_takes_nothing()
 	local house = house_of()
@@ -963,6 +1003,7 @@ function T.a_reader_that_takes_nothing()
 	house.clock.now = house.clock.now + 30000 house.handing:soon() pump() eq(#house.handing.visitors, 0)
 	house.handing:stop()
 end
+--: is_function(T.a_reader_that_takes_nothing, {}, {})
 
 -- Right requests and frames with bytes changed, in pieces: whatever comes, the next page is served.
 function T.nonsense_over_sockets()
@@ -997,6 +1038,7 @@ function T.nonsense_over_sockets()
 	eq(#log, 0, log[1]) eq(#house.handing.devices:list(), 1)
 	house.handing:stop()
 end
+--: is_function(T.nonsense_over_sockets, {}, {})
 
 -- A browser that closes a page, or a phone that loses its network, resets a connection. That is no mistake of anybody.
 function T.a_connection_that_is_reset_ends_quietly()
@@ -1010,6 +1052,7 @@ function T.a_connection_that_is_reset_ends_quietly()
 	eq(house.handing:pages((house.handing.devices:list()[1] or error("nobody")).id), 0) eq(#house.log, 0, house.log[1])
 	house.handing:stop()
 end
+--: is_function(T.a_connection_that_is_reset_ends_quietly, {}, {})
 
 -- A browser leaves out the usual port, and writes names small.
 function T.addresses_are_compared_as_browsers_write_them()
@@ -1022,5 +1065,6 @@ function T.addresses_are_compared_as_browsers_write_them()
 		eq(servers.origin(text), nil, text)
 	end
 end
+--: is_function(T.addresses_are_compared_as_browsers_write_them, {}, {})
 
 return T
