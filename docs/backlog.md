@@ -257,6 +257,10 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     consistent or it's not one thing". By it, being stopped isn't a problem.
   - Stopping could mean that the function is never continued, and that everything opened through what it was handed is closed. A `defer` for state of
     one's own. The user: "coroutines as objects in general are questionable". Not solved: two that wait for the same answer, and closing that itself takes time.
+- **Blending in with the desktop:** "by default we should blend in invisibly when possible, same applies with light vs dark mode". The first that has an
+  answer counts (the assistant's order): the app's settings, the desktop's portal, GTK's settings (`gsettings`, `settings.ini`), KDE's `kdeglobals`.
+  Missing today: everything after the portal, for light and dark and for fewer animations; a setting `reduced_animations`, `"system"` by default as with
+  `color_scheme`; fewer animations on Windows; the desktop's double click time (fixed at 400 ms), icon theme and accent color. Fonts, cursor and scroll speed weren't looked at.
 - **Waiting before what can't be taken back,** such as "undo send" for mail (the user's idea, "maybe for e.g. destructive actions"): it says what is true, "Sending in
   10 seconds", "with send now button in case laptop super out of battery". It doesn't replace the question before deleting permanently, as nobody may be there
   to stop it.
