@@ -175,6 +175,18 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   - The assistant's: both hold all the way down. A list of one type can be passed as a readonly list of a more general one. What has a
     single owner can become immutable without a copy. If an open file has to be used up exactly once, forgetting to close it is a type
     error; then a stopped function has to run to its end, as the event loop can't just forget it.
+  - The assistant's: a function that doesn't say so doesn't change what it's given, so readonly is what one gets without writing anything. About one
+    in five of those that look into a table change it (3,000 of 16,000). Readonly doesn't cover what a function in the table does when it's called.
+  - A table is filled, then put somewhere, and "only changed before": after that it isn't changed through the old name, whatever it was put into; if
+    that can be changed, then through that. "that's linearity": putting a list somewhere uses it up, at most once; an open file is used up exactly
+    once. A signature has to say whether a function borrows what it's given or keeps it.
+  - "constructing all at once is more consistent" (said as a joke, and the assistant agrees): an immutable table with fixed fields is
+    written out in one go. Only lists, maps and sets are filled step by step.
+  - Trials on December 29, rough counts of our code without what is generated: of 5,052 declared table types, 1,652 are never seen to change and have only plain data in them, and
+    1,547 more have functions in them. With 1,618 of the first made immutable, the checker had 153 errors, 151 of them for filling a table step by step; with the
+    lists in them, 677, about 360 of them for handing a list to a function that takes a `List`. Of 4,251 tables that are made in a local and put somewhere, 80 are
+    changed through the local afterwards in the same function, and there are 119 such changes in functions inside.
+  - Order (the assistant's): readonly, then who has a value, from which immutable lists and closing files both follow.
 - **Types of our own for plain values** ("newtypes my beloved"), such as `Name`, `ReadProblem`, `Moment`, `Duration`. They cost nothing at
   runtime. Talked through on December 29, not decided as a whole; the notations are made up. So far:
   - Two kinds (the assistant's). A `Share` is a number between 0 and 1: it can be used as a number by itself, and operators on it give a number.
