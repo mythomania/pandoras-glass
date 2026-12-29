@@ -77,14 +77,14 @@ return function(kept, tools)
 				following = program.follow_happenings(heard, { started = function() end, interrupted = function() end, heard = function(happening)
 					if happening.is == "message" then
 						heard = happening.message_number
-						say(id, { is = "message", number = happening.message_number, from = happening.stands_from, by = happening.written_by, at = happening.told_at_unix_seconds, lost = happening.lost_messages }, happening.message_text)
+						say(id, { is = "message", number = happening.message_number, from = happening.stands_from, by = happening.written_by, at = happening.told_at_unix_seconds }, happening.message_text)
 						if link and link:waiting() > FULL then
 							local own = following
 							if own then own.stop() end
 							pausing[id] = go_on
 						end
 					elseif happening.is == "up to now" then
-						if not was_up_to_now then say(id, { is = "up to now" }, "") end
+						if not was_up_to_now then say(id, { is = "up to now", last_by_us = happening.last_by_us, lost = happening.lost_messages, has_ended = happening.is_ended_by_then }, "") end
 						was_up_to_now = true
 					elseif happening.is == "full" then say(id, { is = "full", is_full = happening.has_to_wait }, "")
 					elseif happening.is == "ended" then
@@ -158,7 +158,10 @@ return function(kept, tools)
 				local numbers = {}
 				--: is(numbers, List(Number))
 				for _, one in ipairs(items_of(asked.numbers) or {}) do numbers[#numbers + 1] = number_of(one) end
-				program.shorten_messages({ shortened_numbers = numbers, stand_in_text = asked.has_text == true and body or nil, is_loss = asked.is_loss == true }, plain(id))
+				program.shorten_messages({ shortened_numbers = numbers, stand_in_text = asked.has_text == true and body or nil, is_loss = asked.is_loss == true }, function(result)
+					if result.is ~= "done" then return trouble(id, result) end
+					say(id, { is = "done", is_full = result.value.has_to_wait }, "")
+				end)
 			elseif does == "end" then program.end_program(number_of(asked.patience_ms) or 0, plain(id))
 			elseif does == "remove" then program.remove_program(plain(id))
 			else trouble(id, results.failed("what keeps the programs doesn't know how to: " .. does)) end

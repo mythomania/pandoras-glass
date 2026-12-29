@@ -17,10 +17,9 @@ lua/actions/slots.lua Slots: arrange place
 lua/actions/usage.lua Use: weight at
 lua/actions/usage.lua Context: clock uses
 lua/actions/usage.lua Usage: use score
-lua/agent_sessions/claude_code.lua Tools: random
-lua/agent_sessions/claude_code.lua Options: tools known program place environment model_name
-lua/agent_sessions/claude_code.lua From: id resumes up_to earlier earlier_usage
-lua/agent_sessions/claude_code.lua Sent: text told is_over
+lua/agent_sessions/claude_code.lua Options: tools known model_name
+lua/agent_sessions/claude_code.lua From: id up_to
+lua/agent_sessions/claude_code.lua Sent: told is_over
 lua/agent_sessions/claude_code.lua -: entry live
 lua/agent_sessions/claude_lines.lua Told: is entry
 lua/agent_sessions/claude_lines.lua Begins: is tool_id entry
@@ -28,8 +27,8 @@ lua/agent_sessions/claude_lines.lua Ends: is tool_id how result files
 lua/agent_sessions/claude_saved.lua Options: tools known folder
 lua/agent_sessions/claude_saved.lua State: wanted has_begun is_over ends recent
 lua/agent_sessions/claude_saved.lua Use: input output
-lua/agent_sessions/codex.lua Options: tools known connect directory model_name
-lua/agent_sessions/codex.lua From: resumes up_to earlier earlier_usage
+lua/agent_sessions/codex.lua Options: tools known model_name
+lua/agent_sessions/codex.lua From: up_to
 lua/agent_sessions/codex.lua Thread: id live turn entries last
 lua/agent_sessions/codex.lua Sent: told is_over
 lua/agent_sessions/codex.lua Early: name given
@@ -49,9 +48,6 @@ lua/agent_sessions/opencode_saved.lua Options: tools known folder name open
 lua/agent_sessions/opencode_saved.lua Message: id type data
 lua/agent_sessions/opencode_saved.lua Tables: columns
 lua/agent_sessions/running.lua Options: tools known id about earlier find_usage talk
-lua/agent_sessions/running.lua Decision: is
-lua/agent_sessions/running.lua Alike: is
-lua/agent_sessions/running.lua Refuse: is why
 lua/agent_sessions/running.lua Open: key wait request
 lua/agent_sessions/running.lua Live: session permissions add change settle end_it is_ended
 lua/agent_sessions/session.lua Written: is path content
@@ -83,8 +79,7 @@ lua/agent_sessions/session.lua StateChanged: is state
 lua/agent_sessions/session.lua About: program_name title directory model_name started_at_unix_seconds changed_at_unix_seconds
 lua/agent_sessions/session.lua Talk: send_text
 lua/agent_sessions/session.lua Session: key about list_entries find_usage follow talk
-lua/agent_sessions/session.lua Alike: covers allow
-lua/agent_sessions/session.lua Request: does why is_same_as allow refuse
+lua/agent_sessions/session.lua Request: does why is_same_as refuse
 lua/agent_sessions/session.lua Asked: is request
 lua/agent_sessions/session.lua Settled: is request
 lua/agent_sessions/session.lua SavedSessions: find_one
@@ -2731,7 +2726,6 @@ lua/net/abnf.lua Shape: only many nodes
 lua/net/abnf.lua Cursor: fields used left
 lua/net/addresses.lua Address: scheme login host port path query fragment
 lua/net/butlerd.lua Options: secret answer hear
-lua/net/codex.lua Options: version answer_slowly hear lost
 lua/net/content_lines.lua Property: kind has_parts
 lua/net/content_lines.lua Often: is_required is_many
 lua/net/content_lines.lua Component: properties inner
@@ -2803,7 +2797,7 @@ lua/net/rpc.lua Failure: code message data
 lua/net/rpc.lua SlowQuestion: id method params answer
 lua/net/rpc.lua Peer: ask note got fail forget
 lua/net/rpc_connection.lua Tools: now_ms wake
-lua/net/rpc_connection.lua Options: begin answer answer_slowly hear lost
+lua/net/rpc_connection.lua Options: begin answer hear lost
 lua/net/schema.lua Gap: place what
 lua/net/schema.lua Among: address other unchecked
 lua/net/service.lua Operation: name about takes gives is_old

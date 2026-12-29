@@ -115,7 +115,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 					end
 					if not has_begun then
 						has_begun = true
-						follower.heard({ is = "up to now" })
+						follower.heard({ is = "up to now", last_by_us = log.last_written(), lost_messages = log.lost_count(), is_ended_by_then = ended ~= nil })
 					end
 					if is_over then return end
 					if was_full ~= is_full then
@@ -167,7 +167,9 @@ local function begin(tools, unix_time, commands, most, new, removed)
 		local refused = log.drop_messages(shortening, is_full)
 		look_at_size()
 		tell_all()
-		return results.later(tools, told, refused and results.failed(refused) or results.nothing)
+		if refused then return results.later(tools, told, results.failed(refused)) end
+		local fullness = { is = "full", has_to_wait = is_full } --: is(fullness, kept_programs.Fullness)
+		return results.later(tools, told, results.done(fullness))
 	end, end_program = function(patience_ms, told)
 		local to = run
 		if not to then return results.later(tools, told, results.nothing) end

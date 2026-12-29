@@ -12,18 +12,18 @@
 --     write_message(writing, told): one message to the program, whole or not at all. heard_number: that of the last message by "us" that the writer has heard, 0 for none. If somebody else
 --       has written since, nothing is written, as it could be an answer to what is answered already: "others wrote". writing_tag: what no other message has: with the same one, it's never
 --       written twice
---     shorten_messages(shortening, told): some messages are kept no longer, by their numbers. stand_in_text: what stands in their place, with the number of the last one; nil: nothing.
---       is_loss: whether something is lost with them that nothing else says. Fails, and changes nothing, if one of them isn't there any more, or if somebody who follows hasn't heard them
---       all, unless the program has to wait: then that one has lost track
+--     shorten_messages(shortening, told): some messages are kept no longer, by their numbers; told: whether the program still has to wait. stand_in_text: what stands in their place, with the number of the last one; nil: nothing.
+--       One that isn't there any more is left out, or with stand_in_text it fails. is_loss: whether something is lost with them that nothing else says. Fails, and changes nothing, if
+--       somebody who follows hasn't heard them all, unless the program has to wait: then that one has lost track
 --     end_program(patience_ms, told): its input ends, and after patience_ms it's stopped. Done once it has ended. What was said stays until remove_program(told), which only one that has
 --       ended allows
---   ProgramHappening.is: "message": written_by: "program" or "us", whoever that was. stands_from: smaller than message_number if it stands for those from there on. lost_messages: how many
---       were lost until now, in all
---     "up to now": all from before was told. After each beginning, once
+--   ProgramHappening.is: "message": written_by: "program" or "us", whoever that was. stands_from: smaller than message_number if it stands for those from there on
+--     "up to now": all from before was told. After each beginning, once. last_by_us: the number of the last message by "us", also if that isn't there any more. lost_messages: how many were
+--       lost until now, in all. is_ended_by_then: "ended" comes next
 --     "full": so much is kept that the program has to wait until something is shortened. Nothing is ever dropped by itself
 --     "ended": it hears and says nothing any more. exit_status, ended_by_signal: nil: not known. end_reason: for people, if it's known. last_said: the end of what it wrote for people (its
 --       standard error output), of which only that is kept. was_asked: whether end_program was called
---     "lost track": what was heard was shortened together with what wasn't, so it can't be gone on from there. Only following from 0 helps. Nothing comes after it
+--     "lost track": messages were shortened that this follower hasn't heard, so it can't be gone on from there. Only following from 0 helps. Nothing comes after it
 local results = require("results")
 
 local M = {}
@@ -34,8 +34,8 @@ local M = {}
 --: WrittenBy = OneOf("program", "us")
 --: ProgramAbout = { kept_id = results.Key(String), program_kind = String, program_note = results.Content(String), runs_in_directory = String }
 --: NewProgram = { kept_id = String, program_kind = String, program_note = results.Content(String), runs_in_directory = String, program_path = String, program_words = List(String), program_variables = results.Password(List(String)), message_framing = MessageFraming, lives_on = Boolean }
---: KeptMessage = { is = "message", message_number = Number, stands_from = Number, written_by = WrittenBy, message_text = results.Content(String), told_at_unix_seconds = Number, lost_messages = Number }
---: UpToNow = { is = "up to now" }
+--: KeptMessage = { is = "message", message_number = Number, stands_from = Number, written_by = WrittenBy, message_text = results.Content(String), told_at_unix_seconds = Number }
+--: UpToNow = { is = "up to now", last_by_us = Number, lost_messages = Number, is_ended_by_then = Boolean }
 --: Fullness = { is = "full", has_to_wait = Boolean }
 --: ProgramEnded = { is = "ended", exit_status = Optional(Number), ended_by_signal = Optional(Number), end_reason = Optional(String), last_said = results.Content(String), was_asked = Boolean }
 --: LostTrack = { is = "lost track" }
@@ -45,7 +45,7 @@ local M = {}
 --: OthersWrote = { is = "others wrote" }
 --: WriteOutcome = OneOf(MessageWritten, OthersWrote)
 --: Shortening = { shortened_numbers = List(Number), stand_in_text = Optional(results.Content(String)), is_loss = Boolean }
---: KeptProgram = { kept_id = results.Key(String), program_kind = String, program_note = results.Content(String), runs_in_directory = String, most_kept_bytes = Number, follow_happenings = results.ReadOnly(Function({ Number, results.Follower(ProgramHappening) }, { Running })), write_message = results.Idempotent(Function({ MessageWriting, results.Told(WriteOutcome) }, { Running })), shorten_messages = Function({ Shortening, results.Told(Nothing) }, { Running }), end_program = results.Idempotent(Function({ Number, results.Told(Nothing) }, { Running })), remove_program = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
+--: KeptProgram = { kept_id = results.Key(String), program_kind = String, program_note = results.Content(String), runs_in_directory = String, most_kept_bytes = Number, follow_happenings = results.ReadOnly(Function({ Number, results.Follower(ProgramHappening) }, { Running })), write_message = results.Idempotent(Function({ MessageWriting, results.Told(WriteOutcome) }, { Running })), shorten_messages = Function({ Shortening, results.Told(Fullness) }, { Running }), end_program = results.Idempotent(Function({ Number, results.Told(Nothing) }, { Running })), remove_program = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
 --: KeptPrograms = { follow_programs = results.ReadOnly(Function({ results.Follower(List(KeptProgram)) }, { Running })), start_program = results.Idempotent(Function({ NewProgram, results.Told(KeptProgram) }, { Running })) }
 --: extends(NewProgram, ProgramAbout); extends(KeptProgram, ProgramAbout)
 

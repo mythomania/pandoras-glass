@@ -12,8 +12,9 @@
 --   Happening.is: "added": entry. "changed": entry, as it is now: such as an action that is done. "writing": a piece of a text or thought that will be added once it's whole.
 --     "state": only where it runs. Once at the beginning, too
 --   State.is: "idle": it waits to be told something. "working". "waiting": for somebody, and what for. "ended": it hears nothing any more
---   Talk: send_text(text, told): the Entry, once the agent has it. If it's working, it hears that in between. stop_working(told): what it's doing now ends; done once it's idle. What
---       was done until then stays done. end_session(told): the program ends, and what it was doing. Where it's saved, one can go on with it
+--   Talk: send_text(text, told): the Entry, once the agent has it. If it's working, it hears that in between, or where hears_while_working is false, it's "not now". stop_working(told): what it's doing now ends; done once it's idle. What
+--       was done until then stays done. end_session(told): the program ends, and what it was doing. Where it's saved, one can go on with it. Without it, the program
+--       goes on when this one ends, and Agent.list_running has it again
 --   Entry: at_unix_seconds: nil if nobody says it. can_go_on_from: whether an Agent can go on from right after it. is_same_as(other): perhaps before or after it changed
 --     is "text": by: "program": what the program added for the agent, which nobody said
 --     is "thought"
@@ -25,16 +26,20 @@
 --     agent wrote them
 --   FileChange: path: as the agent said it, often from "/" on. is "written": the whole content, whether something was there or not. "edited": what went and what came instead, the
 --     first in the file first; either can be "". "removed". "moved"
---   Wait.is: "permission": what it wants to do. "question": answer(answers, told): for each question, in their order, what was chosen of it or said instead; nil if this is only for reading
+--   Wait.is: "permission": what it wants to do. "question": answer(answers, told): for each question, in their order, what was chosen of it or said instead; nil if this is only for reading.
+--       decline_to_answer(told): nobody will answer it, and the agent goes on without; nil where that can't be said
 --
 --   Permissions: follow_requests(follower): each that is open, those from before, too, and which aren't any more
 --   Request: who_asks: nil: the session itself; else the one that it delegated to. why: what the agent or the program says about it, which can be wrong
---     allow(told): this once. refuse(why, told): the agent is told why, and can go on. allow_alike: this and what is like it, as `covers` says, until the session ends; nil where
---     that isn't possible. All fail if it isn't open any more
+--     refuse(why, told): the agent can go on, and is told why if hears_reason. ways_to_allow: all that there are, each as one that a person has to choose: allows_what: in words, what is
+--       allowed and for how long, "" for just this once. is_only_once: nothing is allowed for later. allow_it(told). All fail if it isn't open any more, as when somebody else answered
 --
 --   SavedSessions: list_sessions(told): the last changed first. One that can't be read is a loss. find_one(key, told): the Session with this key, or nil if there is none
---   Agent: start_session(told), go_on(session, told), go_on_from(entry, told): a new session that knows all until then; the first stays as it is. go_on can fail for a session that
---     is of another program, and that somebody else is talking to isn't always known: both would be told what the other says then
+--   Agent: start_session(told). list_running(told): those that run now, or have ended by themselves and nobody has ended yet, also if they were started before this program was. One that
+--       can't be talked with is a loss
+--     go_on(session, told): nil where the agent can't do that. The same one if it runs already. It can fail for a session that is of another program, and that somebody else is talking to
+--       with another program isn't always known: both would be told what the other says then
+--     go_on_from(entry, told): a new session that knows all until then; the first stays as it is. nil where the agent can't do that
 --
 -- What is made of these:
 --   session.only_reading(session) -> the same without `talk` and answers
@@ -74,7 +79,7 @@ local M = {}
 -- A Password, as an agent can ask for one: no log ever has it.
 --: Chosen = { text = results.Password(String) }
 --: WaitForPermission = { is = "permission", does = Doing }
---: WaitForAnswer = { is = "question", questions = List(Question), answer = Optional(Function({ List(List(Chosen)), results.Told(Nothing) }, { Running })) }
+--: WaitForAnswer = { is = "question", questions = List(Question), answer = Optional(Function({ List(List(Chosen)), results.Told(Nothing) }, { Running })), decline_to_answer = Optional(Function({ results.Told(Nothing) }, { Running })) }
 --: Wait = OneOf(WaitForPermission, WaitForAnswer)
 --: Idle = { is = "idle" }
 --: Working = { is = "working" }
@@ -88,17 +93,17 @@ local M = {}
 --: Happening = OneOf(Added, EntryChanged, Writing, StateChanged)
 --: About = { program_name = String, title = Optional(results.Content(String)), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
 --: Usage = { input_tokens = Number, cached_input_tokens = Number, output_tokens = Number, estimated_us_dollars = Optional(Number) }
---: Talk = { send_text = Function({ results.Content(String), results.Told(Entry) }, { Running }), stop_working = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), end_session = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
+--: Talk = { hears_while_working = Boolean, send_text = Function({ results.Content(String), results.Told(Entry) }, { Running }), stop_working = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), end_session = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
 --: Session = { key = results.Key(String), about = About, list_entries = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_usage = results.ReadOnly(Function({ results.Told(Usage) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))), talk = Optional(Talk) }
---: Alike = { covers = String, allow = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
---: Request = { does = Doing, why = Optional(results.Content(String)), who_asks = Optional(String), is_same_as = Function({ Request }, { Boolean }), allow = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), refuse = results.Idempotent(Function({ results.Content(String), results.Told(Nothing) }, { Running })), allow_alike = Optional(Alike) }
+--: WayToAllow = { allows_what = String, is_only_once = Boolean, allow_it = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
+--: Request = { does = Doing, why = Optional(results.Content(String)), who_asks = Optional(String), is_same_as = Function({ Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(WayToAllow), refuse = results.Idempotent(Function({ results.Content(String), results.Told(Nothing) }, { Running })) }
 --: Asked = { is = "asked", request = Request }
 --: Settled = { is = "settled", request = Request }
 --: Asking = OneOf(Asked, Settled)
 --: Permissions = { follow_requests = results.ReadOnly(Function({ results.Follower(Asking) }, { Running })) }
 --: SavedSessions = { list_sessions = results.ReadOnly(Function({ results.Told(results.Part(Session)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Session)) }, { Running })) }
 --: Started = { session = Session, permissions = Permissions }
---: Agent = { start_session = Function({ results.Told(Started) }, { Running }), go_on = Function({ Session, results.Told(Started) }, { Running }), go_on_from = Function({ Entry, results.Told(Started) }, { Running }) }
+--: Agent = { start_session = Function({ results.Told(Started) }, { Running }), list_running = results.ReadOnly(Function({ results.Told(results.Part(Started)) }, { Running })), go_on = Optional(Function({ Session, results.Told(Started) }, { Running })), go_on_from = Optional(Function({ Entry, results.Told(Started) }, { Running })) }
 
 local function without_answers(state)
 	--: is(state, State)

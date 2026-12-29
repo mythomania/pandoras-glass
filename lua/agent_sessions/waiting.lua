@@ -80,10 +80,16 @@ function M.notify(options)
 		--: is(request, sessions.Request)
 		local text, answers = sessions.describe(request.does), { "Refuse" }
 		--: is(answers, List(String))
-		if can_be_read(text) then answers[2] = "Allow" end
+		-- Only if there's one way for just this, as nobody chooses for the person how much is allowed.
+		local once, count = nil, 0
+		--: is(once, Optional(sessions.WayToAllow))
+		for _, way in ipairs(request.ways_to_allow) do if way.is_only_once then once, count = way, count + 1 end end
+		local only = count == 1 and once or nil
+		if only and only.allows_what ~= "" then text = text .. "\nAllow: " .. only.allows_what end
+		if only and can_be_read(text) then answers[2] = "Allow" end
 		if request.who_asks then text = text .. "\nIt was asked by " .. request.who_asks end
 		return show(name .. " asks to be allowed", text, answers, function(answer)
-			if answer == 2 and answers[2] then request.allow(hear_answer) elseif answer == 1 then request.refuse("", hear_answer) end
+			if answer == 2 and answers[2] and only then only.allow_it(hear_answer) elseif answer == 1 then request.refuse("", hear_answer) end
 		end)
 	end
 	--: is_function(show_request, { sessions.Request }, { Shown })

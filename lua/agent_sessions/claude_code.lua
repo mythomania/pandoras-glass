@@ -1,41 +1,44 @@
 -- Claude Code as a session.Agent: runs `claude -p` with lines of JSON in both directions, as its SDK does (agent_sessions.claude_lines).
 --
 --   claude_code(options) -> a session.Agent. options:
---     tools, with random(count_bytes)
---     known: agent_sessions.known's
---     program: linux.commands' Program of claude. place: the directory where it works. environment: "NAME=value": it needs HOME, and a PATH with a shell
+--     agent_sessions.kept's AgentBasics. program_environment: it needs HOME, and a PATH with a shell
+--     tools. known: agent_sessions.known's. claude_path: of the program
 --     setting_sources: whose settings it reads. "project" and "local" come with the directory, can allow things beforehand and run programs, and nobody is asked whether the
 --       directory is trusted. Without any, none of its MCP servers is started either
 --     model_name: nil: what its settings say
 --
 -- What Claude Code allows itself without asking, such as reading files in its directory, isn't told as a request.
 -- Its questions of other kinds, such as those of an MCP server, are refused, and a notice says so.
+-- What it wrote piece by piece isn't kept once the whole is there, nor is a question once it's answered. The rest is, until there's no more room.
 local claude = require("commands.made.claude")
 local claude_lines = require("agent_sessions.claude_lines")
-local commands = require("commands.running")
 local json = require("web.json")
+local kept = require("agent_sessions.kept")
+local kept_programs = require("kept_programs.kept_program")
 local known_ones = require("agent_sessions.known")
-local places = require("commands.places")
 local results = require("results")
-local rpc = require("net.rpc")
 local running = require("agent_sessions.running")
 local schema = require("net.schema")
 local sessions = require("agent_sessions.session")
+local talking = require("kept_programs.talking")
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
 --: local Running = results.Running
 --: SettingSource = OneOf("user", "project", "local")
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
---: extends(Tools, results.Tools)
---: Options = { tools = Tools, known = known_ones.Known, program = commands.Program, place = places.Place, environment = List(String), setting_sources = List(SettingSource), model_name = Optional(String) }
--- resumes: the session to begin with, and up_to: the message until which. id: of the one that runs then
---: From = { id = String, resumes = Optional(String), up_to = Optional(String), earlier = Optional(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })), earlier_usage = Optional(sessions.Usage) }
---: Sent = { text = String, told = results.Told(sessions.Entry), is_over = Boolean }
+--: Options = { tools = results.Tools, known = known_ones.Known, runs_among = kept_programs.KeptPrograms, works_in = String, random_bytes = Function({ Number }, { String }), program_environment = List(String), its_saved_sessions = Optional(sessions.SavedSessions), claude_path = String, setting_sources = List(SettingSource), model_name = Optional(String) }
+-- id: of the session that runs then. up_to: the message until which it begins with the other one, nil: all of it. earlier: its entries, which only who starts it has at hand
+--: From = { id = String, up_to = Optional(String), goes_on_with = Optional(kept.FromBefore), before_it = Optional(running.ListEntries) }
+--: extends(Options, kept.AgentBasics); extends(From, kept.BeginsFrom)
+--: Sent = { told = results.Told(sessions.Entry), is_over = Boolean }
+-- What a client asked the program, by the id of the question
+--: SaidControl = { control_kind = String, of_message = Optional(String), control_number = Number }
 
 local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
 local NONE = {} --: is(NONE, Fields)
-local STARTING_MS, ENDING_MS = 60000, 5000
+local KIND, NOT_OPEN = "claude code", "it isn't open any more"
+-- So many messages that say nothing are dropped at once.
+local MOST_JUNK = 100
 -- What it says for programs that show more than this, or that is told in another way, too.
 local QUIET = {}
 --: is(QUIET, Set(String))
@@ -112,57 +115,62 @@ end
 return function(options)
 	--: is(options, Options)
 	local tools, known = options.tools, options.known
-	-- Those that run, by their id: two that write into one file would break it.
-	local live_ones = {}
-	--: is(live_ones, Map(String, Boolean))
+	-- The entries from before those that this process goes on with, by the id of the session.
+	local earlier_of = {}
+	--: is(earlier_of, Map(String, running.ListEntries))
 
-	local function start(from, told)
-		--: is(from, From)
-		--: is(told, results.Told(sessions.Started))
-		local id, count, is_told, is_stopping, was_asked_to_end, said = from.id, 0, false, false, false, ""
-		if live_ones[id] then return results.later(tools, told, results.failed("it runs already")) end
-		local run, live = nil, nil
-		--: is(run, Optional(commands.Run)); is(live, Optional(running.Live))
-		local asked, sent, actions, usage = {}, {}, {}, nil
-		--: is(asked, Map(String, Function({ Optional(Json), Optional(String) }, {}))); is(sent, Map(String, Sent)); is(actions, Map(String, { entry = sessions.Entry, live = running.Live })); is(usage, Optional(sessions.Usage))
+	local function attach(program, told)
+		--: is(program, kept_programs.KeptProgram)
+		--: is(told, results.Told(kept.RunningSession))
+		local note = fields_of((json.read(program.program_note))) or NONE
+		local id, before = text_of(note.session) or program.kept_id, kept.earlier_in(note)
+		local beginning = kept.beginning(tools, program, told)
+		local is_stopping, was_asked_to_end, was_begun, is_there, how_it_is = false, false, false, false, "runs" --: is(how_it_is, kept.HowItIs)
+		local sent, actions, usage = {}, {}, nil
+		--: is(sent, Map(String, Sent)); is(actions, Map(String, { entry = sessions.Entry, live = running.Live })); is(usage, Optional(sessions.Usage))
 		-- Sessions that this one delegated to, by the id of the action.
 		local delegated = {}
 		--: is(delegated, Map(String, running.Live))
+		-- What was said to it, by the id of the question or message; and which of its questions have to be refused.
+		local controls, own_messages, questions, refusals, begins_with = {}, {}, {}, {}, nil
+		--: is(controls, Map(String, SaidControl)); is(own_messages, Map(String, Number)); is(questions, Map(String, Number)); is(refusals, List(String)); is(begins_with, Optional(String))
+		-- The numbers of messages that nobody needs any more: pieces, by who writes, once the whole is there; the others at the end of a turn, or now.
+		local pieces, until_result, junk = {}, {}, {}
+		--: is(pieces, Map(String, List(Number))); is(until_result, List(Number)); is(junk, List(Number))
+		local talk = nil --: is(talk, Optional(talking.ProgramTalk))
 
-		local function write(message)
-			--: is(message, Json)
-			local own = run
-			if own and not (live and live.is_ended()) then own:write(json.write(message) .. "\n") end
+		local function say(make, hear)
+			--: is(make, talking.MakeMessage)
+			--: is(hear, results.Told(results.Nothing))
+			local to = talk
+			if to then to.say_message(make, hear) end
 		end
-		--: is_function(write, { Json }, {})
-		local function ask(request, done)
+		local function drop(numbers)
+			--: is(numbers, List(Number))
+			local to = talk
+			if to and #numbers > 0 then to.drop_heard(numbers, nil) end
+		end
+		local function control(number, request)
+			--: is(number, Number)
 			--: is(request, Fields)
-			--: is(done, Function({ Optional(Json), Optional(String) }, {}))
-			count = count + 1
-			local number = ("%d"):format(count)
-			asked[number] = done
-			write(object({ type = "control_request", request_id = number, request = object(request) }))
+			return json.write(object({ type = "control_request", request_id = ("%d"):format(number), request = object(request) }))
 		end
-		--: is_function(ask, { Fields, Function({ Optional(Json), Optional(String) }, {}) }, {})
-		local function finish(result)
-			--: is(result, results.Result(sessions.Started))
-			if is_told then return end
-			is_told = true
-			told(result)
-		end
-		--: is_function(finish, { results.Result(sessions.Started) }, {})
-		local function reply(request_id, response)
+		--: is_function(control, { Number, Fields }, { String })
+		local own = nil --: is(own, Optional(running.Live))
+		local function reply(request_id, response, hear)
 			--: is(request_id, String)
 			--: is(response, Fields)
-			if not live or live.is_ended() then return "the program has ended" end
-			write(object({ type = "control_response", response = object({ subtype = "success", request_id = request_id, response = object(response) }) }))
-			return nil
+			--: is(hear, results.Told(results.Nothing))
+			say(function()
+				if not questions[request_id] then return nil, NOT_OPEN end
+				return json.write(object({ type = "control_response", response = object({ subtype = "success", request_id = request_id, response = object(response) }) })), nil
+			end, hear)
 		end
-		--: is_function(reply, { String, Fields }, { Optional(String) })
+		--: is_function(reply, { String, Fields, results.Told(results.Nothing) }, {})
 
 		local function find_usage(hear)
 			--: is(hear, results.Told(sessions.Usage))
-			local now, old = usage, from.earlier_usage
+			local now, old = usage, before and before.taken_before
 			local none = { input_tokens = 0, cached_input_tokens = 0, output_tokens = 0 } --: is(none, sessions.Usage)
 			-- It goes on counting where it left off, unless it was ended before it could save that.
 			if now and old and now.input_tokens < old.input_tokens then
@@ -175,53 +183,48 @@ return function(options)
 		end
 		--: is_function(find_usage, { results.Told(sessions.Usage) }, { Running })
 
-		local talk = { send_text = function(text, hear)
+		local own_talk = { hears_while_working = true, send_text = function(text, hear)
 			--: is(hear, results.Told(sessions.Entry))
-			local own = live
-			if not own or own.is_ended() or was_asked_to_end then return results.later(tools, hear, results.failed("the session has ended")) end
+			local live = own
+			if not live or live.is_ended() or was_asked_to_end then return results.later(tools, hear, results.failed("the session has ended")) end
 			if not json.is_utf8(text) then return results.later(tools, hear, results.failed("the text isn't valid UTF-8")) end
-			local uuid, one = new_uuid(tools.random), { text = text, told = hear, is_over = false } --: is(one, Sent)
+			local uuid, one = new_uuid(options.random_bytes), { told = hear, is_over = false } --: is(one, Sent)
 			sent[uuid] = one
-			write(object({ type = "user", message = object({ role = "user", content = text }), parent_tool_use_id = { is = "null" }, uuid = uuid }))
+			local is_wanted = true
+			say(function()
+				if not is_wanted then return nil, "it was stopped" end
+				return json.write(object({ type = "user", message = object({ role = "user", content = text }), parent_tool_use_id = { is = "null" }, uuid = uuid })), nil
+			end, function(result)
+				if result.is == "done" or one.is_over then return end
+				one.is_over, sent[uuid] = true, nil
+				if is_wanted then hear(result) else hear({ is = "stopped" }) end
+			end)
 			return { stop = function()
-				if one.is_over then return end
-				ask({ subtype = "cancel_async_message", message_uuid = uuid }, function(answer)
-					if one.is_over or not answer or (fields_of(answer) or NONE).cancelled ~= true then return end
-					one.is_over, sent[uuid] = true, nil
-					hear({ is = "stopped" })
-				end)
+				if one.is_over or not is_wanted then return end
+				is_wanted = false
+				say(function(number)
+					if one.is_over or not own_messages[uuid] then return nil, "it isn't there" end
+					return control(number, { subtype = "cancel_async_message", message_uuid = uuid }), nil
+				end, function() end)
 			end }
 		end, stop_working = function(hear)
 			--: is(hear, results.Told(results.Nothing))
-			local own = live
-			if not own or own.is_ended() then return results.later(tools, hear, results.nothing) end
-			is_stopping = true
-			ask({ subtype = "interrupt" }, function() end)
-			return own.wait_until_idle(hear)
+			local live = own
+			if not live or live.is_ended() then return results.later(tools, hear, results.nothing) end
+			say(function(number) return control(number, { subtype = "interrupt" }), nil end, function() end)
+			return live.wait_until_idle(hear)
 		end, end_session = function(hear)
 			--: is(hear, results.Told(results.Nothing))
-			local own, process = live, run
-			if not own or not process or own.is_ended() then return results.later(tools, hear, results.nothing) end
-			if not was_asked_to_end then
-				was_asked_to_end, is_stopping = true, true
-				ask({ subtype = "interrupt" }, function() end)
-				process:finish_input()
-				tools.wake(function() if not own.is_ended() then process:stop() end end, tools.now_ms() + ENDING_MS)
-			end
-			local steps, is_heard = results.steps(), false
-			steps.now(own.session.follow and own.session.follow({ started = function() end, interrupted = function() end, heard = function(happening)
-				--: is(happening, sessions.Happening)
-				local state = happening.is == "state" and happening.state
-				if not state or state.is ~= "ended" or is_heard then return end
-				is_heard = true
-				hear(results.nothing)
-			end }) or { stop = function() end })
+			was_asked_to_end = true
+			if how_it_is == "runs" then say(function(number) return control(number, { subtype = "interrupt" }), nil end, function() kept.end_program(program, hear) end)
+			else kept.end_program(program, hear) end
 			return { stop = function() end }
-		end } --: is(talk, sessions.Talk)
+		end } --: is(own_talk, sessions.Talk)
 
-		local about = { program_name = "Claude Code", directory = options.place.path, model_name = options.model_name } --: is(about, sessions.About)
-		local own = running.new({ tools = tools, known = known, id = id, about = about, earlier = from.earlier, find_usage = find_usage, talk = talk })
-		live, live_ones[id] = own, true
+		local about = { program_name = "Claude Code", title = text_of(note.title), directory = options.works_in, model_name = text_of(note.model_name) } --: is(about, sessions.About)
+		local from_before = before and (earlier_of[id] or kept.earlier(tools, known, options.its_saved_sessions, before.began_with_session, before.last_entry_id)) or nil
+		local main = running.new({ tools = tools, known = known, id = id, about = about, earlier = from_before, find_usage = find_usage, talk = own_talk })
+		own = main
 		local read = claude_lines.new(known, id)
 		local readers = {}
 		--: is(readers, Map(String, Function({ Fields, Function({ String }, { Optional(sessions.Session) }) }, { List(claude_lines.Piece) })))
@@ -236,19 +239,31 @@ return function(options)
 			--: is(title, Optional(String))
 			local side = id .. "/" .. tool_id
 			readers[tool_id] = claude_lines.new(known, side)
-			local talk_not = { send_text = function(_, hear) return results.later(tools, hear, results.failed("it only hears who delegated to it")) end, stop_working = function(hear) return results.later(tools, hear, results.failed("it only hears who delegated to it")) end,
+			local talk_not = { hears_while_working = false, send_text = function(_, hear) return results.later(tools, hear, results.failed("it only hears who delegated to it")) end, stop_working = function(hear) return results.later(tools, hear, results.failed("it only hears who delegated to it")) end,
 				end_session = function(hear) return results.later(tools, hear, results.failed("it only hears who delegated to it")) end } --: is(talk_not, sessions.Talk)
-			delegated[tool_id] = running.new({ tools = tools, known = known, id = side, about = { program_name = "Claude Code", title = title, directory = options.place.path }, find_usage = function(hear)
+			local one = running.new({ tools = tools, known = known, id = side, about = { program_name = "Claude Code", title = title, directory = options.works_in }, find_usage = function(hear)
 				--: is(hear, results.Told(sessions.Usage))
 				return results.later(tools, hear, { is = "not now", why = "it's only known together with that of the whole session" })
 			end, talk = talk_not })
+			delegated[tool_id] = one
+			return one
 		end
-		--: is_function(delegate, { String, Optional(String) }, {})
-
-		local function hear_message(message)
+		--: is_function(delegate, { String, Optional(String) }, { running.Live })
+		-- The entry that began it can be lost, and what it says comes all the same.
+		local function live_of(message)
 			--: is(message, Fields)
 			local parent = text_of(message.parent_tool_use_id)
-			local into, reader = parent and delegated[parent] or own, parent and readers[parent] or read
+			if not parent then return main, "" end
+			return delegated[parent] or delegate(parent, nil), parent
+		end
+		--: is_function(live_of, { Fields }, { running.Live, String })
+
+		local function hear_message(message, number, count_bytes)
+			--: is(message, Fields)
+			--: is(number, Number)
+			--: is(count_bytes, Number)
+			local into, parent = live_of(message)
+			local reader = readers[parent] or read
 			if message.type == "assistant" then
 				-- What is delegated can be read before the first of it is there.
 				for _, block in ipairs(items_of((fields_of(message.message) or NONE).content) or {}) do
@@ -256,16 +271,23 @@ return function(options)
 					local tool_id, input = text_of(what.id), fields_of(what.input)
 					if what.type == "tool_use" and tool_id and (what.name == "Agent" or what.name == "Task") then delegate(tool_id, input and text_of(input.description)) end
 				end
-				if not parent then own.set_working(true) end
+				if parent == "" then main.set_working(true) end
+				drop(pieces[parent] or {})
+				pieces[parent] = nil
 			end
 			local uuid = text_of(message.uuid) or ""
-			local mine = sent[uuid]
+			local mine, said_as, is_any = sent[uuid], own_messages[uuid], false
+			if said_as then
+				own_messages[uuid] = nil
+				drop({ said_as })
+			end
 			for _, piece in ipairs(reader(message, find_session)) do
+				is_any = true
 				if piece.is == "entry" then
 					into.add(piece.entry)
+					if said_as then main.set_working(true) end
 					if mine and not mine.is_over then
 						mine.is_over, sent[uuid] = true, nil
-						own.set_working(true)
 						mine.told(results.done(piece.entry))
 					end
 				elseif piece.is == "begins" then
@@ -278,27 +300,29 @@ return function(options)
 					if action then action.live.change(claude_lines.finished(known, action.entry, piece)) end
 				end
 			end
+			local to = talk
+			if not is_any then junk[#junk + 1] = number elseif to then to.may_be_lost(number, count_bytes) end
 		end
-		--: is_function(hear_message, { Fields }, {})
+		--: is_function(hear_message, { Fields, Number, Number }, {})
 
 		local function hear_question(request_id, request)
 			--: is(request_id, String)
 			--: is(request, Fields)
 			local what, name, input = text_of(request.subtype) or "", text_of(request.tool_name) or "", request.input or object({})
 			if what ~= "can_use_tool" then
-				write(object({ type = "control_response", response = object({ subtype = "error", request_id = request_id, error = "This can't be answered here" }) }))
-				return own.add(known.notice({ session = id, id = "question " .. request_id }, "The program asked something that isn't known here, and it was refused: " .. json.write(object(request)), true))
+				refusals[#refusals + 1] = request_id
+				return main.add(known.notice({ session = id, id = "question " .. request_id }, "The program asked something that isn't known here, and it was refused: " .. json.write(object(request)), true))
 			end
 			local tool_id = text_of(request.tool_use_id) or ""
 			if name == "AskUserQuestion" then
-				local questions = questions_in(input)
-				return own.ask_question(request_id, questions, function(answers)
+				local asked = questions_in(input)
+				return main.ask_question(request_id, asked, function(answers, hear)
 					local given = {} --: is(given, Fields)
 					for i, one in ipairs(answers) do
-						local texts, question = {}, questions[i]
+						local texts, question = {}, asked[i]
 						--: is(texts, List(String))
 						for k, chosen in ipairs(one) do
-							if not json.is_utf8(chosen.text) then return "the answer isn't valid UTF-8" end
+							if not json.is_utf8(chosen.text) then return hear(results.failed("the answer isn't valid UTF-8")) end
 							texts[k] = chosen.text
 						end
 						-- Several are given as one text, as its own window does it.
@@ -307,26 +331,29 @@ return function(options)
 					local with = {} --: is(with, Fields)
 					for key, value in pairs(fields_of(input) or NONE) do with[key] = value end
 					with.answers = object(given)
-					return reply(request_id, { behavior = "allow", updatedInput = object(with) })
-				end)
+					reply(request_id, { behavior = "allow", updatedInput = object(with) }, hear)
+				end, nil)
 			end
 			local more, covers = alike(items_of(request.permission_suggestions) or {})
 			local who = nil --: is(who, Optional(String))
 			if text_of(request.agent_id) then
 				who = "a session that was delegated to"
 				local action = actions[tool_id]
-				if action and action.live ~= own then who = action.live.session.about.title or who end
+				if action and action.live ~= main then who = action.live.session.about.title or who end
 			end
-			own.ask_permission(request_id, claude_lines.doing(name, input, options.place.path, find_session(tool_id)), text_of(request.decision_reason) or text_of(request.description), who, function(answer)
-				if answer.is == "refuse" then return reply(request_id, { behavior = "deny", message = answer.why ~= "" and answer.why or "The user refused this." }) end
-				if answer.is == "allow alike" and more then return reply(request_id, { behavior = "allow", updatedInput = input, updatedPermissions = more }) end
-				return reply(request_id, { behavior = "allow", updatedInput = input })
-			end, more ~= nil and covers or nil)
+			local ways = { { way_allows = "", way_is_once = true, say_way = function(hear) reply(request_id, { behavior = "allow", updatedInput = input }, hear) end } }
+			--: is(ways, List(running.WaySaid))
+			if more then ways[2] = { way_allows = covers .. ", until the session ends", way_is_once = false, say_way = function(hear) reply(request_id, { behavior = "allow", updatedInput = input, updatedPermissions = more }, hear) end } end
+			main.ask_permission(request_id, { asks_to = claude_lines.doing(name, input, options.works_in, find_session(tool_id)), asks_because = text_of(request.decision_reason) or text_of(request.description), asked_by = who, reason_is_heard = true, said_ways = ways, say_refusal = function(why, hear)
+				if not json.is_utf8(why) then return hear(results.failed("the reason isn't valid UTF-8")) end
+				reply(request_id, { behavior = "deny", message = why ~= "" and why or "The user refused this." }, hear)
+			end })
 		end
 		--: is_function(hear_question, { String, Fields }, {})
 
-		local function hear_end_of_turn(message)
+		local function hear_end_of_turn(message, number)
 			--: is(message, Fields)
+			--: is(number, Number)
 			local all = { input_tokens = 0, cached_input_tokens = 0, output_tokens = 0, estimated_us_dollars = number_of(message.total_cost_usd) } --: is(all, sessions.Usage)
 			for _, one in pairs(fields_of(message.modelUsage) or {}) do
 				local of = fields_of(one) or NONE
@@ -335,67 +362,151 @@ return function(options)
 				all.cached_input_tokens, all.output_tokens = all.cached_input_tokens + cached, all.output_tokens + (number_of(of.outputTokens) or 0)
 			end
 			usage = all
-			local how = text_of(message.subtype) or ""
+			local how, went_wrong = text_of(message.subtype) or "", false
 			-- A service that failed has said so before.
-			if how ~= "success" and not is_stopping then own.add(known.notice({ session = id, id = "end " .. (text_of(message.uuid) or "") }, "It ended with: " .. how, true)) end
-			is_stopping = was_asked_to_end
-			own.set_working(false)
-		end
-		--: is_function(hear_end_of_turn, { Fields }, {})
-
-		local function hear_line(line)
-			--: is(line, String)
-			local value = json.read(line, 200)
-			local message = fields_of(value)
-			local kind = message and text_of(message.type)
-			if not message or not kind then
-				count = count + 1
-				return own.add(known.unknown({ session = id, id = ("line %d"):format(count) }, "a broken line", line))
+			if how ~= "success" and not is_stopping then
+				went_wrong = true
+				main.add(known.notice({ session = id, id = "end " .. (text_of(message.uuid) or "") }, "It ended with: " .. how, true))
 			end
-			if kind == "control_response" then
-				local response = fields_of(message.response) or NONE
-				local number = text_of(response.request_id) or ""
-				local done = asked[number]
-				asked[number] = nil
-				if done then done(response.response or object({}), response.subtype == "error" and (text_of(response.error) or "it failed") or nil) end
-			elseif kind == "control_request" then hear_question(text_of(message.request_id) or "", fields_of(message.request) or NONE)
-			elseif kind == "control_cancel_request" then own.settle(text_of(message.request_id) or "")
-			elseif kind == "result" then hear_end_of_turn(message)
+			is_stopping = false
+			for _, one in pairs(pieces) do for _, each in ipairs(one) do until_result[#until_result + 1] = each end end
+			drop(until_result)
+			-- The next one says all that this one did, but for what is a notice.
+			pieces, until_result = {}, went_wrong and {} or { number }
+			main.set_working(false)
+		end
+		--: is_function(hear_end_of_turn, { Fields, Number }, {})
+
+		-- What was said to the program, by this client or another.
+		local function hear_own(message, number)
+			--: is(message, Fields)
+			--: is(number, Number)
+			local request, response = fields_of(message.request), fields_of(message.response)
+			if message.type == "user" then own_messages[text_of(message.uuid) or ""] = number
+			elseif request then
+				local what, key = text_of(request.subtype) or "", text_of(message.request_id) or ""
+				controls[key] = { control_kind = what, of_message = text_of(request.message_uuid), control_number = number }
+				if what == "initialize" then begins_with = key end
+				if what == "interrupt" then is_stopping = true end
+			elseif response then
+				local key = text_of(response.request_id) or ""
+				local asked = questions[key]
+				questions[key] = nil
+				for i, one in ipairs(refusals) do
+					if one == key then
+						table.remove(refusals, i)
+						break
+					end
+				end
+				main.settle(key)
+				if asked then drop({ asked, number }) end
+			end
+		end
+		--: is_function(hear_own, { Fields, Number }, {})
+
+		local function hear_response(message, number)
+			--: is(message, Fields)
+			--: is(number, Number)
+			local response = fields_of(message.response) or NONE
+			local key = text_of(response.request_id) or ""
+			local control_said = controls[key]
+			controls[key] = nil
+			if not control_said then return end
+			local trouble = response.subtype == "error" and (text_of(response.error) or "it failed") or nil
+			if key == begins_with then
+				if trouble then return beginning.fail_to_begin(results.failed(trouble)) end
+				was_begun = true
+				return
+			end
+			local uuid = control_said.of_message
+			if control_said.control_kind == "interrupt" then
+				until_result[#until_result + 1] = control_said.control_number
+				until_result[#until_result + 1] = number
+				return
+			end
+			local done = { control_said.control_number, number }
+			if uuid and (fields_of(response.response) or NONE).cancelled == true then
+				done[#done + 1] = own_messages[uuid]
+				own_messages[uuid] = nil
+				local one = sent[uuid]
+				sent[uuid] = nil
+				if one and not one.is_over then
+					one.is_over = true
+					one.told({ is = "stopped" })
+				end
+			end
+			drop(done)
+		end
+		--: is_function(hear_response, { Fields, Number }, {})
+
+		local function begin_if_it_can()
+			if not was_begun or not is_there or beginning.was_told() then return end
+			local both = { session = main.session, permissions = main.permissions } --: is(both, sessions.Started)
+			beginning.has_now_begun(both, function() return how_it_is end)
+		end
+
+		local function hear_program(message, kind, number, line)
+			--: is(message, Fields)
+			--: is(kind, String)
+			--: is(number, Number)
+			--: is(line, String)
+			if kind == "control_response" then hear_response(message, number)
+			elseif kind == "control_request" then
+				local key = text_of(message.request_id) or ""
+				questions[key] = number
+				hear_question(key, fields_of(message.request) or NONE)
+			elseif kind == "control_cancel_request" then
+				local key = text_of(message.request_id) or ""
+				local asked = questions[key]
+				questions[key] = nil
+				main.settle(key)
+				drop({ number })
+				if asked then drop({ asked }) end
+			elseif kind == "result" then hear_end_of_turn(message, number)
 			elseif kind == "stream_event" then
-				local parent = text_of(message.parent_tool_use_id)
-				local into = parent and delegated[parent] or own
+				local into, parent = live_of(message)
 				local event = fields_of(message.event) or NONE
 				local delta = fields_of(event.delta) or NONE
-				if event.type == "message_start" and not parent then own.set_working(true) end
+				if not pieces[parent] then pieces[parent] = {} end
+				local own_pieces = pieces[parent]
+				if own_pieces then own_pieces[#own_pieces + 1] = number end
+				if event.type == "message_start" and parent == "" then main.set_working(true) end
 				local text, thought = text_of(delta.text), text_of(delta.thinking)
 				if text then into.writing(false, text) elseif thought and thought ~= "" then into.writing(true, thought) end
-			elseif kind == "assistant" or kind == "user" or kind == "system" then hear_message(message)
-			elseif not QUIET[kind] then
-				count = count + 1
-				own.add(known.unknown({ session = id, id = ("line %d"):format(count) }, kind, line))
-			end
+			elseif kind == "assistant" or kind == "user" or kind == "system" then hear_message(message, number, #line)
+			elseif QUIET[kind] then junk[#junk + 1] = number
+			else main.add(known.unknown({ session = id, id = ("line %d"):format(number) }, kind, line)) end
 		end
-		--: is_function(hear_line, { String }, {})
+		--: is_function(hear_program, { Fields, String, Number, String }, {})
 
-		local given = { claude.itself.print(), claude.itself.input_format("stream-json"), claude.itself.output_format("stream-json"), claude.itself.verbose(), claude.itself.permission_prompt_tool("stdio"), claude.itself.permission_mode("manual"),
-			claude.itself.replay_user_messages(), claude.itself.include_partial_messages(), claude.itself.forward_subagent_text(), claude.itself.setting_sources(table.concat(options.setting_sources, ",")) }
-		--: is(given, List(claude.OfClaude))
-		if #options.setting_sources == 0 then given[#given + 1] = claude.itself.strict_mcp_config() end
-		local model_name, resumes, up_to = options.model_name, from.resumes, from.up_to
-		if model_name then given[#given + 1] = claude.itself.model(model_name) end
-		if resumes then given[#given + 1] = claude.itself.resume(resumes) end
-		if resumes and resumes ~= id then given[#given + 1] = claude.itself.fork_session() end
-		if up_to then given[#given + 1] = claude.itself.resume_session_at(up_to) end
-		if resumes ~= id then given[#given + 1] = claude.itself.session_id(id) end
-		local push = rpc.lines(hear_line)
-		local process, why, refusal = options.program:run(claude.itself.call(given), { directory = options.place, environment = options.environment, input = true }, { output = push, said = function(bytes)
-			--: is(bytes, String)
-			said = (said .. bytes):sub(-2000)
-		end, ended = function()
-			live_ones[id] = nil
-			local reason = was_asked_to_end and "it was ended" or said:match("%S.*%S") or "the program ended"
+		local own_talk_there = talking.new(tools, options.random_bytes, program, { heard_message = function(heard)
+			local message, number = fields_of((json.read(heard.message_text, 200))), heard.message_number
+			local kind = message and text_of(message.type)
+			if message and heard.written_by == "us" then return hear_own(message, number) end
+			if not message or not kind then return main.add(known.unknown({ session = id, id = ("line %d"):format(number) }, "a broken line", heard.message_text)) end
+			hear_program(message, kind, number, heard.message_text)
+			if #junk >= MOST_JUNK then
+				drop(junk)
+				junk = {}
+			end
+			begin_if_it_can()
+		end, next_due = function(number)
+			if not begins_with then return control(number, { subtype = "initialize" }) end
+			local refused = refusals[1]
+			return refused and json.write(object({ type = "control_response", response = object({ subtype = "error", request_id = refused, error = "This can't be answered here" }) })) or nil
+		end, heard_those_before = function(lost, is_ended)
+			if lost > 0 then main.lose("the beginning of what was said since the session began to run", ("there was no more room for it (%d messages)"):format(lost)) end
+			if is_ended then return end
+			is_there = true
+			begin_if_it_can()
+			beginning.wait_for_it()
+		end, waits_in_vain = function()
+			main.add(known.notice({ session = id, id = "no room" }, "Claude Code has to wait, as there's no more room for what it says", true))
+		end, has_ended = function(ending)
+			how_it_is = ending and "ended" or "lost"
+			local reason = kept.why_ended(ending)
 			for _, side in pairs(delegated) do side.end_it(reason) end
-			own.end_it(reason)
+			main.end_it(reason)
 			local all = sent
 			sent = {}
 			for _, one in pairs(all) do
@@ -404,49 +515,55 @@ return function(options)
 					one.told({ is = "unclear", why = "the program ended before it said whether it got that" })
 				end
 			end
-			finish(results.failed(reason))
+			is_there = ending ~= nil
+			begin_if_it_can()
+			beginning.ends_early(ending)
 		end })
-		if not process then
-			live_ones[id] = nil
-			local reason = why or "it can't be started"
-			return results.later(tools, told, refusal == "not_now" and { is = "not now", why = reason } or results.failed(reason))
-		end
-		run = process
-		ask({ subtype = "initialize" }, function(_, problem)
-			if problem then
-				process:stop()
-				return finish(results.failed(problem))
-			end
-			local both = { session = own.session, permissions = own.permissions } --: is(both, sessions.Started)
-			finish(results.done(both))
-		end)
-		tools.wake(function()
-			if is_told then return end
-			process:stop()
-			finish({ is = "not now", why = "it didn't answer in time" })
-		end, tools.now_ms() + STARTING_MS)
-		return { stop = function()
-			if is_told then return end
-			process:stop()
-			finish({ is = "stopped" })
-		end }
+		talk = own_talk_there
 	end
-	--: is_function(start, { From, results.Told(sessions.Started) }, { Running })
+	--: is(attach, kept.Attach)
+	local running_ones = kept.new(tools, options.runs_among, KIND, options.works_in, attach)
+
+	local function start(from, title, told)
+		--: is(from, From)
+		--: is(title, Optional(String))
+		--: is(told, results.Told(sessions.Started))
+		local id, before, model_name = from.id, from.goes_on_with, options.model_name
+		local given = { claude.itself.print(), claude.itself.input_format("stream-json"), claude.itself.output_format("stream-json"), claude.itself.verbose(), claude.itself.permission_prompt_tool("stdio"), claude.itself.permission_mode("manual"),
+			claude.itself.replay_user_messages(), claude.itself.include_partial_messages(), claude.itself.forward_subagent_text(), claude.itself.setting_sources(table.concat(options.setting_sources, ",")) }
+		--: is(given, List(claude.OfClaude))
+		if #options.setting_sources == 0 then given[#given + 1] = claude.itself.strict_mcp_config() end
+		local resumes, up_to = before and before.began_with_session, from.up_to
+		if model_name then given[#given + 1] = claude.itself.model(model_name) end
+		if resumes then given[#given + 1] = claude.itself.resume(resumes) end
+		if resumes and resumes ~= id then given[#given + 1] = claude.itself.fork_session() end
+		if up_to then given[#given + 1] = claude.itself.resume_session_at(up_to) end
+		if resumes ~= id then given[#given + 1] = claude.itself.session_id(id) end
+		local note = { session = id, title = title, model_name = model_name } --: is(note, Fields)
+		if before then kept.note_earlier(note, before) end
+		earlier_of[id] = from.before_it
+		-- By the id of the session, so that two that start the same one at once start it once.
+		return running_ones.start_session_program({ kept_id = KIND .. " " .. id, program_kind = KIND, program_note = json.write_any(object(note)), runs_in_directory = options.works_in, program_path = options.claude_path, program_words = claude.itself.call(given).words, program_variables = options.program_environment,
+			message_framing = "lines", lives_on = true }, told)
+	end
+	--: is_function(start, { From, Optional(String), results.Told(sessions.Started) }, { Running })
 
 	-- One that was delegated has a "/" in it.
 	local function is_own(id) return id:find("^[%x%-]+$") ~= nil end
 	--: is_function(is_own, { String }, { Boolean })
-	return { start_session = function(told) return start({ id = new_uuid(tools.random) }, told) end, go_on = function(session, told)
+	return { start_session = function(told) return start({ id = new_uuid(options.random_bytes) }, nil, told) end, list_running = function(told) return running_ones.list_kept(told) end, go_on = function(session, told)
 		--: is(session, sessions.Session)
 		local id = known.session_id(session)
 		if not id or not is_own(id) then return results.later(tools, told, results.failed("this isn't a session that Claude Code can go on with")) end
 		local steps = results.steps()
-		-- Both now, as the file goes on growing once it runs.
-		steps.now(running.until_now(tools, session, function(listed)
-			if listed.is ~= "done" then return told(listed) end
-			steps.now(session.find_usage(function(used)
-				if used.is ~= "done" then return told(used) end
-				steps.now(start({ id = id, resumes = id, earlier = listed.value, earlier_usage = used.value }, told))
+		steps.now(running_ones.end_or_find(id, function(found)
+			if found.is ~= "done" then return told(found) end
+			local there = found.value
+			if there then return told(results.done(there)) end
+			-- Both now, as the file goes on growing once it runs.
+			steps.now(kept.until_now(tools, known, session, id, function(before, listed)
+				if before.is ~= "done" then return told(before) end
+				steps.now(start({ id = id, goes_on_with = before.value, before_it = listed }, session.about.title, told))
 			end))
 		end))
 		return steps.running
@@ -456,6 +573,8 @@ return function(options)
 		local point = id and id.point
 		local list_all = id and known.list_of(id.session)
 		if not id or not point or not is_own(id.session) then return results.later(tools, told, results.failed("Claude Code can't go on from here")) end
-		return start({ id = new_uuid(tools.random), resumes = id.session, up_to = point, earlier = list_all and running.up_to(list_all, entry) }, told)
+		local list_before = nil --: is(list_before, Optional(running.ListEntries))
+		if list_all then list_before = running.up_to(list_all, entry.is_same_as) end
+		return start({ id = new_uuid(options.random_bytes), up_to = point, goes_on_with = { began_with_session = id.session, last_entry_id = id.id }, before_it = list_before }, nil, told)
 	end }
 end

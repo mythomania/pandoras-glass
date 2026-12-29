@@ -117,9 +117,9 @@ return function(tools, reach)
 				if kind == "message" then
 					local number = number_of(answer.number) or heard + 1
 					heard = number
-					own.heard({ is = "message", message_number = number, stands_from = number_of(answer.from) or number, written_by = answer.by == "us" and "us" or "program", message_text = body, told_at_unix_seconds = number_of(answer.at) or 0, lost_messages = number_of(answer.lost) or 0 })
+					own.heard({ is = "message", message_number = number, stands_from = number_of(answer.from) or number, written_by = answer.by == "us" and "us" or "program", message_text = body, told_at_unix_seconds = number_of(answer.at) or 0 })
 				elseif kind == "up to now" then
-					if not was_up_to_now then own.heard({ is = "up to now" }) end
+					if not was_up_to_now then own.heard({ is = "up to now", last_by_us = number_of(answer.last_by_us) or 0, lost_messages = number_of(answer.lost) or 0, is_ended_by_then = answer.has_ended == true }) end
 					was_up_to_now = true
 				elseif kind == "full" then own.heard({ is = "full", has_to_wait = answer.is_full == true })
 				elseif kind == "ended" then finish({ is = "ended", exit_status = number_of(answer.exit_code), ended_by_signal = number_of(answer.signal), end_reason = text_of(answer.why), last_said = text_of(answer.said) or "", was_asked = answer.was_asked == true })
@@ -135,12 +135,15 @@ return function(tools, reach)
 				else told(trouble(answer)) end
 			end })
 		end, shorten_messages = function(shortening, told)
-			return change(told, function()
+			return ask({ has_many_answers = false, take_answer = function(answer)
+				local fullness = { is = "full", has_to_wait = answer.is_full == true } --: is(fullness, kept_programs.Fullness)
+				if answer.is == "done" then told(results.done(fullness)) else told(trouble(answer)) end
+			end, put_request = function()
 				local numbers, text = {}, shortening.stand_in_text
 				--: is(numbers, List(Json))
 				for i, one in ipairs(shortening.shortened_numbers) do numbers[i] = one end
 				return { does = "shorten", program_id = id, numbers = { is = "list", items = numbers }, is_loss = shortening.is_loss, has_text = text ~= nil }, text or ""
-			end)
+			end })
 		end, end_program = function(patience_ms, told) return change(told, function() return { does = "end", program_id = id, patience_ms = patience_ms }, "" end) end,
 			remove_program = function(told) return change(told, function() return { does = "remove", program_id = id }, "" end) end }
 	end
