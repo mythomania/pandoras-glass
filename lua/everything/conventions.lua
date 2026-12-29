@@ -118,8 +118,17 @@ return {
 		["lua/in_vscode/child_process.lua"] = "has what Node has, under its names",
 	},
 
-	-- Whose types lua/annotated_lua/all.lua checks: all files in these directories, except those that can't be, each with the reason.
-	typed = { "lua/", "lua/annotated_lua/javascript/tests/page/" },
+	-- Whose types lua/annotated_lua/all.lua checks: all files in these directories, except those that can't be, each with the reason; and these files, in the folders below.
+	typed = { "lua/", "lua/annotated_lua/javascript/tests/page/",
+		"lua/annotated_lua/javascript/paths.lua",
+		"lua/annotated_lua/javascript/provided.lua",
+		"lua/annotated_lua/javascript/refusals.lua",
+		"lua/annotated_lua/javascript/tests/written.lua",
+		"lua/annotated_lua/library.lua",
+		"lua/annotated_lua/tests/attacks.lua",
+		"lua/annotated_lua/tests/cases.lua",
+		"lua/annotated_lua/tests/known.lua",
+	},
 	-- Folders in those whose files have no types yet. Of two folders that a file is in, the longer one decides.
 	not_yet_typed = { "lua/annotated_lua/", "lua/everything_tests/",
 		"lua/bind/from_headers/", "lua/gpu/from_khronos/", "lua/dbus/from_descriptions/", "lua/commands/from_manuals/", "lua/net/from_specifications/", "lua/watching_from_annotations/", "lua/web/carried_from_annotations/", "lua/windows/packaged/", "lua/unicode/from_ucd/", "lua/built_from_source/" },
