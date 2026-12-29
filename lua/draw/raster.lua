@@ -377,13 +377,8 @@ function M.image(s, src, w, h, x, y, is_opaque)
 		local so = (yy - y) * w - x
 		local dst = yy * stride
 		for xx = ax0, ax1 - 1 do
-			local c = src:get(so + xx)
-			local a = rshift(c, 24)
-			if a == 255 then
-				px:set(dst + xx, c)
-			elseif a > 0 then
-				px:set(dst + xx, over(px:get(dst + xx), c))
-			end
+			-- Also where it's opaque or empty: telling those apart takes longer than calculating them.
+			px:set(dst + xx, over(px:get(dst + xx), src:get(so + xx)))
 		end
 	end
 end
