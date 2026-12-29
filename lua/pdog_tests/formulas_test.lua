@@ -1,11 +1,18 @@
 -- Formulas: what is read of TeX, MathML and Word's formulas, and that all of it is laid out and drawn, also with a font that has no table for formulas.
-local support = ...
+local handed = require("pdog_tests.handed")
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 local display = require("draw.list")
+local fonts = require("text.fonts")
 local formulas = require("pages.formulas")
+local laid_out = require("pages.formulas.laid")
+local layouts = require("text.layout")
 local letters = require("pages.formulas.letters")
 local raster = require("draw.raster")
 local trees = require("pages.tree")
 local utf8 = require("unicode.utf8")
+
+--: extends(fonts.FontList, layouts.Fonts)
 
 local M = {}
 local eq = support.eq
@@ -35,18 +42,21 @@ local MATHML = {
 }
 
 local function escaped(text) return (text:gsub("[&<\"]", { ["&"] = "&amp;", ["<"] = "&lt;", ["\""] = "&quot;" })) end
+--: is_function(escaped, { String }, { String })
 -- A slanted letter is written as such: Chromium draws "f" as 𝑓, but takes the height and depth of the upright one for it.
 local function written(node)
+	--: is(node, trees.Node)
 	if node.is == "text" then
 		local parent, text = node.parent, node.text
 		local cps = utf8.decode(text)
-		if parent.name == "mi" and #cps == 1 and not parent.attributes.mathvariant then text = utf8.char(letters.styled(cps[1], "italic")) end
+		local only = #cps == 1 and cps[1]
+		if parent and parent.name == "mi" and only and not parent.attributes.mathvariant then text = utf8.char(letters.styled(only, "italic")) end
 		return escaped(text)
 	end
 	local out, names = { "<", node.name }, {}
 	for name in pairs(node.attributes) do names[#names + 1] = name end
 	table.sort(names)
-	for _, name in ipairs(names) do out[#out + 1] = (' %s="%s"'):format(name, escaped(node.attributes[name])) end
+	for _, name in ipairs(names) do out[#out + 1] = (' %s="%s"'):format(name, escaped(node.attributes[name] or "")) end
 	out[#out + 1] = ">"
 	for _, one in ipairs(node.nodes) do out[#out + 1] = written(one) end
 	out[#out + 1] = "</" .. node.name .. ">"
@@ -55,11 +65,12 @@ end
 
 local function fonts_of(path)
 	local all = support.fonts()
-	local list = all.list({ assert(all.face(path)) })
+	local list = all.list({ assert((all.face(path))) })
 	return function() return list end
 end
 
 local function picture_of(laid, w, h, x, y)
+	--: is(laid, laid_out.Laid)
 	local surface, list = raster.new(support.memory, w, h), display.new()
 	list:fill(0, 0, w, h, 0xFFFFFFFF)
 	laid.draw(list, x, y, 0xFF000000)
@@ -105,7 +116,7 @@ function M.what_is_not_laid_out_is_named()
 end
 
 function M.words_for_those_who_do_not_see_it()
-	local options = { fonts = plain_fonts(), size = 20 }
+	local options = { fonts = plain_fonts(), size = 20 } --: is(options, laid_out.Options)
 	eq(formulas.laid(assert(formulas.read("\\frac{a}{b}", "TeX")), options).text, "\\frac{a}{b}")
 	eq(formulas.laid(assert(formulas.read("<math alttext='a over b'><mfrac><mi>a</mi><mi>b</mi></mfrac></math>", "MathML")), options).text, "a over b")
 	eq(formulas.laid(assert(formulas.read("<math><mi>x</mi><mo>=</mo><msqrt><mn>2</mn></msqrt></math>", "MathML")), options).text, "x = 2")
@@ -126,7 +137,9 @@ function M.a_font_without_a_table_for_formulas()
 	end
 	local low, high = laid("\\left(x\\right)"), laid("\\left(\\frac{\\frac{a}{b}}{\\frac{c}{d}}\\right)")
 	local function fence(one)
+		--: is(one, laid_out.Laid)
 		for _, place in ipairs(one.places) do if place.element.name == "mo" then return place.ascent + place.descent end end
+		error("no fence", 0)
 	end
 	assert(fence(high) > 2 * fence(low), "the fence doesn't grow")
 end

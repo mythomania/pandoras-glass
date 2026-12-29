@@ -1,13 +1,18 @@
 -- What lua/pdog_tests/run.lua hands each test: lua/pdog_tests/support.lua says what is in it.
 --
 --   local support = ... --: is(support, handed.Support)
+local c_harfbuzz = require("c.harfbuzz")
+local c_sqlite = require("c.sqlite")
+local fonts = require("text.fonts")
 local glyphs = require("text.glyphs")
+local harfbuzz = require("text.harfbuzz")
 local inflate = require("inflate")
 local keeping = require("ui.kept")
 local layouts = require("text.layout")
 local keyboards = require("input.keyboard")
 local libc = require("c.libc")
 local memories = require("bind.memory")
+local linux_files = require("linux.files")
 local png = require("draw.png")
 local sockets = require("linux.sockets")
 local descriptors = require("linux.descriptors")
@@ -29,6 +34,9 @@ local windows = require("window.window")
 --:     style = Function({ Optional(Number) }, { layouts.Wanted }),
 --:     weighing = Function({ Number }, { layouts.Fonts }), through_text = Function({ keeping.Saved }, { keeping.Saved }),
 --:     connections = Function({ Function({ String }, {}) }, { sockets.M, descriptors.M, Function({}, { sockets.Socket, sockets.Socket }) }),
---:     socket_pair = Function({}, { sockets.Socket, sockets.Socket }), compositor = { new = Function({ Globals }, { Compositor }) }, is_close_on_exec = Function({ Number }, { Boolean }) }
+--:     socket_pair = Function({}, { sockets.Socket, sockets.Socket }), compositor = { new = Function({ Globals }, { Compositor }) }, is_close_on_exec = Function({ Number }, { Boolean }),
+--:     architecture = String, platform = String, clock = Function({}, { Number }), now_ms = Function({}, { Number }), files = linux_files.M,
+--:     remove = Function({ Rest(String) }, {}), sqlite = c_sqlite.Library, harfbuzz = c_harfbuzz.Library, hb = harfbuzz.M,
+--:     fonts = Function({ Optional(String), Optional(fonts.System) }, { fonts.Fonts }) }
 
 return {}

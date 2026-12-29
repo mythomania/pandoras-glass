@@ -134,6 +134,7 @@ lua/annotated_lua/syntax.lua TrueNode: type from to
 lua/annotated_lua/syntax.lua UnaryNode: type from to op operand
 lua/annotated_lua/syntax.lua VarargNode: type from to
 lua/annotated_lua/syntax.lua WhileNode: type from to test body
+lua/annotated_lua/workers.lua StartedWorkers: send receive stop
 lua/apart/libraries.lua May: read write sockets network events semaphores environment may_be_open
 lua/apart/libraries.lua What: how name version path directories library may more
 lua/apart/libraries.lua Trouble: kind text domain code
@@ -912,6 +913,7 @@ lua/drawings/tools.lua Viewing: open refused
 lua/drawings/tools.lua Options: color_dialog plane origin board edit changed drag_of new_id viewing only is_always measure color size letters is_free palette ask say open pick_color saved
 lua/drawings/tools.lua Tools: tools hands shown draw resize choosers out text_item paste
 lua/drawings/tools.lua Draft: is points start from to
+lua/files/formats/zip_parts.lua Entry: crc
 lua/input/xkb.lua Decl: var
 lua/pdog/application_source.lua Options: id label scope tools load say
 lua/pdog/arranged.lua Contents: keys mark
@@ -3309,6 +3311,8 @@ lua/pdf/work.lua Font: file face bytes
 lua/pdf/work.lua Open: document pages index page
 lua/pdf/work.lua Turned: a b c d e f
 lua/pdf/work.lua -: file bytes
+lua/pdog_tests/handed.lua Support: architecture platform clock now_ms files remove sqlite harfbuzz hb fonts
+lua/pdog_tests/png_test.lua PngCase: name w h png px crc
 lua/people/in_mails.lua Options: name my_addresses
 lua/people/kept.lua Tools: random
 lua/people/kept.lua Options: tools cards format name poll_ms

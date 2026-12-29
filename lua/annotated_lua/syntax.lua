@@ -239,8 +239,8 @@ local invalid_escape_at
 -- The first byte after a line end at `position`: "\n", "\r", "\r\n" or "\n\r".
 local after_line_end
 
--- The byte there, or -1 outside of the source.
 --: ReadToken = Function({ Number }, { Number, Number })
+-- The byte there, or -1 outside of the source.
 local function byte_at(position)
 	return byte(source, position) or -1
 end

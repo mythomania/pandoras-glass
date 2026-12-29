@@ -1,5 +1,7 @@
 -- LuaJIT's own Lua files (bin/lua/jit): its options find them from any folder, and they belong to the executables of this computer.
-local support = ...
+local handed = require("pdog_tests.handed")
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 
 local eq = support.eq
 
@@ -29,7 +31,7 @@ local function with_each(body)
 	own.write("loop.lua", LOOP)
 	for _, name in ipairs({ "luajit", "luajit-gnu" }) do
 		local function run(...)
-			local ok, printed = support.run(60, "sh", "-c", 'cd "$1" && shift && exec "$@"', "sh", own.path, support.files.realpath(support.root) .. "/bin/" .. name, ...)
+			local ok, printed = support.run(60, "sh", "-c", 'cd "$1" && shift && exec "$@"', "sh", own.path, assert((support.files.realpath(support.root))) .. "/bin/" .. name, ...)
 			return printed, ok
 		end
 		local printed = run("-e", "print(1)")

@@ -1,9 +1,12 @@
 -- What comes from other programs (loose.taking) and what other programs get (loose.handing, files.passing). No program is needed for that: each part is
 -- handed what it uses.
+local handed = require("pdog_tests.handed")
 local handing = require("loose.handing")
 local passing = require("files.passing")
+local selections = require("window.selections")
 local taking = require("loose.taking")
-local support = ...
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 
 local eq, memory = support.eq, support.memory
 
@@ -19,34 +22,37 @@ end
 local function given(all)
 	local types, over = {}, { count = 0 }
 	for mime in pairs(all) do types[mime] = true end
-	return { types = types, read = function(mime, fn) fn(all[mime]) end, take = function() end, done = function() over.count = over.count + 1 end }, over
+	local from = { types = types, read = function(mime, fn) fn(all[mime]) end, take = function() end, done = function() over.count = over.count + 1 end }
+	--: is(from, selections.Given)
+	return from, over
 end
 
 local function taken(all)
 	local from, over = given(all)
-	local out, why
+	local out, why = nil, nil --: is(out, Optional(List(taking.Came))); is(why, Optional(String))
 	taking.take(from, { is_there = function(path) return path:find("^/there/") ~= nil end, later = function() end }, function(came, problem) out, why = came, problem end)
 	eq(over.count, 1)
-	return out, why
+	return assert(out), why
 end
+local function first(all) return (assert(taken(all)[1])) end
 
 function T.a_file_goes_before_its_bytes_and_these_before_words()
-	eq(taken({ ["text/uri-list"] = "#x\r\nfile:///there/a%20b.png\r\nfile://localhost/there/c\r\n", ["image/png"] = "P", ["text/plain"] = "a" })[2].path, "/there/c")
-	eq(taken({ ["text/uri-list"] = "file:///there/a%20b.png" })[1].path, "/there/a b.png")
+	eq(assert(taken({ ["text/uri-list"] = "#x\r\nfile:///there/a%20b.png\r\nfile://localhost/there/c\r\n", ["image/png"] = "P", ["text/plain"] = "a" })[2]).path, "/there/c")
+	eq(first({ ["text/uri-list"] = "file:///there/a%20b.png" }).path, "/there/a b.png")
 	-- A browser: the address of a picture beside the picture.
-	local one = taken({ ["text/uri-list"] = "https://example.org/a.png", ["image/png"] = "P", ["image/jpeg"] = "J", ["text/plain"] = "https://example.org/a.png" })[1]
+	local one = first({ ["text/uri-list"] = "https://example.org/a.png", ["image/png"] = "P", ["image/jpeg"] = "J", ["text/plain"] = "https://example.org/a.png" })
 	eq(one.bytes, "P") eq(one.type, "image/png")
-	eq(taken({ ["application/octet-stream"] = "?", ["text/plain"] = "https://example.org/a.png" })[1].bytes, "?")
-	local two = taken({ ['application/octet-stream;name="a b.png"'] = "?", ["text/plain"] = "https://example.org/a.png" })[1]
+	eq(first({ ["application/octet-stream"] = "?", ["text/plain"] = "https://example.org/a.png" }).bytes, "?")
+	local two = first({ ['application/octet-stream;name="a b.png"'] = "?", ["text/plain"] = "https://example.org/a.png" })
 	eq(two.bytes, "?") eq(two.name, "a b.png") eq(two.type, nil)
 	-- An office program: words, and a picture of them.
-	eq(taken({ ["text/rtf"] = "{", ["text/plain"] = "words", ["image/png"] = "P" })[1].text, "words")
-	eq(taken({ ["text/uri-list"] = "https://example.org/" })[1].link, "https://example.org/")
-	eq(taken({ STRING = "caf\233" })[1].text, "café")
+	eq(first({ ["text/rtf"] = "{", ["text/plain"] = "words", ["image/png"] = "P" }).text, "words")
+	eq(first({ ["text/uri-list"] = "https://example.org/" }).link, "https://example.org/")
+	eq(first({ STRING = "caf\233" }).text, "café")
 	-- What is announced isn't always there.
-	eq(taken({ ["image/png"] = "", ["text/plain"] = "words" })[1].text, "words")
+	eq(first({ ["image/png"] = "", ["text/plain"] = "words" }).text, "words")
 	local none, why = taken({ ["text/uri-list"] = "file:///elsewhere/folder" })
-	eq(#none, 0) assert(why:find("/elsewhere/folder", 1, true))
+	eq(#none, 0) assert(why and why:find("/elsewhere/folder", 1, true))
 	eq(taking.type_of(set({ "application/x-something" })), nil)
 end
 
@@ -59,13 +65,13 @@ function T.names_of_files_for_others()
 end
 
 function T.a_place_for_others_is_used_again_and_tidied()
-	local directory, now = support.directory(), support.files.stat(support.root).mtime
-	local passed = passing.new({ files = support.files, unix_time = function() return now end, directory = directory.path .. "/handed" })
-	local first = assert(passed.put("a.png", "1"))
-	local second = assert(passed.put("a.png", "2"))
+	local directory, now = support.directory(), assert((support.files.stat(support.root))).mtime
+	local passed = passing.new({ files = support.files.on_disk(), unix_time = function() return now end, directory = directory.path .. "/handed" })
+	local first = assert((passed.put("a.png", "1")))
+	local second = assert((passed.put("a.png", "2")))
 	assert(first ~= second and first:find("/a%.png$") and second:find("/a%.png$"))
 	eq(support.files.read_file(first), "1")
-	now = support.files.stat(first).mtime + 86401
+	now = assert((support.files.stat(first))).mtime + 86401
 	passed.tidy()
 	local left = support.files.read_file(first)
 	directory.remove()
@@ -74,7 +80,7 @@ end
 
 function T.what_others_ask_for_is_made_once_and_only_then()
 	local made, got = 0, {}
-	local offered = handing.file({ type = "image/gif", log = error, read = function(path) return "bytes of " .. path end, more = { { type = "image/png", bytes = function(done) done("P") end } },
+	local offered = handing.file({ type = "image/gif", log = function(text) error(text) end, read = function(path) return "bytes of " .. path, nil end, more = { { type = "image/png", bytes = function(done) done("P") end } },
 		path = function(done)
 			made = made + 1
 			done("/x/a b.gif")

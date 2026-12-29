@@ -1,8 +1,11 @@
 -- Expected pixels of CASES come from pypng (Pillow for the emoji, a CBDT
 -- glyph from Noto Color Emoji), premultiplied with exact rounding; crc is
 -- the CRC-32 of the expected uint32 array in little-endian byte order.
+local handed = require("pdog_tests.handed")
+local raster = require("draw.raster")
 local bit = require("bit")
-local support = ...
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 
 local png, zlib = support.png, support.zlib
 
@@ -10,7 +13,8 @@ local band, rshift = bit.band, bit.rshift
 local floor = math.floor
 
 local function fromhex(s)
-	return (s:gsub("..", function(h) return string.char(tonumber(h, 16)) end))
+	--: is(s, String)
+	return (s:gsub("..", function(h) return string.char(assert(tonumber(h, 16))) end))
 end
 
 local function be32(n)
@@ -23,9 +27,10 @@ end
 
 -- A zlib stream holding s in stored blocks.
 local function stored(s)
+	--: is(s, String)
 	local out, a, b = { "\120\1" }, 1, 0
 	for i = 1, #s do
-		a = (a + s:byte(i)) % 65521
+		a = (a + assert((s:byte(i)))) % 65521
 		b = (b + a) % 65521
 	end
 	local pos = 1
@@ -58,13 +63,15 @@ end
 local function refused(data, pattern)
 	local img, err = png.decode(data)
 	assert(img == nil, "decoded")
-	assert(err:find(pattern), err)
+	assert(err and err:find(pattern), err)
 end
 
 local function px_crc(img)
+	--: is(img, raster.Image)
 	return zlib.crc32(0, img.px:bytes():text(0, img.w * img.h * 4))
 end
 
+--: PngCase = { name = String, w = Number, h = Number, png = String, px = Optional(List(Number)), crc = Optional(Number) }
 local CASES = {
 	{
 		name = "ct0_d1_i0_fmixed_3x5_t", w = 3, h = 5,
@@ -644,6 +651,7 @@ local CASES = {
 			"efb3da942953a64cf90739b6716c9aa200930000000049454e44ae426082",
 	},
 }
+--: is(CASES, List(PngCase))
 
 local T = {}
 
@@ -653,9 +661,9 @@ function T.reference_images()
 		assert(img, c.name .. ": " .. tostring(err))
 		assert(img.w == c.w and img.h == c.h, c.name .. ": size")
 		if c.px then
-			for i = 1, #c.px do
+			for i, expected in ipairs(c.px) do
 				local got = img.px:get(i - 1)
-				assert(got == c.px[i], ("%s: pixel %d is %08x, expected %08x"):format(c.name, i - 1, got, c.px[i]))
+				assert(got == expected, ("%s: pixel %d is %08x, expected %08x"):format(c.name, i - 1, got, expected))
 			end
 		else
 			assert(px_crc(img) == c.crc, c.name .. ": pixels differ")
@@ -708,7 +716,7 @@ function T.refuses_bad_files()
 	decoded(ok)
 	refused("GIF89a", "not a PNG")
 	refused(ok:sub(1, -13), "truncated")
-	refused(ok:sub(1, 40) .. string.char(255 - ok:byte(41)) .. ok:sub(42), "CRC")
+	refused(ok:sub(1, 40) .. string.char(255 - assert((ok:byte(41)))) .. ok:sub(42), "CRC")
 	refused(file(ihdr(100000, 100000, 8, 6), chunk("IDAT", stored("\0"))), "too large")
 	refused(file(ihdr(0, 1, 8, 0), chunk("IDAT", stored("\0"))), "dimensions")
 	refused(file(ihdr(1, 1, 4, 2), chunk("IDAT", stored("\0\0"))), "bit depth")
