@@ -56,7 +56,7 @@ Code in C never reads an archive in the program's own process: ZIP, tar, gzip an
 
 | Format | Read by | One entry without the rest? |
 |---|---|---|
-| ZIP (also jar, apk, docx, epub, …) | our own | yes: the directory at the end is read, then only that entry |
+| ZIP (also jar, apk, vsix, docx, epub, …) | our own | yes: the directory at the end is read, then only that entry |
 | tar | our own | listing reads every header, not the contents; one entry is read directly |
 | tar.gz, tgz | our own (gzip, then tar) | no: gzip has no index. Listing unpacks all of it once in memory-sized pieces, and reading an entry unpacks everything before it. Reading on from where the last read ended doesn't start over, so unpacking all of it is one pass |
 | asar | our own | yes |

@@ -1,0 +1,211 @@
+-- The extensions of VS Code and the programs that are made from it, as extensions.extensible has them. They're only asked and changed by their own commands, which know where the extensions
+-- are: `--extensions-dir` in a wrapper, VSCODE_EXTENSIONS, a portable installation and code-server's settings can all put them elsewhere.
+--
+--   relatives.KNOWN: the names of their commands, and what people call them
+--   relatives.new({ relative, own_command, runs_in, handed_environment, event_loop, disk_files, pack_folder }) -> an ExtensibleProgram. relative: one of KNOWN. own_command: of commands.running. runs_in: where it runs
+--     handed_environment: "NAME=value" for each it is to have. It mustn't have VSCODE_IPC_HOOK_CLI, by which `code` in a terminal of its own asks the window there instead
+--     pack_folder(folder, path, told): writes a new ZIP file to `path` in which the content of `folder` is called "extension"
+--
+-- What the commands answer, tried with VS Code 1.147 and read in the source of all four (src/vs/platform/extensionManagement/common/extensionManagementCLI.ts, coder/code-server's src/node/cli.ts):
+--   --list-extensions --show-versions: a line "publisher.name@version" for each that isn't built in
+--   --locate-extension ID: the path of its folder, or nothing. It can be given several times
+--   --install-extension FILE --force: without --force, an older version isn't installed, which is only said in the output of a run that succeeds. The file's name has to end in ".vsix"
+--     One that came from a file is noted as pinned, which leaves it out of the automatic updates
+--   --install-extension ID --force: the newest version, from the marketplace that the program is set up for
+--   --uninstall-extension ID: also what is in its "extensionPack". Fails if another extension needs it
+local json = require("web.json")
+local results = require("results")
+local running = require("commands.running")
+local extensible = require("extensions.extensible")
+local manifests = require("extensions.vscode_manifest")
+local on_disk = require("files.on_disk")
+local places = require("commands.places")
+local words = require("commands.words")
+
+local M = {}
+
+--: local Nothing = results.Nothing
+--: Relative = { command_name = String, relative_name = String }
+--: RelativeParts = {
+--:   relative = Relative,
+--:   own_command = running.Program,
+--:   runs_in = places.Place,
+--:   handed_environment = List(String),
+--:   event_loop = results.Tools,
+--:   disk_files = on_disk.Files,
+--:   pack_folder = Function({ String, String, results.Told(Nothing) }, { results.Running }),
+--: }
+--: WaitingCommand = { given_words = List(String), changes_something = Boolean, tell_output = results.Told(String) }
+
+M.KNOWN = { { command_name = "code", relative_name = "VS Code" }, { command_name = "codium", relative_name = "VSCodium" }, { command_name = "openvscode-server", relative_name = "OpenVSCode Server" },
+	{ command_name = "code-server", relative_name = "code-server" } } --: is(M.KNOWN, List(Relative))
+
+local STORE = "/nix/store/"
+-- Installing can mean that others are fetched, and nothing says how far that is.
+local LIST_MS, CHANGE_MS = 60000, 600000
+-- What is kept of what a program says, in bytes.
+local MOST_SAID = 65536
+
+-- What went wrong, of all that Node.js writes on standard error.
+local function reason(said, name)
+	--: is(said, String); is(name, String)
+	if said:find("EACCES", 1, true) or said:find("EROFS", 1, true) or said:find("EPERM", 1, true) or said:find("NoPermissions", 1, true) then return "its extensions folder can't be written to" end
+	for line in said:gmatch("[^\r\n]+") do
+		if not line:find("^%s") and not line:find("Warning:", 1, true) and not line:find("^%(Use `") then
+			local text = line:gsub("^Error: ", ""):gsub("%.+$", "")
+			return name .. " says “" .. text .. "”"
+		end
+	end
+	return name .. " didn't say why"
+end
+--: is_function(reason, { String, String }, { String })
+
+local function folder_of(path) return path:match("^(.+)/[^/]+/*$") or "/" end
+--: is_function(folder_of, { String }, { String })
+
+function M.new(o)
+	--: is(o, RelativeParts)
+	local tools, disk, called = o.event_loop, o.disk_files, o.relative.relative_name
+
+	-- One command after the other, as two that change the same list of extensions could each write it without what the other did.
+	local waiting, is_busy = {}, false --: is(waiting, List(WaitingCommand))
+	local function go_on()
+		local asked = waiting[1]
+		if is_busy or not asked then return end
+		table.remove(waiting, 1)
+		is_busy = true
+		local output, said, is_late, is_over = {}, {}, false, false --: is(output, List(String)); is(said, List(String))
+		local kept_bytes = 0
+		local function late() end
+		--: is_function(late, {}, {})
+		local function finish(result)
+			--: is(result, results.Result(String))
+			if is_over then return end
+			is_over, is_busy = true, false
+			tools.wake(late, nil)
+			asked.tell_output(result)
+			go_on()
+		end
+		--: is_function(finish, { results.Result(String) }, {})
+		local arguments = {} --: is(arguments, List(words.Argument))
+		for i, one in ipairs(asked.given_words) do arguments[i] = words.raw(one) end
+		local run, why = o.own_command:run(words.call(o.own_command.name, {}, arguments), { directory = o.runs_in, environment = o.handed_environment }, { output = function(bytes) output[#output + 1] = bytes end, said = function(bytes)
+			if kept_bytes < MOST_SAID then said[#said + 1], kept_bytes = bytes, kept_bytes + #bytes end
+		end, ended = function(ending)
+			if ending.code == 0 then return finish(results.done(table.concat(output))) end
+			if is_late then
+				local text = called .. " didn't answer in time"
+				return finish(asked.changes_something and { is = "unclear", why = text } or results.failed(text))
+			end
+			finish(results.failed(reason(table.concat(said), called)))
+		end })
+		if not run then return finish(results.failed(called .. " can't be started: " .. (why or "unknown reason"))) end
+		late = function()
+			is_late = true
+			run:stop()
+		end
+		tools.wake(late, tools.now_ms() + (asked.changes_something and CHANGE_MS or LIST_MS))
+	end
+	--: is_function(go_on, {}, {})
+	-- What was begun isn't stopped halfway: nobody would know what is installed then. Only what still waits can be called off.
+	local function ask(arguments, is_change, told)
+		--: is(arguments, List(String)); is(is_change, Boolean); is(told, results.Told(String))
+		local asked = { given_words = arguments, changes_something = is_change, tell_output = told } --: is(asked, WaitingCommand)
+		waiting[#waiting + 1] = asked
+		tools.wake(go_on, tools.now_ms())
+		return { stop = function()
+			for i, one in ipairs(waiting) do
+				if one == asked then
+					table.remove(waiting, i)
+					return told({ is = "stopped" })
+				end
+			end
+		end }
+	end
+	--: is_function(ask, { List(String), Boolean, results.Told(String) }, { results.Running })
+
+	-- Why an extension's folder can't be changed, and why nothing can beside it.
+	local function fixed_by(folder)
+		--: is(folder, String)
+		local real, around = disk.realpath(folder) or folder, folder_of(folder)
+		local real_around = (disk.realpath(around) or around) .. "/"
+		if real_around:sub(1, #STORE) == STORE then return "it's managed by Nix", "its extensions are managed by Nix" end
+		if not disk.can_write(around) then return "its folder can't be written to", "its extensions folder can't be written to" end
+		if real:sub(1, #STORE) == STORE then return "it's managed by Nix", nil end
+		if disk.is_link(folder) then return "it's a link to another folder", nil end
+		return nil, nil
+	end
+	--: is_function(fixed_by, { String }, { Optional(String), Optional(String) })
+
+	local function changing(arguments, told)
+		--: is(arguments, List(String)); is(told, results.Told(Nothing))
+		return ask(arguments, true, function(result)
+			if result.is ~= "done" then return told(result) end
+			told(results.nothing)
+		end)
+	end
+	--: is_function(changing, { List(String), results.Told(Nothing) }, { results.Running })
+
+	local own = { program_id = o.relative.command_name, app_name = called, file_ending = "vsix", afterwards = "Windows of " .. called .. " that are open now may need “Restart Extensions”.", file_notice = called .. " won't update it by itself.", list_extensions = function(told)
+		local steps = results.steps()
+		steps.now(ask({ "--list-extensions", "--show-versions" }, false, function(listed)
+			if listed.is ~= "done" then return told(listed) end
+			local all, by_id, arguments = {}, {}, {} --: is(all, List(extensible.InstalledExtension)); is(by_id, Map(String, extensible.InstalledExtension)); is(arguments, List(String))
+			for line in listed.value:gmatch("[^\r\n]+") do
+				local id, version = line:match("^(%w[%w-]*%.%w[%w._-]*)@(%S+)$")
+				if id and version and not by_id[id:lower()] then
+					local one = { extension_id = id, extension_name = id, extension_version = version, extension_about = nil, extension_folder = nil, takes_along = {}, extension_fixed = nil } --: is(one, extensible.InstalledExtension)
+					all[#all + 1], by_id[id:lower()] = one, one
+					arguments[#arguments + 1], arguments[#arguments + 2] = "--locate-extension", id
+				end
+			end
+			local state = { extensions = all, program_fixed = nil } --: is(state, extensible.InstalledThere)
+			if #all == 0 then return told(results.with_losses(state, {})) end
+			steps.now(ask(arguments, false, function(located)
+				if located.is ~= "done" then return told(located) end
+				local losses, packs = {}, {} --: is(losses, List(results.Loss)); is(packs, Map(String, List(String)))
+				for path in located.value:gmatch("[^\r\n]+") do
+					local manifest = path:sub(1, 1) == "/" and manifests.read(disk.read_file(path .. "/package.json") or "", disk.read_file(path .. "/package.nls.json")) or nil
+					local one = manifest and by_id[manifest.claimed_id:lower()]
+					if manifest and one then
+						local own_reason, reason_of_all = fixed_by(path)
+						one.extension_name, one.extension_about, one.extension_folder, one.extension_fixed = manifest.claimed_name, manifest.claimed_about, path, own_reason
+						state.program_fixed = state.program_fixed or reason_of_all
+						packs[manifest.claimed_id:lower()] = manifest.brought_ids
+					end
+				end
+				for _, one in ipairs(all) do
+					if not one.extension_folder then
+						losses[#losses + 1] = { what = one.extension_id .. " in " .. called, why = "its folder can't be read" }
+						one.extension_fixed = "its folder can't be found"
+					end
+					local taken = { [one.extension_id:lower()] = true } --: is(taken, Set(String))
+					local function take(id)
+						--: is(id, String)
+						for _, other in ipairs(packs[id] or {}) do
+							local found = by_id[other:lower()]
+							if found and not taken[other:lower()] then
+								taken[other:lower()] = true
+								one.takes_along[#one.takes_along + 1] = found.extension_id
+								take(other:lower())
+							end
+						end
+					end
+					--: is_function(take, { String }, {})
+					take(one.extension_id:lower())
+				end
+				told(results.with_losses(state, losses))
+			end))
+		end))
+		return steps.running
+	end, install_file = function(path, told) return changing({ "--install-extension", path, "--force" }, told) end, remove_extension = function(id, told) return changing({ "--uninstall-extension", id }, told) end,
+		update_extension = function(id, told) return changing({ "--install-extension", id, "--force" }, told) end, pack_extension = function(extension, path, told)
+			local folder = extension.extension_folder
+			if not folder then return results.later(tools, told, results.failed("its folder can't be found")) end
+			return o.pack_folder(folder, path, told)
+		end } --: is(own, extensible.ExtensibleProgram)
+	return own
+end
+--: is_function(M.new, { RelativeParts }, { extensible.ExtensibleProgram })
+
+return M

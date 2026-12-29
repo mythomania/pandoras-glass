@@ -121,6 +121,7 @@ To check when building: whether `tools/carried` generates for a type function li
 - **Opening a row** opens a page (`ways/software.lua`, through the Way for documents as a character card): a table of what the columns have, then "Files" and "Settings" (links that open the folders), "Running" (links to rows of "Running programs"), "Needed by" and "Needs" (links to rows of this list), and "Changes": what installing, updating and removing through the source needs. A settings folder that was only found by its name says "(found by name)".
 - **Icons of rows:** `everything/smalls.lua` made previews only for files and folders. A thing that is neither is now handed to the Way that shows its type, if that Way has `small`; the software row's reads the icon file that the row names.
 - **In the search window** it's a source like the running programs ("Installed software", `software NAME` or `package NAME`): rows by their names, with the note "Installed · Version 1.2 · Source NixOS". It answers from what was read last.
+- **"Extensions"** is such a list too, of the extensions of other programs: [extensions.md](extensions.md). It isn't a source of the search window, as each search would start those programs.
 - **Tried** against a made-up system (`tools/software/trial_root.js`) in the box, and read-only against this computer without a window (counts only). What was pressed and what wasn't is in software.md.
 
 ## As built: drives

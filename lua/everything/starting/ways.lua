@@ -15,6 +15,7 @@ local display = require("draw.list")
 local document_ways = require("everything.ways.data")
 local drawn_document = require("everything.drawn_document")
 local elements = require("ui.elements")
+local extension_ways = require("everything.ways.extension")
 local executable_facts = require("executables.reading")
 local facts = require("everything.ways.facts")
 local film_ways = require("everything.ways.film")
@@ -83,6 +84,7 @@ local web_loading = require("everything.web_loading")
 --:   index_of = Function({ String }, { Optional(file_search.Place) }),
 --:   wave_color = Function({}, { Number }),
 --:   log = Function({ String }, {}),
+--:   shown_extensions = extension_ways.ExtensionsHere,
 --:   run_way = Optional(way.Way),
 --:   text_help = Optional(Function({ way.Around, fields.Field }, {})),
 --:   repositories = Optional(repository_signs.Following),
@@ -307,6 +309,7 @@ return function(o)
 		return require("files.kinds").ending(around.thing.name) == "svg" and SVG or nil
 	end
 	local font_folder = sys.font_folder
+	local extension_views = extension_ways.new(o.shown_extensions, document_way, require("everything.starting.extensions").AT)
 	local ways = {
 		folder_way,
 		also.new(require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }), { others = { also.text(text_way, svg_of, function(around) return svg_of(around) ~= nil and view_of("svg") == "text" end), card, contents }, back = "as_picture" }),
@@ -357,6 +360,10 @@ return function(o)
 		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "drives", shows = "disks.drive_rows.Listing", row = "disks.drive_rows.Row", kind = require("everything.list_kinds").drives, labels = shipped.list_labels.drives or {}, is_place = true }),
 		-- A row of that list is opened as its folder (everything.program's lead); this shows what is known of it where it's opened as itself, such as a window from the last run.
 		require("everything.ways.row")({ id = "drive", shows = "disks.drive_rows.Row", kind = require("everything.list_kinds").drives, gone = "no longer connected", data = data_way, leaves_out = { "title" }, parent = nil }),
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "extensions", shows = "finding.listing.Listing", row = "finding.listing.Row", kind = require("everything.list_kinds").extensions, labels = shipped.list_labels.extensions or {} }),
+		extension_views.of_rows,
+		-- A .vsix file is also the ZIP archive that it is.
+		also.new(extension_views.of_files, { others = { archive_way.other(function(begins) return begins:sub(1, 2) == "PK" end, nil, nil) }, back = "as_extension" }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.

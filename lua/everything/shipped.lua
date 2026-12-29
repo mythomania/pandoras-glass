@@ -246,6 +246,7 @@ M.people = {
 	as_card = { label = "Show as card", slot_group = "view", is_here = true },
 	as_chat = { label = "Show as chat", slot_group = "view", is_here = true },
 	as_archive = { label = "Show as archive", slot_group = "view", is_here = true },
+	as_extension = { label = "Show as extension", slot_group = "view", is_here = true },
 	as_spectrogram = { label = "Show as spectrogram", slot_group = "view", is_here = true },
 	as_player = { label = "Show player", slot_group = "view", is_here = true },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
@@ -323,6 +324,7 @@ M.people = {
 	pause = { label = "Pause", slot_group = "pausing", words = "stop suspend freeze", of_interface = true },
 	go_on = { label = "Continue", slot_group = "pausing", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", shows_danger = true, words = "quit terminate close stop", of_interface = true },
+	app_extensions = { label = "Extensions", words = "apps vscode visual studio code vscodium codium openvscode code-server addons plugins vsix installed versions", is_here = true },
 	installed_software = { label = "Installed software", words = "packages apps programs package manager nix flatpak apt dpkg pacman apk appimage versions", is_here = true },
 	drives = { label = "Drives", words = "disks volumes usb stick sd card partitions devices storage mount eject removable", is_here = true },
 	mount_drive = { label = "Mount", words = "attach connect open volume", slot_group = "mounting", of_interface = true },
@@ -414,6 +416,9 @@ M.people = {
 	font_features = { label = "OpenType features", words = "font ligatures figures small capitals stylistic", is_here = true },
 	install_font = { label = "Install…", words = "font add system", is_here = true },
 	uninstall_font = { label = "Uninstall…", shows_danger = true, words = "font remove delete system", is_here = true },
+	install_extension = { label = "Install…", words = "extension vsix vscode codium add addon plugin", is_here = true },
+	uninstall_extension = { label = "Uninstall…", shows_danger = true, words = "extension remove delete vscode codium addon plugin" },
+	update_extension = { label = "Update…", words = "extension newer version upgrade vscode codium addon plugin" },
 	font_usual = { label = "Reset axes and features", words = "font default variable opentype", is_here = true },
 	turn_left = { label = "Turn left", words = "model rotate orbit", is_here = true },
 	model_light_stronger = { label = "Stronger directional light", words = "model brighter lighting sun", is_here = true },
@@ -458,6 +463,7 @@ M.list_labels = {
 	programs = { layout_for_all = "Always use this view for running programs", sort_for_all = "Always use this order for running programs", filter_always = "Always open running programs with this filter" },
 	software = { layout_for_all = "Always use this view for installed software", sort_for_all = "Always use this order for installed software", filter_always = "Always open installed software with this filter" },
 	services = { layout_for_all = "Always use this view for services", sort_for_all = "Always use this order for services", filter_always = "Always open services with this filter" },
+	extensions = { layout_for_all = "Always use this view for extensions", sort_for_all = "Always use this order for extensions", filter_always = "Always open extensions with this filter" },
 	drives = { layout_for_all = "Always use this view for drives", sort_for_all = "Always use this order for drives", filter_always = "Always open drives with this filter" },
 	sounds = { layout_for_all = "Always use this view for audio apps and devices", sort_for_all = "Always use this order for audio apps and devices", filter_always = "Always open audio apps and devices with this filter" },
 	trash = { layout_for_all = "Always use this view for the trash", sort_for_all = "Always use this order for the trash", filter_always = "Always open the trash with this filter" },
@@ -474,6 +480,7 @@ M.list_empty = {
 	history = "History is empty",
 	trash = "Trash is empty",
 	software = "No installed software",
+	extensions = "No extensions, or no app found that has some",
 }
 --: is(M.list_empty, Map(String, String))
 
@@ -512,6 +519,7 @@ local WORDS = {
 	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
 	as_card = "character card description scenario greeting first message sillytavern tavern chub",
 	as_chat = "chat log conversation messages swipes sillytavern tavern jsonl",
+	as_extension = "vsix vscode addon plugin page readme",
 	as_archive = "contents inside zip layers files open folder krita kra openraster ora",
 	as_spectrogram = "frequency spectrum fft sonogram audio clipping cutoff lossy bitrate quality",
 	as_player = "audio cover visualization back",
@@ -792,6 +800,7 @@ M.slots = {
 	["running.program_rows.Row"] = { "copy_path", "rename", "pause", "close", "open", "end_now", "ask_to_end", "find" },
 	program = { "copy_path", "copy_value", "pause", "close", "open_parent", "end_now", "ask_to_end", "find" },
 	["schedules.service_rows.Row"] = { "start_service", "enable_service", "restart_service", "close", "open", "disable_service", "stop_service", "find" },
+	["finding.listing.Row"] = { "copy_path", "rename", "update_extension", "close", "open", "remove", "uninstall_extension", "find" },
 	["disks.drive_rows.Row"] = { "copy_path", "rename", "mount_drive", "close", "open", "remove", "eject_drive", "find" },
 	["everything.sound_rows.Row"] = { "copy_path", "rename", "disconnect_all_audio", "close", "open", "remove", "undo", "find" },
 	-- The trash itself, with nothing chosen in it.
@@ -815,7 +824,7 @@ M.changes = { "save", "save_as", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
 -- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
 -- so what goes back is where the one was that led there. "next view" goes through those that show it otherwise in this order.
-M.offers = { "restart", "go_back", "go_forward", "put_back", "empty_trash", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_archive", "as_spectrogram", "as_player" }
+M.offers = { "restart", "go_back", "go_forward", "put_back", "empty_trash", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_extension", "as_archive", "as_spectrogram", "as_player" }
 --: is(M.offers, List(String))
 -- The colors that the drawing tools offer. The first is the one they begin with.
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
@@ -896,6 +905,7 @@ M.groups = {
 		stop_program
 		as_card
 		as_chat
+		as_extension
 		as_archive
 		unpack
 		compress
@@ -990,6 +1000,9 @@ M.groups = {
 		font_usual
 		install_font
 		uninstall_font
+		install_extension
+		update_extension
+		uninstall_extension
 		turn_left
 		turn_right
 		turn_up

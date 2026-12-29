@@ -9,6 +9,7 @@
 --     sounds: nil, or everything.starting.sound_connections' `listed`: what gives and takes sound as a list
 --     trash: files.trash' Trash, which is a list if it can be listed
 --     software: nil, or what everything.starting.software gives: the installed software of all sources as a list
+--     extension_list: extensions.listed_extensions': the extensions of other programs as a list. nil: no such program was found
 --     open(at, title): shows what is at an address. written(name, value): as everything.words writes a value
 --     begins: by address, as web.reaching has them. tools: actions that need no window, by the ids that everything.shipped has
 --     sources: of the search window (everything.sources), one for each list that shipped.sources names by the list's address: its rows, found by their names
@@ -24,6 +25,7 @@ local abilities = require("computer.abilities")
 local arranging = require("everything.arranging")
 local carried = require("web.carried")
 local drive_rows = require("disks.drive_rows")
+local extensions_of = require("extensions.listed_extensions")
 local folders = require("folders.folder")
 local histories = require("everything.history")
 local history_rows = require("everything.history_rows")
@@ -53,6 +55,7 @@ local trashes = require("files.trash")
 --:   sys = abilities.Computer,
 --:   sounds = Optional(sound_connections.Sounds),
 --:   software = Optional(softwares.Software),
+--:   extension_list = Optional(extensions_of.ExtensionsOfAll),
 --:   trash = trashes.Trash,
 --:   folder = Function({ String }, { folders.Folder }),
 --:   interval_ms = Function({}, { Number }),
@@ -184,6 +187,13 @@ return function(o)
 			return software.listed().list_known(told)
 		end
 		add_source(SOFTWARE, list_kinds.software, "Installed", { "version", "source" }, list_software, function(row) return row end)
+	end
+	-- It's no source of the search window: what is typed there would start each of these programs.
+	local extensions = o.extension_list
+	if extensions then
+		local starting = require("everything.starting.extensions")
+		begins[starting.AT] = function(side) return require("finding.listing_carried").Listing(side).write(extensions.rows_of_all, starting.AT) end
+		add_tool("app_extensions", starting.AT, starting.TITLE)
 	end
 	-- The trash, on a system whose trash can be listed (files.trash): a place like a folder, shown by everything.ways.trash.
 	local trashed = require("files.listed_trash").new({ trash = o.trash, at = o.folder, tools = { now_ms = o.sys.now_ms, wake = o.sys.wake } })

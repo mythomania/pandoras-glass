@@ -1,0 +1,48 @@
+-- A program that has extensions, also called add-ons or plugins: whoever has one can list and change what is installed in it. docs/extensions.md has the reasons, and which programs fit.
+--
+--   ExtensibleProgram:
+--     program_id: by which it's the same one next time, such as "code". A program that keeps extensions in several places, such as one for each profile, is one of these for each. app_name: for people
+--     file_ending: the ending of the files that install_file takes, such as "vsix". nil: none can be installed from a file
+--     afterwards: a sentence that says what else it takes until a change counts, such as a restart. nil: nothing
+--     file_notice: a sentence on what is different for an extension that was installed from a file. nil: nothing
+--     list_extensions(told): what is installed there now, with a loss for each extension that couldn't be read. Not what comes with the program itself
+--     install_file(path, told): installs the extension in this file, also over another version, newer or older. The program can add others that this one needs
+--     remove_extension(id, told). It also removes what the extension `takes_along`
+--     update_extension(id, told): the program itself fetches the newest version from where it gets its extensions, which can also be the one that is there
+--     pack_extension(extension, path, told): writes what is installed into a new file at this path, which install_file takes
+--     Each is nil where the program can't. "done" says that the program didn't report a failure: whoever has to know what is installed by then lists again
+--   InstalledThere: extensions. program_fixed: why nothing can be installed or changed there, as a clause ("its extensions are managed by Nix"); nil: as far as is known, it can. A folder that
+--     isn't known before something is in it can still refuse
+--   InstalledExtension: extension_id: unique in its program. extension_name, extension_about: as it describes itself. extension_version: nil if it doesn't say. extension_folder: where it is
+--     takes_along: the ids of other installed extensions that are removed with it. extension_fixed: why this one can't be changed or removed ("it's managed by Nix"); nil: it can
+local results = require("results")
+
+--: local Running = results.Running
+--: local Nothing = results.Nothing
+--: InstalledExtension = {
+--:   extension_id = String,
+--:   extension_name = String,
+--:   extension_version = Optional(String),
+--:   extension_about = Optional(String),
+--:   extension_folder = Optional(String),
+--:   takes_along = List(String),
+--:   extension_fixed = Optional(String),
+--: }
+--: InstalledThere = {
+--:   extensions = List(InstalledExtension),
+--:   program_fixed = Optional(String),
+--: }
+--: ExtensibleProgram = {
+--:   program_id = String,
+--:   app_name = String,
+--:   file_ending = Optional(String),
+--:   afterwards = Optional(String),
+--:   file_notice = Optional(String),
+--:   list_extensions = results.ReadOnly(Function({ results.Told(results.WithLosses(InstalledThere)) }, { Running })),
+--:   install_file = Optional(results.Idempotent(Function({ String, results.Told(Nothing) }, { Running }))),
+--:   remove_extension = Optional(results.Destructive(Function({ String, results.Told(Nothing) }, { Running }))),
+--:   update_extension = Optional(Function({ String, results.Told(Nothing) }, { Running })),
+--:   pack_extension = Optional(Function({ InstalledExtension, String, results.Told(Nothing) }, { Running })),
+--: }
+
+return {}

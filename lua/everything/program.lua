@@ -42,6 +42,7 @@ local remote_places = require("everything.remote_places")
 local set_properties = require("everything.set_properties")
 local saved_searches = require("everything.saved_searches")
 local shelves = require("everything.shelf")
+local starting_extensions = require("everything.starting.extensions")
 local starts = require("everything.asked")
 local described = require("web.described")
 local declared = require("data.declared")
@@ -211,6 +212,7 @@ local M = {}
 --:   places = Map(String, saved_searches.Place),
 --:   shelf = shelves.OnShelf,
 --:   properties = Optional(set_properties.SetProperties),
+--:   started_extensions = Optional(starting_extensions.StartedExtensions),
 --:   conditions = Optional(Function({ Function({}, { List(String) }) }, { finders.Conditions })),
 --:   searches = Optional(saved_searches.SavedSearches),
 --:   hold_ending = Optional(Function({ Boolean }, {})),
@@ -2132,8 +2134,9 @@ function M.new(o)
 		for _, one in ipairs(o.copies.actions_of(all_of_them, tell)) do out[#out + 1] = one end
 		for _, one in ipairs(o.shelf.actions_of(all_of_them, tell, whole)) do out[#out + 1] = one end
 		for _, one in ipairs(o.properties and o.properties.actions_of(all_of_them, tell) or {}) do out[#out + 1] = one end
+		for _, one in ipairs(o.started_extensions and o.started_extensions.extension_actions(all_of_them, tell) or {}) do out[#out + 1] = one end
 		return out
-	end, unpack = work.unpack, pack = work.pack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, put_back = work.put_back, again = work.again } --: is(with_copies, doing.Doing)
+	end, unpack = work.unpack, pack = work.pack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, put_back = work.put_back, again = function(data) return o.started_extensions and o.started_extensions.change_kept(data) or work.again(data) end } --: is(with_copies, doing.Doing)
 
 	local change_files = { copy = function(one, folder, told)
 		local function done(change, why) told(change, why) end

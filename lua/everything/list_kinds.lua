@@ -1,7 +1,7 @@
 -- The kinds of lists that aren't folders, as data (everything.arranging's Kind): what each can show, be sorted by and be filtered by. The id of a part is the name of the property
 -- that it shows (running.program_rows, schedules.service_rows, everything.sound_rows, everything.history_rows, software.software_rows, disks.drive_rows), and its name ends as everything.words writes its values.
 --
---   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.sounds: what gives and takes sound. list_kinds.history: the steps that can be undone and redone. list_kinds.trash: what is in the trash (files.trashed, shown by everything.ways.trash). list_kinds.software: what is installed. list_kinds.drives: the volumes of the disks. list_kinds.places: the addresses of the lists that are places, as a folder is: the drives. list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
+--   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.sounds: what gives and takes sound. list_kinds.history: the steps that can be undone and redone. list_kinds.trash: what is in the trash (files.trashed, shown by everything.ways.trash). list_kinds.software: what is installed. list_kinds.extensions: the extensions of other apps (extensions.listed_extensions). list_kinds.drives: the volumes of the disks. list_kinds.places: the addresses of the lists that are places, as a folder is: the drives. list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
 local arranging = require("everything.arranging")
 
 local M = {}
@@ -142,6 +142,23 @@ M.software = { id = "software", label = "Installed software", has_folders = fals
 	} }
 --: is(M.software, arranging.Kind)
 
+-- An app is chosen by its command, as extensions.vscode_relatives knows it.
+M.extensions = { id = "extensions", label = "Extensions", has_folders = false, words_in = nil,
+	parts = {
+		{ id = "app", name = "app", label = "App", wide = 10, begins_down = false },
+		{ id = "version", name = "version", label = "Version", wide = 7, begins_down = false },
+		{ id = "note", name = "note", label = "Description", wide = 24, begins_down = false },
+		{ id = "identifier", name = "identifier", label = "ID", wide = 16, begins_down = false },
+		{ id = "fixed", name = "fixed", label = "Can't be changed", wide = 13, begins_down = false },
+		{ id = "folder", name = "folder", label = "Folder", wide = 20, begins_down = false },
+	},
+	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
+	layout = { as = "list", tiles = "app version", list = "app version note identifier fixed", preview = "false", preview_wide = "320" },
+	groups = {
+		{ id = "app", label = "App", name = "program", is = "text", choices = { choice("code", "VS Code", nil, nil), choice("codium", "VSCodium", nil, nil), choice("openvscode-server", "OpenVSCode Server", nil, nil), choice("code-server", "code-server", nil, nil) } },
+	} }
+--: is(M.extensions, arranging.Kind)
+
 M.drives = { id = "drives", label = "Drives", has_folders = false, words_in = nil,
 	parts = {
 		{ id = "free_bytes", name = "free_bytes", label = "Free", wide = 5.5, begins_down = true },
@@ -165,7 +182,7 @@ M.drives = { id = "drives", label = "Drives", has_folders = false, words_in = ni
 -- The addresses of the lists that are places (way.View's is_place): what is opened from a row there goes on in the same window, as from a folder.
 M.places = { drives = true } --: is(M.places, Set(String))
 
-M.all = { M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.saved_search, M.software } --: is(M.all, List(arranging.Kind))
-M.every = { arranging.FOLDER, M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.saved_search, M.software } --: is(M.every, List(arranging.Kind))
+M.all = { M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.saved_search, M.software, M.extensions } --: is(M.all, List(arranging.Kind))
+M.every = { arranging.FOLDER, M.programs, M.services, M.sounds, M.drives, M.history, M.trash, M.saved_search, M.software, M.extensions } --: is(M.every, List(arranging.Kind))
 
 return M
