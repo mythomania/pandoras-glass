@@ -631,8 +631,6 @@ lua/linux/speaking.lua: Options
 lua/linux/steam_plays.lua: Options Seen
 lua/linux/supplies.lua: Machine
 lua/linux/system.lua: Options Which
-lua/linux/terminal_keeper.lua: Options
-lua/linux/terminal_keepers.lua: Options
 lua/linux/terminal_programs.lua: Options
 lua/linux/trash.lua: Options Place
 lua/linux/watching.lua: Watch Options

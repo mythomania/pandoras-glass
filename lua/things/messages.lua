@@ -16,20 +16,30 @@ function M.framed(text)
 end
 
 function M.reader()
-	local rest = ""
+	-- wanted: how many bytes there have to be before there is anything to do, so that a long message isn't copied with each piece of it that comes.
+	local parts, size, wanted = {}, 0, 0
+	--: is(parts, List(String))
 	return function(bytes)
 		--: is(bytes, String)
-		rest = rest .. bytes
 		local list, at = {}, 1
 		--: is(list, List(String))
+		parts[#parts + 1], size = bytes, size + #bytes
+		if size < wanted then return list end
+		local rest = table.concat(parts)
+		wanted = 0
 		while true do
 			local count, after = rest:match("^(%d+):()", at)
-			local size, from = tonumber(count), tonumber(after)
-			if not size or not from or from + size - 1 > #rest then break end
-			list[#list + 1] = rest:sub(from, from + size - 1)
-			at = from + size
+			local length, from = tonumber(count), tonumber(after)
+			if not length or not from then break end
+			if from + length - 1 > #rest then
+				wanted = from + length - at
+				break
+			end
+			list[#list + 1] = rest:sub(from, from + length - 1)
+			at = from + length
 		end
 		rest = rest:sub(at)
+		parts, size = { rest }, #rest
 		return list
 	end
 end

@@ -2254,6 +2254,13 @@ lua/input/xkb.lua GroupInfo: type syms acts
 lua/input/xkb.lua KeyInfo: groups vmodmap repeats range redirect
 lua/kept/text_file.lua TextFile: read change remove
 lua/kept/text_file.lua -: version text
+lua/kept_programs/kept_program.lua KeptMessage: is
+lua/kept_programs/kept_program.lua UpToNow: is
+lua/kept_programs/kept_program.lua Fullness: is
+lua/kept_programs/kept_program.lua ProgramEnded: is
+lua/kept_programs/kept_program.lua LostTrack: is
+lua/kept_programs/kept_program.lua MessageWritten: is
+lua/kept_programs/kept_program.lua OthersWrote: is
 lua/kernel/facts.lua Fact: can_read can_write factor unit
 lua/kernel/facts.lua Pattern: pattern length
 lua/kernel/netlink.lua Attribute: name number type node
@@ -2361,8 +2368,6 @@ lua/linux/steam_plays.lua Options: c memory
 lua/linux/steam_plays.lua Seen: app_id process_id
 lua/linux/supplies.lua Machine: devices look
 lua/linux/system.lua Options: collector index_keeping c hb sqlite tls memory share architecture getenv root app_id name log
-lua/linux/terminal_keeper.lua Options: c memory directory history_bytes leave_ms say
-lua/linux/terminal_keepers.lua Options: c memory architecture root socket now_ms watch directory history_bytes leave_ms
 lua/linux/terminal_programs.lua Options: c memory socket now_ms watch
 lua/linux/trash.lua Options: at files home data user zone unix_time later
 lua/linux/trash.lua Place: things notes top
