@@ -144,6 +144,11 @@ might as well think carefully about it".
 - **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", for a few of
   family and friends as well as for a company's. The assistant's: a computer gets out of a bad upgrade by itself, as nobody may be able to reach it then: it
   goes back unless the new version shows in time that it works. Open: data that a new version has converted already.
+- **A small system of its own to boot into,** "huge impact" and "pretty big", "but not necessarily high prio": "being able to, for any distro, add a boot
+  entry with a minimal immutable ish version where `everything` can run to undo an update from inside the mini version". The assistant's notes, nothing
+  tried: it uses nothing of the installed system and is never updated together with it. There has to be something to go back to, such as generations on NixOS
+  or a Btrfs snapshot; elsewhere it has to be kept before the update. In the way: encrypted disks, Secure Boot, small boot partitions, and that there is no
+  desktop for windows. It would also help with a full disk, a forgotten password, and getting files off a system that doesn't start.
 - **Going back to the app's own last version.** `bin/everything` deletes the copies of older versions that don't run, so after a broken update there is only git.
 - **Extensions of other programs:** "extension managers for various apps", "updating etc etc". First a view of `.vsix` files and installing them "into
   vscode/codium/openvscode-server/code-server, whatever's detected". The assistant's: one interface for a program that has extensions, and one list over all.
