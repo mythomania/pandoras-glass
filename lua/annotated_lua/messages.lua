@@ -436,6 +436,10 @@ end
 function messages.read_only(what)
 	return "cannot assign to " .. this(what, "this table") .. " because it is read-only"
 end
+-- type: what is readonly, as it would be written
+function messages.readonly(what, type)
+	return this(what) .. " can be changed here, but it's readonly", "write Mutable(" .. type .. ") where its type is stated, if it's meant to be changed"
+end
 -- value: the only one that the field can have, by which the cases of a OneOf are told apart
 function messages.constant(what, value)
 	return "cannot assign to " .. this(what) .. ": it is always \"" .. value .. "\" here", "make a new table with the other value"

@@ -19,6 +19,7 @@ local new_parameters = require("annotated_lua.parameters")
 local new_paths = require("annotated_lua.paths")
 local new_patterns = require("annotated_lua.patterns")
 local new_reasons = require("annotated_lua.reasons")
+local readonly = require("annotated_lua.readonly")
 
 return function(state, types, annotations, library)
 	local check_parameters, patterns = new_parameters(types), new_patterns(types)
@@ -68,6 +69,10 @@ return function(state, types, annotations, library)
 		-- letters_of: by the Function that they are of, or the call of `is_function`. type_params: those of declared types, by
 		-- the Id
 		local letters, letters_of, type_params = { names = {} }, {}, {}
+		-- What the annotation that is being read is about, for readonly.lua
+		local purpose = "declaration"
+		-- is_parameter[declaration]: whether a local is one: "given" if something else says already what it gets, as its function's signature does
+		local is_parameter = {}
 		-- untyped: what parameters.lua finds, to be reported when all types are known
 		local untyped = {}
 		local kept = file.kept
@@ -264,11 +269,11 @@ return function(state, types, annotations, library)
 
 		-- One type for all that arrives where paths meet. declaration?: of the local that has it
 		local function join(list, node, declaration)
-			local result, is_same = list[1], true
-			for _, type in ipairs(list) do
-				is_same = is_same and type == result
+			local result = list[1]
+			for index = 2, #list do
+				result = result and types.same(result, list[index])
 			end
-			if is_same then
+			if result or #list == 0 then
 				return result or var()
 			end
 			result = var()
@@ -553,6 +558,8 @@ return function(state, types, annotations, library)
 				return stated[declaration] or locals[declaration] and locals[declaration].is_ref and env[declaration] or nil
 			end
 			local object = types.expected(object_type(target.object))
+			-- If it is readonly that is an error, but not of what is written.
+			object = object and object.view_of or object
 			local key = constant_key(target)
 			if not object or object.kind ~= "table" then
 				return nil
@@ -563,6 +570,15 @@ return function(state, types, annotations, library)
 			return object.index and (object.index.value.set or object.index.value.get)
 		end
 
+		-- The type that an annotation gives a local, for another value than before: whether that can be changed has nothing to do with what was in it until then.
+		local function as_new(type)
+			if not readonly.mode then
+				return type
+			elseif type.kind == "union" and type.base then
+				return optional(as_new(type.base))
+			end
+			return types.view(type.view_of or type.viewed or type, readonly.new_place(nil, true))
+		end
 		local function assign_name(name, type, value)
 			local declaration = declarations[name]
 			local info = locals[declaration]
@@ -580,6 +596,7 @@ return function(state, types, annotations, library)
 			else
 				local wanted = stated[declaration]
 				if wanted then
+					wanted = as_new(wanted)
 					types.constrain(type, wanted, site("set", value, { target = name.name, target_node = name }))
 					type = wanted.kind == "union" and type or wanted
 				end
@@ -632,7 +649,27 @@ return function(state, types, annotations, library)
 				end
 				lose(target, changes_path, "assignment")
 			end
-			return { target = target, store = store, changes = changes_path, path = paths.of(target), count = calls.count }
+			-- What is stored there is only changeable through this place if what is read from there is, whatever it was before.
+			local function view(type)
+				if type.kind ~= "table" and type.kind ~= "union" and type.kind ~= "var" then
+					return type
+				end
+				local there
+				if object.kind == "table" then
+					local entry = not unknown_key and object.fields[key] or object.index and object.index.value
+					there = entry and entry.get
+				else
+					there = unknown_key and read_index(target, object) or not unknown_key and read_field(object, key, site("field", target.object, { key = key, whole = target }))
+				end
+				if not there then
+					return type
+				end
+				-- Not one that is changeable if nothing speaks against it: what is read there can be of a type that only another file knows.
+				local label = readonly.new_place()
+				types.constrain(there, { kind = "changed", readonly_by = label }, site("field", target.object, { key = key, whole = target }))
+				return types.view(type, label)
+			end
+			return { target = target, store = store, changes = changes_path, view = view, path = paths.of(target), count = calls.count }
 		end
 
 		-- What may have made the path of a place lead to another one, or changed what is there, since the place was found:
@@ -666,6 +703,7 @@ return function(state, types, annotations, library)
 			end
 			for index = #places, 1, -1 do
 				local path, type, value = places[index].path, get(index)
+				type = path and readonly.mode and type.kind ~= "poly" and places[index].view(type) or type
 				local node, rank
 				if path and type.kind ~= "poly" then
 					node, rank = changed_by(places[index], places)
@@ -694,7 +732,7 @@ return function(state, types, annotations, library)
 					end
 				end)
 			end
-			return goal and goal.kind == "table" and not goal.open and goal or nil
+			return goal and goal.kind == "table" and not (goal.view_of or goal).open and goal or nil
 		end
 
 		local function table_literal(node, wanted)
@@ -751,8 +789,10 @@ return function(state, types, annotations, library)
 				end
 			end
 			if goal and goal.declared then
-				types.bind(result, goal, site("literal", node))
-				return goal
+				-- It is a new one, so only what is in it can keep it from being changed, and not the place that it is written at.
+				local own = goal.view_of and types.view(goal.view_of, readonly.new_place(nil, true)) or goal
+				types.bind(result, own, site("literal", node))
+				return own
 			end
 			return result
 		end
@@ -1390,6 +1430,7 @@ return function(state, types, annotations, library)
 				func.params[#func.params + 1] = type
 				env[param], locals[param].frame = type, returns
 				local given = goal and (goal.params[#func.params] or goal.params.rest)
+				is_parameter[param] = given and "given" or true
 				if given and given.is_wrong then
 					types.give_up(type)
 				elseif given then
@@ -1495,6 +1536,14 @@ return function(state, types, annotations, library)
 				local entry = object and object.kind == "table" and object.fields[constant_key(node)]
 				return entry and entry.definition or nil
 			end
+		end
+
+		-- What the signature of the function that an expression names says, or nil.
+		local function stated_of(node)
+			if node.type == "Name" then
+				return stated[declarations[node]]
+			end
+			return object_type(node.object).fields[constant_key(node)].stated
 		end
 
 		-- Whether what an annotation is about is declared, and set if it is a field of a table that this file makes.
@@ -1669,6 +1718,22 @@ return function(state, types, annotations, library)
 			end
 			local self_type = node.method and object_type(target.object) or nil
 			self_type = self_type and self_type.instances or self_type
+			if self_type and readonly.mode then
+				-- What its annotation says of `self`, or else that it isn't changed.
+				local own = given and given.kind == "function" and given.params[1]
+				is_parameter[node] = own and "given" or true
+				local first = node.func.body[1]
+				for _, statement in ipairs(first and first.type == "Annotation" and first.statements or {}) do
+					local call_node = statement.type == "CallStatement" and statement.call
+					local of = call_node and call_node.args and call_node.args[1]
+					if of and of.type == "Name" and declarations[of] == node then
+						own = select(2, stated_type(statement)) or own
+					end
+				end
+				self_type = own and own.kind == "table" and (own.view_of or own) == self_type and own
+					-- Without an annotation it is inferred, as the parameters of any function are.
+					or types.view(self_type, readonly.new_place())
+			end
 			if is_definition then
 				define(object, key, define_function(node.func, wanted, nil, node.method and node, self_type), target, generic)
 			else
@@ -1695,7 +1760,8 @@ return function(state, types, annotations, library)
 					define(object, key, define_function(value, given), target, generic)
 					return
 				elseif object and not object.fields[key] and definition_of(value) then
-					define(object, key, definition_of(value), target, generic)
+					-- What its own signature promises holds under the new name, too. Its real type is only more exact as long as nothing is readonly.
+					define(object, key, definition_of(value), target, generic or readonly.mode and stated_of(value) or nil)
 					return
 				elseif object and not object.fields[key] and is_path(value) then
 					local type = scheme(value)
@@ -1920,7 +1986,8 @@ return function(state, types, annotations, library)
 
 		local function type_named(name_node)
 			local value, outer = found.declared_types[name_node], letters
-			letters = { names = {} }
+			local outer_purpose = purpose
+			letters, purpose = { names = {} }, "declaration"
 			if not declared[name_node] and value.type == "FunctionDecl" then
 				declared[name_node] = declare_constructor(name_node.name, value, function(begun)
 					declared[name_node], begun.file = begun, file.path
@@ -1933,7 +2000,7 @@ return function(state, types, annotations, library)
 					declared[name_node], begun.file = begun, file.path
 				end)
 			end
-			letters = outer
+			letters, purpose = outer, outer_purpose
 			return declared[name_node]
 		end
 
@@ -1941,6 +2008,13 @@ return function(state, types, annotations, library)
 			kept.type_of = type_named
 		end
 
+		local function resolve_for(what, read, ...)
+			local before = purpose
+			purpose = what
+			local result = read(...)
+			purpose = before
+			return result
+		end
 		-- What a letter that nothing declares stands for here, or nil.
 		local function letter(node)
 			local scope = letters
@@ -2000,7 +2074,16 @@ return function(state, types, annotations, library)
 		resolve, declare_type, function_type, declare_constructor = annotations(named, function(node, message, help)
 			mistakes = mistakes + 1
 			report(node, message, help)
-		end, text)
+		end, text, function(node, context)
+			local is_local = purpose == "local" or purpose == "given"
+			if is_local and context == "" then
+				return readonly.new_place(nil, purpose == "local")
+			elseif not is_local and readonly.mode == "check" then
+				return readonly.ALWAYS
+			end
+			-- What a local can be used for is what is in it can be, which is inferred. So is what a parameter can be, where its function's signature says what it gets.
+			return readonly.new_place({ path = file.path, from = node.from, to = node.to, context = purpose .. (context ~= "" and "/" .. context or ""), is_inferred = is_local })
+		end)
 
 		-- The type that an `is` or `is_function` states, and for what; or nil if the statement isn't one. Third: what it is
 		-- outside of the function that it is of. func?: that one, if it is a definition
@@ -2016,7 +2099,11 @@ return function(state, types, annotations, library)
 					letters = { names = {}, outer = letters, level = state.level + 1 }
 					letters_of[node] = letters
 				end
-				resolved[node] = name ~= "is_function" and resolve(args[2]) or function_type(args[2], args[3])
+				local id = args[1].type == "Name" and declarations[args[1]]
+				local what = name == "is_function" and "function" or args[1].type == "Index" and "is field"
+					or is_parameter[id] and (is_parameter[id] == "given" and "given" or "is parameter") or "local"
+				resolved[node] = name ~= "is_function" and resolve_for(what, resolve, args[2])
+					or resolve_for(what, function_type, args[2], args[3])
 				letters = outer
 			end
 			if func then
@@ -2160,9 +2247,9 @@ return function(state, types, annotations, library)
 			local outer = letters
 			local own = { names = {}, level = state.level + 1 }
 			letters = own
-			local lower = resolve(node.args[1])
+			local lower = resolve_for("extends", resolve, node.args[1], true)
 			own.level = nil
-			local upper = resolve(node.args[2])
+			local upper = resolve_for("extends", resolve, node.args[2], true)
 			letters = outer
 			if mistakes > before or lower.is_wrong or upper.is_wrong then
 				return
@@ -2217,7 +2304,7 @@ return function(state, types, annotations, library)
 				local wanted = upper.fields[key]
 				if wanted.is_method then
 					local func = wanted.get
-					local params = { lower, unpack(func.params, 2) }
+					local params = { types.view(lower, wanted.self_label), unpack(func.params, 2) }
 					params.rest, params.is_partial, params.is_stated = func.params.rest, func.params.is_partial, true
 					wanted = { is_method = true, get = { kind = "function", params = params, results = func.results } }
 				end
@@ -2252,7 +2339,7 @@ return function(state, types, annotations, library)
 							-- Only its types are named.
 							modules[id] = select(2, require_file(required[value], value, {}))
 						else
-							aliases[id] = resolve(value)
+							aliases[id] = resolve_for("alias", resolve, value, true)
 						end
 					end
 				else

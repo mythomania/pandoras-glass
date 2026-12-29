@@ -22,7 +22,7 @@ return function(types)
 	-- seen?: those that were looked at
 	local is_ground
 	is_ground = deep(function(type, seen)
-		seen = seen or {}
+		seen, type = seen or {}, type.view_of or type
 		if type.class or seen[type] then
 			return true
 		elseif type.kind == "var" or type.kind == "poly" or type.open or type.is_library then
@@ -159,6 +159,7 @@ return function(types)
 		local finished, tails, is_late = {}, {}, false
 		local reach
 		reach = deep(function(type, is_read, of, is_known)
+			type = type.view_of or type
 			local seen = is_read and readable or writable
 			direct[type] = direct[type] or is_read and not is_known
 			if seen[type] or type.closed or is_known and known[is_read][type] then
@@ -257,6 +258,10 @@ return function(types)
 						types.grow(lower, "seen_upper")[one] = true
 						local upper = types.grow(lower, "upper")
 						upper[#upper + 1], types.grow(lower, "upper_from")[#upper + 1] = one, one.lower_from[index]
+						if one.lower_if and one.lower_if[index] then
+							lower.upper_if = lower.upper_if or {}
+							lower.upper_if[#upper] = one.lower_if[index]
+						end
 						if writable[lower] then
 							reach(one, false, lower.found_in, direct[lower])
 						end

@@ -484,6 +484,8 @@ local function errors(source_of, types)
 				return messages.class_field(target, lhs.name, key)
 			end
 			return messages.read_only(target)
+		elseif kind == "readonly" then
+			return messages.readonly(site.target or not is_inner and is_place(site.node) and what or nil, show(lhs))
 		elseif kind == "metamethod" then
 			return messages.metamethod(key)
 		elseif kind == "late" then
@@ -666,7 +668,7 @@ local function errors(source_of, types)
 					or "value"))
 			end
 		end
-		local is_target = kind == "read-only" or kind == "tag" or kind == "no field" or kind == "metamethod"
+		local is_target = kind == "read-only" or kind == "readonly" or kind == "tag" or kind == "no field" or kind == "metamethod"
 		local node = is_target and at.target_node or (is_target or kind == "early" or kind == "unset") and at.whole
 			or wrong or at.node
 		local places = {}

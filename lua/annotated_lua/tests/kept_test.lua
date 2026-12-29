@@ -138,7 +138,11 @@ do
 	local loaded, globals = {}, outside.globals()
 	function load_inside(name)
 		local own = name:match("^annotated_lua%.(.*)$")
-		return outside.load_text(outside.read(outside.directory .. (own and "" or "../") .. (own or name):gsub("%.", "/") .. ".lua"), name, setmetatable({}, { __index = globals }))
+		local source = outside.read(outside.directory .. (own and "" or "../") .. (own or name):gsub("%.", "/") .. ".lua")
+		if name == "annotated_lua.readonly" and outside.readonly_mode then
+			source = source:gsub("mode = nil", ("mode = %q"):format(outside.readonly_mode), 1)
+		end
+		return outside.load_text(source, name, setmetatable({}, { __index = globals }))
 	end
 	function globals.require(name)
 		if name == "bit" then

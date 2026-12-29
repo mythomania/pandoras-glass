@@ -72,6 +72,7 @@
 local deep = require("annotated_lua.deep")
 local in_order = require("annotated_lua.in_order")
 local new_generics = require("annotated_lua.generics")
+local readonly = require("annotated_lua.readonly")
 
 -- The bounds of every variable that has none yet, and what it has seen: most never get any. `types.grow` gives a
 -- variable its own before one is added; whoever adds one without it fails here.
@@ -100,7 +101,9 @@ return function(state)
 	-- In a demand: nothing may arrive.
 	local NOTHING = { kind = "nothing" }
 	types.SOME = { kind = "some" }
-	types.ONCE = { types.NUMBER, types.STRING, types.BOOLEAN, types.NIL, types.TOP, types.UNKNOWN, UNKNOWN_ARGUMENT, NOTHING,
+	-- In a demand: whoever has the value may change it. What a method gets that changes what it is called on. readonly_by?: only if that gets changeable
+	types.CHANGED = { kind = "changed" }
+	types.ONCE = { types.CHANGED, types.NUMBER, types.STRING, types.BOOLEAN, types.NIL, types.TOP, types.UNKNOWN, UNKNOWN_ARGUMENT, NOTHING,
 		types.SOME }
 	local NUMBER, STRING, BOOLEAN, NIL = types.NUMBER, types.STRING, types.BOOLEAN, types.NIL
 	local IS_NIL = { kind = "nil" }
@@ -161,7 +164,7 @@ return function(state)
 		return type.optional
 	end
 	-- Which fields a copy of a type doesn't have.
-	types.NOT_COPIED = { adjusted = true, optional = true, is_finished = true, closed = true }
+	types.NOT_COPIED = { adjusted = true, optional = true, is_finished = true, closed = true, views = true }
 
 	-- A declared OneOf whose cases aren't known yet, as they can contain it. finish_union(union, type): it is that type.
 	-- name: how it is written; of: the declared name in that
@@ -170,6 +173,15 @@ return function(state)
 	end
 	function types.finish_union(union, type)
 		union.members, union.unfinished = type.kind == "union" and type.members or { type }, nil
+		local waiting = union.waiting_views
+		union.waiting_views = nil
+		for _, one in ipairs(waiting or {}) do
+			local members = {}
+			for index, member in ipairs(union.members) do
+				members[index] = types.view(member, one.label)
+			end
+			types.finish_union(one.union, types.union(members))
+		end
 		if union.optional then
 			types.finish_union(union.optional, types.union({ type, NIL }))
 		end
@@ -177,6 +189,187 @@ return function(state)
 	local optional = types.optional
 
 	local constrain, at
+
+	-- Views -------------------------------------------------------------------------------------------------------------
+
+	-- A readonly view of a table type is { kind = "table", view_of = the type, readonly_by = the label that makes it so, see readonly.lua }. It is the same type by name and
+	-- identity: only what comes out of it is a view too, and nothing can be set in it.
+	local SAME = { name = true, declared = true, file = true, node = true, label = true, class_name = true, order = true, class = true, shape = true, literals = true }
+	local VIEW = { __index = function(view, key)
+		local base = view.view_of
+		if SAME[key] then
+			return base[key]
+		elseif key == "fields" and not base.declared then
+			return base.fields
+		elseif key == "fields" then
+			local fields = {}
+			for name, entry in in_order(base.fields) do
+				fields[name] = { get = types.view(entry.get, view.readonly_by), tag = entry.tag, is_method = entry.is_method, self_label = entry.self_label }
+			end
+			view.fields = fields
+			return fields
+		elseif key == "index" and base.index then
+			local index = base.index
+			local seen = types.view(index.key.get, view.readonly_by)
+			view.index = { key = { get = seen, set = seen }, value = { get = types.view(index.value.get, view.readonly_by) } }
+			return view.index
+		end
+	end }
+	local WEAK = { __mode = "v" }
+	-- The view of a table that is none yet.
+	function types.make_view(base, label)
+		base.views = base.views or setmetatable({}, WEAK)
+		local view = base.views[label] or setmetatable({ kind = "table", view_of = base, readonly_by = label }, VIEW)
+		base.views[label] = view
+		return view
+	end
+	-- What a type is without its view, and what makes it readonly, or nil if it can be changed.
+	local function unview(type)
+		local base = type.view_of
+		if not base then
+			return type, nil
+		end
+		return base, not readonly.is_changeable(type.readonly_by) and type.readonly_by or nil
+	end
+	types.unview = unview
+
+	-- What comes out of something readonly. Calling a function in it isn't changing it, and what a T is only the caller knows.
+	function types.view(type, label)
+		local kind = type.kind
+		if type.is_wrong or readonly.is_changeable(label) then
+			return type
+		elseif kind == "table" then
+			local base, own = unview(type)
+			return own == label and type or types.make_view(base, readonly.join(own, label))
+		elseif kind == "union" then
+			return types.view_union(type, label)
+		elseif kind == "var" then
+			local yes = types.split(type, { kind = "readonly", name = label }, state.site)
+			yes.of = yes.of or type.of
+			-- For `expected`: what is demanded of the whole is no demand of its view, but says what it is.
+			yes.view_from = type
+			return yes
+		end
+		return type
+	end
+	function types.view_union(type, label)
+		if type.viewed then
+			return types.view_union(type.viewed, readonly.join(type.readonly_by, label))
+		elseif type.views and type.views[label] then
+			return type.views[label]
+		elseif type.base then
+			return optional(types.view(type.base, label))
+		end
+		type.views = type.views or setmetatable({}, WEAK)
+		local union = type.name and types.new_union(type.name, type.of) or nil
+		type.views[label] = union
+		if union then
+			-- It is made anew from that where a T in it gets a type.
+			union.viewed, union.readonly_by = type, label
+		end
+		if type.unfinished then
+			type.waiting_views = type.waiting_views or {}
+			type.waiting_views[#type.waiting_views + 1] = { union = union, label = label }
+			return union
+		end
+		local members, is_same = {}, true
+		for index, member in ipairs(type.members) do
+			members[index] = types.view(member, label)
+			is_same = is_same and members[index] == member
+		end
+		if union then
+			types.finish_union(union, types.union(members))
+		end
+		local view = union or is_same and type or types.union(members)
+		type.views[label] = view
+		return view
+	end
+	-- What a value is that is of either type, if they only differ in what makes them readonly: then it can be changed if both can; or nil.
+	function types.same(first, second)
+		if first == second then
+			return first
+		end
+		local base, other = first.view_of or first.viewed or first, second.view_of or second.viewed or second
+		if base ~= other then
+			return nil
+		end
+		return types.view(types.view(base, first.readonly_by), second.readonly_by)
+	end
+	-- In a demand: what a readonly place takes. What a variable gets there it is.
+	local function as_demand(type, label)
+		return type.kind == "var" and type or types.view(type, label)
+	end
+
+	-- What only has to hold if a label gets changeable is compared with that label as `state.given`, and a bound that comes from it keeps it: lower_if[i] of lower[i],
+	-- upper_if[i] of upper[i].
+	local function given(label, run, ...)
+		if readonly.is_changeable(label) then
+			run(...)
+			return
+		elseif label == readonly.ALWAYS then
+			return
+		end
+		local before, fail = state.given, state.fail
+		state.given = readonly.join(before, label)
+		state.fail = function(...)
+			types.fail_if(state.given, ...)
+		end
+		run(...)
+		state.given, state.fail = before, fail
+	end
+	-- An error once a label gets changeable, or now. Then it isn't one of what is being compared any more.
+	function types.fail_if(label, ...)
+		local site, inside, is_inner, count, found = state.site, state.inside, state.is_inner, select("#", ...), { ... }
+		readonly.when(label, function()
+			local own_site, own_inside, own_inner = state.site, state.inside, state.is_inner
+			state.site, state.inside, state.is_inner = site, inside, is_inner
+			state.fail_later(unpack(found, 1, count))
+			state.site, state.inside, state.is_inner = own_site, own_inside, own_inner
+		end)
+	end
+	-- Adds a bound at the end of var[key], "lower" or "upper". `from`: its site
+	function types.add_bound(var, key, bound, from)
+		local bounds = grow(var, key)
+		bounds[#bounds + 1], grow(var, key .. "_from")[#bounds + 1] = bound, from
+		if state.given then
+			local name = key .. "_if"
+			var[name] = var[name] or {}
+			var[name][#bounds] = state.given
+		end
+	end
+	-- Whether this was seen before, for sure or given what holds now. seen: { [what] = true or { [label] = true } }
+	local function is_seen(seen, what)
+		local known = seen[what]
+		if known == true or known and state.given and known[state.given] then
+			return true
+		elseif not state.given then
+			seen[what] = true
+			return false
+		end
+		known = known or {}
+		seen[what], known[state.given] = known, true
+		return false
+	end
+
+	-- Something of this label gets where it can be changed if `to_label` can be, or for sure without one. how: "write" if it is changed right there, "same" if it is only compared
+	-- the other way around, as what is in a table that can be changed has to be of exactly one type, or else "handed"
+	local function change(table, label, to_label, how)
+		if not label then
+			return
+		end
+		local site, inside, is_inner, is_now = state.site, state.inside, state.is_inner, true
+		local node = site.target_node or site.whole or site.node
+		readonly.demand(label, readonly.join(state.given, to_label), function()
+			if is_now then
+				return state.fail("readonly", table, nil, site, site)
+			end
+			local own_site, own_inside, own_inner = state.site, state.inside, state.is_inner
+			state.site, state.inside, state.is_inner = site, inside, is_inner
+			state.fail_later("readonly", table, nil, site, site)
+			state.site, state.inside, state.is_inner = own_site, own_inside, own_inner
+		end, readonly.mode == "infer" and node and { path = site.file, from = node.from, to = node.to, how = state.given and "same" or how } or nil)
+		is_now = false
+	end
 
 	-- The `rest` of a pack that isn't known yet: a pack variable, as Luau has them for its type packs.
 	function types.tail()
@@ -260,6 +453,7 @@ return function(state)
 	-- requires, as with instances in Haskell; or nil. Of `Signal(Animal)` it is some `Signal(...)`, whose parameters are still
 	-- to be compared. Two files can each say one half of a circle. seen: what was looked at
 	local function as_parent(lower, upper, seen)
+		lower, upper = lower.view_of or lower, upper.view_of or upper
 		local source = lower.constructor or lower
 		if lower == upper or source == upper.constructor then
 			return lower
@@ -412,7 +606,9 @@ return function(state)
 				visit(one.set, true)
 			end
 		end
-		if kind == "function" then
+		if type.view_of or type.viewed then
+			visit(type.view_of or type.viewed, false)
+		elseif kind == "function" then
 			pack(type.params, true)
 			pack(type.results, false)
 		elseif type.args then
@@ -543,10 +739,10 @@ return function(state)
 		for type in pairs(generic) do
 			if type.kind == "var" then
 				if not negative[type] then
-					type.upper, type.upper_from = {}, {}
+					type.upper, type.upper_from, type.upper_if = {}, {}, nil
 				end
 				if not positive[type] then
-					type.lower, type.lower_from, type.packs = {}, {}, type.packs and {}
+					type.lower, type.lower_from, type.lower_if, type.packs = {}, {}, nil, type.packs and {}
 				end
 				type.reads, type.splits = nil, nil
 			end
@@ -555,7 +751,7 @@ return function(state)
 		-- handed on through many functions would get one for each of them, and so would each scheme on the way.
 		local function next_of(type)
 			local found = #type.upper == 1 and type.upper[1]
-			return found and found.kind == "var" and generic[found] and not positive[found] and not found.packs and not found.is_wrong
+			return found and not type.upper_if and found.kind == "var" and generic[found] and not positive[found] and not found.packs and not found.is_wrong
 				and found or nil
 		end
 		for _, type in ipairs(demanded) do
@@ -565,7 +761,7 @@ return function(state)
 			end
 			local skipped = last and next_of(last)
 			while skipped and skipped ~= last do
-				last.upper, last.upper_from = { unpack(skipped.upper) }, { unpack(skipped.upper_from) }
+				last.upper, last.upper_from, last.upper_if = { unpack(skipped.upper) }, { unpack(skipped.upper_from) }, skipped.upper_if
 				skipped = next_of(last)
 			end
 		end
@@ -640,6 +836,15 @@ return function(state)
 			if count > MOST_COPIES then
 				state.is_too_large = true
 				return var()
+			elseif type.view_of then
+				local base = copy(type.view_of)
+				copies[type] = base ~= type.view_of and base.kind == "table" and types.make_view(base, type.readonly_by)
+					or base == type.view_of and type or base
+				return copies[type]
+			elseif type.viewed then
+				local base = copy(type.viewed)
+				copies[type] = base == type.viewed and type or types.view(base, type.readonly_by)
+				return copies[type]
 			elseif type.args then
 				local args = copy_pack(type.args)
 				copies[type] = types.apply(type.constructor, args)
@@ -664,6 +869,7 @@ return function(state)
 				if #type.upper > 0 then
 					result.upper, result.upper_from = {}, {}
 				end
+				result.lower_if, result.upper_if = type.lower_if and { unpack(type.lower_if, 1, #type.lower) }, type.upper_if and { unpack(type.upper_if, 1, #type.upper) }
 				for index, bound in ipairs(type.lower) do
 					result.lower[index], result.lower_from[index] = copy(bound), type.lower_from[index]
 				end
@@ -756,6 +962,7 @@ return function(state)
 
 	-- Whether all values that can ever be in it are known, as nothing in it is still to be found out.
 	function types.is_settled(type)
+		type = type.view_of or type
 		for _, member in ipairs(type.kind == "union" and type.members or {}) do
 			if not types.is_settled(member) then
 				return false
@@ -806,6 +1013,8 @@ return function(state)
 						follow(one.upper[index], one.upper_from[index])
 					end
 				end
+			elseif one.kind == "split" and one.test.kind == "readonly" then
+				follow(one.yes, site)
 			elseif one.kind == "split" and (of_some or one.test.kind == "truthy" or one.test.kind == "nil") then
 				follow(one.yes, site)
 				follow(one.no, site)
@@ -832,7 +1041,7 @@ return function(state)
 			local kind = one.kind
 			-- What a call demands of a function isn't what the function takes.
 			if kind == "function" and not one.direct or kind == "union"
-				or kind == "table" and (one.declared or one.open or one.index) then
+				or kind == "table" and (one.declared or (one.view_of or one).open or one.index) then
 				if not found or one.declared and (not found.declared or as_parent(one, found)) then
 					found = one
 				end
@@ -844,6 +1053,9 @@ return function(state)
 				consider(lower)
 			end
 		end
+		if type.view_from and not (found and (found.view_of or found).declared) then
+			found = types.expected(type.view_from) or found
+		end
 		return found
 	end
 
@@ -852,7 +1064,7 @@ return function(state)
 	-- Whether a value of a type that isn't a variable passes a test: true, false, or nil if either is possible.
 	local function passes(type, test)
 		local kind = type.kind
-		if kind == "var" or kind == "union" then
+		if kind == "var" or kind == "union" or test.kind == "readonly" then
 			return nil
 		elseif kind == "param" then
 			-- It can be anything, but what was tested for nil is there. That it isn't `false` isn't kept.
@@ -900,6 +1112,9 @@ return function(state)
 	types.passes = passes
 
 	local function route(lhs, split, from, to)
+		if split.test.kind == "readonly" then
+			return constrain(types.view(lhs, split.test.name), split.yes, from, to)
+		end
 		local passed = passes(lhs, split.test)
 		if passed == nil and split.test.kind == "truthy" and lhs == BOOLEAN then
 			constrain(literal(true), split.yes, from, to)
@@ -932,8 +1147,9 @@ return function(state)
 	-- Whether what is of one type, but no variable or union, also is of another one, by their kinds and names: true, false, or
 	-- nil if only their parts can say so, as with two functions.
 	local function is_a(lower, upper)
+		lower, upper = lower.view_of or lower, upper.view_of or upper
 		local left, right = lower.kind, upper.kind
-		if lower == upper or right == "top" or base_of(lower) == upper then
+		if lower == upper or right == "top" or right == "changed" or base_of(lower) == upper then
 			return true
 		elseif right == "some" then
 			return left ~= "nil" and left ~= "top" and (left ~= "param" or lower.of ~= nil)
@@ -956,19 +1172,21 @@ return function(state)
 	local function constrain_union(lhs, rhs, from, to)
 		local variable, found
 		local declared, count = nil, 0
+		local own = lhs.view_of or lhs
 		for _, member in ipairs(rhs.members) do
 			if member.kind == "table" and member.declared then
 				declared, count = member, count + 1
 			end
 			if member.kind == "var" or member.kind == "top" then
 				variable = member
-			elseif is_a(lhs, member) ~= false and (member.declared or member.open
-				or lhs.kind == "function" or not (lhs.declared or lhs.bound)) then
+			elseif is_a(lhs, member) ~= false and (member.declared or (member.view_of or member).open
+				or lhs.kind == "function" or not (own.declared or own.bound)) then
 				-- The types in an annotation can be told apart, so there is only one.
 				found = found or member
 			end
 		end
-		if found and found.args and found.constructor.is_record and rhs.name then
+		local whole = found and (found.view_of or found)
+		if found and whole.args and whole.constructor.is_record and rhs.name then
 			-- The case has no name of its own.
 			local fail = state.fail
 			state.fail = function(kind, one, _, ...)
@@ -979,7 +1197,7 @@ return function(state)
 			return
 		elseif found or variable then
 			return constrain(lhs, found or variable, from, to)
-		elseif count == 1 and lhs.kind == "table" and lhs.open and not lhs.class and not lhs.instances then
+		elseif count == 1 and lhs.kind == "table" and own.open and not own.class and not own.instances then
 			-- The other cases aren't tables, so this is about its type.
 			return constrain(lhs, declared, from, to)
 		end
@@ -1137,11 +1355,20 @@ return function(state)
 	-- paper, they fit while they are being compared, if nothing else fails. What fitted once in a file fits for the rest of
 	-- it, and what didn't is an error once for each site.
 	local function compare_once(lhs, rhs, compare)
-		local compared = state.compared[lhs] or {}
+		local for_sure = state.compared[lhs]
+		if state.given and for_sure and for_sure[rhs] == true then
+			return
+		end
+		local all = state.compared
+		if state.given then
+			all[state.given] = all[state.given] or {}
+			all = all[state.given]
+		end
+		local compared = all[lhs] or {}
 		if compared[rhs] == true or compared[rhs] and compared[rhs] == state.site then
 			return
 		end
-		state.compared[lhs], compared[rhs] = compared, true
+		all[lhs], compared[rhs] = compared, true
 		local failed = state.failed
 		compare()
 		if state.failed > failed then
@@ -1255,6 +1482,7 @@ return function(state)
 	-- A table is used for something else than reading and setting its fields. All of them have to be set by then, as those
 	-- of an object in Swift before its initializer may use `self`.
 	function types.complete(table)
+		table = table.view_of or table
 		if not table.open or table.class or table.closed then
 			return
 		end
@@ -1383,6 +1611,11 @@ return function(state)
 
 	-- The type of what is read from a known field, which can be a scheme; or nil after an error
 	function types.read(table, key, wanted, from, to)
+		local base, label = unview(table)
+		if base ~= table then
+			local found = types.read(base, key, wanted, from, to)
+			return found and not (wanted and wanted.call) and types.view(found, label) or found
+		end
 		local entry, owner = field(table, key, false, to)
 		local later = table.open and not entry and (table.class or table).later[key]
 		if later then
@@ -1402,6 +1635,9 @@ return function(state)
 	-- Writes to a known field. from: where the value comes from, to: where the table does. is_followed: this runs in the
 	-- function that made the table, whenever the program gets here
 	function types.write(table, key, type, from, to, is_followed)
+		local base, label = unview(table)
+		change(table, label, nil, "write")
+		table = base
 		if METAMETHODS[key] then
 			return state.fail("metamethod", table, nil, to, from, key)
 		end
@@ -1502,6 +1738,8 @@ return function(state)
 		if table.bound or table.is_map then
 			return types.constrain(table, declared, site)
 		end
+		-- What is written for a readonly place takes readonly parts. It has to say what it is before anybody else gets it, so nobody can have it as more than that.
+		local base, label = unview(declared)
 		local before, was_inner = state.site, state.is_inner
 		state.site, state.is_inner = site, false
 		local has_extra = false
@@ -1532,11 +1770,12 @@ return function(state)
 					constrain(absent, wanted.get, site, site)
 				end
 			end
-			if wanted.set and not entry.set then
-				state.fail("read-only", table, declared, site, site, key)
-			elseif wanted.set then
+			local set = label ~= readonly.ALWAYS and base.fields[key].set
+			if set and not entry.set then
+				given(label, state.fail, "read-only", table, declared, site, site, key)
+			elseif set then
 				entry.tag = nil
-				constrain(wanted.set, entry.set, site, site)
+				given(label, constrain, set, entry.set, site, site)
 			end
 			state.inside = state.inside.outer
 		end
@@ -1554,14 +1793,15 @@ return function(state)
 	end
 	-- As constrain, but returns whether they fit so far in place of an error.
 	function types.fits(lhs, rhs, where)
-		local fail, failed, site, inside, is_inner = state.fail, state.failed, state.site, state.inside, state.is_inner
+		local fail, failed, site, inside, is_inner, later = state.fail, state.failed, state.site, state.inside, state.is_inner, state.fail_later
 		state.fail = function()
 			state.failed = state.failed + 1
 		end
+		state.fail_later = function() end
 		state.site, state.inside, state.is_inner = where, nil, false
 		constrain(lhs, rhs, where, where)
 		local does_fit = state.failed == failed
-		state.fail, state.failed, state.site, state.inside, state.is_inner = fail, failed, site, inside, is_inner
+		state.fail, state.failed, state.site, state.inside, state.is_inner, state.fail_later = fail, failed, site, inside, is_inner, later
 		return does_fit
 	end
 
@@ -1579,20 +1819,29 @@ return function(state)
 	end
 
 	-- Compares two uses of one constructor. All that is wrong with their parameters is one error, about lhs: what `own` is of.
-	local function constrain_args(own, rhs, lhs, from, to)
-		compare_once(own, rhs, function()
+	-- label?, to_label?: what makes them readonly. Where nothing can be set, a list of one type also is one of a more general one: then there is only what comes out
+	local function constrain_args(own, rhs, lhs, from, to, label, to_label)
+		compare_once(label and types.make_view(own, label) or own, to_label and types.make_view(rhs, to_label) or rhs, function()
 			local fail, has_failed, is_other_way = state.fail, false, false
-			state.fail = function()
+			state.fail = function(kind, ...)
+				if kind == "readonly" then
+					return fail(kind, ...)
+				end
 				state.failed, has_failed = state.failed + 1, true
 			end
 			for index, uses in ipairs(types.uses(own.constructor)) do
-				local given, wanted = own.args[index], rhs.args[index]
-				if uses.out and not has_failed then
-					constrain(given, wanted, from, to)
-				end
-				if uses["in"] and not has_failed then
-					constrain(wanted, given, to, from)
-					is_other_way = has_failed and uses.out
+				local one, other = own.args[index], rhs.args[index]
+				for _, way in ipairs(uses) do
+					local only_if = readonly.join(way.only_if, way.is_set and to_label)
+					if not has_failed and only_if ~= readonly.ALWAYS then
+						local by, to_by = readonly.join(way.by, way.is_data and label), readonly.join(way.by, way.is_data and to_label)
+						if way.is_in then
+							given(only_if, constrain, types.view(other, to_by), as_demand(one, by), to, from)
+							is_other_way = has_failed and uses.out
+						else
+							given(only_if, constrain, types.view(one, by), as_demand(other, to_by), from, to)
+						end
+					end
 				end
 			end
 			state.fail = fail
@@ -1602,12 +1851,28 @@ return function(state)
 		end)
 	end
 
+	-- What else has to hold for a table with an index that gets where it is only readonly so far, once it can be changed there.
+	local function constrain_changeable(lhs, rhs, from, to)
+		local index = index_of(lhs, true)
+		if not index then
+			return
+		elseif not index.value.set then
+			return state.fail("read-only", lhs, rhs, from, to)
+		end
+		constrain(rhs.index.key.set, index.key.set, to, from)
+		constrain(rhs.index.value.set, index.value.set, to, from)
+	end
+
 	-- receiver?: what a method is called on, if it isn't lhs: a string
 	local function constrain_table(lhs, rhs, from, to, receiver)
+		local whole, label, to_label = lhs, nil, nil
+		lhs, label = unview(lhs)
+		rhs, to_label = unview(rhs)
 		if rhs.declared or rhs.open then
 			local own = as_parent(lhs, rhs)
 			if own then
-				return own ~= rhs and constrain_args(own, rhs, lhs, from, to) or nil
+				change(whole, label, to_label, "handed")
+				return own ~= rhs and constrain_args(own, rhs, lhs, from, to, to_label and label, to_label) or nil
 			elseif (rhs.declared or rhs.bound) and lhs.open and not lhs.class and not lhs.instances and not lhs.bound then
 				return state.fail("untyped", lhs, rhs, from, to)
 			end
@@ -1624,17 +1889,17 @@ return function(state)
 			state.is_inner = was_inner
 			if wanted.call then
 				-- x:m(...): the method gets the x that it was found in, so each case of a union its own.
-				local func = types.read(lhs, key, wanted, from, to)
+				local func = types.read(whole, key, wanted, from, to)
 				state.is_inner = true
 				local pattern = func and func.facts and func.facts.pattern
 				if pattern then
 					func = state.signature(pattern, wanted.captures)
 				end
 				if func then
-					constrain(func, types.with_self(wanted.call, receiver or lhs, from), from, to)
+					constrain(func, types.with_self(wanted.call, receiver or whole, from), from, to)
 				end
 			elseif wanted.get then
-				local found = types.read(lhs, key, wanted, from, to)
+				local found = types.read(whole, key, wanted, from, to)
 				state.is_inner = true
 				if found then
 					-- What is in a variable has places of its own; anything else shows where it is read.
@@ -1642,11 +1907,18 @@ return function(state)
 				end
 			end
 			if wanted.set then
-				types.write(lhs, key, wanted.set, to, from)
+				types.write(whole, key, wanted.set, to, from)
 			end
 		end
 		if rhs.index then
-			local index = index_of(lhs, rhs.index.value.set ~= nil)
+			local can_be_set = rhs.index.value.set ~= nil
+			local is_set = can_be_set and not to_label
+			if can_be_set then
+				change(whole, label, to_label, rhs.shape and "handed" or "write")
+				label = to_label and label
+			end
+			-- A new table that is used as a list, a map or a set is one from then on, also where it is only read.
+			local index = index_of(lhs, is_set or can_be_set and rhs.shape ~= nil and not lhs.closed)
 			if not index then
 				return state.fail("no index", lhs, rhs, from, to)
 			end
@@ -1656,20 +1928,20 @@ return function(state)
 			if before == to and where ~= to then
 				state.site, state.is_inner = where, false
 			end
-			constrain(key.set, index.key.set, where, from)
+			constrain(key.set, readonly.mode and not is_set and as_demand(index.key.set, readonly.ALWAYS) or index.key.set, where, from)
 			state.site, state.is_inner = before, true
 			if key.get then
-				constrain(index.key.get, key.get, from, to)
+				constrain(types.view(index.key.get, label), as_demand(key.get, to_label), from, to)
 			end
 			if value.get then
-				constrain(index.value.get, optional(value.get), from, to)
+				constrain(types.view(index.value.get, label), optional(as_demand(value.get, to_label)), from, to)
 			end
-			if value.set then
-				if index.value.set then
-					constrain(value.set, index.value.set, to, from)
-				else
-					state.fail("read-only", lhs, rhs, from, to)
-				end
+			if is_set and index.value.set then
+				constrain(value.set, index.value.set, to, from)
+			elseif is_set then
+				state.fail("read-only", lhs, rhs, from, to)
+			elseif can_be_set and to_label ~= readonly.ALWAYS then
+				given(to_label, constrain_changeable, lhs, rhs, from, to)
 			end
 		end
 		state.is_inner = was_inner
@@ -1679,11 +1951,7 @@ return function(state)
 	local function is_passed(lhs, rhs)
 		local seen = state.passed[lhs] or {}
 		state.passed[lhs] = seen
-		if seen[rhs] then
-			return true
-		end
-		seen[rhs] = true
-		return false
+		return is_seen(seen, rhs)
 	end
 
 	-- Whether a closed variable tells of a value that arrives in it. seen: the variables that were visited; seen.like: the
@@ -1693,6 +1961,10 @@ return function(state)
 		seen[rhs] = true
 		for _, lower in ipairs(rhs.lower) do
 			local fits = is_a(lhs, lower)
+			if fits and lhs.view_of and lower.kind == "table" then
+				-- Whoever reads it there can only change it if they can change all that is there.
+				seen.has_view, seen.label, fits = true, readonly.join(seen.label, (select(2, unview(lower)))), false
+			end
 			if fits or lower.kind == "var" and not seen[lower] and tells(lower, lhs, seen) then
 				return true
 			elseif fits == nil or lower.class and lhs.kind == "table" then
@@ -1706,11 +1978,13 @@ return function(state)
 	local function arrive(lhs, rhs, from)
 		local failed = state.failed
 		for index = 1, #rhs.upper do
-			constrain(lhs, rhs.upper[index], from, rhs.upper_from[index])
+			given(rhs.upper_if and rhs.upper_if[index], constrain, lhs, rhs.upper[index], from, rhs.upper_from[index])
 		end
 		local seen = {}
 		if rhs.closed ~= "read" or state.failed > failed or tells(rhs, lhs, seen) then
 			return
+		elseif seen.has_view then
+			change(lhs, select(2, unview(lhs)), seen.label, "handed")
 		elseif seen.like then
 			constrain(lhs, seen.like, from, state.site)
 		else
@@ -1730,8 +2004,13 @@ return function(state)
 		elseif right == "top" then
 			return
 		elseif left == "union" then
-			if lhs.args and lhs.constructor == rhs.constructor then
-				return constrain_args(lhs, rhs, lhs, from, to)
+			local own, other = lhs.viewed or lhs, rhs.viewed or rhs
+			if own.args and own.constructor == other.constructor then
+				local label, to_label = lhs.readonly_by, rhs.readonly_by
+				label = not readonly.is_changeable(label) and label or nil
+				to_label = not readonly.is_changeable(to_label) and to_label or nil
+				change(lhs, label, to_label, "handed")
+				return constrain_args(own, other, lhs, from, to, to_label and label, to_label)
 			end
 			compare_once(lhs, rhs, function()
 				for _, member in ipairs(lhs.members) do
@@ -1741,20 +2020,18 @@ return function(state)
 		elseif left == "var" and lhs.closed and (right ~= "var" or rhs.closed) then
 			if not is_passed(lhs, rhs) then
 				for index = 1, #lhs.lower do
-					constrain(lhs.lower[index], rhs, lhs.lower_from[index], to)
+					given(lhs.lower_if and lhs.lower_if[index], constrain, lhs.lower[index], rhs, lhs.lower_from[index], to)
 				end
 			end
 		elseif left == "var" and not lhs.closed and (right ~= "var" or rhs.level <= lhs.level) then
-			if lhs.seen_upper[rhs] then
+			if is_seen(grow(lhs, "seen_upper"), rhs) then
 				return
 			end
-			grow(lhs, "seen_upper")[rhs] = true
 			adjust(rhs, lhs.level)
 			local count = #lhs.lower
-			local upper = grow(lhs, "upper")
-			upper[#upper + 1], grow(lhs, "upper_from")[#upper + 1] = rhs, to
+			types.add_bound(lhs, "upper", rhs, to)
 			for index = 1, count do
-				constrain(lhs.lower[index], rhs, lhs.lower_from[index], to)
+				given(lhs.lower_if and lhs.lower_if[index], constrain, lhs.lower[index], rhs, lhs.lower_from[index], to)
 			end
 		elseif right == "var" then
 			if left == "table" then
@@ -1763,22 +2040,24 @@ return function(state)
 			if rhs.closed then
 				return not is_passed(lhs, rhs) and arrive(lhs, rhs, from) or nil
 			end
-			if rhs.seen_lower[lhs] then
+			if is_seen(grow(rhs, "seen_lower"), lhs) then
 				return
 			end
-			grow(rhs, "seen_lower")[lhs] = true
 			from = rhs.origin or from
 			adjust(lhs, rhs.level)
 			local count = #rhs.upper
-			local lower = grow(rhs, "lower")
-			lower[#lower + 1], grow(rhs, "lower_from")[#lower + 1] = lhs, from
+			types.add_bound(rhs, "lower", lhs, from)
 			for index = 1, count do
-				constrain(lhs, rhs.upper[index], from, rhs.upper_from[index])
+				given(rhs.upper_if and rhs.upper_if[index], constrain, lhs, rhs.upper[index], from, rhs.upper_from[index])
 			end
 		elseif right == "split" then
 			route(lhs, rhs, from, to)
 		elseif right == "union" then
 			constrain_union(lhs, rhs, from, to)
+		elseif right == "changed" then
+			if left == "table" then
+				change(lhs, select(2, unview(lhs)), rhs.readonly_by, "handed")
+			end
 		elseif right == "handled" then
 			local entry = left == "table" and lhs.declared and lhs.fields[rhs.key]
 			if entry and entry.tag or rhs.is_impossible then
@@ -1825,7 +2104,7 @@ return function(state)
 	-- A variable that an error was found for fits everything from here on, as the error types of compilers do. Otherwise all
 	-- that comes to a parameter without a type would mix in what it is used for, which grows with the square of the program.
 	function types.give_up(var)
-		var.is_wrong, var.lower, var.upper, var.lower_from, var.upper_from = true, {}, {}, {}, {}
+		var.is_wrong, var.lower, var.upper, var.lower_from, var.upper_from, var.lower_if, var.upper_if = true, {}, {}, {}, {}, nil, nil
 	end
 
 	-- The only way in: checks `lhs` against `rhs` for a site { file, node, kind, ... }; see errors.lua.

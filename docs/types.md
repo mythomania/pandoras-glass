@@ -337,6 +337,35 @@ way to make an exception. It isn't about:
 
 It judges by names, not by what a condition says. So a way that can't be taken counts as well: after `if is_new then all[1] = one end`, `if not is_new then one.count = 1 end` is refused.
 
+## Readonly
+
+Not switched on yet (`mode` in `lua/annotated_lua/readonly.lua` is nil), as our code doesn't pass with it. Until then `Mutable(T)` is allowed in annotations and means `T`.
+
+With it, what an annotation names can't be changed through that place, however deep, unless it says `Mutable(...)`:
+
+```lua
+--: Line = { text = String, at = Number }
+--: Song = { name = String, lines = Mutable(List(Mutable(Line))), first = Line }
+
+--: is_function(rename, { Mutable(Song), String }, {})
+```
+
+- Whoever has a `Song` can change nothing in it. Whoever has a `Mutable(Song)` can set its fields and change `lines`, but not what is in `first`.
+- What a function in a table gives or changes when it's called is up to its own signature.
+- A `List(Dog)` can be used as a `List(Animal)` where it's readonly, as nobody can put another animal into it there.
+- Some places need no word, as the checker works out whether they are changed, and holds whoever they come from to it:
+  - `self` without an annotation
+  - what `is` says of a local
+  - what `is` says of a parameter whose function has a signature, which says it already
+- A local that gets another value starts again: what was in it before has no say in whether the new one can be changed.
+- What a function without a signature gives out of its file can be changed there if nothing in its own file speaks against it. What is in such a list or map can't, without a word.
+
+`bin/pdog start=annotated_lua.run find_mutable.lua` finds all places where `Mutable` is missing, in one pass and without changing anything; with `--check` it prints the errors as if readonly were on.
+Both read the list of files from the standard input, as `check.lua` does: `git ls-files -z '*.lua' | bin/pdog start=annotated_lua.run find_mutable.lua`
+
+How it works: each place has a label, and "if all of these can be changed, that one has to be" is kept as a clause between labels (`readonly.lua`). What a changeable table needs in addition, that its items are of
+exactly one type, is compared under the condition that it gets changeable.
+
 ## Unsupported Lua
 
 | | Instead |
@@ -593,6 +622,9 @@ Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the s
 outcome it must have, and `attacks.txt` with the errors of the refused ones. `bin/pdog start=annotated_lua.run tests/attack_test.lua` runs them all in about 3 seconds.
 `lua/annotated_lua/tests/filled_random_test.lua` does the same for "Filled first": it runs random programs that put and change tables, and none that is accepted may change one too late.
 These tests call the checker directly: they don't cover what `kept.lua` and `cache.lua` keep between runs, or `check.lua`'s workers.
+
+Readonly is tested while it's off for everything else: `readonly_test.lua` has written programs. `readonly_random_test.lua` generates some, and runs those that are accepted with every stated place watched; nobody
+may change something through a place that doesn't say `Mutable`. `readonly_growth_test.lua` and `readonly_kept_test.lua` run the measurements and the steps of the tests of those names with it.
 
 `lua/annotated_lua/tests/kept_test.lua` guards those. A result that is out of date shows as a wrong "0 errors", which no other test sees. It edits a made-up
 repository step by step (`kept_steps.lua`: 71 written steps, one for each thing a file can take of another; then random edits) and after each step runs

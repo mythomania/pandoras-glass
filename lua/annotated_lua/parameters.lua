@@ -25,7 +25,7 @@ return function(types)
 		end
 		local function visit(demand, site)
 			local kind = demand.kind
-			if kind == "prim" or kind == "literal" or kind == "table" and (demand.declared or demand.open)
+			if kind == "prim" or kind == "literal" or kind == "table" and (demand.declared or (demand.view_of or demand).open)
 				or kind == "union" and demand.name then
 				result.is_known = true
 			elseif kind == "union" then

@@ -15,12 +15,30 @@ local deep = require("annotated_lua.deep")
 local in_order = require("annotated_lua.in_order")
 local messages = require("annotated_lua.messages")
 local show = require("annotated_lua.errors").show
+local readonly = require("annotated_lua.readonly")
 
 return function(types)
 	local constants = { Number = types.NUMBER, String = types.STRING, Boolean = types.BOOLEAN, Top = types.TOP }
 
-	return function(named, report, text)
+	-- place(node, context) -> the label of readonly.lua for a place that isn't `Mutable`; nil for the library
+	return function(named, report, text, place)
 		local resolve, declare
+		-- What the types being read are for, the outermost first: "field", "item", "callback parameter" and so on.
+		local context = {}
+		local function within(what, run, ...)
+			context[#context + 1] = what
+			local result = run(...)
+			context[#context] = nil
+			return result
+		end
+		-- A type at a place of its own. is_raw: it isn't one, as with what a name is declared as: the places where that is
+		-- written decide.
+		local function viewed(node, type, is_raw)
+			if is_raw or not readonly.mode or not place or type.is_wrong or type.kind ~= "table" and type.kind ~= "union" then
+				return type
+			end
+			return types.view(type, place(node, table.concat(context, "/")))
+		end
 		-- depth: how many declarations are being read, each in the one before. unchecked: the calls of OneOf in them, whose
 		-- cases have all fields only at the end
 		local depth, unchecked = 0, {}
@@ -32,7 +50,7 @@ return function(types)
 			return types.wrong()
 		end
 
-		local function pack(node)
+		local function pack(node, what)
 			if node.type ~= "Table" then
 				fail(node, messages.type_list())
 				return {}
@@ -47,9 +65,9 @@ return function(types)
 						fail(value, messages.rest())
 						return {}
 					end
-					list.rest = resolve(value.args[1])
+					list.rest = within(what, resolve, value.args[1])
 				else
-					list[index] = resolve(value)
+					list[index] = within(what, resolve, value)
 				end
 			end
 			list.is_stated = true
@@ -93,7 +111,7 @@ return function(types)
 		-- With results, a function gives those and no more, as in Luau. Without, what it gives isn't known, as with `void` in
 		-- TypeScript. It can always get more arguments than its type states. Of the library all is known.
 		local function function_type(args, results)
-			local func = { kind = "function", params = pack(args), results = pack(results) }
+			local func = { kind = "function", params = pack(args, "parameter"), results = pack(results, "result") }
 			if text then
 				func.params.is_partial, func.results.is_exact = true, #func.results > 0
 				func.results.rest = func.results.rest or #func.results == 0 and types.UNKNOWN or nil
@@ -110,10 +128,17 @@ return function(types)
 
 		-- Constructors: the number of arguments, and what makes the type.
 		local constructors = {
-			Optional = { 1, function(node) return types.optional(resolve(node.args[1])) end },
-			List = { 1, function(node) return map_of("list", types.NUMBER, resolve(node.args[1])) end },
-			Map = { 2, function(node) return map_of("map", resolve(node.args[1]), resolve(node.args[2])) end },
-			Set = { 1, function(node) return map_of("set", resolve(node.args[1]), types.literal(true)) end },
+			Optional = { 1, function(node, is_raw) return types.optional(resolve(node.args[1], is_raw)) end },
+			Mutable = { 1, function(node) return resolve(node.args[1], true) end },
+			List = { 1, function(node, is_raw)
+				return viewed(node, map_of("list", types.NUMBER, within("item", resolve, node.args[1])), is_raw)
+			end },
+			Map = { 2, function(node, is_raw)
+				return viewed(node, map_of("map", within("key", resolve, node.args[1]), within("item", resolve, node.args[2])), is_raw)
+			end },
+			Set = { 1, function(node, is_raw)
+				return viewed(node, map_of("set", within("key", resolve, node.args[1]), types.literal(true)), is_raw)
+			end },
 			Reads = { 2, function(node)
 				local result, key = nil, resolve(node.args[1])
 				result = types.map(key, resolve(node.args[2]), false)
@@ -126,10 +151,10 @@ return function(types)
 				return result
 			end },
 			Function = { 2, function(node) return function_type(node.args[1], node.args[2]) end },
-			OneOf = { nil, function(node)
+			OneOf = { nil, function(node, is_raw)
 				local members = {}
 				for index, argument in ipairs(node.args) do
-					members[index] = resolve(argument)
+					members[index] = resolve(argument, is_raw)
 				end
 				for index, member in ipairs(members) do
 					if member.unfinished then
@@ -145,16 +170,16 @@ return function(types)
 			end },
 		}
 
-		local function applied(node, constructor)
+		local function applied(node, constructor, is_raw)
 			local args = {}
 			for index, argument in ipairs(node.args) do
-				args[index] = resolve(argument)
+				args[index] = within("argument", resolve, argument)
 			end
 			if #args ~= #constructor.params then
 				return fail(node, messages.type_arguments(constructor.name, #constructor.params,
 					"(" .. ("Number, "):rep(#constructor.params):sub(1, -3) .. ")"))
 			end
-			return types.apply(constructor, args)
+			return viewed(node, types.apply(constructor, args), is_raw)
 		end
 
 		-- What a name stands for that is written without types in parentheses.
@@ -174,18 +199,18 @@ return function(types)
 			return fail(node, messages.type_arguments(name, constructors[name][1] or 2, examples[name] or "(String)"))
 		end
 
-		resolve = deep(function(node)
+		resolve = deep(function(node, is_raw)
 			if node.type == "String" then
 				return types.literal(node.value)
 			elseif node.type == "Table" then
-				return declare("record", node, function() end)
+				return viewed(node, declare("record", node, function() end), is_raw)
 			elseif node.type == "Name" then
 				if named(node, true) and constructors[node.name] then
 					return wrong_arguments(node, node.name)
 				end
-				return named(node, true) and constants[node.name] or whole(node, named(node))
+				return named(node, true) and constants[node.name] or viewed(node, whole(node, named(node)), is_raw)
 			elseif node.type == "Index" then
-				return whole(node, named(node))
+				return viewed(node, whole(node, named(node)), is_raw)
 			elseif node.type ~= "Call" or node.callee.type ~= "Name" and node.callee.type ~= "Index" then
 				return fail(node, messages.value_as_type(text(node)))
 			end
@@ -193,7 +218,7 @@ return function(types)
 			if not constructor then
 				local type = named(node.callee, false, true)
 				if type and type.kind == "constructor" then
-					return applied(node, type)
+					return applied(node, type, is_raw)
 				elseif type then
 					fail(node.callee, messages.value_as_type(text(node.callee)))
 				end
@@ -201,13 +226,13 @@ return function(types)
 			elseif constructor[1] and #node.args ~= constructor[1] then
 				return wrong_arguments(node, node.callee.name)
 			end
-			return constructor[2](node)
+			return constructor[2](node, is_raw)
 		end)
 
 		local function read_union(name, node, begin)
 			local union = types.new_union(name, name)
 			begin(union)
-			local type = resolve(node)
+			local type = resolve(node, true)
 			if type.unfinished then
 				type = fail(node, messages.circular_type(name))
 			end
@@ -244,13 +269,19 @@ return function(types)
 				if key == nil or item.key and item.key.type ~= "String" then
 					report(item, messages.type_fields())
 				end
-				local value, entry = item.value, nil
+				local value, entry, changes = item.value, nil, false
+				if value.type == "Call" and value.callee.name == "Mutable" and value.args[1] and value.args[1].type == "Call"
+					and value.args[1].callee.name == "Method" then
+					value, changes = value.args[1], true
+				end
 				if value.type == "Call" and value.callee.name == "Method" then
 					local method = function_type(value.args[1], value.args[2])
-					table.insert(method.params, 1, types.TOP)
-					entry = { get = method, is_method = true }
+					local label = readonly.mode and not changes and place and place(value, "method self") or nil
+					local self = readonly.mode and place and (not label and types.CHANGED or label ~= readonly.ALWAYS and { kind = "changed", readonly_by = label }) or types.TOP
+					table.insert(method.params, 1, self)
+					entry = { get = method, is_method = true, self_label = label }
 				else
-					local type = resolve(value)
+					local type = within("field", resolve, value)
 					local tag = type.kind == "literal" and type.value or nil
 					entry = { get = type, set = not tag and type or nil, tag = tag }
 				end
@@ -268,7 +299,10 @@ return function(types)
 			local outer = params_read
 			params_read = {}
 			depth = depth + 1
+			local outside = context
+			context = name == "record" and context or {}
 			local type = (node.type == "Table" and read_table or read_union)(name, node, begin)
+			context = outside
 			if #params_read > 0 then
 				-- Only a part of another type can have some.
 				type = depends_on(type, params_read)
@@ -306,7 +340,10 @@ return function(types)
 			depth = depth + 1
 			local constructor = types.constructor(name, params, value.type == "Table")
 			begin(constructor)
-			local body = value.type == "Table" and read_table(name, value, function() end) or resolve(value)
+			local outside = context
+			context = {}
+			local body = value.type == "Table" and read_table(name, value, function() end) or resolve(value, true)
+			context = outside
 			if body.unfinished then
 				body = fail(value, messages.circular_type(name))
 			end
