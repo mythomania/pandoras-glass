@@ -175,8 +175,16 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   - The assistant's: both hold all the way down. A list of one type can be passed as a readonly list of a more general one. What has a
     single owner can become immutable without a copy. If an open file has to be used up exactly once, forgetting to close it is a type
     error; then a stopped function has to run to its end, as the event loop can't just forget it.
-  - The assistant's: a function that doesn't say so doesn't change what it's given, so readonly is what one gets without writing anything. About one
-    in five of those that look into a table change it (3,000 of 16,000). Readonly doesn't cover what a function in the table does when it's called.
+  - Readonly is what one gets without writing anything, "mut and immute both explicit". The assistant's, from a trial (branch `readonly`): that goes for
+    every place in an annotation, also fields, results and items: `lines = Mutable(List(Mutable(Line)))`. It says what is done through that place, not
+    whether a field can be assigned, so storing something needs no word. A table that is written out for a local can be filled by whoever wrote it.
+    Readonly doesn't cover what a function in the table does when it's called. Filling a cache counts as changing.
+  - "writeback into annotations to prevent it from changing": the checker works out where `Mutable` is needed and writes it in. From then on it compares, and
+    a function that needs more than it says is an error. What is no longer needed can be taken out by itself, except in interfaces, where it can be meant.
+  - What the trial showed on December 29: with 22,700 `Mutable` in our code and 17,300 in what is generated, all files pass, at about the same speed. A few
+    lines cause thousands of them: `lua/commands/words.lua` alone 2,240, by filling a list that is in a table already, and a few places that
+    change a `Json`, or could, about 1,900. Finding them took 19 rounds over all files and has to become one pass. Not built: writing them in, error messages, the generators.
+  - `Mutable` is only a name for now, as a refactoring can change it.
   - A table is filled, then put somewhere, and "only changed before": after that it isn't changed through the old name, whatever it was put into; if
     that can be changed, then through that. "that's linearity": putting a list somewhere uses it up, at most once; an open file is used up exactly
     once. A signature has to say whether a function borrows what it's given or keeps it.
@@ -186,7 +194,11 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     1,547 more have functions in them. With 1,618 of the first made immutable, the checker had 153 errors, 151 of them for filling a table step by step; with the
     lists in them, 677, about 360 of them for handing a list to a function that takes a `List`. Of 4,251 tables that are made in a local and put somewhere, 80 are
     changed through the local afterwards in the same function, and there are 119 such changes in functions inside.
-  - Order (the assistant's): readonly, then who has a value, from which immutable lists and closing files both follow.
+  - "Only one owner" can't hold for everything: of about 13,800 times that a table is put somewhere, it's somewhere already about 1,700 times and is of a type that
+    changes, as in `there[id], order[#order + 1] = own, own`. One owner is only asked for where it's needed: to become immutable, and for what has to be closed.
+  - Of 245 functions that return a part of what they're given, 23 have callers that change it and callers that don't. So no notation for "as changeable as what was given".
+  - Order, each step merged once it holds for all of our code ("ideally no half finished step"): filled before it's put somewhere; then the few places that cause the
+    most `Mutable`; readonly; immutable, with lists; what has to be closed.
 - **Types of our own for plain values** ("newtypes my beloved"), such as `Name`, `ReadProblem`, `Moment`, `Duration`. They cost nothing at
   runtime. Talked through on December 29, not decided as a whole; the notations are made up. So far:
   - Two kinds (the assistant's). A `Share` is a number between 0 and 1: it can be used as a number by itself, and operators on it give a number.
