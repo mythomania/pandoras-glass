@@ -124,8 +124,11 @@ return function(workshop, memory)
 			end }
 		end }, function(recorded)
 			if recorded.is ~= "done" then return told(recorded) end
-			if is_clear then recorded.value.losses[#recorded.value.losses + 1] = { what = "what could be seen through its pictures", why = "H.264 has no opacity here. There's black behind them now" } end
-			told(recorded)
+			if not is_clear then return told(recorded) end
+			local losses = {} --: is(losses, List(results.Loss))
+			for i, one in ipairs(recorded.value.losses) do losses[i] = one end
+			losses[#losses + 1] = { what = "what could be seen through its pictures", why = "H.264 has no opacity here. There's black behind them now" }
+			told(results.with_losses(recorded.value.value, losses))
 		end)
 	end }
 end

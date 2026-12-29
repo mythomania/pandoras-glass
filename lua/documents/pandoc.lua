@@ -193,10 +193,13 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 		local target = schema.items(own[3]) or {}
 		local address = schema.text(target[1]) or ""
 		if address:find("^data:") then return go(i + 1) end
-		if files and address:sub(1, #files.path) == files.path then
-			target[1] = files.before .. address:sub(#files.path + 1)
-			return go(i + 1)
+		local function put(new)
+			--: is(new, String)
+			picture.c = { is = "list", items = { own[1] or "", own[2] or "", { is = "list", items = { new, target[2] or "" } } } }
+			go(i + 1)
 		end
+		--: is_function(put, { String }, {})
+		if files and address:sub(1, #files.path) == files.path then return put(files.before .. address:sub(#files.path + 1)) end
 		local function lose(why)
 			--: is(why, String)
 			losses[#losses + 1] = { what = "a picture", content = address, why = why }
@@ -232,12 +235,10 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 						if not add_file then return lose("there is no place to work in") end
 						return steps.now(add_file({ name = called, content = content.value }, function(added)
 							if added.is ~= "done" then return fail(added) end
-							target[1] = files.before .. called
-							go(i + 1)
+							put(files.before .. called)
 						end))
 					end
-					target[1] = "data:" .. kind .. ";base64," .. hash.base64(content.value)
-					go(i + 1)
+					put("data:" .. kind .. ";base64," .. hash.base64(content.value))
 				end))
 			end))
 		end

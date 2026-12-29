@@ -69,7 +69,8 @@ return function(o)
 		local fields = {} --: is(fields, Map(String, Json))
 		if given:find("^%s*{") then
 			local read = json.read_any(given)
-			if type(read) ~= "table" or read.is ~= "object" then return refuse("The arguments of “" .. action .. "” must be a JSON object, or a path.") else fields = read.fields end
+			if type(read) ~= "table" or read.is ~= "object" then return refuse("The arguments of “" .. action .. "” must be a JSON object, or a path.") end
+			for name, value in pairs(read.fields) do fields[name] = value end
 		elseif given ~= "" then fields.thing = given end
 		-- A path after the needs, as a program adds one to its editor's command: EDITOR='everything do ask {"closing":"accepts"}' in sh's quoting.
 		if asks.TAKES_INPUT[action] and fields.thing == nil then

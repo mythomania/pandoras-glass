@@ -241,8 +241,11 @@ function M.new(opener, installing)
 			local kept = change.kept
 			local new = { text = text, stop = change.stop, brought = change.brought, kept = kept and function()
 				local all = kept()
-				if type(all) == "table" and all.is == "object" then all.fields.text = text else return all end
-				return all
+				if type(all) ~= "table" or all.is ~= "object" then return all end
+				local fields = {} --: is(fields, Map(String, json.Json))
+				for name, value in pairs(all.fields) do fields[name] = value end
+				fields.text = text
+				return { is = "object", fields = fields, order = all.order }
 			end or nil, back = then_look(change.back), forth = then_look(change.forth) } --: is(new, way.Change)
 			return new
 		end

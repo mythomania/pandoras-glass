@@ -539,8 +539,9 @@ function M.helper(options)
 			--: is(at_byte, Number); is(told, results.Told(List(helpers.Completion)))
 			local own_document, position = where(at_byte)
 			return ask_now("textDocument/completion", { textDocument = own_document, position = position }, told, function(answer)
-				local all, found = {}, items_of(answer) or items_of((fields_of(answer) or NOTHING).items) or {}
-				--: is(all, List(helpers.Completion))
+				local all, found = {}, {}
+				--: is(all, List(helpers.Completion)); is(found, List(Json))
+				for i, one in ipairs(items_of(answer) or items_of((fields_of(answer) or NOTHING).items) or {}) do found[i] = one end
 				-- What stands there already of the word: a server that doesn't say what is to be replaced means that.
 				local from_byte = at_byte
 				while from_byte > 0 and content:find("^[%w_\128-\255]", from_byte) do from_byte = from_byte - 1 end

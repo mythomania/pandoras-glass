@@ -311,7 +311,8 @@ function M.parse(format, text)
 	--: is(text, String)
 	local notes, whole, called = {}, {}, {}
 	--: is(notes, List(String)); is(whole, List(Json)); is(called, List(String))
-	--: Open = { name = String, fields = Fields }
+	-- repeated: the items of those fields that can come more than once.
+	--: Open = { name = String, fields = Fields, repeated = Map(String, List(Json)) }
 	local stack = {}
 	--: is(stack, List(Open))
 	local number = 0
@@ -324,12 +325,14 @@ function M.parse(format, text)
 		--: is(name, String)
 		--: is(value, Json)
 		--: is(is_many, Boolean)
-		local items = schema.items(open.fields[name])
+		local items = open.repeated[name]
 		if is_many and items then items[#items + 1] = value
-		elseif is_many then open.fields[name] = { is = "list", items = { value } }
+		elseif is_many then
+			local new = { value } --: is(new, List(Json))
+			open.repeated[name], open.fields[name] = new, { is = "list", items = new }
 		else
 			if open.fields[name] ~= nil then note(name .. " again in " .. open.name) end
-			open.fields[name] = value
+			open.repeated[name], open.fields[name] = nil, value
 		end
 	end
 	for line in (text:gsub("\r?\n[ \t]", "") .. "\n"):gmatch("([^\n]*)\n") do
@@ -376,7 +379,7 @@ function M.parse(format, text)
 		local content = line:sub(at + 1)
 		local open = stack[#stack]
 		if name == "BEGIN" then
-			stack[#stack + 1] = { name = content:upper(), fields = {} }
+			stack[#stack + 1] = { name = content:upper(), fields = {}, repeated = {} }
 		elseif name == "END" then
 			if not open or open.name ~= content:upper() then note("END:" .. content .. " without its BEGIN") continue end
 			table.remove(stack)
