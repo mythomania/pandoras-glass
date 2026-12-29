@@ -1,4 +1,4 @@
--- From lua/everything/sound_rows.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/everything/sound_rows.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local sound_rows = require("everything.sound_rows")
 local results = require("results")
 local watching = require("watching")

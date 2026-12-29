@@ -1,4 +1,4 @@
--- From lua/nearby/nearby_device.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/nearby/nearby_device.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local nearby_device = require("nearby.nearby_device")
 local results = require("results")
 local watching = require("watching")

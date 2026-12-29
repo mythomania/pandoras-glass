@@ -1,4 +1,4 @@
--- org.freedesktop.systemd1.Manager, made by tools/dbus/write.lua from data/dbus/org.freedesktop.systemd1.Manager.xml. Changes belong there.
+-- org.freedesktop.systemd1.Manager, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.systemd1.Manager.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: LogLevel LogTarget NNames NJobs NInstalledJobs NFailedJobs TransactionsWithOrderingCycle Progress Environment ShowStatus WatchdogLastPingTimestamp WatchdogLastPingTimestampMonotonic RuntimeWatchdogUSec RuntimeWatchdogPreUSec RuntimeWatchdogPreGovernor RebootWatchdogUSec KExecWatchdogUSec ServiceWatchdogs ControlGroup SystemState ExitCode DefaultTimeoutAbortUSec DefaultTasksMax DefaultMemoryPressureThresholdUSec DefaultMemoryPressureWatch DefaultCPUPressureThresholdUSec DefaultCPUPressureWatch DefaultIOPressureThresholdUSec DefaultIOPressureWatch ReloadCount
 local calls = require("dbus.calls")

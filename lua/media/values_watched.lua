@@ -1,4 +1,4 @@
--- From lua/media/values.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/media/values.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local values = require("media.values")
 local results = require("results")
 local watching = require("watching")

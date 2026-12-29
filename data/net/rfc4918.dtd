@@ -1,4 +1,4 @@
-<!-- From RFC4918 by tools/net/extract.lua. -->
+<!-- From RFC4918 by lua/net/from_specifications/extract.lua. -->
 <!ELEMENT activelock (lockscope, locktype, depth, owner?, timeout?, locktoken?, lockroot)>
 <!ELEMENT allprop EMPTY >
 <!ELEMENT collection EMPTY >

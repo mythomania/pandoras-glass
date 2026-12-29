@@ -1,4 +1,4 @@
--- org.freedesktop.network1.DHCPv6Client, made by tools/dbus/write.lua from data/dbus/org.freedesktop.network1.DHCPv6Client.xml. Changes belong there.
+-- org.freedesktop.network1.DHCPv6Client, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.network1.DHCPv6Client.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local live = require("dbus.live")

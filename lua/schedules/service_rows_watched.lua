@@ -1,4 +1,4 @@
--- From lua/schedules/service_rows.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/schedules/service_rows.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local service_rows = require("schedules.service_rows")
 local results = require("results")
 local watching = require("watching")

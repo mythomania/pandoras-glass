@@ -1,4 +1,4 @@
--- From lua/sounds/connections.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/sounds/connections.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local connections = require("sounds.connections")
 local results = require("results")
 local watching = require("watching")

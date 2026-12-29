@@ -15,7 +15,7 @@
 --     program_file, icon_name, said: the thing's program_file, icon_name and about, for showing it while it isn't there. Not compared: two that differ only in these
 --       are the same
 --
--- A Keeper can be carried to a window or a page (connection_keeper_carried.lua, made by tools/carried/write.lua; made again after every change here).
+-- A Keeper can be carried to a window or a page (connection_keeper_carried.lua, made by lua/web/carried_from_annotations/write.lua; made again after every change here).
 local results = require("results")
 local sound_graph = require("sounds.sound_graph")
 

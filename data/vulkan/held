@@ -1,4 +1,4 @@
-What holds each rule of usage: tools/card/rules.lua says what the words mean, and checks that none is missing.
+What holds each rule of usage: lua/gpu/from_khronos/rules.lua says what the words mean, and checks that none is missing.
 start	VkApplicationInfo-apiVersion-04010
 registry	VkApplicationInfo-pApplicationName-parameter
 registry	VkApplicationInfo-pEngineName-parameter

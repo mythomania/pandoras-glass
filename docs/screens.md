@@ -893,11 +893,11 @@ What is typed lives in our process, with its undo and its saving. No key waits f
 
 ### Calling Vulkan
 
-`tools/card/write.lua` makes the functions from what Khronos publishes for programs to read (`vk.xml`), and not from the header as for other libraries (`c.md`). There, the length of each array, what may be left out, and what ends
-an object are written down already, for all of Vulkan in one form. For other libraries, that's what the claims are for, and they're written by hand. `tools/card/chosen.lua` names the few calls, members and values that can be used
+`lua/gpu/from_khronos/write.lua` makes the functions from what Khronos publishes for programs to read (`vk.xml`), and not from the header as for other libraries (`c.md`). There, the length of each array, what may be left out, and what ends
+an object are written down already, for all of Vulkan in one form. For other libraries, that's what the claims are for, and they're written by hand. `lua/gpu/from_khronos/chosen.lua` names the few calls, members and values that can be used
 at all.
 
-**Vulkan checks nothing itself.** For the calls used here there are 3,325 rules, each with an id. `data/vulkan/held` says for each what holds it, and `tools/card/rules.lua` stops if one is missing there, as after an update:
+**Vulkan checks nothing itself.** For the calls used here there are 3,325 rules, each with an id. `data/vulkan/held` says for each what holds it, and `lua/gpu/from_khronos/rules.lua` stops if one is missing there, as after an update:
 
 | Rules | What holds them |
 |---|---|

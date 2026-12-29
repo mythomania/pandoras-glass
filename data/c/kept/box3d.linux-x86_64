@@ -1,4 +1,4 @@
-Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
+Made by lua/bind/from_headers/keep.lua. docs/c.md, "What is kept between starts"
 version box3d 0.1.0
 entry box3d box3d 0.1.0 linux-x86_64 box3d.h ; data/c/box3d/ data/c/LIBC/ ; data/c/claims/box3d/checks.claims data/c/claims/box3d/looked-up.claims ; ;
 file 748d4ec6986ac7cb
@@ -19,7 +19,7 @@ input - data/c/box3d/stdbool.h
 input - data/c/box3d/stddef.h
 input - data/c/box3d/stdint.h
 input 37095d6a98e390bf data/c/box3d/types.h
-input 2d351cb9f33a2a48 data/c/claims/box3d/checks.claims
+input 8d3930cc0ff9d8d1 data/c/claims/box3d/checks.claims
 input 9ba6b00f338848a1 data/c/claims/box3d/looked-up.claims
 input da561a739089be34 data/c/libc/features.h
 input 181e881411538b7a data/c/libc/float.h
@@ -46,9 +46,10 @@ input dc3eea9d51af83fb lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
 input 45c308858b4c1198 lua/bind/expressions.lua
 input faf66ffabb3d71a4 lua/bind/fields.lua
+input 8c4fe2fb3582ec56 lua/bind/from_headers/keep.lua
 input cf3a659c92096446 lua/bind/ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
-input c577d4625171294a lua/bind/kept.lua
+input aef0abed325ab653 lua/bind/kept.lua
 input 89b8b772fd8e59f1 lua/bind/library.lua
 input 63ed7a5e17b559ca lua/bind/passing.lua
 input 116a38d56328b82b lua/bind/plan.lua
@@ -60,7 +61,6 @@ input f0be7ebc5b12331c lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
 input e8c964f7acc29605 lua/bind/wrappers.lua
-input 8feb965c0a14ff77 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	

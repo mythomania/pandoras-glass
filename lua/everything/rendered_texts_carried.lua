@@ -1,4 +1,4 @@
--- From lua/everything/rendered_texts.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/everything/rendered_texts.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local rendered_texts = require("everything.rendered_texts")
 local json = require("web.json")

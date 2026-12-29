@@ -1,4 +1,4 @@
--- org.freedesktop.login1.User, made by tools/dbus/write.lua from data/dbus/org.freedesktop.login1.User.xml. Changes belong there.
+-- org.freedesktop.login1.User, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.login1.User.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: State Sessions
 local calls = require("dbus.calls")

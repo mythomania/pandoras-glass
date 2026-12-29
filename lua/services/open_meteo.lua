@@ -1,4 +1,4 @@
--- From open-meteo.json. Made by tools/net/module.lua: don't change it here.
+-- From open-meteo.json. Made by lua/net/from_specifications/module.lua: don't change it here.
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")

@@ -1,4 +1,4 @@
-<!-- From RFC6578 by tools/net/extract.lua. -->
+<!-- From RFC6578 by lua/net/from_specifications/extract.lua. -->
 <!ELEMENT sync-token #PCDATA> <!-- property -->
 <!ELEMENT sync-collection (sync-token, sync-level, limit?, prop)>
 <!ELEMENT sync-token CDATA> <!-- property -->

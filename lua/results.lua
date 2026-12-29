@@ -17,7 +17,7 @@
 --     resumes by itself. can_have_missed_some: events may have been missed since the interruption
 --   Login: the answer to "needs login"
 --
---   Marks for annotations. The type checker treats each as its argument; tools/watched and tools/carried read them.
+--   Marks for annotations. The type checker treats each as its argument; lua/watching_from_annotations and lua/web/carried_from_annotations read them.
 --     Content(String): written or made by a user. Watchers only get it on request. Names aren't content
 --     Password(String): never given to watchers and never cached
 --     Key(String): identifies an item among its siblings; stable and unique there

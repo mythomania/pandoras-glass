@@ -17,13 +17,13 @@ local function with_all(world) return { began = world.watcher.began, keeps_conte
 
 function M.wrappers_are_what_the_interfaces_say()
 	local function source_of(name) return support.read(support.root .. "/lua/" .. name:gsub("%.", "/") .. ".lua") end
-	local module, syntax = support.load("../../tools/watched/module.lua"), support.load("../annotated_lua/syntax.lua")
+	local module, syntax = support.load("../../lua/watching_from_annotations/module.lua"), support.load("../annotated_lua/syntax.lua")
 	local ok, paths = support.run(20, "sh", "-c", 'cd "$1/lua" && ls */*_watched.lua', "sh", support.root)
 	assert(ok, paths)
 	for path in paths:gmatch("[^\n]+") do
 		local name = path:gsub("_watched%.lua$", "")
 		eq(module.write(syntax.parse, name:gsub("/", "."), source_of) == support.read(support.root .. "/lua/" .. path), true,
-			"run bin/luajit tools/watched/write.lua, as an interface or lua/watching.lua changed: " .. path)
+			"run bin/luajit lua/watching_from_annotations/write.lua, as an interface or lua/watching.lua changed: " .. path)
 	end
 end
 

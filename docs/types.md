@@ -532,8 +532,8 @@ the cache is the same whoever wrote it. A wrong order, a process that dies or a 
     check/run format.lua --check lua/text/editor.lua   # only says which would change, and fails if one would
 
 `check/all` does the first with all files before it checks them, and `check/all --check` the second, once `formatting.is_on` in `lua/everything/conventions.lua` is true. It is false
-until all files were formatted in a commit of their own. After that commit's formatting, `tools/carried/write.lua`, `tools/card/write.lua` and `tools/claims/keep.lua` have to
-run, as what they write has hashes of sources. The generators in `tools/` format what they write by `tools/formatted.lua`, under the same setting.
+until all files were formatted in a commit of their own. After that commit's formatting, `lua/web/carried_from_annotations/write.lua`, `lua/gpu/from_khronos/write.lua` and `lua/bind/from_headers/keep.lua` have to
+run, as what they write has hashes of sources. The generators format what they write by `lua/everything/formatted_text.lua`, under the same setting.
 
 **Guarantee:** a file is only written if its tree, annotations, comments and LuaJIT's bytecode are those from before, if formatting it again changes nothing, and if nobody changed
 it meanwhile (`lua/text/source_edits.lua`; on Windows, which can't exchange two names, a change in the last instant before the rename would be lost). Any other file is named, with why.
@@ -556,7 +556,7 @@ Two are in force: a type name is declared once, and a member name is declared on
 
 - A type is the same as another where the code names it: `--: local Rect = shapes.Rect`.
 - A member is the same as that of another type where `extends` says that its type is one of those, directly or over others. The type checker compares the two in files that it checks.
-- They don't hold for files whose first line says that a program in `tools/` made them, or for those in `named_by_others`.
+- They don't hold for files whose first line says that a program of ours made them, or for those in `named_by_others`.
 
 `data/conventions/repeated_types.txt` and `data/conventions/repeated_members.txt` list what broke them when they began. An entry that no longer applies is an error, so the lists get shorter; an addition
 shows in the diff. After renaming or merging types, this removes what no longer applies, and never adds anything:

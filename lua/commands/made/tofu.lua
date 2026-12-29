@@ -1,4 +1,4 @@
--- Made by tools/commands/typed.lua from tofu apply.help, tofu init.help, tofu plan.help, tofu show.help. Change that or its sources, not this.
+-- Made by lua/commands/from_manuals/typed.lua from tofu apply.help, tofu init.help, tofu plan.help, tofu show.help. Change that or its sources, not this.
 local words = require("commands.words")
 local places = require("commands.places")
 

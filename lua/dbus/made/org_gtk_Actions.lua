@@ -1,4 +1,4 @@
--- org.gtk.Actions, made by tools/dbus/write.lua from data/dbus/org.gtk.Actions.xml. Changes belong there.
+-- org.gtk.Actions, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.gtk.Actions.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local problems = require("dbus.problems")

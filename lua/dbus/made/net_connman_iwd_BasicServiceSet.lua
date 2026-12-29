@@ -1,4 +1,4 @@
--- net.connman.iwd.BasicServiceSet, made by tools/dbus/write.lua from data/dbus/net.connman.iwd.BasicServiceSet.xml. Changes belong there.
+-- net.connman.iwd.BasicServiceSet, made by lua/dbus/from_descriptions/write.lua from data/dbus/net.connman.iwd.BasicServiceSet.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local live = require("dbus.live")

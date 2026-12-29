@@ -1,4 +1,4 @@
--- org.freedesktop.systemd1.Unit, made by tools/dbus/write.lua from data/dbus/org.freedesktop.systemd1.Unit.xml. Changes belong there.
+-- org.freedesktop.systemd1.Unit, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.systemd1.Unit.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: Following UnitFileState UnitFilePreset NeedDaemonReload Markers Refs DebugInvocation
 local calls = require("dbus.calls")

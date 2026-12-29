@@ -1,4 +1,4 @@
--- What man-pages says, read by tools/claims/write.lua from https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git
+-- What man-pages says, read by lua/bind/from_headers/write.lua from https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git
 -- Changes go into looked-up.claims, as this file is written again.
 
 --: function c.accept(sockfd, addr, addrlen)

@@ -1,4 +1,4 @@
--- What the kernel's documentation says of the files in /sys and /proc: data/kernel/facts.tsv, which tools/kernel/facts.lua took out of it.
+-- What the kernel's documentation says of the files in /sys and /proc: data/kernel/facts.tsv, which lua/kernel/from_documentation.lua took out of it.
 --
 --   facts(text) -> { of, stat }. text: of that file
 --   of(path) -> a Fact of a file in /sys, by the path that the documentation uses, as below /sys/class or /sys/bus; or nil if it says nothing

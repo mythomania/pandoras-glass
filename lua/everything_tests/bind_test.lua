@@ -645,7 +645,7 @@ end
 
 -- What is kept between starts ------------------------------------------------------------------------------------------
 
--- tools/claims/keep.lua compare makes them again and compares them.
+-- lua/bind/from_headers/keep.lua compare makes them again and compares them.
 T["what is kept was made from what is there now"] = function()
 	local kept = support.library("bind.kept")
 	for name, own in pairs(libraries) do
@@ -658,7 +658,7 @@ T["what is kept was made from what is there now"] = function()
 				file.close()
 			end
 			if kept.header(text, "file") ~= build or not kept.is_current(text, own, platform, bind.core.digest) then
-				error("run bin/luajit tools/claims/keep.lua, as a header, a claim, a library or lua/bind changed: " .. name .. ", "
+				error("run bin/luajit lua/bind/from_headers/keep.lua, as a header, a claim, a library or lua/bind changed: " .. name .. ", "
 					.. platform)
 			end
 		end
@@ -709,7 +709,7 @@ T["what is kept says the same for any choice of names"] = function()
 end
 
 T["another version of a library isn't kept under the old one's name"] = function()
-	local make = support.compile(support.read(support.root .. "/tools/claims/keep.lua"), "=keep.lua")()
+	local make = support.compile(support.read(support.root .. "/lua/bind/from_headers/keep.lua"), "=keep.lua")()
 	local other = {}
 	for key, value in pairs(libraries.harfbuzz) do
 		other[key] = value

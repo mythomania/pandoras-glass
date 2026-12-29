@@ -1,4 +1,4 @@
--- From lua/picture/tiles.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/picture/tiles.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local tiles = require("picture.tiles")
 local json = require("web.json")

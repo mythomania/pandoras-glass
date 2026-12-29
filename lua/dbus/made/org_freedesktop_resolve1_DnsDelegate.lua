@@ -1,4 +1,4 @@
--- org.freedesktop.resolve1.DnsDelegate, made by tools/dbus/write.lua from data/dbus/org.freedesktop.resolve1.DnsDelegate.xml. Changes belong there.
+-- org.freedesktop.resolve1.DnsDelegate, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.resolve1.DnsDelegate.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: DNS CurrentDNSServer Domains DefaultRoute
 local calls = require("dbus.calls")

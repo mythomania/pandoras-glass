@@ -1,4 +1,4 @@
--- From lua/plans/plan.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/plans/plan.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local plan = require("plans.plan")
 local results = require("results")
 local watching = require("watching")

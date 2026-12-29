@@ -1,4 +1,4 @@
--- Made by tools/commands/typed.lua from nix3-build.1, nix3-path-info.1, nix3-search.1. Change that or its sources, not this.
+-- Made by lua/commands/from_manuals/typed.lua from nix3-build.1, nix3-path-info.1, nix3-search.1. Change that or its sources, not this.
 local words = require("commands.words")
 local places = require("commands.places")
 

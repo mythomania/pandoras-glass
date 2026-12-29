@@ -882,12 +882,12 @@ run on its own, by hand after a change to the compiler; `check/all` and `page/bu
   JavaScript or the settings in `tsconfig.json` change for it.
 - The random module of seed 25 is not the same in every run (two of three runs of `check/run javascript/tests/random_test.lua 25 40`
   printed the same, one another), so the number of errors TypeScript counts in it varies. Not looked into.
-- The shell of `flake.nix` leaves out what `tools/native.lua` and `tools/luajit.lua` need: they build on Alpine with `apk`, and for
+- The shell of `flake.nix` leaves out what `lua/built_from_source/native.lua` and `lua/built_from_source/luajit.lua` need: they build on Alpine with `apk`, and for
   Windows with MinGW-w64, so they don't run from that shell as written. Open: whether the shell should be able to rebuild the bundled
   libraries.
 - Five programs of the removed `tests/page/` (they drive the UI's modules with random steps and say what happened, for the comparison of
   LuaJIT, Node and the browsers) and `tests/apart` (it keeps a test's browsers from the folders, the screen and the network of whoever runs
-  it) came back with it, as `lua/annotated_lua/javascript/tests/page/` and what is `tools/apart.lua` now. Taken, as the collection compares nothing of
+  it) came back with it, as `lua/annotated_lua/javascript/tests/page/` and what is `lua/everything_tests/apart.lua` now. Taken, as the collection compares nothing of
   the UI without them.
 - `line_cases.mjs` and `line_random.mjs` test the line and not the compiler: `lua/everything_tests/by_hand/line_test.lua` runs them. TypeScript over a page with a
   `handed.js` can't come back to this folder as it is: `to_js.lua` puts `handed.lua` into the first folder of the path of the types it is made from, so for
@@ -925,8 +925,8 @@ Taken without asking:
 - **The garbage collector's settings stay** (`setpause` 160, `setstepmul` 400 in `lua/annotated_lua/start.lua`). Measured on a full check: pause 180 with stepmul 1000
   takes 6 to 9% less time and 6% more memory (0.80 GB for 0.76), pause 200 takes 12% less time for the same memory as 180. Open: whether the time is worth
   the memory.
-- **Generated files are checked like any other.** The 323 files under `lua/dbus/made` and `lua/commands/made` are written by `tools/dbus/write.lua` and
-  `tools/commands/typed.lua` with their annotations. Their types could be written out by the generator only if the checker trusted them without walking the
+- **Generated files are checked like any other.** The 323 files under `lua/dbus/made` and `lua/commands/made` are written by `lua/dbus/from_descriptions/write.lua` and
+  `lua/commands/from_manuals/typed.lua` with their annotations. Their types could be written out by the generator only if the checker trusted them without walking the
   code, and then a mistake in the generator would be code that no check has seen. They are walked once and kept; they only cost in a check from an empty
   cache, where worker processes take them in parallel.
 
@@ -962,10 +962,10 @@ comparison; "CI (full)" is those and `check/run tests/all.lua` on Linux x86-64, 
   whether "CI" (a few minutes, nothing installed) should run on a push to master after all.
 - **Nothing recorded what built the binaries that are there.** No file named a compiler, a system or a run for any of them, and
   `native/linux-x86_64/libffmpeg.so` isn't the build whose checksum `lua/film/libraries.lua` has (the same size, another SHA-256).
-  `tools/vendored.txt` records them now as "by-hand" with the pins of today, so that the first run doesn't put all 104 MB into the history a second
+  `data/built_from_source/vendored.txt` records them now as "by-hand" with the pins of today, so that the first run doesn't put all 104 MB into the history a second
   time. Left out are the two `libcolors.so` for Linux, which are older than the last change of `tools/colors.c`: the first run builds those two
   (0.5 MB). Open: whether everything should be built once by the workflow, so that each binary has a run that made it; that adds about 50 MB to what
-  a clone downloads. To do it, delete a unit's lines from `tools/vendored.txt`, or the file.
+  a clone downloads. To do it, delete a unit's lines from `data/built_from_source/vendored.txt`, or the file.
 - **The workflow commits to the branch it was started on,** as crescent's does, and what it commits has run nowhere: the libraries for Windows would
   come from Alpine's MinGW-w64, and nothing says what the present ones came from. Open: a pull request instead of a commit.
 - **Windows in "CI (full)"** needs `bin/luajit` to start `luajit.exe` in the shell that Git for Windows brings; that line is new and untried, as is every

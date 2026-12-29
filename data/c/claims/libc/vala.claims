@@ -1,4 +1,4 @@
--- What vala says, read by tools/claims/write.lua from https://gitlab.gnome.org/GNOME/vala
+-- What vala says, read by lua/bind/from_headers/write.lua from https://gitlab.gnome.org/GNOME/vala
 -- Changes go into looked-up.claims, as this file is written again.
 
 --: function c.closedir(it)

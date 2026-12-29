@@ -63,7 +63,7 @@ TTF, OTF, TTC, WOFF and WOFF2 files open as a specimen (`lua/everything/ways/fon
 
 - The file is read in a locked process (`lua/font/work.lua`), with HarfBuzz and the program's own layout. It answers with numbers: glyphs, places and outlines. `lua/font/reading.lua` checks them, and the window draws them (`lua/font/view.lua`). The font never becomes one of the program's own.
 - The sample is a sentence in a language that the font declares and covers (`lua/font/samples.lua`), or its first characters.
-- The names of characters are in `data/unicode/names.txt.gz`, which `tools/character_names.lua` makes from the Unicode Character Database.
+- The names of characters are in `data/unicode/names.txt.gz`, which `lua/unicode/from_ucd/character_names.lua` makes from the Unicode Character Database.
 - WOFF2 files are compressed with Brotli, which `lua/brotli.lua` decompresses, in pieces too, as `lua/inflate.lua` does. Its dictionary is `data/brotli/dictionary.bin.gz`: `c/common/dictionary.bin` of https://github.com/google/brotli, 1.2.0. `lua/font/woff2.lua` undoes the transforms of the tables. No request asks for `br` yet: `lua/net/http.lua` asks for no compression.
 - In folders, a font is shown with a few of its letters (`lua/font/letters.lua`).
 

@@ -493,7 +493,7 @@ Both builds have the same version and functions, so `lua/c/ffmpeg.lua` works wit
 | **`ffmpeg`** | everything that FFmpeg can decode itself | 23.9 MB | 10.2 MB |
 
 - **Files are opened with the small build first,** which takes 15 ms. The full one is used if the file has pictures other than a cover, or something the small one can't read.
-- **The full build is too large to include,** so `bin/luajit tools/films.lua` builds it on the user's computer in a few minutes, into `~/.local/share/everything/libraries`, named by its SHA-256. If it's missing, the error says how to build it. Until it's removed from git, the one in `native/` is the fallback. A function to download it exists, but nothing uses it, as it hasn't been published anywhere.
+- **The full build is too large to include,** so `bin/luajit lua/built_from_source/films.lua` builds it on the user's computer in a few minutes, into `~/.local/share/everything/libraries`, named by its SHA-256. If it's missing, the error says how to build it. Until it's removed from git, the one in `native/` is the fallback. A function to download it exists, but nothing uses it, as it hasn't been published anywhere.
 - **It has to match the known checksum.** Builds are reproducible, since they run in a fixed Alpine Linux environment. If Alpine changes its compiler, the script reports a different result, and the checksum has to be updated.
 - **ARM and Windows** only have the full build in `native/`, which then reads everything.
 - **The small one plays** MP3, MP2, AAC, ALAC, FLAC, Opus, Vorbis, WavPack, Monkey's Audio, AC-3, E-AC-3, WMA 1 and 2, and common WAV and AIFF files, also in MP4, Matroska, WebM, Ogg and CAF.

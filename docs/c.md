@@ -24,8 +24,8 @@ A header contains the types of a function, but not what makes a call safe: how l
 
 - Shipped libraries are listed in `lua/bind/libraries.lua`, their headers are in `data/c/`, their claims in `data/c/claims/`. `bind.all(libraries.libc)` opens a library with every callable function, `bind.load(libraries.libc, { "open" })` with some.
 - `lua/c/*.lua` declares the generated types: `--: is(c, libc.Library)` with `local libc = require("c.libc")`. A function that can't be called is missing there.
-- `tools/claims/keep.lua why libc mmap` shows which facts a function lacks.
-- **After changing a header, claim, library or anything in `lua/bind/`, run `tools/claims/keep.lua`.**
+- `lua/bind/from_headers/keep.lua why libc mmap` shows which facts a function lacks.
+- **After changing a header, claim, library or anything in `lua/bind/`, run `lua/bind/from_headers/keep.lua`.**
 - Load all libraries at startup. After the first call into C, `bind.load` refuses to read files (see "Security").
 
 ## Writing claims
@@ -44,7 +44,7 @@ Look the fact up in the documentation or the source code, and name the place tha
 - The place must prove the claim. For "C doesn't keep it", that usually means checking every field that could store the pointer. **If nothing proves it, don't write the claim.**
 - A claim that is unknown, misspelled, contradictory, unused or about the wrong kind of parameter is an error. Contradictions between sources are resolved with `overrules(source, function)`.
 
-Some claims are generated from machine-readable sources: man-pages, syzkaller, LLVM's `BuildLibCalls`, Vala bindings, HarfBuzz's annotations (`tools/claims/readers.lua`), and assertions in Box3D (`checks.lua`). Rules for these readers:
+Some claims are generated from machine-readable sources: man-pages, syzkaller, LLVM's `BuildLibCalls`, Vala bindings, HarfBuzz's annotations (`lua/bind/from_headers/readers.lua`), and assertions in Box3D (`checks.lua`). Rules for these readers:
 
 1. They read notation and a fixed list of sentences, never free prose.
 2. The number and types of the parameters must match the header, because functions with the same name can differ.
@@ -202,7 +202,7 @@ Parsing and deriving takes 100 to 200 ms, so the generated wrappers ship in `dat
 
 LuaJIT is built for musl, so it can't load libraries built for glibc, which includes most of a distribution's. The core refuses them.
 
-- Libraries we ship are built from source with `tools/native.lua`, from the downloads that `tools/sources.txt` pins. On GitHub, the workflow "Build vendored binaries" builds those whose pin changed, in the Alpine Linux pinned there, and commits them. `tools/vendored.txt` records the pin, the run and the SHA-256 of each; `tools/vendored.lua` explains it.
+- Libraries we ship are built from source with `lua/built_from_source/native.lua`, from the downloads that `data/built_from_source/sources.txt` pins. On GitHub, the workflow "Build vendored binaries" builds those whose pin changed, in the Alpine Linux pinned there, and commits them. `data/built_from_source/vendored.txt` records the pin, the run and the SHA-256 of each; `lua/built_from_source/vendored.lua` explains it.
 - LuaJIT's own Lua files are in `bin/lua/jit`, unchanged, and recorded with each executable. So `bin/luajit -jdump`, `-jv`, `-jp` and `-b` work from any folder, and so does `bin/luajit-gnu` for the LuaJIT for glibc. A script that requires `jit.p` itself finds it if an option stands before the script, such as `bin/luajit -ljit.p SCRIPT`. Code inside (`lua/sandbox.lua`) can't require them.
 - Alpine's packages also work: they're built for musl and include headers. Unpacking them automatically isn't built.
 - Libraries that must come from the system, such as graphics drivers and PipeWire, run in a separate process that is started with the system's own loader (`lua/apart/loaders.lua`).
@@ -254,7 +254,7 @@ Use `fill` and `copy` for whole rows, and functions that return many results at 
 
 ## Tests
 
-`check/all` runs `lua/everything_tests/bind_test.lua`. The longer ones are in `lua/everything_tests/bind/` and need a C compiler with AddressSanitizer. After a change to `lua/bind/`, `tools/claims/` or a claim, run them in the development shell:
+`check/all` runs `lua/everything_tests/bind_test.lua`. The longer ones are in `lua/everything_tests/bind/` and need a C compiler with AddressSanitizer. After a change to `lua/bind/`, `lua/bind/from_headers/` or a claim, run them in the development shell:
 
     nix develop --command bin/luajit lua/everything_tests/all.lua bind
 

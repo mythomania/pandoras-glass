@@ -1,4 +1,4 @@
--- From lua/places/place.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/places/place.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local place = require("places.place")
 local results = require("results")
 local watching = require("watching")

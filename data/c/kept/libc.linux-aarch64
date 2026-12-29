@@ -1,12 +1,12 @@
-Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
+Made by lua/bind/from_headers/keep.lua. docs/c.md, "What is kept between starts"
 version musl 1.2.6
 entry libc musl 1.2.6 linux-aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/epoll.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/LIBC/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file a2407ccede8e47850e8ee6af52d0f8cc2effa2e0
-input f579991f0f404aba data/c/claims/libc/llvm.claims
+input d14ec91e91dcb311 data/c/claims/libc/llvm.claims
 input 97c385c89767af9e data/c/claims/libc/looked-up.claims
-input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
-input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
-input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
+input 28db9f08aee037fe data/c/claims/libc/man-pages.claims
+input 674f02e46864cb4b data/c/claims/libc/syzkaller.claims
+input 6dcd626de84b7080 data/c/claims/libc/vala.claims
 input - data/c/libc/aarch64/alloca.h
 input - data/c/libc/aarch64/asm-generic/bitsperlong.h
 input - data/c/libc/aarch64/asm-generic/int-ll64.h
@@ -172,9 +172,10 @@ input dc3eea9d51af83fb lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
 input 45c308858b4c1198 lua/bind/expressions.lua
 input faf66ffabb3d71a4 lua/bind/fields.lua
+input 8c4fe2fb3582ec56 lua/bind/from_headers/keep.lua
 input cf3a659c92096446 lua/bind/ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
-input c577d4625171294a lua/bind/kept.lua
+input aef0abed325ab653 lua/bind/kept.lua
 input 89b8b772fd8e59f1 lua/bind/library.lua
 input 63ed7a5e17b559ca lua/bind/passing.lua
 input 116a38d56328b82b lua/bind/plan.lua
@@ -186,7 +187,6 @@ input f0be7ebc5b12331c lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
 input e8c964f7acc29605 lua/bind/wrappers.lua
-input 8feb965c0a14ff77 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	

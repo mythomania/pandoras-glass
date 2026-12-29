@@ -129,7 +129,7 @@ Ordinary files are replaced safely by `sys.replace_file` (`lua/linux/files.lua`)
 
 SQLite was chosen for its reliability after power failures, changes without a sync, its full-text index, and because any tool can open the file. LMDB needs a sync for each safe change (6.6 ms) and took 482 MB instead of 227 MB for a million things.
 
-`libsqlite.so` is SQLite 3.55.0 as it is, and `lua/things/rows.lua` calls its public functions through the layer for C (docs/c.md). `tools/native.lua <out> <target> sqlite` builds it. For another version: change `tools/sources.txt`, copy its `sqlite3.h` to `data/c/sqlite/`, look at each claim in `data/c/claims/sqlite/` again, as most were read in the code, build, and run `tools/claims/keep.lua`.
+`libsqlite.so` is SQLite 3.55.0 as it is, and `lua/things/rows.lua` calls its public functions through the layer for C (docs/c.md). `lua/built_from_source/native.lua <out> <target> sqlite` builds it. For another version: change `data/built_from_source/sources.txt`, copy its `sqlite3.h` to `data/c/sqlite/`, look at each claim in `data/c/claims/sqlite/` again, as most were read in the code, build, and run `lua/bind/from_headers/keep.lua`.
 
 Stores of versions 2 to 4 have a table with a tokenizer of ours, `pairs`, which no longer exists. The upgrade from 4 drops that table, and SQLite can do that without the tokenizer.
 

@@ -1,4 +1,4 @@
--- org.freedesktop.timedate1, made by tools/dbus/write.lua from data/dbus/org.freedesktop.timedate1.xml. Changes belong there.
+-- org.freedesktop.timedate1, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.timedate1.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: CanNTP NTPSynchronized TimeUSec RTCTimeUSec
 local calls = require("dbus.calls")

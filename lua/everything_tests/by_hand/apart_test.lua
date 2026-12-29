@@ -1,4 +1,4 @@
--- Whether tools/apart.lua keeps what the tests start away from the person's folders, screen and sound. There is a pretended person here,
+-- Whether lua/everything_tests/apart.lua keeps what the tests start away from the person's folders, screen and sound. There is a pretended person here,
 -- with folders and variables of their own, and nothing may be written there.
 local support = ...
 
@@ -31,7 +31,7 @@ end
 
 function T.the_folders_and_variables_are_others()
 	local ok, said, written = as_person([[
-		"$root/bin/luajit" "$root/tools/apart.lua" sh -c 'for name in HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
+		"$root/bin/luajit" "$root/lua/everything_tests/apart.lua" sh -c 'for name in HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
 			eval "path=\$$name"
 			case $path in "$TESTS_APART"/*) [ -w "$path" ] || echo "$name cannot be written" ;; *) echo "$name is $path" ;; esac
 		done
@@ -52,11 +52,11 @@ for _, kind in ipairs({ "chromium", "firefox" }) do
 	T[kind .. "_writes_nothing_to_the_person"] = function()
 		local bun = support.program("BUN", "bun")
 		local browser = kind == "firefox" and support.program("FIREFOX", "firefox") or support.program("CHROMIUM", "chromium")
-		local ok, said, written = as_person([["$root/bin/luajit" "$root/tools/apart.lua" "$1" "$root/data/tests/apart.js" "$2" "$3" "$dir/own"]], bun, kind, browser)
+		local ok, said, written = as_person([["$root/bin/luajit" "$root/lua/everything_tests/apart.lua" "$1" "$root/data/tests/apart.js" "$2" "$3" "$dir/own"]], bun, kind, browser)
 		eq(ok, true, said) eq(written, "")
 		-- Bun keeps larger scripts compiled, before any of it runs.
 		ok, said, written = as_person([[BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 "$1" "$root/data/tests/apart.js" "$2" "$3" "$dir/own"]], bun, kind, browser)
-		eq(ok, false, "it starts without tools/apart.lua") eq(said:find("tools/apart.lua has to run this", 1, true) ~= nil, true, said) eq(written, "")
+		eq(ok, false, "it starts without lua/everything_tests/apart.lua") eq(said:find("lua/everything_tests/apart.lua has to run this", 1, true) ~= nil, true, said) eq(written, "")
 	end
 end
 

@@ -1,5 +1,5 @@
 -- How the surface of a model gets its color, as shader text that both ways to the pixels put into their fragment
--- shader: the GPU's (data/shaders/solid.frag, by tools/card/shaders.lua) and a browser's. It is written in what
+-- shader: the GPU's (data/shaders/solid.frag, by lua/gpu/from_khronos/shaders.lua) and a browser's. It is written in what
 -- GLSL 4.50 and GLSL ES 3.00 share.
 --
 --   shading.glsl: from_srgb(c), to_srgb(c): IEC 61966-2-1

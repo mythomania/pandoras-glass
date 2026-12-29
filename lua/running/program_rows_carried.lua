@@ -1,4 +1,4 @@
--- From lua/running/program_rows.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/running/program_rows.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local program_rows = require("running.program_rows")
 local json = require("web.json")

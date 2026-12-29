@@ -1,4 +1,4 @@
--- Writes images in the formats of the library that tools/pictures.lua builds (WebP, AVIF, GIF), in a locked process of its own (locked.process), as the encoders are large
+-- Writes images in the formats of the library that lua/built_from_source/pictures.lua builds (WebP, AVIF, GIF), in a locked process of its own (locked.process), as the encoders are large
 -- programs in C and take long: picture.write_work is what runs there. docs/converting.md, section 7.
 --
 --   writing.new({ files, memory, root, start, library }) -> a Writing. start: of locked.process. library() -> the library as linux.lua takes it ("write=PATH"), or nil and what to tell

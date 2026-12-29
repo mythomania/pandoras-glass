@@ -1,4 +1,4 @@
--- Made by tools/card/write.lua from Khronos' description of Vulkan 1.4.363 and tools/card/chosen.lua: a
+-- Made by lua/gpu/from_khronos/write.lua from Khronos' description of Vulkan 1.4.363 and lua/gpu/from_khronos/chosen.lua: a
 -- Description, as lua/bind/core.lua takes it, and the constants.
 return { description = {
 declarations = {

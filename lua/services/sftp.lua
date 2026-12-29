@@ -1,4 +1,4 @@
--- From sftp. Made by tools/net/module.lua: don't change it here.
+-- From sftp. Made by lua/net/from_specifications/module.lua: don't change it here.
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")

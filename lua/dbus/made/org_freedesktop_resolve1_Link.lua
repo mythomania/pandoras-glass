@@ -1,4 +1,4 @@
--- org.freedesktop.resolve1.Link, made by tools/dbus/write.lua from data/dbus/org.freedesktop.resolve1.Link.xml. Changes belong there.
+-- org.freedesktop.resolve1.Link, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.resolve1.Link.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: ScopesMask DNS DNSEx CurrentDNSServer CurrentDNSServerEx Domains DefaultRoute LLMNR MulticastDNS DNSOverTLS DNSSEC DNSSECNegativeTrustAnchors DNSSECSupported
 local calls = require("dbus.calls")

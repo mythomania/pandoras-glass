@@ -1,4 +1,4 @@
--- org.freedesktop.login1.Manager, made by tools/dbus/write.lua from data/dbus/org.freedesktop.login1.Manager.xml. Changes belong there.
+-- org.freedesktop.login1.Manager, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.login1.Manager.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: EnableWallMessages WallMessage RebootParameter RebootToFirmwareSetup RebootToBootLoaderMenu RebootToBootLoaderEntry PreparingForShutdown PreparingForShutdownWithMetadata PreparingForSleep Docked OnExternalPower NCurrentSessions
 local calls = require("dbus.calls")

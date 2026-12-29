@@ -1,4 +1,4 @@
--- Made by tools/commands/typed.lua from 19 sources, tmsu copy.help to tmsu values.help. Change that or its sources, not this.
+-- Made by lua/commands/from_manuals/typed.lua from 19 sources, tmsu copy.help to tmsu values.help. Change that or its sources, not this.
 local words = require("commands.words")
 local places = require("commands.places")
 

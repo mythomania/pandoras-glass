@@ -1,4 +1,4 @@
--- org.kde.JobViewV2, made by tools/dbus/write.lua from data/dbus/org.kde.JobViewV2.xml. Changes belong there.
+-- org.kde.JobViewV2, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.kde.JobViewV2.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local problems = require("dbus.problems")

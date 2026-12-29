@@ -1,4 +1,4 @@
--- org.freedesktop.portal.Secret, made by tools/dbus/write.lua from data/dbus/org.freedesktop.portal.Secret.xml. Changes belong there.
+-- org.freedesktop.portal.Secret, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.portal.Secret.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local libc = require("c.libc")

@@ -1,4 +1,4 @@
--- From lua/folders/folder.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/folders/folder.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local described = require("web.described")
 local file_types = require("files.file_types")
 

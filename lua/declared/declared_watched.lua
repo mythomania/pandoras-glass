@@ -1,4 +1,4 @@
--- From lua/declared/declared.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/declared/declared.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local declared = require("declared.declared")
 local results = require("results")
 local watching = require("watching")

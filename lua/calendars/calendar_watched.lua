@@ -1,4 +1,4 @@
--- From lua/calendars/calendar.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/calendars/calendar.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local calendar = require("calendars.calendar")
 local results = require("results")
 local watching = require("watching")

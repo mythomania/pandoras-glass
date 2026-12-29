@@ -1,4 +1,4 @@
--- Made by tools/card/excerpt.lua from Khronos' vk.xml of Vulkan 1.4.363.
+-- Made by lua/gpu/from_khronos/excerpt.lua from Khronos' vk.xml of Vulkan 1.4.363.
 -- Copyright 2015-2026 The Khronos Group Inc. SPDX-License-Identifier: Apache-2.0 OR MIT
 return {
 	commands = {

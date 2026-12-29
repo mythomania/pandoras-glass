@@ -149,9 +149,9 @@ function M.broken_messages_are_refused()
 	assert(read > 0 and read < 3000)
 end
 
--- In lua/dbus/made is what tools/dbus/write.lua makes of data/dbus.
+-- In lua/dbus/made is what lua/dbus/from_descriptions/write.lua makes of data/dbus.
 function M.made_modules_are_what_the_descriptions_say()
-	local module = support.load("../../tools/dbus/module.lua")
+	local module = support.load("../../lua/dbus/from_descriptions/module.lua")
 	local ok, names = support.run(60, "ls", support.root .. "/data/dbus")
 	assert(ok)
 	local count = 0

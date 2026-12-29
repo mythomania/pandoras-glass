@@ -1,4 +1,4 @@
-; From RFC5321 by tools/net/extract.lua.
+; From RFC5321 by lua/net/from_specifications/extract.lua.
 ehlo           = "EHLO" SP ( Domain / address-literal ) CRLF
 helo           = "HELO" SP Domain CRLF
 ehlo-ok-rsp    = ( "250" SP Domain [ SP ehlo-greet ] CRLF )

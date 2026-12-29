@@ -1,4 +1,4 @@
-# From SFTP02 by tools/net/extract.lua.
+# From SFTP02 by lua/net/from_specifications/extract.lua.
 SSH_FXP_INIT = 1
 SSH_FXP_VERSION = 2
 SSH_FXP_OPEN = 3

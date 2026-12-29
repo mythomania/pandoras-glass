@@ -168,7 +168,7 @@ starts with a new `page`. A program that passes `records` stores the numbers, so
 - `maps.mjs` follows each place of a source map and expects the name there in the Lua, unless the compiler made the name.
 - `mistakes.mjs` plants errors in the compiler to see whether the tests notice. `unnoticed.txt` lists those that weren't and for which no program with a different result is known.
 
-It was removed with the other tests on December 28, 2026 and restored the same day from 04d9584b. Changed in it: the five programs lie in its folder now (they were `tests/page/`), `tests/apart` is `tools/apart.lua`, and `lua/everything_tests/by_hand/line_test.lua` runs the two programs that test the line (`data/tests/page/line_cases.mjs`, `line_random.mjs`): `nix develop --command bin/luajit lua/everything_tests/all.lua line`. Nothing runs TypeScript over a page that has a `handed.js`.
+It was removed with the other tests on December 28, 2026 and restored the same day from 04d9584b. Changed in it: the five programs lie in its folder now (they were `tests/page/`), `tests/apart` is `lua/everything_tests/apart.lua`, and `lua/everything_tests/by_hand/line_test.lua` runs the two programs that test the line (`data/tests/page/line_cases.mjs`, `line_random.mjs`): `nix develop --command bin/luajit lua/everything_tests/all.lua line`. Nothing runs TypeScript over a page that has a `handed.js`.
 
 What it said as it stood, on the tree of that day (the compiler was the same as at 04d9584b and the page's sources but for a few lines, so it will have said this before it was removed, too; that wasn't run):
 

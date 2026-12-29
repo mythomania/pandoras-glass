@@ -1,4 +1,4 @@
--- Made by tools/commands/typed.lua from 34 sources, claude accept-program.help to claude ultrareview.help. Change that or its sources, not this.
+-- Made by lua/commands/from_manuals/typed.lua from 34 sources, claude accept-program.help to claude ultrareview.help. Change that or its sources, not this.
 local words = require("commands.words")
 local places = require("commands.places")
 

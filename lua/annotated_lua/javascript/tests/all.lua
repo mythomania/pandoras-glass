@@ -187,7 +187,7 @@ if outside.arguments[1] == "part" then
 end
 -- So that its browsers can't reach the folders and the screen of whoever runs it.
 if not get("TESTS_APART") then
-	return programs.run(programs.luajit({ root .. "/tools/apart.lua", unpack(programs.checking({ "javascript/tests/all.lua", unpack(outside.arguments) })) })) == 0
+	return programs.run(programs.luajit({ root .. "/lua/everything_tests/apart.lua", unpack(programs.checking({ "javascript/tests/all.lua", unpack(outside.arguments) })) })) == 0
 end
 
 return programs.temporary(function(work)

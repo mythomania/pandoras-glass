@@ -1,0 +1,28 @@
+-- Makes the wrappers of the interfaces (lua/watching.lua), next to each: lua/folders/folder_watched.lua from lua/folders/folder.lua.
+--
+--   bin/luajit lua/watching_from_annotations/write.lua [folders.folder ...]
+--
+-- Without a name, all that are there already.
+local ROOT = arg[0]:match("^(.*)/lua/watching_from_annotations/[^/]*$") or "."
+local formatted = loadfile(ROOT .. "/lua/everything/formatted_text.lua")(ROOT)
+local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
+local module = modules.load(ROOT .. "/lua/watching_from_annotations/module.lua")()
+local syntax = modules.load(ROOT .. "/lua/annotated_lua/syntax.lua")()
+
+local names = { unpack(arg) }
+if #names == 0 then
+	for path in io.popen("cd '" .. ROOT .. "/lua' && LC_ALL=C ls */*_watched.lua"):lines() do names[#names + 1] = path:gsub("_watched%.lua$", ""):gsub("/", ".") end
+end
+local function read(name)
+	local file = assert(io.open(ROOT .. "/lua/" .. name:gsub("%.", "/") .. ".lua", "rb"))
+	local text = file:read("*a")
+	file:close()
+	return text
+end
+for _, name in ipairs(names) do
+	local path = ROOT .. "/lua/" .. name:gsub("%.", "/")
+	local text = formatted(module.write(syntax.parse, name, read))
+	local file = assert(io.open(path .. "_watched.lua", "wb"))
+	file:write(text)
+	file:close()
+end

@@ -1,4 +1,4 @@
--- From lua/documents/document.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/documents/document.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local document = require("documents.document")
 local results = require("results")
 local watching = require("watching")

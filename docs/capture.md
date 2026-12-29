@@ -314,7 +314,7 @@ names the second only where it's true, and desktop-specific files (`sway-portals
 ### What the app has for D-Bus, and what a backend needs
 
 Has [C]: its own D-Bus in Lua (`lua/dbus/`: wire format, authentication, a connection that never blocks); typed client modules generated from the interfaces' XML
-(`tools/dbus/write.lua` → `lua/dbus/made/`, among them all `org.freedesktop.impl.portal.*`, but only as a caller: `call`, `read`, `hear`, `follow`); taking a bus name
+(`lua/dbus/from_descriptions/write.lua` → `lua/dbus/made/`, among them all `org.freedesktop.impl.portal.*`, but only as a caller: `call`, `read`, `hear`, `follow`); taking a bus name
 (`Bus.offer(name, serve, done)`, `RequestName` without queueing); answering calls (`connection:answer(serve)`: one function for everything that arrives, with
 `call.answer(signature, write)` and `call.refuse(name, text)`, which can be called later, so a dialog that takes minutes is possible); sending signals (`connection:signal`).
 

@@ -1,6 +1,6 @@
 -- The names of characters and of blocks (https://www.unicode.org/versions/latest/core-spec/chapter-4/#G2082).
 --
---   names.new(text) -> { blocks, of }. text: what tools/character_names.lua writes, without its compression
+--   names.new(text) -> { blocks, of }. text: what lua/unicode/from_ucd/character_names.lua writes, without its compression
 --   blocks: all of them, in order: { first, last, name }
 --   of(code) -> such as "LATIN SMALL LETTER A", or nil: it has none, or this version of Unicode doesn't know it
 local M = {}

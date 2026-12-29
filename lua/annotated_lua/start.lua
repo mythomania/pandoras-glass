@@ -22,7 +22,7 @@
 --     program with these arguments, a named pipe and the number of each. send(index, line): to the standard input of
 --     one. receive() -> index, text: the next line that one wrote to the pipe as "<its number> <text>"; text is "" once
 --     it has ended; nil when all have. stop(): ends them and waits. What they print is dropped
---   programs() -> tools/programs.lua, for what starts other programs and changes files
+--   programs() -> lua/programs.lua, for what starts other programs and changes files
 --   sha256(text) -> 32 bytes. cache(others) -> see cache.lua. After that, no more files of this directory can be loaded, as what is
 --     kept there depends on them. others?: { [path] = true }: files that were loaded and that it doesn't depend on
 --   program_files() -> the paths of the files that decide what the program does with what it reads: the LuaJIT that runs it, and the sources that were
@@ -269,7 +269,7 @@ local outside = {
 			end,
 		}
 	end,
-	programs = function() return dofile(lua .. "../tools/programs.lua")(lua .. "..", sandbox.modules(lua)) end,
+	programs = function() return dofile(lua .. "../lua/programs.lua")(lua .. "..", sandbox.modules(lua)) end,
 	names = sandbox.names(),
 	inside = { globals = names_of(inside, 2), modules = { bit = names_of(inside.require("bit"), 1) } },
 	luajit = luajit,

@@ -34,7 +34,7 @@ end
 
 -- What is kept ------------------------------------------------------------------------------------------------------------
 
--- Outside of tools/apart.lua this only looks whether the file has to run at all, as the place for what is kept is the person's.
+-- Outside of lua/everything_tests/apart.lua this only looks whether the file has to run at all, as the place for what is kept is the person's.
 local is_apart = os.getenv("TESTS_APART") ~= nil
 local plain = sandbox.modules(root .. "/lua/")
 local sha256 = plain.require("web.hash").sha256
@@ -78,8 +78,8 @@ if not is_apart then
 		os.exit(true)
 	end
 	-- Again, as the same process, where no test can reach what the person has.
-	local programs = dofile(root .. "/tools/programs.lua")(root, plain)
-	programs.replace(programs.luajit({ root .. "/tools/apart.lua", unpack(programs.luajit({ root .. "/lua/everything_tests/run.lua", unpack(arg) })) }), { set = { TESTS_KEPT = place } })
+	local programs = dofile(root .. "/lua/programs.lua")(root, plain)
+	programs.replace(programs.luajit({ root .. "/lua/everything_tests/apart.lua", unpack(programs.luajit({ root .. "/lua/everything_tests/run.lua", unpack(arg) })) }), { set = { TESTS_KEPT = place } })
 end
 
 -- The tests ---------------------------------------------------------------------------------------------------------------

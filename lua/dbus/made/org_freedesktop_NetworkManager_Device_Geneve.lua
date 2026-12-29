@@ -1,4 +1,4 @@
--- org.freedesktop.NetworkManager.Device.Geneve, made by tools/dbus/write.lua from data/dbus/org.freedesktop.NetworkManager.Device.Geneve.xml. Changes belong there.
+-- org.freedesktop.NetworkManager.Device.Geneve, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.NetworkManager.Device.Geneve.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local live = require("dbus.live")

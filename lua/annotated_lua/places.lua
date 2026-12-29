@@ -185,7 +185,7 @@ if outside.arguments[1] == "--write" then
 	end
 	local text = "-- Made by lua/annotated_lua/places.lua --write from what lua/annotated_lua/syntax.lua reads. Which kinds of nodes have which neighbors in them, after what the language allows between the two; and which kinds each of their fields can have.\n"
 		.. "local M = {\n\tplaces = {\n" .. listed(lines) .. "\t},\n\tchildren = {\n" .. listed(kinds_of) .. "\t},\n}\n--: is(M, { places = List(String), children = List(String) })\n\nreturn M\n"
-	-- As the generators in tools/ do it.
+	-- As the other generators do it.
 	local settings = require("everything.conventions").formatting
 	if settings.is_on then
 		local format = outside.library("formatting.formatter").new({ reader = flat, compile = outside.compile }, outside.library(settings.style))

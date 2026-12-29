@@ -1,4 +1,4 @@
-# From IANA's registry ipp-registrations by tools/net/extract.lua. attribute: collection, name, member (or -), syntax. =: with the members of another
+# From IANA's registry ipp-registrations by lua/net/from_specifications/extract.lua. attribute: collection, name, member (or -), syntax. =: with the members of another
 attribute	Document Description	document-name	-	name(MAX)
 attribute	Document Status	attributes-charset	-	charset
 attribute	Document Status	attributes-natural-language	-	naturalLanguage

@@ -9,11 +9,11 @@ local programs, building = dofile(ROOT .. "/lua/everything_tests/bind/building.l
 local root, files = programs.root, programs.files
 local SECONDS = 60
 
--- A repository in which lua/, tools/ and what is kept of the claims can be changed, and all else is this one's
+-- A repository in which lua/ and what is kept of the claims can be changed, and all else is this one's
 local function copy_to(folder)
 	programs.make_dirs(folder .. "/data/c/kept")
 	for _, name in ipairs({ "bin", "native" }) do assert(files.make_link(root .. "/" .. name, folder .. "/" .. name)) end
-	for _, name in ipairs({ "lua", "tools" }) do programs.copy(root .. "/" .. name, folder .. "/" .. name) end
+	programs.copy(root .. "/lua", folder .. "/lua")
 	for _, within in ipairs({ "/data/", "/data/c/" }) do
 		for _, name in ipairs(programs.names(root .. within)) do
 			if not files.kind(folder .. within .. name) then assert(files.make_link(root .. within .. name, folder .. within .. name)) end
@@ -51,7 +51,7 @@ local function plant(number, victims)
 		local function bind(name, words) try(name, building.bind(words, folder)) end
 		if by_whom ~= "random" then
 			-- What is kept holds for one lua/bind only.
-			try("tools/claims/keep.lua", programs.luajit({ folder .. "/tools/claims/keep.lua" }))
+			try("lua/bind/from_headers/keep.lua", programs.luajit({ folder .. "/lua/bind/from_headers/keep.lua" }))
 			try("lua/everything_tests/bind_test.lua", programs.luajit({ folder .. "/lua/everything_tests/run.lua", "bind" }), { KEEP = "no" })
 			bind("cases", { "cases", victims .. "/reuse.so" })
 			bind("words", { "words" })

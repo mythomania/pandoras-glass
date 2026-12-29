@@ -1,4 +1,4 @@
--- From lua/everything/text_colors.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/everything/text_colors.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local text_colors = require("everything.text_colors")
 local json = require("web.json")

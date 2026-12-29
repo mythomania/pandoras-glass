@@ -205,7 +205,7 @@ might as well think carefully about it".
 "minor perf improvements" that the user expected to be here. Neither is started or designed. The source stays ordinary Lua and still
 has to run on the stock LuaJIT, only slower (the assistant's condition).
 
-In a fork of our own, as patches in this repository that `tools/luajit.lua` puts on the pinned version, one for each improvement. After every
+In a fork of our own, as patches in this repository that `lua/built_from_source/luajit.lua` puts on the pinned version, one for each improvement. After every
 update, the result is compared with the unchanged LuaJIT on random programs, as a patch can still apply and be wrong.
 
 - **64-bit integers that aren't boxed.** By another session, compiled code already calculates with them natively; what costs is keeping
@@ -343,7 +343,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - What the computer gives the program has types now (`lua/computer/abilities.lua`), and the files that start the app are checked.
   Not run since: Windows, and anything that needs D-Bus.
 - The build scripts are Lua now. Not run for real since: ffmpeg, `write` and the grammars, anything for Windows, aarch64 or
-  glibc, and `tools/films.lua` and `tools/pictures.lua` from start to finish. Seven short shell scripts are left, which only
+  glibc, and `lua/built_from_source/films.lua` and `lua/built_from_source/pictures.lua` from start to finish. Seven short shell scripts are left, which only
   find and start LuaJIT.
 
 ## Questions for the user

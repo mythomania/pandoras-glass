@@ -1,4 +1,4 @@
--- Made by tools/commands/typed.lua from sfdisk.8. Change that or its sources, not this.
+-- Made by lua/commands/from_manuals/typed.lua from sfdisk.8. Change that or its sources, not this.
 local words = require("commands.words")
 local places = require("commands.places")
 

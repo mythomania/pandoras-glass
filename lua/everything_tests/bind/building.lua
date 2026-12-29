@@ -1,15 +1,15 @@
 -- What the programs here that start others have in common. dofile(root .. "/lua/everything_tests/bind/building.lua")(root, own) -> programs, building
---   own: the program itself, from the root. Unless it runs apart from the person's folders, screen and network, it starts itself again so (tools/apart.lua)
---   programs: tools/programs.lua
+--   own: the program itself, from the root. Unless it runs apart from the person's folders, screen and network, it starts itself again so (lua/everything_tests/apart.lua)
+--   programs: lua/programs.lua
 --   building: compiler: `cc`, or what CC names. Those of the development shell (flake.nix) have what this needs
 --     victim(out, more?): builds the library that attack.lua and cases.lua attack, without any C library
 --     bind(words) -> the words that run lua/everything_tests/bind/run.lua with these, in this repository or in the one of `root`
 --     asan_luajit(words) -> the words, and `set` of what programs.run takes, for the repository's LuaJIT for glibc with the AddressSanitizer of the compiler loaded before all
 --       else: what a library that was built with -fsanitize=address does with memory is looked at, and all that is allocated and freed
 return function(given, own)
-	local programs = dofile(given .. "/tools/programs.lua")(given, dofile(given .. "/lua/sandbox.lua").modules(given .. "/lua/"))
+	local programs = dofile(given .. "/lua/programs.lua")(given, dofile(given .. "/lua/sandbox.lua").modules(given .. "/lua/"))
 	local root = programs.root
-	if not programs.get("TESTS_APART") then programs.replace(programs.luajit({ root .. "/tools/apart.lua", unpack(programs.luajit({ root .. "/" .. own, unpack(arg) })) })) end
+	if not programs.get("TESTS_APART") then programs.replace(programs.luajit({ root .. "/lua/everything_tests/apart.lua", unpack(programs.luajit({ root .. "/" .. own, unpack(arg) })) })) end
 	local M = { compiler = programs.get("CC") or "cc" }
 	function M.victim(out, more)
 		programs.must({ M.compiler, "-O2", "-fPIC", "-ffreestanding", "-nostdinc", "-fno-stack-protector", "-w", "-shared", "-nostdlib", "-Wl,-soname=victim.so", more or "-DVICTIM",

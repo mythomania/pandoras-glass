@@ -1,4 +1,4 @@
--- org.freedesktop.ModemManager1.Modem.ModemCdma, made by tools/dbus/write.lua from data/dbus/org.freedesktop.ModemManager1.Modem.ModemCdma.xml. Changes belong there.
+-- org.freedesktop.ModemManager1.Modem.ModemCdma, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.ModemManager1.Modem.ModemCdma.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local live = require("dbus.live")

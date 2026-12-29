@@ -1,4 +1,4 @@
-<!-- From RFC4791 by tools/net/extract.lua. -->
+<!-- From RFC4791 by lua/net/from_specifications/extract.lua. -->
 <!ELEMENT calendar EMPTY>
 <!ELEMENT calendar-description (#PCDATA)> <!-- property -->
 <!ELEMENT calendar-timezone (#PCDATA)> <!-- property -->

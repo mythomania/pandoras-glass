@@ -1,4 +1,4 @@
-; From RFC9051 by tools/net/extract.lua.
+; From RFC9051 by lua/net/from_specifications/extract.lua.
 SP              = <Defined in RFC 5234>
 CTL             = <Defined in RFC 5234>
 CRLF            = <Defined in RFC 5234>
