@@ -145,6 +145,10 @@ might as well think carefully about it".
   family and friends as well as for a company's. The assistant's: a computer gets out of a bad upgrade by itself, as nobody may be able to reach it then: it
   goes back unless the new version shows in time that it works. Open: data that a new version has converted already.
 - **Going back to the app's own last version.** `bin/everything` deletes the copies of older versions that don't run, so after a broken update there is only git.
+- **Extensions of other programs:** "extension managers for various apps", "updating etc etc". First a view of `.vsix` files and installing them "into
+  vscode/codium/openvscode-server/code-server, whatever's detected". The assistant's: one interface for a program that has extensions, and one list over all.
+- **Who gets which version:** "phased rollouts should just be compositions", and "same with perhaps a/b testing, feature flags etc". Picking computers, waiting,
+  and what counts as better are functions ("we can run arbitrary code so").
 - **Settings of every program,** as in ~/git/rhizone/settings: described by data or by Lua, one interface, and written once on top of that. Schemas that
   exist are read: GSettings, JSON Schema, NixOS options first, then others. Installing, updating and removing software is "yes, big gap".
 - **Which interfaces a program has** is said in one place for each protocol (HTTP, MCP, D-Bus, a command line), and an interface is named by a URL "like
