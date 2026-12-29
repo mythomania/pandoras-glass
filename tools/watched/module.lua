@@ -1,6 +1,6 @@
 -- Makes the wrapper of an interface (lua/watching.lua, which says what is in it) from its annotations, for the checker to check like all other code.
 --
---   module.write(parse, name, read) -> the text of the module. parse: that of check/syntax.lua. name: what the interface is required as, such as
+--   module.write(parse, name, read) -> the text of the module. parse: that of lua/annotated_lua/syntax.lua. name: what the interface is required as, such as
 --     "folders.folder". read(name): the text of that file, and of each interface whose types this one uses; those are wrapped by their own module. In it is a function for each type with functions that no other type of the file has in it,
 --     named as the type: folder_watched.Folder(folder, watcher). An error if the interface has something that can't be watched yet
 --

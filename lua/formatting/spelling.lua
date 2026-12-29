@@ -1,6 +1,6 @@
 -- The texts that can be written in more than one way and are the same program: which there are, and the edits that write each as a style has it.
 --
---   spelling.CHOICES: what a style is asked, with the answers that there are. check/places.lua looks for a way to write something that none of these is about, in all short programs
+--   spelling.CHOICES: what a style is asked, with the answers that there are. lua/annotated_lua/places.lua looks for a way to write something that none of these is about, in all short programs
 --   spelling.looks(style) -> what formatting.layout needs of these
 --   spelling.compile(style, grammar) -> respell(program) -> edits. What comes out may be respelled further, until there are no more edits. Only tokens change; layout.lua sets the gaps in order after that
 local edits = require("text.source_edits")

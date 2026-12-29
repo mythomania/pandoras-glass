@@ -4,7 +4,7 @@
 --   read(path) -> the bytes of a file, or nil; platform: a name of platforms.lua; provided: { [name] = true }, the
 --   libraries that the process already has, by the names that other libraries use for them
 -- load(entry, names, path, asking) -> functions, new, constants; or nil and problems in the form of
---     check/source_file.lua. entry: see library.lua; names: see derive.lua; path: of the library's file, or nil for the C
+--     lua/annotated_lua/source_file.lua. entry: see library.lua; names: see derive.lua; path: of the library's file, or nil for the C
 --     library, which is part of the process and must be loaded first. Each library is loaded once and shared
 --   asking: { file, places }: the file that requests the names, for problems: { [name] = { from, to } }
 --   functions: by name, with "_" for the "." of a case. new: constructors of memory, by the name of the struct or "Bytes".

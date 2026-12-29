@@ -216,7 +216,7 @@ On loading, the architecture, required libraries, presence of all functions, and
 Everything else relies on these being correct:
 
 - LuaJIT, the kernel and the libraries, and every claim.
-- The type checker (`check/`) and the sandbox (`lua/sandbox.lua`), which keeps `ffi` and `debug` away from checked code. Nothing verifies at run time that a program was checked.
+- The type checker (`lua/annotated_lua/`) and the sandbox (`lua/sandbox.lua`), which keeps `ffi` and `debug` away from checked code. Nothing verifies at run time that a program was checked.
 - `raw.lua`, `raw_linux.lua` and `raw_windows.lua`, the only files using `ffi`, which can't be type-checked. They only do what's impossible without it, and `core.lua` decides when.
 - The rules in `core.lua`, `cells.lua`, `derive.lua` and `wrappers.lua`. They're type-checked, which doesn't rule out a wrong rule.
 - Floating-point numbers returned by C. LuaJIT stores other types as NaNs, so a NaN with chosen bits could forge a value. Numbers read from memory are checked; those returned directly by C can't be.

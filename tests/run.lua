@@ -2,8 +2,9 @@
 -- With patterns, only the tests whose names contain one of them.
 --
 -- A file that passed whole isn't run again before something that it can depend on is another: what it read, by name and content.
--- If it started a process or read a file past `read`, that is all of lua/, tests/, data/, native/ and bin/. KEEP=no runs it anyway.
--- check/cache.lua keeps that, where the type checker's results are.
+-- If it started a process or read a file past `read`, that is also all of lua/, tests/, data/, native/ and bin/ but for the checker, which no process
+-- that they start loads. KEEP=no runs it anyway.
+-- lua/annotated_lua/cache.lua keeps that, where the type checker's results are.
 --
 -- Those in tests/by_hand/ are slow or use a program of the development shell (flake.nix): tests/all.lua runs them, there, and check/all
 -- doesn't. One of them alone: run.lua by_hand/<name>. They run each time.
@@ -43,10 +44,10 @@ do
 		require = plain.require, platform = "linux-" .. architecture, provided = {} })
 	digest = bind.digest
 end
--- Everything that a process of ours can depend on, as one digest.
+-- Everything that a process of ours can depend on, as one digest. What a test reads of the checker itself is noted as any file is.
 local function digest_of_all()
 	local all = {}
-	for _, path in ipairs(lines("cd " .. quoted(root) .. " && find lua tests data native bin -type f | LC_ALL=C sort")) do
+	for _, path in ipairs(lines("cd " .. quoted(root) .. " && find lua tests data native bin -type f ! -path 'lua/annotated_lua/*' ! -path 'data/tests/annotated_lua/*' ! -path lua/everything/conventions.lua | LC_ALL=C sort")) do
 		all[#all + 1] = path .. " " .. digest(root .. "/" .. path)
 	end
 	return (sha256(table.concat(all, "\n")):gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
@@ -61,7 +62,7 @@ local function open_store()
 	-- cache.lua finds its place in the environment, which is another one in here.
 	local getenv = os.getenv
 	os.getenv = function(variable) return variable == "XDG_CACHE_HOME" and place or getenv(variable) end
-	store = is_whole and dofile(root .. "/check/cache.lua")(sha256(read(root .. "/tests/run.lua") .. jit.version .. digest(arg[-1] or "")), sha256) or nil
+	store = is_whole and dofile(root .. "/lua/annotated_lua/cache.lua")(sha256(read(root .. "/tests/run.lua") .. jit.version .. digest(arg[-1] or "")), sha256) or nil
 	os.getenv = getenv
 	-- What a file read is kept with its path, so each checkout has its own results.
 	key = store and store.key("tests", lines("cd " .. quoted(root) .. " && pwd -P")[1], name)
@@ -160,9 +161,10 @@ if failed == 0 then
 	open_store()
 	if store then
 		local list = {}
-		if inputs[ALL] then list[1] = { ALL, digest_of_all() }
-		else
-			for path in pairs(inputs) do list[#list + 1] = { path, digest(path) } end
+		if inputs[ALL] then list[1] = { ALL, digest_of_all() } end
+		for path in pairs(inputs) do
+			-- With ALL, files outside of the repository were the test's own.
+			if path ~= ALL and (not inputs[ALL] or path:sub(1, #root + 1) == root .. "/") then list[#list + 1] = { path, digest(path) } end
 		end
 		store.put(key, { count = #names, inputs = list })
 		store.finish()

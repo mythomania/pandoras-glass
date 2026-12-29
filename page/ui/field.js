@@ -1,5 +1,5 @@
 // The text of a field in a page. Typing, the caret, taking back and copying are the browser's; this knows only what the text is
-// and what is wanted of the element. In a page it stands for lua/ui/field.lua, and check/javascript/stands_in.lua holds it to that.
+// and what is wanted of the element. In a page it stands for lua/ui/field.lua, and lua/annotated_lua/javascript/stands_in.lua holds it to that.
 import { Changes } from "../things/changes.js";
 import { difference } from "../differences.js";
 /** @import { Difference, Region } from "../differences.js" */

@@ -1,4 +1,4 @@
--- The places of the grammar: what a style is asked about. formatting.listed_places has them, found by check/places.lua in what the parser reads, so no grammar is written down twice.
+-- The places of the grammar: what a style is asked about. formatting.listed_places has them, found by lua/annotated_lua/places.lua in what the parser reads, so no grammar is written down twice.
 --
 --   places.listed() -> by "Kind\tafter\tbefore", what the language allows between the two: "none", "space" or "line", each with those before it
 --   places.questions(grammar, choices) -> what formatting.style's faults asks

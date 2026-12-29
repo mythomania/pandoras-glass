@@ -1,5 +1,5 @@
 -- The style in which each program has one text only: it keeps nothing that the author has but comments. So two texts of one program that it doesn't make the same differ in a way that no style is asked about, which is what
--- check/places.lua looks for.
+-- lua/annotated_lua/places.lua looks for.
 local s = require("formatting.style")
 
 local at, gap = s.at, s.gap

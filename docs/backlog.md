@@ -36,7 +36,7 @@ These come before everything below, as annotating and formatting now would write
 "pretty important" (the user, December 29), so it goes beside the list above and not after it. The order is the assistant's.
 
 1. **Every type name and every member name is declared once,** in plain records too. The check is built (types.md, "Our conventions"); what
-   broke it before is in `check/repeated_types.txt` and `check/repeated_members.txt`. Several types have the same field if `extends` says so.
+   broke it before is in `data/conventions/repeated_types.txt` and `data/conventions/repeated_members.txt`. Several types have the same field if `extends` says so.
    Open: how the cases of a `OneOf` share the field that tells them apart, and how types share a field that is optional or narrower in
    one of them. Until then, new code that needs this adds to the list. Names from outside, such as the browser's, are only used where we
    talk to it.
@@ -48,7 +48,7 @@ These come before everything below, as annotating and formatting now would write
 4. **`error` goes** ("forbidden"), about 1,000 places: failures are results.
 5. **What is written twice,** functions as well as types, found by comparing their trees; and forms that are rare beside a common one,
    which nobody has a rule for yet. Both are proposed to a person.
-6. **Where our conventions are.** The style, the rules of form and names, and `check/repository.lua` belong together in a place whose
+6. **Where our conventions are.** The style, the rules of form and names, and `lua/everything/conventions.lua` belong together in a place whose
    name says that they are ours and what each is. The parts that apply them know nothing about ours.
 7. The formatter: named items of a table that doesn't fit get a line each, and only plain lists are filled (the assistant's choice, "up
    to u"). Working out a style from existing code, with conditions "depending on whether 'exceptions' can be grouped", isn't built.
@@ -66,11 +66,11 @@ all code is gone through once. 2 waits for the rules of form ("Consistency").
    a person is asked. Every parameter and return type gets written, locals don't; the report's design writes only where the
    checker demands one, which is too narrow. Look at what it writes for the 21,900 places it wasn't tried on, generic
    functions above all, before applying it. List every annotation it writes. Where a written one no longer fits: an ordinary
-   error, and a comment in `check/walk.lua` that rewriting is to be built only once it is needed.
+   error, and a comment in `lua/annotated_lua/walk.lua` that rewriting is to be built only once it is needed.
 2. **Format the repository** in one commit with nothing else in it, once the branches above are merged, then list it in
    `.git-blame-ignore-revs` in a second commit.
 3. **The checker, the tools and the tests become part of the app,** in `lua/`, named as our specific way of doing it, and typed like the
-   rest. One thing starts everything, where `check/`, `tests/` and each tool have a start of their own today. Each is handed what it may
+   rest. One thing starts everything, where `lua/annotated_lua/`, `tests/` and each tool have a start of their own today. Each is handed what it may
    read, write and start: about 50 files use `io` themselves, and the user wants one. What starts everything only loads what it's asked to start, so
    that something broken takes nothing else down.
 4. **UI description that holds everything** (report a5c556aa5dafe744b): only data, reads and tells; the app runs on the
@@ -91,7 +91,7 @@ What is in quotation marks is the user's; the rest is the assistant's summary.
 - **Annotation imports.** A file that needs another one only for its annotations has to `require` it for real today, which is a defect.
   They are "valid only for annotations". Never in a circle: "i despise circular imports". After the checker's branch.
 - **Names that can't be wrong.** Built from a defined vocabulary only and checked against the signature (everything.md, "Code").
-  "our names should be forbidden to be wrong"; what does something else is "a different action". Not built: `check/check_names.lua` has no vocabulary.
+  "our names should be forbidden to be wrong"; what does something else is "a different action". Not built: `lua/annotated_lua/check_names.lua` has no vocabulary.
   All of them, also of locals and parameters: "all names need to be clear", said of `hsl(r, g, b)`, `two` and `tenths` in `lua/colors/notation.lua`. That a
   name is there twice "is not the real issue". The grammar to start from is the one in ~/git/rhizone/step-experiments, where `hsl` is `hsl_from_rgb`; what its
   words mean is written there as sentences, "llm slop", and isn't taken over.
@@ -287,7 +287,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   next libraries need: memory that C allocates and Lua has to free, and a pointer that C both reads and moves forward.
 - The type checker's nine causes of unsoundness are closed by general rules, and no program is known that it accepts and that then fails.
   Still refused though correct: `pairs` stored under an annotated function type, and using `b` after testing only `a` in
-  `local a, b = s:match(...)`. What the guard doesn't notice is listed in `check/tests/unnoticed.txt`.
+  `local a, b = s:match(...)`. What the guard doesn't notice is listed in `data/tests/annotated_lua/unnoticed.txt`.
 - The tests that can catch a mistake are back (report a66197f05a51e15bc): the quick ones run in `check/all`, the others with
   `tests/all.lua`. Still out: Unicode's own test files, the keymaps compared with libxkbcommon, and what needs a program that the
   development shell doesn't have. Page layout differs from Chromium in 47 of 150 random pages, not all causes known
@@ -337,7 +337,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - `terminals: interrupts_here` fails now and then, about 1 in 8 under load; the cause isn't known.
 - `inline_for_typechecking()` was settled on December 23 for any function, and then left out when the checker was written, without a
   decision. Unfolding doesn't always end (a function passed to itself), which has to be noticed.
-- The formatter is in and switched off (`formatting` in `check/repository.lua`; docs/types.md, "Formatting"). The app's editor doesn't call it yet, and
+- The formatter is in and switched off (`formatting` in `lua/everything/conventions.lua`; docs/types.md, "Formatting"). The app's editor doesn't call it yet, and
   it wasn't run on Windows.
   The generators that need downloaded sources weren't run with it.
 - What the computer gives the program has types now (`lua/computer/abilities.lua`), and the files that start the app are checked.

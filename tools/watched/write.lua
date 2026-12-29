@@ -7,7 +7,7 @@ local ROOT = arg[0]:match("^(.*)/tools/watched/[^/]*$") or "."
 local formatted = loadfile(ROOT .. "/tools/formatted.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local module = modules.load(ROOT .. "/tools/watched/module.lua")()
-local syntax = modules.load(ROOT .. "/check/syntax.lua")()
+local syntax = modules.load(ROOT .. "/lua/annotated_lua/syntax.lua")()
 
 local names = { unpack(arg) }
 if #names == 0 then

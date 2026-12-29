@@ -1,4 +1,4 @@
--- Starts programs and changes files, for the Lua here and in check/ that builds, fetches, checks or arranges things. No shell is in between: the words reach a
+-- Starts programs and changes files, for the Lua here and in lua/annotated_lua/ that builds, fetches, checks or arranges things. No shell is in between: the words reach a
 -- program as they are. It is outside (lua/sandbox.lua); what it returns can be handed inside.
 --
 --   dofile(root .. "/tools/programs.lua")(root, modules) -> programs. modules: sandbox.modules() of root's lua/, which it installs
@@ -15,7 +15,7 @@
 --   each(jobs, most, ended?) -> whether all returned 0. job: { words = , how = }. So many run at the same time, in this order; ended(job, code, text) is called as each ends, and nothing more
 --     is started once it returns false
 --   leave(words, how?): starts it, and nobody waits for it
---   luajit(words) -> the words that run a Lua file with this repository's LuaJIT. checking(words) -> those that run a program of check/, as check/run does
+--   luajit(words) -> the words that run a Lua file with this repository's LuaJIT. checking(words) -> those that run a program of lua/annotated_lua/, as check/run does
 --   replace(words, how): this process becomes that program, with the same id. Only returns if it can't. Only on Linux
 --   processors() -> how many this process may use. lock_of_user(name, count): waits until fewer than `count` others of this user have a lock of this name, and takes one, which is
 --     given back when this process and all that it starts from then on have ended. On Windows it does nothing
@@ -59,7 +59,7 @@ return function(given_root, modules)
 		return all
 	end
 	-- start.lua finds its folder by the "/" before its name, on Windows, too.
-	function M.checking(words) return M.luajit({ (M.shown(M.root):gsub("\\", is_windows and "/" or "%0")) .. "/check/start.lua", unpack(words) }) end
+	function M.checking(words) return M.luajit({ (M.shown(M.root):gsub("\\", is_windows and "/" or "%0")) .. "/lua/annotated_lua/start.lua", unpack(words) }) end
 
 	-- Files ------------------------------------------------------------------------------------------
 

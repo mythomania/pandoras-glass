@@ -1,4 +1,4 @@
--- Made by check/places.lua --write from what check/syntax.lua reads. Which kinds of nodes have which neighbors in them, after what the language allows between the two; and which kinds each of their fields can have.
+-- Made by lua/annotated_lua/places.lua --write from what lua/annotated_lua/syntax.lua reads. Which kinds of nodes have which neighbors in them, after what the language allows between the two; and which kinds each of their fields can have.
 local M = {
 	places = {
 		"line\tAnnotation\t;\t;",

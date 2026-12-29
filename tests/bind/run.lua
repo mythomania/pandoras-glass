@@ -93,7 +93,7 @@ function outside.for_tests(own_ffi, own_library)
 end
 
 outside.show = function(problems)
-	return dofile(root .. "/check/source_file.lua").show_all(problems, read)
+	return dofile(root .. "/lua/annotated_lua/source_file.lua").show_all(problems, read)
 end
 
 -- The library of the tests, and all that its header declares.

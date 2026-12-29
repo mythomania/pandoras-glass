@@ -3,7 +3,7 @@
 --
 --   bin/luajit tools/apart.lua COMMAND [ARGUMENT ...]
 --
--- All that starts browsers goes through this: check/javascript/tests/all.lua, and tools/css/driver.js starts none without it. In the command, TESTS_APART is the
+-- All that starts browsers goes through this: lua/annotated_lua/javascript/tests/all.lua, and tools/css/driver.js starts none without it. In the command, TESTS_APART is the
 -- folder that has the folders. It goes once the command and all that it started have ended. A test that needs another folder sets it itself.
 -- Only on Linux. Needs unshare, setpriv and ip for a network of its own; without them, or where that isn't allowed, there is none, and TESTS_OWN_NETWORK isn't set.
 local ffi = require("ffi")

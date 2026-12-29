@@ -17,7 +17,7 @@ end
 ]], wrong = "local a = 1\nlocal b = = 2\n", before = "do\n", after = "end\n", functions = "add M.deep -", counts = "114", inside = "add" }
 
 local IMPLS = {
-	our_parser = function(world) return { reader = require("documents.lua_syntax").reader(world.tools, support.load("../check/parser.lua")(support.load("../check/syntax.lua"))), sample = LUA } end,
+	our_parser = function(world) return { reader = require("documents.lua_syntax").reader(world.tools, support.load("../lua/annotated_lua/parser.lua")(support.load("../lua/annotated_lua/syntax.lua"))), sample = LUA } end,
 }
 
 local CHECKS = {}

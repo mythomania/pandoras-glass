@@ -8,7 +8,7 @@
 -- library:callable() -> the names of all functions, cases of functions, and structs that can be used
 -- library:teller() -> { name, before }: the function that reports the library's version, and the text before the number;
 --   or nil
--- library:problems(derived, file, places) -> the missing facts, in the form of check/source_file.lua. file: the one that
+-- library:problems(derived, file, places) -> the missing facts, in the form of lua/annotated_lua/source_file.lua. file: the one that
 --   requests the names, places: the position of each name in it
 local comments = require("bind.comments")
 local claims = require("bind.claims")

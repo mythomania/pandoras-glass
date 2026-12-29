@@ -20,9 +20,9 @@
         # mkShell also brings a C compiler: `cc` for tools/software/trial_root.js.
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
-            # check/javascript/tests/all.lua (run.mjs, browser.mjs, maps.mjs, mistakes.mjs), page/serve.mjs, tools/css/*.mjs
+            # lua/annotated_lua/javascript/tests/all.lua (run.mjs, browser.mjs, maps.mjs, mistakes.mjs), page/serve.mjs, tools/css/*.mjs
             nodejs_24
-            # `tsc` for check/javascript/tests/all.lua. The major version decides what is accepted: 7 here.
+            # `tsc` for lua/annotated_lua/javascript/tests/all.lua. The major version decides what is accepted: 7 here.
             typescript
             # tools/software/trial_root.js
             bun
@@ -31,7 +31,7 @@
             spirv-tools
             # tools/sources.lua, tools/schemas.lua
             curl
-            # check/tests/all.lua, tools/windows/package.lua
+            # lua/annotated_lua/tests/all.lua, tools/windows/package.lua
             git
             # tools/films.lua, tools/pictures.lua
             bubblewrap
@@ -40,7 +40,7 @@
             # `ip` for tools/apart.lua
             iproute2
           ];
-          # check/javascript/tests/all.lua and tools/css/*.mjs read these. The browsers aren't on PATH, so that `firefox`
+          # lua/annotated_lua/javascript/tests/all.lua and tools/css/*.mjs read these. The browsers aren't on PATH, so that `firefox`
           # typed in this folder stays the one of whoever types it. CHROMIUM= FIREFOX= runs the collection without them.
           CHROMIUM = "${pkgs.chromium}/bin/chromium";
           FIREFOX = "${pkgs.firefox}/bin/firefox";

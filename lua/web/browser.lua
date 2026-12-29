@@ -1,5 +1,5 @@
 -- The types of what a page gets from its browser, for modules that only run in one. It's what the browser itself has, under the same names, and no code: a module is handed `window` (or what it needs of it) as a parameter.
--- check/javascript/browser.lua says how calls of these are compiled:
+-- lua/annotated_lua/javascript/browser.lua says how calls of these are compiled:
 --   Class.new(...): new Class(...). Class.of(value): the value if it's an instance of that class, or else nil
 --   node.listen.click(hear, how): node.addEventListener("click", hear, how), so that each event has its own type. node.unlisten.click(hear): removes it
 --   null becomes nil. A function can only be called on its object, not kept

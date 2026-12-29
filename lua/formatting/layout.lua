@@ -311,7 +311,7 @@ function M.compile(style, grammar, listed, looks)
 			codes[number], is_tight[number] = NONE, true
 			return NONE
 		elseif not allowed and at.after ~= "comment" and at.after ~= "long_comment" and at.before ~= "comment" and at.before ~= "long_comment" then
-			problem("the grammar has a place that isn't in lua/formatting/listed_places.lua: " .. named(at) .. ". See check/places.lua")
+			problem("the grammar has a place that isn't in lua/formatting/listed_places.lua: " .. named(at) .. ". See lua/annotated_lua/places.lua")
 		end
 		local cases = compiled("gap", at, function(case) return case.answer == "blank" and BLANK + case.number - 1 or ANSWERED[case.answer] or KEEP end)
 		local only, own = cases[1], DEPENDS

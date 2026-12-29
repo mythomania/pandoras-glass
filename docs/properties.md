@@ -87,7 +87,7 @@ is done is the pick of the agent that built it.
 | `everything.thing.Thing` | another item | its address or path | the text |
 | `List(…)` of one of the above | several | with commas between them | one text, with commas between them |
 
-The reader of these is a small one of its own in `property_kind.lua`, as the app doesn't load the checker (`check/`); it takes nothing that the checker wouldn't. A name with
+The reader of these is a small one of its own in `property_kind.lua`, as the app doesn't load the checker (`lua/annotated_lua/`); it takes nothing that the checker wouldn't. A name with
 no declared kind has texts, as before, and a property without a value is still a tag.
 
 **Declared in the store.** Each name's kind is a thing of its own in the app's store (`property kind` and the name), with the type as written, so the store has every earlier

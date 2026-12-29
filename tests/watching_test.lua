@@ -17,7 +17,7 @@ local function with_all(world) return { began = world.watcher.began, keeps_conte
 
 function M.wrappers_are_what_the_interfaces_say()
 	local function source_of(name) return support.read(support.root .. "/lua/" .. name:gsub("%.", "/") .. ".lua") end
-	local module, syntax = support.load("../tools/watched/module.lua"), support.load("../check/syntax.lua")
+	local module, syntax = support.load("../tools/watched/module.lua"), support.load("../lua/annotated_lua/syntax.lua")
 	local ok, paths = support.run(20, "sh", "-c", 'cd "$1/lua" && ls */*_watched.lua', "sh", support.root)
 	assert(ok, paths)
 	for path in paths:gmatch("[^\n]+") do

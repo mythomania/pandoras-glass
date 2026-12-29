@@ -101,7 +101,7 @@ end
 function CHECKS.colors_for_code(world, _, eq)
 	local markdown = samples.FORMATS.markdown(world)
 	local own = shown(world, "notes.md", following.document(markdown.reader, assert(documents.format(markdown.reader.formats, markdown.format))))
-	local lua = require("documents.lua_syntax").reader(world.tools, support.load("../check/parser.lua")(support.load("../check/syntax.lua")))
+	local lua = require("documents.lua_syntax").reader(world.tools, support.load("../lua/annotated_lua/parser.lua")(support.load("../lua/annotated_lua/syntax.lua")))
 	local asked = {}
 	own.colored = coloring.new(function(language)
 		asked[#asked + 1] = language

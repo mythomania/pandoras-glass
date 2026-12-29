@@ -1,4 +1,4 @@
 #!/bin/sh
-# build <directory> [handed=file.lua:Type] [one=file.js] [file.lua]...: makes a page, as check/page.lua says. Needs nothing but what is in the repository.
+# build <directory> [handed=file.lua:Type] [one=file.js] [file.lua]...: makes a page, as lua/annotated_lua/page.lua says. Needs nothing but what is in the repository.
 here=$(cd "$(dirname "$0")" && pwd)
 exec "$here/../bin/luajit" "$here/build.lua" "$here/.." "$@"

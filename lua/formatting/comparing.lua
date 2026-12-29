@@ -2,7 +2,7 @@
 --
 --   comparing.difference(one, other, tokens) -> nil, or what differs, for people. Both read with what their nodes say
 -- The same: the tree, with annotations, but not how a thing is written where the tree says that; and the comments, each in the same place among the nodes. The value of a number in the tree is only the double nearest
--- to it, so check/flat.lua gives the digits of the others. What the program does is LuaJIT's to say, by its bytecode: formatting.formatter asks that, too.
+-- to it, so lua/annotated_lua/flat.lua gives the digits of the others. What the program does is LuaJIT's to say, by its bytecode: formatting.formatter asks that, too.
 local programs = require("formatting.program")
 
 local M = {}

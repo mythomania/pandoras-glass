@@ -1,4 +1,4 @@
--- A program in Lua as lists of numbers: what formatting is handed, by check/flat.lua, which says what each means.
+-- A program in Lua as lists of numbers: what formatting is handed, by lua/annotated_lua/flat.lua, which says what each means.
 local M = {}
 
 --: Grammar = { tokens = List(String), node_kinds = List(String), fields = List(String), keywords = Set(String) }

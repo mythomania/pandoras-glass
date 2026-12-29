@@ -11,7 +11,7 @@ local module = modules.load(ROOT .. "/tools/carried/module.lua")()
 local types = modules.load(ROOT .. "/tools/carried/types.lua")()
 local watched = modules.load(ROOT .. "/tools/watched/module.lua")()
 local hash = modules.load(ROOT .. "/lua/web/hash.lua")()
-local syntax = modules.load(ROOT .. "/check/syntax.lua")()
+local syntax = modules.load(ROOT .. "/lua/annotated_lua/syntax.lua")()
 
 local names = { unpack(arg) }
 if #names == 0 then

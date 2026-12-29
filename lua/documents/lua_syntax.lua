@@ -1,6 +1,6 @@
--- How programs in Lua are built, by the parser of our own typechecker (check/syntax.lua), which knows what LuaJIT allows.
+-- How programs in Lua are built, by the parser of our own typechecker (lua/annotated_lua/syntax.lua), which knows what LuaJIT allows.
 --
---   lua_syntax.reader(tools, parser) -> a syntax.SyntaxReader. parser: check/parser.lua
+--   lua_syntax.reader(tools, parser) -> a syntax.SyntaxReader. parser: lua/annotated_lua/parser.lua
 --
 -- It stops at the first mistake. A comment of ours that begins with "--:" is a node with what is said in it; other comments are found by their tokens.
 local results = require("results")
@@ -9,7 +9,7 @@ local syntax = require("documents.syntax")
 local M = {}
 
 --: local Node = syntax.Node
--- What the parser gives: check/parser.lua says more.
+-- What the parser gives: lua/annotated_lua/parser.lua says more.
 --: Parsed = { type = String, from = Number, to = Number, name = Optional(String), nodes = List(Parsed) }
 --: Mistake = { message = String, from = Number, to = Number }
 --: Token = { kind = String, from = Number, to = Number }
