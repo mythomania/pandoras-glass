@@ -167,6 +167,8 @@ helps("previous_problem", "Previous error", "shift+f8", "problems", function(hel
 helps("complete", "Show suggestions", "ctrl+space", "complete", function(help) help:complete() end)
 helps("fix", "Show fixes", "ctrl+.", "fix", function(help) help:fix() end)
 helps("explain", "Explain", "ctrl+shift+space", "explain", function(help) help:explain() end)
+helps("go_to_definition", "Go to definition", "f12", "definitions", function(help) help:go_to_definition() end)
+helps("find_uses", "Find uses", "shift+f12", "uses", function(help) help:list_uses() end)
 
 -- Comparing ----------------------------------------------------------------------------------
 

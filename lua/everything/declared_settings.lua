@@ -195,6 +195,21 @@ function TextChecking.read(at)
 	}, TextChecking)
 end
 
+local CodeHelp = {}
+CodeHelp.__index = CodeHelp
+function CodeHelp.read(at)
+	--: is(at, At)
+	-- One line for each entry of everything.starting.code_help.
+	return setmetatable({
+		enabled = setting(at, "enabled", SWITCH, true, "Use the programs below: errors, completion, definitions and uses. Each runs in bubblewrap, with read-only access to the project's folder and no network, from when a file is edited or a definition is looked up until its files are closed."),
+		clangd = setting(at, "clangd", SWITCH, true, "clangd, for C and C++."),
+		typescript = setting(at, "typescript", SWITCH, true, "tsc of TypeScript 7 or later, for TypeScript and JavaScript."),
+		nixd = setting(at, "nixd", SWITCH, true, "nixd, for Nix."),
+		everything_lua = setting(at, "everything_lua", SWITCH, true, "The type checker of this app's own code, for Lua in a copy of its repository. It runs the copy's own program."),
+		max_server_memory_mebibytes = setting(at, "max_server_memory_mebibytes", number(64, 1048576), 4096, "Memory limit for each process of such a program."),
+	}, CodeHelp)
+end
+
 local TextEditor = {}
 TextEditor.__index = TextEditor
 function TextEditor.read(at)
@@ -630,6 +645,7 @@ function Settings.read(at)
 		json_schemas = JsonSchemas.read(section(at, "json_schemas", "JSON Schemas of data files (JSON, YAML, TOML and similar).")),
 		web_access = WebAccess.read(section(at, "web_access", "Loading from the web. A server that is asked learns when a file is opened and this computer's IP address.")),
 		text_checking = TextChecking.read(section(at, "text_checking", "Installed programs that check a text while it's open, such as ShellCheck.")),
+		code_help = CodeHelp.read(section(at, "code_help", "Installed programs that know a programming language, such as clangd.")),
 		clipboard_history = ClipboardHistory.read(section(at, "clipboard_history", "Clipboard history.")),
 		sharing = Sharing.read(section(at, "sharing", "Sharing with other devices.")),
 		search_index = SearchIndex.read(section(at, "search_index", "Search in file contents.")),

@@ -481,6 +481,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		is_closed = true
 		s.closers[#s.closers + 1] = tell
 		on:color(nil)
+		on:help_with(nil)
 		if stop_against then stop_against() end
 		local stop, now = unfollow, since
 		unfollow = nil

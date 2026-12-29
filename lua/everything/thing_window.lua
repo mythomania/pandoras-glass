@@ -328,6 +328,7 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   open_as = Function({ Thing, String, Optional(Own) }, {}),
 --:   find = Function({ Optional(Own) }, {}),
 --:   go_to_symbol = Optional(Function({ Own }, { Optional(Function({}, {})) })),
+--:   revisit_text = Optional(Function({ fields.Field, Optional(way.Files), Boolean }, { Optional(Function({}, {})) })),
 --:   go_to_location = Optional(Function({ Own }, { Optional(Function({}, {})) })),
 --:   place_actions = Optional(Function({ Own }, { List(PlaceAction) })),
 --:   switch = Optional(Function({ Own, Boolean }, { Optional(Function({}, {})) })),
@@ -1289,6 +1290,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		if travel and here and not inside then
 			local back, forward, up = travel.back(here), travel.forward(here), travel.up(here)
+			local field, revisit = is_self and here.text(), program.revisit_text
+			if field and revisit then
+				local files = program.files_at(here.thing.at, say)
+				back, forward = revisit(field, files, false) or back, revisit(field, files, true) or forward
+			end
 			if back then add("go_back", now(back)) end
 			if forward then add("go_forward", now(forward)) end
 			if up then add("go_to_parent", now(up)) end
@@ -2856,7 +2862,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, arrange_all = function(kind, what)
 			local step, why = program.look.changes.arrange_all(look_key(mine.at), kind, what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
-		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil or wanted ~= nil and wanted.views ~= nil, goes_on = own_fields.goes_on == true, nest = not inside and program.open_inside ~= nil and place.windows.nest_in ~= nil and function(one, hear)
+		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, choose_among = function(title, items) if own then program.choose(own, finders.among(title, items)) end end, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil or wanted ~= nil and wanted.views ~= nil, goes_on = own_fields.goes_on == true, nest = not inside and program.open_inside ~= nil and place.windows.nest_in ~= nil and function(one, hear)
 			local now = nester
 			return now and now(one, hear)
 		end or nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, steps_in = program.steps_in, measure = program.measure, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, view_setting = program.view_setting, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()

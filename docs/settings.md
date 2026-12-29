@@ -30,6 +30,7 @@ undo = ["ctrl+z"]
 | `default_view`, `json_schemas` | how files open, by format, and what is known of data files |
 | `web_access` | what is loaded from the web without asking, and what never is: lists of conditions ([web_access.md](web_access.md)) |
 | `text_checking` | installed programs that check texts, such as ShellCheck: which for which language (`checkers`), whether they are shut in, limits |
+| `code_help` | installed programs that know a programming language, such as clangd: a switch for all (`enabled`) and for each, and the memory limit ([documents.md](documents.md), "Help while writing") |
 | `clipboard_history`, `sharing`, `search_index`, `notebooks` | |
 | `saved_servers` | folders on servers that the search window offers by name: `[saved_servers."Name"] address = "sftp://user@host/path"`. No passwords ([program.md](program.md), "Folders on servers") |
 | `tabs` | where a plain open of a folder or a file leads (same tab, new tab, new window), and where the tab strip is |

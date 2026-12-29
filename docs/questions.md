@@ -306,6 +306,10 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **Checkers run when a file opens,** not only in edit mode, also in the side preview. Taken: yes, as they are shut in.
 - **Checkers are shut in by default** (`text_checking.confine_checkers`), which needs bubblewrap; without it they don't run, and nothing says so but the setting's description. A shut-in checker is handed the person's own settings files for it, which its entry names (`~/.shellcheckrc`, `shellcheckrc` and `shellcheck` in the XDG config folder), read-only. It doesn't see a checker installed below the home folder, or files that a script sources from outside the folder it was handed. Taken: that.
 - **Which folder a shut-in checker reads:** the nearest one from the file's upwards with its settings file, else the file's. The search stops below the home folder, so `~/.shellcheckrc` never makes the whole home folder readable.
+- **Servers for code are on by default** (`code_help.enabled`), always shut in, and start only with "Edit" or a question. Taken: yes. There is no setting to run one that isn't shut in.
+- **Keys for definitions and uses:** F12 and Shift+F12, as in VS Code. Taken: those.
+- **A definition in another file opens in a window of its own,** as every file does, and Back leads to the window one came from. Taken: that.
+- **Trusting a folder,** so that servers such as rust-analyzer can work there. Not built; documents.md, "Help while writing", says what it would take.
 - **Sourced files:** ShellCheck follows them only if its settings say so (`external-sources=true`). Taken: its own default.
 - **The first line of a script is always checked;** only `problem_markers` turns its marks off. A switch of its own?
 - **ShellCheck itself wasn't run:** it isn't installed here. Built against shellcheck(1) (`--format=json1`), tried with a stand-in that prints one finding in that format.

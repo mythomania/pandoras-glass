@@ -12,7 +12,7 @@ local function language_server(world, path, arguments, languages, patience_ms, g
 	local program, list = assert(commands.open(path)), {}
 	for i, one in ipairs(arguments(work.path)) do list[i] = words.raw(one) end
 	if given then list[#list + 1] = { words = {}, places = { commands.place(given, "read") } } end
-	return { path = own.path, folder = world.folder(own.path), helper = require("writing.lsp").helper({ tools = world.tools, program = program, call = words.call(program.name, {}, list), folder = world.folder(own.path),
+	return { path = own.path, folder = world.folder(own.path), helper = require("writing.lsp").helper({ tools = world.tools, server_name = "The server", program = program, call = words.call(program.name, {}, list), folder = world.folder(own.path),
 		place = commands.place(own.path, "read"), work = commands.place(work.path, "write"), languages = languages, patience_ms = patience_ms or 30000 }) }
 end
 local function open(world, own, name, content) return world.value(function(told) return own.helper.open({ name = name, content = content }, told) end) end
@@ -123,7 +123,7 @@ tests.a_language_server_gets_only_what_it_is_given = with_world(function(world, 
 	-- One that isn't shut in isn't started at all.
 	local folder, place = world.directory(), nil
 	place = world.commands.place(folder.path, "write")
-	local loose = require("writing.lsp").helper({ tools = world.tools, program = assert(world.commands.open(ROOT .. "/bin/luajit")), call = words.call("luajit", {}, {}), folder = world.folder(folder.path), place = place, work = place, languages = {}, patience_ms = 1000 })
+	local loose = require("writing.lsp").helper({ tools = world.tools, server_name = "The server", program = assert(world.commands.open(ROOT .. "/bin/luajit")), call = words.call("luajit", {}, {}), folder = world.folder(folder.path), place = place, work = place, languages = {}, patience_ms = 1000 })
 	local result = world.ask(function(told) return loose.open({ name = "a.txt", content = "" }, told) end)
 	eq(result.is .. result.why, "faileda language server has to be shut in", "not shut in")
 end)

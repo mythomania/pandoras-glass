@@ -2,9 +2,9 @@
 --
 --   Helper: open(text, told): an OpenText. close(told): it's no longer needed; all texts are closed then
 --   NewText: name: how the file is called in the folder that the Helper was handed, with "/" between names, also if it isn't there yet. content: what is to be looked at, which can be other than what is in the file
---   OpenText: as it was when it was told, as a Document is. Nothing here changes a file
+--   OpenText: as it was when it was told, as a Document is. Nothing here changes a file. "not now" without again_in_ms, from anything here: whatever answered is gone, so the text has to be opened again
 --     list_problems(told): sorted by where they are. "not now" if nobody knows yet, as the program is still busy with it. Some never say that nothing is wrong: then it stays at that
---     change(content, told): the OpenText with this content. Whatever is asked of the one before it fails from then on
+--     change(content, told): the OpenText with this content. Whatever is asked of the one before it fails from then on. If this fails, the text is closed
 --     edit(edits, told): the same for whoever knows what changed: each has text instead of the bytes from from_byte to before to_byte, all in the content before, sorted and not overlapping. nil: then only change can be called
 --     close(told)
 --     complete(at_byte, told): how it could go on there. nil in what only looks for mistakes, as with all that follows
@@ -13,6 +13,8 @@
 --     rename(renaming, told): what has to change so that the thing at at_byte is called new_name everywhere
 --   Problem: kind: "mistake": it's wrong; "doubt": it may be; "hint": it could be better. list_fixes(told): each of them mends it. related_places: others that explain why, with what they have to do with it
 --   Fix, Completion: changes: what has to change for it. title, label: for people
+--   TextPlace: seen_place: what is there, for a list of several; nil: whoever tells the place doesn't have it. name_text: what stands from from_byte to to_byte. line_text: the line that it begins in, line_number: from 1.
+--     Of long ones only the beginning
 --   TextChange: in the file with this name, instead of the bytes from from_byte (0 is the first) to before to_byte. All changes of a list speak of the files as they are before any of them
 --
 -- For any Helper:
@@ -26,7 +28,8 @@ local M = {}
 --: NewText = { name = String, content = results.Content(String) }
 --: TextChange = { name = String, from_byte = Number, to_byte = Number, text = results.Content(String) }
 --: TextEdit = { from_byte = Number, to_byte = Number, text = results.Content(String) }
---: TextPlace = { name = String, from_byte = Number, to_byte = Number }
+--: SeenPlace = { line_number = Number, line_text = results.Content(String), name_text = results.Content(String) }
+--: TextPlace = { name = String, from_byte = Number, to_byte = Number, seen_place = Optional(SeenPlace) }
 --: Fix = { title = results.Content(String), changes = List(TextChange) }
 --: ProblemKind = OneOf("mistake", "doubt", "hint")
 --: RelatedPlace = { related_place = TextPlace, how_related = results.Content(String) }

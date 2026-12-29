@@ -1,9 +1,12 @@
--- A language server that is made up for tests/by_hand/writing_test.lua. Whatever stands as "wrong" in a text is a problem.
+-- A language server that is made up for tests/by_hand/writing_test.lua and language_servers_test.lua. Whatever stands as "wrong" in a text is a problem.
 --
 --   late_language_server.lua how [probe]
 --     how: "tells": it says by itself what is wrong, without the version. "tells versions": with it. "is asked": only when asked
 --
 -- It's as late as the protocol lets it be: what it says about a text, and what it answers if "slow" stands in that text, comes only after the next message that opens or changes one, and is still about the old text.
+--     Or it misbehaves. "ends": at once. "ends later": once a text is open. "silent": never says anything. "mute": says what it can do, and never answers after that. "deaf": the same, and doesn't read any more
+--       "garbage": what it writes has no messages in it, without an end. "invalid": a message that isn't JSON. "endless": a message that says it's longer than anything can be
+--       "odd": answers with values of the wrong kinds, and with places that aren't there. "refuses": answers everything with an error
 -- What it's asked in a text with "reach" is answered with what it can get at: whether it can read the file `probe`, and what networks there are.
 local how, probe = ...
 local texts, late = {}, {}
@@ -54,6 +57,41 @@ local ANSWERS = {
 	["textDocument/codeAction"] = function(uri, text) return '[{"title":"mend it","edit":{"changes":{"' .. uri .. '":' .. places(text, function(where) return '{"newText":"right","range":' .. where .. "}" end) .. "}}}]" end,
 }
 
+local ODD = { "7", '"text"', "[[1],null,{}]", '{"uri":5,"range":[]}', '[{"uri":"file:///etc/passwd"},{"uri":"nothing"}]', '[{"uri":"%s","range":{"start":{"line":-4,"character":1e300},"end":{"line":99999999,"character":-1}}}]', "true" }
+local asked = 0
+if how == "ends" then os.exit(3) end
+if how == "garbage" then while io.write(("no message "):rep(1000)) do end end
+-- Whether it has dealt with this message in its own way.
+local function misbehaves(method, id, uri)
+	if how == "silent" then return true end
+	if method == "initialize" then return false end
+	if how == "deaf" then while true do end end
+	if how == "mute" then return true end
+	if method == "textDocument/didOpen" then
+		if how == "ends later" then os.exit(1) end
+		if how == "invalid" then send('{"jsonrpc":"2.0",,,') end
+		if how == "endless" then
+			io.write("Content-Length: 99999999999999\r\n\r\n")
+			while io.write(("x"):rep(65536)) do end
+		end
+	end
+	if how == "refuses" and id then
+		send('{"jsonrpc":"2.0","id":' .. id .. ',"error":{"code":-32603,"message":"the text of the file"}}')
+		return true
+	end
+	if how ~= "odd" then return false end
+	if id then
+		asked = asked + 1
+		send('{"jsonrpc":"2.0","id":' .. id .. ',"result":' .. ODD[asked % #ODD + 1]:gsub("%%s", function() return uri or "" end) .. "}")
+	elseif uri then
+		send('{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"' .. uri .. '","diagnostics":[4,{"message":[],"range":7},{"range":{"start":{"line":-3,"character":-3},"end":{"line":1e18,"character":1e18}},"severity":"x"}]}}')
+		send('{"jsonrpc":"2.0","method":4,"params":[]}')
+		send('{"jsonrpc":"2.0","id":99999,"result":{}}')
+		send("[]")
+	end
+	return true
+end
+
 while true do
 	local length
 	while true do
@@ -65,7 +103,8 @@ while true do
 	local message = io.read(tonumber(length))
 	local method, id = message:match('"method":"([^"]*)"'), message:match('"id":(%d+)')
 	local uri = message:match('"textDocument":{[^}]*"uri":"([^"]*)"')
-	if method == "initialize" then
+	if misbehaves(method, id, uri) then
+	elseif method == "initialize" then
 		send('{"jsonrpc":"2.0","id":' .. id .. ',"result":{"capabilities":{"hoverProvider":true,"completionProvider":{},"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"codeActionProvider":true' ..
 			(how == "is asked" and ',"diagnosticProvider":{}' or "") .. "}}}")
 	elseif method == "textDocument/didOpen" or method == "textDocument/didChange" then

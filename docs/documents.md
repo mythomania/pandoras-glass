@@ -228,6 +228,32 @@ A Helper is told the text, as it need not be in a file yet. What it finds in oth
 which version it means once it has seen two. For each changed text whose problems are asked for, another harper-ls is started then, which only ever sees that version: a process each time, but no guess. An answer to a question is
 only told if no text that it is about has changed since. That of Lua says nothing if nothing is wrong. Nobody knows then, so `list_problems` tells "not now".
 
+**Servers for code** are found and started by `everything/starting/code_help.lua`; the editor only gets their Helpers. Each is one file in `writing/language_servers/` and one line of `code_help` in the settings. An entry is there only if the real server was tried shut in.
+
+| entry | for | without more |
+|---|---|---|
+| `clangd` | C, C++ | uses in files that aren't open need a `compile_commands.json`. Headers that only another compiler knows aren't found |
+| `typescript` | TypeScript, JavaScript | `tsc` of version 7 or later, as installed for the person; one in the project isn't used |
+| `nixd` | Nix | what is in the file; it isn't given nixpkgs, so it doesn't know packages and options |
+| `everything_lua` | Lua in a copy of this repository | that copy's own checker (types.md, "In an editor") |
+
+- **One server for each folder that belongs together,** shared by its open texts: the nearest folder above the file with `.git`, else with a file that the entry names, else the file's own. Never the home folder or one above it.
+- **It starts** with "Edit" or when a definition, uses or suggestions are asked for, not by opening a file or resting the pointer on it. It ends with the last window of a text that it has open.
+- **What it gets:** the folder and the system's programs and libraries, for reading, and no network. `/tmp` is its own and is gone with it, so an index is made anew each time. Each of its processes has `max_server_memory_mebibytes`.
+- **Files that others change** are told to it, in up to 4096 folders, without hidden ones and those in `.gitignore`.
+- **If it's missing, slow or broken,** typing goes on, and "Go to definition" says why there is no answer. After three unexpected ends within a minute it isn't started again until the minute is over.
+
+**"Go to definition" (F12) and "Find uses" (Shift+F12)** ask all Helpers of the text. One place is gone to; several are a list, which can be searched by text and file name. Another file opens in a window of its own. Back and Forward (Alt+Left, Alt+Right) lead through these places first (`everything/jumps.lua`). A definition outside the folder, such as in a system header, isn't opened, and that is said.
+
+**Servers that need more** have no entry. What they would need is from their documentation and source; none of them was tried.
+
+- **rust-analyzer** runs build scripts and macros of the project by default, and [says that it assumes all code is trusted](https://rust-analyzer.github.io/book/security.html). It would need the Rust toolchain, the downloaded crates and a folder to build in.
+- **gopls** runs `go list`, with [the network off for loading](https://github.com/golang/tools/blob/master/gopls/internal/cache/snapshot.go). It would need the Go toolchain and the downloaded modules for reading, and a cache that it can write.
+- **pyright** [starts the Python interpreter](https://github.com/microsoft/pyright/blob/main/docs/import-resolution.md) to find installed packages. It would need the project's environment, which often is outside the folder.
+- **lua-language-server** writes its log and library definitions [beside itself](https://luals.github.io/wiki/usage/) unless told otherwise, and can load [plugins written in Lua](https://luals.github.io/wiki/plugins/).
+
+Allowing more for one trusted folder isn't built. It would be a setting by folder that names what is allowed there: other folders for reading, one for writing, the network. It can't be in a file of the folder, as that comes from the same stranger.
+
 ## Data files, and settings
 
 **Built, up to 4 MB: JSON** (also with comments, and with one value on each line), **YAML, TOML, INI, `.env`, `.desktop`,** units of systemd and `.properties`, **and the look as settings.** All else here is designed. What differs from the design is said at the steps below. CSV is a table, and any of them as text is the text control. **[T]** tried here, on a Ryzen 9 9900X while other work ran; **[R]** read in the

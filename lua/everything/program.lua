@@ -2360,11 +2360,12 @@ function M.new(o)
 		end)
 	end, indexing_of = indexing_of, change_files = change_files, files_at = function(at, say)
 			local path = disk.path_of(at)
-			return path and { indexing = indexing_of(path, say), path = path, texts = texts, open = function(which, place)
+			return path and { indexing = indexing_of(path, say), path = path, texts = texts, open = function(which, place, told)
 				open_at(disk.at_of(reach, which), name_of(which), nil, function(own, trouble)
 					local field = own and own.go_to_text()
 					if field and own then
 						field:show_place(place)
+						if told then told(field) end
 						-- Not that it was open already.
 						own.say("")
 					end
@@ -2471,7 +2472,7 @@ function M.new(o)
 				if trouble ~= "" and front then front.say(trouble) end
 				if new and by and opened_count > count then put_next_to(by, new) end
 			end, as)
-		end, find = find, switch = switch, go_to_symbol = go_to_symbol, go_to_location = go_to_location,
+		end, find = find, switch = switch, go_to_symbol = go_to_symbol, revisit_text = require("everything.jumps").revisit, go_to_location = go_to_location,
 		place_actions = function(from)
 			local remote, out = o.remote, {} --: is(out, List(thing_windows.PlaceAction))
 			for i, one in ipairs(remote and remote.actions(from.thing.at, from.thing.name, from.folder() ~= nil, from.say) or {}) do out[i] = { id = one.id, run = one.run } end
