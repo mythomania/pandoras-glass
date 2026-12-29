@@ -1,5 +1,6 @@
 -- Drawing onto a surface (draw.raster) and display lists (draw.list).
 local bit = require("bit")
+local faded = require("ui.faded")
 local layout = require("text.layout")
 local list = require("draw.list")
 local raster = require("draw.raster")
@@ -40,6 +41,25 @@ function T.a_break_alone_on_a_line_is_as_high_as_an_empty_one()
 	eq(#text.lines, 3)
 	assert(text.lines[1].ascent > empty.ascent, "the other font is higher")
 	for i = 2, 3 do eq(text.lines[i].ascent, empty.ascent) eq(text.lines[i].height, empty.height) end
+end
+
+-- Drawing the content again for each of them would double the work each time.
+function T.forty_windows_over_one_take_away_from_it_together()
+	local w, h, holes = 60, 50, {}
+	for i = 1, 40 do holes[i] = { x = i, y = i, w = 10, h = 5, fade = 0.5 } end
+	local content, fainter, s = list.new(), faded.new(), surface(w, h)
+	content:fill(0, 0, w, h, WHITE)
+	fainter:put(holes)
+	fainter:wrap(content, {}, w, h, 1):replay(s, 0, 0, 1, nil)
+	for y = 0, h - 1 do
+		for x = 0, w - 1 do
+			local left = 1
+			for _, one in ipairs(holes) do
+				if x >= one.x and x < one.x + one.w and y >= one.y and y < one.y + one.h then left = left * (1 - one.fade) end
+			end
+			assert(math.abs(at(s, x, y) - left) < 0.01, ("pixel %d,%d: %.3f, expected %.3f"):format(x, y, at(s, x, y), left))
+		end
+	end
 end
 
 function T.a_polyline_covers_what_is_near_it()
