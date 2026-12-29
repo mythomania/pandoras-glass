@@ -160,6 +160,12 @@ might as well think carefully about it".
   runs them (agent-sessions.md), in a process that stays ("ideally i'd want the session to survive everything restarts", "its more about api stability"); missing
   are a view, starting that process from the app, trying the agents that speak ACP, and what is said about background tasks. Tried with Claude Code 2.1.355: a message can't be sent to a subagent over JSON, it
   always reaches the main session.
+  What the user said of the view: on the phone the "same thing as pc ideally", so starting sessions as well as answering; it opens with a "full restore of last state", and with "the
+  list by default". A phone can be allowed everything. "wasnt it supposed to be a thin client?": what is open is kept on the computer, where the page keeps it in the browser's tab today, and
+  can be listed and brought back ("'sessions'/'tabs' that i can manage/bring back"). Open: whether all devices share what is open, or each has its own. The phone caches what it has seen.
+- **The page without a connection,** "not high prio": "bonus points if a bunch of stuff works/can work clientside". The assistant's: a service worker, which needs HTTPS, for the page's program and
+  pictures, and IndexedDB for the rest. What was typed stays marked as not sent until it has arrived, and an answer to a request that is over by then counts for nothing else. Browsers may delete
+  what they keep, so the page asks them not to and says so if they refuse.
 - **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", for a few of
   family and friends as well as for a company's. The assistant's: a computer gets out of a bad upgrade by itself, as nobody may be able to reach it then: it
   goes back unless the new version shows in time that it works. Open: data that a new version has converted already.
