@@ -138,6 +138,7 @@ return {
 		"lua/everything_tests/ui_test.lua",
 		"lua/everything_tests/ui_window_test.lua",
 		"lua/everything_tests/web_test.lua",
+		"lua/gpu/from_khronos/chosen.lua",
 	},
 	-- Folders in those whose files have no types yet. Of two folders that a file is in, the longer one decides.
 	not_yet_typed = { "lua/annotated_lua/", "lua/everything_tests/",
