@@ -1,7 +1,8 @@
 -- Runs programs, on Linux. Nothing here waits: what a program writes and how it ends is told while a recv or sockets.wait waits.
 --
---   commands(opts) -> { place, open }; opts: { c, memory, socket, now_ms, environment, shut_in }: as linux.system has them.
+--   commands(opts) -> { place, open }; opts: { c, memory, socket, now_ms, environment, shut_in, watch_process }: as linux.system has them.
 --     environment: "NAME=value", what every program gets; shut_in: a Wall, or nil: programs may then do all that the user may
+--     watch_process: linux.watching's process, which tells when a program has ended, for those that run for long. nil: it's asked again and again
 --   what it gives is commands.running's Commands
 local libc = require("c.libc")
 local descriptors_of = require("linux.descriptors")
@@ -25,7 +26,7 @@ local words = require("commands.words")
 --: local On = running.On
 -- The program that shuts others in, bubblewrap. reads: directories that every program may read, such as those with libraries
 --: Wall = { path = String, reads = List(String) }
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), environment = List(String), shut_in = Optional(Wall) }
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), environment = List(String), shut_in = Optional(Wall), watch_process = Optional(Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })) }
 --: Seen = { size = Number, mtime = Number, mtime_ns = Number }
 --: Snapshot = { files = Map(String, Seen), is_whole = Boolean }
 
@@ -225,6 +226,9 @@ return function(opts)
 		if not self.is_held then return end
 		self.is_held = false
 		for which, fd in pairs(self.from) do socket.watch(fd, function() take(self, which) end) end
+		-- If it ended meanwhile, what is left in its pipes is only read now.
+		self.ended_at = opts.now_ms()
+		socket.wake(self.look, self.ended_at)
 	end
 
 	function Run:stop()
@@ -334,7 +338,7 @@ return function(opts)
 		c.close(said_write)
 		if in_read then c.close(in_read) end
 
-		local run = setmetatable({ pid = id, from = { out_read, said_read }, told = {}, to = in_write, queue = {}, queued = 0, is_input_done = false, is_held = false, is_over = false, is_too_long = false, stop_at = nil,
+		local run = setmetatable({ pid = id, from = { out_read, said_read }, told = {}, to = in_write, queue = {}, queued = 0, is_input_done = false, is_held = false, is_over = false, is_too_long = false, stop_at = nil, ended_at = 0,
 			look_ms = FIRST_LOOK, look = function() end, room = opts.memory.Bytes(CHUNK) }, Run)
 		--: is(run.from, Map(Number, libc.Descriptor))
 		--: is(run.told, Map(Number, Function({ String }, {})))
@@ -343,7 +347,7 @@ return function(opts)
 		--: is(run.stop_at, Optional(Number))
 		if on.output then run.told[1] = on.output end
 		if on.said then run.told[2] = on.said end
-		local ending, ended_at = nil, 0 --: is(ending, Optional(Ending))
+		local ending, stop_watching = nil, nil --: is(ending, Optional(Ending)); is(stop_watching, Optional(Function({}, {})))
 		function run.look()
 			local now = opts.now_ms()
 			if run.is_over then return end
@@ -356,19 +360,24 @@ return function(opts)
 						return run:stop()
 					end
 					if run.stop_at and now >= run.stop_at then c.kill(-id, c.SIGKILL) end
+					if stop_watching then
+						local last = run.stop_at or seconds and began + seconds * 1000
+						return socket.wake(run.look, last and math.max(last, now + LAST_LOOK) or nil)
+					end
 					socket.wake(run.look, now + run.look_ms)
 					run.look_ms = math.min(run.look_ms * 2, LAST_LOOK)
 					return
 				end
 				-- WIFSIGNALED, WTERMSIG and WEXITSTATUS of sys/wait.h.
 				local signal = (status or 0) % 128
-				ended_at = now
+				run.ended_at = now
 				ending = { code = signal == 0 and math.floor((status or 0) / 256) % 256 or nil, signal = signal > 0 and signal or nil, stopped = run.stop_at ~= nil and not run.is_too_long, is_too_long = run.is_too_long, ms = now - began, files = nil }
 				-- What it started and left behind goes with it if it was told to stop.
 				if run.stop_at then c.kill(-id, c.SIGKILL) end
 			end
 			-- The last it wrote may still be in the pipes.
-			if next(run.from) and (run.is_held or now - ended_at < LEFT_OPEN_MS) then return socket.wake(run.look, now + FIRST_LOOK * 5) end
+			if next(run.from) and run.is_held then return end
+			if next(run.from) and now - run.ended_at < LEFT_OPEN_MS then return socket.wake(run.look, now + FIRST_LOOK * 5) end
 			run.is_over = true
 			socket.wake(run.look, nil)
 			for _, fd in pairs(run.from) do
@@ -383,6 +392,7 @@ return function(opts)
 		end
 		socket.watch(out_read, function() take(run, 1) end)
 		socket.watch(said_read, function() take(run, 2) end)
+		if opts.watch_process then stop_watching = opts.watch_process(id, run.look) end
 		socket.wake(run.look, began + FIRST_LOOK)
 		return run
 	end

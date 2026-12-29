@@ -4,6 +4,7 @@
 --     environment: what each program that is started from here gets, before what NewTerminal says
 -- If the way breaks, what was typed or done and isn't answered is "unclear", as it can have arrived, and who follows hears again once it's mended. If then other terminals are
 -- there than before, as that process was started anew, the earlier ones have an end of which nobody knows more.
+local lasting = require("net.lasting")
 local messages = require("things.messages")
 local results = require("results")
 local streams = require("net.streams")
@@ -21,37 +22,36 @@ local wire = require("terminals.wire")
 --: Own = { number = Number, terminal = Terminal, instance = String }
 --: Listener = { follower = results.Follower(List(Terminal)), has_begun = Boolean }
 
--- Until the next try (ms), twice as long each time.
-local FIRST_MS, LONGEST_MS = 50, 5000
-
 return function(options)
 	--: is(options, Options)
 	local tools = options.tools
-	local link, instance, list, is_opening, is_closed, pause, last, last_why = nil, nil, nil, false, false, FIRST_MS, 0, ""
-	--: is(link, Optional(streams.Link)); is(instance, Optional(String)); is(list, Optional(List(Terminal))); is(is_opening, Boolean); is(is_closed, Boolean); is(last_why, String)
-	local cancel = nil --: is(cancel, Optional(Function({}, {})))
+	local instance, list, last = nil, nil, 0
+	--: is(instance, Optional(String)); is(list, Optional(List(Terminal)))
 	local questions, owns, listening, waiting = {}, {}, {}, {}
 	--: is(questions, Map(Number, Question)); is(owns, List(Own)); is(listening, List(Listener)); is(waiting, List(Function({ results.Result(List(Terminal)) }, {})))
 	local own_of = weak_map() --: is(own_of, Map(Terminal, Own))
-	local open
+	local way = nil --: is(way, Optional(lasting.LastingWay))
+	local function say(out)
+		--: is(out, wire.Out)
+		if way then way.send_framed(messages.framed(out:bytes())) end
+	end
 
 	local function send(id, one)
 		--: is(id, Number)
 		--: is(one, Question)
-		local way = link
-		if not way or not instance then return end
+		if not instance then return end
 		local out = wire.out()
 		out:number(id)
 		one.put(out)
 		one.is_sent = true
-		way:send(messages.framed(out:bytes()))
+		say(out)
 	end
 	local function stop_there(id)
 		--: is(id, Number)
-		local way, out = link, wire.out()
+		local out = wire.out()
 		out:number(id)
 		out:text("stop")
-		if way then way:send(messages.framed(out:bytes())) end
+		say(out)
 	end
 	local function is_wanted()
 		for _, one in pairs(questions) do if one.follows or not one.is_sent then return true end end
@@ -69,9 +69,7 @@ return function(options)
 	local function broke(why)
 		--: is(why, String)
 		local was_open = instance ~= nil
-		if link then link:close() end
-		link, instance, list, is_opening, last_why = nil, nil, nil, false, why
-		if is_closed then return end
+		instance, list = nil, nil
 		for _, id in ipairs(in_order()) do
 			local one = questions[id]
 			if one and one.follows then
@@ -86,18 +84,15 @@ return function(options)
 		waiting = {}
 		for _, told in ipairs(asked) do told({ is = "not now", why = why, again_in_ms = nil }) end
 		for _, one in ipairs(listening) do one.follower.interrupted(why) end
-		if is_wanted() then
-			tools.wake(open, tools.now_ms() + pause)
-			pause = math.min(LONGEST_MS, pause * 2)
-		end
 	end
+	local function open() if way then way.open_way() end end
 
 	local function ask(question)
 		--: is(question, Question)
 		last = last + 1
 		local id = last
 		questions[id] = question
-		if link then send(id, question) else open() end
+		if way and way.is_way_open() then send(id, question) else open() end
 		return { stop = function()
 			if questions[id] ~= question then return end
 			if question.is_sent and not question.follows then
@@ -280,7 +275,8 @@ return function(options)
 		if not instance then
 			local version = from:text()
 			if version ~= wire.VERSION then error("what keeps the terminals is another version of this program: " .. version:sub(1, 100), 0) end
-			instance, pause = from:text(), FIRST_MS
+			instance = from:text()
+			if way then way.way_is_good() end
 			for _, id in ipairs(in_order()) do
 				local one = questions[id]
 				if one then send(id, one) end
@@ -316,29 +312,7 @@ return function(options)
 		one.take(from, nil)
 	end
 
-	function open()
-		if link or is_opening or is_closed or not is_wanted() then return end
-		is_opening = true
-		cancel = options.reach.open(function(stream, why)
-			cancel = nil
-			if not stream then return broke(why or "nobody is there") end
-			is_opening = false
-			local read = messages.reader()
-			local own = nil --: is(own, Optional(streams.Link))
-			own = streams.link(stream, { got = function(data)
-				for _, message in ipairs(read(data)) do
-					if link ~= own then return end
-					local ok, trouble = attempt(function()
-						heard(message)
-						return true
-					end)
-					if not ok then return broke(trouble or "what came isn't understood") end
-				end
-			end, ended = function(ended_why) if link == own then broke(ended_why == "closed" and "what keeps the terminals has gone" or ended_why) end end, sent = nil })
-			link = own
-		end)
-	end
-	--: is_function(open, {}, {})
+	way = lasting(tools, options.reach, { needs_way = is_wanted, heard_framed = heard, way_broke = broke }, "what keeps the terminals has gone")
 
 	local terminals = {
 		list = function(told)
@@ -390,9 +364,7 @@ return function(options)
 	}
 	--: is(terminals, terminal.Terminals)
 	return terminals, function()
-		is_closed = true
-		if cancel then cancel() end
-		if link then link:close() end
-		link, questions, listening, waiting = nil, {}, {}, {}
+		if way then way.close_way() end
+		questions, listening, waiting = {}, {}, {}
 	end
 end

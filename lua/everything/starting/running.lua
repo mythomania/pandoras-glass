@@ -3,7 +3,7 @@
 --   running({ sys, path_of }) -> the Way, or nil on a system that can't start programs in terminals
 --
 -- The programs are this process's own (terminals.kept), so they end with it and are in the system's list of processes as its children. Left out of lua/terminals: the keeper process, in which they would go on
--- after the app ends (linux.terminal_keepers), tmux, and pictures in a terminal.
+-- after the app ends (linux.keepers), tmux, and pictures in a terminal.
 local abilities = require("computer.abilities")
 local kept = require("terminals.kept")
 local results = require("results")

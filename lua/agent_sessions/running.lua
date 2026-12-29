@@ -6,13 +6,14 @@
 --   Live: session, permissions: for whoever started it
 --     add(entry), change(entry): the same one as it is now. writing(is_thought, piece)
 --     set_working(whether)
---     ask_permission(key, does, why, who_asks, answer, alike), ask_question(key, questions, answer): key: what no other open one has. It's open until settle(key), or until it's
---       answered: answer(Decision) or answer(answers) -> why it can't be said to the program, or nil
+--     ask_permission(key, asking), ask_question(key, questions, answer, decline): key: what no other open one has. It's open until settle(key), which is for when the program has the
+--       answer, whoever gave it. AskedPermission: say_refusal(why, told). WaySaid: say_way(told). answer(answers, told), decline(told): nil: it can't be said
+--     is_waiting_for(key)
+--     lose(what, why): something from before isn't in list_entries, which says so
 --     end_it(why): the program is gone
 --     is_ended()
 --     wait_until_idle(told): done once it doesn't work any more
---   running.until_now(tools, session, told): what lists the entries that the session has now, also once there are more
---   running.up_to(list, entry) -> what lists this entry and those before it. list: a list_entries that has it
+--   running.up_to(list, is_it) -> what lists the entry that is_it(entry) says yes to, and those before it. list: a list_entries that has it. If it hasn't, that's a loss
 local known_ones = require("agent_sessions.known")
 local results = require("results")
 local sessions = require("agent_sessions.session")
@@ -21,36 +22,21 @@ local M = {}
 
 --: local Running = results.Running
 --: local Told = results.Told(results.Nothing)
---: Options = { tools = results.Tools, known = known_ones.Known, id = String, about = sessions.About, earlier = Optional(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })), find_usage = Function({ results.Told(sessions.Usage) }, { Running }), talk = sessions.Talk }
---: Decision = { is = "allow" }
---: Alike = { is = "allow alike" }
---: Refuse = { is = "refuse", why = String }
---: Answer = OneOf(Decision, Alike, Refuse)
---: Decide = Function({ Answer }, { Optional(String) })
---: Reply = Function({ List(List(sessions.Chosen)) }, { Optional(String) })
+--: ListEntries = Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })
+--: Options = { tools = results.Tools, known = known_ones.Known, id = String, about = sessions.About, earlier = Optional(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })), find_usage = Optional(Function({ results.Told(sessions.Usage) }, { Running })), talk = sessions.Talk }
+--: SayIt = Function({ Told }, {})
+--: WaySaid = { way_allows = String, way_is_once = Boolean, say_way = SayIt }
+--: AskedPermission = { asks_to = sessions.Doing, asks_because = Optional(String), asked_by = Optional(String), reason_is_heard = Boolean, said_ways = List(WaySaid), say_refusal = Function({ String, Told }, {}) }
+--: Reply = Function({ List(List(sessions.Chosen)), Told }, {})
 --: Open = { key = String, wait = sessions.Wait, request = Optional(sessions.Request) }
---: Live = { session = sessions.Session, permissions = sessions.Permissions, add = Function({ sessions.Entry }, {}), change = Function({ sessions.Entry }, {}), writing = Function({ Boolean, String }, {}), set_working = Function({ Boolean }, {}), ask_permission = Function({ String, sessions.Doing, Optional(String), Optional(String), Decide, Optional(String) }, {}), ask_question = Function({ String, List(sessions.Question), Reply }, {}), settle = Function({ String }, {}), end_it = Function({ String }, {}), is_ended = Function({}, { Boolean }), wait_until_idle = Function({ Told }, { Running }) }
+--: Live = { session = sessions.Session, permissions = sessions.Permissions, add = Function({ sessions.Entry }, {}), change = Function({ sessions.Entry }, {}), writing = Function({ Boolean, String }, {}), set_working = Function({ Boolean }, {}), ask_permission = Function({ String, AskedPermission }, {}), ask_question = Function({ String, List(sessions.Question), Reply, Optional(SayIt) }, {}), is_waiting_for = Function({ String }, { Boolean }), lose = Function({ String, String }, {}), settle = Function({ String }, {}), end_it = Function({ String }, {}), is_ended = Function({}, { Boolean }), wait_until_idle = Function({ Told }, { Running }) }
 
 local AT_ONCE = 50
 local NOT_OPEN = "it isn't open any more"
 
-function M.until_now(tools, session, told)
-	--: is(tools, results.Tools)
-	--: is(session, sessions.Session)
-	--: is(told, results.Told(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })))
-	return session.list_entries(function(result)
-		if result.is ~= "done" then return told(result) end
-		told(results.done(function(hear)
-			--: is(hear, results.Told(results.Part(sessions.Entry)))
-			return results.later(tools, hear, result)
-		end))
-	end)
-end
---: is_function(M.until_now, { results.Tools, sessions.Session, results.Told(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })) }, { Running })
-
-function M.up_to(list, entry)
+function M.up_to(list, is_it)
 	--: is(list, Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running }))
-	--: is(entry, sessions.Entry)
+	--: is(is_it, Function({ sessions.Entry }, { Boolean }))
 	return function(told)
 		--: is(told, results.Told(results.Part(sessions.Entry)))
 		local steps = results.steps()
@@ -60,11 +46,13 @@ function M.up_to(list, entry)
 			local left, is_there = {}, false
 			--: is(left, List(sessions.Entry))
 			for _, one in ipairs(result.value.items) do
-				if one.is_same_as(entry) then is_there = true end
+				if is_it(one) then is_there = true end
 				if is_there then left[#left + 1] = one end
 			end
 			local more = result.value.list_more
-			if is_there or not more then return told(results.part(left, more)) end
+			local missing = { what = "what was said before the session was gone on with", why = "the entry that it was gone on from isn't there any more" } --: is(missing, results.Loss)
+			if is_there then return told(results.part(left, more, result.value.losses)) end
+			if not more then return told(results.part(left, nil, { missing })) end
 			steps.now(more(look))
 		end
 		--: is(look, results.Told(results.Part(sessions.Entry)))
@@ -72,7 +60,7 @@ function M.up_to(list, entry)
 		return steps.running
 	end
 end
---: is_function(M.up_to, { Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running }), sessions.Entry }, { Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running }) })
+--: is_function(M.up_to, { Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running }), Function({ sessions.Entry }, { Boolean }) }, { ListEntries })
 
 function M.new(options)
 	--: is(options, Options)
@@ -80,6 +68,7 @@ function M.new(options)
 	local entries, places, followers, watchers, open, idle = {}, {}, {}, {}, {}, {}
 	--: is(entries, List(sessions.Entry)); is(places, Map(String, Number)); is(open, List(Open))
 	--: is(followers, List(results.Follower(sessions.Happening))); is(watchers, List(results.Follower(sessions.Asking))); is(idle, List(Told))
+	local losses = {} --: is(losses, List(results.Loss))
 	local is_working, ended = false, nil
 	--: is(ended, Optional(String))
 
@@ -137,19 +126,18 @@ function M.new(options)
 	end
 	--: is_function(follow, { List(results.Follower(T)), results.Follower(T), Function({ results.Follower(T) }, {}) }, { Running })
 
-	-- from: how many of `all` are left, the newest first.
-	local function list(all, from, told)
-		--: is(all, List(sessions.Entry))
+	-- from: how many are left, the newest first. New ones only come after them.
+	local function list(from, told)
 		--: is(from, Number)
 		--: is(told, results.Told(results.Part(sessions.Entry)))
 		local part, last = {}, math.max(0, from - AT_ONCE)
 		--: is(part, List(sessions.Entry))
-		for i = from, last + 1, -1 do part[#part + 1] = all[i] end
+		for i = from, last + 1, -1 do part[#part + 1] = entries[i] end
 		local more = options.earlier
-		if last > 0 then more = function(hear) return list(all, last, hear) end end
-		return results.later(tools, told, results.part(part, more))
+		if last > 0 then more = function(hear) return list(last, hear) end end
+		return results.later(tools, told, results.part(part, more, last == 0 and { unpack(losses) } or nil))
 	end
-	--: is_function(list, { List(sessions.Entry), Number, results.Told(results.Part(sessions.Entry)) }, { Running })
+	--: is_function(list, { Number, results.Told(results.Part(sessions.Entry)) }, { Running })
 
 	local function settle(key)
 		--: is(key, String)
@@ -172,23 +160,15 @@ function M.new(options)
 	local function answered(key, told, say)
 		--: is(key, String)
 		--: is(told, Told)
-		--: is(say, Function({}, { Optional(String) }))
+		--: is(say, SayIt)
 		if not is_open(key) then return results.later(tools, told, results.failed(NOT_OPEN)) end
-		local why = say()
-		if why then return results.later(tools, told, results.failed(why)) end
-		local running = results.later(tools, told, results.nothing)
-		settle(key)
-		-- It's said already, so it can't be stopped.
-		return { stop = function() return running end }
+		say(told)
+		-- It can be said already, so it can't be stopped.
+		return { stop = function() end }
 	end
-	--: is_function(answered, { String, Told, Function({}, { Optional(String) }) }, { Running })
+	--: is_function(answered, { String, Told, SayIt }, { Running })
 
-	local session = { key = options.id, about = options.about, list_entries = function(told)
-		local all = {}
-		--: is(all, List(sessions.Entry))
-		for i, one in ipairs(entries) do all[i] = one end
-		return list(all, #all, told)
-	end, find_usage = options.find_usage, follow = function(follower) return follow(followers, follower, function(own) own.heard({ is = "state", state = state() }) end) end, talk = options.talk } --: is(session, sessions.Session)
+	local session = { key = options.id, about = options.about, list_entries = function(told) return list(#entries, told) end, find_usage = options.find_usage, follow = function(follower) return follow(followers, follower, function(own) own.heard({ is = "state", state = state() }) end) end, talk = options.talk } --: is(session, sessions.Session)
 	known.session(options.id, session)
 
 	local requests = weak_map() --: is(requests, Map(sessions.Request, String))
@@ -215,22 +195,24 @@ function M.new(options)
 		if whether == is_working then return end
 		is_working = whether
 		if #open == 0 and not ended then tell_state() end
-	end, ask_permission = function(key, does, why, who_asks, answer, alike)
-		local request = { does = does, why = why, who_asks = who_asks, is_same_as = function(other) return requests[other] == key end,
-			allow = function(told) return answered(key, told, function() return answer({ is = "allow" }) end) end,
-			refuse = function(reason, told) return answered(key, told, function() return answer({ is = "refuse", why = reason }) end) end,
-			allow_alike = alike and { covers = alike, allow = function(told) return answered(key, told, function() return answer({ is = "allow alike" }) end) end } } --: is(request, sessions.Request)
+	end, ask_permission = function(key, asking)
+		--: is(asking, AskedPermission)
+		local ways = {}
+		--: is(ways, List(sessions.WayToAllow))
+		for i, one in ipairs(asking.said_ways) do ways[i] = { allows_what = one.way_allows, is_only_once = one.way_is_once, allow_it = function(told) return answered(key, told, one.say_way) end } end
+		local request = { does = asking.asks_to, why = asking.asks_because, who_asks = asking.asked_by, is_same_as = function(other) return requests[other] == key end, hears_reason = asking.reason_is_heard,
+			ways_to_allow = ways, refuse = function(reason, told) return answered(key, told, function(said) asking.say_refusal(reason, said) end) end } --: is(request, sessions.Request)
 		requests[request] = key
-		open[#open + 1] = { key = key, wait = { is = "permission", does = does }, request = request }
+		open[#open + 1] = { key = key, wait = { is = "permission", does = asking.asks_to }, request = request }
 		tell_watchers({ is = "asked", request = request })
 		tell_state()
-	end, ask_question = function(key, questions, answer)
+	end, ask_question = function(key, questions, answer, decline)
 		open[#open + 1] = { key = key, wait = { is = "question", questions = questions, answer = function(answers, told)
 			if #answers ~= #questions then return results.later(tools, told, results.failed("there are " .. #questions .. " questions, and " .. #answers .. " answers")) end
-			return answered(key, told, function() return answer(answers) end)
-		end } }
+			return answered(key, told, function(said) answer(answers, said) end)
+		end, decline_to_answer = decline and function(told) return answered(key, told, decline) end } }
 		tell_state()
-	end, settle = settle, end_it = function(why)
+	end, is_waiting_for = is_open, lose = function(what, why) losses[#losses + 1] = { what = what, why = why } end, settle = settle, end_it = function(why)
 		if ended then return end
 		ended, is_working = why, false
 		local all = open

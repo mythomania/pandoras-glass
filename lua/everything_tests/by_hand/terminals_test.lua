@@ -11,8 +11,8 @@ local IMPLS = {}
 -- In a process of its own, which goes on without this one.
 local function reach_keeper(world, directory, environment)
 	local watching = require("linux.watching")({ c = support.libc, memory = support.memory, socket = world.sockets })
-	local reach = require("linux.terminal_keepers")({ c = support.libc, memory = support.memory, architecture = support.architecture, root = support.root, socket = world.sockets, now_ms = world.tools.now_ms,
-		watch = watching.process, directory = directory, history_bytes = 4 * 1048576, leave_ms = 300 })
+	local reach = require("linux.keepers")({ c = support.libc, memory = support.memory, architecture = support.architecture, root = support.root, socket = world.sockets, now_ms = world.tools.now_ms }, watching.process, "terminals",
+		{ private_directory = directory, stays_ms = 300, keeper_numbers = { 4 * 1048576 } })
 	local list = {}
 	for i, entry in ipairs(environment) do list[i] = { name = entry:match("^[^=]+"), value = entry:match("=(.*)$") } end
 	local reach_broken, cut, mend = world.breakable(reach)
