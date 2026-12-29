@@ -969,8 +969,8 @@ Measured on the built-in graphics, in a private sway on the same card, 1920×108
 | scrolling a long text over a blurred backdrop: from the input until the compositor gets the first new picture, median and 90 %, read from the compositor's log, when pictures were still handed over before the card had finished them | 12 ms, 20 ms | 18 ms, 26 ms |
 | a film of 3840×2160 at 60 per second on a 1920×1080 screen: pictures per second in its window | 60 | 60 |
 | the same: processor time per second, of all processes, measured earlier | 1.15 s, 0.69 of them for decoding | 1.21 s, 1.04 of them for decoding |
-| the same film on a 3840×2160 screen: pictures per second in its window | 39 | 59 |
-| the same: processor time per second, measured earlier, when the card still reached 49 to 50 | 1.13 s, 0.70 of them for decoding | 2.07 s, 1.67 of them for decoding |
+| the same film on a 3840×2160 screen: pictures per second in its window, two runs of 10 s each | 60.0, 59.7 | 54.9, 54.0; 59 in an earlier trial, and why it differs isn't known |
+| the same: processor time per second, of all processes | 1.3 to 1.4 s | 2.5 s |
 
 ### From the input to the picture
 
@@ -1013,7 +1013,13 @@ Measured on the same graphics and in the same private sway, at 60 refreshes per 
 - **Most items have a small shader.** `plain.frag` is `item.frag` without gradients, pictures, blending, soft shadows and filters. `interface.lua` says which items are plain.
 - **What a hole leaves out isn't drawn.** An item around a box is drawn as up to four parts. A hole that lies outside of what is drawn is left out: each control beside a window made one, and with it a layer as large as the window. With that, a frame over a blurred backdrop takes the built-in graphics 4.1 ms instead of 12.5; without a backdrop 2.9 instead of 3.5.
 
-**Films are sent as the decoder returns them** (`draw/planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics needs 16 to 19 ms for a frame of a film of that size, of which 7 are for the conversion, and shows 39 per second: the next picture is only begun once this one is handed over, so the card has nothing to do for a fifth of the time. The processor does, with almost twice the processor time. The 7900 XTX hasn't been tried. What would save more:
+**Films are sent as the decoder returns them** (`draw/planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics shows all 60 pictures per second of a film of that size. It got 38 when the card needed 17.6 ms for each, more than the 16.7 between two refreshes, and only began the next one once this one was handed over. Three things changed that:
+
+- **The next picture is converted ahead of time,** in an order of its own after that of the frame (`Cards:prepare`), so that a frame doesn't wait for the conversion. Which picture comes next goes by the smallest of the last four steps (`Player:coming`), as a film can have more pictures than the screen shows. If it's another one after all, that one is converted with its frame.
+- **A picture that is drawn at its own size is copied** (`Target:copied`): if it's opaque, at whole pixels, and in a box with square corners. Only the strips around it are cleared. Clearing everything and blending the picture over it took 4.9 ms.
+- **The shader has a short way for up to 4 samples** (`few` in `data/shaders/planes.frag`), which averages both color planes at once. The conversion takes 9.5 ms instead of 11.6. Planes with both colors in one still go the longer way.
+
+The pictures are the same as before, to the pixel. A film of 120 pictures per second gets 35 to 36 there, about as many as before. Other cards haven't been tried. What would save more:
 
 1. **Decoding on the graphics card,** if it's allowed: the picture is on the card already, and nothing is copied. The same shader converts it.
 2. **Letting the card's process read the decoder's shared memory.** That saves two of the five copies, about 0.1 to 0.2 s per second at 3840×2160 and 60 per second. The decoder then needs several places to write to, and has to be told when each is free.

@@ -9,6 +9,8 @@
 --     now(ahead_ms) -> the picture (film.film) that is seen in ahead_ms (optional) from now, or nil if there is none so
 --       far, and where the film is now, in seconds. It never waits: a picture that isn't ready yet is missing, and
 --       the one before stays
+--     coming() -> the picture that is likely seen next after the one that now() returned last, if it's there, for whoever prepares it. Call it once
+--       for each one that is drawn, while the film plays: if pictures are left out, as with more of them than the screen shows, it leaves out as many
 --     lines(ahead_ms) -> the lines of the subtitles (film.film) that are seen in ahead_ms (optional) from now, as far as they're
 --       there; none unless read() was called. The same table as long as they're the same lines
 --     play(), pause(). At the end, play() begins anew
@@ -38,7 +40,7 @@ local memories = require("bind.memory")
 local sound_outputs = require("sounds.sound_output")
 local stretch = require("film.stretch")
 
-local floor, min, max = math.floor, math.min, math.max
+local floor, min, max, huge = math.floor, math.min, math.max, math.huge
 
 -- How many pictures are ready before they're seen, but no more than so many bytes and at least FEW.
 local PICTURES, BYTES, FEW = 8, 10 ^ 8, 2
@@ -51,6 +53,8 @@ local LINES, LINES_LEFT = 30, 10
 local LATE = 0.1
 -- So many of the last pictures say how long one takes.
 local TOOK = 4
+-- So many of the last steps from one drawn picture to the next say how far the next one goes: the shortest of them, as a single one may have been late.
+local STEPS = 4
 -- After so many failures in a row, the pictures or the sound are given up until somebody goes elsewhere, and how many good
 -- ones make up for them. Before each new try it waits, twice as long each time, from AGAIN on (ms), and leaves out more.
 local FAILURES, GOOD, AGAIN = 5, 20, 100
@@ -250,6 +254,8 @@ local function got(self, picture, why)
 			self.shown, self.last = picture, picture
 		elseif picture.tick > last.tick then
 			self.ahead[#self.ahead + 1], self.last = picture, picture
+			self.count = self.count + 1
+			self.numbers[picture] = self.count
 		else
 			-- One that is seen for long: what it was asked for instead of the next one is this one still.
 			self.is_next_only = true
@@ -574,6 +580,22 @@ function Player:now(ahead_ms)
 end
 --: is_function(Player.now, { Player, Optional(Number) }, { Optional(films.Picture), Number })
 
+function Player:coming()
+	local shown = self.shown
+	local number = shown and self.numbers[shown]
+	if not number or not runs(self) then return nil end
+	local before, gone = self.drawn, self.gone
+	if before and number > before then
+		table.insert(gone, 1, number - before)
+		gone[STEPS + 1] = nil
+	end
+	self.drawn = number
+	local step = huge
+	for _, count in ipairs(gone) do step = min(step, count) end
+	return self.ahead[step < huge and step or 1]
+end
+--: is_function(Player.coming, { Player }, { Optional(films.Picture) })
+
 function Player:lines(ahead_ms)
 	--: is(ahead_ms, Optional(Number))
 	local at, before = position(self), self.seen_lines
@@ -783,7 +805,7 @@ return function(opts)
 			-- shown: what is seen; ahead: what comes after it; last: the last of these, or nil if the first one after a jump isn't there yet.
 			-- steps: how many of step are left; later: those in the other direction after them, one after the other, since they don't cancel each other
 			-- out where the film ends. leaves_out: how much of the film is left out, as something in it can't be read (seconds).
-			shown = nil, ahead = {}, last = nil, no_more = false, asking_picture = nil, asked_at = 0, took = {}, again_at = nil, leaves_out = 0,
+			shown = nil, ahead = {}, last = nil, no_more = false, asking_picture = nil, asked_at = 0, took = {}, count = 0, numbers = weak_map(), drawn = nil, gone = {}, again_at = nil, leaves_out = 0,
 			is_next_only = false, picture_failures = 0, picture_good = 0, steps = 0, later = {},
 			is_dragged = false, dragged_to = nil, rests_at = nil,
 			-- track: which sound; chunks: its samples, without a gap; used: up to where they were taken.

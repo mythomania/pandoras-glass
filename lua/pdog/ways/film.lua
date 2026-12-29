@@ -384,8 +384,9 @@ return function(o)
 				if player then player:see(true) end
 				local one = image
 				local planes = picture and one == picture and picture.planes or nil
+				local coming = planes and player and player:coming() or nil
 				if planes then
-					list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "planes", of = planes, x = 0, y = 0, w = w, h = h })
+					list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "planes", of = planes, next_planes = coming and coming.planes, x = 0, y = 0, w = w, h = h })
 				elseif one then
 					if one.w == floor(w * scale + 0.5) and one.h == floor(h * scale + 0.5) then list:image(one, 0, 0, w, h, picture ~= nil and not picture.has_alpha)
 					else list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "picture", image = one, x = 0, y = 0, w = w, h = h }) end

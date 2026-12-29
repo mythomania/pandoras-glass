@@ -394,8 +394,8 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - **Handing a picture to the compositor before the card has finished it,** with explicit synchronization (`linux-drm-syncobj`): not decided, and not tried. The program did it until December 30, with a sync file in the dma-buf
   for the kernel to let the compositor wait. In a private sway that draws with OpenGL, 33 of 1,540 pictures at rest after scrolling were then an older one, until something else changed (21 of 980, then 12 of 560). It was 0 of 420 with
   sway on Vulkan, and 0 of 1,540 since the picture is only handed over once it's finished. The cause isn't known, nor whether other compositors have it. It would bring the hand-over forward by the time that the card draws, 3 to 5 ms for scrolling and zooming, though
-  a screen can't show the picture before the card has finished. What it cost to give up: a film of 3840×2160 on a screen of that size gets 39 pictures per second from the built-in graphics instead of 50. Beginning the
-  next picture while the card still draws this one might win that back without the compositor (the assistant's idea, not tried).
+  a screen can't show the picture before the card has finished. Films don't need it: the built-in graphics
+  shows one of 3840×2160 at 60 per second on a screen of that size without it.
 
 ## Questions for the user
 

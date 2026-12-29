@@ -200,6 +200,8 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 		if not id then error("the card made no buffer", 0) end
 		done(id, rects)
 	end)
+	-- In an order of its own: this one is answered, and its picture handed over, before the card begins with that.
+	if writer:prepare() then card:send(nil, function() end) end
 end
 
 -- Parts that are drawn again request their slow work again if they still need it.

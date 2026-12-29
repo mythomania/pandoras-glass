@@ -11,6 +11,8 @@
 --     picture, whose width is w. The part is cleared and redrawn. later: receives
 --       slow work (draw.scaled's Later). A blurrier version is shown until all
 --       of it is finished and drawn; nil: everything is done immediately
+--   cards:prepare() -> whether the next finish() has something to do: it converts the picture of a film that is likely drawn next (draw.paint), so that
+--     drawing it later only copies it. Call it after the order that draws the present one
 --   cards:read(id, x, y, w, h, at): requests these pixels. at: as in
 --     gpu.orders
 --   cards:copy(id, into, x, y, w, h): copies these pixels to the same position in
@@ -157,10 +159,11 @@ function M.new(memory)
 	-- `before` has their positions. converted: pictures of films, by their samples and by their size (w * 65536 + h)
 	-- words: masks to be copied to pictures, and records that are only for this order. records, items: where records are currently written, for a scene or this order.
 	-- sent: the memory of the order before, which is used again for the next one. The two take turns, as finish() returns parts of it that are still to be sent
+	-- next_planes: the picture of a film that is likely drawn next, as next_w x next_h pixels. high: of the caller's pictures. whole: those of them that all of has been drawn once
 	-- epoch: incremented when something is released that scenes may refer to
 	return setmetatable({ memory = memory, scenes = scenes, pending = pending, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables, taps = taps,
 		words = words, records = words, items = new_words(memory, ITEMS), sent = { words = new_words(memory, WORDS), items = new_words(memory, ITEMS) }, before = {}, steps = {}, counts = counts, pixels = pixels, pixels_size = 0, uploads = uploads, samples = samples, converted = converted, next_id = M.FIRST, order = 1, cover = nil,
-		draws = {}, gone = {}, across = 0, high = {} }, Cards)
+		draws = {}, gone = {}, across = 0, high = {}, whole = {}, next_planes = nil, next_w = 0, next_h = 0 }, Cards)
 end
 
 function Cards:new_id()
@@ -336,6 +339,15 @@ function Cards:put_planes(p, w, h)
 end
 --: is_function(Cards.put_planes, { Cards, planes.Planes, Number, Number }, { Image })
 
+function Cards:prepare()
+	local film, before = self.next_planes, #self.before
+	if not film then return false end
+	self.next_planes = nil
+	self:put_planes(film, self.next_w, self.next_h)
+	return #self.before > before
+end
+--: is_function(Cards.prepare, { Cards }, { Boolean })
+
 -- Orders --------------------------------------------------------------------------------------------------------------
 
 -- into_x, into_y: the device pixel at the origin of the picture. all_x0 to all_y1: the whole visible part, including what isn't redrawn now
@@ -372,7 +384,7 @@ end
 
 function Cards:let_go(id)
 	--: is(id, Number)
-	self.high[id] = nil
+	self.high[id], self.whole[id] = nil, nil
 	orders.code.gone(self.before, id)
 end
 
@@ -475,7 +487,28 @@ function Target:close()
 	if #self.draws == 0 and not self.is_new then return end
 	orders.code.draw(self.cards.steps, self.id, self.left - self.into_x, self.top - self.into_y, self.wide, self.high, self.is_new, self.into_x, self.into_y,
 		self.draws, self.maps)
+	-- Only pictures of the caller have a height there.
+	if self.is_new and self.left == 0 and self.top == 0 and self.wide == self.w and self.high == self.cards.high[self.id] then self.cards.whole[self.id] = true end
 	self.draws, self.maps, self.is_new, self.taken = {}, {}, false, nil
+end
+
+-- Puts an opaque picture whose top left corner is at x, y there, only within the clip and x0 to y1. That takes the card much less time than drawing it.
+function Target:copied(id, x, y, x0, y0, x1, y1)
+	--: is(id, Number); is(x, Number); is(y, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	x0, y0, x1, y1 = max(x0, self.x0), max(y0, self.y0), min(x1, self.x1), min(y1, self.y1)
+	if x0 >= x1 or y0 >= y1 then return end
+	local steps, right, bottom = self.cards.steps, self.left + self.wide, self.top + self.high
+	if self.is_new and #self.draws == 0 and self.count == 0 and self.cards.whole[self.id] then
+		-- What is copied over needn't be cleared before.
+		for _, part in ipairs({ { self.left, self.top, right, y0 }, { self.left, y0, x0, y1 }, { x1, y0, right, y1 }, { self.left, y1, right, bottom } }) do
+			local a, b, c, d = part[1] or 0, part[2] or 0, part[3] or 0, part[4] or 0
+			if a < c and b < d then orders.code.draw(steps, self.id, a - self.into_x, b - self.into_y, c - a, d - b, true, self.into_x, self.into_y, {}, {}) end
+		end
+		self.is_new = false
+	else
+		self:close()
+	end
+	orders.code.copy(steps, id, self.id, x0 - x, y0 - y, x1 - x0, y1 - y0, x0 - self.into_x, y0 - self.into_y)
 end
 
 -- Adds a map for draws, and returns its number. records: of a scene, or 0. forth, back: from the pixels of the records to those of the target, and back. It applies within the clip
@@ -856,6 +889,11 @@ end
 local WHOLE = { true, true, true, true, true }
 --: is(WHOLE, Map(Number, Boolean))
 
+local function has_square_corners(r)
+	--: is(r, covers.Radii)
+	return r.tlx == 0 and r.tly == 0 and r.trx == 0 and r.try == 0 and r.brx == 0 and r.bry == 0 and r.blx == 0 and r.bly == 0
+end
+
 function Target:paint(source, paint, by)
 	--: is(source, covers.Source)
 	--: is(paint, paints.Paint)
@@ -876,7 +914,16 @@ function Target:paint(source, paint, by)
 		local own = cards.paints:plan_planes(paint, by, where, function(w, h) return cards:put_planes(film, w, h) end)
 		if not own then return end
 		if own.kind == "scaled" then return self:scaled(source, own) end
-		local place = cards:put_picture(own.image.px, own.image.w, own.image.h)
+		local place, is = cards:put_picture(own.image.px, own.image.w, own.image.h), source.is
+		cards.next_planes, cards.next_w, cards.next_h = paint.next_planes, own.image.w, own.image.h
+		if is.kind == "box" and not scene and has_square_corners(is.r) then
+			local box = is.at
+			if box.x0 % 1 == 0 and box.y0 % 1 == 0 and box.x1 % 1 == 0 and box.y1 % 1 == 0 then
+				return self:copied(place.page.id, own.x, own.y, max(box.x0, own.x), max(box.y0, own.y), min(box.x1, own.x + own.image.w), min(box.y1, own.y + own.image.h))
+			end
+		else
+			-- Its edges are blended with what is there.
+		end
 		return self:through(source, { kind = PAINTS.layer, at = cards:write({ own.x, own.y }, WHOLE) }, 0, 1, place.page.id, 0)
 	end
 	local plan = cards.paints:plan(paint, by, where)

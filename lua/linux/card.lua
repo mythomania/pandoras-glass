@@ -199,7 +199,7 @@ function Card:lose(why, is_missing)
 		self.again_at = opts.now_ms() + AGAIN_MS * 4 ^ (self.tries - 1)
 		if self.tries >= TRIES then self:give_up("The GPU failed repeatedly") end
 	end
-	for _, done in pairs(exports) do done(nil) end
+	for _, done in ipairs(exports) do done(nil) end
 	for _, file in ipairs(self.files) do opts.c.close(file.fd) end
 	self.files = {}
 	for _, sent in ipairs(waiting) do opts.c.close(sent.file.fd) end
@@ -270,8 +270,7 @@ function Card:receive()
 			local new_writer = self.opts.new_writer
 			self.other = new_writer and new_writer(costs_of(fields_of(message)))
 		elseif message.word == "exported" then
-			local fd, done, about = table.remove(self.fds, 1), self.exports[message.id], fields_of(message)
-			self.exports[message.id] = nil
+			local fd, done, about = table.remove(self.fds, 1), table.remove(self.exports, 1), fields_of(message)
 			if fd and done then
 				done({ fd = fd, offset = number(about.offset), pitch = number(about.pitch), modifier = { high = number(about.high), low = number(about.low) },
 					most_w = number(about.most_w), most_h = number(about.most_h) })
@@ -360,7 +359,7 @@ function Card:export(id, w, h, modifiers, done)
 	end
 	local asked = { w = w, h = h, modifiers = { kind = "items", items = halves } }
 	--: is(asked, Map(String, Value))
-	self.exports[id] = done
+	self.exports[#self.exports + 1] = done
 	self:say("export", id, { { kind = "fields", fields = asked } }, nil)
 end
 function Card:gone(id)
@@ -451,12 +450,12 @@ function M.new(opts)
 		return file
 	end, getenv = opts.getenv, architecture = opts.architecture })
 	local programs = processes({ c = opts.c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
-	-- unfit: why the drivers before `which` can't be used. chosen: as choose() has it. card: the one that this means. which: of the drivers is tried. is_told: whether prefer() was called. waiting: who waits for a picture, in the order in which they were sent
+	-- unfit: why the drivers before `which` can't be used. chosen: as choose() has it. card: the one that this means. which: of the drivers is tried. is_told: whether prefer() was called. waiting: who waits for a picture, in the order in which they were sent. exports: the same for export(). Not by id, as one that was given back can be used again before the first answer is there
 	local self = setmetatable({ opts = opts, found = found, programs = programs, drivers = {}, unfit = {}, which = 1, chosen = "none", card = nil, is_told = false, is_asked = false, has_drawn = false, ready_at = 0, pid = 0, fd = nil, connection = nil, read = values.reader(),
 		own = nil, other = nil, wanted = nil, nodes = nil, fds = {}, exports = {}, waiting = {}, files = {}, ids = {}, last = 0, tries = 0, again_at = 0, is_closed = false, on_ready = function() end, on_late = function() end }, Card)
 	--: is(self.card, Optional(cards.Card))
 	--: is(self.fd, Optional(libc.Descriptor)); is(self.connection, Optional(sockets.Socket)); is(self.own, Optional(on_card.Cards)); is(self.other, Optional(Writer))
-	--: is(self.wanted, Optional(List(Number))); is(self.nodes, Optional(List(List(Number)))); is(self.fds, List(libc.Descriptor)); is(self.exports, Map(Number, Exported))
+	--: is(self.wanted, Optional(List(Number))); is(self.nodes, Optional(List(List(Number)))); is(self.fds, List(libc.Descriptor)); is(self.exports, List(Exported))
 	--: is(self.waiting, List(Sent)); is(self.files, List(File)); is(self.ids, Set(Number)); is(self.drivers, List(String)); is(self.unfit, List(String))
 	self.on_ready = function() self:receive() end
 	self.on_late = function() self:lose("it doesn't respond", false) end
