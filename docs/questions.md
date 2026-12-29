@@ -6,8 +6,6 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 - **What undo covers.** The user, thinking aloud: "what does undo mean."; "does the user consider it as a state"; "scroll should porbably count a bit
   as position"; "scrubber position perhaps isn't conventionally considered a 'thing'". Nothing is settled beyond everything.md, "Things".
-- **What identity is.** "raw bytes cant be identity either"; "identity is related to semantics right?"; where something came from and what happens to it
-  next aren't it either. That a thing gets its identity from outside: "can't immediately disagree with that at least".
 
 ## Editing and cropping
 - **Dropping a cropped, unsaved image onto a folder** moves the uncropped original. Taken: left as it is.

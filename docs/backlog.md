@@ -119,7 +119,29 @@ might as well think carefully about it".
 - **When this happens, do that:** notifications and sounds for whatever a person chooses; custom actions, such as the user's script for file pages
   (keys for a random item, the next numbered file, copying the path, opening an address made from the name); automation, also over many files,
   such as renaming: "i'm not a fan of string formatting" as the general form for that.
-- **Notifications and the tray.** Not known: the app's own, or also showing those of other programs.
+- **Notifications and the tray.** Not known: the app's own, or also showing those of other programs. The app itself "shouldn't it have a tray item": yes.
+  The D-Bus types for it and its menu are there, unused.
+- **One process from login to logout,** started by the system, whether or not there are windows. The Nix package is there (`package.nix`); the start at
+  login and a module for NixOS aren't. No system is special, so what starts it is one of several ways.
+- **Sessions with coding agents, on the desktop and on the phone:** "i want my own remote control", and "it shouldnt be terminal on phone". The app holds
+  the session, and "ideally i'd want the session to survive everything restarts". `lua/agent_sessions/` runs them already (agent-sessions.md); missing
+  are a view, sessions in a process that stays (as terminals have), a protocol that an older one of those still speaks after an update ("its more
+  about api stability"), and what is said about background tasks. Tried with Claude Code 2.1.355: a message can't be sent to a subagent over JSON, it
+  always reaches the main session.
+- **Settings of every program,** as in ~/git/rhizone/settings: described by data or by Lua, one interface, and written once on top of that. Schemas that
+  exist are read: GSettings, JSON Schema, NixOS options first, then others. Installing, updating and removing software is "yes, big gap".
+- **Which interfaces a program has** is said in one place for each protocol (HTTP, MCP, D-Bus, a command line), and an interface is named by a URL "like
+  xmlns", which is only compared. Optional additions keep the URL, anything else gets a new one.
+- **Models that run here** (llama.cpp, whisper.cpp, vision.cpp, downloads from Hugging Face): the same code, processes of their own, an interface for
+  each task and none for "AI".
+- **Functions over code,** for viewing and for editing: "arbitrary functions that we can do to code", each says what it needs. Views such as a graph don't
+  know that it's code. "ideally eventually this would be THE control surface for semantic refactors".
+- **A folder's items:** looks that follow from properties and from states (hovered, open in a window, selected), also as the same highlight wherever a
+  thing is shown. Items glide to their place when they're sorted, or when the window is resized. As an option, they move out of the way of a window on
+  top, "especially if transparency-aware"; then nothing has to be darkened under it.
+- **A past state** can be dragged into a folder, as a copy, or onto the shelf, where it stays as long as something has it.
+- **Turning a model** with the keys is in steps; holding a key should turn it smoothly.
+- **Shortcuts for the whole desktop** shouldn't be proposed with Ctrl ("ctrl for global binds is weird").
 - **Saving made of parts, and history that is optional.**
 - **Tagging parts of an image,** and reading its text.
 - **Presets for the abilities** that an app is handed.
@@ -213,7 +235,15 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     and a `Duration`, it is a type error, because LuaJIT could say that they are equal.
 - Lints: `extends` that is lower than it has to be; types that LuaJIT or JavaScript run badly.
 - Refactoring tools; other languages than Lua and JavaScript to compile to (a direction, not ordered).
-- "how are sum types acceptable", for speed, for other languages and for extending: nothing is decided about `OneOf`.
+- **`OneOf`, enums, DUs and literal types** "can be a thing, HOWEVER we want to avoid using them ourselves imo", and "ideally sooner rather than later",
+  like the names and the checker. So the checker keeps them, and our code should get rid of them: 490 places written by hand, 266 of them only fixed
+  texts, 151 only types of ours. What takes their place isn't settled. One candidate, "worth evaluating as one potential solution with tradeoffs":
+  `BoardEdit = { add = , remove = , new_place = , }`, the interpreter pattern. It says the same as a DU of steps, so the change alone gains nothing;
+  what counts is whether code has to know which kind it has at all ("possibly..."). Before readonly and before the renaming, as both write onto
+  interfaces that this changes.
+- **What is there from the start is declared like anything else.** "built into checker is very worrying"; what the checker does itself "can be
+  intrinsics/builtins". One file in our notation with `String`, `List`, `is`, `tostring`, `math`, so that hover and "go to definition" find them. In the
+  way: there is no `Nil`, `OneOf` takes no `T`, and nothing can say that an argument is a type (`is`, `is_function`, `extends`).
 
 ## Not planned yet
 

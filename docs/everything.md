@@ -85,15 +85,25 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 - "arbitrary metadata means arbitrary metadata", but typed, "not least for perf", and "anyone can theoretically arbitrarily make new kinds". Tags and
   bookmarks are a subset of it. It can be about a part of something: "a manga image where i tag individual characters, ocr the dialogue".
 - Where a thing is "shouldn't be a property of the file/window". Extended attributes are "the wrong place" to keep metadata in.
-- "raw bytes cant be identity either". What identity is instead isn't settled. Paths aren't, but "file paths survive a save".
+- "raw bytes cant be identity either", and a path isn't enough, though "file paths survive a save". A thing gets its identity from outside, by being
+  held, pointed at or meant ("can't immediately disagree with that at least"). "its impossible to have 1000% reliable identity for external data".
+  - Our choice for what is stored: an id, which is always for something of ours and claims nothing about the outside. What it is out there is known
+    *about* it: what was last seen (whatever a thing of that kind can be recognized by), when, and whether the match is certain, a guess, or what the
+    person said. A guess stays marked as one, and isn't enough for overwriting or deleting.
+  - A function has an identity too, and its name isn't it. As long as our code is text files, it's recognized like other outside things: by its file,
+    its name, its type and its content without the name. That old versions can be gone is "not our problem".
 - Files can contain files: "tar, tar.gz, zip, rar, 7z, asar, zstd, jar, exe". An archive is a way of viewing a file, not a separate type.
 - "web email is still email, web messaging is still messaging", and "the web isn't just [web thing 1] [web thing 2]".
 - There is one kind of search. Of "by text or by properties", the user said "wtf do you mean two". Text is a property too, and a query can leave out
   which property it applies to.
 - Conditions are the same everywhere, in search, filters, rules and automation: "the same language as everything else". What needs "arbitrary precision or
   logic" becomes code.
-- "history is just a graph of values". Undo "depends on ***INTENT***". History "should be free just not mandatory", and nothing else may depend on it:
-  "what if history is corrupted".
+- "history is just a graph of values", and "trivial if mutations are tracked forward", as in video: what changed is stored, not the call that did it,
+  with a full copy now and then beside it ("periodic keyframe, exponential discard or whatever"), which is only a shortcut. Undo goes to an earlier
+  value, so no function has to know its own way back. How history is stored isn't the history's business.
+- Undo "depends on ***INTENT***". History "should be free just not mandatory", and nothing else may depend on it: "what if history is corrupted".
+- "for full automation we need support for *every function* as data": which function, and what it's called with. There is no list of the kinds of
+  steps, as that would have to contain every function.
 - "saving in general should be composable": where to, how often, what is kept.
 - Pasting works without a target, "nowhere in general", and doesn't need an app for it.
 
