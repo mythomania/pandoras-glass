@@ -1,4 +1,4 @@
-# The members whose name was declared more than once when the convention "a member name is declared once" of lua/pdog/conventions.lua began. Only remove from this list.
+# The members whose name was declared more than once when the convention "a member name is declared once" of lua/pdog/conventions.lua began. Only add a name that a file already used before it had types, when it gets them; otherwise only remove from this list.
 lua/annotated_lua/javascript/tests/page/basics.lua Part: next is_on side name
 lua/actions/given.lua Given: id args
 lua/actions/invoking.lua Choice: value label note

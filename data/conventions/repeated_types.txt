@@ -1,4 +1,4 @@
-# The types whose name was declared more than once when the convention "a type name is declared once" of lua/pdog/conventions.lua began. Only remove from this list.
+# The types whose name was declared more than once when the convention "a type name is declared once" of lua/pdog/conventions.lua began. Only add a name that a file already used before it had types, when it gets them; otherwise only remove from this list.
 lua/annotated_lua/javascript/tests/page/basics.lua: Part
 lua/actions/given.lua: Given
 lua/actions/invoking.lua: Choice Param Context Action Asking Ask Options
