@@ -24,7 +24,7 @@ return function(sources, holds)
 					end
 				end
 				local tried = copy_with(name, table.concat(rest, glue))
-				if #rest < #pieces and holds(tried) then
+				if tried[name] ~= sources[name] and holds(tried) then
 					sources, pieces, changed = tried, rest, true
 				else
 					from = from + size
