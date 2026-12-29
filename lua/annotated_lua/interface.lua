@@ -44,7 +44,7 @@ local FIELDS = {
 	node = { { "type", "value" }, { "value", "value" }, { "key", "node" }, { "object", "node" }, { "items", "texts" } },
 	site = { { "kind", "value" }, { "file", "file" }, { "node", "node" }, { "whole", "node" }, { "target_node", "node" },
 		{ "pattern", "value" }, { "since", "node" }, { "is_method", "value" }, { "is_missing", "value" },
-		{ "by_library", "value" }, { "path", "path" }, { "wanted", "whole" }, { "instances", "type" }, { "entry", "entry" } },
+		{ "by_library", "value" }, { "path", "path" }, { "wanted", "whole" }, { "instances", "type" }, { "entry", "entry" }, { "of", "value" } },
 	-- table: a table of the same file is kept as a `shown`, see there. set_at: of its field `key`, for the same reason
 	of = { { "table", "type" }, { "key", "value" }, { "node", "node" }, { "name", "value" }, { "within", "of" },
 		{ "set_at", "site" } },
