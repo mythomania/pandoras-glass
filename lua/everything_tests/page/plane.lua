@@ -37,6 +37,7 @@ function M.areas(plane, noted)
 		--: is(area, Optional(planes.Area))
 		return area and ("%d %d %d %d"):format(area.x, area.y, area.w, area.h) or "none"
 	end
+	--: is_function(words, { Optional(planes.Area) }, { String })
 	return function()
 		noted:read("area")
 		return (plane:gives() and "gives " or "has ") .. words(plane:gives() and plane:area() or last)

@@ -46,6 +46,7 @@ return M
 local function in_class(text)
 	return (CLASS:gsub("%%s", function() return text end))
 end
+--: is_function(in_class, { String }, { String })
 
 M.refused = {
 	{ "text_length", "return #text", "#text", fixed = [=[return text == ""]=] },
