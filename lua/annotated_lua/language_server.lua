@@ -1,5 +1,5 @@
--- The checker as a language server for this repository (docs/types.md, "In an editor"), as lua/writing/language_server_start.lua starts it.
--- outside, besides what start.lua hands out: files: files.on_disk. root: the path of the repository. stream: to the editor. tools: { now_ms, wake }
+-- The checker as a language server for this repository (docs/types.md, "In an editor"), as serving_editor.lua starts it.
+-- outside, besides what starting.lua hands out: stream: to the editor. tools: { now_ms, wake }
 --   ended(is_good, why): the editor is done with it
 local outside = ...
 local new_helper = require("annotated_lua.helper")

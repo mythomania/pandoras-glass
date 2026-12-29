@@ -4,8 +4,8 @@
 -- check.lua [--time] --all: checks those that repository.lua lists for it instead, and names the ones that can't be checked.
 -- check.lua --workers <count> ...: as either, with so many more processes that check files at the same time and keep
 --   the results, see workers.lua. What is printed is the same.
--- check.lua --worker <pipe> <number>: one of those. The standard input has the number of Lua files, a line for each,
---   and then a line for each file to check. When one is done, it writes its number and the path to the pipe.
+-- check.lua --worker <pipe> <number>: one of those, which worker.lua starts. It reads the number of Lua files, a line for each,
+--   and then a line for each file to check. When one is done, it writes its number and the path.
 local outside = ...
 local checker = require("annotated_lua.checker")
 local start_workers = require("annotated_lua.workers")

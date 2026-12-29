@@ -268,7 +268,7 @@ return function(opts)
 		wait = turns.wait,
 		build_page = function(to)
 			--: is(to, String)
-			return start("everything/page_start.lua", { to })
+			return start("start=annotated_lua.page_companion", { to })
 		end,
 		saving = function(told)
 			--: is(told, Optional(Function({ String, Boolean }, {})))

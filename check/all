@@ -1,5 +1,0 @@
-#!/bin/sh
-# Checks the repository, as all.lua says, which this only runs.
-set -eu
-here=$(cd "$(dirname "$0")" && pwd)
-exec "$here/run" all.lua "$@"

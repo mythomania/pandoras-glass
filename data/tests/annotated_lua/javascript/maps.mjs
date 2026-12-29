@@ -1,4 +1,4 @@
-// maps.mjs <directory>: whether the source maps of what page/build wrote there lead to the right places of the Lua.
+// maps.mjs <directory>: whether the source maps of what lua/annotated_lua/page.lua wrote there lead to the right places of the Lua.
 import { readFileSync, readdirSync } from "node:fs";
 import { SourceMap } from "node:module";
 import { join } from "node:path";

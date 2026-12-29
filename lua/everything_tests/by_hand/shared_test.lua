@@ -1,8 +1,8 @@
--- Two real browsers and the songs of one program, over the line (data/tests/shared.js), with both sides as page/build makes them
+-- Two real browsers and the songs of one program, over the line (data/tests/shared.js), with both sides as lua/annotated_lua/page.lua makes them
 -- from the type of lua/everything_tests/page/things.lua.
 local support = ...
 local new_program = require("everything_tests.page.shared")
--- What the module that page/build writes asks for.
+-- What the module that lua/annotated_lua/page.lua writes asks for.
 local HANDED = { ["page.things"] = require("everything_tests.page.things"), ["web.json"] = require("web.json"), ["web.line"] = require("web.line"), ["web.values"] = require("web.values") }
 
 local T = {}
@@ -21,7 +21,7 @@ local function check(kind)
 		root = support.root, app_id = "org.example.Test", log = function(message) log[#log + 1] = message end })
 	local handing
 	local ok, why = pcall(function()
-		local built, said = support.run(LONGEST, support.root .. "/page/build", directory.path .. "/page", "handed=lua/everything_tests/page/things.lua:Handed")
+		local built, said = support.run(LONGEST, support.root .. "/bin/everything", "start=annotated_lua.run", "page.lua", directory.path .. "/page", "handed=lua/everything_tests/page/things.lua:Handed")
 		if not built then error(said, 0) end
 		directory.write("page/shared_program.js", support.read(support.root .. "/data/tests/page/shared_program.js"))
 		local program, made = new_program(sys.now_ms), assert(support.compile("local require = ... " .. directory.read("handed.lua"), "@handed.lua"))(function(name) return HANDED[name] end)

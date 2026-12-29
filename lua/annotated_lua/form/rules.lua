@@ -9,7 +9,7 @@
 --
 -- M.facts: what a `where` can call. They know nothing of the language: all they say is read off a node.
 -- M.load(paths, outside) -> set, or nil and problems: all that is wrong with the rules, found without reading any
---   source. outside: { read, load_text, limited } of start.lua
+--   source. outside: { read, load_text, limited } of starting.lua
 --   set = { rules, by_kind = { [kind of node] = rule[] }, failures }
 --     rule = { id, file, refuse = pattern, accept?, pieces?, instead? }
 --     failures: { rule, node, message }[]: each `where` that could not be told for a node, added while matching

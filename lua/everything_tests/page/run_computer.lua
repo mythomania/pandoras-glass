@@ -1,6 +1,6 @@
 -- Runs computer.lua of this directory, which says what the computer's side of the line does, for line_random.mjs:
 --
---   bin/luajit lua/everything_tests/page/run_computer.lua <handed.lua, as page/build makes it for things.lua>
+--   bin/luajit lua/everything_tests/page/run_computer.lua <handed.lua, as lua/annotated_lua/page.lua makes it for things.lua>
 --
 -- Each line that comes is one command; after what it leads to, a line with only "." is written.
 local root = arg[0]:match("^(.*)lua/everything_tests/page/[^/]*$") .. "."

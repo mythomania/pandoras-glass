@@ -4,7 +4,7 @@
 let
   system = stdenvNoCC.hostPlatform.parsed.cpu.name;
   # The parts that bin/everything copies when it runs from a folder that can change (PARTS there), and the licenses.
-  parts = [ ./bin ./check ./data ./lua ./page ./licenses (./native + "/linux-${system}") ];
+  parts = [ ./bin ./data ./lua ./page ./licenses (./native + "/linux-${system}") ];
 in
 stdenvNoCC.mkDerivation {
   pname = "everything";

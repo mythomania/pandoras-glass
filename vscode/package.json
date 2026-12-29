@@ -8,7 +8,7 @@
 	"engines": { "vscode": "^1.100.0" },
 	"type": "module",
 	"main": "./entry.js",
-	"activationEvents": ["workspaceContains:lua/writing/language_server_start.lua"],
+	"activationEvents": ["workspaceContains:lua/annotated_lua/serving_editor.lua"],
 	"capabilities": {
 		"untrustedWorkspaces": {
 			"supported": false,

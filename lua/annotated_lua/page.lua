@@ -6,8 +6,7 @@
 -- page.lua to=<file>: writes the program of the app's web page (page/everything/start.js with all its imports) to the file. Beside it, <file>.sources
 --   says what that was made of (sources.lua): while every file that the build read and every directory that it listed is as it was, nothing is made
 --   again, also not the mistakes that a build ended with, which are said again. The file is replaced in one step, so nobody reads half of it.
--- Besides what start.lua hands to all, it uses: files (files.on_disk) and root: the repository, from which relative paths go, except the directory, which is
--- absolute. unix_time(): in seconds.
+-- Relative paths go from the root of the repository, except the directory's.
 local outside = ...
 local new_sources = require("annotated_lua.sources")
 local foreign = {}
@@ -15,7 +14,7 @@ for _, folder in ipairs(require("everything.conventions").foreign) do foreign[fo
 local files, root = outside.files, outside.root .. "/"
 -- Loaded first, as nothing can be loaded once the cache is there.
 local programs = { ["to_js.lua"] = outside.load(outside.directory .. "to_js.lua"), ["javascript/one.lua"] = outside.load(outside.directory .. "javascript/one.lua") }
--- What to_js.lua keeps is the same without these, so check/all has it too.
+-- What to_js.lua keeps is the same without these, so lua/annotated_lua/all.lua has it too.
 local store, has_store = nil, false
 local function cache()
 	if not has_store then
@@ -147,6 +146,7 @@ if to then
 	return is_made
 end
 
+if first:sub(1, 1) ~= "/" then first = must(files.cwd()) .. "/" .. first end
 local arguments, one = {}, nil
 for i = 2, #outside.arguments do
 	local argument = outside.arguments[i]

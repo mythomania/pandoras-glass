@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
-const PARTS = ["check", "lua", "page"];
+const PARTS = ["lua", "page"];
 // What is replaced, and by what.
 const KINDS = [
 	[/ and /g, " or "], [/ or /g, " and "], [/ == /g, " ~= "], [/ ~= /g, " == "], [/\bnot /g, ""], [/ \+ 1\b/g, ""], [/ - 1\b/g, ""],
@@ -42,7 +42,7 @@ let missed = 0, done = 0, late = 0;
 function test(copy, seconds) {
 	const start = performance.now();
 	return new Promise((settle) => {
-		const child = spawn("timeout", [String(seconds), join(copy, "check/run"), "javascript/tests/all.lua"], { stdio: "ignore",
+		const child = spawn("timeout", [String(seconds), join(copy, "bin/everything"), "start=annotated_lua.run", "javascript/tests/all.lua"], { stdio: "ignore",
 			env: { ...process.env, CHROMIUM: "", FIREFOX: "", PROCESSES: "1", FAILED: "255", COUNT: "16" } });
 		child.on("close", (code) => settle(code === 0 ? "good" : seconds > 0 && performance.now() - start > seconds * 1000 ? "late" : "bad"));
 	});
@@ -50,8 +50,8 @@ function test(copy, seconds) {
 async function work(id) {
 	const copy = join(base, String(id));
 	for (const part of PARTS) cpSync(join(root, part), join(copy, part), { recursive: true });
-	// What page/build reads and nothing here changes: LuaJIT, the headers of C and the libraries; and what starts the tests.
-	for (const kept of ["bin", "data", "native", "tools"]) symlinkSync(join(root, kept), join(copy, kept));
+	// What page.lua reads and nothing here changes: LuaJIT, the headers of C and the libraries.
+	for (const kept of ["bin", "data", "native"]) symlinkSync(join(root, kept), join(copy, kept));
 	const start = performance.now();
 	if (await test(copy, 0) !== "good") throw new Error("the tests fail without a mistake");
 	const limit = Math.ceil((performance.now() - start) / 200);

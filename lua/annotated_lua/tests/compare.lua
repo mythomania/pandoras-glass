@@ -1,5 +1,5 @@
 -- Compares the parser with LuaJIT on a source, and prints and counts the differences. compare(outside) -> compare;
--- outside: what start.lua hands to a program
+-- outside: what starting.lua hands to a program
 local syntax = require("annotated_lua.syntax")
 local tree = require("annotated_lua.tests.tree")
 local checker = require("annotated_lua.names")

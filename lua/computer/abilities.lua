@@ -59,7 +59,7 @@
 --       Whether it can be reached shows later: its state, and the problem of each call.
 --     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
 --     files: files.on_disk's Files
---     build_page(to) -> a stream to the process that writes the program of the app's web page to that file, or nil and why. It answers as lua/everything/page_start.lua says
+--     build_page(to) -> a stream to the process that writes the program of the app's web page to that file, or nil and why. It answers as lua/annotated_lua/page_companion.lua says
 --     own_directory(which) -> the path of a directory that only this program uses, which is there then, or nil and why. which: "state", for what has to
 --       last, "cache", for what can be made again, "data", for what people keep with it, or "settings". own_path(which): the same, and it needn't be there
 --       Where the system's folder can't be written to, both give the one that stands in for it (files.own_places). own_places: linux.own_places', or nil where nothing stands in

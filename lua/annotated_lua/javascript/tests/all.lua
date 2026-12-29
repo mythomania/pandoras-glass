@@ -1,7 +1,7 @@
 -- javascript/tests/all.lua: tests lua/annotated_lua/javascript: what it makes of the files for the page and of random ones has to say the same in LuaJIT, Node, Chromium and
 -- Firefox, and to have no error in TypeScript. What isn't installed is skipped. SEED and COUNT choose the random modules, and how many; PROCESSES: how many
 -- run at the same time. CHROMIUM and FIREFOX: other browsers than those that are found, or nothing for none. FAILED=255: stops at the first failure.
--- Run by hand after a change to the compiler: neither ../../all.lua nor page/build needs it, or Node or TypeScript. Only on Linux.
+-- Run by hand after a change to the compiler: neither ../../all.lua nor ../../page.lua needs it, or Node or TypeScript. Only on Linux.
 --
 --   javascript/tests/all.lua part <folder> <part> [<argument>...]: one part, which is how this runs several at the same time. folder: what the others work in
 local outside = ...
@@ -147,7 +147,7 @@ function parts.forms(first, second, third)
 	copy(root .. "/page/lua.js", folder .. "/lua.js")
 	copy(root .. "/page/unicode", folder .. "/unicode")
 	copy(TESTS .. "/package.json", folder .. "/package.json")
-	if not is_expected(folder, "forms.js") then programs.fail("to look at: check/run javascript/tests/forms_test.lua " .. first .. " " .. second .. " " .. (third or "")) end
+	if not is_expected(folder, "forms.js") then programs.fail("to look at: bin/everything start=annotated_lua.run javascript/tests/forms_test.lua " .. first .. " " .. second .. " " .. (third or "")) end
 	if said ~= "" then outside.print((said:gsub("\n$", ""))) end
 end
 function parts.random(first, last)
@@ -163,7 +163,7 @@ function parts.random(first, last)
 		copy(root .. "/page/unicode/texts.js", folder .. "/unicode/texts.js")
 		copy(TESTS .. "/package.json", folder .. "/package.json")
 		if files.kind(folder .. "/expected.txt") then
-			if not is_expected(folder, "random.js") then programs.fail("seed " .. seed .. ", to look at: check/run javascript/tests/random_test.lua " .. seed .. " 40") end
+			if not is_expected(folder, "random.js") then programs.fail("seed " .. seed .. ", to look at: bin/everything start=annotated_lua.run javascript/tests/random_test.lua " .. seed .. " 40") end
 			same = same + 1
 		else skipped = skipped + 1 end
 		-- TypeScript gets them all at once, as it takes long to start.
@@ -194,7 +194,7 @@ return programs.temporary(function(work)
 	tmp = work
 	make_dirs(tmp .. "/page")
 	copy(TESTS .. "/package.json", tmp .. "/page/package.json")
-	programs.must(programs.luajit({ root .. "/page/build.lua", root, tmp .. "/page", unpack(FILES) }), { at = root, said = "output" })
+	programs.must(programs.checking({ "page.lua", tmp .. "/page", unpack(FILES) }), { at = root, said = "output" })
 
 	local jobs = {}
 	local function add(...)

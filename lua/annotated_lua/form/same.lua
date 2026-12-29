@@ -1,7 +1,7 @@
 -- Whether two sources are the same program for LuaJIT: evidence that rewriting one into the other changed nothing.
 -- It is read off the bytecode without debug information, which has no names of locals, no lines and no comments.
 --
--- same_of(compile) -> { compare }. compile: of start.lua
+-- same_of(compile) -> { compare }. compile: of starting.lua
 -- compare(before, after, renames?) -> verdict, detail
 --   "identical": the bytecode is the same bytes
 --   "renamed": the same, but that strings differ where a field or a global is named or a string is loaded or compared,

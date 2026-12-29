@@ -1,6 +1,6 @@
 -- Converts a description (ui.things) to HTML: elements with attributes, children and texts, as data. ui.page writes them
 -- to a file. In a page, the same code determines the needed elements, so only the code that updates the DOM and
--- passes on events is written by hand. Because this file is also compiled to JavaScript, it can only use what page/build supports.
+-- passes on events is written by hand. Because this file is also compiled to JavaScript, it can only use what lua/annotated_lua/page.lua supports.
 --
 --   markup.page(page, options) -> the content of the body
 --   markup.thing(page, thing, options, before), markup.row(page, table, id, index, options, before): the same for one thing or row;

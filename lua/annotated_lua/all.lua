@@ -1,5 +1,5 @@
 -- all.lua: checks the repository: the syntax and names of all Lua files, and at the same time the types of those that repository.lua lists for it. Also
--- compiles the modules that a web page uses to JavaScript, as page/build does. Prints what each part found once it is done, and fails if there is any error.
+-- compiles the modules that a web page uses to JavaScript, as lua/annotated_lua/page.lua does. Prints what each part found once it is done, and fails if there is any error.
 -- all.lua [--check]: before that, it formats all Lua files, if repository.lua says that formatting is on. --check: it changes none, and fails if one isn't formatted.
 local outside = ...
 local programs = outside.programs()
