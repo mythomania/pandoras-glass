@@ -1,13 +1,16 @@
 -- listed(files, root, is_wanted) -> the paths of the files below root that are wanted, from there on, sorted by bytes, each followed by a zero byte: what the
 -- programs here read. files: files.on_disk. Not what is in .git or in the foreign folders of repository.lua, and
 -- not what a link leads to.
+local on_disk = require("files.on_disk")
+
 local foreign = {}
 for _, folder in ipairs(require("pdog.conventions").foreign) do foreign[folder] = true end
 
-return function(files, root, is_wanted)
+local function listed(files, root, is_wanted)
+	--: is_function(listed, { on_disk.Files, String, Function({ String }, { Boolean }) }, { String })
 	local all = {}
 	local function look(below)
-		for _, entry in ipairs(assert(files.list(below == "" and root or root .. "/" .. below))) do
+		for _, entry in ipairs(assert((files.list(below == "" and root or root .. "/" .. below)))) do
 			local path = below == "" and entry.name or below .. "/" .. entry.name
 			if entry.name ~= ".git" and not foreign[path] then
 				if is_wanted(path) then all[#all + 1] = path end
@@ -19,3 +22,4 @@ return function(files, root, is_wanted)
 	table.sort(all)
 	return #all > 0 and table.concat(all, "\0") .. "\0" or ""
 end
+return listed

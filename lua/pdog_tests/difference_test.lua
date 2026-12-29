@@ -1,11 +1,13 @@
 -- What is different between two texts (text.difference).
+local handed = require("pdog_tests.handed")
 local difference = require("text.difference")
 local pieces = require("text.pieces")
-local support = ...
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 local eq = support.eq
 local T = {}
 
-local EXACT = { ignores_space = false }
+local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 local function compared(before, after, how)
 	local work = difference.new(pieces.of(before), pieces.of(after), how or EXACT)
 	while not work:step(50) do end
@@ -14,6 +16,7 @@ end
 
 -- Regions are in order, don't touch, and putting the new lines in place of the old ones makes the new text.
 local function check(before, after, regions)
+	--: is(before, String); is(after, String); is(regions, List(difference.Region))
 	local out, at_before, at_after = {}, 0, 0
 	for i, one in ipairs(regions) do
 		assert(i == 1 or one.from_before > at_before or one.from_after > at_after, "they don't touch")
@@ -30,7 +33,7 @@ end
 local function shown(before, after, how)
 	local out = {}
 	for _, one in ipairs(compared(before, after, how)) do
-		out[#out + 1] = ("%s>%s"):format(before:sub(one.from_before + 1, one.to_before), after:sub(one.from_after + 1, one.to_after))
+		out[#out + 1] = ("%s>%s"):format(before:sub(one.from_before + 1, one.to_before), (after:sub(one.from_after + 1, one.to_after)))
 	end
 	return (table.concat(out, "|"):gsub("\n", ";"))
 end
@@ -74,7 +77,7 @@ function T.edits_move_what_is_known()
 			local length = pieces.length(after)
 			local from = random(length + 1)
 			local to = math.min(length, from + random(8))
-			local text = ({ "", "x", "3\n", "\n", "1\n2\n", "4" })[random(6) + 1]
+			local text = ({ "", "x", "3\n", "\n", "1\n2\n", "4" })[random(6) + 1] or ""
 			after = pieces.replaced(after, from, to, text)
 			regions = difference.replaced(regions, pieces.of(before), after, from, to, #text, EXACT)
 			check(before, pieces.whole(after), regions)

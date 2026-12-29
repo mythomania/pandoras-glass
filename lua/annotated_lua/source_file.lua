@@ -4,10 +4,10 @@
 -- problem = { file, from, to, message, text?, places?, repeated_at? }
 --   message: one line that says all that is important by itself. from, to: the bytes that it is about
 --   text: more about that place, for those who see the code
---   places: others that explain why, { file?, from, to, text? } or { outside_line, from, to, text? }[]. Without a file it is that
---     of the problem. outside_line: text that is in no file, such as the parameters of a library function; from, to: bytes of it
+--   places: others that explain why, { file?, from, to, text? }[]. Without a file it is that
+--     of the problem
 --   repeated_at: where else the same mistake shows, { file?, from, to }[]
---: CodePlace = { file = Optional(String), outside_line = Optional(String), from = Number, to = Number, text = Optional(String) }
+--: CodePlace = { file = Optional(String), from = Number, to = Number, text = Optional(String) }
 --: CodeProblem = { file = String, from = Number, to = Number, message = String, text = Optional(String), places = Optional(List(CodePlace)), repeated_at = Optional(List(CodePlace)) }
 -- file_rank: when its file is shown. added_after: how many were added before it. The bytes are those of the line
 --: ShownCode = { code_file = String, file_rank = Number, number_of_line = Number, line_code = String, first_byte = Number, last_byte = Number, said_there = Optional(String), added_after = Number }
@@ -135,10 +135,6 @@ function source_file.show(problem, sources)
 	-- What to show. The file of the problem comes first, then the others in the order in which they are needed, each from its start to its end.
 	local shown, ranks, files = {}, { [problem.file] = 1 }, 1 --: is(shown, List(ShownCode)); is(ranks, Map(String, Number))
 	local function add(file, place, place_text)
-		if place.outside_line then
-			shown[#shown + 1] = { code_file = "", file_rank = 0, number_of_line = 0, line_code = place.outside_line, first_byte = place.from, last_byte = place.to, said_there = place_text, added_after = 0 }
-			return
-		end
 		local whole = sources(file)
 		local number, start = line_of(whole, place.from)
 		local code = whole:sub(start, (whole:find("[\r\n]", start) or #whole + 1) - 1)
@@ -176,13 +172,13 @@ function source_file.show(problem, sources)
 	for _, one in ipairs(shown) do
 		local code, offset = window(one.line_code, one.first_byte)
 		local is_other = before_file ~= one.code_file
-		if is_other and one.code_file ~= "" and one.code_file ~= problem.file then
+		if is_other and one.code_file ~= problem.file then
 			lines[#lines + 1] = "  in " .. one.code_file .. ":"
 		elseif not is_other and one.number_of_line > before_number + 2 then
 			lines[#lines + 1] = (" "):rep(digits + 1) .. " :"
 		end
-		if is_other or one.number_of_line ~= before_number or offset ~= before_offset or one.code_file == "" then
-			lines[#lines + 1] = ((" "):rep(digits + 1 - #tostring(one.number_of_line)) .. (one.code_file == "" and " " or one.number_of_line) .. " | "
+		if is_other or one.number_of_line ~= before_number or offset ~= before_offset then
+			lines[#lines + 1] = ((" "):rep(digits + 1 - #tostring(one.number_of_line)) .. one.number_of_line .. " | "
 				.. expand(code)):gsub("%s+$", "")
 		end
 		local mark = expand(code:sub(one.first_byte - offset, one.last_byte - offset)):gsub("%s+$", "")
