@@ -13,7 +13,7 @@ terminals.reaching ── Unix socket ── terminals.serving, in the keeper pr
                                        └─ linux.terminal_programs    pseudoterminals
 ```
 
-- **The keeper process owns the state** (`linux.terminal_keeper`), so terminals survive a restart of our program. It answers the programs' queries exactly once, however many clients are connected. Clients receive rows, not raw output.
+- **The keeper process owns the state** (`linux.terminal_keeper`; what it shares with the one for [agent sessions](agent-sessions.md) is in `linux.keeper`), so terminals survive a restart of our program. It answers the programs' queries exactly once, however many clients are connected. Clients receive rows, not raw output.
   Its socket is in a directory only the user can access. When it ends, its programs end, which is reported as `unclear`. It exits after it has had no terminals and no clients for a while. It's killed at logout if systemd's `KillUserProcesses` is on.
 - `terminals.screen` knows nothing about processes, windows or networks.
 - `terminals.tmux` makes the panes of a tmux session available as Terminals, using control mode. Not available there: shell marks from before we connected, password prompt detection, images. Environment variables are sent over the connection, not in arguments, which other processes could read.

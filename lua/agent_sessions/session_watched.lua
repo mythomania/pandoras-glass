@@ -23,7 +23,7 @@ local watching = require("watching")
 --: Question = { text = watching.Content, choices = List(Choice), can_choose_several = Boolean }
 --: Chosen = {  }
 --: WaitForPermission = { is = "permission", does = Doing }
---: WaitForAnswer = { is = "question", questions = List(Question), answer = Optional(Function({ List(List(session.Chosen)), results.Told(results.Nothing) }, { results.Running })) }
+--: WaitForAnswer = { is = "question", questions = List(Question), answer = Optional(Function({ List(List(session.Chosen)), results.Told(results.Nothing) }, { results.Running })), decline_to_answer = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
 --: Wait = OneOf(WaitForPermission, WaitForAnswer)
 --: Waiting = { is = "waiting", waits_for = List(Wait) }
 --: State = OneOf(session.Idle, session.Working, Waiting, session.Ended)
@@ -33,31 +33,32 @@ local watching = require("watching")
 --: StateChanged = { is = "state", state = State }
 --: Happening = OneOf(Added, EntryChanged, Writing, StateChanged)
 --: About = { program_name = String, title = Optional(watching.Content), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
---: Session = { key = String, about = About, list_entries = Function({ results.Told(results.Part(session.Entry)) }, { results.Running }), find_usage = Function({ results.Told(session.Usage) }, { results.Running }), follow = Optional(Function({ results.Follower(session.Happening) }, { results.Running })), talk = Optional(session.Talk) }
---: Request = { does = Doing, why = Optional(watching.Content), who_asks = Optional(String), is_same_as = Function({ session.Request }, { Boolean }), allow = Function({ results.Told(results.Nothing) }, { results.Running }), refuse = Function({ results.Content(String), results.Told(results.Nothing) }, { results.Running }), allow_alike = Optional(session.Alike) }
+--: Session = { key = String, about = About, list_entries = Function({ results.Told(results.Part(session.Entry)) }, { results.Running }), find_usage = Optional(Function({ results.Told(session.Usage) }, { results.Running })), follow = Optional(Function({ results.Follower(session.Happening) }, { results.Running })), talk = Optional(session.Talk) }
+--: Request = { does = Doing, why = Optional(watching.Content), who_asks = Optional(String), is_same_as = Function({ session.Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(session.WayToAllow), refuse = Function({ results.Content(String), results.Told(results.Nothing) }, { results.Running }) }
 --: Asked = { is = "asked", request = Request }
 --: Settled = { is = "settled", request = Request }
 --: Asking = OneOf(Asked, Settled)
 --: Started = { session = Session, permissions = session.Permissions }
 --: WaitForAnswer_answer = { does = "session.WaitForAnswer.answer", on = WaitForAnswer, given = List(List(Chosen)), result = Optional(results.Result(results.Nothing)) }
+--: WaitForAnswer_decline_to_answer = { does = "session.WaitForAnswer.decline_to_answer", on = WaitForAnswer, result = Optional(results.Result(results.Nothing)) }
 --: Talk_send_text = { does = "session.Talk.send_text", on = session.Talk, given = watching.Content, result = Optional(results.Result(Entry)) }
 --: Talk_stop_working = { does = "session.Talk.stop_working", on = session.Talk, result = Optional(results.Result(results.Nothing)) }
 --: Talk_end_session = { does = "session.Talk.end_session", on = session.Talk, result = Optional(results.Result(results.Nothing)) }
 --: Session_list_entries = { does = "session.Session.list_entries", on = Session, part = Number, result = Optional(results.Result(watching.SomeOf(Entry))) }
 --: Session_find_usage = { does = "session.Session.find_usage", on = Session, result = Optional(results.Result(session.Usage)) }
 --: Session_follow = { does = "session.Session.follow", on = Session, heard = Optional(watching.Heard(Happening)) }
---: Alike_allow = { does = "session.Alike.allow", on = session.Alike, result = Optional(results.Result(results.Nothing)) }
---: Request_allow = { does = "session.Request.allow", on = Request, result = Optional(results.Result(results.Nothing)) }
+--: WayToAllow_allow_it = { does = "session.WayToAllow.allow_it", on = session.WayToAllow, result = Optional(results.Result(results.Nothing)) }
 --: Request_refuse = { does = "session.Request.refuse", on = Request, given = watching.Content, result = Optional(results.Result(results.Nothing)) }
 --: Permissions_follow_requests = { does = "session.Permissions.follow_requests", on = session.Permissions, heard = Optional(watching.Heard(Asking)) }
 --: SavedSessions_list_sessions = { does = "session.SavedSessions.list_sessions", on = session.SavedSessions, part = Number, result = Optional(results.Result(watching.SomeOf(Session))) }
 --: SavedSessions_find_one = { does = "session.SavedSessions.find_one", on = session.SavedSessions, given = String, result = Optional(results.Result(Optional(Session))) }
 --: Agent_start_session = { does = "session.Agent.start_session", on = session.Agent, result = Optional(results.Result(Started)) }
+--: Agent_list_running = { does = "session.Agent.list_running", on = session.Agent, part = Number, result = Optional(results.Result(watching.SomeOf(Started))) }
 --: Agent_go_on = { does = "session.Agent.go_on", on = session.Agent, given = Session, result = Optional(results.Result(Started)) }
 --: Agent_go_on_from = { does = "session.Agent.go_on_from", on = session.Agent, given = Entry, result = Optional(results.Result(Started)) }
---: Call = OneOf(WaitForAnswer_answer, Talk_send_text, Talk_stop_working, Talk_end_session, Session_list_entries, Session_find_usage, Session_follow, Alike_allow, Request_allow, Request_refuse, Permissions_follow_requests, SavedSessions_list_sessions, SavedSessions_find_one, Agent_start_session, Agent_go_on, Agent_go_on_from)
+--: Call = OneOf(WaitForAnswer_answer, WaitForAnswer_decline_to_answer, Talk_send_text, Talk_stop_working, Talk_end_session, Session_list_entries, Session_find_usage, Session_follow, WayToAllow_allow_it, Request_refuse, Permissions_follow_requests, SavedSessions_list_sessions, SavedSessions_find_one, Agent_start_session, Agent_list_running, Agent_go_on, Agent_go_on_from)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Text = Optional(Function({ Text }, {})), Thought = Optional(Function({ Thought }, {})), Action = Optional(Function({ Action }, {})), Notice = Optional(Function({ Notice }, {})), Unknown = Optional(Function({ Unknown }, {})), WaitForAnswer = Optional(Function({ WaitForAnswer }, {})), Talk = Optional(Function({ session.Talk }, {})), Session = Optional(Function({ Session }, {})), Alike = Optional(Function({ session.Alike }, {})), Request = Optional(Function({ Request }, {})), Permissions = Optional(Function({ session.Permissions }, {})), SavedSessions = Optional(Function({ session.SavedSessions }, {})), Agent = Optional(Function({ session.Agent }, {})) }
+--: Visitor = { Text = Optional(Function({ Text }, {})), Thought = Optional(Function({ Thought }, {})), Action = Optional(Function({ Action }, {})), Notice = Optional(Function({ Notice }, {})), Unknown = Optional(Function({ Unknown }, {})), WaitForAnswer = Optional(Function({ WaitForAnswer }, {})), Talk = Optional(Function({ session.Talk }, {})), Session = Optional(Function({ Session }, {})), WayToAllow = Optional(Function({ session.WayToAllow }, {})), Request = Optional(Function({ Request }, {})), Permissions = Optional(Function({ session.Permissions }, {})), SavedSessions = Optional(Function({ session.SavedSessions }, {})), Agent = Optional(Function({ session.Agent }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -69,7 +70,7 @@ local Unknown_originals = weak_map() --: is(Unknown_originals, Map(session.Unkno
 local WaitForAnswer_originals = weak_map() --: is(WaitForAnswer_originals, Map(session.WaitForAnswer, session.WaitForAnswer))
 local Talk_originals = weak_map() --: is(Talk_originals, Map(session.Talk, session.Talk))
 local Session_originals = weak_map() --: is(Session_originals, Map(session.Session, session.Session))
-local Alike_originals = weak_map() --: is(Alike_originals, Map(session.Alike, session.Alike))
+local WayToAllow_originals = weak_map() --: is(WayToAllow_originals, Map(session.WayToAllow, session.WayToAllow))
 local Request_originals = weak_map() --: is(Request_originals, Map(session.Request, session.Request))
 local Permissions_originals = weak_map() --: is(Permissions_originals, Map(session.Permissions, session.Permissions))
 local SavedSessions_originals = weak_map() --: is(SavedSessions_originals, Map(session.SavedSessions, session.SavedSessions))
@@ -678,7 +679,7 @@ function kinds.WaitForAnswer(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, session.WaitForAnswer)
-		local own = { is = "question", questions = watching.list(kinds.Question(watcher)).note(value.questions), answer = value.answer } --: is(own, WaitForAnswer)
+		local own = { is = "question", questions = watching.list(kinds.Question(watcher)).note(value.questions), answer = value.answer, decline_to_answer = value.decline_to_answer } --: is(own, WaitForAnswer)
 		if keeps(watcher, "Choice.description") and keeps(watcher, "Choice.text") and keeps(watcher, "Question.text") then WaitForAnswer_whole[own] = value end
 		return own
 	end
@@ -691,6 +692,7 @@ function kinds.WaitForAnswer(watcher)
 	local function wrap(value)
 		--: is(value, session.WaitForAnswer)
 		local own_answer = value.answer
+		local own_decline_to_answer = value.decline_to_answer
 		local kept = {} --: is(kept, List(session.WaitForAnswer))
 		local function on() return note(kept[1] or value) end
 		local wrapped = {
@@ -703,6 +705,10 @@ function kinds.WaitForAnswer(watcher)
 				return call
 			end)(told)
 		end or nil,
+			decline_to_answer = own_decline_to_answer and watching.called(own_decline_to_answer, watching.nothing, watcher.began, function(result)
+				local call = { does = "session.WaitForAnswer.decline_to_answer", on = on(), result = result } --: is(call, WaitForAnswer_decline_to_answer)
+				return call
+			end) or nil,
 		} --: is(wrapped, session.WaitForAnswer)
 		kept[1] = wrapped
 		WaitForAnswer_originals[wrapped] = value
@@ -1058,6 +1064,7 @@ function kinds.Talk(watcher)
 		local kept = {} --: is(kept, List(session.Talk))
 		local function on() return kept[1] or value end
 		local wrapped = {
+			hears_while_working = value.hears_while_working,
 			send_text = function(given, told)
 			local given_noted = watching.content(keeps(watcher, "Talk.send_text")).note(given)
 			return watching.called(function(own_told) return own_send_text(watching.content(keeps(watcher, "Talk.send_text")).unwrap(given), own_told) end, kinds.Entry(watcher), watcher.began, function(result)
@@ -1082,9 +1089,9 @@ function kinds.Talk(watcher)
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
 --: is_function(kinds.Talk, { Watcher }, { watching.Kind(session.Talk, session.Talk) })
-function texts.Talk(_)
-	--: is(_, session.Talk)
-	return "Talk"
+function texts.Talk(value)
+	--: is(value, session.Talk)
+	return watching.fields("Talk", watching.field("hears_while_working", watching.boolean_text(value.hears_while_working)))
 end
 function walks.Talk(value, visitor)
 	--: is(value, session.Talk)
@@ -1121,10 +1128,10 @@ function kinds.Session(watcher)
 				local call = { does = "session.Session.list_entries", on = on(), part = part, result = result } --: is(call, Session_list_entries)
 				return call
 			end, 1),
-			find_usage = watching.called(own_find_usage, kinds.Usage(watcher), watcher.began, function(result)
+			find_usage = own_find_usage and watching.called(own_find_usage, kinds.Usage(watcher), watcher.began, function(result)
 				local call = { does = "session.Session.find_usage", on = on(), result = result } --: is(call, Session_find_usage)
 				return call
-			end),
+			end) or nil,
 			follow = own_follow and watching.followed(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "session.Session.follow", on = on(), heard = heard } --: is(call, Session_follow)
 				return call
@@ -1151,41 +1158,42 @@ function walks.Session(value, visitor)
 	watching.walk_optional(walks.Talk)(value.talk, visitor)
 end
 
-function kinds.Alike(watcher)
+function kinds.WayToAllow(watcher)
 	--: is(watcher, Watcher)
 	local function unwrap(value)
-		--: is(value, session.Alike)
-		return Alike_originals[value] or value
+		--: is(value, session.WayToAllow)
+		return WayToAllow_originals[value] or value
 	end
-	--: is_function(unwrap, { session.Alike }, { session.Alike })
+	--: is_function(unwrap, { session.WayToAllow }, { session.WayToAllow })
 	local function wrap(value)
-		--: is(value, session.Alike)
-		local own_allow = value.allow
-		local kept = {} --: is(kept, List(session.Alike))
+		--: is(value, session.WayToAllow)
+		local own_allow_it = value.allow_it
+		local kept = {} --: is(kept, List(session.WayToAllow))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			covers = value.covers,
-			allow = watching.called(own_allow, watching.nothing, watcher.began, function(result)
-				local call = { does = "session.Alike.allow", on = on(), result = result } --: is(call, Alike_allow)
+			allows_what = value.allows_what,
+			is_only_once = value.is_only_once,
+			allow_it = watching.called(own_allow_it, watching.nothing, watcher.began, function(result)
+				local call = { does = "session.WayToAllow.allow_it", on = on(), result = result } --: is(call, WayToAllow_allow_it)
 				return call
 			end),
-		} --: is(wrapped, session.Alike)
+		} --: is(wrapped, session.WayToAllow)
 		kept[1] = wrapped
-		Alike_originals[wrapped] = value
+		WayToAllow_originals[wrapped] = value
 		return wrapped
 	end
-	--: is_function(wrap, { session.Alike }, { session.Alike })
+	--: is_function(wrap, { session.WayToAllow }, { session.WayToAllow })
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Alike, { Watcher }, { watching.Kind(session.Alike, session.Alike) })
-function texts.Alike(value)
-	--: is(value, session.Alike)
-	return watching.fields("Alike", watching.field("covers", watching.quoted(value.covers)))
+--: is_function(kinds.WayToAllow, { Watcher }, { watching.Kind(session.WayToAllow, session.WayToAllow) })
+function texts.WayToAllow(value)
+	--: is(value, session.WayToAllow)
+	return watching.fields("WayToAllow", watching.field("allows_what", watching.quoted(value.allows_what)) .. watching.field("is_only_once", watching.boolean_text(value.is_only_once)))
 end
-function walks.Alike(value, visitor)
-	--: is(value, session.Alike)
+function walks.WayToAllow(value, visitor)
+	--: is(value, session.WayToAllow)
 	--: is(visitor, Visitor)
-	local take = visitor.Alike
+	local take = visitor.WayToAllow
 	if take then take(value) end
 end
 
@@ -1193,7 +1201,7 @@ function kinds.Request(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, session.Request)
-		local own = { does = kinds.Doing(watcher).note(value.does), why = watching.optional(watching.content(keeps(watcher, "Request.why"))).note(value.why), who_asks = value.who_asks, is_same_as = value.is_same_as, allow = value.allow, refuse = value.refuse, allow_alike = value.allow_alike } --: is(own, Request)
+		local own = { does = kinds.Doing(watcher).note(value.does), why = watching.optional(watching.content(keeps(watcher, "Request.why"))).note(value.why), who_asks = value.who_asks, is_same_as = value.is_same_as, hears_reason = value.hears_reason, ways_to_allow = value.ways_to_allow, refuse = value.refuse } --: is(own, Request)
 		if keeps(watcher, "About.title") and keeps(watcher, "Delegates.task") and keeps(watcher, "OtherDoing.given") and keeps(watcher, "Part.new_text") and keeps(watcher, "Part.old_text") and keeps(watcher, "Request.why") and keeps(watcher, "Runs.command") and keeps(watcher, "Written.content") then Request_whole[own] = value end
 		return own
 	end
@@ -1205,7 +1213,6 @@ function kinds.Request(watcher)
 	--: is_function(unwrap, { session.Request }, { session.Request })
 	local function wrap(value)
 		--: is(value, session.Request)
-		local own_allow = value.allow
 		local own_refuse = value.refuse
 		local kept = {} --: is(kept, List(session.Request))
 		local function on() return note(kept[1] or value) end
@@ -1214,10 +1221,8 @@ function kinds.Request(watcher)
 			why = value.why,
 			who_asks = value.who_asks,
 			is_same_as = watching.compared(value.is_same_as, kinds.Request(watcher)),
-			allow = watching.called(own_allow, watching.nothing, watcher.began, function(result)
-				local call = { does = "session.Request.allow", on = on(), result = result } --: is(call, Request_allow)
-				return call
-			end),
+			hears_reason = value.hears_reason,
+			ways_to_allow = watching.list(kinds.WayToAllow(watcher)).wrap(value.ways_to_allow),
 			refuse = function(given, told)
 			local given_noted = watching.content(keeps(watcher, "Request.refuse")).note(given)
 			return watching.called(function(own_told) return own_refuse(watching.content(keeps(watcher, "Request.refuse")).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
@@ -1225,7 +1230,6 @@ function kinds.Request(watcher)
 				return call
 			end)(told)
 		end,
-			allow_alike = watching.optional(kinds.Alike(watcher)).wrap(value.allow_alike),
 		} --: is(wrapped, session.Request)
 		kept[1] = wrapped
 		Request_originals[wrapped] = value
@@ -1237,7 +1241,7 @@ end
 --: is_function(kinds.Request, { Watcher }, { watching.Kind(session.Request, Request) })
 function texts.Request(value)
 	--: is(value, Request)
-	return watching.fields("Request", watching.field("does", texts.Doing(value.does)) .. watching.field("why", watching.optional_text(watching.content_text)(value.why)) .. watching.field("who_asks", watching.optional_text(watching.quoted)(value.who_asks)) .. watching.field("allow_alike", watching.optional_text(texts.Alike)(value.allow_alike)))
+	return watching.fields("Request", watching.field("does", texts.Doing(value.does)) .. watching.field("why", watching.optional_text(watching.content_text)(value.why)) .. watching.field("who_asks", watching.optional_text(watching.quoted)(value.who_asks)) .. watching.field("hears_reason", watching.boolean_text(value.hears_reason)) .. watching.field("ways_to_allow", watching.list_text(texts.WayToAllow)(value.ways_to_allow)))
 end
 function walks.Request(value, visitor)
 	--: is(value, Request)
@@ -1245,7 +1249,7 @@ function walks.Request(value, visitor)
 	local take = visitor.Request
 	if take then take(value) end
 	walks.Doing(value.does, visitor)
-	watching.walk_optional(walks.Alike)(value.allow_alike, visitor)
+	watching.walk_list(walks.WayToAllow)(value.ways_to_allow, visitor)
 end
 
 function kinds.Asked(watcher)
@@ -1475,6 +1479,7 @@ function kinds.Agent(watcher)
 	local function wrap(value)
 		--: is(value, session.Agent)
 		local own_start_session = value.start_session
+		local own_list_running = value.list_running
 		local own_go_on = value.go_on
 		local own_go_on_from = value.go_on_from
 		local kept = {} --: is(kept, List(session.Agent))
@@ -1484,20 +1489,24 @@ function kinds.Agent(watcher)
 				local call = { does = "session.Agent.start_session", on = on(), result = result } --: is(call, Agent_start_session)
 				return call
 			end),
-			go_on = function(given, told)
+			list_running = watching.listed(own_list_running, kinds.Started(watcher), watcher.began, function(part, result)
+				local call = { does = "session.Agent.list_running", on = on(), part = part, result = result } --: is(call, Agent_list_running)
+				return call
+			end, 1),
+			go_on = own_go_on and function(given, told)
 			local given_noted = kinds.Session(watcher).note(given)
 			return watching.called(function(own_told) return own_go_on(kinds.Session(watcher).unwrap(given), own_told) end, kinds.Started(watcher), watcher.began, function(result)
 				local call = { does = "session.Agent.go_on", on = on(), given = given_noted, result = result } --: is(call, Agent_go_on)
 				return call
 			end)(told)
-		end,
-			go_on_from = function(given, told)
+		end or nil,
+			go_on_from = own_go_on_from and function(given, told)
 			local given_noted = kinds.Entry(watcher).note(given)
 			return watching.called(function(own_told) return own_go_on_from(kinds.Entry(watcher).unwrap(given), own_told) end, kinds.Started(watcher), watcher.began, function(result)
 				local call = { does = "session.Agent.go_on_from", on = on(), given = given_noted, result = result } --: is(call, Agent_go_on_from)
 				return call
 			end)(told)
-		end,
+		end or nil,
 		} --: is(wrapped, session.Agent)
 		kept[1] = wrapped
 		Agent_originals[wrapped] = value
@@ -1574,12 +1583,12 @@ function M.Session(value, watcher)
 end
 --: is_function(M.Session, { session.Session, Watcher }, { session.Session })
 
-function M.Alike(value, watcher)
-	--: is(value, session.Alike)
+function M.WayToAllow(value, watcher)
+	--: is(value, session.WayToAllow)
 	--: is(watcher, Watcher)
-	return kinds.Alike(watcher).wrap(value)
+	return kinds.WayToAllow(watcher).wrap(value)
 end
---: is_function(M.Alike, { session.Alike, Watcher }, { session.Alike })
+--: is_function(M.WayToAllow, { session.WayToAllow, Watcher }, { session.WayToAllow })
 
 function M.Request(value, watcher)
 	--: is(value, session.Request)
@@ -1662,6 +1671,8 @@ function M.visit(call, visitor)
 	--: is(visitor, Visitor)
 	if call.does == "session.WaitForAnswer.answer" then
 		walks.WaitForAnswer(call.on, visitor)
+	elseif call.does == "session.WaitForAnswer.decline_to_answer" then
+		walks.WaitForAnswer(call.on, visitor)
 	elseif call.does == "session.Talk.send_text" then
 		walks.Talk(call.on, visitor)
 		watching.walk_result(walks.Entry)(call.result, visitor)
@@ -1677,10 +1688,8 @@ function M.visit(call, visitor)
 	elseif call.does == "session.Session.follow" then
 		walks.Session(call.on, visitor)
 		watching.walk_heard(walks.Happening)(call.heard, visitor)
-	elseif call.does == "session.Alike.allow" then
-		walks.Alike(call.on, visitor)
-	elseif call.does == "session.Request.allow" then
-		walks.Request(call.on, visitor)
+	elseif call.does == "session.WayToAllow.allow_it" then
+		walks.WayToAllow(call.on, visitor)
 	elseif call.does == "session.Request.refuse" then
 		walks.Request(call.on, visitor)
 	elseif call.does == "session.Permissions.follow_requests" then
@@ -1695,6 +1704,9 @@ function M.visit(call, visitor)
 	elseif call.does == "session.Agent.start_session" then
 		walks.Agent(call.on, visitor)
 		watching.walk_result(walks.Started)(call.result, visitor)
+	elseif call.does == "session.Agent.list_running" then
+		walks.Agent(call.on, visitor)
+		watching.walk_result(watching.walk_some(walks.Started))(call.result, visitor)
 	elseif call.does == "session.Agent.go_on" then
 		walks.Agent(call.on, visitor)
 		walks.Session(call.given, visitor)
@@ -1710,6 +1722,8 @@ function M.to_text(call)
 	--: is(call, Call)
 	if call.does == "session.WaitForAnswer.answer" then
 		return texts.WaitForAnswer(call.on) .. ": answer(" .. watching.list_text(watching.list_text(texts.Chosen))(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "session.WaitForAnswer.decline_to_answer" then
+		return texts.WaitForAnswer(call.on) .. ": decline_to_answer()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "session.Talk.send_text" then
 		return texts.Talk(call.on) .. ": send_text(" .. watching.content_text(call.given) .. ")" .. watching.result_text(texts.Entry)(call.result)
 	elseif call.does == "session.Talk.stop_working" then
@@ -1722,10 +1736,8 @@ function M.to_text(call)
 		return texts.Session(call.on) .. ": find_usage()" .. watching.result_text(texts.Usage)(call.result)
 	elseif call.does == "session.Session.follow" then
 		return texts.Session(call.on) .. ": follow()" .. watching.heard_text(texts.Happening)(call.heard)
-	elseif call.does == "session.Alike.allow" then
-		return texts.Alike(call.on) .. ": allow()" .. watching.result_text(watching.nothing_text)(call.result)
-	elseif call.does == "session.Request.allow" then
-		return texts.Request(call.on) .. ": allow()" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "session.WayToAllow.allow_it" then
+		return texts.WayToAllow(call.on) .. ": allow_it()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "session.Request.refuse" then
 		return texts.Request(call.on) .. ": refuse(" .. watching.content_text(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "session.Permissions.follow_requests" then
@@ -1736,6 +1748,8 @@ function M.to_text(call)
 		return texts.SavedSessions(call.on) .. ": find_one(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.optional_text(texts.Session))(call.result)
 	elseif call.does == "session.Agent.start_session" then
 		return texts.Agent(call.on) .. ": start_session()" .. watching.result_text(texts.Started)(call.result)
+	elseif call.does == "session.Agent.list_running" then
+		return texts.Agent(call.on) .. ": list_running(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Started))(call.result)
 	elseif call.does == "session.Agent.go_on" then
 		return texts.Agent(call.on) .. ": go_on(" .. texts.Session(call.given) .. ")" .. watching.result_text(texts.Started)(call.result)
 	else

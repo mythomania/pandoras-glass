@@ -1,19 +1,13 @@
 -- Codex's app server, which its own apps use (https://developers.openai.com/codex/app-server): JSON-RPC over the lines of `codex app-server`, without saying "jsonrpc".
 --
 --   codex.read(document) -> a Service (net.service). document: data/net/codex.json
---   codex.connect(tools, reach, about, options) -> a Connection. reach: starts it. options: { version, answer_slowly, hear, lost }: as net.rpc_connection has them. version: of this
---     program, which the service of the model is told, too
-local connections = require("net.rpc_connection")
 local json = require("web.json")
-local rpc = require("net.rpc")
 local schema = require("net.schema")
 local services = require("net.service")
-local streams = require("net.streams")
 
 local M = {}
 
 --: local Json = json.Json
---: Options = { version = String, answer_slowly = Function({ rpc.SlowQuestion }, { Boolean }), hear = Function({ String, schema.Fields }, {}), lost = Function({ String }, {}) }
 
 function M.read(document)
 	--: is(document, Json)
@@ -35,21 +29,5 @@ function M.read(document)
 	return { name = "codex", about = "", operations = operations, names = reader.names, gaps = gaps }
 end
 --: is_function(M.read, { Json }, { services.Service })
-
-function M.connect(tools, reach, about, options)
-	--: is(tools, connections.Tools)
-	--: is(reach, streams.Reach)
-	--: is(about, services.Service)
-	--: is(options, Options)
-	return connections.connect(tools, reach, about, { hear = options.hear, lost = options.lost, answer_slowly = options.answer_slowly, answer = function() return nil end, begin = function(peer, done)
-		local client = { is = "object", fields = { name = "everything", version = options.version } } --: is(client, Json)
-		peer.ask("initialize", { clientInfo = client }, function(value, failure)
-			if value == nil then return done(failure and failure.message or "it ended") end
-			peer.note("initialized", {})
-			done(nil)
-		end)
-	end })
-end
---: is_function(M.connect, { connections.Tools, streams.Reach, services.Service, Options }, { services.Connection })
 
 return M

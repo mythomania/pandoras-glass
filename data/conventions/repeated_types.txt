@@ -5,17 +5,17 @@ lua/actions/invoking.lua: Choice Param Context Action Asking Ask Options
 lua/actions/pending.lua: Work Pending One
 lua/actions/slots.lua: Own State Options
 lua/actions/usage.lua: Use Context State Usage
-lua/agent_sessions/claude_code.lua: Tools Options From Sent
+lua/agent_sessions/claude_code.lua: Options From Sent
 lua/agent_sessions/claude_lines.lua: Told Ends Piece
 lua/agent_sessions/claude_saved.lua: Options State Use
-lua/agent_sessions/codex.lua: Connect Options From Sent
+lua/agent_sessions/codex.lua: Options From Sent
 lua/agent_sessions/codex_saved.lua: Options Outcome State
 lua/agent_sessions/known.lua: Id Known
 lua/agent_sessions/lines.lua: Source Line Lines
 lua/agent_sessions/listing.lua: Found Made
 lua/agent_sessions/opencode_saved.lua: Options Message Tables
-lua/agent_sessions/running.lua: Options Alike Answer Reply Open Live
-lua/agent_sessions/session.lua: Written Part Changes Doing Speaker How Text Action Notice Unknown Entry Choice Question Chosen Waiting Ended State Added Writing Happening About Usage Session Alike Request Asked Asking Started
+lua/agent_sessions/running.lua: Options Reply Open Live
+lua/agent_sessions/session.lua: Written Part Changes Doing Speaker How Text Action Notice Unknown Entry Choice Question Chosen Waiting Ended State Added Writing Happening About Usage Session Request Asked Asking Started
 lua/agent_sessions/waiting.lua: Options Shown
 lua/agent_sessions/writers.lua: Writer
 lua/apart/libraries.lua: May What Trouble Done Heard Changed Options
@@ -524,7 +524,7 @@ lua/formatting/style.lua: Names Where Place Condition Style Said Case Truth Know
 lua/games/built_in.lua: Options
 lua/games/desktop_entries.lua: Options
 lua/games/game.lua: Game About Language Way Entry Library
-lua/games/itch.lua: Connect Options
+lua/games/itch.lua: Options
 lua/games/mines.lua: State Closed Flag Open Field Board
 lua/games/mods.lua: Found Form
 lua/games/run_game.lua: Options
@@ -631,8 +631,6 @@ lua/linux/speaking.lua: Options
 lua/linux/steam_plays.lua: Options Seen
 lua/linux/supplies.lua: Machine
 lua/linux/system.lua: Options Which
-lua/linux/terminal_keeper.lua: Options
-lua/linux/terminal_keepers.lua: Options
 lua/linux/terminal_programs.lua: Options
 lua/linux/trash.lua: Options Place
 lua/linux/watching.lua: Watch Options
@@ -683,7 +681,7 @@ lua/media/playing.lua: Choice Seen Player
 lua/media/probed.lua: Stream Facts
 lua/media/recording.lua: Recording Recorded
 lua/media/saved.lua: Fields Names Things Reader
-lua/media/saving.lua: Exact Alike Quality NewFile Cut
+lua/media/saving.lua: Exact Quality NewFile Cut
 lua/media/sounds.lua: Samples Stretch Given Silence Noise Mixed Kept Filtered InTime Stretched Part Sequence Sound
 lua/media/values.lua: Point Moving Value
 lua/media/vips_painter.lua: Operation Given Mask Drawn Make Plan Setting
@@ -714,7 +712,6 @@ lua/nearby/nearby_device.lua: Radio
 lua/net/abnf.lua: Node Grammar Kind Options Tree Speaker Arguments Bytes Then Matcher Part Found Shape Cursor
 lua/net/addresses.lua: Address
 lua/net/butlerd.lua: Options
-lua/net/codex.lua: Options
 lua/net/content_lines.lua: Kind Property Component Format Open
 lua/net/dav.lua: Texts Read Row
 lua/net/discovery.lua: Read
