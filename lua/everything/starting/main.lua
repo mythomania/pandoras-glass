@@ -392,11 +392,16 @@ return function(outside, start)
 	local backgrounds = require("everything.starting.checking_names")({ sys = sys, log = log, look = look, settings = settings, home = home, shipped_face = fonts.shipped_face, say = say })
 	local graphics = sys.graphics
 	if graphics then
+		-- Why the usual card can't be used. It's only said once somebody chooses it.
+		local unsaid = nil --: is(unsaid, Optional(String))
 		local function card_changed()
-			graphics.choose(settings.now().graphics_card.value, function(why)
+			local wanted, before = settings.now().graphics_card, unsaid
+			unsaid = nil
+			graphics.choose(wanted.value, function(why, was_counted_on)
 				log(why)
-				if program then app().say(why) end
+				if wanted.own == nil and not was_counted_on then unsaid = why elseif program then app().say(why) end
 			end)
+			if before and wanted.own == nil then unsaid = before elseif before and wanted.own == "auto" and program then app().say(before) end
 		end
 		look.follow(card_changed)
 		card_changed()

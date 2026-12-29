@@ -949,11 +949,14 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 
 | | |
 |---|---|
-| `"none"` | the processor draws. The default |
-| `"auto"` | the card that the compositor uses, which it names with `zwp_linux_dmabuf_v1`, version 4. Otherwise the first one with a connected screen |
+| `"none"` | the processor draws |
+| `"auto"` | the default: the card that the compositor uses, which it names with `zwp_linux_dmabuf_v1`, version 4. Otherwise the first one with a connected screen |
 | `"1002:13c0"` | the card with this PCI ID |
 
-- **No other card is ever used instead.** If the chosen one is missing or fails, the window says so and the processor draws.
+- **No other card is ever used instead.** If the chosen one is missing or fails, the window says so and the processor draws. If nobody has chosen one and there is none that can be used, the processor draws and only the log says so. If one has drawn and then fails for good, the window always says so.
+- **Models** are drawn by the same card in a process of their own. If it can't be used, a Vulkan driver that calculates on the processor draws them (`lua/linux/models.lua`).
+- **On Windows** the processor always draws, whatever the setting says.
+- **The start doesn't wait for a card.** The card's process for windows starts 1 s after the first picture was asked for (`starts_after_ms` in `lua/linux/card.lua`). A start takes 371 ms until the first picture is handed over, and 370 with `"none"` (medians of 11). If the card takes over during the start, the first picture is shown about 30 ms later, as everything is recorded anew for it. That now falls on the first picture that is drawn after the start.
 - **Cards are listed from `/sys/class/drm`** (`lua/gpu/cards.lua`), as drivers open every card they know to list them. The process of the card can only open the files of the chosen one in `/dev/dri`, and only loads Vulkan drivers that fit the kernel's.
 - **`DRAWS_ON` in the environment** overrides the setting, with the same values. `DRAWS_ON=software` uses a Vulkan driver that calculates on the processor.
 
