@@ -57,6 +57,10 @@ Formatting the repository waits for 3 and 4, as they change the layout again.
 
 ## Next, in this order
 
+From December 29, the assistant's order: the few causes of most `Mutable`; then 3 below, only the move; then 1, also for what was moved; then readonly,
+immutable with lists, and what has to be closed ("What can't change, and who owns a value"); then the callbacks. The move comes before readonly, so that
+all code is gone through once. 2 waits for the rules of form ("Consistency").
+
 1. **Write inferred annotations in** (report ab25e3cc5f6427ef5), once the checker's branch is merged. Candidates: the types of
    the file and of the modules it requires directly. Calls count within the file. If a type and its declared parent both fit,
    a person is asked. Every parameter and return type gets written, locals don't; the report's design writes only where the
@@ -67,7 +71,8 @@ Formatting the repository waits for 3 and 4, as they change the layout again.
    `.git-blame-ignore-revs` in a second commit.
 3. **The checker, the tools and the tests become part of the app,** in `lua/`, named as our specific way of doing it, and typed like the
    rest. One thing starts everything, where `check/`, `tests/` and each tool have a start of their own today. Each is handed what it may
-   read, write and start: about 50 files use `io` themselves, and the user wants one. The checker has to run when the app is broken.
+   read, write and start: about 50 files use `io` themselves, and the user wants one. What starts everything only loads what it's asked to start, so
+   that something broken takes nothing else down.
 4. **UI description that holds everything** (report a5c556aa5dafe744b): only data, reads and tells; the app runs on the
    computer and is put together once; a page is real HTML without hand-written JavaScript. Its first step, a rule in the type
    checker, is dropped: the types in `lua/ui/things.lua` and the generated code that sends them do that. Unsolved: nothing
