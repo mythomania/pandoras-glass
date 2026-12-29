@@ -60,8 +60,6 @@ declarations = {
 "typedef struct { uint32_t flags; int32_t format; int32_t samples; int32_t loadOp; int32_t storeOp; int32_t stencilLoadOp; int32_t stencilStoreOp; int32_t initialLayout; int32_t finalLayout; } @VkAttachmentDescription;",
 "typedef struct { uint32_t flags; int32_t pipelineBindPoint; uint32_t inputAttachmentCount; const void *pInputAttachments; uint32_t colorAttachmentCount; const void *pColorAttachments; const void *pResolveAttachments; const void *pDepthStencilAttachment; uint32_t preserveAttachmentCount; const void *pPreserveAttachments; } @VkSubpassDescription;",
 "typedef struct { uint32_t attachment; int32_t layout; } @VkAttachmentReference;",
-"typedef struct { int32_t sType; const void *pNext; uint32_t flags; } @VkSemaphoreCreateInfo;",
-"typedef struct { int32_t sType; const void *pNext; uint32_t handleTypes; } @VkExportSemaphoreCreateInfo;",
 "typedef struct { int32_t sType; const void *pNext; uint32_t flags; uint64_t codeSize; const void *pCode; } @VkShaderModuleCreateInfo;",
 "typedef struct { char extensionName[256]; uint32_t specVersion; } @VkExtensionProperties;",
 "typedef struct { uint64_t size; uint64_t alignment; uint32_t memoryTypeBits; } @VkMemoryRequirements;",
@@ -69,8 +67,6 @@ declarations = {
 "typedef struct { uint32_t aspectMask; uint32_t mipLevel; uint32_t arrayLayer; } @VkImageSubresource;",
 "typedef struct { uint64_t offset; uint64_t size; uint64_t rowPitch; uint64_t arrayPitch; uint64_t depthPitch; } @VkSubresourceLayout;",
 "typedef struct { int32_t sType; const void *pNext; void * memory; int32_t handleType; } @VkMemoryGetFdInfoKHR;",
-"typedef struct { int32_t sType; const void *pNext; int32_t handleType; } @VkPhysicalDeviceExternalSemaphoreInfo;",
-"typedef struct { int32_t sType; const void *pNext; uint32_t exportFromImportedHandleTypes; uint32_t compatibleHandleTypes; uint32_t externalSemaphoreFeatures; } @VkExternalSemaphoreProperties;",
 "typedef struct { uint32_t linearTilingFeatures; uint32_t optimalTilingFeatures; uint32_t bufferFeatures; } @VkFormatProperties;",
 "typedef struct { int32_t sType; const void *pNext; @VkFormatProperties formatProperties; } @VkFormatProperties2;",
 "typedef struct { int32_t sType; const void *pNext; uint32_t drmFormatModifierCount; const void *pDrmFormatModifierProperties; } @VkDrmFormatModifierPropertiesListEXT;",
@@ -91,7 +87,6 @@ declarations = {
 "typedef struct { int32_t sType; const void *pNext; @VkPhysicalDeviceProperties properties; } @VkPhysicalDeviceProperties2;",
 "typedef struct { int32_t sType; const void *pNext; uint32_t hasPrimary; uint32_t hasRender; int64_t primaryMajor; int64_t primaryMinor; int64_t renderMajor; int64_t renderMinor; } @VkPhysicalDeviceDrmPropertiesEXT;",
 "typedef struct { uint32_t queueFlags; uint32_t queueCount; uint32_t timestampValidBits; @VkExtent3D minImageTransferGranularity; } @VkQueueFamilyProperties;",
-"typedef struct { int32_t sType; const void *pNext; void * semaphore; int32_t handleType; } @VkSemaphoreGetFdInfoKHR;",
 "typedef struct { int32_t sType; const void *pNext; uint32_t waitSemaphoreCount; const void *pWaitSemaphores; const void *pWaitDstStageMask; uint32_t commandBufferCount; const void *pCommandBuffers; uint32_t signalSemaphoreCount; const void *pSignalSemaphores; } @VkSubmitInfo;",
 "typedef struct { int32_t sType; const void *pNext; void * dstSet; uint32_t dstBinding; uint32_t dstArrayElement; uint32_t descriptorCount; int32_t descriptorType; const void *pImageInfo; const void *pBufferInfo; const void *pTexelBufferView; } @VkWriteDescriptorSet;",
 "typedef struct { void * sampler; void * imageView; int32_t imageLayout; } @VkDescriptorImageInfo;",
@@ -117,7 +112,6 @@ VkPipelineLayout = { name = "VkPipelineLayout", is_number = false },
 VkQueue = { name = "VkQueue", is_number = false },
 VkRenderPass = { name = "VkRenderPass", is_number = false },
 VkSampler = { name = "VkSampler", is_number = false },
-VkSemaphore = { name = "VkSemaphore", is_number = false },
 VkShaderModule = { name = "VkShaderModule", is_number = false },
 },
 calls = {
@@ -1235,7 +1229,7 @@ local function put_VkDeviceQueueCreateInfo(p, v, held)
 	end
 end
 local type_address = core.struct(library, "void *")
-local extensions = { VK_KHR_image_format_list = true, VK_EXT_image_drm_format_modifier = true, VK_KHR_external_memory_fd = true, VK_EXT_external_memory_dma_buf = true, VK_KHR_external_semaphore_fd = true, VK_EXT_queue_family_foreign = true, VK_EXT_physical_device_drm = true }
+local extensions = { VK_KHR_image_format_list = true, VK_EXT_image_drm_format_modifier = true, VK_KHR_external_memory_fd = true, VK_EXT_external_memory_dma_buf = true, VK_EXT_queue_family_foreign = true, VK_EXT_physical_device_drm = true }
 local function put_VkPhysicalDeviceFeatures(p, v, held)
 	p.robustBufferAccess = 1
 end
@@ -1972,55 +1966,6 @@ return function(device, pCreateInfo)
 	return result
 end
 ]==],
-vkCreateSemaphore = [==[
-local core, library = ...
-local kind_VkDevice = library.kinds.VkDevice
-local function put_VkExportSemaphoreCreateInfo(p, v, held)
-	p.sType = 1000077000
-	p.handleTypes = 16
-end
-local type_VkExportSemaphoreCreateInfo = core.struct(library, "@VkExportSemaphoreCreateInfo")
-local function put_VkSemaphoreCreateInfo(p, v, held)
-	if type(v) ~= "table" then core.refuse("VkSemaphoreCreateInfo", "a record", v) end
-	p.sType = 9
-	if v.VkExportSemaphoreCreateInfo ~= nil then
-		local one = core.scratch(type_VkExportSemaphoreCreateInfo, 1)
-		put_VkExportSemaphoreCreateInfo(one[0], v.VkExportSemaphoreCreateInfo, held)
-		one[0].pNext, p.pNext = p.pNext, one
-	end
-end
-local type_VkSemaphoreCreateInfo = core.struct(library, "@VkSemaphoreCreateInfo")
-local type_address = core.struct(library, "void *")
-local call_vkCreateSemaphore = core.through(library, "vkCreateSemaphore", "int32_t (*)(void *, const void *, const void *, const void *)")
-local kind_VkSemaphore = library.kinds.VkSemaphore
-local call_vkDestroySemaphore = core.through(library, "vkDestroySemaphore", "void (*)(void *, void *, const void *)")
-return function(device, pCreateInfo)
-	core.sweep()
-	core.scratch_start()
-	local held = {}
-	local a1
-	core.handle("vkCreateSemaphore.device", kind_VkDevice, device)
-	held[#held + 1] = device.cell
-	a1 = device.cell.pointer
-	local a2
-	do
-		local one = core.scratch(type_VkSemaphoreCreateInfo, 1)
-		put_VkSemaphoreCreateInfo(one[0], pCreateInfo, held)
-		a2 = one
-	end
-	local a3 = nil
-	local a4 = core.scratch(type_address, 1)
-	local whose = core.card.whose("vkCreateSemaphore", held)
-	local code = call_vkCreateSemaphore(a1, a2, a3, a4)
-	if code < 0 then return nil, code end
-	local ending = { symbol = "vkDestroySemaphore", call = function(object)
-		call_vkDestroySemaphore(a1, object, nil)
-	end }
-	local result = core.made(kind_VkSemaphore, a4[0], ending, held)
-	core.card.belongs(result, whose)
-	return result
-end
-]==],
 vkCreateShaderModule = [==[
 local core, library = ...
 local kind_VkDevice = library.kinds.VkDevice
@@ -2165,14 +2110,6 @@ local core, library = ...
 local kind = library.kinds.VkRenderPass
 return function(object)
 	core.handle("vkDestroyRenderPass", kind, object)
-	core.let_go(object)
-end
-]==],
-vkDestroySemaphore = [==[
-local core, library = ...
-local kind = library.kinds.VkSemaphore
-return function(object)
-	core.handle("vkDestroySemaphore", kind, object)
 	core.let_go(object)
 end
 ]==],
@@ -2482,43 +2419,6 @@ return function(device, pGetFdInfo)
 	local code = call_vkGetMemoryFdKHR(a1, a2, a3)
 	if code < 0 then return nil, code end
 	return a3[0]
-end
-]==],
-vkGetPhysicalDeviceExternalSemaphoreProperties = [==[
-local core, library = ...
-local kind_VkPhysicalDevice = library.kinds.VkPhysicalDevice
-local function put_VkPhysicalDeviceExternalSemaphoreInfo(p, v, held)
-	p.sType = 1000076000
-	p.handleType = 16
-end
-local type_VkPhysicalDeviceExternalSemaphoreInfo = core.struct(library, "@VkPhysicalDeviceExternalSemaphoreInfo")
-local type_VkExternalSemaphoreProperties = core.struct(library, "@VkExternalSemaphoreProperties")
-local call_vkGetPhysicalDeviceExternalSemaphoreProperties = core.through(library, "vkGetPhysicalDeviceExternalSemaphoreProperties", "void (*)(void *, const void *, const void *)")
-local function get_VkExternalSemaphoreProperties(p)
-	local r = {}
-	r.externalSemaphoreFeatures = tonumber(p.externalSemaphoreFeatures)
-	return r
-end
-return function(physicalDevice, pExternalSemaphoreInfo)
-	core.sweep()
-	core.scratch_start()
-	local held = {}
-	local a1
-	core.handle("vkGetPhysicalDeviceExternalSemaphoreProperties.physicalDevice", kind_VkPhysicalDevice, physicalDevice)
-	held[#held + 1] = physicalDevice.cell
-	a1 = physicalDevice.cell.pointer
-	local a2
-	do
-		local one = core.scratch(type_VkPhysicalDeviceExternalSemaphoreInfo, 1)
-		put_VkPhysicalDeviceExternalSemaphoreInfo(one[0], pExternalSemaphoreInfo, held)
-		a2 = one
-	end
-	local a3 = core.scratch(type_VkExternalSemaphoreProperties, 1)
-	local whose = core.card.whose("vkGetPhysicalDeviceExternalSemaphoreProperties", held)
-	a3[0].sType = 1000076001
-	call_vkGetPhysicalDeviceExternalSemaphoreProperties(a1, a2, a3)
-	local result = get_VkExternalSemaphoreProperties(a3[0])
-	return result
 end
 ]==],
 vkGetPhysicalDeviceFormatProperties = [==[
@@ -2901,44 +2801,6 @@ return function(physicalDevice)
 	return list
 end
 ]==],
-vkGetSemaphoreFdKHR = [==[
-local core, library = ...
-local kind_VkDevice = library.kinds.VkDevice
-local kind_VkSemaphore = library.kinds.VkSemaphore
-local function put_VkSemaphoreGetFdInfoKHR(p, v, held)
-	if type(v) ~= "table" then core.refuse("VkSemaphoreGetFdInfoKHR", "a record", v) end
-	p.sType = 1000079001
-	core.handle("VkSemaphoreGetFdInfoKHR.semaphore", kind_VkSemaphore, v.semaphore)
-	held[#held + 1] = v.semaphore.cell
-	p.semaphore = v.semaphore.cell.pointer
-	p.handleType = 16
-end
-local type_VkSemaphoreGetFdInfoKHR = core.struct(library, "@VkSemaphoreGetFdInfoKHR")
-local type_int32t = core.struct(library, "int32_t")
-local call_vkGetSemaphoreFdKHR = core.through(library, "vkGetSemaphoreFdKHR", "int32_t (*)(void *, const void *, const void *)")
-return function(device, pGetFdInfo)
-	core.sweep()
-	core.scratch_start()
-	local held = {}
-	local a1
-	core.handle("vkGetSemaphoreFdKHR.device", kind_VkDevice, device)
-	held[#held + 1] = device.cell
-	a1 = device.cell.pointer
-	local a2
-	do
-		local one = core.scratch(type_VkSemaphoreGetFdInfoKHR, 1)
-		put_VkSemaphoreGetFdInfoKHR(one[0], pGetFdInfo, held)
-		a2 = one
-	end
-	local a3 = core.scratch(type_int32t, 1)
-	local whose = core.card.whose("vkGetSemaphoreFdKHR", held)
-	core.right(core.card.pending[pGetFdInfo.semaphore.cell], "vkGetSemaphoreFdKHR.semaphore", "no order signals it")
-	core.card.pending[pGetFdInfo.semaphore.cell] = false
-	local code = call_vkGetSemaphoreFdKHR(a1, a2, a3)
-	if code < 0 then return nil, code end
-	return a3[0]
-end
-]==],
 vkMapMemory = [==[
 local core, library = ...
 local kind_VkDevice = library.kinds.VkDevice
@@ -2977,7 +2839,6 @@ local kind_VkQueue = library.kinds.VkQueue
 local type_VkSubmitInfo = core.struct(library, "@VkSubmitInfo")
 local type_address = core.struct(library, "void *")
 local kind_VkCommandBuffer = library.kinds.VkCommandBuffer
-local kind_VkSemaphore = library.kinds.VkSemaphore
 local function put_VkSubmitInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkSubmitInfo", "a record", v) end
 	p.sType = 4
@@ -2991,19 +2852,6 @@ local function put_VkSubmitInfo(p, v, held)
 		end
 		p.pCommandBuffers = list
 		p.commandBufferCount = count
-	end
-	if v.pSignalSemaphores ~= nil then
-		core.some("VkSubmitInfo.pSignalSemaphores", v.pSignalSemaphores, 1, 64)
-		do
-			local list, count = core.scratch(type_address, #v.pSignalSemaphores), #v.pSignalSemaphores
-			for i = 1, count do
-				core.handle("VkSubmitInfo.pSignalSemaphores", kind_VkSemaphore, v.pSignalSemaphores[i])
-				held[#held + 1] = v.pSignalSemaphores[i].cell
-				list[i - 1] = v.pSignalSemaphores[i].cell.pointer
-			end
-			p.pSignalSemaphores = list
-			p.signalSemaphoreCount = count
-		end
 	end
 end
 local kind_VkFence = library.kinds.VkFence
@@ -3032,15 +2880,8 @@ return function(queue, pSubmits, fence)
 	a4 = fence.cell.pointer
 	local whose = core.card.whose("vkQueueSubmit", held)
 	core.right(not core.card.pending[fence.cell], "vkQueueSubmit.fence", "it was used before")
-	for _, one in ipairs(pSubmits[1].pSignalSemaphores or {}) do
-		core.right(core.card.pending[one.cell] == nil, "vkQueueSubmit.pSignalSemaphores", "it was used before")
-		core.card.pending[one.cell] = false
-	end
 	local code = call_vkQueueSubmit(a1, a2, a3, a4)
 	if code >= 0 or code == -4 then core.card.pending[fence.cell] = true end
-	if code >= 0 then
-		for _, one in ipairs(pSubmits[1].pSignalSemaphores or {}) do core.card.pending[one.cell] = true end
-	end
 	for i = 1, #held do core.needs(fence.cell, held[i]) end
 	return code
 end
@@ -3194,7 +3035,6 @@ VK_ERROR_FORMAT_NOT_SUPPORTED = -11,
 VK_ERROR_OUT_OF_DEVICE_MEMORY = -2,
 VK_ERROR_OUT_OF_HOST_MEMORY = -1,
 VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT = 2,
-VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT = 1,
 VK_FORMAT_B8G8R8A8_UNORM = 44,
 VK_FORMAT_D32_SFLOAT = 126,
 VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT = 128,

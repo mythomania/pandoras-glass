@@ -866,8 +866,8 @@ corners. The desktop still takes it for an upright rectangle when it arranges or
 
 ### What it needs
 
-**From the driver:** Vulkan 1.1 with `VK_EXT_external_memory_dma_buf`, `VK_EXT_image_drm_format_modifier`, `VK_KHR_external_semaphore_fd` and `VK_EXT_queue_family_foreign`. No compute shaders and no Vulkan 1.3. In Mesa's
-[list](https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/docs/features.txt), the drivers for AMD, Intel (the one for old cards too), NVIDIA (the open one), Mali, Adreno and the Raspberry Pi have all four, and so does lavapipe [R]; single old
+**From the driver:** Vulkan 1.1 with `VK_EXT_external_memory_dma_buf`, `VK_EXT_image_drm_format_modifier` and `VK_EXT_queue_family_foreign`. No compute shaders and no Vulkan 1.3. In Mesa's
+[list](https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/docs/features.txt), the drivers for AMD, Intel (the one for old cards too), NVIDIA (the open one), Mali, Adreno and the Raspberry Pi have all three, and so does lavapipe [R]; single old
 cards may lack one. NVIDIA's own hasn't been tried. If anything is missing, the processor draws.
 
 **From the compositor:** `zwp_linux_dmabuf_v1`, version 4. When a picture is free again is said by `wp_linux_drm_syncobj_v1`, or where that's missing by `wl_buffer.release` and the kernel's fences in the picture. NVIDIA's own driver
@@ -897,15 +897,15 @@ What is typed lives in our process, with its undo and its saving. No key waits f
 an object are written down already, for all of Vulkan in one form. For other libraries, that's what the claims are for, and they're written by hand. `lua/gpu/from_khronos/chosen.lua` names the few calls, members and values that can be used
 at all.
 
-**Vulkan checks nothing itself.** For the calls used here there are 3,325 rules, each with an id. `data/vulkan/held` says for each what holds it, and `lua/gpu/from_khronos/rules.lua` stops if one is missing there, as after an update:
+**Vulkan checks nothing itself.** For the calls used here there are 3,282 rules, each with an id. `data/vulkan/held` says for each what holds it, and `lua/gpu/from_khronos/rules.lua` stops if one is missing there, as after an update:
 
 | Rules | What holds them |
 |---|---|
-| 2,117 | they're about what can't be said here, such as extensions, or about what is always the same |
-| 626 | the bindings: types, lengths, values, two cards mixed up, something ended while the card still uses it |
+| 2,109 | they're about what can't be said here, such as extensions, or about what is always the same |
+| 592 | the bindings: types, lengths, values, two cards mixed up, something ended while the card still uses it |
 | 310 | the calls that open a card. They're the same each time, and Khronos' validation layers look at them |
 | 171 | calls that `lua/gpu/card.lua` makes in one way in one place, whatever is drawn |
-| 82 | numbers that `card.lua` compares before the call |
+| 81 | numbers that `card.lua` compares before the call |
 | 17 | worked out from what is read and written: what waits for what, and how a picture lies in memory meanwhile |
 | 2 | read off the compiled shader: every run of it has to end. `lua/gpu/loops.lua` only takes loops that count up to a number written into them, and refuses the shader otherwise |
 
@@ -966,10 +966,11 @@ Measured on the built-in graphics, in a private sway on the same card, 1920×108
 
 | | graphics card | processor |
 |---|---|---|
-| scrolling a long text over a blurred backdrop: from the input until the compositor gets the first new picture, median and 90 %, read from the compositor's log | 12 ms, 20 ms | 18 ms, 26 ms |
-| a film of 3840×2160 at 60 per second on a 1920×1080 screen: pictures per second, with those of the controls | 65 | 66 |
-| the same: processor time per second, of all processes | 1.15 s, 0.69 of them for decoding | 1.21 s, 1.04 of them for decoding |
-| the same on a 3840×2160 screen | 49 to 50, 1.13 s, 0.70 of them for decoding | 65 to 66, 2.07 s, 1.67 of them for decoding |
+| scrolling a long text over a blurred backdrop: from the input until the compositor gets the first new picture, median and 90 %, read from the compositor's log, when pictures were still handed over before the card had finished them | 12 ms, 20 ms | 18 ms, 26 ms |
+| a film of 3840×2160 at 60 per second on a 1920×1080 screen: pictures per second in its window | 60 | 60 |
+| the same: processor time per second, of all processes, measured earlier | 1.15 s, 0.69 of them for decoding | 1.21 s, 1.04 of them for decoding |
+| the same film on a 3840×2160 screen: pictures per second in its window | 39 | 59 |
+| the same: processor time per second, measured earlier, when the card still reached 49 to 50 | 1.13 s, 0.70 of them for decoding | 2.07 s, 1.67 of them for decoding |
 
 ### From the input to the picture
 
@@ -979,24 +980,24 @@ Measured on the same graphics and in the same private sway, at 60 refreshes per 
 |---|---|---|---|
 | until our process has the input | the compositor passes it on | 0.1, 0.2 | 0.1, 0.2 |
 | the input is handled | which action it is, and what that changes | 0.6, 1.0 | 0.1, 0.2 |
-| what is shown is worked out | layout of the lines that come into view | 1.2, 1.6 | 0.1, 0.2 |
-| until the picture is begun | zooming takes a second turn of the loop: in the first one nothing has changed yet | 0 | 0.5, 0.6 |
-| the order is made | the display list, then its records | 1.1, 3.5 | 0.3, 0.4 |
-| the order is written | | 0.1, 0.2 | 0.1, 0.1 |
+| what is shown is worked out | layout of the lines that come into view | 1.1, 1.5 | 0.1, 0.2 |
+| until the picture is begun | zooming takes a second turn of the loop: in the first one nothing has changed yet | 0 | 0.5, 0.7 |
+| the order is made | the display list, then its records | 0.9, 3.1 | 0.2, 0.4 |
+| the order is written | | 0.1, 0.1 | 0.0, 0.1 |
 | the card's process begins | it waits for the message | 0.02, 0.04 | 0.02, 0.04 |
-| it makes the card's commands | | 0.5, 0.7 | 0.7, 1.7 |
-| its answer, and the picture is handed to the compositor | | 0.1, 0.2 | 0.1, 0.2 |
-| **from the input to handing it over** | | **3.7, 8.5** | **1.9, 3.1** |
-| the compositor shows it | waiting for a refresh, if one has just been | 0.1, 0.2 | 0.2, 15.5 |
-| **from the wheel to the screen** | | **4.1, 9.4** | **2.4, 17.5** |
-| from the input until the card has finished, 3.5 and 4.5 of it for drawing | | 7.3, 12.4 | 6.4, 8.0 |
+| it makes the card's commands | | 0.5, 0.8 | 0.6, 1.6 |
+| the card draws | the card's process waits for it, ours doesn't | 3.5, 3.9 | 4.6, 5.5 |
+| its answer, and the picture is handed to the compositor | | 0.2, 0.2 | 0.1, 0.1 |
+| **from the input to handing it over** | | **7.1, 12.5** | **6.2, 7.8** |
+| the compositor shows it | waiting for a refresh, if one has just been | 0.2, 0.2 | 0.1, 11.6 |
+| **from the wheel to the screen** | | **7.4, 13.4** | **7.2, 17.8** |
 
-- **At rest** (80 steps, 250 to 500 ms apart), scrolling takes 3.7 and 4.4 ms from the wheel to the screen, and zooming 3.1 and 18.3.
+- **At rest** (80 steps, 250 to 500 ms apart), scrolling takes 8.3 and 8.9 ms from the wheel to the screen, and zooming 9.3 and 18.4.
 - **If the processor draws,** scrolling takes 9.8 and 13.7 ms, of which 7.4 and 8.3 are for drawing, and zooming 19.7 and 30.5, of which 6.7 and 22 are for drawing.
-- **At 144 refreshes per second** our parts take the same time, and the compositor's 90 % is 5.5 ms instead of 15.5. So that part is waiting for the refresh, and the others aren't.
-- **What this can't show:** a private sway has no screen. At rest it draws at once and calls that shown, without waiting for a refresh or for the card. On a real screen a picture can't be there before the card has finished, and the wait for the next refresh is added.
+- **At 144 refreshes per second** our parts take about the same time, and the compositor's 90 % for zooming is 1.5 ms instead of 11.6. So that part is waiting for the refresh, and the others aren't.
+- **What this can't show:** a private sway has no screen. At rest it draws at once and calls that shown, without waiting for a refresh. On a real screen that wait is added.
 - **What is over the median in scrolling:** about every ninth step, a further stretch of the text is prepared at once, which takes 5 to 9 ms. More than a quarter of that is choosing the font of each line number again. The rest is mostly Lua's collector: each allocation while it's at work has to pay for a part of it.
-- **A floating window that changes its size with the picture** takes longer: 9.9 and 20 ms while zooming. The controls beside it are closed and opened again at each step, with about 25 orders instead of one. These also push the picture out of the card's memory (`STAYS` in `draw/on_card.lua`), so that all of its 41 MB are sent again.
+- **A floating window that changes its size with the picture** takes longer: 13.8 and 21.2 ms while zooming, and 24 of 200 pictures are replaced by the next one before they're shown. The controls beside it are closed and opened again at each step, with about 25 orders instead of one. These also push the picture out of the card's memory (`STAYS` in `draw/on_card.lua`), so that all of its 41 MB are sent again.
 
 **What keeps this short:**
 
@@ -1008,12 +1009,11 @@ Measured on the same graphics and in the same private sway, at 60 refreshes per 
 
 **What makes scrolling fast on the card:**
 
-- **The program doesn't wait for the card.** The kernel lets the compositor wait: the card's process attaches a sync file for the order to the picture (`VK_KHR_external_semaphore_fd`, `DMA_BUF_IOCTL_IMPORT_SYNC_FILE`, since Linux 6.0), and answers at once. Without that, or if pixels are read back, it answers when the order is finished. The next order only begins after that, so a card that hangs is still noticed.
-  **This doesn't always hold:** in the private sway, 21 of 980 pictures at rest after scrolling were the one from two pictures before, until something else changed. So sway had read the buffer before the card had filled it. That only happened when sway drew with OpenGL: with Vulkan it was 0 of 420, and also 0 of 420 if the answer waits until the order is finished. Why the kernel's wait fails there isn't known, nor whether other compositors have it.
+- **The compositor gets a picture once the card has finished it.** The card's process waits for that and then answers, so our process goes on with other things meanwhile, and a card that hangs is noticed. Handing pictures over earlier, with a sync file for the kernel to let the compositor wait (`DMA_BUF_IOCTL_IMPORT_SYNC_FILE`), left an old picture on the screen now and then (backlog.md, "Not planned yet").
 - **Most items have a small shader.** `plain.frag` is `item.frag` without gradients, pictures, blending, soft shadows and filters. `interface.lua` says which items are plain.
 - **What a hole leaves out isn't drawn.** An item around a box is drawn as up to four parts. A hole that lies outside of what is drawn is left out: each control beside a window made one, and with it a layer as large as the window. With that, a frame over a blurred backdrop takes the built-in graphics 4.1 ms instead of 12.5; without a backdrop 2.9 instead of 3.5.
 
-**Films are sent as the decoder returns them** (`draw/planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics needs about 16 ms for a frame of a film of that size, of which 7 are for the conversion, and doesn't reach 60 per second. The processor does, with almost twice the processor time. The 7900 XTX hasn't been tried. What would save more:
+**Films are sent as the decoder returns them** (`draw/planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics needs 16 to 19 ms for a frame of a film of that size, of which 7 are for the conversion, and shows 39 per second: the next picture is only begun once this one is handed over, so the card has nothing to do for a fifth of the time. The processor does, with almost twice the processor time. The 7900 XTX hasn't been tried. What would save more:
 
 1. **Decoding on the graphics card,** if it's allowed: the picture is on the card already, and nothing is copied. The same shader converts it.
 2. **Letting the card's process read the decoder's shared memory.** That saves two of the five copies, about 0.1 to 0.2 s per second at 3840×2160 and 60 per second. The decoder then needs several places to write to, and has to be told when each is free.

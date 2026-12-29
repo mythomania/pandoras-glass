@@ -302,14 +302,9 @@ VUID-VkDrmFormatModifierPropertiesListEXT-sType-sType	sType must be VK_STRUCTURE
 VUID-VkExportMemoryAllocateInfo-handleTypes-09860	The bits in handleTypes must be supported and compatible, as reported by VkExternalTensorPropertiesARM, VkExternalImageFormatProperties, or VkExternalBufferProperties
 VUID-VkExportMemoryAllocateInfo-handleTypes-parameter	If handleTypes is not 0, handleTypes must be a valid combination of VkExternalMemoryHandleTypeFlagBits values
 VUID-VkExportMemoryAllocateInfo-sType-sType	sType must be VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO
-VUID-VkExportSemaphoreCreateInfo-handleTypes-01124	The bits in handleTypes must be supported and compatible, as reported by VkExternalSemaphoreProperties
-VUID-VkExportSemaphoreCreateInfo-handleTypes-parameter	If handleTypes is not 0, handleTypes must be a valid combination of VkExternalSemaphoreHandleTypeFlagBits values
-VUID-VkExportSemaphoreCreateInfo-sType-sType	sType must be VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO
 VUID-VkExternalImageFormatProperties-sType-sType	sType must be VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES
 VUID-VkExternalMemoryImageCreateInfo-handleTypes-parameter	If handleTypes is not 0, handleTypes must be a valid combination of VkExternalMemoryHandleTypeFlagBits values
 VUID-VkExternalMemoryImageCreateInfo-sType-sType	sType must be VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO
-VUID-VkExternalSemaphoreProperties-pNext-pNext	pNext must be NULL
-VUID-VkExternalSemaphoreProperties-sType-sType	sType must be VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES
 VUID-VkFenceCreateInfo-flags-parameter	If flags is not 0, flags must be a valid combination of VkFenceCreateFlagBits values
 VUID-VkFenceCreateInfo-pNext-pNext	Each pNext member of any structure (including this one) in the pNext chain must be either NULL or a pointer to a valid instance of VkExportFenceCreateInfo or VkExportFenceWin32HandleInfoKHR
 VUID-VkFenceCreateInfo-sType-sType	sType must be VK_STRUCTURE_TYPE_FENCE_CREATE_INFO
@@ -1213,10 +1208,6 @@ VUID-VkMemoryGetFdInfoKHR-sType-sType	sType must be VK_STRUCTURE_TYPE_MEMORY_GET
 VUID-VkPhysicalDeviceDrmPropertiesEXT-sType-sType	sType must be VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT
 VUID-VkPhysicalDeviceExternalImageFormatInfo-handleType-parameter	If handleType is not 0, handleType must be a valid VkExternalMemoryHandleTypeFlagBits value
 VUID-VkPhysicalDeviceExternalImageFormatInfo-sType-sType	sType must be VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO
-VUID-VkPhysicalDeviceExternalSemaphoreInfo-handleType-parameter	handleType must be a valid VkExternalSemaphoreHandleTypeFlagBits value
-VUID-VkPhysicalDeviceExternalSemaphoreInfo-pNext-pNext	pNext must be NULL or a pointer to a valid instance of VkSemaphoreTypeCreateInfo
-VUID-VkPhysicalDeviceExternalSemaphoreInfo-sType-sType	sType must be VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO
-VUID-VkPhysicalDeviceExternalSemaphoreInfo-sType-unique	The sType value of each structure in the pNext chain must be unique
 VUID-VkPhysicalDeviceImageDrmFormatModifierInfoEXT-maintenance11-13351	If the maintenance11 feature is supported and sharingMode is VK_SHARING_MODE_CONCURRENT, then queueFamilyIndexCount must be greater than 0
 VUID-VkPhysicalDeviceImageDrmFormatModifierInfoEXT-sType-sType	sType must be VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_DRM_FORMAT_MODIFIER_INFO_EXT
 VUID-VkPhysicalDeviceImageDrmFormatModifierInfoEXT-sharingMode-02314	If sharingMode is VK_SHARING_MODE_CONCURRENT, then pQueueFamilyIndices must be a valid pointer to an array of queueFamilyIndexCount uint32_t values
@@ -1516,22 +1507,6 @@ VUID-VkRenderPassCreateInfo-pSubpasses-parameter	pSubpasses must be a valid poin
 VUID-VkRenderPassCreateInfo-sType-sType	sType must be VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO
 VUID-VkRenderPassCreateInfo-sType-unique	The sType value of each structure in the pNext chain must be unique
 VUID-VkRenderPassCreateInfo-subpassCount-arraylength	subpassCount must be greater than 0
-VUID-VkSemaphoreCreateInfo-flags-zerobitmask	flags must be 0
-VUID-VkSemaphoreCreateInfo-pNext-06789	If the pNext chain includes a VkExportMetalObjectCreateInfoEXT structure, its exportObjectType member must be VK_EXPORT_METAL_OBJECT_TYPE_METAL_SHARED_EVENT_BIT_EXT
-VUID-VkSemaphoreCreateInfo-pNext-pNext	Each pNext member of any structure (including this one) in the pNext chain must be either NULL or a pointer to a valid instance of VkExportMetalObjectCreateInfoEXT, VkExportSemaphoreCreateInfo, VkExportSemaphoreWin32HandleInfoKHR, VkImportMetalSharedEventInfoEXT, VkQueryLowLatencySupportNV, or VkSemaphoreTypeCreateInfo
-VUID-VkSemaphoreCreateInfo-sType-sType	sType must be VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO
-VUID-VkSemaphoreCreateInfo-sType-unique	The sType value of each structure in the pNext chain must be unique, with the exception of structures of type VkExportMetalObjectCreateInfoEXT
-VUID-VkSemaphoreGetFdInfoKHR-handleType-01132	handleType must have been included in VkExportSemaphoreCreateInfo::handleTypes when semaphore's current payload was created
-VUID-VkSemaphoreGetFdInfoKHR-handleType-01134	If handleType refers to a handle type with copy payload transference semantics, as defined below in Importing Semaphore Payloads, there must be no queue waiting on semaphore
-VUID-VkSemaphoreGetFdInfoKHR-handleType-01135	If handleType refers to a handle type with copy payload transference semantics, semaphore must be signaled, or have an associated semaphore signal operation pending execution
-VUID-VkSemaphoreGetFdInfoKHR-handleType-01136	handleType must be defined as a POSIX file descriptor handle
-VUID-VkSemaphoreGetFdInfoKHR-handleType-03253	If handleType refers to a handle type with copy payload transference semantics, semaphore must have been created with a VkSemaphoreType of VK_SEMAPHORE_TYPE_BINARY
-VUID-VkSemaphoreGetFdInfoKHR-handleType-03254	If handleType refers to a handle type with copy payload transference semantics, semaphore must have an associated semaphore signal operation that has been submitted for execution and any semaphore signal operations on which it depends must have also been submitted for execution
-VUID-VkSemaphoreGetFdInfoKHR-handleType-parameter	handleType must be a valid VkExternalSemaphoreHandleTypeFlagBits value
-VUID-VkSemaphoreGetFdInfoKHR-pNext-pNext	pNext must be NULL
-VUID-VkSemaphoreGetFdInfoKHR-sType-sType	sType must be VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR
-VUID-VkSemaphoreGetFdInfoKHR-semaphore-01133	semaphore must not currently have its payload replaced by an imported payload as described below in Importing Semaphore Payloads unless that imported payload's handle type was included in VkExternalSemaphoreProperties::exportFromImportedHandleTypes for handleType
-VUID-VkSemaphoreGetFdInfoKHR-semaphore-parameter	semaphore must be a valid VkSemaphore handle
 VUID-VkShaderModuleCreateInfo-codeSize-01085	codeSize must be greater than 0
 VUID-VkShaderModuleCreateInfo-codeSize-08735	If pCode is a pointer to SPIR-V code, codeSize must be a multiple of 4
 VUID-VkShaderModuleCreateInfo-flags-zerobitmask	flags must be 0
@@ -3060,11 +3035,6 @@ VUID-vkCreateRenderPass-flags-10646	VkRenderPassTileShadingCreateInfoQCOM::flags
 VUID-vkCreateRenderPass-pAllocator-parameter	If pAllocator is not NULL, pAllocator must be a valid pointer to a valid VkAllocationCallbacks structure
 VUID-vkCreateRenderPass-pCreateInfo-parameter	pCreateInfo must be a valid pointer to a valid VkRenderPassCreateInfo structure
 VUID-vkCreateRenderPass-pRenderPass-parameter	pRenderPass must be a valid pointer to a VkRenderPass handle
-VUID-vkCreateSemaphore-device-parameter	device must be a valid VkDevice handle
-VUID-vkCreateSemaphore-device-queuecount	The device must have been created with at least 1 queue
-VUID-vkCreateSemaphore-pAllocator-parameter	If pAllocator is not NULL, pAllocator must be a valid pointer to a valid VkAllocationCallbacks structure
-VUID-vkCreateSemaphore-pCreateInfo-parameter	pCreateInfo must be a valid pointer to a valid VkSemaphoreCreateInfo structure
-VUID-vkCreateSemaphore-pSemaphore-parameter	pSemaphore must be a valid pointer to a VkSemaphore handle
 VUID-vkCreateShaderModule-device-parameter	device must be a valid VkDevice handle
 VUID-vkCreateShaderModule-pAllocator-parameter	If pAllocator is not NULL, pAllocator must be a valid pointer to a valid VkAllocationCallbacks structure
 VUID-vkCreateShaderModule-pCreateInfo-06904	If pCreateInfo is not NULL, pCreateInfo->pNext must be NULL or a pointer to a valid instance of VkShaderModuleValidationCacheCreateInfoEXT VkValidationFeaturesEXT 
@@ -3156,13 +3126,6 @@ VUID-vkDestroyRenderPass-renderPass-00874	If VkAllocationCallbacks were provided
 VUID-vkDestroyRenderPass-renderPass-00875	If no VkAllocationCallbacks were provided when renderPass was created, pAllocator must be NULL
 VUID-vkDestroyRenderPass-renderPass-parameter	If renderPass is not VK_NULL_HANDLE, renderPass must be a valid VkRenderPass handle
 VUID-vkDestroyRenderPass-renderPass-parent	If renderPass is a valid handle, it must have been created, allocated, or retrieved from device
-VUID-vkDestroySemaphore-device-parameter	device must be a valid VkDevice handle
-VUID-vkDestroySemaphore-pAllocator-parameter	If pAllocator is not NULL, pAllocator must be a valid pointer to a valid VkAllocationCallbacks structure
-VUID-vkDestroySemaphore-semaphore-01138	If VkAllocationCallbacks were provided when semaphore was created, a compatible set of callbacks must be provided here
-VUID-vkDestroySemaphore-semaphore-01139	If no VkAllocationCallbacks were provided when semaphore was created, pAllocator must be NULL
-VUID-vkDestroySemaphore-semaphore-05149	All submitted batches that refer to semaphore must have completed execution
-VUID-vkDestroySemaphore-semaphore-parameter	If semaphore is not VK_NULL_HANDLE, semaphore must be a valid VkSemaphore handle
-VUID-vkDestroySemaphore-semaphore-parent	If semaphore is a valid handle, it must have been created, allocated, or retrieved from device
 VUID-vkDestroyShaderModule-device-parameter	device must be a valid VkDevice handle
 VUID-vkDestroyShaderModule-pAllocator-parameter	If pAllocator is not NULL, pAllocator must be a valid pointer to a valid VkAllocationCallbacks structure
 VUID-vkDestroyShaderModule-shaderModule-01092	If VkAllocationCallbacks were provided when shaderModule was created, a compatible set of callbacks must be provided here
@@ -3237,9 +3200,6 @@ VUID-vkGetImageSubresourceLayout-tiling-09433	If the tiling of the image is VK_I
 VUID-vkGetMemoryFdKHR-device-parameter	device must be a valid VkDevice handle
 VUID-vkGetMemoryFdKHR-pFd-parameter	pFd must be a valid pointer to an int value
 VUID-vkGetMemoryFdKHR-pGetFdInfo-parameter	pGetFdInfo must be a valid pointer to a valid VkMemoryGetFdInfoKHR structure
-VUID-vkGetPhysicalDeviceExternalSemaphoreProperties-pExternalSemaphoreInfo-parameter	pExternalSemaphoreInfo must be a valid pointer to a valid VkPhysicalDeviceExternalSemaphoreInfo structure
-VUID-vkGetPhysicalDeviceExternalSemaphoreProperties-pExternalSemaphoreProperties-parameter	pExternalSemaphoreProperties must be a valid pointer to a VkExternalSemaphoreProperties structure
-VUID-vkGetPhysicalDeviceExternalSemaphoreProperties-physicalDevice-parameter	physicalDevice must be a valid VkPhysicalDevice handle
 VUID-vkGetPhysicalDeviceFormatProperties-None-12272	If Vulkan 1.3 is not supported, the maintenance5 feature is not supported, and the ycbcr2plane444Formats feature is not supported, format must not be VK_FORMAT_G8_B8R8_2PLANE_444_UNORM, VK_FORMAT_G10X6_B10X6R10X6_2PLANE_444_UNORM_3PACK16, VK_FORMAT_G12X4_B12X4R12X4_2PLANE_444_UNORM_3PACK16, or VK_FORMAT_G16_B16R16_2PLANE_444_UNORM
 VUID-vkGetPhysicalDeviceFormatProperties-format-parameter	format must be a valid VkFormat value
 VUID-vkGetPhysicalDeviceFormatProperties-pFormatProperties-parameter	pFormatProperties must be a valid pointer to a VkFormatProperties structure
@@ -3270,9 +3230,6 @@ VUID-vkGetPhysicalDeviceProperties2-physicalDevice-parameter	physicalDevice must
 VUID-vkGetPhysicalDeviceQueueFamilyProperties-pQueueFamilyProperties-parameter	If the value referenced by pQueueFamilyPropertyCount is not 0, and pQueueFamilyProperties is not NULL, pQueueFamilyProperties must be a valid pointer to an array of pQueueFamilyPropertyCount VkQueueFamilyProperties structures
 VUID-vkGetPhysicalDeviceQueueFamilyProperties-pQueueFamilyPropertyCount-parameter	pQueueFamilyPropertyCount must be a valid pointer to a uint32_t value
 VUID-vkGetPhysicalDeviceQueueFamilyProperties-physicalDevice-parameter	physicalDevice must be a valid VkPhysicalDevice handle
-VUID-vkGetSemaphoreFdKHR-device-parameter	device must be a valid VkDevice handle
-VUID-vkGetSemaphoreFdKHR-pFd-parameter	pFd must be a valid pointer to an int value
-VUID-vkGetSemaphoreFdKHR-pGetFdInfo-parameter	pGetFdInfo must be a valid pointer to a valid VkSemaphoreGetFdInfoKHR structure
 VUID-vkMapMemory-device-parameter	device must be a valid VkDevice handle
 VUID-vkMapMemory-flags-09568	VK_MEMORY_MAP_PLACED_BIT_EXT must not be set in flags
 VUID-vkMapMemory-flags-parameter	If flags is not 0, flags must be a valid combination of VkMemoryMapFlagBits values

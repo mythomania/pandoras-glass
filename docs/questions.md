@@ -83,7 +83,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 ## Graphics cards
 - **The private compositor of an agent also renders on the built-in graphics** during trials there. Taken: yes.
 - **Films on the graphics card:** may it decode them, too? Until then, most of the processor time of a film is for decoding: 0.70 of 1.13 s per second for one of 3840×2160 at 60 per second, on a screen of that size. The colors are already converted on the card. Taken: no.
-- **A large film on a weak graphics card:** on a screen of 3840×2160, a film of that size at 60 per second gets 49 to 50 pictures per second from the built-in graphics of the Ryzen 9 9900X, and 65 to 66 if the processor draws (with those of the controls), which takes almost twice the processor time. Should such a film be drawn by the processor, or converted at a lower resolution, if the card is too slow? Taken: neither; the setting for graphics decides.
+- **A large film on a weak graphics card:** on a screen of 3840×2160, a film of that size at 60 per second gets 39 pictures per second from the built-in graphics of the Ryzen 9 9900X, and 59 if the processor draws, which takes almost twice the processor time. Should such a film be drawn by the processor, or converted at a lower resolution, if the card is too slow? Taken: neither; the setting for graphics decides.
 
 ## Launcher
 The design is docs/launcher.md; section 5 there has the reasons.
