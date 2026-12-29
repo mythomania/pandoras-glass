@@ -537,7 +537,6 @@ that is only ever called, and from what it returns.
 
 It only names types that the file or one that it requires declares, and never adds a `OneOf`. Where several fit or none does, it writes nothing and says why. A type that one declared type extends,
 or a few fixed texts, are left to a person too, as either could be meant. What it wrote is checked, and taken out again if that finds an error, and a file is only written if the checker then accepts all of it.
-Many files at once need much memory: 369 took more than 4 GB, so give it a folder at a time.
 
 `is_function(f, { Number }, {})` keeps others from using a result of `f`, but `f` itself can still return one.
 
