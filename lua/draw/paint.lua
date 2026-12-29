@@ -27,8 +27,9 @@
 --   { kind = "steps", of, number, x, y, w, h, seen, scaling }: a picture in steps
 --     and tiles, see draw.scaled. The needed tiles are only determined when it's
 --     drawn, so zooming doesn't require a new list
---   { kind = "planes", of, x, y, w, h, scaling }: a picture of a film as the decoder returned it (draw.planes),
---     opaque. It's converted to a picture of about the size at which it's drawn
+--   { kind = "planes", of, next_planes, x, y, w, h, scaling }: a picture of a film as the decoder returned it (draw.planes),
+--     opaque. It's converted to a picture of about the size at which it's drawn. next_planes: the one that is likely drawn in its place
+--     next, if it's known, so that a painter can prepare it
 --
 -- Colors are interpolated premultiplied and in sRGB, as in CSS (Images 3,
 -- 3.4.2).
@@ -51,7 +52,7 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 --: Conic = { kind = "conic", x = Number, y = Number, angle = Number, stops = Stops }
 --: Picture = { kind = "picture", image = Image, x = Number, y = Number, w = Number, h = Number, tiled = Optional(Boolean), cut = Optional(List(Number)), sides = Optional(List(Number)), scaling = Optional(scalings.Scaling) }
 --: local Stepped = scaled.Stepped
---: Film = { kind = "planes", of = planes.Planes, x = Number, y = Number, w = Number, h = Number, scaling = Optional(scalings.Scaling) }
+--: Film = { kind = "planes", of = planes.Planes, next_planes = Optional(planes.Planes), x = Number, y = Number, w = Number, h = Number, scaling = Optional(scalings.Scaling) }
 --: Paint = OneOf(Linear, Radial, Conic, Picture, Stepped, Film)
 -- is_opaque: whether all pixels of the last row are opaque; nil: unknown.
 --: Source = { is_opaque = Optional(Boolean), row = Method({ Number, Pixels, Number, Number }, {}) }

@@ -276,7 +276,7 @@ local function put(paint, place)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	elseif paint.kind == "planes" and snap then
 		local k, x, y = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale)
-		local there = { kind = "planes", of = paint.of, x = x, y = y, w = round((snap.ox + paint.x + paint.w) * k) - x, h = round((snap.oy + paint.y + paint.h) * k) - y,
+		local there = { kind = "planes", of = paint.of, next_planes = paint.next_planes, x = x, y = y, w = round((snap.ox + paint.x + paint.w) * k) - x, h = round((snap.oy + paint.y + paint.h) * k) - y,
 			scaling = paint.scaling }
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
