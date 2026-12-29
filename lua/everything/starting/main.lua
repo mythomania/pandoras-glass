@@ -487,7 +487,7 @@ return function(outside, start)
 		open = function(at, title) app().open(at, title) end, at_of_path = function(path) return on_disk.at_of(reach, path) end,
 		index_of = function(path) return indexes_early and indexes_early.folders.place(path) end, wave_color = function() return look.seen(nil, nil).colors.pale end, log = log,
 		run_way = require("everything.starting.running")({ sys = sys, path_of = on_disk.path_of }),
-		text_help = require("everything.starting.checkers")({ sys = sys, settings = settings, languages = sys.languages, path_of = on_disk.path_of }),
+		text_help = require("everything.starting.text_helps")(sys, settings, sys.languages, on_disk.path_of, function(path) return disk.at(path) end),
 		repositories = require("everything.starting.repositories")({ sys = sys, path_of = on_disk.path_of, log = log }),
 		above = function(at)
 			local place = (on_disk.path_of(at) or "/"):match("^(.*)/[^/]+$")

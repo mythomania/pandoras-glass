@@ -89,6 +89,7 @@ local listing = require("finding.listing")
 local stepping = require("everything.stepping")
 local keeping = require("ui.kept")
 local paints = require("draw.paint")
+local palettes = require("ui.palette")
 local planes = require("ui.plane")
 local reaching = require("everything.reach")
 local results = require("results")
@@ -152,6 +153,7 @@ M.STOPPED = "It was stopped."
 --   add(name, content, said): creates a file next to this one. content: as in everything.doing. said: a message for the user about it, or nil. put_in_trash(content, told): as if the file had been deleted with this content; told(nil), or told(why)
 --   small: a preview, nil until it's ready; whoever asks while drawing is notified. small_again: discards these previews
 --   seen(id, thing): the look for the Way with this id
+--   choose_among(title, items): lets the user pick one of these in a list that can be searched, whose `run` is then called; nil: not here
 --   confirm(asked): asks the user before something that loses data (everything.confirm); nil: this can't be asked here
 --   change_files: copy(thing, folder, told) and remove(path, told), as everything.doing's: folder and path on the disk; remove moves it to the trash. nil: not possible here
 --   did(change): registers a change for undo. edited(so): turns editing on or off, as if the user had done it
@@ -224,6 +226,7 @@ M.STOPPED = "It was stopped."
 --:   ask_text = Optional(Function({ String, String, Optional(controls.Box), Function({ String }, {}) }, {})),
 --:   kept_view = Optional(Function({ String }, { Optional(Json) })), keep_view = Optional(Function({ String, Json }, {})),
 --:   confirm = Optional(Function({ confirms.Asked }, {})),
+--:   choose_among = Optional(Function({ String, List(palettes.Item) }, {})),
 --:   change_files = Optional(ChangeFiles),
 --:   version = Optional(Function({}, { Optional(String) })),
 --:   is_still = Optional(Function({ String, Function({ Boolean }, {}) }, {})),
@@ -291,12 +294,12 @@ M.STOPPED = "It was stopped."
 --:   edited = Function({ Boolean }, {}),
 --:   run = Function({ String, List(thing.Thing) }, {}),
 --: }
--- texts: those of several files at once (everything.texts_at), and path: of the thing. open(path, place): opens this file in its own window, and shows the place if its View has a `text`. nil: it isn't on a disk that this program can reach
+-- texts: those of several files at once (everything.texts_at), and path: of the thing. open(path, place, told): opens this file in its own window, and shows the place if its View has a `text`; then told(the field with it). nil: it isn't on a disk that this program can reach
 -- indexing: of this folder or any other; nil: not supported here. can_add(): it isn't indexed yet, and could be. add(): asks first if somebody has to agree. searched(): files were read to search in it; indexes it if somebody has set that. info(): how far the index is, in words, or nil without one. open(): the window with all
 --   recheck(done): asks for all changes that the index doesn't know yet, and then calls done()
 --: IndexInfo = { said = String, is_done = Boolean }
 --: Indexing = { can_add = Function({}, { Boolean }), add = Function({}, {}), searched = Function({}, {}), info = Function({}, { Optional(IndexInfo) }), open = Function({}, {}), recheck = Function({ Function({}, {}) }, {}) }
---: Files = { indexing = Optional(Indexing), path = String, texts = texts_at.Texts, open = Function({ String, fields.Place }, {}) }
+--: Files = { indexing = Optional(Indexing), path = String, texts = texts_at.Texts, open = Function({ String, fields.Place, Optional(Function({ fields.Field }, {})) }, {}) }
 -- Something that a folder's window shows in place of its items (everything.finding_in_files). set_text(text): searches for this. ask(): it gets the keyboard. again(): the files or texts have changed
 --: Searching = { set_text = Function({ String }, {}), page = Function({ looks.Sheet }, { things.Page }), out = Function({}, { Json }), actions = Function({}, { List(invoking.Action) }), ask = Function({}, {}), again = Function({}, {}), close = Function({}, {}) }
 --: Tool = { yields_escape = Optional(Boolean), press = Optional(Function({ String }, { Boolean })), stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }

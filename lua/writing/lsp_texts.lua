@@ -1,27 +1,45 @@
 -- What both sides of the Language Server Protocol (3.17) need of texts: messages with their length before them, the addresses of files, and positions.
 --
---   lsp_texts.framed(emit, fail) -> push(data): calls emit(message) for each whole message ("Base Protocol"), and fail() if it isn't one. lsp_texts.frame(message) -> the bytes to send
+--   lsp_texts.framed(emit, fail) -> push(data): calls emit(message) for each whole message ("Base Protocol"), and fail() once if it isn't one, or is longer than MOST_BYTES: nothing is read after that. lsp_texts.frame(message) -> the bytes to send
 --   lsp_texts.escaped(path) -> the path in an address. lsp_texts.plain(uri) -> the address without escapes: the same file has the same, however it was written
 --   lsp_texts.lines(text) -> the first byte of each line, counted from 1. A line ends with "\n", "\r\n" or "\r" ("Text Documents")
 --   lsp_texts.position_of(text, lines, byte, is_utf8) -> line, character, both from 0. byte: how many are before it. is_utf8: characters are bytes, otherwise halves of UTF-16
---   lsp_texts.byte_of(text, lines, line, character, is_utf8) -> the byte; that of the end for what is behind the end of the line or the text
+--   lsp_texts.byte_of(text, lines, line, character, is_utf8) -> the byte; the nearest one for what isn't in the line or the text
 local M = {}
+
+-- A longer message, or more than this before one, is that of a broken program.
+local MOST_BYTES, MOST_HEAD = 32 * 2 ^ 20, 4096
 
 function M.framed(emit, fail)
 	--: is(emit, Function({ String }, {})); is(fail, Function({}, {}))
-	local kept = ""
+	-- wanted: how many bytes there have to be before there is anything to do.
+	local parts, size, wanted, is_over = {}, 0, 0, false
+	--: is(parts, List(String))
+	local function give_up()
+		parts, is_over = {}, true
+		fail()
+	end
 	return function(data)
 		--: is(data, String)
-		kept = kept .. data
-		while true do
-			local head, at = kept:match("^(.-)\r\n\r\n()")
-			if not head or not at then return end
+		if is_over then return end
+		parts[#parts + 1], size = data, size + #data
+		while size >= wanted do
+			local kept = table.concat(parts)
+			parts, wanted = { kept }, 0
+			local head, at = kept:sub(1, MOST_HEAD):match("^(.-)\r\n\r\n()")
+			if not head or not at then
+				if size >= MOST_HEAD then give_up() end
+				return
+			end
 			local length = tonumber(("\r\n" .. head:lower()):match("\r\ncontent%-length:%s*(%d+)") or "")
-			if not length then return fail() end
-			if #kept < at + length - 1 then return end
-			local message = kept:sub(at, at + length - 1)
-			kept = kept:sub(at + length)
-			emit(message)
+			if not length or length > MOST_BYTES then return give_up() end
+			local whole = at + length - 1
+			if size < whole then
+				wanted = whole
+				return
+			end
+			parts, size = { kept:sub(whole + 1) }, size - whole
+			emit(kept:sub(at, whole))
 		end
 	end
 end
@@ -75,8 +93,8 @@ end
 function M.byte_of(text, lines, line, character, is_utf8)
 	--: is(text, String); is(lines, List(Number)); is(line, Number); is(character, Number); is(is_utf8, Boolean)
 	local start = lines[line + 1]
-	if not start then return #text end
-	local ends, left = end_of(text, lines, line + 1), character
+	if not start then return line < 0 and 0 or #text end
+	local ends, left = end_of(text, lines, line + 1), math.max(0, character)
 	if is_utf8 then return math.min(start - 1 + left, ends) end
 	local at = start
 	while left > 0 and at <= ends do

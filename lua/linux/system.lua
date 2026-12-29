@@ -523,7 +523,7 @@ return function(opts)
 			local tools = { now_ms = process.now_ms, wake = socket.wake } --: is(tools, result_types.Tools)
 			return require("applications.on_linux")({ tools = tools, spawn = require("linux.apart")(opts.c, memory, tools), getenv = opts.getenv, kind = file.kind, read_file = file.read_file, folder_at = folder_at })
 		end,
-		installed = {
+		runs_on = opts.architecture, installed = {
 			find_state = function(where)
 				--: is(where, String)
 				if where:find("\0", 1, true) then return "missing" end

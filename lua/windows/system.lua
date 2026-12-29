@@ -345,7 +345,7 @@ return function(opts)
 		end,
 		accessibility_bus = function() return nil end,
 		-- Not built for Windows. docs/windows.md says what would do it.
-		answering = nil, applications = nil, capturing = nil, commands = nil, drives = nil, font_folder = nil, graphics = nil, hold_ending = nil, installed = nil, keys = nil, libarchive = nil, limit_models = nil, list_environment = nil,
+		answering = nil, applications = nil, capturing = nil, commands = nil, drives = nil, font_folder = nil, graphics = nil, hold_ending = nil, installed = nil, runs_on = nil, keys = nil, libarchive = nil, limit_models = nil, list_environment = nil,
 		model_card = nil, open_address = nil, open_database = nil, pick_color = nil, process_rows = nil, read_model = nil, set_windows_hidden = nil, sound_graph = nil, take_screens = nil, terminal_programs = nil, windows = nil, write_pictures = nil,
 		-- Windows has one clipboard for all, which its windows follow (windows.passing), and keeps what was copied when a program ends.
 		clipboards = nil, is_lending = nil,

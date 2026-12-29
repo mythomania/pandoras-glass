@@ -69,7 +69,7 @@
 --     hear_shade(told) -> stop. told(is_dark): whether the desktop is dark, once that is known and whenever it changes; nothing is told where nobody knows
 --     applications(folder_at) -> application.Applications: the programs of the desktop's menu, each of which can be started (applications.on_linux). folder_at: on_disk's at.
 --       No command can be given: only what the menu's files name
---     installed: commands.installed's Installed, by the PATH that this program was started with
+--     installed: commands.installed's Installed, by the PATH that this program was started with. runs_on: the processor that this program is running for, "x86_64" or "aarch64"; nil where nobody needs it
 --     terminal_programs() -> terminals.starting's start: runs programs in pseudoterminals, as the user, with all that the user may do
 --     commands(wall) -> commands.running's Commands, which starts the programs it's asked to open. wall: the path of bubblewrap, in which each then runs: it reads the system's programs and
 --       libraries and what it is handed, and nothing else; nil: they run as the user, with all that the user may do
@@ -240,6 +240,7 @@ local windows = require("window.window")
 --:   applications = Optional(Function({ Function({ String }, { folders.Folder }) }, { applications.Applications })),
 --:   open_with = Optional(Function({ String }, { Optional(OpenWith) })),
 --:   installed = Optional(installed.Installed),
+--:   runs_on = Optional(String),
 --:   commands = Optional(Function({ Optional(String) }, { running.Commands })),
 --:   terminal_programs = Optional(Function({}, { terminals.Start })),
 --:   process_rows = Optional(Function({ Function({}, { Number }) }, { program_rows.Listing })),

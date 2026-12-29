@@ -256,6 +256,7 @@ function Field:let_change(so)
 		if worn then worn.editor:drop_preedit() end
 	end
 	on:let_change(so)
+	if so and help then help:edits() end
 	-- While it was read, no caret was seen, and scrolling didn't move it.
 	local parts = worn and worn.editor.parts
 	if so and parts and #parts.seen.pars > 0 then

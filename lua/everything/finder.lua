@@ -61,6 +61,23 @@ end
 --: is_function(matches, { String, String }, { Boolean })
 M.matches = matches
 
+-- That many are listed at once; typing finds the others.
+local MOST_AMONG = 500
+function M.among(title, items)
+	--: is(title, String); is(items, List(palettes.Item))
+	return { title = title, help = "Text or file name", nothing = function(words) return "No matches for “" .. words .. "”" end, ask = function(words, give)
+		--: is(words, String); is(give, Function({ List(palettes.Item) }, {}))
+		local out = {} --: is(out, List(palettes.Item))
+		for _, one in ipairs(items) do
+			if #out == MOST_AMONG then break end
+			if matches(one.label .. " " .. (one.words or ""), words) then out[#out + 1] = one end
+		end
+		give(out)
+		return nil
+	end }
+end
+--: is_function(M.among, { String, List(palettes.Item) }, { Listed })
+
 -- Whether a text is a path, which is completed as one and has no conditions.
 local function is_path(words)
 	--: is(words, String)
