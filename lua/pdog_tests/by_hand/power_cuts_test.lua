@@ -1,6 +1,8 @@
 -- What is left of a store (things.store) after a power cut at any moment: lua/pdog_tests/store/run.lua writes and cuts, data/tests/store/recorder.c
 -- notes what was written and what the disk was waited for. CUTS: how many, SEED where.
-local support = ...
+local handed = require("pdog_tests.handed")
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 
 local LUAJIT, RUN = support.root .. "/bin/luajit", support.root .. "/lua/pdog_tests/store/run.lua"
 
@@ -10,21 +12,20 @@ local T = {}
 local function power_cuts(count, mistake)
 	local compiler = support.program("CC", "cc")
 	local directory = support.directory()
-	local printed
-	local ok, why = pcall(function()
+	local printed, why = attempt(function()
 		local recorder = directory.path .. "/recorder.so"
 		local built, trouble = support.run(60, compiler, "-O2", "-fPIC", "-ffreestanding", "-fno-stack-protector", "-shared", "-nostdlib", "-o", recorder,
 			support.root .. "/data/tests/store/recorder.c")
 		assert(built, trouble)
 		local wrote, text = support.run(60, "env", "TRACE=" .. directory.path .. "/trace", "RECORDED=" .. directory.path, "LD_PRELOAD=" .. recorder, LUAJIT, RUN, "write", directory.path, mistake or "none")
 		assert(wrote, text)
-		local ended
-		ended, printed = support.run(110, LUAJIT, RUN, "cuts", directory.path, tostring(count), tostring(support.setting("SEED", 1)))
-		assert(ended, printed)
+		local ended, said = support.run(110, LUAJIT, RUN, "cuts", directory.path, tostring(count), tostring(support.setting("SEED", 1)))
+		assert(ended, said)
+		return said
 	end)
 	directory.remove()
-	if not ok then error(why, 0) end
-	return printed, tonumber(printed:match("(%d+) wrong"))
+	assert(printed, why)
+	return printed, assert(tonumber((printed:match("(%d+) wrong"))), printed)
 end
 
 function T.after_a_power_cut_the_changes_until_some_moment_are_there()

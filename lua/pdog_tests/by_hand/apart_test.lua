@@ -1,6 +1,8 @@
 -- Whether lua/pdog_tests/apart.lua keeps what the tests start away from the person's folders, screen and sound. There is a pretended person here,
 -- with folders and variables of their own, and nothing may be written there.
-local support = ...
+local handed = require("pdog_tests.handed")
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 
 local T = {}
 
@@ -48,16 +50,17 @@ function T.what_runs_the_tests_goes_through_it()
 	eq(fresh:find("there is no such test", 1, true) ~= nil, true, fresh) eq(written, "")
 end
 
-for _, kind in ipairs({ "chromium", "firefox" }) do
-	T[kind .. "_writes_nothing_to_the_person"] = function()
-		local bun = support.program("BUN", "bun")
-		local browser = kind == "firefox" and support.program("FIREFOX", "firefox") or support.program("CHROMIUM", "chromium")
-		local ok, said, written = as_person([["$root/bin/luajit" "$root/lua/pdog_tests/apart.lua" "$1" "$root/data/tests/apart.js" "$2" "$3" "$dir/own"]], bun, kind, browser)
-		eq(ok, true, said) eq(written, "")
-		-- Bun keeps larger scripts compiled, before any of it runs.
-		ok, said, written = as_person([[BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 "$1" "$root/data/tests/apart.js" "$2" "$3" "$dir/own"]], bun, kind, browser)
-		eq(ok, false, "it starts without lua/pdog_tests/apart.lua") eq(said:find("lua/pdog_tests/apart.lua has to run this", 1, true) ~= nil, true, said) eq(written, "")
-	end
+local function writes_nothing(kind)
+	--: is(kind, String)
+	local bun = support.program("BUN", "bun")
+	local browser = kind == "firefox" and support.program("FIREFOX", "firefox") or support.program("CHROMIUM", "chromium")
+	local ok, said, written = as_person([["$root/bin/luajit" "$root/lua/pdog_tests/apart.lua" "$1" "$root/data/tests/apart.js" "$2" "$3" "$dir/own"]], bun, kind, browser)
+	eq(ok, true, said) eq(written, "")
+	-- Bun keeps larger scripts compiled, before any of it runs.
+	ok, said, written = as_person([[BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 "$1" "$root/data/tests/apart.js" "$2" "$3" "$dir/own"]], bun, kind, browser)
+	eq(ok, false, "it starts without lua/pdog_tests/apart.lua") eq(said:find("lua/pdog_tests/apart.lua has to run this", 1, true) ~= nil, true, said) eq(written, "")
 end
+function T.chromium_writes_nothing_to_the_person() writes_nothing("chromium") end
+function T.firefox_writes_nothing_to_the_person() writes_nothing("firefox") end
 
 return T
