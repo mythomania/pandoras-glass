@@ -4,6 +4,7 @@
 -- CHROMIUM and FIREFOX say where the browsers are, if not in PATH, and are skipped if they are nowhere. PAGES: how many
 -- random descriptions each part gets (30); SEED: the first of them (1); KEEP=1 keeps the pages of a test that
 -- failed, and what was seen in the window as N.want beside N.out. A failure says the seed.
+local handed = require("pdog_tests.handed")
 local changes = require("things.changes")
 local choices = require("ui.choice")
 local controls = require("ui.control")
@@ -31,11 +32,9 @@ local tree = require("ui.tree")
 local trials = require("ui.trial")
 local types = require("ui.lays.types")
 
---: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
 --: Png = { decode = Function({ String }, { Optional(paints.Image), Optional(String) }) }
---: Support = { root = String, BUNDLED = String, WEIGHTS = String, read = Function({ String }, { String }), weighing = Function({ Number }, { layouts.Fonts }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, png = Png, directory = Function({}, { Directory }), LONGEST = Number, run = Function({ Number, String, String, String, String, String, String }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }) }
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
---: is(support, Support)
+--: is(support, handed.Support)
 
 local M = {}
 --: is(M, Map(String, Function({}, {})))
@@ -652,7 +651,7 @@ local function check(kind, cases, scale)
 		directory.write("same.css", SAME)
 		directory.write("text", tostring(16 * (scale or 1)))
 		directory.write("weights.css", WEIGHTS)
-		directory.write("weights.ttf", support.read(support.WEIGHTS))
+		directory.write("weights.ttf", assert(support.read(support.WEIGHTS)))
 		directory.write("cat.bmp", bmp_of(CAT.px, CAT.w, CAT.h, CAT.w))
 		for _, case in ipairs(cases) do
 			for _, rtl in ipairs({ false, true }) do

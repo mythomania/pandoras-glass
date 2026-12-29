@@ -3428,7 +3428,7 @@ lua/plans/plan.lua Plan: changes losses unknowns download_bytes give_up
 lua/plans/plan.lua Earlier: name made_at_unix_seconds is_current
 lua/players/mpd.lua Answer: key content
 lua/players/player.lua Playing: is_now title address length_seconds at_seconds volume
-lua/players/player.lua Player: name play pause stop skip change_volume follow
+lua/players/player.lua Player: name play pause stop change_volume follow
 lua/players/player.lua Players: list
 lua/power/computer.lua Hold: let_go
 lua/power/computer.lua Computer: turn_off restart follow
@@ -4932,9 +4932,7 @@ lua/x11/clipboard.lua Reading: target property told pieces size till is_over
 lua/x11/clipboard.lua Sending: property kind bytes at till
 lua/x11/clipboard.lua Client: o input had output written state count waiting most window atoms names events changed hear ours queue
 lua/pdog_tests/asking_test.lua Late: asking asked come
-lua/pdog_tests/by_hand/page_test.lua Directory: path write read remove
 lua/pdog_tests/by_hand/page_test.lua Png: decode
-lua/pdog_tests/by_hand/page_test.lua Support: root BUNDLED read style glyphs memory png directory LONGEST run program skip setting
 lua/pdog_tests/by_hand/page_test.lua Act: does path id
 lua/pdog_tests/by_hand/page_test.lua Case: name page act so sizes high said also
 lua/pdog_tests/by_hand/page_test.lua Seen: kind name numbers colors room
@@ -4943,17 +4941,17 @@ lua/pdog_tests/by_hand/page_test.lua Asked: name on when act so w met only
 lua/pdog_tests/by_hand/page_test.lua Made: fields sheet targets count kept
 lua/pdog_tests/by_hand/page_test.lua Drawn: name says
 lua/pdog_tests/by_hand/pages_laid_test.lua Directory: path write read remove
-lua/pdog_tests/by_hand/pages_styles_test.lua Directory: path write read remove
-lua/pdog_tests/by_hand/pages_styles_test.lua Support: root directory run program setting
 lua/pdog_tests/by_hand/pages_styles_test.lua Made: element styling
-lua/pdog_tests/by_hand/plane_test.lua Directory: path write read remove
-lua/pdog_tests/by_hand/plane_test.lua Support: root BUNDLED read style glyphs memory directory LONGEST run program skip setting
 lua/pdog_tests/by_hand/plane_test.lua Used: area trial plane kept last percent rtl
 lua/pdog_tests/by_hand/plane_test.lua State: area text percent numbers focus
-lua/pdog_tests/connecting_test.lua Support: style glyphs memory
 lua/pdog_tests/connecting_test.lua Written: bytes size hash
-lua/pdog_tests/connecting_test.lua Started: trial handing copied picture time now
+lua/pdog_tests/connecting_test.lua Started: trial handing copied picture time
 lua/pdog_tests/html_test.lua Line: depth says is_text
+lua/pdog_tests/handed.lua Request: payload
+lua/pdog_tests/handed.lua Size: width height read_keymap
+lua/pdog_tests/handed.lua Compositor: waiting now surface open event id find frame release
+lua/pdog_tests/handed.lua Directory: path write read remove
+lua/pdog_tests/handed.lua Support: root read directory run program setting memory libc png glyphs style compositor new
 lua/pdog_tests/noted.lua Noted: records out
 lua/pdog_tests/page/plane.lua Model: area list plane turned turn w h
 lua/pdog_tests/page/things.lua Song: id title seconds
@@ -4968,17 +4966,10 @@ lua/pdog_tests/page/things.lua Titles: count
 lua/pdog_tests/page/things.lua Songs: get ids find rename move all titles
 lua/pdog_tests/page/things.lua Handed: songs
 lua/pdog_tests/pages/lines.lua Line: depth says is_text
-lua/pdog_tests/screen_reader_test.lua Support: style glyphs memory
 lua/pdog_tests/screen_reader_test.lua Loop: conn far
 lua/pdog_tests/screen_reader_test.lua Texts: status done
 lua/pdog_tests/screen_reader_test.lua Shown: trial loop reader choice heard pressed field said texts
-lua/pdog_tests/ui_test.lua Support: style glyphs memory
 lua/pdog_tests/ui_test.lua Boxes: root set
-lua/pdog_tests/ui_window_test.lua Request: payload
-lua/pdog_tests/ui_window_test.lua Compositor: waiting now surface open event id find frame release
-lua/pdog_tests/ui_window_test.lua Size: width height read_keymap
-lua/pdog_tests/ui_window_test.lua Support: style glyphs memory compositor new
-lua/pdog_tests/web_test.lua Support: libc memory setting
 lua/pdog_tests/web_test.lua Songs: titles changes waiting ends done
 lua/pdog_tests/web_test.lua Clock: now
 lua/pdog_tests/web_test.lua Tab: came got code unsent connection

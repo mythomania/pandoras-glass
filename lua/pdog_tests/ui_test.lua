@@ -1,4 +1,5 @@
 -- The layer (lua/ui/): elements, focus, controls, views and what is kept by name.
+local handed = require("pdog_tests.handed")
 local arrange = require("ui.arrange")
 local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
@@ -23,9 +24,8 @@ local tree = require("ui.tree")
 local typing = require("ui.typing")
 local trials = require("ui.trial")
 
---: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory }
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
---: is(support, Support)
+--: is(support, handed.Support)
 
 local part = elements.part
 local INK = 0xff000000

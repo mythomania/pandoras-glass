@@ -1,4 +1,5 @@
 -- The window with the link that lets a device in: the picture to scan, and what there is to see and to do.
+local handed = require("pdog_tests.handed")
 local connecting = require("web.connecting")
 local hash = require("web.hash")
 local images = require("text.glyphs")
@@ -15,9 +16,8 @@ local shown = require("ui.shown")
 local things = require("ui.things")
 local trials = require("ui.trial")
 
---: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory }
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
---: is(support, Support)
+--: is(support, handed.Support)
 
 local function eq(got, want, what)
 	--: is(what, Optional(String))
@@ -60,16 +60,23 @@ end
 
 local FIREFOX = "Mozilla/5.0 (Android 16; Mobile; rv:160.0) Gecko/160.0 Firefox/160.0"
 -- time: unix_time's
---: Started = { trial = trials.Trial, handing = servers.Handing, copied = List(String), picture = Function({}, { Optional(paints.Image) }), time = { now = Number } }
+--: Started = { trial = trials.Trial, handing = servers.Handing, copied = List(String), picture = Function({}, { Optional(paints.Image) }), time = trials.Clock }
+-- A listener that nobody connects to.
+local Listener = {}
+Listener.__index = Listener
+function Listener.new(port) return setmetatable({ port = port }, Listener) end
+function Listener:close() end
+--: extends(Listener, servers.Listener)
+
 local function start(origin)
 	--: is(origin, Optional(String))
 	local clock, time, copied, count = { now = 0 }, { now = 1766600000 }, {}, 0
-	--: is(clock, trials.Clock)
+	--: is(clock, trials.Clock); is(time, trials.Clock)
 	--: is(copied, List(String))
 	local function now_ms() return clock.now end
 	local function unix_time() return time.now end
 	local function nothing() end
-	local server = servers.new({ listen = function(port) return { port = port, close = nothing }, nil end, wake = nothing, memory = support.memory,
+	local server = servers.new({ listen = function(port) return Listener.new(port), nil end, wake = nothing, memory = support.memory,
 		now_ms = now_ms, unix_time = unix_time, log = function(message) error(message, 0) end, random = function(bytes)
 			count = count + 1
 			return (string.char(count % 256)):rep(bytes)
@@ -118,7 +125,7 @@ function T.a_link_is_there_until_it_was_used_or_is_too_old()
 	eq(second ~= first, true)
 	-- Used: it is gone at once, and the device is there.
 	eq(handing.devices:enter(word_of(first), FIREFOX), nil)
-	assert(handing.devices:enter(word_of(second), FIREFOX)) t:settle()
+	assert((handing.devices:enter(word_of(second), FIREFOX))) t:settle()
 	t:need("heading", "1 device") t:need("button", "Disconnect Firefox on Android") t:press("button", "Copy link")
 	eq(copied[3] ~= second, true) eq(handing:left(second), nil) eq(handing:left(copied[3] or ""), 299000)
 	-- The timer of the one that was used changes nothing for its successor.

@@ -1,12 +1,15 @@
 -- What is looked for in texts and replaced (text.matching), and which files are left out (files.ignoring).
+local handed = require("pdog_tests.handed")
 local ignoring = require("files.ignoring")
 local matching = require("text.matching")
-local support = ...
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 local eq = support.eq
 local T = {}
 
-local function replaced(sought, content, by)
-	local one, why = matching.new({ text = sought.text, is_case = sought.is_case or false, is_word = sought.is_word or false, is_pattern = sought.is_pattern or false })
+-- how: some of "case", "word" and "pattern"
+local function replaced(sought, how, content, by)
+	local one, why = matching.new({ text = sought, is_case = how.case == true, is_word = how.word == true, is_pattern = how.pattern == true })
 	assert(one, why)
 	local out, at = {}, 0
 	for _, match in ipairs((one.find(content, 100))) do
@@ -15,14 +18,15 @@ local function replaced(sought, content, by)
 	end
 	return table.concat(out) .. content:sub(at + 1)
 end
+--: is_function(replaced, { String, Set(String), String, String }, { String })
 
 function T.replacing()
-	eq(replaced({ text = "sun" }, "Sun sun sunny", "$1"), "$1 $1 $1ny")
-	eq(replaced({ text = "sun", is_case = true, is_word = true }, "Sun sun sunny", "moon"), "Sun moon sunny")
-	eq(replaced({ text = "a.b" }, "a.b axb", "c"), "c axb")
-	eq(replaced({ text = "é", is_word = true }, "É été", "x"), "x été")
-	eq(replaced({ text = "(\\w+) (\\w+)", is_pattern = true }, "one two", "$2, $1$$ $& $9 $12\\n"), "two, one$ one two $9 one2\n")
-	eq(replaced({ text = "x*", is_pattern = true }, "axxb", "-"), "a-b")
+	eq(replaced("sun", {}, "Sun sun sunny", "$1"), "$1 $1 $1ny")
+	eq(replaced("sun", { case = true, word = true }, "Sun sun sunny", "moon"), "Sun moon sunny")
+	eq(replaced("a.b", {}, "a.b axb", "c"), "c axb")
+	eq(replaced("é", { word = true }, "É été", "x"), "x été")
+	eq(replaced("(\\w+) (\\w+)", { pattern = true }, "one two", "$2, $1$$ $& $9 $12\\n"), "two, one$ one two $9 one2\n")
+	eq(replaced("x*", { pattern = true }, "axxb", "-"), "a-b")
 end
 
 function T.as_git_does()

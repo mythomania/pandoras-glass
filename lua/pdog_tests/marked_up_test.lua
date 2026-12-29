@@ -1,6 +1,9 @@
 -- Markdown as elements (ui.marked_up): what is shown, and that nothing in it can be loaded.
+local handed = require("pdog_tests.handed")
+local elements = require("ui.elements")
 local marked_up = require("ui.marked_up")
-local support = ...
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 
 local eq = support.eq
 local T = {}
@@ -9,13 +12,14 @@ local function texts_of(text, most)
 	local out = {}
 	local style = support.style(14)
 	local function look(all)
+		--: is(all, List(elements.Element))
 		for _, one in ipairs(all) do
-			assert(one.kind == "text" or one.kind == "group" or one.kind == "drawing", one.kind)
 			if one.kind == "text" then
 				local marks = {}
 				for i, mark in ipairs(one.marks or {}) do marks[i] = mark.name .. " " .. one.text:sub(mark.from_byte + 1, mark.to_byte) end
 				out[#out + 1] = one.text .. (#marks > 0 and " [" .. table.concat(marks, ", ") .. "]" or "")
-			elseif one.kind == "group" then look(one.children) end
+			elseif one.kind == "group" then look(one.children)
+			else assert(one.kind == "drawing", one.kind) end
 		end
 	end
 	look(marked_up.elements(text, { person = { style = function() return style end, rtl = false }, size = 14, ink = 0xff000000, line = 0xff888888, wide = true, most_bytes = most or 1000 }))

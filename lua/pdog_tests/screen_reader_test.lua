@@ -1,4 +1,5 @@
 -- What a screen reader is told (ui.meaning, ui.atspi), over a connection (input.dbus) whose sender is its own receiver.
+local handed = require("pdog_tests.handed")
 local arrange = require("ui.arrange")
 local atspi = require("ui.atspi")
 local choices = require("ui.choice")
@@ -22,9 +23,8 @@ local trials = require("ui.trial")
 local typing = require("ui.typing")
 local v = require("input.dbus_value")
 
---: Support = { style = Function({ Number }, { layouts.Wanted }), socket_pair = Function({}, { sockets.Socket, sockets.Socket }), glyphs = Function({}, { images.M }), memory = memory.Memory }
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
---: is(support, Support)
+--: is(support, handed.Support)
 
 local SPI, BASE = "org.a11y.atspi.", "/org/a11y/atspi/accessible/"
 local style = support.style(16)

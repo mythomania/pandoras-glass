@@ -1,5 +1,7 @@
 -- SHA-256 in pieces against web.hash, which has the examples of the standard.
-local support = ...
+local handed = require("pdog_tests.handed")
+local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
+--: is(support, handed.Support)
 local eq, memory = support.eq, support.memory
 local digest, hash = require("things.digest"), require("web.hash")
 local T = {}
@@ -15,7 +17,7 @@ function T.pieces_give_what_the_whole_gives()
 				bytes:put(0, part)
 				one.add(bytes, #part)
 			end
-			eq(hash.hex(one.finish()), hash.hex(hash.sha256(text)), size)
+			eq(hash.hex(one.finish()), hash.hex(hash.sha256(text)), tostring(size))
 		end
 	end
 end
