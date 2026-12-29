@@ -92,7 +92,7 @@ It takes what git has, so what isn't added yet is missing. The same commit gives
 - **It isn't signed.** Windows shows "Unknown publisher" the first time, and the person has to choose "Run". A signature needs a certificate, which costs money each year.
 - **Whoever publishes it** has to put the sources of FFmpeg beside it (`data/built_from_source/sources.txt`), as the LGPL wants. Nothing has been published.
 - There's no installer, and no entry in the Start menu.
-- **The icon** (`data/built_from_source/windows/everything.ico`) is a placeholder: the six dots of the handle beside a window, drawn by `lua/windows/packaged/icon.lua`. `lua/built_from_source/luajit.lua` puts whatever is in that file into `everything.exe`.
+- **The icon** (`data/built_from_source/windows/everything.ico`) is three cards of clear glass, fanned out, drawn by `lua/windows/packaged/icon.lua`. `lua/built_from_source/luajit.lua` puts whatever is in that file into `everything.exe`.
 
 ## What was seen
 
