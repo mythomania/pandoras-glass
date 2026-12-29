@@ -1235,11 +1235,11 @@ return function(state)
 	end
 
 	-- Checks a key that is written in the program against what the index of a table takes. demand?: the site that uses it,
-	-- which isn't state.site if the table only gets there now
+	-- which isn't state.site if the table only gets there now. One of another file doesn't count: what is wrong is in this one
 	local function constrain_key(key, table, demand)
 		local before = state.site
 		state.site = key_site(before)
-		if demand and state.site.node.value ~= key then
+		if demand and demand.file == state.site.file and state.site.node.value ~= key then
 			state.site = key_site(demand)
 		end
 		constrain(literal(key), index_of(table).key.set, state.site, state.site)

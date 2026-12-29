@@ -244,26 +244,36 @@ return function(types)
 				end
 			end
 		end
-		reach(result, true)
-		-- Of what isn't reached by now no other file ever has a value, but it can write code for one.
-		for _, type in ipairs(named_types) do
-			reach(type, true, nil, true)
-		end
-		reach_given()
-		-- A bound between two variables is kept at one of them. From now on it is needed at the lower one. first: in `reached`
-		local function keep_bounds(first)
-			for position = first, #reached do
-				local one = reached[position]
+		-- A bound between two variables is kept at one of them. From now on it is needed at the lower one, and what arrives there gets to the upper one, so that is
+		-- followed as any other bound. kept: how many of `reached` have theirs at the lower one
+		local kept = 0
+		local function follow()
+			reach_given()
+			while kept < #reached do
+				kept = kept + 1
+				local one = reached[kept]
 				for index, lower in ipairs(one.lower or {}) do
 					if lower.kind == "var" and lower.level == 0 and not lower.closed and not lower.seen_upper[one] then
 						types.grow(lower, "seen_upper")[one] = true
 						local upper = types.grow(lower, "upper")
 						upper[#upper + 1], types.grow(lower, "upper_from")[#upper + 1] = one, one.lower_from[index]
+						if writable[lower] then
+							reach(one, false, lower.found_in, direct[lower])
+						end
+						if known[false][lower] then
+							reach(one, false, lower.found_in, true)
+						end
 					end
 				end
+				reach_given()
 			end
 		end
-		keep_bounds(1)
+		reach(result, true)
+		-- Of what isn't reached by now no other file ever has a value, but it can write code for one.
+		for _, type in ipairs(named_types) do
+			reach(type, true, nil, true)
+		end
+		follow()
 		for _, one in ipairs(reached) do
 			local type = one.kind == "var" and direct[one] and writable[one] and default(one)
 			if type then
@@ -272,16 +282,14 @@ return function(types)
 		end
 		-- What functions that others hand in return arrives there, too. That says nothing about what it has to be, so it comes
 		-- after the defaults.
-		local before = #reached
 		is_late = true
 		while #tails > 0 do
 			local type, of, is_known = unpack(table.remove(tails), 1, 3)
 			for _, item in in_order(type.items) do
 				reach(item, false, of, is_known)
 			end
-			reach_given()
+			follow()
 		end
-		keep_bounds(before + 1)
 		for _, one in ipairs(finished) do
 			one.is_finished = true
 		end
