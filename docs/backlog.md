@@ -169,6 +169,9 @@ might as well think carefully about it".
   The assistant's: whoever needs something only says what, and not where it comes from. Some places know projects, versions and licenses, others only hold
   files. Either it's known what is needed, or somebody looks through a catalog. Where it came from and its license stay with it. Nothing is downloaded without
   asking, unless a setting allows it. A project can say which version it needs. Schemas are downloaded already, in a way of their own.
+- **Clouds, and what runs in them,** "just part of everything": Wrangler, the APIs of AWS and Google Cloud, workerd, LocalStack, `act` (GitHub Actions on one's
+  own computer), Cloudflare's Kitesurf (a browser engine that runs on Workers). Deno's celld was named too; it has no more releases and is being merged into workerd.
+  The assistant's: LocalStack speaks the API of AWS, so the same code can control either.
 - **Folders on SMB,** such as a NAS or a Windows share: one more implementation of `Folder`, beside SFTP, WebDAV and S3.
 - **Extensions of other programs:** "extension managers for various apps", "updating etc etc". Built for VS Code and its relatives ([extensions.md](extensions.md)). Missing:
   which updates there are, which needs a marketplace to be asked; other programs, GNOME Shell being the next that fits.
@@ -230,7 +233,13 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 
 - **64-bit integers that aren't boxed.** By another session, compiled code already calculates with them natively; what costs is keeping
   one in a table or taking it out of a trace.
-- **Vectorizing plain loops** by itself, for the simple cases.
+- **Vectors that are written out,** agreed on December 29, after types and readonly: a type for several numbers at once in the compiler, and Lua that calculates
+  with it. SSE2 first, as every 64-bit PC has it, then AVX2, and NEON on ARM. It's for wherever the processor draws: by default everywhere (`graphics_card` is "none"), and on computers whose graphics card we can't use.
+  It follows [Mike Pall's plan of 2012](http://lua-users.org/lists/lua-l/2012-02/msg00207.html). Instructions defined by a template of machine code are an
+  ability; other code only gets the finished vectors. It begins with one type and what the loop of `raster.image` needs, to see whether it's worth the rest.
+  Measured on a Ryzen 9 9900X, a picture with soft parts at 1920×1080: 13.9 ms with branches, 4.9 without, as it is now; gcc -O3 without branches 0.97 with SSE2 and 0.32
+  with AVX2. If the patch gets out of hand: machine code made by Lua, for the few loops that need it.
+- **Vectorizing plain loops** by itself: not planned. "Umm, err ... that's really tough" (Pall), and a mistake in it could break any loop.
 - A candidate, not asked for: compiling the making of a function whose captured variables never change (`FNEW`). A loop that makes a
   callback each time isn't compiled today: about 80 ns for each, against 1.5 for returning the answer.
 
@@ -326,7 +335,11 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   waits (`finishing`) leaves something open without a word; only a pass over the whole program can refuse a pause where none is possible,
   such as in drawing; the JavaScript for it isn't generated yet; the one `error` in `lua/pausing.lua` goes. The user on the idea in
   general, before the trial: "weird control flow just seems... bad in general".
-- **Failures, stopping and cleanup: where the conversation of December 29 got to.** Nothing is decided; what isn't quoted is the assistant's thinking.
+- **Failures, stopping and cleanup: where the conversation of December 29 got to.** Only the first point is decided; what isn't quoted is the assistant's thinking.
+  - What came of it later that day, reluctantly: a function returns either what was asked for or why there is none, as a `OneOf`, and whoever calls it checks
+    that and can return the failure as it is. "i dont like DUs... alas...", then "idk i guess we do need a DU after all. OneOf it is...". So this is where our own
+    code uses one, although it avoids them elsewhere. Two results that can each be missing also allow both or neither. Still open: what a failure has in
+    it, as a reason that is only text is "awful horrible". The assistant's: what types can refuse isn't a failure, such as a wrong argument.
   - `OneOf` for enums is "slop" to the user. Of its 764 uses, 541 are only fixed texts, 161 only types of ours, 62 have `Number` or `String`. An enum of
     plain values (`M.gone = {}` with a named type `{}`) works in the checker today, except that any `{}` passes as one; a newtype would stop that.
     Values that carry something are "just DUs but idk about unions". A closed list of cases doesn't fit what can go wrong behind an interface.

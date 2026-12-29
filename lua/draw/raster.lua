@@ -377,13 +377,8 @@ function M.image(s, src, w, h, x, y, is_opaque)
 		local so = (yy - y) * w - x
 		local dst = yy * stride
 		for xx = ax0, ax1 - 1 do
-			local c = src:get(so + xx)
-			local a = rshift(c, 24)
-			if a == 255 then
-				px:set(dst + xx, c)
-			elseif a > 0 then
-				px:set(dst + xx, over(px:get(dst + xx), c))
-			end
+			-- Also where it's opaque or empty: telling those apart takes longer than calculating them.
+			px:set(dst + xx, over(px:get(dst + xx), src:get(so + xx)))
 		end
 	end
 end
@@ -421,10 +416,7 @@ function M.paint(s, source, x0, y0, x1, y1, color, rows)
 			if whole_from == b and v * 255 >= 254.5 and m1 > m0 then
 				-- Without the coverage, which is the same for all of them.
 				whole_from, whole_to = m0, m1
-				for x = m0, m1 - 1 do
-					local c = colors:get(x)
-					if c >= 0xff000000 then px:set(row + x, c) elseif c ~= 0 then px:set(row + x, over(px:get(row + x), c)) end
-				end
+				for x = m0, m1 - 1 do px:set(row + x, over(px:get(row + x), colors:get(x))) end
 			end
 			for x = a, whole_from - 1 do blend_at(px, row + x, colors:get(x), floor((x >= m0 and x < m1 and v or out:get(x)) * 255 + 0.5)) end
 			for x = whole_to, b - 1 do blend_at(px, row + x, colors:get(x), floor(out:get(x) * 255 + 0.5)) end
