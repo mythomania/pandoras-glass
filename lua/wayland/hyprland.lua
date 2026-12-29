@@ -698,10 +698,7 @@ function M.new(o)
 					return out
 				end) or nil
 				if not list then return done(false) end
-				if #list == 0 then
-					put_away = list
-					return done(true)
-				end
+				if #list == 0 then return done(true) end
 				local new, old = {}, {} --: is(new, List(String)); is(old, List(String))
 				for _, one in ipairs(list) do
 					new[#new + 1] = ("/dispatch hl.dsp.window.move({ workspace = %q, follow = false, window = \"address:%s\" })"):format(M.HIDING, one.address)
