@@ -4,12 +4,15 @@
 -- for the functions of a block see definitions.lua.
 --
 -- assigned() -> { add, has, mark, since, undo, meet }. An entry is any table that stands for a field or a local.
---   That of a field has the `table` it is in, whose may_lack says that there are paths without one of its fields.
+--   That of a field has the table it is in as `held_by`, whose may_lack says that there are paths without one of its fields.
 --   add(entry); has(entry)
 --   mark() -> where we are; since(mark) -> what was added after it; undo(mark) takes that back
 --   meet(lists): adds what is in each of the lists: paths meet here, and these are what each has assigned
-return function()
+--: Lacking = { may_lack = Optional(Boolean) }
+--: Assignable = { held_by = Optional(Lacking) }
+local function new_assigned()
 	local certain, trail = {}, {}
+	--: is(certain, Map(Assignable, Boolean)); is(trail, List(Assignable))
 	local assigned = {}
 
 	function assigned.add(entry)
@@ -18,9 +21,11 @@ return function()
 			trail[#trail + 1] = entry
 		end
 	end
+	--: is_function(assigned.add, { Assignable }, {})
 	function assigned.has(entry)
 		return certain[entry] == true
 	end
+	--: is_function(assigned.has, { Assignable }, { Boolean })
 	function assigned.mark()
 		return #trail
 	end
@@ -31,18 +36,21 @@ return function()
 		end
 		return list
 	end
+	--: is_function(assigned.since, { Number }, { List(Assignable) })
 	function assigned.undo(mark)
-		for index = #trail, mark + 1, -1 do
-			local entry = trail[index]
-			certain[entry] = nil
-			if entry.table then
-				entry.table.may_lack = true
+		for _ = mark + 1, #trail do
+			local entry = table.remove(trail)
+			if entry then
+				certain[entry] = nil
+				if entry.held_by then
+					entry.held_by.may_lack = true
+				end
 			end
-			trail[index] = nil
 		end
 	end
+	--: is_function(assigned.undo, { Number }, {})
 	function assigned.meet(lists)
-		local counts = {}
+		local counts = {} --: is(counts, Map(Assignable, Number))
 		for _, list in ipairs(lists) do
 			for _, entry in ipairs(list) do
 				counts[entry] = (counts[entry] or 0) + 1
@@ -54,5 +62,7 @@ return function()
 			end
 		end
 	end
+	--: is_function(assigned.meet, { List(List(Assignable)) }, {})
 	return assigned
 end
+return new_assigned

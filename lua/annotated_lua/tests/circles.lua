@@ -4,7 +4,7 @@
 --   calls: how to call each from the outside, as formats for its second argument. It gives that back, whatever it is
 --   is_number: that has to be a number, and some use the result of another as one. wrong: the same with one of these uses
 --     as a string, or nil if there is none
-return function(random, name, is_number)
+local function circles(random, name, is_number)
 	local kind, count = random(3), 1 + random(4)
 	local owner, functions = name(kind == 2 and "C" or "M"), {}
 	for index = 1, count do
@@ -25,7 +25,7 @@ return function(random, name, is_number)
 	for index, own in ipairs(functions) do
 		-- How this one calls another.
 		local function call(other)
-			local target = functions[other]
+			local target = assert(functions[other])
 			return (kind == 1 and owner .. "." .. target or kind == 2 and "self:" .. target or target) .. "(n - 1, x)"
 		end
 		-- A local can't be used above its declaration.
@@ -65,9 +65,11 @@ return function(random, name, is_number)
 		end
 	end
 	for _, call in ipairs(is_number and calls or {}) do
-		lines[#lines + 1] = "local _ = " .. call:format("1")
+		lines[#lines + 1] = "local _ = " .. call:gsub("%%s", "1")
 	end
 	local source = table.concat(lines, "\n")
 	local wrong, found = source:gsub("%) %+ 1 end", "):upper() end", 1)
 	return source, calls, found == 1 and wrong or nil
 end
+--: is_function(circles, { Function({ Number }, { Number }), Function({ String }, { String }), Optional(Boolean) }, { String, List(String), Optional(String) })
+return circles

@@ -199,8 +199,8 @@ lua/bind/kept.lua Span: from to
 lua/bind/kept.lua Asking: file places
 lua/bind/kept.lua Selected: description constants strings
 lua/bind/library.lua Trouble: file at message
-lua/bind/library.lua Where: file from to text
-lua/bind/library.lua Problem: file from to message text places
+lua/annotated_lua/source_file.lua CodePlace: file from to text
+lua/annotated_lua/source_file.lua CodeProblem: file from to message text places
 lua/bind/library_file.lua File: system machine name needs symbols build
 lua/bind/memory.lua Int16s: size get set fill copy part bytes
 lua/bind/memory.lua UInt16s: size get set fill copy part bytes

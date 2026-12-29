@@ -18,6 +18,7 @@ local expressions = require("bind.expressions")
 local kept = require("bind.kept")
 local platforms = require("bind.platforms")
 local preprocess = require("bind.preprocess")
+local source_file = require("annotated_lua.source_file")
 
 local resolve = expressions.resolve
 
@@ -29,8 +30,8 @@ local resolve = expressions.resolve
 --: local Missing = derive.Missing
 --: Trouble = { file = String, at = Number, message = String }
 --: local Span = kept.Span
---: Where = { file = Optional(String), from = Number, to = Number, text = Optional(String) }
---: Problem = { file = String, from = Number, to = Number, message = String, text = Optional(String), places = List(Where) }
+--: local Where = source_file.CodePlace
+--: local Problem = source_file.CodeProblem
 
 local Library = {}
 Library.__index = Library
@@ -148,39 +149,42 @@ end
 
 function Library:problems(derived, file, places)
 	--: is(derived, Derived); is(file, String); is(places, Map(String, Span))
-	local problems, by_name = {}, {}
-	--: is(problems, List(Problem)); is(by_name, Map(String, Problem))
+	-- places_of: the places of each problem, by the missing name
+	local problems, by_name, places_of = {}, {}, {}
+	--: is(problems, List(Problem)); is(by_name, Map(String, Problem)); is(places_of, Map(String, List(Where)))
 	local counts = {}
 	--: is(counts, Map(String, Number))
 	for _, missing in ipairs(derived.missing) do
 		local name = missing.name
-		local problem = by_name[name]
+		local found = places_of[name]
 		local place = missing.from > 0 ? (self.header:place(missing.from, missing.to)) : nil
 		-- Claims for other versions only explain what is missing.
 		local count = (counts[missing.name] or 0) + (missing.is_old ? 0 : 1)
 		counts[missing.name] = count
-		if not problem then
+		if not found then
 			local own = places[missing.name] or { from = 1, to = 1 }
 			local new = { file = file, from = own.from, to = own.to, message = "`" .. missing.name
-				.. "` can't be used: " .. missing.question, text = "looked in " .. self:sources(place and place.file), places = {} }
+				.. "` can't be used: " .. missing.question, text = "looked in " .. self:sources(place and place.file) }
 			--: is(new, Problem)
 			by_name[name] = new
-			problem = by_name[name]
+			places_of[name] = {}
+			found = places_of[name]
 			problems[#problems + 1] = new
 		end
 		local answers = missing.answers ~= "" and ": " .. missing.answers or ""
 		if place then
-			problem.places[#problem.places + 1] = { file = place.file, from = place.from, to = place.to,
+			found[#found + 1] = { file = place.file, from = place.from, to = place.to,
 				text = count == 1 and (answers ~= "" and "a claim that says it" .. answers or nil) or missing.question .. answers }
 		end
 		for index, claim in ipairs(missing.claims) do
 			local where = { file = claim.file, from = claim.from, to = claim.to,
 				text = index == 1 and missing.is_old and missing.question or nil }
 			--: is(where, Where)
-			problem.places[#problem.places + 1] = where
+			found[#found + 1] = where
 		end
 	end
 	for name, problem in pairs(by_name) do
+		problem.places = places_of[name]
 		local more = (counts[name] or 1) - 1
 		if more > 0 then
 			problem.message = problem.message .. ", and " .. more .. (more == 1 and " more fact is" or " more facts are")

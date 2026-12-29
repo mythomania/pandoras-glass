@@ -39,7 +39,7 @@ lua/bind/expressions.lua: Value Cursor Type Param Field Record Types
 lua/bind/fields.lua: Index Level Only Said Condition Within Field About Found Base
 lua/bind/ids.lua: Owner Kind Kept
 lua/bind/kept.lua: Entry Span Asking
-lua/bind/library.lua: Trouble Where Problem
+lua/bind/library.lua: Trouble
 lua/bind/library_file.lua: File
 lua/bind/memory.lua: Bytes View Memory
 lua/bind/passing.lua: Leaf

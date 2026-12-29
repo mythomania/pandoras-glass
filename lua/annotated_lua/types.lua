@@ -1376,7 +1376,7 @@ return function(state)
 				end
 			end
 		else
-			entry = { value = value, set = value, table = table }
+			entry = { value = value, set = value, held_by = table }
 		end
 		return types.add_field(table, key, entry), table
 	end
@@ -1409,7 +1409,7 @@ return function(state)
 		if not entry and is_followed and table.open and not table.class and not table.bound then
 			types.incomplete(table, key, state.site)
 			local value = var(table.level)
-			entry, owner = { value = value, set = value, table = table }, table
+			entry, owner = { value = value, set = value, held_by = table }, table
 			-- Its index gets nothing, as that would be a second error.
 			table.fields[key] = entry
 		end
