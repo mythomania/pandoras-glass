@@ -89,6 +89,51 @@ lua/agent_sessions/waiting.lua Options: tools session notifier permissions
 lua/agent_sessions/waiting.lua -: request shown
 lua/agent_sessions/writers.lua Writer: session entry
 lua/agent_sessions/writers.lua LineOfWriters: line
+lua/annotated_lua/syntax.lua AnnotationNode: type from to level statements
+lua/annotated_lua/syntax.lua AssignNode: type from to targets values
+lua/annotated_lua/syntax.lua BinaryNode: type from to left right op
+lua/annotated_lua/syntax.lua BreakNode: type from to
+lua/annotated_lua/syntax.lua CallNode: type from to args safe
+lua/annotated_lua/syntax.lua CallStatementNode: type from to call
+lua/annotated_lua/syntax.lua ChainNode: type from to expr
+lua/annotated_lua/syntax.lua ChunkNode: type from to body kinds ends
+lua/annotated_lua/syntax.lua ClauseNode: type from to test body
+lua/annotated_lua/syntax.lua CompoundAssignNode: type from to op value target
+lua/annotated_lua/syntax.lua ContinueNode: type from to
+lua/annotated_lua/syntax.lua CountedUpvalues: count outer below
+lua/annotated_lua/syntax.lua DoNode: type from to body
+lua/annotated_lua/syntax.lua FalseNode: type from to
+lua/annotated_lua/syntax.lua FunctionDeclNode: type from to target method func
+lua/annotated_lua/syntax.lua FunctionNode: type from to params body
+lua/annotated_lua/syntax.lua FunctionState: opener method id
+lua/annotated_lua/syntax.lua GenericForNode: type from to values body
+lua/annotated_lua/syntax.lua GotoNode: type from to label
+lua/annotated_lua/syntax.lua IdNode: type from to name
+lua/annotated_lua/syntax.lua IfNode: type from to
+lua/annotated_lua/syntax.lua IndexNode: type from to object key safe named
+lua/annotated_lua/syntax.lua ItemNode: type from to key value named
+lua/annotated_lua/syntax.lua Jump: name id variables level
+lua/annotated_lua/syntax.lua LabelInScope: name level open variables
+lua/annotated_lua/syntax.lua LabelNode: type from to name
+lua/annotated_lua/syntax.lua LocalFunctionNode: type from to name func const
+lua/annotated_lua/syntax.lua LocalNode: type from to names values const
+lua/annotated_lua/syntax.lua MethodCallNode: type from to args safe object method
+lua/annotated_lua/syntax.lua NameNode: type from to name
+lua/annotated_lua/syntax.lua NilNode: type from to
+lua/annotated_lua/syntax.lua NumberNode: type from to value suffix
+lua/annotated_lua/syntax.lua NumericForNode: type from to var start limit step body
+lua/annotated_lua/syntax.lua ParenNode: type from to expr
+lua/annotated_lua/syntax.lua ReadPattern: node ends kinds
+lua/annotated_lua/syntax.lua RepeatNode: type from to body test
+lua/annotated_lua/syntax.lua ReturnNode: type from to values
+lua/annotated_lua/syntax.lua StringNode: type from to value
+lua/annotated_lua/syntax.lua SyntaxMistake: from to message places
+lua/annotated_lua/syntax.lua TableNode: type from to items
+lua/annotated_lua/syntax.lua TernaryNode: type from to test yes no
+lua/annotated_lua/syntax.lua TrueNode: type from to
+lua/annotated_lua/syntax.lua UnaryNode: type from to op operand
+lua/annotated_lua/syntax.lua VarargNode: type from to
+lua/annotated_lua/syntax.lua WhileNode: type from to test body
 lua/apart/libraries.lua May: read write sockets network events semaphores environment may_be_open
 lua/apart/libraries.lua What: how name version path directories library may more
 lua/apart/libraries.lua Trouble: kind text domain code
@@ -175,6 +220,7 @@ lua/bind/derive.lua Input: header claims version names platform
 lua/bind/derive.lua Fit: about other
 lua/bind/derive.lua Outer: path count size
 lua/bind/deriving.lua Outside: read platform provided
+lua/bind/expressions.lua Type: const
 lua/bind/expressions.lua Value: kind hi lo bits unsigned number text
 lua/bind/expressions.lua Cursor: items at wide platform trouble
 lua/bind/expressions.lua Type: kind size unsigned name to count record params variadic
@@ -411,6 +457,7 @@ lua/collections/tmsu.lua Known: path placed
 lua/collections/tmsu.lua Described: file properties is_shared
 lua/colors/notation.lua Notation: id label write
 lua/commands/blocks.lua Block: kind depth text fonts tag
+lua/commands/description.lua Name: suffix
 lua/commands/description.lua Value: name kind choices is_closed is_optional is_many
 lua/commands/description.lua Name: text how values
 lua/commands/description.lua Option: names text section
@@ -865,6 +912,7 @@ lua/drawings/tools.lua Viewing: open refused
 lua/drawings/tools.lua Options: color_dialog plane origin board edit changed drag_of new_id viewing only is_always measure color size letters is_free palette ask say open pick_color saved
 lua/drawings/tools.lua Tools: tools hands shown draw resize choosers out text_item paste
 lua/drawings/tools.lua Draft: is points start from to
+lua/input/xkb.lua Decl: var
 lua/pdog/application_source.lua Options: id label scope tools load say
 lua/pdog/arranged.lua Contents: keys mark
 lua/pdog/arranged.lua Filing: is_down fits
@@ -913,6 +961,7 @@ lua/pdog/character_names.lua Options: read_file memory root
 lua/pdog/chat_pieces.lua Piece: next
 lua/pdog/checking_backgrounds.lua Options: read home told
 lua/pdog/checking_backgrounds.lua Checking: check
+lua/pdog/confirm.lua Asked: no
 lua/pdog/confirm.lua Field: label
 lua/pdog/confirm.lua Options: now_ms seen bindings windows person log
 lua/pdog/confirm.lua Other: text is_destructive run
@@ -3859,6 +3908,7 @@ lua/tables/number_format.lua Digits: whole after scale power
 lua/tables/number_format.lua Section: parts digits is_moment color is_known
 lua/tables/sqlite.lua Answer: next
 lua/tables/sqlite.lua Asking: ask
+lua/tables/sqlite.lua Doing: statements
 lua/tables/sqlite.lua Lane: waiting is_running
 lua/tables/sqlite.lua Options: tools asking
 lua/tables/sqlite.lua Shape: name columns can_change keys
@@ -4093,6 +4143,7 @@ lua/text/font_file.lua File: bytes size close
 lua/text/font_names.lua Name: id language text
 lua/text/font_names.lua Face: names
 lua/text/fontconfig.lua Element: name text
+lua/text/fontconfig.lua Item: expr test
 lua/text/fontconfig.lua Open: element texts
 lua/text/fontconfig.lua Text: type text
 lua/text/fontconfig.lua Num: type number
@@ -4100,7 +4151,7 @@ lua/text/fontconfig.lua Truth: type truth
 lua/text/fontconfig.lua Langset: type tags
 lua/text/fontconfig.lua Matrix: type xx xy yx yy
 lua/text/fontconfig.lua Binary: op left right
-lua/text/fontconfig.lua Unary: op
+lua/text/fontconfig.lua Unary: op operand
 lua/text/fontconfig.lua Property: object target
 lua/text/fontconfig.lua MatrixExpr: xx xy yx yy
 lua/text/fontconfig.lua Choice: condition rest

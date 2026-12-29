@@ -129,6 +129,7 @@ return {
 		"lua/annotated_lua/library.lua",
 		"lua/annotated_lua/luajit.lua",
 		"lua/annotated_lua/source_file.lua",
+		"lua/annotated_lua/syntax.lua",
 		"lua/annotated_lua/tests/attacks.lua",
 		"lua/annotated_lua/tests/cases.lua",
 		"lua/annotated_lua/tests/circles.lua",
