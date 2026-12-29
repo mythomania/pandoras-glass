@@ -16,7 +16,7 @@ local M = {}
 --: ExtensionParts = { vscode = vscodes.Vscode, child_process = child_processes.ChildProcess, node_global = nodes.Global, hovering = nodes.Promising(Optional(vscodes.Hover)), locating = nodes.Promising(Optional(Locations)) }
 --: ServerAnswered = Function({ Optional(Json), Optional(Json) }, {})
 
-local PROGRAM, START, NAME = "bin/luajit", "lua/pdog/start.lua", "Everything Lua"
+local PROGRAM, START, NAME = "bin/luajit", "lua/pdog/start.lua", "Pandora's Glass Lua"
 local SERVER = "lua/annotated_lua/serving_editor.lua"
 -- "Error Codes" of the protocol: these say that the editor itself took the question back, or has another text by now.
 local CANCELLED, CHANGED = -32800, -32801

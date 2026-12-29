@@ -1376,7 +1376,7 @@ lua/pdog/starting/kept.lua Kept: on_disk keeping
 lua/pdog/starting/kept.lua Options: sys state saving reach follow is_in_trash log
 lua/pdog/starting/lenses.lua Options: sys windows person settings log
 lua/pdog/starting/lists.lua Options: sys sounds trash folder interval_ms open reach written say notify
-lua/pdog/starting/main.lua ComputerOptions: root app_id name log libraries index_keeping
+lua/pdog/starting/main.lua ComputerOptions: root app_id name log libraries index_keeping mixer_name
 lua/pdog/starting/main.lua Outside: root is_linux computer exit execute write
 lua/pdog/starting/media_controls.lua Options: stage path_of bus wake now_ms unix_time
 lua/pdog/starting/models.lua Models: opening files way limits
@@ -2362,7 +2362,7 @@ lua/linux/speaking.lua Options: c memory socket now_ms
 lua/linux/steam_plays.lua Options: c memory
 lua/linux/steam_plays.lua Seen: app_id process_id
 lua/linux/supplies.lua Machine: devices look
-lua/linux/system.lua Options: collector index_keeping c hb sqlite tls memory share architecture getenv root app_id name log
+lua/linux/system.lua Options: collector index_keeping c hb sqlite tls memory share architecture getenv root app_id name log mixer_name
 lua/linux/terminal_programs.lua Options: c memory socket now_ms watch
 lua/linux/trash.lua Options: at files home data user zone unix_time later
 lua/linux/trash.lua Place: things notes top

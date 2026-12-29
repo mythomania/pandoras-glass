@@ -61,7 +61,7 @@ local is_whole = #arg == 1 and not name:find("/", 1, true) and os.getenv("KEEP")
 local store, key
 local function open_store()
 	store = is_whole and plain.require("annotated_lua.cache")(sha256(read(root .. "/lua/pdog_tests/run.lua") .. jit.version .. digest(arg[-1] or "")), sha256, require("string.buffer"),
-		programs().files, { directory = place .. "/everything-check/", most = 256 * 1024 }) or nil
+		programs().files, { directory = place .. "/pdog-check/", most = 256 * 1024 }) or nil
 	-- What a file read is kept with its path, so each checkout has its own results.
 	key = store and store.key("tests", lines("cd " .. quoted(root) .. " && pwd -P")[1], name)
 end

@@ -22,10 +22,13 @@ function M.is_web(address)
 	return scheme == "http" or scheme == "https" or scheme == "mailto" or texts.starts(address, "//")
 end
 
-M.OWN = "everything:"
+M.OWN = "pdog:"
+-- What boards have in them from before the program's name changed.
+local EARLIER_OWN = "everything:"
 function M.own(address)
 	--: is(address, String)
-	local at = texts.after(address, M.OWN)
+	local at = texts.after(address, M.OWN) or texts.after(address, EARLIER_OWN)
+
 	return at ~= "" and at or nil
 end
 --: is_function(M.own, { String }, { Optional(String) })

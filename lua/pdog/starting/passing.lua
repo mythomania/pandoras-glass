@@ -6,8 +6,10 @@
 --     getenv(name). exit(status): doesn't return. execute(line) -> the status of a command of the system's shell, 0: it went well. read_file(path) -> the content, or nil and why
 --     read_input(): all of the standard input. write(text), write_error(text): at once, to the standard output and the standard error
 local asks = require("pdog.asked")
+local earlier_name = require("files.earlier_name")
 local libc = require("c.libc")
-local files_on_disk = require("files.on_disk")
+local files_on_disk
+ = require("files.on_disk")
 local memories = require("bind.memory")
 
 --: extends(files_on_disk.Files, asks.Tools)
@@ -26,9 +28,10 @@ local memories = require("bind.memory")
 --:   write = Function({ String }, {}),
 --:   write_error = Function({ String }, {}),
 --: }
--- log(message): to the standard error. source: where this version was copied from (bin/everything), or where it is: the command that people know, and the one that is updated
+-- log(message): to the standard error. source: where this version was copied from (bin/pdog), or where it is: the command that people know, and the one that is updated
 -- state: the folder that `state=` named. web: what `web=` or `change=` named; can_change: with the latter. dropped: what was dropped on another program; is_handed: it came through the input
 -- named: the paths, as they were written. action, arguments: of `do`. is_passed: the program that runs has been given it already, but didn't answer
+-- unmoved: what the person has to know of the folders that still have the program's earlier name, a line for each, or nil
 --: Start = {
 --:   log = Function({ String }, {}),
 --:   source = String,
@@ -41,6 +44,7 @@ local memories = require("bind.memory")
 --:   action = Optional(String),
 --:   arguments = String,
 --:   is_passed = Boolean,
+--:   unmoved = Optional(String),
 --: }
 
 -- What LuaJIT raises at Ctrl+C ends with this.
@@ -54,13 +58,16 @@ local function passing(outside)
 		if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 		outside.write_error(message .. "\n")
 	end
-	-- Where this version was copied from (bin/everything), or where it is: the command that people know, and the one that is updated.
+	-- Where this version was copied from (bin/pdog), or where it is: the command that people know, and the one that is updated.
 	local source = outside.read_file(root .. "/source") or root
 	local state, on_web, can_change = nil, nil, false --: is(state, Optional(String)); is(on_web, Optional(String))
 	local dropped, is_handed = nil, false --: is(dropped, Optional(String))
 	local named, is_path = {}, false
 	-- `do ID [ARGUMENTS]` is an action for the running program, or for this one.
-	local action, action_args, arguments = asks.action_in(outside.arguments)
+	-- What bin/pdog adds in front: what the person has to know of the folders with the earlier name (pdog.starting.moving_folders).
+	local words, unmoved = { unpack(outside.arguments) }, (outside.arguments[1] or ""):match("^%-%-unmoved=(.*)$") --: is(words, List(String))
+	if unmoved then table.remove(words, 1) end
+	local action, action_args, arguments = asks.action_in(words)
 	for _, one in ipairs(arguments) do
 		local where = not is_path and one:match("^state=(.+)$") or nil
 		local shares = not is_path and one:match("^web=(.+)$") or nil
@@ -80,13 +87,13 @@ local function passing(outside)
 		elseif shares or changes then on_web, can_change = shares or changes, changes ~= nil
 		elseif one == "--" and not is_path then is_path = true
 		elseif one:sub(1, 1) == "-" and not is_path then
-			log("Unknown option " .. one .. "\nUsage: everything [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]\n       everything do ACTION [JSON-OBJECT]")
+			log("Unknown option " .. one .. "\nUsage: pdog [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]\n       pdog do ACTION [JSON-OBJECT]")
 			outside.exit(1)
 			return nil
 		else named[#named + 1] = one end
 	end
 	if action and not action:find("^[%w_.]+$") then
-		log("Usage: everything do ACTION [JSON-OBJECT]\nTo open a file named “do”: everything -- do\nExit status: 0 done or accepted, 1 canceled, 2 window closed without an answer, 3 the app ended first or couldn't be started, 4 invalid command")
+		log("Usage: pdog do ACTION [JSON-OBJECT]\nTo open a file named “do”: pdog -- do\nExit status: 0 done or accepted, 1 canceled, 2 window closed without an answer, 3 the app ended first or couldn't be started, 4 invalid command")
 		outside.exit(asks.EXIT.wrong)
 		return nil
 	end
@@ -105,20 +112,21 @@ local function passing(outside)
 		local state_home, token = outside.getenv("XDG_STATE_HOME") or "", outside.getenv("XDG_ACTIVATION_TOKEN")
 		if state_home == "" then state_home = join(outside.getenv("HOME") or "/", ".local/state") end
 		if token == "" then token = nil end
-		local directory = join(state_home, "everything")
+		local directory = earlier_name.path_in(on_disk, state_home)
 		local wanted, not_there = asks.files_in(named, on_disk)
 		if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
 			local asking = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random })
 			if #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
 			if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
-			if (is_passed or #wanted == 0 and not token and not dropped) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
+			for _, instance in ipairs((is_passed or #wanted == 0 and not token and not dropped) and earlier_name.instances(directory) or {}) do
+				if not require("linux.calling")(few.c, few.memory, instance) then continue end
 				for _, one in ipairs(not_there) do log(one) end
 				outside.exit(#not_there == 0 and 0 or 1)
 				return nil
 			end
 		end
 	end
-	local start = { log = log, source = source, state = state, web = on_web, can_change = can_change, dropped = dropped, is_handed = is_handed, named = named, action = action, arguments = action_args, is_passed = is_passed } --: is(start, Start)
+	local start = { log = log, source = source, state = state, web = on_web, can_change = can_change, dropped = dropped, is_handed = is_handed, named = named, action = action, arguments = action_args, is_passed = is_passed, unmoved = unmoved } --: is(start, Start)
 	return start
 end
 --: is_function(passing, { Outside }, { Optional(Start) })

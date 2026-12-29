@@ -71,7 +71,7 @@ The app's term is on the left. Use it for that thing and for nothing else.
 | shelf | the place that holds files between drags | tray, basket |
 | clipboard item | one entry of the clipboard history; "item" where the clipboard is already named | copy, copies, clip, entry |
 | trash | where "Move to trash" puts files | bin, recycle bin |
-| app | Everything itself, and other programs | program, application |
+| app | Pandora's Glass itself, and other programs | program, application |
 | desktop | the compositor or desktop environment | system, shell |
 | device | a phone or browser that shows the web page | client, remote |
 | this computer | where the app runs | host, server, machine |

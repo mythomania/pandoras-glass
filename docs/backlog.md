@@ -161,7 +161,7 @@ might as well think carefully about it".
   tried: it uses nothing of the installed system and is never updated together with it. There has to be something to go back to, such as generations on NixOS
   or a Btrfs snapshot; elsewhere it has to be kept before the update. In the way: encrypted disks, Secure Boot, small boot partitions, and that there is no
   desktop for windows. It would also help with a full disk, a forgotten password, and getting files off a system that doesn't start.
-- **Going back to the app's own last version.** `bin/everything` deletes the copies of older versions that don't run, so after a broken update there is only git.
+- **Going back to the app's own last version.** `bin/pdog` deletes the copies of older versions that don't run, so after a broken update there is only git.
 - **Getting what isn't here,** begun with "automatic lsp acquisition? or does that belong as part of a broader thing". It isn't only for programs ("'get me
   this... *program*' specifically?"): also fonts, dictionaries, models, schemas, extensions. Places to get things from, by the user: "dafont, google fonts",
   "github, huggingface, maybe gitlab, codeberg, sourcehut, s3/b2/r2 etc", SMB. Installing is separate: "if it has reason to be separate then it just is separate".
@@ -306,7 +306,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   A dropped address of an image becomes a link file; it should show the image if the rules for loading from the web allow it, and otherwise offer to load it.
 
 - Trials of the app are driven by screenshots and pixel positions. The UI work may give them text to read instead.
-- `bin/luajit` and `bin/everything` as shell made from Lua: open obstacles.
+- `bin/luajit` and `bin/pdog` as shell made from Lua: open obstacles.
 - "Who uses this" and "what else changed when a similar feature was added" worked as lookups; asking for a place with all it is
   linked to didn't (45 % of what a change needed).
 - The compressed files in `data/x11-locale/` differ in bytes, not in content, when made anew.
@@ -355,7 +355,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   to stop it.
 - **When the state folder can't be written to any more while the app runs,** "Your changes will be lost when you restart." appears, but what is typed from then on is already gone
   when the app is quit. Only a start chooses a place in memory (program.md).
-- **Two changed versions of the store** (clipboard history, shelf, properties, saved searches) can't be joined (store.md, "Not built"). One is kept beside the other as `stores/everything.apart`,
+- **Two changed versions of the store** (clipboard history, shelf, properties, saved searches) can't be joined (store.md, "Not built"). One is kept beside the other as `stores/pdog.apart`,
   which the app only shows as tables.
 - **Folders that can't be written to on Windows:** nothing takes their place there.
 - **Waiting on Windows:** `lua/windows/turns.lua` goes through everything that is watched, and all times, at every wait. `lua/wakes.lua` has the times in order.

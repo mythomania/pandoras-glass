@@ -60,7 +60,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 -- How many files' peaks stay in memory (25 kB each).
 local KEPT = 256
 -- 3: after the pairs a bit for each (film.film's Peaks.clipped), and then the pairs as int16 (Peaks.fine). A file with another head is measured again.
-local HEAD = "everything peaks 3"
+local HEAD = "pdog peaks 3"
 -- A tile's waveform is enlarged so that its loudest stretch just reaches the tile's edge, so nothing of it is cut off. Only where that stretch is more than
 -- CUT_FROM times as loud as what all stretches but SHARE_ABOVE of them stay below, such as a click in quiet material, the scale is by those, and what is
 -- louder ends at the edge. And it is enlarged at most MOST_GAIN times (60 dB), so that the noise of a silent recording isn't shown as sound.

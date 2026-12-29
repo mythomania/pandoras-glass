@@ -238,5 +238,5 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 
 ## Where it stands
 
-The user runs `bin/everything` on their own files, from the branch `everything-program`, which is behind `together`. [program.md](program.md) says what it
+The user runs `bin/pdog` on their own files, from the branch `everything-program`, which is behind `together`. [program.md](program.md) says what it
 shows and does, and [backlog.md](backlog.md) what is in progress and what is missing.

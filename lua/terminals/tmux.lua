@@ -30,7 +30,7 @@ local M = {}
 
 local FIRST_MS, LONGEST_MS = 100, 5000
 -- What keeps a session there until its first program runs. Its window isn't shown.
-local PLACEHOLDER = "everything-begins"
+local PLACEHOLDER = "pdog-begins"
 local FIELDS = "#{pane_id} #{window_id} #{pane_width} #{pane_height} #{pane_pid} #{window_panes} #{pane_dead} x#{pane_dead_status} x#{pane_dead_signal} #{window_name}"
 -- What of a pane isn't in its text. In the order in which they're set again.
 local MODES = { { "cursor_flag", "25" }, { "keypad_cursor_flag", "1" }, { "mouse_standard_flag", "1000" }, { "mouse_button_flag", "1002" }, { "mouse_all_flag", "1003" }, { "mouse_utf8_flag", "1005" },

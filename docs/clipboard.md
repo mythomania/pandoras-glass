@@ -39,7 +39,7 @@ Things put aside by dragging: shelf.md, which is built on top of this one.
   - "Turn off clipboard history" is in the search window (Ctrl+K) and in the clipboard history, and is `enabled` in the settings. It applies at once, also to our own copies: nothing is read, recorded or put back anymore. Earlier copies stay and expire as usual. The message says so, and names "Clear clipboard history…", which is in the search window as well.
   - What was copied while it was off isn't recorded when it's turned on again. At a start with the history on, what is already on the clipboard is recorded.
 - **Only copies from other programs** can be switched off as well, at the end of the list. That changes `record_other_programs`. While it's off, the program knows that something was copied and in which formats, but reads none of it.
-- **Our own copies** get one more type, `application/x-everything-copy-` and a random number for each run. That's how the program recognizes them among what the desktop reports.
+- **Our own copies** get one more type, `application/x-pdog-copy-` and a random number for each run. That's how the program recognizes them among what the desktop reports.
 - **After a start** the last copy is put back within a second. Without data control that takes the first key or press in one of our windows, since Wayland only lets a window set the clipboard in answer to one. It has all its formats again.
 - **On GNOME,** Mutter keeps text and images itself when a program ends, but only as plain text or one image format. Everything else, such as copied files, is gone until it's chosen from the history or the program starts again. The program only connects to XWayland while `record_other_programs` is on.
 - **Large content on GNOME:** Mutter 51.1 gets stuck when an X11 program sends it content in many small pieces; `xsel` has the same problem [T]. So up to 16 MiB are sent in one piece (BIG-REQUESTS). 20 MB in two pieces arrived complete [T].
@@ -87,7 +87,7 @@ All formats are kept, except:
 - formats are read one after another, the most useful first: our own types, files, text, HTML, images, then the rest in the order in which they're offered;
 - reading a format stops at the size limit or after 10 seconds, and `left out` says so;
 - if something else is copied meanwhile, what was read completely is kept. If that's nothing, there is no entry;
-- for our own cells, only `application/x-everything-cells` is kept. HTML and text are made from it again (`lua/tables/copied.lua`).
+- for our own cells, only `application/x-pdog-cells` is kept. HTML and text are made from it again (`lua/tables/copied.lua`).
 
 **Files** are kept as references: their addresses, not their content. If a file has been moved or deleted, the entry says so. There's one exception: a file that our program only created so that others could paste something (`files/passing.lua`)
 is kept as content, because it doesn't last.
@@ -167,7 +167,7 @@ What helps are rules by program, Pause, the expiry, and Delete permanently.
 
 ### Where it is, and who can read it
 
-It's in the program's store in `$XDG_STATE_HOME/everything/stores`, with large contents in files next to it, readable only by the user (0600). It's **not encrypted.** So it can be read by
+It's in the program's store in `$XDG_STATE_HOME/pdog/stores`, with large contents in files next to it, readable only by the user (0600). It's **not encrypted.** So it can be read by
 
 - every program that runs as the user, unless it's sandboxed;
 - the administrator;
@@ -239,7 +239,7 @@ Mutter doesn't support data control, not even in 51.1 [T]. There are three other
 
 1. **XWayland: chosen.** Mutter mirrors the clipboard for X11 programs, and unlike KWin and Hyprland it doesn't require them to have the focus. In a private Mutter 51.1, an X11 program without a window was told about a copy made by a Wayland program,
    saw all formats including the password mark, and read the text. What it put on the clipboard itself was readable in Wayland [T]. The code is the same in 46.2 and 50.1 apart from details [S], but those versions weren't tried. Nothing has to be installed.
-2. **An extension.** CopyQ ships one. It has to be installed and enabled by the user, and each GNOME version can break it. It's only needed where there's no XWayland, and for the name of the program: `pinning@everything` could report which window
+2. **An extension.** CopyQ ships one. It has to be installed and enabled by the user, and each GNOME version can break it. It's only needed where there's no XWayland, and for the name of the program: `pinning@pdog` could report which window
    had the focus when something was copied. That's optional and comes later.
 3. **The RemoteDesktop portal.** It only grants access to the clipboard together with a remote control session, which the user has to allow, and which GNOME displays the whole time. Not suitable.
 
@@ -313,7 +313,7 @@ Each step is usable by itself.
 4. X11 for GNOME, then Windows.
 5. The source program, the web page. Running in the background comes from the program's own setting.
 
-bin/everything doesn't use the store yet, only its own file with what is open. Step 2 is the first that does.
+bin/pdog doesn't use the store yet, only its own file with what is open. Step 2 is the first that does.
 
 ## Open questions
 

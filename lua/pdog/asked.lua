@@ -7,12 +7,12 @@
 --   put(paths, token) -> true, or nil and why. token: allows the new windows to come to the front (window.window's ask_to_show), or nil
 --   put_given(text, token): the same for something that was dropped on another program, as pdog.handed_over reads it
 --   asked.action_in(args) -> id, arguments, the other args: reads `do ID [ARGUMENTS]`
---   put_action(id, args, token, ticket): the same for an action that needs no window (`everything do ID [ARGUMENTS]`). args: a JSON object as text, or ""
+--   put_action(id, args, token, ticket): the same for an action that needs no window (`pdog do ID [ARGUMENTS]`). args: a JSON object as text, or ""
 --     ticket: by which whoever asks waits for the action's result (pdog.starting.answers); "" if nobody waits
 --     -> true, nil and the path of the file that carries it, which whoever gives up waiting removes again; or nil and why
 --   asked.TAKES_INPUT: the actions that take the standard input of their start as the thing they're about
 --   asked.input_path(directory, ticket): where that input is handed over, in the same directory
---   asked.EXIT: how `everything do` ends, by what became of its action (docs/asking.md)
+--   asked.EXIT: how `pdog do` ends, by what became of its action (docs/asking.md)
 --   take() -> all requests since the last call, oldest first, and removes them. One that can't be removed isn't taken, as it would be again each time
 local on_disk = require("files.on_disk")
 local taking = require("loose.taking")

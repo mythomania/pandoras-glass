@@ -3,7 +3,7 @@
 `lua/annotated_lua/javascript/` compiles the UI's Lua modules to JavaScript, so that a web page can run the same UI code as a window. The page then responds to clicks and keys without waiting for the network, and only data is transferred.
 The type checker provides the types that make this possible.
 
-- `bin/everything start=annotated_lua.run page.lua DIR [handed=FILE:TYPE] [one=FILE.js] [FILE.lua]...` compiles the modules that a page uses. `one=` bundles everything into one file.
+- `bin/pdog start=annotated_lua.run page.lua DIR [handed=FILE:TYPE] [one=FILE.js] [FILE.lua]...` compiles the modules that a page uses. `one=` bundles everything into one file.
 - `lua/annotated_lua/to_js.lua` is the command-line compiler, `lua/annotated_lua/javascript/compile.lua` the module.
 - `lua/annotated_lua/all.lua` compiles the modules that `page/` imports and all `*_carried.lua` modules, so a construct that the compiler refuses is an error there, too.
 - What was compiled is kept (`lua/annotated_lua/cache.lua`): the JavaScript of a module depends on its source and on the sources of everything that it requires, directly or not. An unchanged tree takes under 1 s, a changed module 3 to 4 s, and one that almost everything uses, such as `lua/results.lua`, about 10 s, like a full build.
@@ -46,7 +46,7 @@ What JavaScript itself provides has its types in the files of `lua/annotated_lua
 null becomes nil in what a field or a call gives, but not in what a callback gets.
 
 A program that loads our code calls a function of it, such as `activate`. `lua/annotated_lua/to_js.lua entry=FILE:FUNCTION` makes `entry.js` for that (`lua/annotated_lua/javascript/entry.lua`): it imports the modules that the types of the function's first
-parameter belong to, hands them over, and exports the function with the other parameters. So the Lua gets only what it is handed there, too. `bin/everything start=annotated_lua.run extension.lua FILE` makes the extension for VS Code this way (types.md, "In an editor").
+parameter belong to, hands them over, and exports the function with the other parameters. So the Lua gets only what it is handed there, too. `bin/pdog start=annotated_lua.run extension.lua FILE` makes the extension for VS Code this way (types.md, "In an editor").
 
 ### Limits
 
@@ -104,7 +104,7 @@ Where both have a function, it names as many parameters, also the constructor of
 
 The line connects the page to the program's data over a WebSocket. It was built for the song example and only carries records of functions. Its replacement for the real interfaces is `web.carried` and `lua/in_page/asking.lua`, described in interfaces.md, "From elsewhere". `lua/web/line.lua` and `page/line.js` are the two sides.
 
-In a window, the UI calls the data objects directly. In a page, it calls proxies of the same type, which `bin/everything start=annotated_lua.run page.lua … handed=FILE:TYPE` generates, together with the checked Lua module for the other side. The type determines the kind of each function:
+In a window, the UI calls the data objects directly. In a page, it calls proxies of the same type, which `bin/pdog start=annotated_lua.run page.lua … handed=FILE:TYPE` generates, together with the checked Lua module for the other side. The type determines the kind of each function:
 
 | Kind | Signature | In the page |
 |---|---|---|
@@ -158,7 +158,7 @@ starts with a new `page`. A program that passes `records` stores the numbers, so
 
 ## Tests
 
-`lua/annotated_lua/javascript/tests/` is the compiler's guard against regressions. `bin/everything start=annotated_lua.run javascript/tests/all.lua` runs it, by hand after a change to the compiler. `lua/annotated_lua/all.lua` and `lua/annotated_lua/page.lua` don't run it and need neither Node nor TypeScript: a build doesn't depend on it. It skips tools that aren't installed and says which. It finds them in the environment: `node` and `tsc` on `PATH`, the browsers in `CHROMIUM` and `FIREFOX` or else on `PATH`. `flake.nix` declares them (Node 24, TypeScript 7, Chromium, Firefox) and `flake.lock` pins them: `nix develop --command bin/everything start=annotated_lua.run javascript/tests/all.lua` runs it with them, and `.envrc` loads the same shell for whoever has nix-direnv. It runs the same programs in LuaJIT, Node and browsers and compares the output. `pairs` runs in random order, to find code that depends on it.
+`lua/annotated_lua/javascript/tests/` is the compiler's guard against regressions. `bin/pdog start=annotated_lua.run javascript/tests/all.lua` runs it, by hand after a change to the compiler. `lua/annotated_lua/all.lua` and `lua/annotated_lua/page.lua` don't run it and need neither Node nor TypeScript: a build doesn't depend on it. It skips tools that aren't installed and says which. It finds them in the environment: `node` and `tsc` on `PATH`, the browsers in `CHROMIUM` and `FIREFOX` or else on `PATH`. `flake.nix` declares them (Node 24, TypeScript 7, Chromium, Firefox) and `flake.lock` pins them: `nix develop --command bin/pdog start=annotated_lua.run javascript/tests/all.lua` runs it with them, and `.envrc` loads the same shell for whoever has nix-direnv. It runs the same programs in LuaJIT, Node and browsers and compares the output. `pairs` runs in random order, to find code that depends on it.
 
 - `forms.lua` combines every kind of value with every way it can reach every use. This finds errors that random functions don't.
 - `random.lua` writes random typed modules, made so that the two languages would differ if the compiler were careless; what they say has to be the same in LuaJIT and Node.

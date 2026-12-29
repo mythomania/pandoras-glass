@@ -57,7 +57,7 @@ local M = {}
 
 M.PLACE, M.TITLE = "shelf", "Shelf"
 -- Offered together with things from the shelf.
-M.MARK = "application/x-everything-shelf"
+M.MARK = "application/x-pdog-shelf"
 local HISTORY = "copies"
 -- Larger files in temporary folders stay references (bytes).
 local MOST_KEPT = 64 * 2 ^ 20

@@ -5,7 +5,7 @@
 --
 -- What each source is handed: a way to read files and folders (software.source's Disk, over the files of this computer), and for Nix the store's database, opened
 -- for reading in a process of its own (linux.databases). No program of a package manager is run.
--- EVERYTHING_SYSTEM_ROOT: a path that stands before the system's own folders (/run/current-system, /nix, /var/lib, /lib, /etc), as --root of dpkg, pacman and apk:
+-- PDOG_SYSTEM_ROOT: a path that stands before the system's own folders (/run/current-system, /nix, /var/lib, /lib, /etc), as --root of dpkg, pacman and apk:
 -- the software of a system that is mounted there is listed instead of this one's. A person's own folders stay those of the environment.
 local abilities = require("computer.abilities")
 local icon_files = require("applications.icon_files")
@@ -28,7 +28,7 @@ return function(o)
 	local files = sys.files
 	local open_database = sys.open_database
 	if not open_database then return nil end
-	local root = (getenv("EVERYTHING_SYSTEM_ROOT") or ""):gsub("/+$", "")
+	local root = (getenv("PDOG_SYSTEM_ROOT") or ""):gsub("/+$", "")
 	local home = o.home
 	local tools = { now_ms = sys.now_ms, wake = sys.wake } --: is(tools, results.Tools)
 	local disk = { read_file = function(path) return (files.read_file(path)) end, read_beginning = function(path, count)

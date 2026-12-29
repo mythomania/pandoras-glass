@@ -6,7 +6,7 @@ local START = "lua/writing/language_server_start.lua"
 local PROGRAMS = { x86_64 = { "ld-musl-x86_64.so.1", "luajit-bin" }, aarch64 = { "ld-musl-aarch64.so.1", "luajit-aarch64-bin" } }
 --: is(PROGRAMS, Map(String, List(String)))
 
-local entry = { setting_name = "everything_lua", people_name = "The Lua type checker", of_languages = { "lua" }, language_ids = { lua = "lua" }, root_names = { START }, needs_root = true, find_start = function(root, lookup)
+local entry = { setting_name = "pdog_lua", people_name = "The Lua type checker", of_languages = { "lua" }, language_ids = { lua = "lua" }, root_names = { START }, needs_root = true, find_start = function(root, lookup)
 	--: is(root, String); is(lookup, server_entry.StartLookup)
 	local names = PROGRAMS[lookup.for_processor]
 	local loader, luajit = names and names[1], names and names[2]

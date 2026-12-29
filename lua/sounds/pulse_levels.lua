@@ -45,7 +45,7 @@ local sound_graph = require("sounds.sound_graph")
 
 local M = {}
 
-M.MARK = "everything.level_meter"
+M.MARK = "pdog.level_meter"
 local RATE = 25
 local ANY = pulse.ANY
 

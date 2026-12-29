@@ -235,7 +235,7 @@ only told if no text that it is about has changed since. That of Lua says nothin
 | `clangd` | C, C++ | uses in files that aren't open need a `compile_commands.json`. Headers that only another compiler knows aren't found |
 | `typescript` | TypeScript, JavaScript | `tsc` of version 7 or later, as installed for the person; one in the project isn't used |
 | `nixd` | Nix | what is in the file; it isn't given nixpkgs, so it doesn't know packages and options |
-| `everything_lua` | Lua in a copy of this repository | that copy's own checker (types.md, "In an editor") |
+| `pdog_lua` | Lua in a copy of this repository | that copy's own checker (types.md, "In an editor") |
 
 - **One server for each folder that belongs together,** shared by its open texts: the nearest folder above the file with `.git`, else with a file that the entry names, else the file's own. Never the home folder or one above it.
 - **It starts** with "Edit" or when a definition, uses or suggestions are asked for, not by opening a file or resting the pointer on it. It ends with the last window of a text that it has open.

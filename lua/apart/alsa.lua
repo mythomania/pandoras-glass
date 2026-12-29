@@ -291,7 +291,7 @@ return function(outside)
 		if not client then
 			local ok, library = pcall(ffi.load, "libjack.so.0")
 			if not ok then return end
-			jack, client = library, library.jack_client_open("everything", ONLY_IF_RUNNING, nil)
+			jack, client = library, library.jack_client_open("pdog", ONLY_IF_RUNNING, nil)
 			if client == nil then
 				client = nil
 				return

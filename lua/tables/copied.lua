@@ -12,7 +12,7 @@ local M = {}
 --: local Value = tables.Value
 --: local Json = json.Json
 
-M.OWN = "application/x-everything-cells"
+M.OWN = "application/x-pdog-cells"
 
 local function to_json(value)
 	--: is(value, Value)

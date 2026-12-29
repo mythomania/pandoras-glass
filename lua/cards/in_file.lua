@@ -21,7 +21,7 @@ local M = {}
 --: Block = { name = String, uid = String, text = String }
 --: Whole = { head = String, blocks = List(Block), foot = String }
 
-local HEAD = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//everything//calendars//EN\r\n"
+local HEAD = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//pdog//calendars//EN\r\n"
 
 local function split(text, kind)
 	--: is(text, String)

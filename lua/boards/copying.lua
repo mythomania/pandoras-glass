@@ -21,7 +21,7 @@ local M = {}
 --: local Item = boards.Item
 --: local Edit = boards.Edit
 
-M.TYPE = "application/x-everything-board"
+M.TYPE = "application/x-pdog-board"
 -- In units of the board: what a card is larger than the text in it.
 local CARD_EDGE = 32
 

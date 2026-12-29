@@ -23,10 +23,10 @@ is named by platform (`windows-x86_64`), not by processor.
 **Building.** `bin/luajit lua/built_from_source/luajit.lua bin windows-x86_64` and `bin/luajit lua/built_from_source/native.lua native/windows-x86_64 windows-x86_64`, with a cross compiler of MinGW-w64 on any system. What comes out needs nothing but what Windows
 has. LuaJIT's manifest makes file names UTF-8, lifts the limit of 260 characters, and has the density of each screen told.
 
-**What has to be shipped**: `bin/*.exe`, `bin/lua` (LuaJIT's own Lua files, for `luajit.exe -jdump` and the like), `native/windows-x86_64`, `lua`, `data` and `lua/bind/from_headers/keep.lua`. Without `data/c/kept/*.windows-x86_64` all bindings are made anew at each start. `bin/everything.exe` starts the program without a console, with files and folders to open as arguments, and says "Starting Everything…" if there is no window after 1.5 s; what goes wrong
-is in a message box and in `%LOCALAPPDATA%\everything\log.txt`.
+**What has to be shipped**: `bin/*.exe`, `bin/lua` (LuaJIT's own Lua files, for `luajit.exe -jdump` and the like), `native/windows-x86_64`, `lua`, `data` and `lua/bind/from_headers/keep.lua`. Without `data/c/kept/*.windows-x86_64` all bindings are made anew at each start. `bin/pdog.exe` starts the program without a console, with files and folders to open as arguments, and says "Starting Pandora's Glass…" if there is no window after 1.5 s; what goes wrong
+is in a message box and in `%LOCALAPPDATA%\pdog\log.txt`.
 
-**Its own folders**: settings in `%APPDATA%\everything`; state, data and what can be made again below `%LOCALAPPDATA%\everything`.
+**Its own folders**: settings in `%APPDATA%\pdog`; state, data and what can be made again below `%LOCALAPPDATA%\pdog`.
 
 **Waiting.** One completion port for all: connections, pipes, folders that change, the ends of programs and what happened to a window arrive there, and `wait` asks it. So there's no limit of 64 sources,
 and nothing is asked again and again.
@@ -44,7 +44,7 @@ What has no such wall refuses: nothing runs with all rights because the wall was
 - It can use nothing of windows (win32k is switched off), start nothing, and load no library that Microsoft hasn't signed once ours are loaded. From then on it can make no code. Its job ends it with this program, and limits its memory.
 - It has three handles: the file, only to read and with a place of its own; a pipe; and memory that both have. What isn't a file, such as a picture in a page or a text to be colored, becomes one in the temporary folder, and is gone when it's closed, also if the program is killed. After a power cut it stays.
 - It says itself whether all of that is so (`shut_lock`), before it reads the first byte. If one is missing, the picture isn't opened, and the reason is told.
-- To read this program's own files, all of them share one right that is made of a name ("everythingProgramFiles"). It's put into the access list of the program's folder at the first start, for good (0.3 s). In `C:\Program Files`, containers can read anyway. Where neither is
+- To read this program's own files, all of them share one right that is made of a name ("pdogProgramFiles"). It's put into the access list of the program's folder at the first start, for good (0.3 s). In `C:\Program Files`, containers can read anyway. Where neither is
   so, as in a folder on `C:\` that an administrator made, nothing is opened.
 - Windows starts no container without a profile (ERROR_FILE_NOT_FOUND), but only the start needs it: it's deleted right after, so nothing is left if somebody kills this program.
 
@@ -70,14 +70,14 @@ handed over to Windows, so it's still there. There's no selection that middle cl
 **What is the same.** Interfaces are files of their own that need no impl: `files/on_disk.lua`, `waiting.lua`, `commands/running.lua`, `companions.lua`, `terminals/starting.lua`, `window/*`. `lua/computer.lua`
 picks the impls. Both systems make a `Computer` (`lua/computer/abilities.lua`). What only one of them has is an Optional field there, which the other one has to name as nil, not one that does nothing.
 
-**"Open with"** (`data/c/win/source/open_with.c`): two actions in the command palette add the program to those menus and remove it again. It's only written for this user (`HKCU\Software\Classes\Applications\everything.exe`), needs no administrator, and never makes the program the one that opens something: that is asked by Windows alone.
+**"Open with"** (`data/c/win/source/open_with.c`): two actions in the command palette add the program to those menus and remove it again. It's only written for this user (`HKCU\Software\Classes\Applications\pdog.exe`), needs no administrator, and never makes the program the one that opens something: that is asked by Windows alone.
 
 **Hidden files.** What has Windows' attribute "hidden" (`desktop.ini`, `AppData`) is treated as names with a dot in front are.
 
 **Colors of code** (`data/c/colors/source/colors.c`) run in the process that reads pictures, so the grammars are loaded before it shuts its last door. What isn't there on Windows: POSIX' regular expressions, for which musl's are built in; and loading a library from memory, so grammars have to be .dll files on the disk.
 Where nobody has looked at a grammar, as with a person's own, it isn't loaded: on Linux it's shut in further before that, and here that isn't built.
 **The 103 grammars aren't in the repository, only in the download** (below). They have 151 MB, or 12.7 MB packed one by one. `bin/luajit lua/built_from_source/native.lua native/windows-x86_64 windows-x86_64 languages` builds them, packed, in about 3 minutes; without them texts are plain.
-Each is unpacked into `%LOCALAPPDATA%\everything\cache\languages` when a text first needs it (`lua/writing/unpacking.lua`), by a process of its own. Its SHA-256 has to be the one in `languages/checksums.txt`. That's also looked at once in each run of the program for one that was already there. Those of an older version are removed.
+Each is unpacked into `%LOCALAPPDATA%\pdog\cache\languages` when a text first needs it (`lua/writing/unpacking.lua`), by a process of its own. Its SHA-256 has to be the one in `languages/checksums.txt`. That's also looked at once in each run of the program for one that was already there. Those of an older version are removed.
 
 **The trash** is Windows' own, by `IFileOperation`. Its **files are the thing that was listed**: a handle that lets nobody rename or remove it (`hold`), and NTFS' number, which counts up when it's used again. Two names can't be exchanged in one step there.
 
@@ -92,7 +92,7 @@ It takes what git has, so what isn't added yet is missing. The same commit gives
 - **It isn't signed.** Windows shows "Unknown publisher" the first time, and the person has to choose "Run". A signature needs a certificate, which costs money each year.
 - **Whoever publishes it** has to put the sources of FFmpeg beside it (`data/built_from_source/sources.txt`), as the LGPL wants. Nothing has been published.
 - There's no installer, and no entry in the Start menu.
-- **The icon** (`data/built_from_source/windows/everything.ico`) is three cards of clear glass, fanned out, drawn by `lua/windows/packaged/icon.lua`. `lua/built_from_source/luajit.lua` puts whatever is in that file into `everything.exe`.
+- **The icon** (`data/built_from_source/windows/pdog.ico`) is three cards of clear glass, fanned out, drawn by `lua/windows/packaged/icon.lua`. `lua/built_from_source/luajit.lua` puts whatever is in that file into `pdog.exe`.
 
 ## What was seen
 
@@ -114,13 +114,13 @@ The download was unpacked with Explorer on Windows 11, with the mark of a file f
 On Windows 11 a program in a container was refused: reading or writing the person's files, making some in their folders or in `Public`, writing what was given for reading, reading this program's memory or ending it, the clipboard, seeing any window, 127.0.0.1 (also with a network), and changing what starts with Windows.
 
 What surprises there:
-- **Defender looks at every file that is new to it.** The first start after installing took 10 to 25 s, the first colors half a minute, and the first picture after that, or after the computer was started, up to 30 s. Later a picture takes 0.1 s. So a process that hasn't started yet has 5 minutes, and only one that has started is given up on after 30 s in which it did nothing. What takes longer than 0.6 s to open says "Opening …" (nobody saw that yet on Windows). A new `everything.exe` is held back before it runs at all, for 18 s once: nothing of ours can say anything then.
+- **Defender looks at every file that is new to it.** The first start after installing took 10 to 25 s, the first colors half a minute, and the first picture after that, or after the computer was started, up to 30 s. Later a picture takes 0.1 s. So a process that hasn't started yet has 5 minutes, and only one that has started is given up on after 30 s in which it did nothing. What takes longer than 0.6 s to open says "Opening …" (nobody saw that yet on Windows). A new `pdog.exe` is held back before it runs at all, for 18 s once: nothing of ours can say anything then.
 - A window that another program starts out of the blue doesn't get the keyboard: Windows only lets it blink in the taskbar.
 
 ## Whether shutting in holds on a computer
 
-1. Put the program where it is to be, such as `C:\Users\NAME\AppData\Local\Programs\everything`.
-2. Open a terminal without administrator's rights, go to that folder, and run `bin\luajit.exe tools\windows\shut.lua C:/Users/NAME/AppData/Local/Programs/everything` (with "/").
+1. Put the program where it is to be, such as `C:\Users\NAME\AppData\Local\Programs\pdog`.
+2. Open a terminal without administrator's rights, go to that folder, and run `bin\luajit.exe lua\windows\packaged\shut.lua C:/Users/NAME/AppData/Local/Programs/pdog` (with "/").
 3. It starts a process just as for a picture, which tries to get out, and says "let" or "refused" for each thing. The last line has to be **"It holds."** "WRONG" is beside each that isn't as it has to be: then Windows' version (`winver`) and all that it said are what we need.
    "Windows can't shut it in" means that no picture is opened there, and nothing is at risk.
 4. Open a picture in the program. If it isn't seen, its window says why.

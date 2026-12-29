@@ -91,7 +91,7 @@ end
 
 function M.serve(o)
 	--: is(o, Options)
-	local files = files_of.new({ ["base.css"] = pages.BASE, ["everything.js"] = o.script })
+	local files = files_of.new({ ["base.css"] = pages.BASE, ["pdog.js"] = o.script })
 	local names, count = {}, 0 --: is(names, Map(String, String))
 	local function name_of(path)
 		--: is(path, String)
@@ -119,12 +119,12 @@ function M.serve(o)
 		local look, at = look_for_page(o.look(), name_of), AT
 		if one and one.shows then at = AT .. one.shows end
 		local scripts = {} --: is(scripts, List(String))
-		if one then scripts[1] = files:address("everything.js") end
-		return pages.html({ title = "Everything", look = {}, top = {}, main = { kind = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
+		if one then scripts[1] = files:address("pdog.js") end
+		return pages.html({ title = "Pandora's Glass", look = {}, top = {}, main = { kind = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
 			styles = { files:address("base.css") }, scripts = scripts, first = '{"look":' .. json.text(look) .. ',"begins":' .. json.any_text(at) .. ',"name":' .. json.any_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
 	end
 	--: is_function(page, { String }, { String })
-	handing, why = o.web:hand_out({ name = "everything", port = o.port, places = o.places, devices = o.devices, keep = o.keep, origins = function(port)
+	handing, why = o.web:hand_out({ name = "pdog", port = o.port, places = o.places, devices = o.devices, keep = o.keep, origins = function(port)
 		local all = {} --: is(all, List(String))
 		for i, one in ipairs(o.bases) do all[i] = one end
 		all[#all + 1] = ("http://localhost:%d"):format(port)

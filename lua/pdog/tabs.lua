@@ -76,7 +76,7 @@ local OF_WINDOW = { "session", "place" } --: is(OF_WINDOW, List(String))
 -- In the state of a tab that moves to another window: its view goes on with what it was doing (way.Around's goes_on). Never kept.
 local GOES_ON = "goes_on"
 -- What a dragged tab is offered as, only within this program: the id of its window, in digits.
-local TAB = "application/x-everything-tab"
+local TAB = "application/x-pdog-tab"
 -- "Go to tab 1" to "Go to tab 9".
 local NUMBERED = 9
 

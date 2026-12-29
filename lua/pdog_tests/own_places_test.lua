@@ -11,7 +11,7 @@ local function places(home, run, on_disk)
 		own.is_in_memory = function() return not on_disk end
 		return own
 	end }, { __index = support.files })
-	return require("linux.own_places")(support.libc, support.memory, files, function(name) return ({ HOME = home, XDG_RUNTIME_DIR = run })[name] end, "everything")
+	return require("linux.own_places")(support.libc, support.memory, files, function(name) return ({ HOME = home, XDG_RUNTIME_DIR = run })[name] end, "pdog")
 end
 local function made(...) assert(support.run(5, "mkdir", "-p", ...)) end
 local function rights(mode, ...) assert(support.run(5, "chmod", mode, ...)) end
@@ -35,9 +35,9 @@ end
 
 function T.a_stand_in_has_what_was_kept_and_stays_for_the_next_start()
 	local own = support.directory()
-	local state = own.path .. "/home/.local/state/everything"
+	local state = own.path .. "/home/.local/state/pdog"
 	made(state .. "/stores", own.path .. "/run")
-	own.write("home/.local/state/everything/open.json", "before")
+	own.write("home/.local/state/pdog/open.json", "before")
 	rights("500", state)
 	local first, second = assert(places(own.path .. "/home", own.path .. "/run", true).own_place("state")), assert(places(own.path .. "/home", own.path .. "/run", true).own_place("state"))
 	eq(first.is_stand_in, true) eq(first.is_lasting, false) eq(first.stands_for, state) eq(first.why_stood_in ~= nil, true)
@@ -47,7 +47,7 @@ function T.a_stand_in_has_what_was_kept_and_stays_for_the_next_start()
 	first.begin_stand_in()
 	eq(support.files.read_file(first.place_path .. "/open.json"), "before")
 	assert(support.files.replace_file(first.place_path .. "/open.json", "after"))
-	eq(own.read("home/.local/state/everything/open.json"), "before")
+	eq(own.read("home/.local/state/pdog/open.json"), "before")
 	-- The next one that can't write either goes on with it.
 	local next_one = assert(places(own.path .. "/home", own.path .. "/run", true).own_place("state"))
 	next_one.begin_stand_in()
@@ -62,7 +62,7 @@ end
 -- The one that runs and another start can find the folder in another state.
 function T.what_another_start_hands_over_is_found_where_it_could_write()
 	local own = support.directory()
-	local home, run, state = own.path .. "/home", own.path .. "/run", own.path .. "/home/.local/state/everything"
+	local home, run, state = own.path .. "/home", own.path .. "/run", own.path .. "/home/.local/state/pdog"
 	made(state, run)
 	local runs = assert(places(home, run, true).own_place("state"))
 	eq(#runs.other_paths(), 0)
@@ -86,9 +86,9 @@ end
 function T.what_several_instances_share_stays_as_long_as_one_uses_it()
 	local own = support.directory()
 	local home, run = own.path .. "/home", own.path .. "/run"
-	local data, cache = home .. "/.local/share/everything", home .. "/.cache/everything"
+	local data, cache = home .. "/.local/share/pdog", home .. "/.cache/pdog"
 	made(data, cache, run)
-	own.write("home/.local/share/everything/things.txt", "on the disk")
+	own.write("home/.local/share/pdog/things.txt", "on the disk")
 	rights("500", data, cache)
 	local first, second = places(home, run, true), places(home, run, true)
 	local shared, cached = assert(first.own_place("data")).place_path, assert(first.own_place("cache")).place_path
@@ -117,8 +117,8 @@ end
 
 function T.without_any_folder_in_memory_there_is_still_a_path()
 	local choose = own_places.new(support.files.on_disk(), support.files.random, support.memory.view, function() return nil end)
-	local place = choose("/proc/none/everything", function() return "nothing" end)
-	eq(place.place_path, "/proc/none/everything") eq(place.is_lasting, false) eq(place.why_stood_in ~= nil, true)
+	local place = choose("/proc/none/pdog", function() return "nothing" end)
+	eq(place.place_path, "/proc/none/pdog") eq(place.is_lasting, false) eq(place.why_stood_in ~= nil, true)
 end
 
 function T.what_fails_to_be_saved_is_told_until_it_is_saved()
@@ -139,7 +139,7 @@ end
 
 -- Without a compositor it goes as far as opening the first window.
 function T.the_program_starts_whatever_it_cant_write_to()
-	for _, denied in ipairs({ "home", "home/.local/state/everything", "home/.local/share/everything", "home/.cache/everything", "home/.config/everything" }) do
+	for _, denied in ipairs({ "home", "home/.local/state/pdog", "home/.local/share/pdog", "home/.cache/pdog", "home/.config/pdog" }) do
 		local own = support.directory()
 		made(own.path .. "/run", own.path .. "/" .. denied)
 		rights("700", own.path .. "/run") rights("500", own.path .. "/" .. denied)

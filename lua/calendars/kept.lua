@@ -745,7 +745,7 @@ function M.of(options)
 		local problem = rule and set_rule(own, rule, start)
 		if problem then return not_now(told, problem) end
 		fields.put(whole, "VERSION", fields.property("2.0", nil))
-		fields.put(whole, "PRODID", fields.property("-//everything//calendars//EN", nil))
+		fields.put(whole, "PRODID", fields.property("-//pdog//calendars//EN", nil))
 		fields.put_inner(whole, "VEVENT", { own })
 		add_zone(whole, start)
 		return add({ uid = uid, text = text_of(whole) }, tell(start.clock, told))

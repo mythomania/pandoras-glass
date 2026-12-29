@@ -4,7 +4,7 @@ entry win win 1 windows-x86_64 win.h ; data/c/win/ data/c/LIBC/ ; data/c/claims/
 file 0f7df6be8123b0b6
 input 5b326656fe7c5862 data/c/claims/win/looked-up.claims
 input - data/c/win/stddef.h
-input 82c58045df5780dd data/c/win/win.h
+input 9567c4ee6d90582c data/c/win/win.h
 input 72faca084c790765 data/c/windows/stddef.h
 input 580ffd3eaed13f4d lua/bind/cells.lua
 input 0950cdbcc0663eb7 lua/bind/checks.lua

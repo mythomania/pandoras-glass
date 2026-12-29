@@ -3,7 +3,7 @@
 --   starting(outside, how) -> whether all went well, as the program says. how:
 --     program: its path in this folder. arguments: a list
 --     files, root: files.on_disk and the absolute path of the repository, or nil: those of outside.programs()
---     kept_in: { directory, most }: where results are kept, as cache.lua takes it, or nil: in $XDG_CACHE_HOME/everything-check or ~/.cache/everything-check. false: nowhere
+--     kept_in: { directory, most }: where results are kept, as cache.lua takes it, or nil: in $XDG_CACHE_HOME/pdog-check or ~/.cache/pdog-check. false: nowhere
 --     more: { [name] = value }: what else the program is handed
 --
 -- A program is a file, which is handed this as its `...`, and returns whether all went well:
@@ -82,7 +82,7 @@ local function usual_place(outside)
 		local home = outside.getenv("HOME")
 		base = home and home:sub(1, 1) == "/" and home .. "/.cache"
 	end
-	return base and outside.luajit.os ~= "Windows" and { directory = base .. "/everything-check/", most = MOST_KEPT } or nil
+	return base and outside.luajit.os ~= "Windows" and { directory = base .. "/pdog-check/", most = MOST_KEPT } or nil
 end
 
 return function(outside, how)

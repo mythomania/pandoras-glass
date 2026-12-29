@@ -30,7 +30,7 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - name: Test
-        run: bin/everything start=annotated_lua.run all.lua --check
+        run: bin/pdog start=annotated_lua.run all.lua --check
       - name: Test (what is kept of the libraries is what would be derived)
         run: bin/luajit lua/bind/from_headers/keep.lua compare
 
@@ -51,7 +51,7 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - name: Test
-        run: bin/everything start=annotated_lua.run tests/all.lua
+        run: bin/pdog start=annotated_lua.run tests/all.lua
 
   # The guard collection of the compiler to JavaScript, with Node, TypeScript, Chromium and Firefox from the
   # development shell of flake.nix, as flake.lock pins them.
@@ -62,4 +62,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v31
       - name: Test
-        run: nix --extra-experimental-features 'nix-command flakes' develop --command bin/everything start=annotated_lua.run javascript/tests/all.lua
+        run: nix --extra-experimental-features 'nix-command flakes' develop --command bin/pdog start=annotated_lua.run javascript/tests/all.lua

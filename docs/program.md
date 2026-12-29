@@ -1,6 +1,6 @@
 # The program
 
-The desktop app in `lua/pdog/`, started with `bin/everything`. What is settled is in settled.md; the rest here was concluded by an LLM. Pictures, texts, folders, tables and structured data (such as JSON) are shown. *The log isn't built.*
+The desktop app in `lua/pdog/`, started with `bin/pdog`. What is settled is in settled.md; the rest here was concluded by an LLM. Pictures, texts, folders, tables and structured data (such as JSON) are shown. *The log isn't built.*
 
 **Each window shows one thing** and nothing else. The search window opens with a shortcut and closes again. It also opens at the start if there are no windows to restore.
 
@@ -214,19 +214,19 @@ transparent_picture_background = "checkerboard"
 **Files are only written by "Save".** Closing a window and "Quit" don't ask. Unsaved changes are kept, restored when the thing is opened again, indicated below its name, and can be discarded with "Discard changes". State without unsaved changes is deleted after 60 days.
 If another program has changed the file, it isn't overwritten: the window offers "Overwrite with my version" and "Load the version on disk". The old content of a picture goes to the trash first.
 
-**State** is in `$XDG_STATE_HOME/everything/`:
+**State** is in `$XDG_STATE_HOME/pdog/`:
 
 - `open.json` has the open windows, with selection, scroll position, size, position and undo steps; what was open before; and how often actions were used. What the user chooses is in the settings instead. It contains no passwords. It's written one second after a change, and immediately after an action. If it can't be read, it's left alone and `open.new.json` is used.
 - Typed text has one file per text (`journal.lua`, `written.lua`): the original content, then one line per step. A long content comes as it is, after a line that says how many bytes it has, and so does a long text that a step removed or put in: the program reads it from there when it's undone, instead of keeping it in memory. Each new start of the file copies them over before the old file is deleted. A step is written when the next one begins or after a one-second pause. If the program is killed, the last word can be missing; after a power failure, also what the disk hadn't stored yet, because the program doesn't wait for the disk.
 
 **When its folders can't be written to,** the program starts all the same (`files/own_places.lua`, `linux/own_places.lua`). The start chooses a place for each folder and hands its path to whatever keeps something there:
 
-- The place is the folder itself, or a stand-in for it on a file system in memory: in `$XDG_RUNTIME_DIR`, or else in `/dev/shm/everything-UID`. SQLite, drafts and sockets need real paths, so what is in memory is files too, and nothing that writes has a case of its own for it.
+- The place is the folder itself, or a stand-in for it on a file system in memory: in `$XDG_RUNTIME_DIR`, or else in `/dev/shm/pdog-UID`. SQLite, drafts and sockets need real paths, so what is in memory is files too, and nothing that writes has a case of its own for it.
 - A stand-in begins with what can be read in the folder, except for the cache. That for the state or the data stays when the program ends, however it ends: the next start that can't write to the folder goes on with it. The file system in memory keeps it until the computer restarts, and `$XDG_RUNTIME_DIR` can be emptied when the user logs out.
 - **The next start that can write to the folder takes over what is only in the stand-in** (`pdog/starting/taking_over.lua`, `files/stand_ins.lua`), before it opens anything there. The stand-in goes, in one step, once all of it is in the folder, on the disk. If that fails, as on a full disk, the program goes on in the stand-in. An attempt that was cut off at any point is made good by the next one.
 - **If somebody else changed the folder meanwhile,** which the stand-in knows by how each file was when it was filled:
   - The session, typed text and drafts are joined (`pdog/joined_sessions.lua`). Of a text with two versions of unsaved changes, the one from memory becomes a draft, with its undo steps, and so does a draft of which there are two.
-  - The store of the clipboard history, the shelf, properties and saved searches can't be joined, as joining two histories of a store isn't built ([store](store.md)). The one in the folder stays in use. The other one is put beside it, whole, as `stores/everything.apart`, but the program shows it only as a file with tables. Other files that both changed are kept the same way.
+  - The store of the clipboard history, the shelf, properties and saved searches can't be joined, as joining two histories of a store isn't built ([store](store.md)). The one in the folder stays in use. The other one is put beside it, whole, as `stores/pdog.apart`, but the program shows it only as a file with tables. Other files that both changed are kept the same way.
   - The person is told of each of these once.
 - In the data folder nothing is replaced or removed: a file whose name is taken gets a number. So what was deleted in the stand-in is there again.
 - Instances with different `state=` share the stand-ins for the data and the cache. Each holds a lock (`flock`) on those that it uses, and only who has one alone may take it over or remove it. That for the cache is removed when the last one quits.
@@ -235,9 +235,19 @@ If another program has changed the file, it isn't overwritten: the window offers
 - The program is known by the path of the folder, not of the stand-in, so a second start finds the one that runs. Each start looks for itself whether the folder can be written to, and that can have changed since: the one that runs also takes what was handed over at the other places, and `do` also looks there for who answers.
 - Not built for Windows.
 
-**Updating while it runs.** `bin/everything` runs from a copy of its files in `$XDG_CACHE_HOME/everything/program`, so that modules, libraries and helpers loaded later are of the same version. The copy is named by the names, sizes and times of the files; it's made when there is none (about 95 MB, shared with the original on Btrfs and XFS), and the ones that nothing runs from are deleted then. When a window gets the focus, at most once a minute, the program looks whether the original has changed (`pdog/versions.lua`). Then "Restart to update" is the first button of each window and is in the search: it quits and starts the new version, with all windows as they were. A program in the Nix store runs from there, as it never changes. On Windows there's no copy yet.
+**Updating while it runs.** `bin/pdog` runs from a copy of its files in `$XDG_CACHE_HOME/pdog/program`, so that modules, libraries and helpers loaded later are of the same version. The copy is named by the names, sizes and times of the files; it's made when there is none (about 95 MB, shared with the original on Btrfs and XFS), and the ones that nothing runs from are deleted then. When a window gets the focus, at most once a minute, the program looks whether the original has changed (`pdog/versions.lua`). Then "Restart to update" is the first button of each window and is in the search: it quits and starts the new version, with all windows as they were. A program in the Nix store runs from there, as it never changes. On Windows there's no copy yet.
 
-**Moving and copying** uses the clipboard or dragging (`pdog/handed.lua`). Within the program, things are passed as themselves; to other programs, as files. "Cut" and "Paste" move, "Copy" and "Paste" copy, dragging moves. Content pasted without a target folder is saved in `$XDG_DATA_HOME/everything/things` and opened in a window. Files from other programs are copied. The [shelf](shelf.md) keeps things between two drags.
+**The program was called `everything`,** and so were its folders in `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME`, `$XDG_CACHE_HOME` and `$XDG_STATE_HOME`. As long as there is one of these, `bin/pdog` starts `pdog/starting/moving_folders.lua` before it creates anything:
+
+- Each folder gets its new name by one rename, and only where nothing has that name. If one can't be renamed, those that were go back, and the person is told. Where both exist, the new one is used and the person is told; for the cache, nothing is said.
+- Nothing moves while a program that uses these folders runs, or while part of the state or the data is only in memory. Whatever hasn't moved is used under its earlier name (`files/earlier_name.lua`), so a start then reaches an earlier version that runs, and the next start tries again.
+- After it, the start changes the paths of these folders in the session, in the table of kept things and in `settings.toml` (`pdog/starting/taking_over.lua`, `pdog/starting/moved_settings.lua`), and the name of the store. The setting `code_help.pdog_lua` gets its new name in the file at any start that finds the earlier one.
+
+- What else was stored under the earlier name is still read: links on boards (`everything:`), the formats of copies in the clipboard history, the mark of converted pictures, the current bookmark of jj repositories, the app's own sound connections, and the keys of devices that a page is shared with.
+- `bin/everything` starts `bin/pdog`, for "Restart to update" in a version from before and for shortcuts that people have made.
+- Not built for Windows, for which nothing has been published ([windows](windows.md)).
+
+**Moving and copying** uses the clipboard or dragging (`pdog/handed.lua`). Within the program, things are passed as themselves; to other programs, as files. "Cut" and "Paste" move, "Copy" and "Paste" copy, dragging moves. Content pasted without a target folder is saved in `$XDG_DATA_HOME/pdog/things` and opened in a window. Files from other programs are copied. The [shelf](shelf.md) keeps things between two drags.
 
 **Keys while dragging** (`drops` in `pdog/shipped.lua`, `pdog/dropping.lua`) are those of Windows' Explorer: Ctrl copies, Shift moves, Alt or Ctrl+Shift creates a symbolic link to the path. The window under the pointer says what the drop does ("Move to “Pictures”"), and changes it with the keys. Where there's no folder, a drop only opens things, whatever is held. Limits of Wayland:
 - The keys come from the window under the pointer. Hyprland reports them during a drag; sway doesn't, so there the ones held at the start of the drag count.
@@ -267,7 +277,7 @@ If another program has changed the file, it isn't overwritten: the window offers
 - **While something is held over a folder,** it's shown faded in its place there (`pdog/held.lua`): one file of this computer, or a picture of up to `max_drag_preview_megabytes` (16 MB; 0: never). It's read once the pointer has been over the window for 0.2 s, reading stops when it leaves, and nothing is written. Once shown, it keeps its space, and what moved under the pointer because of it isn't taken as the target until the pointer moves by 8 pixels.
 - **Empty space of the desktop:** "Accept drops on the desktop" puts a transparent surface below all windows (`pdog/drop_surface.lua`). It's off at first, as Wayland has one input region for the pointer and for drags: the wallpaper and a shell's own background get no clicks while it's on.
 - **Dragged out of a window of ours and let go on empty space, on Hyprland:** each item opens in a window of its own with its middle at the pointer (`tabbing.let_go`, which puts it where a dragged-out tab goes). Hyprland tells no "leave" when what is dragged goes where no surface is, and tells the drop to the surface that it left last, so at each drop its socket is asked where the pointer is (`wayland/window.lua`, `selections:check_drops`): if that isn't on the surface, the drop is told as a "leave", and a drag of ours ends with `ended(false, true)`. On other desktops such a drag ends like a canceled one, and nothing opens.
-- **A shell can pass on what was dropped on it:** `bin/everything drop=-` reads `{ "screen": name, "x": , "y": , "data": { type: base64 } }` from its input (`pdog/handed_over.lua`); `drop=FILE` reads it from a file. All types that were offered can be included. If the program isn't running, it's started and the command still ends at once. For quickshell, with `QtQuick`, `Quickshell`, `Quickshell.Io` and `Quickshell.Wayland`:
+- **A shell can pass on what was dropped on it:** `bin/pdog drop=-` reads `{ "screen": name, "x": , "y": , "data": { type: base64 } }` from its input (`pdog/handed_over.lua`); `drop=FILE` reads it from a file. All types that were offered can be included. If the program isn't running, it's started and the command still ends at once. For quickshell, with `QtQuick`, `Quickshell`, `Quickshell.Io` and `Quickshell.Wayland`:
 
 ```qml
 PanelWindow { // one per screen, such as an existing background window
@@ -288,7 +298,7 @@ PanelWindow { // one per screen, such as an existing background window
 	Process {
 		id: handOver
 		property string drop
-		command: ["/path/to/bin/everything", "drop=-"]
+		command: ["/path/to/bin/pdog", "drop=-"]
 		stdinEnabled: true
 		onStarted: { write(drop); stdinEnabled = false }
 		onExited: stdinEnabled = true
@@ -317,7 +327,7 @@ A folder that is in a Git repository says so. Nothing is committed, staged or fe
 
 "Connect to server…" in the search window takes an address: `sftp://[user@]host[:port][/path]`, `[user@]host:path` as `scp` writes it, or a host alone for the folder that the login leads to. An address with `sftp://` or `user@host:path` also works in the search window itself. The folder opens like any other, at the address `open/open_place={"address":…}/list/NAME…`, so a restart opens it again, saying "Not connected" until "Reconnect": only "Connect to server…", a saved server and "Reconnect" log in.
 
-The connection is the installed `ssh` program (`ssh -s … sftp`), one per server and user, so keys, the agent, `~/.ssh/config` and `known_hosts` are ssh's own, and a host name from the config is an address. Forwarding is off. What ssh asks (an unknown host key with its fingerprint, a password, a key's passphrase) comes through `bin/everything-askpass` to a question window; nothing that is typed there is kept. `lua/folders/remote.lua` keeps the logins, `lua/pdog/starting/remote.lua` starts them.
+The connection is the installed `ssh` program (`ssh -s … sftp`), one per server and user, so keys, the agent, `~/.ssh/config` and `known_hosts` are ssh's own, and a host name from the config is an address. Forwarding is off. What ssh asks (an unknown host key with its fingerprint, a password, a key's passphrase) comes through `bin/pdog-askpass` to a question window; nothing that is typed there is kept. `lua/folders/remote.lua` keeps the logins, `lua/pdog/starting/remote.lua` starts them.
 
 A server that stops answering is noticed within about a minute. Its windows say so, and nothing is asked of it again until "Reconnect", so that a window that reloads doesn't ask for a password by itself. "Disconnect from server" ends a login.
 
@@ -331,10 +341,10 @@ Servers have no trash: "Move to trash" says so, and "Delete permanently…" asks
 
 There is one process. "Quit" ends it, and the next start restores the windows, with the last used one in front. Starting it again opens the search window (`only_one`), so a system shortcut can be assigned to that.
 
-**Each process names itself** on Linux (`prctl`, `PR_SET_NAME`; `pdog/starting/process_names.lua` has the names): the main one is `everything`, a helper `everything-` and up to four letters for what it does, such as `everything-disk` or `everything-pdf`, as the kernel keeps 15 bytes. Otherwise `ps` and the list of running programs would show all of them as `ld-musl-x86_64.`, the loader that `bin/luajit` starts LuaJIT through. In that list, a name that a process gave itself wins over what its arguments say (`running/process_rows.lua`).
+**Each process names itself** on Linux (`prctl`, `PR_SET_NAME`; `pdog/starting/process_names.lua` has the names): the main one is `pdog`, a helper `pdog-` and up to four letters for what it does, such as `pdog-disk` or `pdog-pdf`, as the kernel keeps 15 bytes. Otherwise `ps` and the list of running programs would show all of them as `ld-musl-x86_64.`, the loader that `bin/luajit` starts LuaJIT through. In that list, a name that a process gave itself wins over what its arguments say (`running/process_rows.lua`).
 **A closed window can be reopened** with "Reopen closed window" (Ctrl+Shift+T), again and again for the ones closed before it, or from "Recently closed" in the search (`closed ` lists all). It returns with what a start restores: place, workspace, size, view, selection and undo steps. The last 25 are kept for 60 days, also across restarts (`pdog/recently_closed.lua`). Not in the list: windows that "Quit" ends, as the next start restores them; windows whose file was permanently deleted; and answered questions of other apps. Opening the file again in another way takes its window off the list. Browsers keep Ctrl+Shift+T for their own tabs, so a page has the action without a key.
 
-**`bin/everything PATH...`** opens files and folders in the running instance, or starts with them (`pdog/asked.lua`). Each start writes its request into `asked/` in the state folder before checking for a running instance, and then only notifies it. So nothing is lost if several are started at once, and other users of the computer can't make it open files, only the search window.
+**`bin/pdog PATH...`** opens files and folders in the running instance, or starts with them (`pdog/asked.lua`). Each start writes its request into `asked/` in the state folder before checking for a running instance, and then only notifies it. So nothing is lost if several are started at once, and other users of the computer can't make it open files, only the search window.
 The desktop's token for bringing a window to the front (`XDG_ACTIVATION_TOKEN`) is passed along.
 
 **Positions** are restored by the desktop if it supports xdg-session-management. For others, the program does it itself, including the workspace, without changing which workspace is visible:

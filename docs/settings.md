@@ -1,6 +1,6 @@
 # Settings
 
-All settings are in one file, `$XDG_CONFIG_HOME/everything/settings.toml`.
+All settings are in one file, `$XDG_CONFIG_HOME/pdog/settings.toml`.
 
 ```toml
 graphics_card = "auto"
@@ -135,11 +135,11 @@ To add a setting, add its line there and use it. Names are only given as text wh
 
 What has to act on a change uses `settings.follow(f)`: `f(now)` is called at the start and after any change, and gives back what it can't use.
 
-**For other editors,** the program keeps the schema in `$XDG_CACHE_HOME/everything/settings.schema.json`, with the actions and graphics cards of this computer. VS Code with Even Better TOML takes it from the first line of the file: `#:schema file:///home/NAME/.cache/everything/settings.schema.json`.
+**For other editors,** the program keeps the schema in `$XDG_CACHE_HOME/pdog/settings.schema.json`, with the actions and graphics cards of this computer. VS Code with Even Better TOML takes it from the first line of the file: `#:schema file:///home/NAME/.cache/pdog/settings.schema.json`.
 
 ## Settings and state
 
-A **setting** is a choice that someone could want on another computer or in git. Everything else that the program keeps is **state**, in `$XDG_STATE_HOME/everything`: open windows, undo steps, what was used how often, connected devices, unsaved changes.
+A **setting** is a choice that someone could want on another computer or in git. Everything else that the program keeps is **state**, in `$XDG_STATE_HOME/pdog`: open windows, undo steps, what was used how often, connected devices, unsaved changes.
 
 Changes in the browser stay in that browser ([web.md](web.md)). The page only gets the appearance and how data files are shown, without the paths in `by_path`.
 

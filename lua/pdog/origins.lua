@@ -11,7 +11,9 @@ local thing_windows = require("pdog.thing_window")
 local M = {}
 
 -- Set to "yes" where a browser gave a picture that it had converted, instead of the file at that address.
-M.CONVERTED = "everything.converted"
+M.CONVERTED = "pdog.converted"
+-- What the program wrote until its name changed, which files keep.
+local EARLIER_CONVERTED = "everything.converted"
 
 --: Options = { attributes = Function({ String }, { Optional(List(files_on_disk.Attribute)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
 
@@ -59,7 +61,8 @@ function M.new(o)
 		local address, is_converted = nil, false --: is(address, Optional(String))
 		for _, one in ipairs(o.attributes(path) or {}) do
 			if one.name == M.PROPERTY then address = usable(one.text) end
-			if one.name == M.CONVERTED then is_converted = true end
+			if one.name == M.CONVERTED or one.name == EARLIER_CONVERTED then is_converted = true end
+
 		end
 		return address and { address = address, is_link = false, is_converted = is_converted } or nil
 	end

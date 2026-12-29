@@ -29,7 +29,8 @@ local M = {}
 
 M.NAME, M.BEFORE = "kept.json", ".before-kept-keys"
 -- The session, and the store with its log of what isn't in its file yet. The store's large contents (copies of the clipboard history) have no addresses in them.
-M.OLD = { "open.json", "open.new.json", "stores/everything", "stores/everything-wal" } --: is(M.OLD, List(String))
+M.OLD = { "open.json", "open.new.json", "stores/pdog", "stores/pdog-wal", "stores/everything", "stores/everything-wal" }
+ --: is(M.OLD, List(String))
 -- The files of typed and unsaved texts (pdog.journal) begin so.
 local WRITTEN = "written."
 local PIECE = 2 ^ 20

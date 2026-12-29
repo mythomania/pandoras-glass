@@ -1,4 +1,4 @@
--- Announces what plays to the desktop over MPRIS (D-Bus, org.mpris.MediaPlayer2.everything), so that its media keys and its "now playing" display reach the app while
+-- Announces what plays to the desktop over MPRIS (D-Bus, org.mpris.MediaPlayer2.pdog), so that its media keys and its "now playing" display reach the app while
 -- none of its windows has the keyboard. It serves the interfaces org.mpris.MediaPlayer2 and org.mpris.MediaPlayer2.Player for the one thing that
 -- pdog.one_playing's remote() gives. data/dbus/org.mpris.MediaPlayer2*.xml have the specification's interfaces.
 --
@@ -36,7 +36,7 @@ local floor, max = math.floor, math.max
 --:   value = Value,
 --: }
 
-local NAME, PATH = "org.mpris.MediaPlayer2.everything", "/org/mpris/MediaPlayer2"
+local NAME, PATH = "org.mpris.MediaPlayer2.pdog", "/org/mpris/MediaPlayer2"
 local ROOT, PLAYER = "org.mpris.MediaPlayer2", "org.mpris.MediaPlayer2.Player"
 local PROPERTIES, ERROR = "org.freedesktop.DBus.Properties", "org.freedesktop.DBus.Error."
 -- The paths above PATH, with what each has below it, for programs that list a service's objects.
@@ -136,10 +136,10 @@ function M.announce(o)
 	--: is(bus, Optional(services.Bus)); is(release, Optional(Function({}, {}))); is(is_lost, Boolean); is(track_of, Optional(one_playing.Remote))
 	local sent = {} --: is(sent, Map(String, String))
 
-	local function track_id() return "/org/everything/track/" .. track end
+	local function track_id() return "/org/pdog/track/" .. track end
 	--: is_function(track_id, {}, { String })
 	local function root()
-		local all = { { name = "CanQuit", value = flag(false) }, { name = "CanRaise", value = flag(false) }, { name = "HasTrackList", value = flag(false) }, { name = "Identity", value = text("Everything") },
+		local all = { { name = "CanQuit", value = flag(false) }, { name = "CanRaise", value = flag(false) }, { name = "HasTrackList", value = flag(false) }, { name = "Identity", value = text("Pandora's Glass") },
 			{ name = "SupportedUriSchemes", value = texts({ "file" }) }, { name = "SupportedMimeTypes", value = texts({}) } } --: is(all, List(Named))
 		return all
 	end

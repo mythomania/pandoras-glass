@@ -33,7 +33,7 @@ local SET_OWNER, GET_OWNER, CONVERT, SEND_EVENT, QUERY_EXTENSION = 22, 23, 24, 2
 local ERROR, REPLY, PROPERTY_NOTIFY, SELECTION_CLEAR, SELECTION_REQUEST, SELECTION_NOTIFY, GENERIC = 0, 1, 28, 29, 30, 31, 35
 local ATOM, INTEGER, STRING, WM_CLASS = 4, 19, 31, 67
 local INPUT_ONLY, EVENT_MASK, PROPERTY_CHANGE = 2, 0x800, 0x400000
-local NAMES = { "CLIPBOARD", "TARGETS", "TIMESTAMP", "INCR", "UTF8_STRING", "EVERYTHING_TIME", "EVERYTHING_0", "EVERYTHING_1", "EVERYTHING_2", "EVERYTHING_3" }
+local NAMES = { "CLIPBOARD", "TARGETS", "TIMESTAMP", "INCR", "UTF8_STRING", "PDOG_TIME", "PDOG_0", "PDOG_1", "PDOG_2", "PDOG_3" }
 local PLACES = 4
 local BIG_REQUESTS = "BIG-REQUESTS"
 -- Targets that say something about the selection instead of being a format of it.
@@ -191,7 +191,7 @@ local function read(self, target, told)
 	if self.state == "over" or target == 0 then return told(nil) end
 	self.read_count = (self.read_count + 1) % PLACES
 	local pieces = {} --: is(pieces, List(String))
-	local one = { target = target, property = self.atoms["EVERYTHING_" .. self.read_count] or 0, told = told, pieces = pieces, size = 0, is_incremental = false, till = 0, is_over = false } --: is(one, Reading)
+	local one = { target = target, property = self.atoms["PDOG_" .. self.read_count] or 0, told = told, pieces = pieces, size = 0, is_incremental = false, till = 0, is_over = false } --: is(one, Reading)
 	self.queue[#self.queue + 1] = one
 	read_next(self)
 end
@@ -279,7 +279,7 @@ local function own(self, offered)
 	--: is(self, Client); is(offered, selections.Offered)
 	set_ours(self, offered)
 	-- Changing a property is how a client learns the server's time, which owning the clipboard needs (ICCCM 2.1).
-	ask(self, CHANGE_PROPERTY, 2, u32(self.window) .. u32(self.atoms.EVERYTHING_TIME or 0) .. u32(INTEGER) .. string.char(32, 0, 0, 0) .. u32(0), nil)
+	ask(self, CHANGE_PROPERTY, 2, u32(self.window) .. u32(self.atoms.PDOG_TIME or 0) .. u32(INTEGER) .. string.char(32, 0, 0, 0) .. u32(0), nil)
 end
 
 local function answer(self, time, requestor, target, property)
@@ -353,7 +353,7 @@ local function heard(self, kind, event)
 		local window, atom, is_deleted = read_u32(event, 4), read_u32(event, 8), event:byte(17) == 1
 		local reading = self.queue[1]
 		if window == self.window then
-			if atom == self.atoms.EVERYTHING_TIME and self.ours then
+			if atom == self.atoms.PDOG_TIME and self.ours then
 				ask(self, SET_OWNER, 0, u32(self.window) .. u32(self.atoms.CLIPBOARD or 0) .. u32(read_u32(event, 12)), nil)
 			elseif reading and atom == reading.property and reading.is_incremental and not is_deleted then
 				take(self, reading)

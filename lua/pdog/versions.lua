@@ -1,7 +1,7 @@
--- Whether the program was updated while it runs, and starting it again. Only where it runs from a copy of its files (bin/everything).
+-- Whether the program was updated while it runs, and starting it again. Only where it runs from a copy of its files (bin/pdog).
 --
 --   versions.new(options) -> pdog.program's Versions and finish(), or nil if it doesn't run from a copy
---     source: the original, which is what gets updated. root: the copy. id_path: a file for the answer of `bin/everything --files-id`
+--     source: the original, which is what gets updated. root: the copy. id_path: a file for the answer of `bin/pdog --files-id`
 --     execute(command): runs a line of the shell. own_state: the state folder that it was started with, or nil
 --   finish(): to be called last, when another instance could start
 local M = {}
@@ -22,7 +22,7 @@ function M.new(o)
 	--: is(o, Options)
 	if o.source == o.root then return nil end
 	local own_id = (o.files.realpath(o.root) or o.root):match("([^/]+)/*$")
-	local command, asked_at, is_restarting = o.source .. "/bin/everything", nil, false --: is(asked_at, Optional(Number))
+	local command, asked_at, is_restarting = o.source .. "/bin/pdog", nil, false --: is(asked_at, Optional(Number))
 	return { check = function(told)
 		local now = o.now_ms()
 		if asked_at and now - asked_at < AGAIN_MS then return end

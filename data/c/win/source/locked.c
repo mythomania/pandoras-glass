@@ -13,7 +13,7 @@ static bool find_ours(unsigned char *room)
 	BOOL (WINAPI *derive)(LPCWSTR, PSID **, DWORD *, PSID **, DWORD *) = (void *)GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "DeriveCapabilitySidsFromName");
 	PSID *groups = NULL, *sids = NULL;
 	DWORD group_count = 0, count = 0;
-	if (!derive || !derive(L"everythingProgramFiles", &groups, &group_count, &sids, &count))
+	if (!derive || !derive(L"pdogProgramFiles", &groups, &group_count, &sids, &count))
 		return false;
 	bool found = count == 1 && CopySid(SECURITY_MAX_SID_SIZE, room, sids[0]);
 	for (DWORD at = 0; at < group_count; at++)

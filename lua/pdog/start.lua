@@ -1,17 +1,17 @@
 -- Starts the program: gives pdog.starting.passing and pdog.starting.main what only LuaJIT's outside can do (sandbox.lua). Nothing checks this file, so there is nothing else in it, and each function here has to give
 -- exactly what the Outside of those two says. That `computer` gives a Computer is proven where the table is made (computer.lua).
 --
---   bin/everything           opens finding, if it runs already: something for a key of the desktop
---   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
---   bin/everything drop=FILE opens what was dropped on another program, such as the shell that draws the desktop, as pdog.handed_over describes it; drop=- reads it from the input. If the program doesn't run yet, that
+--   bin/pdog           opens finding, if it runs already: something for a key of the desktop
+--   bin/pdog PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
+--   bin/pdog drop=FILE opens what was dropped on another program, such as the shell that draws the desktop, as pdog.handed_over describes it; drop=- reads it from the input. If the program doesn't run yet, that
 --                            starts it as a program of its own and ends at once, so that it doesn't end with whoever called it
---   bin/everything do ACTION [ARGUMENTS]  does an action that needs no window, such as shelf or capture_screen: something for a key of the desktop. ARGUMENTS: a JSON object
+--   bin/pdog do ACTION [ARGUMENTS]  does an action that needs no window, such as shelf or capture_screen: something for a key of the desktop. ARGUMENTS: a JSON object
 --                            It waits for the action and prints its result (docs/asking.md). It ends with 0: done, or the person accepted; 1: they gave up;
 --                            2: they closed the window without answering; 3: the program ended first or couldn't be started; 4: the command was wrong
---   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
---   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
---   bin/everything change=PATH  the same, and it can be changed there
---   bin/everything start=MODULE [ARGUMENT]...  starts another program than the app, from where it is and not from a copy: a module of lua/ that returns a function. That is handed `outside` as it is
+--   bin/pdog state=DIR where it keeps what is open, instead of where the system has such things
+--   bin/pdog web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
+--   bin/pdog change=PATH  the same, and it can be changed there
+--   bin/pdog start=MODULE [ARGUMENT]...  starts another program than the app, from where it is and not from a copy: a module of lua/ that returns a function. That is handed `outside` as it is
 --                            below, with `extended`, and returns whether all went well. Elsewhere: bin/luajit lua/pdog/start.lua start=MODULE [ARGUMENT]...
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 -- sandbox.lua takes it away.

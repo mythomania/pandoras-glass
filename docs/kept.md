@@ -123,10 +123,10 @@ record doesn't depend on its position in the file or on any other record, and no
 
 The change is one way (the coordinator's answer): `open.json`, the files of unsaved texts and the properties in the store have keys where they had paths, and a version
 of the program from before can't read them. So before the first write, once, when the state folder has no `kept.json`, each of these is copied beside itself with
-`.before-kept-keys` at the end of its name, in the state folder (`~/.local/state/everything/`, or `$XDG_STATE_HOME/everything/`):
+`.before-kept-keys` at the end of its name, in the state folder (`~/.local/state/pdog/`, or `$XDG_STATE_HOME/pdog/`):
 
 - `open.json.before-kept-keys`, `open.new.json.before-kept-keys`
-- `stores/everything.before-kept-keys`, `stores/everything-wal.before-kept-keys`
+- `stores/pdog.before-kept-keys`, `stores/pdog-wal.before-kept-keys`
 - `written.N.before-kept-keys` for each file of unsaved text
 
 The program never reads or removes them. To go back: stop the program, remove `kept.json`, and put each copy back under its name.

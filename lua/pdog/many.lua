@@ -121,7 +121,7 @@ function M.offer(list, verb, tools, needs_versions, offer)
 	local types, place = {}, verb == "carry" and "drag" or "clipboard" --: is(types, List(String))
 	for i, one in ipairs(base.types) do types[i] = one end
 	offers = offers + 1
-	local id = ("application/x-everything-many-%.0f-%d"):format(tools.unix_time() * 1000, offers)
+	local id = ("application/x-pdog-many-%.0f-%d"):format(tools.unix_time() * 1000, offers)
 	types[#types + 1] = id
 	last[place] = { id = id, list = list, verb = verb }
 	return { can_move = base.can_move, types = types, keeps = base.keeps, write = function(mime, give)

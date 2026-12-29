@@ -115,8 +115,8 @@ The page itself has the actions, the open windows and what was opened recently. 
 Notes and tasks are only searched in notebooks inside what is shared, or in the shared part of a notebook (`pdog/shared_notebooks.lua`). As on the desktop, texts are found if the folder has an index, otherwise only names; for a single shared file its folder's index isn't asked.
 
 ```sh
-bin/everything web=~/Pictures              # shares it until the program ends, and prints a link that connects one browser on this computer
-bin/everything change=~/Pictures           # the same, and the browser can change it
+bin/pdog web=~/Pictures              # shares it until the program ends, and prints a link that connects one browser on this computer
+bin/pdog change=~/Pictures           # the same, and the browser can change it
 ```
 
 - The app builds the page's program when sharing is turned on, if the sources have changed since; that takes about 10 s the first time, and then only what changed is compiled again. The result and what was compiled are in the cache directory. That's another process of the repository's LuaJIT (`lua/annotated_lua/page_companion.lua`, started as in `lua/companions.lua`), which runs `lua/annotated_lua/page.lua`; it needs no shell and nothing from PATH. `lua/annotated_lua/page.lua` runs the same for other pages.
@@ -218,7 +218,7 @@ Off until the user turns it on. `pdog/sharing.lua` has its configuration under `
 ```toml
 [sharing]
 enabled = true
-listen_addresses = ["localhost", "/run/user/1000/everything.sock"]
+listen_addresses = ["localhost", "/run/user/1000/pdog.sock"]
 port = 8427
 public_addresses = ["https://machine.example.ts.net", "https://example.org/files/"]
 allow_changes_without_encryption = false

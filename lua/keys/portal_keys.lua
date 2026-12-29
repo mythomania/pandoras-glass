@@ -50,7 +50,7 @@ return function(tools, service, app_id)
 	local count = 0
 	local function token()
 		count = count + 1
-		return "everything" .. count
+		return "pdog" .. count
 	end
 
 	-- What the portal answers comes as a signal of an object of its own, whose name the call returns.

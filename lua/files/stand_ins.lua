@@ -40,7 +40,7 @@ local NOTE = ".begun"
 -- What got another name when it was put into the folder, by its path in the stand-in: whoever still has that path is led on by it.
 local RENAMED = ".renamed"
 -- Begins the name of a copy that isn't whole yet. A person's file can have any other name, so nothing else is passed over.
-local TAKING = ".everything-taking-"
+local TAKING = ".pdog-taking-"
 
 function M.new(files, view)
 	--: is(files, on_disk.Files); is(view, Function({ String }, { memories.View }))

@@ -17,7 +17,7 @@
 --     Needs, on any Linux: a C compiler for programs that run there (cc, or what HOST_CC names), make, ar, tar, curl, clang, lld, llvm, or what CLANG, LLD
 --     (ld.lld), LLVM_AR and LLVM_STRIP and LLVM_READELF name.
 --     bin/luajit-gnu-bin was built with clang 21.1.8 and lld 22.0.0; clang 21.1.2 gives a few other bytes.
---   windows-x86_64: writes luajit.exe, which needs nothing but what Windows has, and everything.exe, which starts the program without a console window.
+--   windows-x86_64: writes luajit.exe, which needs nothing but what Windows has, and pdog.exe, which starts the program without a console window.
 --     Its manifest (lua/windows/packaged) makes paths UTF-8 and long, and has each screen's density told.
 --     Needs, on any Linux: a C compiler for programs that run there (cc, or what HOST_CC names), make, curl, and a cross compiler of MinGW-w64, whose name
 --     begins with what CROSS says.
@@ -117,12 +117,12 @@ local function build(out, target, work)
 		local manifest = '1 24 "' .. here .. '/windows/luajit.manifest"\n'
 		programs.write(work .. "/manifest.rc", manifest)
 		must({ cross .. "windres", work .. "/manifest.rc", work .. "/manifest.o" })
-		programs.write(work .. "/everything.rc", manifest .. '1 ICON "' .. here .. '/windows/everything.ico"\n')
-		must({ cross .. "windres", work .. "/everything.rc", work .. "/everything.o" })
+		programs.write(work .. "/pdog.rc", manifest .. '1 ICON "' .. here .. '/windows/pdog.ico"\n')
+		must({ cross .. "windres", work .. "/pdog.rc", work .. "/pdog.o" })
 		make("BUILDMODE=static", "HOST_CC=" .. (get("HOST_CC") or "cc"), "CROSS=" .. cross, "TARGET_SYS=Windows", "TARGET_LDFLAGS=-nodefaultlibs",
 			"TARGET_XLIBS=" .. work .. "/manifest.o -Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -Wl,--end-group")
 		put(source .. "/luajit.exe", out .. "/luajit.exe")
-		must({ cross .. "gcc", "-O2", "-Wall", "-s", "-mwindows", "-nodefaultlibs", "-I" .. source, "-o", out .. "/everything.exe", here .. "/windows/everything.c", work .. "/everything.o", source .. "/libluajit.a",
+		must({ cross .. "gcc", "-O2", "-Wall", "-s", "-mwindows", "-nodefaultlibs", "-I" .. source, "-o", out .. "/pdog.exe", here .. "/windows/pdog.c", work .. "/pdog.o", source .. "/libluajit.a",
 			"-Wl,--start-group", "-lmingw32", "-lgcc", "-lmingwex", "-lmsvcrt", "-lkernel32", "-luser32", "-lshell32", "-lgdi32", "-ldwmapi", "-ladvapi32", "-Wl,--end-group" })
 	else
 		programs.fail("unsupported target " .. target)

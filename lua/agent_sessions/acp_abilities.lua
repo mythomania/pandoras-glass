@@ -25,7 +25,7 @@ end
 
 function M.introduction(client_version)
 	--: is(client_version, String)
-	return { protocolVersion = VERSION, clientInfo = object({ name = "everything", version = client_version }), clientCapabilities = object({
+	return { protocolVersion = VERSION, clientInfo = object({ name = "pdog", version = client_version }), clientCapabilities = object({
 		fs = object({ readTextFile = false, writeTextFile = false }), terminal = false,
 		session = object({ notices = object({}), compaction = object({}) }), elicitation = object({ form = object({}) }),
 	}) }

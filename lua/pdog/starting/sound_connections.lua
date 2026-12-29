@@ -36,6 +36,9 @@ M.AT = AT
 local ICON = 64
 -- The file in the state folder: { "remembered": [ { "from": Identity, "to": Identity } ] }, an Identity as sounds.remembered_connections has it.
 local KEPT = "sound_connections.json"
+-- What the app itself is called there (its app_id, pdog.starting.main), and was before its name changed.
+local OWN, EARLIER_OWN = "pdog", "^everything$"
+
 
 local function identity_out(one)
 	--: is(one, Identity)
@@ -54,7 +57,7 @@ local function identity_in(value)
 		--: is(given, Optional(Json))
 		return type(given) == "string" and given or nil
 	end
-	return { gives = values.boolean(f.gives), kind = values.text(f.kind), application = values.text(f.application), about = text(f.about), program_file = text(f.program_file), icon_name = text(f.icon_name), said = text(f.said) }
+	return { gives = values.boolean(f.gives), kind = values.text(f.kind), application = values.text(f.application):gsub(EARLIER_OWN, OWN), about = text(f.about), program_file = text(f.program_file), icon_name = text(f.icon_name), said = text(f.said) }
 end
 --: is_function(identity_in, { Optional(Json) }, { Identity })
 -- What the keeper reads and writes. A file that can't be read is nothing remembered, and it's replaced by the next write.

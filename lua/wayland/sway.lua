@@ -55,7 +55,7 @@ local RUN, TREE = 0, 4
 -- The workspace of windows in the scratchpad (sway/tree/root.c).
 local SCRATCH = "__i3_scratch"
 -- Stands on a container for the length of one message: "move container to mark" is sway's only command that puts a container beside another.
-local MARK = "everything_back"
+local MARK = "pdog_back"
 -- The commands that put a container into a new one of that layout.
 local SPLITS = { splith = "splith", splitv = "splitv", tabbed = "splith, layout tabbed", stacked = "splith, layout stacking" } --: is(SPLITS, Map(String, String))
 

@@ -147,7 +147,7 @@ function parts.forms(first, second, third)
 	copy(root .. "/page/lua.js", folder .. "/lua.js")
 	copy(root .. "/page/unicode", folder .. "/unicode")
 	copy(TESTS .. "/package.json", folder .. "/package.json")
-	if not is_expected(folder, "forms.js") then programs.fail("to look at: bin/everything start=annotated_lua.run javascript/tests/forms_test.lua " .. first .. " " .. second .. " " .. (third or "")) end
+	if not is_expected(folder, "forms.js") then programs.fail("to look at: bin/pdog start=annotated_lua.run javascript/tests/forms_test.lua " .. first .. " " .. second .. " " .. (third or "")) end
 	if said ~= "" then outside.print((said:gsub("\n$", ""))) end
 end
 function parts.random(first, last)
@@ -163,7 +163,7 @@ function parts.random(first, last)
 		copy(root .. "/page/unicode/texts.js", folder .. "/unicode/texts.js")
 		copy(TESTS .. "/package.json", folder .. "/package.json")
 		if files.kind(folder .. "/expected.txt") then
-			if not is_expected(folder, "random.js") then programs.fail("seed " .. seed .. ", to look at: bin/everything start=annotated_lua.run javascript/tests/random_test.lua " .. seed .. " 40") end
+			if not is_expected(folder, "random.js") then programs.fail("seed " .. seed .. ", to look at: bin/pdog start=annotated_lua.run javascript/tests/random_test.lua " .. seed .. " 40") end
 			same = same + 1
 		else skipped = skipped + 1 end
 		-- TypeScript gets them all at once, as it takes long to start.

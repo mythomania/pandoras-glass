@@ -49,7 +49,7 @@ Things can be put there in three ways:
 - **Before a drag:** open it like any other folder and leave it open.
 - **Without dragging:** "Put on shelf" is an action on every thing and copy. Cut or copy on the shelf and paste in a folder. Dragging must not be the only way (WCAG 2.5.7), and a touchscreen has no key to press.
 
-The key is a system-wide shortcut where the desktop offers them to programs (KDE, GNOME 48 and later, Hyprland, Windows). Elsewhere, for example in Sway, a shortcut of the desktop runs `bin/everything do shelf`.
+The key is a system-wide shortcut where the desktop offers them to programs (KDE, GNOME 48 and later, Hyprland, Windows). Elsewhere, for example in Sway, a shortcut of the desktop runs `bin/pdog do shelf`.
 
 | Desktop | A key during a drag |
 |---|---|

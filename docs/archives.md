@@ -69,7 +69,7 @@ A file with one packed content and no folder in it (`notes.txt.gz`) isn't shown 
 
 ## Other programs
 
-A thing inside an archive has no path, and other programs take files by path (`text/uri-list`). So the entry is unpacked to `$XDG_CACHE_HOME/everything/given/` when a program asks for the list, which is at the drop for most, and that path is given. The same entry of the same version of the archive is unpacked once. What is older than a week is removed at the start.
+A thing inside an archive has no path, and other programs take files by path (`text/uri-list`). So the entry is unpacked to `$XDG_CACHE_HOME/pdog/given/` when a program asks for the list, which is at the drop for most, and that path is given. The same entry of the same version of the archive is unpacked once. What is older than a week is removed at the start.
 
 - **Wayland** (Hyprland, sway, GNOME, KDE) has no transfer of files that don't exist yet: X11 had XDS, and nothing replaced it. The data of a drag is written when the target asks, and the target waits, so unpacking at that moment works everywhere. A program that asks while the pointer is only over it makes the entry unpack early; nothing but the cache is written.
 - **Windows:** the same model exists there as delayed rendering of `CF_HDROP`, which is how 7-Zip does it. Whether `lua/windows` asks for the data that late wasn't tried.

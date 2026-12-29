@@ -1449,7 +1449,7 @@ local ACTS = {
 		end
 		s:answer("\27[" .. table.concat(common or { "0" }, ";") .. "m")
 	end,
-	[">q"] = function(s, n) if n(1, 0) == 0 then s:answer("\27P>|everything\27\\") end end,
+	[">q"] = function(s, n) if n(1, 0) == 0 then s:answer("\27P>|pdog\27\\") end end,
 }
 --: is(ACTS, Map(String, Act))
 ACTS.f = ACTS.H

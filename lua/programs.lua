@@ -408,7 +408,7 @@ return function(given_root, modules)
 
 	function M.fresh(within)
 		within = within or must(files.written(is_windows and os.getenv("TEMP") or M.get("TMPDIR") or "/tmp"))
-		local folder = within .. "/everything." .. hash.hex(own_files.random(8))
+		local folder = within .. "/pdog." .. hash.hex(own_files.random(8))
 		must(files.make_private(folder))
 		return folder
 	end

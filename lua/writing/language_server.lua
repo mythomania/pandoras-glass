@@ -387,7 +387,7 @@ function M.serve(tools, helper, folder, options)
 		for _, one in ipairs(formats or {}) do has_markdown = has_markdown or one == "markdown" end
 		can_watch = (fields_of((fields_of(can.workspace) or NOTHING).didChangeWatchedFiles) or NOTHING).dynamicRegistration == true
 		state = "ready"
-		return object({ serverInfo = object({ name = "everything" }), capabilities = object({ positionEncoding = is_utf8 and "utf-8" or "utf-16", hoverProvider = true, definitionProvider = true, referencesProvider = true,
+		return object({ serverInfo = object({ name = "pdog" }), capabilities = object({ positionEncoding = is_utf8 and "utf-8" or "utf-16", hoverProvider = true, definitionProvider = true, referencesProvider = true,
 			-- 2: only what changed is sent.
 			textDocumentSync = object({ openClose = true, change = 2 }) }) })
 	end

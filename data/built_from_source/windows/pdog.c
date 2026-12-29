@@ -1,4 +1,4 @@
-// everything.exe: runs lua/pdog/start.lua, as bin/everything does elsewhere. luajit.exe would open a console window if it isn't started from one.
+// pdog.exe: runs lua/pdog/start.lua, as bin/pdog does elsewhere. luajit.exe would open a console window if it isn't started from one.
 #include <windows.h>
 #include <shlobj.h>
 #include <dwmapi.h>
@@ -11,14 +11,14 @@
 // Bytes; what's older is dropped when it's more.
 #define MOST_LOG (1 << 20)
 
-// What goes wrong is written into a file where there's no console to read it: %LOCALAPPDATA%\everything\log.txt
+// What goes wrong is written into a file where there's no console to read it: %LOCALAPPDATA%\pdog\log.txt
 static void have_somewhere_to_write(void)
 {
 	wchar_t path[MAX_PATH + 40];
 	DWORD kind = GetFileType(GetStdHandle(STD_ERROR_HANDLE));
 	if (kind != FILE_TYPE_UNKNOWN || SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, path) != S_OK)
 		return;
-	wcscat(path, L"\\everything");
+	wcscat(path, L"\\pdog");
 	CreateDirectoryW(path, NULL);
 	wcscat(path, L"\\log.txt");
 	WIN32_FILE_ATTRIBUTE_DATA about;
@@ -61,7 +61,7 @@ static LRESULT CALLBACK hear(HWND window, UINT message, WPARAM first, LPARAM sec
 	FillRect(to, &room, ground);
 	SetBkMode(to, TRANSPARENT);
 	SetTextColor(to, is_light ? RGB(21, 23, 28) : RGB(230, 233, 239));
-	DrawTextW(to, L"Starting Everything\u2026", -1, &room, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+	DrawTextW(to, L"Starting Pandora's Glass\u2026", -1, &room, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 	SelectObject(to, before);
 	DeleteObject(letters);
 	DeleteObject(ground);
@@ -78,11 +78,11 @@ static DWORD WINAPI say_that_it_starts(void *given)
 		if (shown.is_there)
 			break;
 		if (waited >= QUIET && !shown.own) {
-			WNDCLASSW kind = { .lpfnWndProc = hear, .hInstance = GetModuleHandleW(NULL), .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_APPSTARTING), .lpszClassName = L"everything starts" };
+			WNDCLASSW kind = { .lpfnWndProc = hear, .hInstance = GetModuleHandleW(NULL), .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_APPSTARTING), .lpszClassName = L"pdog starts" };
 			RegisterClassW(&kind);
 			UINT scale = GetDpiForSystem();
 			int w = MulDiv(260, scale, 96), h = MulDiv(64, scale, 96);
-			shown.own = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, kind.lpszClassName, L"Everything", WS_POPUP, (GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2, w, h,
+			shown.own = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, kind.lpszClassName, L"Pandora's Glass", WS_POPUP, (GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2, w, h,
 				NULL, NULL, kind.hInstance, NULL);
 			// DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND
 			DWORD round = 2;
@@ -129,7 +129,7 @@ static int start(int count, char **words)
 	if (luaL_loadfile(L, script) || lua_pcall(L, 0, 0, -2)) {
 		const char *why = lua_tostring(L, -1);
 		fprintf(stderr, "%s\n", why ? why : "it ended with an error");
-		MessageBoxA(NULL, why ? why : "It ended with an error.", "Everything", MB_OK | MB_ICONERROR);
+		MessageBoxA(NULL, why ? why : "It ended with an error.", "Pandora's Glass", MB_OK | MB_ICONERROR);
 		return 1;
 	}
 	lua_close(L);

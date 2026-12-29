@@ -34,7 +34,7 @@ return function(opts)
 	local function start(work)
 		--: is(work, processes.Work)
 		let_read()
-		local container, code = c.win_shut_tight("everything.reads." .. hash.hex(opts.random(16)), opts.notes)
+		local container, code = c.win_shut_tight("pdog.reads." .. hash.hex(opts.random(16)), opts.notes)
 		if not container then return nil, "it can't be shut in: " .. why_of(code) end
 		-- LuaJIT opens files by the names of Windows.
 		local root = opts.root:sub(2)

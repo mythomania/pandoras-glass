@@ -4,7 +4,7 @@ The view of what was done and can be undone. The user's words: "lack of history"
 
 ## What there is
 
-- **"History"** in the search (`everything do history`) lists the steps of every open window, the newest first.
+- **"History"** in the search (`pdog do history`) lists the steps of every open window, the newest first.
 - **"Show history"**, an action of every window, opens the same list filtered to the name of the thing that the window shows, or of the one item that is selected in a list. The filter is the list's ordinary one: its field shows the name, and clearing it shows everything.
 - **A row** is one step: what was done, as Undo names it ("Rename “sea”", "Typing", "Crop"); "In": the thing whose window it was done in; "State": done, undone, or failed; "When"; and a note: "Current state" on the last step that is done, "Can't undo: …" with the reason on a step that Undo or Redo failed at.
 - **"Go to this step"** on a row undoes every step after it, or redoes it and those before it. **"Undo this step and later ones"** goes to before it. Both do what pressing Undo or Redo that many times does, in the same window, so each single step is said there and can be stopped as before. The row that was the current one gets the note "Current state before the last jump": "Go to this step" on it takes the jump back.

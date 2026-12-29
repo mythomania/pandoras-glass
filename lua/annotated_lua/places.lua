@@ -222,7 +222,7 @@ for _, text in ipairs(styles.met_only_generally(own_style, gained)) do
 	fail("  in the repository's style, " .. text)
 end
 if #gained > 0 then
-	outside.print("Once the style answers them as it should: bin/everything start=annotated_lua.run places.lua --write > lua/formatting/listed_places.lua")
+	outside.print("Once the style answers them as it should: bin/pdog start=annotated_lua.run places.lua --write > lua/formatting/listed_places.lua")
 end
 
 -- Two texts of one program.

@@ -14,10 +14,10 @@ import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const BUS_NAME = 'everything.Pinning';
+const BUS_NAME = 'pdog.Pinning';
 const PREFIX = 'pinned ';
-const PLACING_PATH = '/everything/Placing';
-const PLACING = '<node><interface name="everything.Placing"><method name="Ask"><arg type="s" direction="in"/><arg type="s" direction="out"/></method></interface></node>';
+const PLACING_PATH = '/pdog/Placing';
+const PLACING = '<node><interface name="pdog.Placing"><method name="Ask"><arg type="s" direction="in"/><arg type="s" direction="out"/></method></interface></node>';
 // What was restored on a workspace that is still empty keeps it from being removed for so long (ms).
 const ALIVE_MS = 3000;
 

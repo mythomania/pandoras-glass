@@ -1,4 +1,4 @@
--- Something that was dropped on another program, such as the shell that draws the desktop, which hands it to this one by "bin/everything drop=-".
+-- Something that was dropped on another program, such as the shell that draws the desktop, which hands it to this one by "bin/pdog drop=-".
 --
 --   handed_over.read(text, later) -> { given, spot }, or nil and why. later(fn): calls fn afterwards
 -- text: JSON with these fields:

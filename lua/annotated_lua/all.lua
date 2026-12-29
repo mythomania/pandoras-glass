@@ -8,7 +8,7 @@ local repository = require("pdog.conventions")
 
 -- A run takes up to 2 GB of memory and three cores, so at most two run at a time on a computer, whichever checkouts they are in. The others wait.
 -- CHECK_WORKERS: so many more processes check types at the same time, each on a core of its own with up to 0.6 GB. Without it there are none.
-programs.lock_of_user("everything-check", 2)
+programs.lock_of_user("pdog-check", 2)
 
 local files = listed(programs.files, programs.root, function(path) return path:find("%.lua$") or path:find("^page/.*%.js$") end)
 -- Alone, as the others read what it writes.

@@ -205,7 +205,9 @@ function CodeHelp.read(at)
 		clangd = setting(at, "clangd", SWITCH, true, "clangd, for C and C++."),
 		typescript = setting(at, "typescript", SWITCH, true, "tsc of TypeScript 7 or later, for TypeScript and JavaScript."),
 		nixd = setting(at, "nixd", SWITCH, true, "nixd, for Nix."),
-		everything_lua = setting(at, "everything_lua", SWITCH, true, "The type checker of this app's own code, for Lua in a copy of its repository. It runs the copy's own program."),
+		pdog_lua = setting(at, "pdog_lua", SWITCH, true, "The type checker of this app's own code, for Lua in a copy of its repository. It runs the copy's own program."),
+
+
 		max_server_memory_mebibytes = setting(at, "max_server_memory_mebibytes", number(64, 1048576), 4096, "Memory limit for each process of such a program."),
 	}, CodeHelp)
 end
@@ -615,7 +617,7 @@ function Desktop.read(at)
 		global_search_shortcut = setting(at, "global_search_shortcut", SWITCH, false, "Ask the desktop for a global shortcut that opens the search window."),
 
 		controls_beside_windows = setting(at, "controls_beside_windows", choice({ "by_desktop", "popups", "part_of_window" }), "by_desktop", "Controls beside a window. popups: popups; some desktops draw them above all windows. part_of_window: part of a floating window, stacked with it; needs a desktop that reports window positions. by_desktop: part_of_window on Sway, popups elsewhere."),
-		global_shortcuts = setting(at, "global_shortcuts", TEXTS, {}, "Actions that get a global shortcut from the desktop, such as [\"shelf\", \"capture_screen\"]. On a desktop without global shortcuts, bind a key to a command such as: everything do shelf"),
+		global_shortcuts = setting(at, "global_shortcuts", TEXTS, {}, "Actions that get a global shortcut from the desktop, such as [\"shelf\", \"capture_screen\"]. On a desktop without global shortcuts, bind a key to a command such as: pdog do shelf"),
 	}, Desktop)
 end
 

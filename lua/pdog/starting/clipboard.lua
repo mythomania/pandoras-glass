@@ -25,7 +25,8 @@ return function(o)
 	local stores_at = state .. "/stores"
 	local function open_store()
 		if not sys.files.make_private(stores_at) then return nil, "can't create " .. stores_at end
-		return sys.open_store(stores_at .. "/everything")
+		return sys.open_store(require("files.earlier_name").path_in(sys.files, stores_at))
+
 	end
 	--: is_function(open_store, {}, { Optional(stores.Keeper), Optional(String) })
 	local keeper, why_no_store = open_store()

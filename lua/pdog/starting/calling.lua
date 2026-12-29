@@ -4,8 +4,10 @@
 --   calling({ c, memory, source, log, exit, environment, execute, read_input })(action, given, state, more): doesn't return. given: what came after the action's name: a JSON object, a path, or "". more: the other arguments; after a JSON object, the first that isn't an option is the path
 --     state: the folder that `state=` named, or nil: where the system has such things
 --     source: where the program's files are, for starting it. exit(status), environment(name), execute(line): os.exit, os.getenv and os.execute. read_input(): all of the standard input. write(text): to the standard output
+local earlier_name = require("files.earlier_name")
 local libc = require("c.libc")
-local memories = require("bind.memory")
+local memories
+ = require("bind.memory")
 local asks = require("pdog.asked")
 local json = require("web.json")
 
@@ -46,7 +48,7 @@ return function(o)
 		if not directory then
 			local state_home = o.environment("XDG_STATE_HOME") or ""
 			if state_home == "" then state_home = join(o.environment("HOME") or "/", ".local/state") end
-			directory = join(state_home, "everything")
+			directory = earlier_name.path_in(on_disk, state_home)
 		end
 		-- The one that runs is known by the folder that it was to use, also where that can't be written to and another stands in for it.
 		local known_as = directory
@@ -72,7 +74,7 @@ return function(o)
 			if type(read) ~= "table" or read.is ~= "object" then return refuse("The arguments of “" .. action .. "” must be a JSON object, or a path.") end
 			for name, value in pairs(read.fields) do fields[name] = value end
 		elseif given ~= "" then fields.thing = given end
-		-- A path after the needs, as a program adds one to its editor's command: EDITOR='everything do ask {"closing":"accepts"}' in sh's quoting.
+		-- A path after the needs, as a program adds one to its editor's command: EDITOR='pdog do ask {"closing":"accepts"}' in sh's quoting.
 		if asks.TAKES_INPUT[action] and fields.thing == nil then
 			for _, one in ipairs(more or {}) do if not one:find("^%l+=") then fields.thing = one break end end
 		end
@@ -103,10 +105,11 @@ return function(o)
 		end
 		local turn = 0
 		while ok and carried do
-			local runs = require("linux.calling")(c, memory, "everything " .. known_as)
+			local runs = false
+			for _, instance in ipairs(earlier_name.instances(known_as)) do runs = runs or require("linux.calling")(c, memory, instance) end
 			if not runs and not is_started then
 				is_started = true
-				if o.execute(("setsid -f %s %s </dev/null >/dev/null 2>&1"):format(quoted(o.source .. "/bin/everything"), state and quoted("state=" .. known_as) or "")) ~= 0 then
+				if o.execute(("setsid -f %s %s </dev/null >/dev/null 2>&1"):format(quoted(o.source .. "/bin/pdog"), state and quoted("state=" .. known_as) or "")) ~= 0 then
 					trouble = "the app can't be started"
 					break
 				end

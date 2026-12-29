@@ -102,7 +102,7 @@ The design is docs/launcher.md; section 5 there has the reasons.
 - **Passwords as a source.** Taken: no.
 - **The other actions of a result.** Taken: not built; planned as the menu of a right-click, for the selected result.
 - **What was typed and chosen is remembered,** to order results by use. Taken: yes, in the state file.
-- **An application entry for the app** (`everything.desktop` among the user's applications). The desktop's portal gives a key from anywhere only to a program that has one, and the desktop's menu and "Open with" of other programs need it too. Taken: nothing writes one; without it the app says which command to set a key for.
+- **An application entry for the app** (`pdog.desktop` among the user's applications). The desktop's portal gives a key from anywhere only to a program that has one, and the desktop's menu and "Open with" of other programs need it too. Taken: nothing writes one; without it the app says which command to set a key for.
 - **Which folders are notebooks.** Taken: the person names each in the search window, with the folder in front; nothing looks for vaults by itself. Only Markdown folders (Obsidian) so far.
 - **Which kind a notebook is** (Markdown as in Obsidian, a Logseq graph, Org files). Taken: found out from what is in the folder when it's named, and written into the settings (`notebooks`) where it can be corrected; the search window doesn't ask.
 - **Naming a notebook could index its folder, too,** so that the notes' text is found from the start. Taken: it doesn't; a folder is only indexed when somebody chooses that, and the message that names the notebook says how. An index is a readable copy of the notes' text in the app's cache folder.
@@ -155,8 +155,8 @@ Taken by the app's agent, not settled by the user. The design and its reasons ar
 7. **Which portal interfaces, in what order.** Not taken: asked of the user.
 8. **Whether a program's request may start the app.** Not taken: asked of the user.
 9. **The app's own dialog or the system's.** Taken: its own, which is what is built. The system's as a choice isn't built.
-10. **The command line.** Taken: `bin/everything do <action id> [arguments as a JSON object]`, for actions that need no window. A file called `do` is opened with `everything -- do`.
-11. **The key.** Taken: Print is proposed, and nothing is bound by the app: `desktop.global_shortcuts` is empty until the person names an action in it, and then the desktop is asked. The app never writes a compositor's configuration; where a desktop has no such shortcuts, the person binds a key to `everything do capture_screen`. Each action that proposes a key has two actions that turn it on and off ("Take a screenshot with a key from anywhere"), and they say the command to bind where the desktop gives programs no keys. The shelf's key is the same mechanism (`everything do shelf`).
+10. **The command line.** Taken: `bin/pdog do <action id> [arguments as a JSON object]`, for actions that need no window. A file called `do` is opened with `pdog -- do`.
+11. **The key.** Taken: Print is proposed, and nothing is bound by the app: `desktop.global_shortcuts` is empty until the person names an action in it, and then the desktop is asked. The app never writes a compositor's configuration; where a desktop has no such shortcuts, the person binds a key to `pdog do capture_screen`. Each action that proposes a key has two actions that turn it on and off ("Take a screenshot with a key from anywhere"), and they say the command to bind where the desktop gives programs no keys. The shelf's key is the same mechanism (`pdog do shelf`).
 12. **The wheel in Edit.** Taken: four actions (next and previous tool, thicker and thinner), the plain wheel changes the size while a drawing tool is active, Ctrl+wheel stays zoom. Built as bindings like any other: `thicker` and `thinner` on the plain wheel, `next_tool` and `previous_tool` on `]` and `[`. Open: which keys; the tools go around from the last to the first.
 13. **A font for the text tool.** Taken: the app's font chooser, after everything else. Not built.
 - **A name that is taken.** Taken: "Save as…" replaces nothing; the new file gets a number, as everywhere in the app. Open: whether to ask about replacing, as other programs do.
@@ -244,7 +244,7 @@ Taken by the app's agent for the design in [boards](boards.md), not settled by t
 - **Ctrl+plus, Ctrl+minus and Ctrl+0 in the page** zoom the whole page, as the browser does, both over pictures and boards; Ctrl+wheel and two fingers zoom the picture or board. Taken: this, as people with poor sight rely on those keys.
 - **A tool stays in use after something was drawn,** on boards as on pictures; Excalidraw goes back to selecting. Taken: it stays, so that several can be drawn; Escape ends it.
 - **Duplicating what the app can't show** (an item of a kind it doesn't know). Taken: it's left out; the item itself stays in the file as it is.
-- **What is on the clipboard after copying items.** Taken: the items as the app's own type (`application/x-everything-board`), and their texts as plain text for other programs. Not Excalidraw's own clipboard format, so Excalidraw can't paste what was copied here, and elements copied in Excalidraw arrive here as a text of JSON. Open: whether to offer and read that format as well.
+- **What is on the clipboard after copying items.** Taken: the items as the app's own type (`application/x-pdog-board`), and their texts as plain text for other programs. Not Excalidraw's own clipboard format, so Excalidraw can't paste what was copied here, and elements copied in Excalidraw arrive here as a text of JSON. Open: whether to offer and read that format as well.
 - **Where pasted items go.** Taken: the middle of the visible part, and each further paste there 20 units to the right and down. Excalidraw pastes at the pointer.
 - **Ctrl+C and Ctrl+X with nothing selected** on a board mean the file, as in any window. Ctrl+V always means the board (and the drawing, while the select tool is in use on an image): pasting the clipboard as a new file is still in the menu as "Paste", beside "Paste items".
 - **The labels "Copy items", "Cut items", "Paste items",** as the menu also has "Copy", "Cut" and "Paste" for the file. Open: better names.
@@ -328,7 +328,7 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts was cut to the fact; what would let it be shorter, or say more where the person asks for it, isn't built. Most valuable first.
 
 - **A notice can't carry an action.** A notice is a string: `say(text)` in `lua/pdog/thing_window.lua` keeps it in `said` and clears it on a timer, `pdog.notice.open(options, text, clicked)` makes the whole notice one button, and the 68 `around.say` calls in the views pass a string through. So notices name an action in quotes and the person has to search for it. Texts it would shorten:
-  - "Files dropped on the desktop now open in Everything. … To turn off: “Stop accepting drops on the desktop”." (button: Turn off)
+  - "Files dropped on the desktop now open in Pandora's Glass. … To turn off: “Stop accepting drops on the desktop”." (button: Turn off)
   - "Clipboard history is on. … To turn it off: “Turn off clipboard history”." and "Clipboard history off. … To delete them now: “Clear clipboard history”."
   - "Notes in “x” are now searched. Names only. “Index this folder” adds their text." (button: Index)
   - "Pasted the browser's converted copy. “Download original” gets the original file."
@@ -341,7 +341,7 @@ From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts 
 - **A notice has no details.** A window shows one line. A model shows only the first notice that isn't minor, and nothing displays `lack.details` (which textures, which primitives), so the others are never seen. The same for "Unsaved changes that no longer apply: 3." on boards and tables (which ones), "items whose "x" can't be read: 12" in an index, and "No errors. Schema keywords not checked: …". A place in the info panel (Alt+Enter) for the notices of a window and their details would hold all of them. The models agent is moving the downscaled-textures note to the line beside the name; the list of textures still needs this place. Taken: nothing built.
 - **The sharing window explains in paragraphs:** the proxy, that the URL isn't encrypted, the warning about the home folder, what happens to previous versions. Shortened, still five. They need a help page or a part that opens on demand; a notice with an action doesn't fit, as they are about a state and not an event. Taken: nothing built.
 - **Missing libraries tell the person to run a script:** "Videos need FFmpeg, which isn't installed. To build it, run X.", "Can't load FFmpeg (…). To rebuild it, run X.", and the same for the image libraries. PDFium already has a Download button in its view. With an action on the notice (first entry) these become "FFmpeg isn't installed." and a Build button. Taken: nothing built.
-- **The global shortcut hint is a command line in a notice:** "To use “Shelf”, bind a key to this command in your desktop's keyboard settings: everything do shelf", and two lines of Hyprland configuration. It can't be selected or copied from a notice. A Copy button on the notice, or a help page with the line per desktop. Taken: nothing built.
+- **The global shortcut hint is a command line in a notice:** "To use “Shelf”, bind a key to this command in your desktop's keyboard settings: pdog do shelf", and two lines of Hyprland configuration. It can't be selected or copied from a notice. A Copy button on the notice, or a help page with the line per desktop. Taken: nothing built.
 - **Upload progress in a web page is a sentence** with a percentage and "Press Esc to cancel." There is no progress bar and no Cancel button, which a phone needs, as it has no Esc. Taken: nothing built.
 - **A limit that was hit has no way to the setting.** "… Using the CPU instead." (the GPU setting), "some folders are rescanned every 15 minutes: inotify watch limit reached" (a system limit, with nowhere to say how to raise it), the model limits (`max_texture_memory_mebibytes` and the others), and a read-only settings file ("Changes apply and are kept, but not in this file.", with nowhere to say where they are kept). An action on the notice that opens the settings file at that setting would do for those that are settings. Taken: the texts name no setting.
 - **The link for a browser on this computer says when it expires in a sentence:** "It works once and expires after 5 minutes." A countdown beside the link would replace it. Taken: nothing built.
@@ -408,14 +408,14 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 
 - **What it is.** One action, "Hide all windows" (in the search it reads "Show all windows" while they're hidden): every window goes away and comes back on its workspace, at its place and size, the one used last focused. Nothing is closed or saved. Taken: that.
 - **Sound while hidden.** The user hasn't said. Taken: it keeps playing, as with a minimized player on every desktop, and because pausing would leave no way to have music without windows, while the media keys still pause it. The setting `sound.while_windows_hidden` is `play` (default) or `pause`: with `pause`, every audio and video that plays (a file's own window, a file played in a folder) is paused when the windows go and plays again when they come back. Is `play` the right default, and should a video be treated differently from audio?
-- **Hyprland:** through its socket, the windows go to a special workspace of the app's own (`special:everything`). Stacking order is Hyprland's after the move back; only the last used window is raised by its focus.
+- **Hyprland:** through its socket, the windows go to a special workspace of the app's own (`special:pdog`). Stacking order is Hyprland's after the move back; only the last used window is raised by its focus.
 - **sway:** through its socket, the windows go to the scratchpad and come back. Taken: the scratchpad and not a workspace of the app's own, since a workspace shows in the bar; the cost is that the person's own "scratchpad show" brings up one of the hidden windows. Windows the person had put into the scratchpad themselves stay there. A floating window comes back as it was, a fullscreen one fullscreen, a tiled one beside the container it stood beside with its share of the split, and a split that held only the app's windows is made again. Each output keeps showing the workspace it showed. Not exact: the share of a tabbed or stacked container, and which tab of it was in front.
 - **KDE:** the windows are minimized by a KWin script and unminimized by another (`data/kwin/placing.js`). They stay in the task bar and the task switcher while hidden; a click there brings one back alone. Should they leave the task bar too (`skipTaskbar`)? Not tried: KDE isn't installed here.
-- **GNOME:** only with the app's Shell extension (`data/gnome/pinning@everything`), which minimizes and unminimizes; a copy of the extension installed before this has to be replaced. Without it the action says "Can't hide windows: needs the app's GNOME Shell extension." A program can minimize its window on GNOME by itself (`xdg_toplevel.set_minimized`) but can't bring it back, so that isn't used. Not tried: GNOME Shell isn't installed here.
+- **GNOME:** only with the app's Shell extension (`data/gnome/pinning@pdog`), which minimizes and unminimizes; a copy of the extension installed before this has to be replaced. Without it the action says "Can't hide windows: needs the app's GNOME Shell extension." A program can minimize its window on GNOME by itself (`xdg_toplevel.set_minimized`) but can't bring it back, so that isn't used. Not tried: GNOME Shell isn't installed here.
 - **Other desktops** (labwc, niri, COSMIC, river): "Can't hide windows: not supported on this desktop." On Windows: "not supported on this system".
-- **The global shortcut through the portal needs `everything.desktop`.** xdg-desktop-portal 1.22 refuses a program without one ("Could not register app ID: App info not found for 'everything'", then "An app id is required"), and the file has to name an `Exec` that exists. The app then tells which command to bind, as on a desktop without the portal. Nothing writes that file. Should the app write `~/.local/share/applications/everything.desktop` itself, when the person turns a global shortcut on, or is that part of installing it?
-- **On Hyprland the portal gives no key by itself:** the person binds one in Hyprland's configuration, either to the command the app tells (works without the portal) or to the portal's shortcut, `hl.dsp.global("everything:hide_all_windows")`. The app only tells the first.
-- **Keys.** Taken: Ctrl+Alt+H inside the app, and the same proposed as the global shortcut, which is off until "Enable global shortcut for hiding all windows" (the desktop's portal asks the person; where there is none, the app says which command to bind: `everything do hide_all_windows`).
+- **The global shortcut through the portal needs `pdog.desktop`.** xdg-desktop-portal 1.22 refuses a program without one ("Could not register app ID: App info not found for '…'", then "An app id is required"), and the file has to name an `Exec` that exists. The app then tells which command to bind, as on a desktop without the portal. Nothing writes that file. Should the app write `~/.local/share/applications/pdog.desktop` itself, when the person turns a global shortcut on, or is that part of installing it?
+- **On Hyprland the portal gives no key by itself:** the person binds one in Hyprland's configuration, either to the command the app tells (works without the portal) or to the portal's shortcut, `hl.dsp.global("pdog:hide_all_windows")`. The app only tells the first.
+- **Keys.** Taken: Ctrl+Alt+H inside the app, and the same proposed as the global shortcut, which is off until "Enable global shortcut for hiding all windows" (the desktop's portal asks the person; where there is none, the app says which command to bind: `pdog do hide_all_windows`).
 - **A window opened while the others are hidden** is shown, and the others stay hidden until the action is used again.
 - **Quit while hidden:** the windows are shown first, so the next start has them where they were.
 
@@ -594,7 +594,7 @@ The list (lists.md, "As built: installed software"; software.md) was ordered by 
 - **Settings found by name** (`~/.config/NAME`) are shown, marked "(found by name)". Open: whether a guess belongs there at all.
 - **The source's words:** the filter's choices are "NixOS system", "NixOS user packages", "Nix profile", "Flatpak (system)", "Flatpak (user)", "dpkg", "pacman", "apk", "Files only" ("programs that are only files" in the order), and "Requested", "Dependency". The columns show one word each ("NixOS", "NixOS-user", "Nix-profile", "Flatpak-system", "Flatpak-user", "Files"; "requested", "dependency"), as a filter's choice matches a whole value of one word. Open: the words, and whether the column should show the choice's label.
 - **In the search, an application, its installed software and its running program are three results.** Open: whether they should be one result with three things to do.
-- **`EVERYTHING_SYSTEM_ROOT`** stands before the system's paths, for trials. Open: whether another system's root (a mounted disk, a container) should be a place to open instead of a variable.
+- **`PDOG_SYSTEM_ROOT`** stands before the system's paths, for trials. Open: whether another system's root (a mounted disk, a container) should be a place to open instead of a variable.
 - **Updates:** no source says what can be updated, as that needs its tool or the network. Open: whether the app may run a source's own tool to ask (`flatpak remote-ls --updates`, `apt list --upgradable`), and whether it may fetch.
 - **The mapping of one project across sources** (software.md, "The same thing across sources"): Repology's code is GPL, its data has no stated license. Open: whether to ask Repology's maintainer for the terms of the data.
 
@@ -833,9 +833,9 @@ by one mechanism (lists.md, "Things kept by their address"). Open, and the user'
   running program is in a saved search if it has a property that fits (`tag:watch`), not because its name fits the words: asking every list at each new search would
   list the processes, the drives and the software again whenever a searched folder changes. Open: whether a saved search should find rows by their names too, and
   what that may cost.
-- **How an address of the app is written where a web address is expected.** A link item on a board, and a link in a Markdown file, hold a URL. Taken: `everything:`
-  and the address (`everything:programs/list/4321-88`), which this app follows and no other program does. Open: the name of the scheme, whether the desktop should
-  be told that this app opens it, so that such a link works from other programs, and whether a link in a document (`[Running programs](everything:programs)` in a
+- **How an address of the app is written where a web address is expected.** A link item on a board, and a link in a Markdown file, hold a URL. Taken: `pdog:`
+  and the address (`pdog:programs/list/4321-88`), which this app follows and no other program does. Open: the name of the scheme, whether the desktop should
+  be told that this app opens it, so that such a link works from other programs, and whether a link in a document (`[Running programs](pdog:programs)` in a
   Markdown file) should be followed: it isn't, as the document viewer lets only `http:`, `https:`, `mailto:` and addresses without a scheme through, and a document can
   come from anywhere.
 - **A thing dropped into a folder of the disk** still opens in a window there and makes no file (as before; "Things that aren't files" above). A link file would be the
@@ -867,9 +867,9 @@ collection of programs written to get something unsound past the type checker; `
 how it is run and what the first run after the restoring found. Open: what of it runs with every `lua/annotated_lua/all.lua`. Taken until that is
 settled: the programs that attack it, those with a known outcome, and the guard of what it keeps between runs and of its processes
 (`tests/attack_test.lua`, `tests/known_test.lua`, `tests/kept_test.lua`; together under a second more for a run that finds everything
-kept); `bin/everything start=annotated_lua.run tests/all.lua` is run by hand after a change to the checker.
+kept); `bin/pdog start=annotated_lua.run tests/all.lua` is run by hand after a change to the checker.
 
-Also open: the mistakes that `bin/everything start=annotated_lua.run tests/plant.lua` plants in `kept.lua`, `uses.lua`, `workers.lua` and `check.lua` and that only cost
+Also open: the mistakes that `bin/pdog start=annotated_lua.run tests/plant.lua` plants in `kept.lua`, `uses.lua`, `workers.lua` and `check.lua` and that only cost
 time, or that an error elsewhere hides, are not in `unnoticed.txt`, so a run with another seed can name one. Taken: none was added
 there; whether they are listed is the user's to say.
 
@@ -880,11 +880,11 @@ run on its own, by hand after a change to the compiler; `lua/annotated_lua/all.l
 `docs/javascript.md`, "Tests", says what it covers and what its first run found. Open, for the user:
 
 - **TypeScript ran on December 28, and fails.** The first runs had no `tsc`. The tools are declared in `flake.nix` now and pinned by
-  `flake.lock` (Node 24.22.2, TypeScript 7.0.2, Chromium 158, Firefox 160): `nix develop --command bin/everything start=annotated_lua.run javascript/tests/all.lua`, or
+  `flake.lock` (Node 24.22.2, TypeScript 7.0.2, Chromium 158, Firefox 160): `nix develop --command bin/pdog start=annotated_lua.run javascript/tests/all.lua`, or
   `.envrc` with nix-direnv. With them, TypeScript finds 573 errors in the page as `lua/annotated_lua/page.lua` makes it, and errors in all 40 random
   modules. So "TypeScript checks the output in strict mode" does not hold of today's page. Open: whether the compiler, the page's own
   JavaScript or the settings in `tsconfig.json` change for it.
-- The random module of seed 25 is not the same in every run (two of three runs of `bin/everything start=annotated_lua.run javascript/tests/random_test.lua 25 40`
+- The random module of seed 25 is not the same in every run (two of three runs of `bin/pdog start=annotated_lua.run javascript/tests/random_test.lua 25 40`
   printed the same, one another), so the number of errors TypeScript counts in it varies. Not looked into.
 - The shell of `flake.nix` leaves out what `lua/built_from_source/native.lua` and `lua/built_from_source/luajit.lua` need: they build on Alpine with `apk`, and for
   Windows with MinGW-w64, so they don't run from that shell as written. Open: whether the shell should be able to rebuild the bundled
@@ -958,7 +958,7 @@ Open:
 ## GitHub CI (December 28, 2026)
 The user: "not on push eww", "i mean see fucking crescent master ci". Three workflows after crescent's (`.github/workflows/`), none of which has run:
 "Build vendored binaries" builds what of `bin/` and `native/` has another pin than the recorded one and commits it; "CI" is `lua/annotated_lua/all.lua` and the claims
-comparison; "CI (full)" is those and `bin/everything start=annotated_lua.run tests/all.lua` on Linux x86-64, Linux aarch64 and Windows, and `bin/everything start=annotated_lua.run javascript/tests/all.lua` with the tools of
+comparison; "CI (full)" is those and `bin/pdog start=annotated_lua.run tests/all.lua` on Linux x86-64, Linux aarch64 and Windows, and `bin/pdog start=annotated_lua.run javascript/tests/all.lua` with the tools of
 `flake.nix`. Taken by the agent that wrote them, not settled by the user:
 
 - **Nothing runs on a push.** crescent's "CI" runs on each push and pull request to master, and its build of binaries on each push that changes a
@@ -977,7 +977,7 @@ comparison; "CI (full)" is those and `bin/everything start=annotated_lua.run tes
 - **crescent's fourth workflow** publishes its documentation as a site. Taken: none here, as `docs/` isn't built into one.
 
 ## Rules of form
-Taken by the agent that built the first step (`lua/annotated_lua/form/`, run with `bin/everything start=annotated_lua.run form.lua`), not settled by the user. No rule is in force: `forms` in `lua/pdog/conventions.lua` is empty.
+Taken by the agent that built the first step (`lua/annotated_lua/form/`, run with `bin/pdog start=annotated_lua.run form.lua`), not settled by the user. No rule is in force: `forms` in `lua/pdog/conventions.lua` is empty.
 - **What a pattern of several statements is matched against.** Taken: the whole file, so `$$before local $m = {} $$rest return $m` is about a file's last statement and nothing in a function. A run of statements inside any block can't be written yet; it needs a way to say "in any list of statements".
 - **How a `where` names a kind of node.** Taken: as a name (`kind($x) == Table`), which is refused when the rules are loaded if no such kind exists. In quotes it is a text, and a misspelled one is never equal to anything, silently. Kinds and types share names (`String`, `Function`), which has to be decided before `is($x, String)` exists.
 - **`function($$p) $$b end` doesn't match a function that takes `...`**, since the reader keeps that as a field and not as a parameter. Taken: left so; such a rule needs a second pattern, `function($$p, ...) $$b end`.

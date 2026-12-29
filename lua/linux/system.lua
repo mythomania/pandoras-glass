@@ -10,7 +10,8 @@
 --     getenv(name) -> an environment variable, or nil; collector: LuaJIT's garbage collector, as computer.garbage has it
 --     index_keeping: finding.indexes' keeping, or nil
 --     root: the directory that holds native/ and data/
---     app_id: the program's id, for the compositor, input methods and the sound server
+--     app_id: the program's id, for the compositor, input methods and the sound server. mixer_name: what people see it as beside its sound; nil: the id
+
 --     name: what this program's own directories are called, or nil for none. What is known of the system's fonts is kept there; without, each start
 --       reads them all when it first needs them
 --     DRAWS_ON in the environment: which graphics card draws windows, as choose() of linux.card has it. It overrides graphics.choose()
@@ -98,7 +99,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { collector = garbages.Collector, index_keeping = Optional(String), c = libc.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: Options = { collector = garbages.Collector, index_keeping = Optional(String), c = libc.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, mixer_name = Optional(String), name = Optional(String), log = Function({ String }, {}) }
 --: Which = OneOf("state", "cache", "data", "settings")
 --: extends(connections.Connection, servers.Connection)
 --: extends(connections.Connection, streams.Stream)
@@ -410,7 +411,7 @@ return function(opts)
 		now_ms = process.now_ms, log = log })
 
 	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
-		log = log, name = opts.app_id, id = opts.app_id })
+		log = log, name = opts.mixer_name or opts.app_id, id = opts.app_id })
 
 	local own_data = own_path("data")
 	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms },
@@ -580,7 +581,7 @@ return function(opts)
 		room = capacity.room,
 		most_followed = capacity.most_followed,
 		sound_graph = require("sounds.pipewire_graph")({ connect = connect_pipewire, watch = socket.watch, memory = memory, close = function(fd) opts.c.close(fd) end, tools = { now_ms = process.now_ms, wake = socket.wake },
-			name = opts.app_id, listen = require("sounds.pulse_levels").levels({ connect = connect_sound, key = sound_key, watch = socket.watch, memory = memory, name = opts.app_id, id = opts.app_id }) }),
+			name = opts.mixer_name or opts.app_id, listen = require("sounds.pulse_levels").levels({ connect = connect_sound, key = sound_key, watch = socket.watch, memory = memory, name = opts.mixer_name or opts.app_id, id = opts.app_id }) }),
 		drives = require("linux.drives")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, bus = function() return open_bus("system") end }),
 		process_rows = require("linux.running_rows")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, root = opts.root }),
 		build_page = function(to)

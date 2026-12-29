@@ -3,11 +3,11 @@
 
 let
   system = stdenvNoCC.hostPlatform.parsed.cpu.name;
-  # The parts that bin/everything copies when it runs from a folder that can change (PARTS there), and the licenses.
+  # The parts that bin/pdog copies when it runs from a folder that can change (PARTS there), and the licenses.
   parts = [ ./bin ./data ./lua ./page ./licenses (./native + "/linux-${system}") ];
 in
 stdenvNoCC.mkDerivation {
-  pname = "everything";
+  pname = "pdog";
   version = "0";
   src = lib.fileset.toSource {
     root = ./.;
@@ -19,19 +19,19 @@ stdenvNoCC.mkDerivation {
   dontFixup = true;
   installPhase = ''
     runHook preInstall
-    mkdir -p $out/share/everything $out/share/applications $out/bin
-    cp -R . $out/share/everything/
-    ln -s $out/share/everything/bin/everything $out/bin/everything
-    cat > $out/share/applications/everything.desktop <<END
+    mkdir -p $out/share/pdog $out/share/applications $out/bin
+    cp -R . $out/share/pdog/
+    ln -s $out/share/pdog/bin/pdog $out/bin/pdog
+    cat > $out/share/applications/pdog.desktop <<END
     [Desktop Entry]
     Type=Application
-    Name=Everything
-    Exec=$out/bin/everything %F
+    Name=Pandora's Glass
+    Exec=$out/bin/pdog %F
     END
     runHook postInstall
   '';
   meta = {
-    mainProgram = "everything";
+    mainProgram = "pdog";
     platforms = [ "x86_64-linux" "aarch64-linux" ];
   };
 }

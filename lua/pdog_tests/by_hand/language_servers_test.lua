@@ -22,7 +22,7 @@ end
 
 -- The app around a text, as far as this needs it. programs: the paths of what is installed, by name
 local function app(world, programs)
-	local own = { said = {}, opened = {}, settings = { enabled = true, clangd = true, typescript = true, nixd = true, everything_lua = true, max_server_memory_mebibytes = 4096 } }
+	local own = { said = {}, opened = {}, settings = { enabled = true, clangd = true, typescript = true, nixd = true, pdog_lua = true, max_server_memory_mebibytes = 4096 } }
 	local shut_in, hear = world.shut_in_commands(), nil
 	local sys = { files = support.files, now_ms = world.tools.now_ms, unix_time = world.tools.unix_time, wake = world.tools.wake, home = world.home, runs_on = support.architecture, most_followed = function() return 8192 end,
 		commands = function() return shut_in end, installed = { find_state = function(path) return support.files.kind(path) and "runs" or "missing" end, list_folders = function() return { own.programs } end } }

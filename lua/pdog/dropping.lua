@@ -24,7 +24,7 @@ local M = {}
 local SAID = { copy = "Copy to", move = "Move to", link = "Create link in" }
 --: is(SAID, Map(String, String))
 -- pdog.shelf's MARK
-local FILES, ON_SHELF = "text/uri-list", "application/x-everything-shelf"
+local FILES, ON_SHELF = "text/uri-list", "application/x-pdog-shelf"
 
 function M.new(o)
 	--: is(o, Options)

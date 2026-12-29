@@ -39,10 +39,10 @@ static void end_note(HANDLE note)
 static bool is_name(const wchar_t *name)
 {
 	size_t length = wcslen(name);
-	if (wcsncmp(name, L"everything.", 11) || length < 43)
+	if (wcsncmp(name, L"pdog.", 5) || length < 37)
 		return false;
 	const wchar_t *random = name + length - 32;
-	return wcsspn(random, L"0123456789abcdef") == 32 && (random == name + 11 || (length == 49 && !wcsncmp(name + 11, L"reads.", 6)));
+	return wcsspn(random, L"0123456789abcdef") == 32 && (random == name + 5 || (length == 43 && !wcsncmp(name + 5, L"reads.", 6)));
 }
 
 GIVEN int win_clear_shut(const char *path)

@@ -569,7 +569,11 @@ local function reach_content(self, request, device, path)
 end
 
 -- The device that a request comes from, or nil; its own path; and the rest of the address, which is all of it if it has none.
+-- What devices were given before the program's name changed. They keep it as long as any other.
+local EARLIER_COOKIE = "key-everything"
+
 local function device_of(self, request)
+
 	--: is(self, Visitor)
 	--: is(request, http.Request)
 	local handing, device = self.handing, nil
@@ -577,10 +581,10 @@ local function device_of(self, request)
 	local all = path_of(handing, request)
 	local own, path = all:match("^/(%x+)(/.*)$")
 	if not own or not path or #own ~= 32 then own, path = "", all end
-	for _, key in ipairs(http.cookies(request, handing.cookie)) do
+	for _, name in ipairs({ handing.cookie, EARLIER_COOKIE }) do for _, key in ipairs(http.cookies(request, name)) do
 		-- As a stranger can send any number of them.
 		if not device and #key == 64 then device = handing.devices:of(own, key) end
-	end
+	end end
 	return device, own, path
 end
 --: is_function(device_of, { Visitor, http.Request }, { Optional(String), String, String })

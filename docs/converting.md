@@ -60,7 +60,7 @@ What is added:
 
 1. **The app's own writers become `PictureSaver`s,** and the list of savers is given to the app in `start.lua`, in an order that can be changed: first one that can write a format does (`first_of`, as for painters). So ImageMagick, the installed FFmpeg and a library of our own are implementations of one interface, and none is named by the action.
 2. **One action, `convert`,** for one thing or many, with one need: the target. It is offered for things whose value has a saver. The target is plain data, `{ format = "WebP", quality = { is = "alike", similarity = 0.95 } }`, so it can be stored, named and passed on (section 6).
-3. **`everything/converting.lua`,** which for each thing takes its value as shown, asks the saver, and adds the results through `Doing.add_all`, so they are one change. It returns a `Running` with progress. It knows nothing of pictures or films; it gets, per kind of value, how to get the value of a thing and the savers for it.
+3. **`pdog/converting.lua`,** which for each thing takes its value as shown, asks the saver, and adds the results through `Doing.add_all`, so they are one change. It returns a `Running` with progress. It knows nothing of pictures or films; it gets, per kind of value, how to get the value of a thing and the savers for it.
 
 No "converter" type, no registry of pairs of formats: n readers and m writers give n × m conversions.
 

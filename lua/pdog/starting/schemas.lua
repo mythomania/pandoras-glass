@@ -91,7 +91,7 @@ return function(o)
 		saving.replace(kept_schema(address), text, function(_, trouble) if trouble then log("Can't store the schema: " .. trouble) end end)
 		return nil
 	end })
-	local data = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = loading and loading.allow_schema or function() return "Everything was started without network access." end, choose = function(path, address) return settings.change({ settings.now().json_schemas.by_file_name.to(schema_files.pattern_of(path), address) }) end, is_chosen = function(path)
+	local data = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = loading and loading.allow_schema or function() return "Pandora's Glass was started without network access." end, choose = function(path, address) return settings.change({ settings.now().json_schemas.by_file_name.to(schema_files.pattern_of(path), address) }) end, is_chosen = function(path)
 		return settings.now().json_schemas.by_file_name.value[schema_files.pattern_of(path)] ~= nil
 	end } --: is(data, data_ways.Schemas)
 	local out = { data = data, settings = schemas_now, list = listed_schemas, kept = read_kept_schema, loading = loading } --: is(out, Schemas)

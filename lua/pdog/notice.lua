@@ -35,12 +35,12 @@ function M.open(o, text, clicked)
 	end
 	if lines > 1 then lines = lines + 1 end
 	local kept = keeping.new(nil)
-	local window, why = o.windows:open({ title = "Everything", person = o.person, kept = kept, bare = true, floats = true, size = function() return math.min(MOST_WIDE, wide + AROUND), HIGH + (lines - 1) * LINE end, min_w = 120, min_h = 32,
+	local window, why = o.windows:open({ title = "Pandora's Glass", person = o.person, kept = kept, bare = true, floats = true, size = function() return math.min(MOST_WIDE, wide + AROUND), HIGH + (lines - 1) * LINE end, min_w = 120, min_h = 32,
 		edge = edged(function()
 			local seen = o.seen()
 			return seen.line, seen.round.window
 		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = function()
-			return { title = "Everything", look = o.seen().unknown, top = {}, main = { kind = "button", key = "go", text = text, press = function()
+			return { title = "Pandora's Glass", look = o.seen().unknown, top = {}, main = { kind = "button", key = "go", text = text, press = function()
 				if clicked then clicked() end
 				finish()
 			end } }

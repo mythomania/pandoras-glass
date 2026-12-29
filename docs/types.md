@@ -2,8 +2,8 @@
 
 `lua/annotated_lua/` is a static type checker for this repository's Lua. It infers most types; the rest are annotations in `--:` comments, which LuaJIT ignores.
 
-    bin/everything start=annotated_lua.run all.lua                          # the whole repository
-    git ls-files -z '*.lua' | bin/everything start=annotated_lua.run check.lua lua/text/editor.lua  # one file and everything it requires
+    bin/pdog start=annotated_lua.run all.lua                          # the whole repository
+    git ls-files -z '*.lua' | bin/pdog start=annotated_lua.run check.lua lua/text/editor.lua  # one file and everything it requires
 
 `lua/annotated_lua/run.lua` runs any program of that folder so, with the words after it as its arguments. The second command needs the list of Lua files on standard input to resolve `require`. `lua/annotated_lua/all.lua` type-checks the files listed as `typed` in
 `lua/pdog/conventions.lua`, and checks only syntax and names in the others. `untyped` in the same file lists the exceptions, mostly FFI code and process entry points, with reasons.
@@ -386,7 +386,7 @@ packs just that into one flat list of numbers and strings, and everything else b
 
 ## Checking only what changed
 
-`check.lua` keeps results between runs in `~/.cache/everything-check` (or below `$XDG_CACHE_HOME`), so a run only walks files whose result can differ. The
+`check.lua` keeps results between runs in `~/.cache/pdog-check` (or below `$XDG_CACHE_HOME`), so a run only walks files whose result can differ. The
 folder can be deleted at any time.
 
 - **What a result depends on:** the path and source of the file, the checker, LuaJIT, which files its `require`s find, and the parts of those files that it
@@ -498,17 +498,17 @@ editor has counts, not the file on disk, also for the files that require it.
 `lua/annotated_lua/serving_editor.lua`, it starts that folder's own server, so each checkout is checked by its own rules. As this runs a program of the folder, it does nothing until VS Code
 is told to trust the folder.
 
-1. `bin/everything start=annotated_lua.run extension.lua everything-lua.vsix`
-2. `code --install-extension everything-lua.vsix`
+1. `bin/pdog start=annotated_lua.run extension.lua pdog-lua.vsix`
+2. `code --install-extension pdog-lua.vsix`
 3. Open the folder of the repository itself, not one above or below it, and trust it.
 
-After a change of the extension, do both again with `--force`; after a change of the checker, run "Developer: Reload Window". What goes wrong is under "Output", "Everything Lua". To remove it: `code --uninstall-extension rhizone.everything-lua`.
+After a change of the extension, do both again with `--force`; after a change of the checker, run "Developer: Reload Window". What goes wrong is under "Output", "Pandora's Glass Lua". To remove it: `code --uninstall-extension rhizone.pdog-lua`.
 
 ### Tests
 
-`bin/everything start=annotated_lua.run tests/helper_test.lua [SEED [COUNT]]` makes random changes in random programs and in some of our files, and compares every answer with that of a checker that keeps nothing. For lines that aren't
-finished, it compares with the same text without the mistake. `bin/everything start=annotated_lua.run tests/language_server_test.lua [SEED [COUNT]]` speaks the protocol as an editor does, with unsaved, broken, closed and
-changed files, and positions in UTF-16; and once with `lua/writing/lsp.lua` as the other side. `bin/everything start=annotated_lua.run tests/all.lua` runs both.
+`bin/pdog start=annotated_lua.run tests/helper_test.lua [SEED [COUNT]]` makes random changes in random programs and in some of our files, and compares every answer with that of a checker that keeps nothing. For lines that aren't
+finished, it compares with the same text without the mistake. `bin/pdog start=annotated_lua.run tests/language_server_test.lua [SEED [COUNT]]` speaks the protocol as an editor does, with unsaved, broken, closed and
+changed files, and positions in UTF-16; and once with `lua/writing/lsp.lua` as the other side. `bin/pdog start=annotated_lua.run tests/all.lua` runs both.
 
 ## Several processes
 
@@ -528,8 +528,8 @@ the cache is the same whoever wrote it. A wrong order, a process that dies or a 
 
 ## Writing types in
 
-    git ls-files -z '*.lua' | bin/everything start=annotated_lua.run write_types.lua lua/ui/state.lua                     # writes these files
-    git ls-files -z '*.lua' | bin/everything start=annotated_lua.run write_types.lua --check --say all lua/ui/state.lua   # only says what it would write, and what it leaves out
+    git ls-files -z '*.lua' | bin/pdog start=annotated_lua.run write_types.lua lua/ui/state.lua                     # writes these files
+    git ls-files -z '*.lua' | bin/pdog start=annotated_lua.run write_types.lua --check --say all lua/ui/state.lua   # only says what it would write, and what it leaves out
 
 `write_types.lua` writes the types that the checker infers for the parameters and results of functions with a name into a file that has none for them, so that from then on each check compares
 them. Locals and what is written already stay as they are. `inferred.lua` says how a type is found: from what the function does with a parameter, from what it is called with if it is a local
@@ -542,8 +542,8 @@ or a few fixed texts, are left to a person too, as either could be meant. What i
 
 ## Formatting
 
-    bin/everything start=annotated_lua.run format.lua lua/text/editor.lua           # writes these files
-    bin/everything start=annotated_lua.run format.lua --check lua/text/editor.lua   # only says which would change, and fails if one would
+    bin/pdog start=annotated_lua.run format.lua lua/text/editor.lua           # writes these files
+    bin/pdog start=annotated_lua.run format.lua --check lua/text/editor.lua   # only says which would change, and fails if one would
 
 `lua/annotated_lua/all.lua` does the first with all files before it checks them, and `lua/annotated_lua/all.lua --check` the second, once `formatting.is_on` in `lua/pdog/conventions.lua` is true. It is false
 until all files were formatted in a commit of their own. After that commit's formatting, `lua/web/carried_from_annotations/write.lua`, `lua/gpu/from_khronos/write.lua` and `lua/bind/from_headers/keep.lua` have to
@@ -556,9 +556,9 @@ A style is a value of `lua/formatting/style.lua` that says how each place of the
 part is built into the engine (`layout.lua` for white space, `spelling.lua` for `and` or `&&`, quotes and the like). Before it formats, it names every place that the style leaves
 unanswered or answers in two ways, so a style fails at once and not at the first file that has such a place.
 
-`bin/everything start=annotated_lua.run places.lua` finds the places in what the parser reads, in about three minutes, and compares them with `listed_places.lua`. After a change of the syntax it says which
+`bin/pdog start=annotated_lua.run places.lua` finds the places in what the parser reads, in about three minutes, and compares them with `listed_places.lua`. After a change of the syntax it says which
 places are new, which of them only a general rule of the style answers, and which ways to write one program no style is asked about.
-`bin/everything start=annotated_lua.run tests/formatting_test.lua 1 200` holds random styles against random programs. For an editor, `formatter.lua` gives the separate edits of one text.
+`bin/pdog start=annotated_lua.run tests/formatting_test.lua 1 200` holds random styles against random programs. For an editor, `formatter.lua` gives the separate edits of one text.
 
 ## Our conventions
 
@@ -575,7 +575,7 @@ Two are in force: a type name is declared once, and a member name is declared on
 `data/conventions/repeated_types.txt` and `data/conventions/repeated_members.txt` list what broke them when they began. An entry that no longer applies is an error, so the lists get shorter; an addition
 shows in the diff. After renaming or merging types, this removes what no longer applies, and never adds anything:
 
-    git ls-files -z '*.lua' ':!bin/lua' | bin/everything start=annotated_lua.run check_names.lua --shorten data/conventions/repeated_members.txt > shorter.txt
+    git ls-files -z '*.lua' ':!bin/lua' | bin/pdog start=annotated_lua.run check_names.lua --shorten data/conventions/repeated_members.txt > shorter.txt
 
 `extends` can't express these: the text that tells the cases of a `OneOf` apart (`is = "key"`), a field that is optional in only one of the two types, a field with a narrower
 type, and one that is a `Method` in one type and a `Function` in the other. New code that needs one of them adds to the list. A field can't be named as a type either (`x = Point.x`). `lua/annotated_lua/tests/conventions_test.lua` plants mistakes of each kind.
@@ -586,11 +586,11 @@ Inference is Simple-sub (Parreaux, "The Simple Essence of Algebraic Subtyping", 
 Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the sources of the individual rules. No proof covers the combination.
 "Filled first" is checked by itself, after the types (`filled.lua`), from names and the order of the code only.
 
-`bin/everything start=annotated_lua.run tests/all.lua` runs all tests, on at most a quarter of the cores. Beside the repository's LuaJIT it needs only `git`, which it finds on `PATH`; the shell of `flake.nix` (`nix develop`, or `.envrc` with nix-direnv) has it. Many of the tests generate random programs, run the accepted ones and fail if a value has the wrong type.
-`bin/everything start=annotated_lua.run tests/plant.lua` tests the tests: it plants bugs in the checker and reports those that no test detects. Known undetected ones are in `unnoticed.txt`.
+`bin/pdog start=annotated_lua.run tests/all.lua` runs all tests, on at most a quarter of the cores. Beside the repository's LuaJIT it needs only `git`, which it finds on `PATH`; the shell of `flake.nix` (`nix develop`, or `.envrc` with nix-direnv) has it. Many of the tests generate random programs, run the accepted ones and fail if a value has the wrong type.
+`bin/pdog start=annotated_lua.run tests/plant.lua` tests the tests: it plants bugs in the checker and reports those that no test detects. Known undetected ones are in `unnoticed.txt`.
 
 `lua/annotated_lua/tests/attacks.lua` is the guard against the checker becoming unsound again: 2,101 programs written to get something unsound past it, each with the
-outcome it must have, and `attacks.txt` with the errors of the refused ones. `bin/everything start=annotated_lua.run tests/attack_test.lua` runs them all in about 3 seconds.
+outcome it must have, and `attacks.txt` with the errors of the refused ones. `bin/pdog start=annotated_lua.run tests/attack_test.lua` runs them all in about 3 seconds.
 `lua/annotated_lua/tests/filled_random_test.lua` does the same for "Filled first": it runs random programs that put and change tables, and none that is accepted may change one too late.
 These tests call the checker directly: they don't cover what `kept.lua` and `cache.lua` keep between runs, or `check.lua`'s workers.
 
@@ -600,7 +600,7 @@ repository step by step (`kept_steps.lua`: 71 written steps, one for each thing 
 from an empty cache and over a kept one, and with a cache that loses entries while it runs. The cache is a table in memory with the interface of
 `cache.lua`, and a process is `check.lua --worker` as a coroutine that stands still at any use of the cache, in an order that the seed decides. It also
 counts what the output can't show: no file is walked that can't have another result, a file is parsed once (twice in or above a circle), a process is told
-a file once those that it requires are done, and some written steps name the files that are walked. `bin/everything start=annotated_lua.run tests/kept.lua` repeats the written steps with files
+a file once those that it requires are done, and some written steps name the files that are walked. `bin/pdog start=annotated_lua.run tests/kept.lua` repeats the written steps with files
 in a folder, `cache.lua` over a folder and real processes. Neither sees `cache.lua` writing a wrong entry that it also reads back wrongly the same way,
 nor two real processes writing at the same instant.
 
@@ -609,8 +609,8 @@ has to be found (3 s, only when the checker or the folders are others). `lua/ann
 fails if a file that it was to check has no result.
 
 `lua/annotated_lua/tests/` was removed with the other tests on December 28, 2026 and restored the same day, as a guard that is to be run (the compiler's, `lua/annotated_lua/javascript/tests/`, came back after it: docs/javascript.md, "Tests"). The whole of
-`bin/everything start=annotated_lua.run tests/all.lua` then passed: every test without a failure, and 24 planted mistakes all noticed, in 374 seconds one test at a time on four cores.
+`bin/pdog start=annotated_lua.run tests/all.lua` then passed: every test without a failure, and 24 planted mistakes all noticed, in 374 seconds one test at a time on four cores.
 `lua/annotated_lua/all.lua` runs three of them each time: `attack_test.lua`, `known_test.lua` and `kept_test.lua` with 6 random steps. That adds about 2 seconds to a run
 that keeps nothing (35 to 38 s on three cores) and under a second to one that finds everything kept (7.4 to 8.0 s), as they fill cores that are idle while
-the types are checked. `bin/everything start=annotated_lua.run tests/plant.lua` also plants its mistakes in `check.lua`, `interface.lua`, `kept.lua`, `uses.lua` and `workers.lua`.
+the types are checked. `bin/pdog start=annotated_lua.run tests/plant.lua` also plants its mistakes in `check.lua`, `interface.lua`, `kept.lua`, `uses.lua` and `workers.lua`.
 

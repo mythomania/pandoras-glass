@@ -10,7 +10,7 @@ local terminal = require("terminals.terminal")
 local M = {}
 
 -- To be counted up whenever something here is different.
-M.VERSION = "everything terminals 1"
+M.VERSION = "pdog terminals 1"
 
 --: Sent = { rows = Map(terminal.Row, Number), pictures = Map(terminal.PictureData, Number), last = Number }
 --: Got = { rows = Map(Number, terminal.Row), pictures = Map(Number, terminal.PictureData) }

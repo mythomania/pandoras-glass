@@ -235,7 +235,7 @@ Writing to `/proc/self/mem`, or to a loaded library, changes the process's own m
 
 **Not covered:**
 
-- The next start. Whoever hands out directories must make sure that checked programs can't write where `everything`, its libraries and its Lua files are, and must load all Lua files before that.
+- The next start. Whoever hands out directories must make sure that checked programs can't write where `pdog`, its libraries and its Lua files are, and must load all Lua files before that.
 - Other programs acting for us. Only `lua/linux/` has the whole C library, and can start processes.
 - File systems that don't honor `O_EXCL`, such as FUSE or old NFS.
 

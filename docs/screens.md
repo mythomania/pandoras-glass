@@ -650,10 +650,10 @@ GNOME has no layer-shell. Two ways were tried in a GNOME 51.1 in a VM:
 
 - **As a panel over X11**, through XWayland. Nothing has to be installed, it keeps room free, and a click doesn't take the focus. But at a scale of 125 % everything is drawn at 200 % and shrunk, so it's blurred; the
   X screen changes its size with each scale; and it needs a whole X11 client, 2,500–4,000 lines estimated. That's half good, so it isn't built. It would serve X11 desktops at the same time.
-- **An extension of ours**, `data/gnome/pinning@everything`. This is what is built. A window says where it wants to be in its tag (`xdg_toplevel_tag_v1`, in GNOME since 49), and the extension puts it there. It reads tags that begin with "pinned " and
-  touches no other window. Sandboxed programs are left out. That it runs is seen by its name on the session's bus, `everything.Pinning`; without it `problem_with` says which extension is missing.
+- **An extension of ours**, `data/gnome/pinning@pdog`. This is what is built. A window says where it wants to be in its tag (`xdg_toplevel_tag_v1`, in GNOME since 49), and the extension puts it there. It reads tags that begin with "pinned " and
+  touches no other window. Sandboxed programs are left out. That it runs is seen by its name on the session's bus, `pdog.Pinning`; without it `problem_with` says which extension is missing.
 
-**How a person gets it:** copy the folder to `~/.local/share/gnome-shell/extensions/`, log out and in, as GNOME only looks for new ones at the start, and `gnome-extensions enable pinning@everything`. Were it on extensions.gnome.org, GNOME would
+**How a person gets it:** copy the folder to `~/.local/share/gnome-shell/extensions/`, log out and in, as GNOME only looks for new ones at the start, and `gnome-extensions enable pinning@pdog`. Were it on extensions.gnome.org, GNOME would
 install it after one question, without a new login. It isn't published there.
 
 **With a new version of GNOME** it's turned off until that number is in its `metadata.json`; 49 to 53 are in there, 52 and 53 unseen. One thing in it isn't meant for extensions: the list of what else keeps room free
@@ -669,12 +669,12 @@ workspace, it tells the program the place where the window will be, or quitting 
 ### Keys from anywhere
 
 `lua/keys/keys.lua` is the interface: which keys a program wants and what they do, and each press. `lua/keys/portal_keys.lua` is the impl for the portal GlobalShortcuts. GNOME asks once, with our wish filled in, and the person can take another key,
-then or later in the settings. It wants a file `everything.desktop` among the applications, else it refuses. Tried: asked, agreed, pressed, and pressed again after a new start, without a question.
+then or later in the settings. It wants a file `pdog.desktop` among the applications, else it refuses. Tried: asked, agreed, pressed, and pressed again after a new start, without a question.
 
 | | |
 |---|---|
 | GNOME, Hyprland, KDE [M] | the portal. In Hyprland the person writes the key into its configuration [M] |
-| Sway and others without it | a line in the desktop's own configuration that starts `bin/everything` again: that reaches the one that runs, and calls up finding |
+| Sway and others without it | a line in the desktop's own configuration that starts `bin/pdog` again: that reaches the one that runs, and calls up finding |
 | Windows | RegisterHotKey: no question, and it fails if somebody has the key |
 | macOS | RegisterEventHotKey [M] |
 
@@ -684,7 +684,7 @@ then or later in the settings. It wants a file `everything.desktop` among the ap
 
 1. **It stays light when the desktop is dark.** Nothing reads the setting (the portal Settings, `color-scheme`), nor the one for contrast or for larger text.
 2. **Pinning needs the extension**, and that a new login.
-3. **There's no `everything.desktop`**, so no icon and no name in the overview, and no key from anywhere.
+3. **There's no `pdog.desktop`**, so no icon and no name in the overview, and no key from anywhere.
 4. **Text can't be dragged** out of a text field or into one. That's so on every desktop. Files dragged in from GNOME's file manager arrive. Dragging out wasn't tried there.
 5. **No shadow and no round corners**, so a light window on a light one has no edge. The shadow would have to be a part of our own picture that isn't counted as the window.
 6. **Resizing begins 6 pixels inside the window**, not outside of it, which takes these from what lies there. A shadow would solve that, too.

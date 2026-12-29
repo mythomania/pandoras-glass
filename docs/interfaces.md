@@ -227,7 +227,7 @@ A folder of 200 photos takes 4.9 KB compressed and 0.2 KB when unchanged. Reques
 ### Not built
 
 - Server-sent events for clients other than our page.
-- OpenAPI, a command line (`everything home list Pictures list`) and MCP, all of which could be generated from the same annotations. `Destructive` would ask for confirmation, and the annotations correspond to MCP's `readOnlyHint`, `idempotentHint` and `destructiveHint`.
+- OpenAPI, a command line (`pdog home list Pictures list`) and MCP, all of which could be generated from the same annotations. `Destructive` would ask for confirmation, and the annotations correspond to MCP's `readOnlyHint`, `idempotentHint` and `destructiveHint`.
 
 ### Known problems
 

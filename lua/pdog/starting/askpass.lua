@@ -1,8 +1,8 @@
 -- What `ssh` starts to ask the person something (SSH_ASKPASS in ssh(1)): hands the question to the app that started that `ssh`, waits for the answer, and prints it.
 -- Only the C library is loaded for it, as for a start that passes on what to open.
 --
---   bin/everything-askpass QUESTION
---     EVERYTHING_ASKPASS_SOCKET: where the app waits (linux.answering). EVERYTHING_ASKPASS_TOKEN: which `ssh` of the app this is
+--   bin/pdog-askpass QUESTION
+--     PDOG_ASKPASS_SOCKET: where the app waits (linux.answering). PDOG_ASKPASS_TOKEN: which `ssh` of the app this is
 --     SSH_ASKPASS_PROMPT, as ssh sets it: "confirm": yes or no, said by the exit status alone; "none": something to read; else: a text to type
 --   It sends one line, "TOKEN KIND QUESTION-IN-HEX", and gets "0\n" and the text, or "1\n": the person gave up, which ends it with 1.
 local passing = require("pdog.starting.passing")
@@ -10,7 +10,7 @@ local passing = require("pdog.starting.passing")
 return function(outside)
 	--: is(outside, passing.Outside)
 	local few = outside.few()
-	local path, token = outside.getenv("EVERYTHING_ASKPASS_SOCKET") or "", outside.getenv("EVERYTHING_ASKPASS_TOKEN") or ""
+	local path, token = outside.getenv("PDOG_ASKPASS_SOCKET") or "", outside.getenv("PDOG_ASKPASS_TOKEN") or ""
 	local kind = outside.getenv("SSH_ASKPASS_PROMPT") or ""
 	if kind ~= "confirm" and kind ~= "none" then kind = "text" end
 	if path == "" or not token:find("^%x+$") then return false end

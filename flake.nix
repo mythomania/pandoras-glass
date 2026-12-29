@@ -1,5 +1,5 @@
 {
-  description = "everything - the programs its guard collections and its writers of data need";
+  description = "Pandora's Glass - the programs that its guard collections and its writers of data need";
 
   # The program itself needs none of this: it runs with what bin/ and native/ have, and so does lua/annotated_lua/all.lua.
 

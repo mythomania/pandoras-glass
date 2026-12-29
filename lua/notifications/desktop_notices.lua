@@ -121,7 +121,7 @@ return function(tools, connection)
 				end) end)
 			end
 			if member == "GetServerInformation" then
-				return call.answer("ssss", function(to) for _, one in ipairs({ "everything", "everything", "1", "1.3" }) do to:s(one) end end)
+				return call.answer("ssss", function(to) for _, one in ipairs({ "Pandora's Glass", "pdog", "1", "1.3" }) do to:s(one) end end)
 			end
 			call.refuse("org.freedesktop.DBus.Error.UnknownMethod", "there is no " .. (member or "such thing"))
 		end

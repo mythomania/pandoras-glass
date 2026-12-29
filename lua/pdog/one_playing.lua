@@ -6,7 +6,7 @@
 --     begin(holder): the holder before is told to stop, and this one is the holder
 --     leave(holder): it stopped by itself
 --     hand(at) -> where the thing at that address is, if the holder plays it, which is stopped then; or nil
---     announce(remote) -> Told: something can be controlled from outside the app's windows (everything.mpris): a folder's file, and an audio or video file's own window,
+--     announce(remote) -> Told: something can be controlled from outside the app's windows (pdog.mpris): a folder's file, and an audio or video file's own window,
 --       which plays beside whatever else does. Told.changed(is_seek): something about it is different; is_seek: its position jumped. Told.leave(): it's gone
 --     remote() -> the one that such controls are about: the one that was announced or began to play last; nil: none
 --     watch(heard) -> stop: heard(is_seek) whenever remote() gives another one, or something about it changed, until stop()

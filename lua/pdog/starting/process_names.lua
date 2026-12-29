@@ -10,8 +10,8 @@ local M = {}
 
 -- The kernel keeps 15 bytes of a name (TASK_COMM_LEN in include/linux/sched.h is 16, with the final zero byte) and drops the rest silently.
 local MOST = 15
-local APP = "everything"
--- What a helper's name has after "everything-": at most 4 bytes.
+local APP = "pdog"
+-- What a helper's name has after "pdog-": at most 10 bytes.
 local HELPERS = {
 	["pdog/index_start"] = "idx",
 	["annotated_lua/page_companion"] = "page",

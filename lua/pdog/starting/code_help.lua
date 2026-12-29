@@ -126,7 +126,7 @@ return function(sys, settings, shipped, path_of, folder_at)
 	local function update(one)
 		--: is(one, HelpedField)
 		local now = settings.now().code_help
-		local switches = { clangd = now.clangd.value, typescript = now.typescript.value, nixd = now.nixd.value, everything_lua = now.everything_lua.value }
+		local switches = { clangd = now.clangd.value, typescript = now.typescript.value, nixd = now.nixd.value, pdog_lua = now.pdog_lua.value }
 		--: is(switches, Map(String, Boolean))
 		local path = path_of(one.around_it.at())
 		local folder = path and path:match("^(.*)/[^/]*$")

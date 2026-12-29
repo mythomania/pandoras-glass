@@ -403,7 +403,7 @@ local function write_page(directory)
 			pictures = function() return { address = "map.bmp", w = 12, h = 18 } end }))
 	end
 	directory.write("plane_program.js", support.read(support.root .. "/data/tests/page/plane_program.js"))
-	local built, problem = support.run(60, support.root .. "/bin/everything", "start=annotated_lua.run", "page.lua", directory.path, "lua/pdog_tests/page/plane.lua", "lua/in_page/showing.lua")
+	local built, problem = support.run(60, support.root .. "/bin/pdog", "start=annotated_lua.run", "page.lua", directory.path, "lua/pdog_tests/page/plane.lua", "lua/in_page/showing.lua")
 	if not built then error("lua/annotated_lua/page.lua: " .. problem, 0) end
 end
 

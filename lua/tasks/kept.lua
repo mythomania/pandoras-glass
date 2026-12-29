@@ -226,7 +226,7 @@ function M.task_list(options)
 		local own, whole, uid, comes_back = {}, {}, hash.hex(tools.random(16)), task.comes_back_after
 		--: is(own, Component); is(whole, Component)
 		fields.put(whole, "VERSION", fields.property("2.0", nil))
-		fields.put(whole, "PRODID", fields.property("-//everything//tasks//EN", nil))
+		fields.put(whole, "PRODID", fields.property("-//pdog//tasks//EN", nil))
 		fields.put(own, "UID", fields.property(uid, nil))
 		stamp(own)
 		fields.put(own, "CREATED", fields.first(own, "DTSTAMP"))

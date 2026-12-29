@@ -7,7 +7,7 @@
 --     place(address, told): pdog.opening's. remote: the folders.remote Remote. close(): ends every login
 --
 -- `ssh` gets the app's environment, so the person's agent (SSH_AUTH_SOCK) and home are the ones their terminal has, and SSH_ASKPASS with SSH_ASKPASS_REQUIRE=force (ssh(1)), so that every
--- question comes to bin/everything-askpass, which asks here. Nothing that is typed is kept: `ssh` gets it and the window is gone.
+-- question comes to bin/pdog-askpass, which asks here. Nothing that is typed is kept: `ssh` gets it and the window is gone.
 local abilities = require("computer.abilities")
 local own_settings = require("pdog.settings")
 local confirms = require("pdog.confirm")
@@ -20,7 +20,7 @@ local results = require("results")
 local sftp = require("net.sftp")
 
 -- What isn't for a program that the app starts, or is set anew here.
-local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_ASKPASS = true, SSH_ASKPASS_REQUIRE = true, SSH_ASKPASS_PROMPT = true, EVERYTHING_ASKPASS_SOCKET = true, EVERYTHING_ASKPASS_TOKEN = true }
+local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_ASKPASS = true, SSH_ASKPASS_REQUIRE = true, SSH_ASKPASS_PROMPT = true, PDOG_ASKPASS_SOCKET = true, PDOG_ASKPASS_TOKEN = true }
 --: is(LEFT_OUT, Set(String))
 
 -- remote, places, saved: nil where no server can be reached
@@ -88,10 +88,10 @@ return function(o)
 		for i, one in ipairs(environment) do all[i] = one end
 		local given = arguments
 		if stop then
-			all[#all + 1] = "SSH_ASKPASS=" .. o.root .. "/bin/everything-askpass"
+			all[#all + 1] = "SSH_ASKPASS=" .. o.root .. "/bin/pdog-askpass"
 			all[#all + 1] = "SSH_ASKPASS_REQUIRE=force"
-			all[#all + 1] = "EVERYTHING_ASKPASS_SOCKET=" .. socket_path
-			all[#all + 1] = "EVERYTHING_ASKPASS_TOKEN=" .. token
+			all[#all + 1] = "PDOG_ASKPASS_SOCKET=" .. socket_path
+			all[#all + 1] = "PDOG_ASKPASS_TOKEN=" .. token
 		else
 			-- Nobody could answer, so it's not to ask.
 			given = { "-o", "BatchMode=yes" }

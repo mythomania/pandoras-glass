@@ -18,7 +18,7 @@ local M = {}
 
 --: local Json = json.Json
 
-M.OWN = "application/x-everything-things"
+M.OWN = "application/x-pdog-things"
 
 -- For programs that accept a picture but not a file, such as text editors that support pictures.
 local PICTURES = { png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", gif = "image/gif", webp = "image/webp", avif = "image/avif", bmp = "image/bmp", svg = "image/svg+xml" }

@@ -12,7 +12,7 @@ return function(o)
 	--: is(o, Options)
 	local sys, source = o.sys, o.source
 	-- Starting the program again calls up the search window, and with `do` an action. Every desktop can bind a key to a command. Nothing is written into a desktop's settings from here.
-	local command = sys.files.realpath(source .. "/bin/everything") or source .. "/bin/everything"
+	local command = sys.files.realpath(source .. "/bin/pdog") or source .. "/bin/pdog"
 	local made = { keys = sys.keys, hint = function(what, action, preferred)
 		--: is(what, String); is(action, Optional(String)); is(preferred, Optional(global_keys.Preferred))
 		local line = command .. (action and " do " .. action or "")

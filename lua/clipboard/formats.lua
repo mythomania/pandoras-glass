@@ -72,7 +72,7 @@ function M.chosen(types)
 		--: is(type_, String)
 		if there[type_] and not is_in[type_] then out[#out + 1], is_in[type_] = type_, true end
 	end
-	for _, one in ipairs(types) do if one:find("^application/x%-everything%-") then add(one) end end
+	for _, one in ipairs(types) do if one:find("^application/x%-pdog%-") then add(one) end end
 	add("text/uri-list")
 	add("x-special/gnome-copied-files")
 	local has_text, is_rich, is_compressed = false, false, false
@@ -109,8 +109,8 @@ function M.label(type_)
 	if M.is_text(type_) then return "Plain text" end
 	if type_ == "text/html" then return "Formatted text" end
 	if type_ == "text/rtf" or type_ == "application/rtf" then return "Formatted text (RTF)" end
-	if type_ == "text/uri-list" or type_ == "application/x-everything-things" then return "Files" end
-	if type_ == "application/x-everything-cells" then return "Table" end
+	if type_ == "text/uri-list" or type_ == "application/x-pdog-things" then return "Files" end
+	if type_ == "application/x-pdog-cells" then return "Table" end
 	local picture = type_:match("^image/([%w]+)")
 	if picture then return "Image (" .. (picture == "jpeg" and "JPEG" or picture:upper()) .. ")" end
 	return nil

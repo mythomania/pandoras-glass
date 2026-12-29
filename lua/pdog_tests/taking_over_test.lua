@@ -61,7 +61,7 @@ local function run_in(folder, typed, stored, windows, records)
 	assert(disk.replace_file(folder .. "/kept.json", '{"version":1,"maker":"abcdef00000000000000000000000000","records":[' .. table.concat(records, ",") .. ']}'))
 	if stored then
 		assert(disk.make_private(folder .. "/stores"))
-		local database = assert(rows.open(support.sqlite, folder .. "/stores/everything"))
+		local database = assert(rows.open(support.sqlite, folder .. "/stores/pdog"))
 		database:run("create table if not exists copied (text text not null) strict")
 		database:run("insert into copied values ('" .. stored .. "')")
 		database:close()
@@ -133,7 +133,7 @@ end
 local function after_one(folder)
 	local seen, drafts = seen_in(folder), contents(folder .. "/drafts")
 	eq(seen.typed["typed in memory"], "/one.txt") eq(seen.typed["another one"], "/two.txt") eq(seen.typed.before, nil)
-	eq(table.concat(seen.windows, " "), KEY.b) eq(seen.stores.everything, "first second") eq(seen.stores["everything.apart"], nil)
+	eq(table.concat(seen.windows, " "), KEY.b) eq(seen.stores.pdog, "first second") eq(seen.stores["pdog.apart"], nil)
 	eq(drafts["a new draft"], "new.txt") eq(drafts["a draft in memory"], "both.txt") eq(drafts["an old draft"], nil) eq(drafts["a draft"], nil)
 	eq(disk.read_file(folder .. "/devices.json"), "of memory")
 end
@@ -146,11 +146,11 @@ local function after_both(folder, stand_in)
 	eq(seen.count, 3)
 	eq(table.concat(seen.windows, " "), KEY.a .. " " .. KEY.b)
 	assert(drafts["a new draft"] and drafts["a draft in memory"] and drafts["a draft on the disk"], "every draft")
-	eq(seen.stores.everything, "first third")
+	eq(seen.stores.pdog, "first third")
 	local others = contents(folder)
 	assert(others["of memory"] and others["of the disk"], "both of a file that can't be joined")
 	local apart = false
-	for name, texts in pairs(seen.stores) do apart = apart or name ~= "everything" and texts == "first second" end
+	for name, texts in pairs(seen.stores) do apart = apart or name ~= "pdog" and texts == "first second" end
 	eq(apart, true) eq(disk.kind(stand_in), nil)
 end
 
@@ -162,7 +162,7 @@ function T.what_was_only_in_memory_comes_after_what_nobody_changed()
 	after_one(folder)
 	local place = own_places.here(disk, folder)
 	place.possible_paths = function() return { folder, stand_in } end
-	taking_over.lead_on(disk, stand_ins.new(disk, support.memory.view), folder, { place })
+	taking_over.lead_on(disk, stand_ins.new(disk, support.memory.view), folder, { place }, {})
 	eq(seen_in(folder).paths[KEY.d], folder .. "/drafts/new.txt")
 	own.remove()
 end
@@ -184,7 +184,7 @@ function T.what_was_only_read_in_memory_leaves_the_folder_alone()
 	local own, folder, stand_in = begun(function() end, there)
 	eq(#assert(taking_over.take(computer(disk), folder, stand_in, {})), 0)
 	local seen = seen_in(folder)
-	eq(seen.typed["typed on the disk"], "/one.txt") eq(seen.stores.everything, "first third") eq(disk.kind(stand_in), nil)
+	eq(seen.typed["typed on the disk"], "/one.txt") eq(seen.stores.pdog, "first third") eq(disk.kind(stand_in), nil)
 	eq(#disk.list(folder .. "/drafts"), 2)
 	own.remove()
 end
@@ -225,7 +225,7 @@ local function stopped_anywhere(change_there, check)
 			if not tells then
 				-- The program goes on there.
 				local seen = seen_in(stand_in)
-				assert(seen.typed["typed in memory"] and seen.typed["another one"] and seen.stores.everything == "first second", "the stand-in is whole")
+				assert(seen.typed["typed in memory"] and seen.typed["another one"] and seen.stores.pdog == "first second", "the stand-in is whole")
 			end
 			if disk.kind(stand_in) then assert(taking_over.take(computer(disk), folder, stand_in, places)) end
 			local ok, why = pcall(check, folder, stand_in)

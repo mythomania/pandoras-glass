@@ -19,7 +19,7 @@ local function kwin_desktop(o)
 	--: is(o, Options)
 	local service = o.bus.service("org.kde.KWin")
 	local scripting = service.object("/Scripting")
-	local own_name = "everything.Placing.p" .. o.pid
+	local own_name = "pdog.Placing.p" .. o.pid
 	local waiting, count = {}, 0 --: is(waiting, Map(String, Asked))
 	local early, trouble = {}, nil --: is(early, Optional(List(Function({}, {})))); is(trouble, Optional(String))
 

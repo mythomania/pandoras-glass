@@ -47,7 +47,7 @@ local function add(list, more)
 end
 local LUAJIT = {
 	["linux-x86_64"] = "bin/luajit-bin bin/ld-musl-x86_64.so.1", ["linux-aarch64"] = "bin/luajit-aarch64-bin bin/ld-musl-aarch64.so.1",
-	["linux-gnu-x86_64"] = "bin/luajit-gnu-bin", ["linux-gnu-aarch64"] = "bin/luajit-gnu-aarch64-bin", ["windows-x86_64"] = "bin/luajit.exe bin/everything.exe",
+	["linux-gnu-x86_64"] = "bin/luajit-gnu-bin", ["linux-gnu-aarch64"] = "bin/luajit-gnu-aarch64-bin", ["windows-x86_64"] = "bin/luajit.exe bin/pdog.exe",
 }
 -- sources: the names in data/built_from_source/sources.txt it is built from. files: the files and folders of the repository that go into it. packages: what apk adds to build it
 local FFMPEG = { sources = "zlib dav1d ffmpeg", files = "data/c/ffmpeg/source/ffmpeg.patch data/c/ffmpeg/source/comb.c data/c/ffmpeg/comb.h", packages = "meson nasm patch pkgconf" }
@@ -80,7 +80,7 @@ local function describe(target, name)
 		if arch then
 			for _, package in ipairs({ "libc6-", "libc6-dev-", "libgcc-dev-", "linux-libc-dev-" }) do add(unit.sources, package .. arch) end
 			add(unit.packages, "clang lld llvm")
-		elseif is_windows then add(unit.files, "data/built_from_source/windows/everything.c data/built_from_source/windows/everything.ico data/built_from_source/windows/luajit.manifest") end
+		elseif is_windows then add(unit.files, "data/built_from_source/windows/pdog.c data/built_from_source/windows/pdog.ico data/built_from_source/windows/luajit.manifest") end
 		return unit
 	end
 	local kind = is_windows and name == "colors" and WINDOWS_COLORS or KINDS[name]
@@ -216,16 +216,16 @@ function commands.build(target, name, out)
 	if own ~= (unit.alpine == "alpine" and "x86_64" or "aarch64") then fail(name .. " for " .. target .. " is built on a computer of that processor, not on " .. own) end
 	out = platforms.folder(out)
 	programs.temporary(function(work)
-		local image = "everything-build-" .. unit.alpine
+		local image = "pdog-build-" .. unit.alpine
 		must({ "docker", "import", sources.download(unit.alpine, work), image }, { output = "text" })
 		-- The repository can't be written from in there. JOBS: see lua/built_from_source/native.lua.
-		must({ "docker", "run", "--rm", "-v", root .. ":/everything:ro", "-v", out .. ":/out", "-e", "JOBS", image, "/everything/bin/luajit", "/everything/tools/vendored.lua", "inside", target, name })
+		must({ "docker", "run", "--rm", "-v", root .. ":/pdog:ro", "-v", out .. ":/out", "-e", "JOBS", image, "/pdog/bin/luajit", "/pdog/lua/built_from_source/vendored.lua", "inside", target, name })
 	end)
 	for _, output in ipairs(unit.outputs) do
 		if not files.kind(out .. "/" .. output) then fail("the build of " .. name .. " for " .. target .. " made no " .. output) end
 	end
 end
--- What build runs in the Alpine Linux: /everything is the repository, /out is for what is made.
+-- What build runs in the Alpine Linux: /pdog is the repository, /out is for what is made.
 function commands.inside(target, name)
 	local unit = describe(target, name)
 	must({ "apk", "add", "--quiet", "--no-cache", unpack(unit.packages) })

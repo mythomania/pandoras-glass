@@ -24,7 +24,7 @@
 --     stays(): whether it's to go on without a window, until quit() is called. say(text): shows a message beside the front window. quit(): ends the program, and all windows are restored next time. is_ending(): whether that was called, or the desktop has ended. finish(): saves what isn't saved yet
 --     open_list(listed): opens the command palette with this list (finder's Listed). open(at, name): in a window. front() -> the path of what the front window shows, or nil
 --     confirm(asked): as in pdog.confirm. small(at): the preview of a thing in the command palette, or nil until it's known
---     act(id, args, token, asker, done): does an action that was asked for from outside (`everything do`). args: a JSON object as text, or "". asker: pdog.asks' Asker, who gets its
+--     act(id, args, token, asker, done): does an action that was asked for from outside (`pdog do`). args: a JSON object as text, or "". asker: pdog.asks' Asker, who gets its
 --       result. done(): other windows may open
 --
 -- Windows that the user closes aren't restored. Those that were open when the program ended, by "Quit", a crash or a shutdown, are.
@@ -1402,7 +1402,7 @@ function M.new(o)
 	-- The actions that the person wants a key from anywhere for, besides search (desktop.global_shortcuts).
 	local shortcuts = {} --: is(shortcuts, List(String))
 	-- Does an action that needs no window. token: lets its window come to the front. Set below, where they are.
-	-- asker: who gets its result, as `everything do` ends with it and prints it (pdog.asked's EXIT). done(): other windows may open now.
+	-- asker: who gets its result, as `pdog do` ends with it and prints it (pdog.asked's EXIT). done(): other windows may open now.
 	local act = function(id, args, token, asker, done) done() end --: is(act, Function({ String, String, Optional(String), asking.Asker, Function({}, {}) }, {}))
 	-- Nobody waits for what a key starts: what went wrong is said here.
 	local nobody = { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(_, why) if why ~= "" then notice(why, nil) end end } --: is(nobody, asking.Asker)
@@ -1560,7 +1560,7 @@ function M.new(o)
 		--: is(done, Function({}, {})); is(hear, Optional(Function({ Optional(String), String }, {})))
 		local take = o.capture_screen
 		if not take or is_capturing or is_ending then
-			if hear then hear(nil, not take and "The screen can't be captured here." or is_ending and "Everything is quitting." or "A screenshot is being taken already.") end
+			if hear then hear(nil, not take and "The screen can't be captured here." or is_ending and "Pandora's Glass is quitting." or "A screenshot is being taken already.") end
 			return done()
 		end
 		is_capturing = true
@@ -1958,13 +1958,13 @@ function M.new(o)
 				if has_newer then offer("restart", restart) end
 				offer(stays and "no_stay" or "stay", function()
 					local is_on = not stays
-					if change(o.settings.now().desktop.keep_running_without_windows.to(is_on)) then notice(is_on and "Everything keeps running without windows. “Quit” stops it." or "Everything quits when its last window closes.", nil) end
+					if change(o.settings.now().desktop.keep_running_without_windows.to(is_on)) then notice(is_on and "Pandora's Glass keeps running without windows. “Quit” stops it." or "Pandora's Glass quits when its last window closes.", nil) end
 				end)
 				offer(o.copies.is_on() and "clipboard_off" or "clipboard_on", function() o.copies.set_on(not o.copies.is_on()) end)
 				if typed ~= "" then offer("clear_clipboard", o.copies.clear) end
 				offer(drops and "no_drops" or "drops", function()
 					local is_on = not drops
-					if change(o.settings.now().desktop.accept_drops_on_desktop.to(is_on)) and is_on then notice("Files dropped on the desktop now open in Everything. Clicks on the desktop don't reach the wallpaper or desktop shell.\nTo turn off: “Stop accepting drops on the desktop”.", nil) end
+					if change(o.settings.now().desktop.accept_drops_on_desktop.to(is_on)) and is_on then notice("Files dropped on the desktop now open in Pandora's Glass. Clicks on the desktop don't reach the wallpaper or desktop shell.\nTo turn off: “Stop accepting drops on the desktop”.", nil) end
 				end)
 				-- A folder of notes is named where it is shown.
 				local notebooks, front = o.notebooks, all[#all]

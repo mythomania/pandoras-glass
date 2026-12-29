@@ -274,7 +274,7 @@ function M.connect(tools, carrier, done)
 				return nil
 			end)
 			peer = own
-			local client = { is = "object", fields = { name = "everything", version = "0" } }
+			local client = { is = "object", fields = { name = "pdog", version = "0" } }
 			--: is(client, Json)
 			own.ask("initialize", { protocolVersion = VERSION, capabilities = { is = "object", fields = {} }, clientInfo = client }, function(result, failure)
 				if failure then return fail(failure.message) end

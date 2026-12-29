@@ -16,6 +16,7 @@
 --     possible_paths() -> all paths at which the same folder can ever be, also this one
 --     left_over() -> the stand-in with what isn't in the folder yet, if this is the folder itself, or nil
 --     go_on_in(stand_in, why) -> the OwnPlace that is this stand-in, for when what is in it can't be put into the folder now
+local earlier_name = require("files.earlier_name")
 local on_disk = require("files.on_disk")
 local memories = require("bind.memory")
 local paths = require("path")
@@ -87,19 +88,19 @@ function M.new(files, random, view, in_memory)
 	local function choose(path, begins)
 		--: is(path, String); is(begins, BeginsWith)
 		local known = nil --: is(known, Optional(String))
-		local function name()
+		local function mark()
 			local hash = require("web.hash")
-			known = known or "/everything-" .. hash.hex(hash.sha256(path)):sub(1, 16)
+			known = known or "-" .. hash.hex(hash.sha256(path)):sub(1, 16)
 			return known
 		end
-		--: is_function(name, {}, { String })
+		--: is_function(mark, {}, { String })
 		local function possible()
 			local out, number = { path }, 0 --: is(out, List(String))
 			while true do
 				number = number + 1
 				local folder = in_memory(number, false)
 				if not folder then return out end
-				if folder ~= "" then out[#out + 1] = folder .. name() end
+				if folder ~= "" then for _, name in ipairs({ earlier_name.NAME, earlier_name.EARLIER }) do out[#out + 1] = folder .. "/" .. name .. mark() end end
 			end
 		end
 		--: is_function(possible, {}, { List(String) })
@@ -133,7 +134,8 @@ function M.new(files, random, view, in_memory)
 			number = number + 1
 			local folder = in_memory(number, true)
 			if not folder then break end
-			local own = folder .. name()
+			local own = folder .. "/" .. earlier_name.NAME .. mark()
+
 			if files.kind(folder) == "dir" and files.make_private(own) and not problem_with(own) then return stand_in(own, trouble) end
 		end
 		place.is_lasting, place.why_stood_in = false, trouble

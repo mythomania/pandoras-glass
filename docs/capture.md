@@ -28,7 +28,7 @@ What `~/git/qti/app/screenshot-editor/screenshot-editor.qml` (665 lines) and `pl
 
 | # | qti | The app today | Gap |
 |---|---|---|---|
-| 1 | **It's started as a program of its own**, by whatever the person bound to it. The binding isn't in the editor's folder; I didn't read the shell's configuration. | A second start of `bin/everything` reaches the running one, but only with files to open (`pdog/asked.lua`). A key from anywhere exists as an interface (`keys/keys.lua`) with one implementation (the portal GlobalShortcuts, `keys/portal_keys.lua`) and one wish, "find" (`program.lua:755`). | **A.** An action "Take a screenshot". **B.** A second start can name an action to run. **C.** A second wish for the key from anywhere. |
+| 1 | **It's started as a program of its own**, by whatever the person bound to it. The binding isn't in the editor's folder; I didn't read the shell's configuration. | A second start of `bin/pdog` reaches the running one, but only with files to open (`pdog/asked.lua`). A key from anywhere exists as an interface (`keys/keys.lua`) with one implementation (the portal GlobalShortcuts, `keys/portal_keys.lua`) and one wish, "find" (`program.lua:755`). | **A.** An action "Take a screenshot". **B.** A second start can name an action to run. **C.** A second wish for the key from anywhere. |
 | 2 | **At once, before any window, it takes a picture of every screen** (`Screenshot.capture(Qt.application.screens, …)`): `zwlr_screencopy_manager_v1` `capture_output` per screen, without the pointer (`captureCursor = false`); where the compositor lacks it, Qt's `QScreen::grabWindow`. If that fails, it quits. | `wayland/screen_pictures.lua` does the same call: one picture per screen by name, upright, without the pointer, 8- and 10-bit formats. Only the eyedropper uses it (`linux/system.lua:549`, `pdog/eyedropper.lua`). Nothing else on any other desktop or OS. | **D.** An interface for capturing, and the existing code as its first implementation. **E.** The other implementations (section 2). |
 | 3 | **Several screens become one picture**, each drawn into its logical rectangle (`painter.drawImage(screen->geometry(), image)`). A screen with a scale above 1 is thereby reduced to logical pixels. | The eyedropper keeps one picture per screen and never joins them. | **F.** Joining, without losing pixels (section 2, "Several screens"). |
 | 4 | **The picture is shown in a window**, scaled to fit, centered. It lives in memory (an image provider), not in a file. | A picture window shows a file (`ways/picture.lua`: `around.thing` is a `files.file.File`). There is no picture without a file. | **G.** A thing without a place (section 3). |
@@ -56,7 +56,7 @@ are details.
 ### A thing without a place
 
 Today every window shows something with an address, and unsaved edits are kept under that address [C]. Content pasted without a target is the one exception in spirit, and it's
-solved by writing a file at once: into `$XDG_DATA_HOME/everything/things` (`program.lua:544`, `docs/program.md`).
+solved by writing a file at once: into `$XDG_DATA_HOME/pdog/things` (`program.lua:544`, `docs/program.md`).
 
 For a capture there are two candidates, and which one is the user's (question 1):
 
@@ -229,7 +229,7 @@ Who can give a program a key from anywhere, from `docs/launcher.md` and `docs/sc
 
 | | |
 |---|---|
-| KDE, GNOME ≥ 48, Hyprland | the portal GlobalShortcuts (v2): the program proposes (`preferred_trigger`), the desktop or the person decides [S]. Built: `keys/portal_keys.lua` [C]. Needs `everything.desktop` to exist, which nothing writes yet (`docs/questions.md`). On Hyprland the person still writes the bind into their configuration [C]. |
+| KDE, GNOME ≥ 48, Hyprland | the portal GlobalShortcuts (v2): the program proposes (`preferred_trigger`), the desktop or the person decides [S]. Built: `keys/portal_keys.lua` [C]. Needs `pdog.desktop` to exist, which nothing writes yet (`docs/questions.md`). On Hyprland the person still writes the bind into their configuration [C]. |
 | Sway, niri, COSMIC, labwc, river, GNOME < 48 | no portal for it (xdg-desktop-portal-wlr and -cosmic don't have GlobalShortcuts) [S]. The person binds a key in the desktop's own settings to a command that starts the program again. |
 | X11 | `XGrabKey` on the root window; fails if somebody has it [M]. |
 | Windows | `RegisterHotKey`; fails if another program registered the same. Print Screen belongs to the Snipping Tool on Windows 11 unless the person turns that off in Settings → Accessibility → Keyboard; Microsoft only promises that a program can take the key over while its own window is in front [S]. Not built [C]. |
@@ -239,7 +239,7 @@ Two things are missing, both general:
 
 - **C. One more wish.** `program.lua` follows one wish, "find". Wishes become a list that actions contribute to: an action can say that it wants to be reachable from anywhere,
   with a preferred key. `capture_screen` proposes Print. The desktop asks once for all of them (the reason `Keys.follow` takes a list [C]).
-- **B. A second start that names an action.** `bin/everything do capture_screen` hands the action's id, and arguments as JSON, to the running instance the way paths are
+- **B. A second start that names an action.** `bin/pdog do capture_screen` hands the action's id, and arguments as JSON, to the running instance the way paths are
   handed today (`asked.lua`: a file in a directory only this user can write, so the signal carries nothing). This is the command line as a frontend to the same functions
   ("everything is just api"), and it's what a line in sway's, niri's or Hyprland's configuration calls. It is not a screenshot command: `do` runs any action that needs no
   window. Its exact form is question 10.
@@ -275,16 +275,16 @@ So "the app is the FileChooser backend" means: when another program wants a file
 
 ### How a backend is installed and chosen [S]
 
-1. **A `.portal` file** names the backend: `DBusName=org.freedesktop.impl.portal.desktop.everything` and `Interfaces=…` (`UseIn` is deprecated). The frontend looks in
+1. **A `.portal` file** names the backend: `DBusName=org.freedesktop.impl.portal.desktop.pdog` and `Interfaces=…` (`UseIn` is deprecated). The frontend looks in
    `$XDG_DATA_HOME/xdg-desktop-portal/portals`, then each `$XDG_DATA_DIRS/…`, then its compiled-in directory, **from 1.20.1 on** (Debian 13 has 1.20.3, Ubuntu 26.04 1.21.1).
    Before that (Ubuntu 24.04: 1.18.4) only the system directory counts, which needs root or a package.
-2. **`portals.conf`** says which backend serves which interface: `[preferred]`, `default=a;b`, `org.freedesktop.impl.portal.FileChooser=everything`. It's searched in
+2. **`portals.conf`** says which backend serves which interface: `[preferred]`, `default=a;b`, `org.freedesktop.impl.portal.FileChooser=pdog`. It's searched in
    `$XDG_CONFIG_HOME/xdg-desktop-portal/`, `/etc/xdg/…`, `/etc/…`, then the data directories; in each, `<desktop>-portals.conf` (from `XDG_CURRENT_DESKTOP`) before
    `portals.conf`. On current versions the files are consulted one after another until one settles the interface; at 1.18.4 only the first file found is read. A backend that is
    named but has no `.portal` file or lacks the interface is skipped. With nothing configured, the frontend falls back to `UseIn` and then to the GTK backend.
 3. **The frontend reads both once, when it starts.** There's no reload; a change takes effect when `xdg-desktop-portal` is restarted (inferred from its code) or at the next
    login.
-4. **D-Bus activation.** "The backend must be D-Bus activatable": a file `org.freedesktop.impl.portal.desktop.everything.service` with `Name=` and `Exec=` (optionally
+4. **D-Bus activation.** "The backend must be D-Bus activatable": a file `org.freedesktop.impl.portal.desktop.pdog.service` with `Name=` and `Exec=` (optionally
    `SystemdService=`) in a `dbus-1/services` directory. That `~/.local/share/dbus-1/services` works per user is from memory [M].
 5. **There is no fallback while running.** The backend is chosen by its files, not by whether it answers. If it doesn't, the calling program gets response 2 and no file. GTK
    has code to fall back to its own dialog, with a bug report that it doesn't always notice [S, secondary]; Qt, Firefox and Electron: not verified.
@@ -300,7 +300,7 @@ So the design separates what is the app's own from what isn't:
 - **The app's own files**, which only say "this backend exists" and change nothing by existing: the `.portal` file and the D-Bus service file. They ship in the repository as
   data (`data/portal/`), so that a package or a Nix module installs them, and an action can put them into the user's data directories. Existing alone doesn't make the app the
   handler of anything, because `portals.conf` (or the desktop's default) still names another.
-- **The choice** (`portals.conf`). An action "Use Everything for other programs' file dialogs…" (and one each per interface, since they're independent) opens a question that
+- **The choice** (`portals.conf`). An action "Use Pandora's Glass for other programs' file dialogs…" (and one each per interface, since they're independent) opens a question that
   says what will change, for which programs, what happens when the app isn't running, and how to undo it. What it does on "yes" is question 6: write the line itself, or show
   it. Either way it first works out which file is in effect (the desktop-specific one wins), and never touches one it can't write or that is a link into a store.
 - **Undo** is the opposite action and restores exactly the previous line; the app remembers what it replaced.
@@ -308,7 +308,7 @@ So the design separates what is the app's own from what isn't:
   one more thing to ask.
 
 **The Screenshot interface and the fixed `Interfaces=` line.** Whether the app can serve Screenshot depends on the desktop it's running in, and one user can log into several.
-Two `.portal` files (`everything.portal` with FileChooser, Access, AppChooser; `everything-capture.portal` with Screenshot) with the same bus name solve that: `portals.conf`
+Two `.portal` files (`pdog.portal` with FileChooser, Access, AppChooser; `pdog-capture.portal` with Screenshot) with the same bus name solve that: `portals.conf`
 names the second only where it's true, and desktop-specific files (`sway-portals.conf`) keep it per desktop.
 
 ### What the app has for D-Bus, and what a backend needs
@@ -330,7 +330,7 @@ Needs:
    window, the dialog is an ordinary window that comes to the front. `modal` would be `xdg-dialog-v1`, also missing, also optional.
 5. **Nothing for file descriptors** in these interfaces (KWin's capture and the Clipboard portal would need them; the connection passes them already [C]).
 6. **Where a screenshot for another program is written.** The answer has to be a `file://` URI; for sandboxed programs the frontend re-exports it [S]. The app writes into
-   `$XDG_RUNTIME_DIR/everything/` (memory, gone at logout), not among the person's pictures: the asking program gets the picture, and keeping it is its business (question 8).
+   `$XDG_RUNTIME_DIR/pdog/` (memory, gone at logout), not among the person's pictures: the asking program gets the picture, and keeping it is its business (question 8).
 
 ### When the app isn't running and a program asks for a file dialog
 
@@ -374,7 +374,7 @@ Each with what I'd take. None of these is settled, and none was said by the user
    question, started without windows, ending again after a while.
 9. **The app's own Save and Open: its own dialog on every system, or the system's on Windows, macOS and GNOME?** *I'd take* its own as the default and the system's as a
    choice, since "anything replaceable is a function"; a sandboxed build has no choice.
-10. **The command line for B:** `bin/everything do <action id> [arguments as JSON]`. *I'd take* that and nothing more now; a real command-line frontend (names, flags, help
+10. **The command line for B:** `bin/pdog do <action id> [arguments as JSON]`. *I'd take* that and nothing more now; a real command-line frontend (names, flags, help
     from the actions' own descriptions) is its own design.
 11. **The key to propose:** *Print*. On GNOME and Windows the system has it, and the person frees it in the system's settings; the app only says so.
 12. **Wheel and Ctrl+wheel in Edit** (gap J): qti changes size and tool; the app zooms with Ctrl+wheel. *I'd take:* add the four actions, bind the plain wheel to size while a
