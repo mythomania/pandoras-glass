@@ -59,6 +59,7 @@ local function start(root, kept, w, h, rtl)
 	return trials.new({ person = person(rtl or false), glyphs = glyphs, memory = support.memory, kept = kept or keeping.new(nil),
 		root = root, w = w or 300, h = h or 400, clock = { now = 0 } })
 end
+--: is_function(start, { Root, Optional(keeping.Kept), Optional(Number), Optional(Number), Optional(Boolean) }, { trials.Trial })
 
 local function words(text)
 	--: is(text, String)
@@ -96,6 +97,7 @@ end
 --: is_function(field_element, { String, fields.Field, Optional(Function({ String }, {})) }, { elements.Element })
 
 local function zero() return 0 end
+--: is_function(zero, {}, { Number })
 
 -- count items called b1, b2 and so on, of heights that can be set later.
 --: Boxes = { root = Root, set = Function({ String, Number }, {}) }
@@ -128,6 +130,7 @@ local function boxes(count, kept, place)
 	--: is(made, Boxes)
 	return made
 end
+--: is_function(boxes, { Number, keeping.Kept, Optional(String) }, { Boxes })
 
 -- The first item seen, and where it starts.
 local function top(t)
@@ -136,6 +139,7 @@ local function top(t)
 	local first = view and view.nodes[1]
 	return first and first.key .. " " .. first.y
 end
+--: is_function(top, { trials.Trial }, { Optional(String) })
 
 local T = {}
 
@@ -158,6 +162,7 @@ function T.a_button_by_mouse_and_keyboard()
 	noted:wrote("off") t:settle()
 	t:press("button", "Go") t:key("enter") eq(pressed, 3, "disabled")
 end
+--: is_function(T.a_button_by_mouse_and_keyboard, {}, {})
 
 function T.a_text_drawn_larger_covers_a_button()
 	local pressed, larger, noted = 0, 1.5, changes.new()
@@ -171,16 +176,19 @@ function T.a_text_drawn_larger_covers_a_button()
 		t.input:up(40, 4)
 		t:settle()
 	end
+	--: is_function(press, {}, {})
 	press() eq(pressed, 1, "beside it")
 	larger = 4
 	noted:wrote("larger") t:settle()
 	press() eq(pressed, 1, "behind it")
 end
+--: is_function(T.a_text_drawn_larger_covers_a_button, {}, {})
 
 function T.tab_goes_through_what_can_be_used()
 	local kept = keeping.new(nil)
 	local field = kept:field("f", { now_ms = zero })
 	local function none() end
+	--: is_function(none, {}, {})
 	local t = start(function()
 		return column({
 			control("a", behaviors.button({ name = "a", press = none })),
@@ -200,6 +208,7 @@ function T.tab_goes_through_what_can_be_used()
 	t:key("tab", "shift") eq(t.ui.hub.focus, "/c")
 	t:press("button", "a") eq(t.ui.hub.by_key, false)
 end
+--: is_function(T.tab_goes_through_what_can_be_used, {}, {})
 
 -- As in browsers: from where the focus was, though it can't be used any more.
 function T.tab_goes_on_from_what_was_disabled()
@@ -222,6 +231,7 @@ function T.tab_goes_on_from_what_was_disabled()
 		t:press("button", "b") t:key("tab", one[1]) eq(t.ui.hub.focus, one[2])
 	end
 end
+--: is_function(T.tab_goes_on_from_what_was_disabled, {}, {})
 
 -- Something was typed into it, some of that chosen, copied, cut and pasted.
 function T.a_text_field()
@@ -239,6 +249,7 @@ function T.a_text_field()
 	t:key("z", "ctrl shift") eq(field.on:text(), "one twotwo")
 	t:double("textbox", "f") eq(field.on:selected_text(), "twotwo", "a word") eq(t.copied.primary, "twotwo")
 end
+--: is_function(T.a_text_field, {}, {})
 
 -- One that is there for reading only: chosen and copied from, but not changed, and what would change it is left to others.
 function T.a_text_that_cant_be_changed()
@@ -255,6 +266,7 @@ function T.a_text_that_cant_be_changed()
 	kept:field("f", { can_change = false, now_ms = zero }) t:settle()
 	eq(t:key("z", "ctrl"), false) eq(field.on:text(), "one x")
 end
+--: is_function(T.a_text_that_cant_be_changed, {}, {})
 
 function T.selecting_with_the_mouse_is_shown()
 	local kept = keeping.new(nil)
@@ -274,6 +286,7 @@ function T.selecting_with_the_mouse_is_shown()
 	t.input:down(290, 10, "middle", mouse) t:settle()
 	eq(field.on:text(), "some words" .. (t.copied.primary or "nothing"))
 end
+--: is_function(T.selecting_with_the_mouse_is_shown, {}, {})
 
 -- The caret is seen at the end of a text longer than the field, and a press there hits what one sees.
 function T.a_long_text_slides()
@@ -290,6 +303,7 @@ function T.a_long_text_slides()
 		t:key("home") eq(tree.slide_of(node), 0, "back to the start")
 	end
 end
+--: is_function(T.a_long_text_slides, {}, {})
 
 function T.a_password_is_kept_from_everybody()
 	local kept = keeping.new(nil)
@@ -301,6 +315,7 @@ function T.a_password_is_kept_from_everybody()
 	eq(is and is.value, "")
 	eq(kept:out().fields.f, nil)
 end
+--: is_function(T.a_password_is_kept_from_everybody, {}, {})
 
 -- Code: line numbers beside it, what the keys and actions do to its lines, and several carets.
 function T.a_text_of_code()
@@ -337,6 +352,7 @@ function T.a_text_of_code()
 	eq(#field.on.selected, 2) eq(field.on.caret, 6)
 	t:key("tab", "ctrl") t:type("y") eq(field:text(), "\ttwo)\none(\n", "Ctrl+Tab leaves it")
 end
+--: is_function(T.a_text_of_code, {}, {})
 
 -- What a screen reader gets of a comparison, which is only drawn.
 function T.a_comparison_is_said()
@@ -362,6 +378,7 @@ function T.a_comparison_is_said()
 		end
 		return table.concat(out, "|")
 	end
+	--: is_function(all, {}, { String })
 	eq(all(), "deletion Removed before line 2: line 2|insertion Added lines 2 to 3|button 20 unchanged lines, lines 7 to 26|deletion Removed before line 30: line 29")
 	local fold = said:child(id, 3) or ""
 	local about = said:about(fold)
@@ -372,6 +389,7 @@ function T.a_comparison_is_said()
 	field:compare(nil, nil, nil) t:settle()
 	eq(all(), "")
 end
+--: is_function(T.a_comparison_is_said, {}, {})
 
 -- Two texts, of which one is edited at a time.
 function T.swapping_the_sides()
@@ -383,6 +401,7 @@ function T.swapping_the_sides()
 		for _, action in ipairs(typing.actions(own.field)) do if action.id == id then action.run() return end end
 		error("no action " .. id)
 	end
+	--: is_function(run, { String }, {})
 	typing.wear(one, body) typing.wear(other, body)
 	one.on:select(4, 4) one.on:type("1")
 	-- The base can change while it isn't shown.
@@ -398,6 +417,7 @@ function T.swapping_the_sides()
 	run("swap_sides") one.on:undo() eq(one.on:text(), "a\nb\nc\n")
 	own:close() eq(one.comparison, nil)
 end
+--: is_function(T.swapping_the_sides, {}, {})
 
 -- What an edit does never depends on what is folded, and nothing that it changed is hidden afterwards.
 function T.folds_change_no_edit()
@@ -438,6 +458,7 @@ function T.folds_change_no_edit()
 		--: is(id, String); is(go, Function({ fields.Field }, {}))
 		commands[#commands + 1] = { id = id, keys = {}, changes = true, lines = true, code = false, compares = false, swaps = false, label = nil, run = function(_, one) go(one) return true end }
 	end
+	--: is_function(by_hand, { String, Function({ fields.Field }, {}) }, {})
 	by_hand("typing", function(one) one.on:type("x") end) by_hand("pasting", function(one) one.on:paste("some\nlines\n") end)
 	local changed = 0
 	for _, command in ipairs(commands) do
@@ -456,6 +477,7 @@ function T.folds_change_no_edit()
 	end
 	assert(changed > 100, "edits: " .. changed)
 end
+--: is_function(T.folds_change_no_edit, {}, {})
 
 -- The same for code that is folded.
 function T.code_folds_change_no_edit()
@@ -499,6 +521,7 @@ function T.code_folds_change_no_edit()
 	end
 	assert(changed > 100, "edits: " .. changed)
 end
+--: is_function(T.code_folds_change_no_edit, {}, {})
 
 -- The base is beside the text where there is room, and can be selected and copied.
 function T.copying_from_the_base()
@@ -514,6 +537,7 @@ function T.copying_from_the_base()
 	eq(is and is.copy and is.copy(false), "old")
 	eq(is and is.copy and is.copy(true), "old") eq(field.on:text(), "one\nnew\nthree\n")
 end
+--: is_function(T.copying_from_the_base, {}, {})
 
 -- A text of several lines in a view: the caret stays in sight, keys move by lines, and what isn't seen isn't drawn.
 function T.a_text_of_several_lines()
@@ -550,6 +574,7 @@ function T.a_text_of_several_lines()
 	field.on:set_text("short") field:touched() t:settle()
 	t:press_at(100, 390) eq(field.on.caret, 5)
 end
+--: is_function(T.a_text_of_several_lines, {}, {})
 
 -- Items that come later: something stands for them, and nothing seen moves when they come.
 function T.items_that_are_not_here_yet()
@@ -586,6 +611,7 @@ function T.items_that_are_not_here_yet()
 	here = 1000 noted:wrote("") t:settle()
 	eq(seen and seen.first, index)
 end
+--: is_function(T.items_that_are_not_here_yet, {}, {})
 
 function T.sizes_that_come_later_move_nothing_that_is_seen()
 	local kept = keeping.new(nil)
@@ -605,6 +631,7 @@ function T.sizes_that_come_later_move_nothing_that_is_seen()
 		if first.parent then eq(first.sy, before + 30, "scrolling back up") end
 	end
 end
+--: is_function(T.sizes_that_come_later_move_nothing_that_is_seen, {}, {})
 
 function T.a_part_that_fails_keeps_what_it_showed()
 	local kept = keeping.new(nil)
@@ -618,6 +645,7 @@ function T.a_part_that_fails_keeps_what_it_showed()
 	made.set("b3", 50) t:settle()
 	eq(b3 and b3.h, 50)
 end
+--: is_function(T.a_part_that_fails_keeps_what_it_showed, {}, {})
 
 function T.a_trial_finds_names_used_twice_and_what_wasnt_noted()
 	local ok, why = attempt(function()
@@ -636,6 +664,7 @@ function T.a_trial_finds_names_used_twice_and_what_wasnt_noted()
 	end)
 	eq(ok, nil) assert((why or ""):find("not shown: ", 1, true), why)
 end
+--: is_function(T.a_trial_finds_names_used_twice_and_what_wasnt_noted, {}, {})
 
 -- Two UIs show the same place, or each its own; only the program says which.
 function T.places_shared_or_not()
@@ -651,6 +680,7 @@ function T.places_shared_or_not()
 	second:wheel(100, 100, 77) one:settle()
 	eq(top(one), top(other)) eq(top(second), "b2 -37")
 end
+--: is_function(T.places_shared_or_not, {}, {})
 
 function T.what_is_chosen_shared_or_not()
 	local kept = keeping.new(nil)
@@ -683,6 +713,7 @@ function T.what_is_chosen_shared_or_not()
 	local focus, by_key = saved:under("one"):focus(), saved:under("other"):focus()
 	eq(focus and focus.path, "/v") eq(focus and focus.by_key, false) eq(by_key and by_key.by_key, true)
 end
+--: is_function(T.what_is_chosen_shared_or_not, {}, {})
 
 -- What a view makes while it is measured must not make those around it forget that they are.
 function T.beside_a_view_as_high_as_its_items()
@@ -710,6 +741,7 @@ function T.beside_a_view_as_high_as_its_items()
 	t:settle()
 	eq(below.y, 50)
 end
+--: is_function(T.beside_a_view_as_high_as_its_items, {}, {})
 
 -- What is below something that gets higher stays where it is in the window, wherever it was scrolled to, and also if all of it is one thing.
 function T.what_is_above_a_view_moves_nothing_in_it()
@@ -746,6 +778,7 @@ function T.what_is_above_a_view_moves_nothing_in_it()
 			high = to
 			told:wrote("high") told:wrote("all") t:settle()
 		end
+		--: is_function(set, { Number }, {})
 		eq(y_of(), 20)
 		high = 30 told:wrote("high") t:settle()
 		eq(y_of(), 30, "only another look of what is above")
@@ -773,6 +806,7 @@ function T.what_is_above_a_view_moves_nothing_in_it()
 		eq(y_of(), 30, "another size")
 	end
 end
+--: is_function(T.what_is_above_a_view_moves_nothing_in_it, {}, {})
 
 -- As :hover and :active of a page: what is held down and all around it, even where nothing happens.
 -- As a result of a query does, which is asked for when it's read, and may be there at once.
@@ -796,6 +830,7 @@ function T.what_grows_in_a_view_after_it_changed_while_it_was_filled()
 		local view = t.ui.root.nodes[1] or error("no view", 0)
 		return view.h
 	end
+	--: is_function(high, {}, { Number })
 	eq(high(), 0)
 	is_asked = true
 	change:wrote("") t:settle()
@@ -806,6 +841,7 @@ function T.what_grows_in_a_view_after_it_changed_while_it_was_filled()
 		eq(high(), n * 20, "with " .. n)
 	end
 end
+--: is_function(T.what_grows_in_a_view_after_it_changed_while_it_was_filled, {}, {})
 
 function T.what_is_held_down()
 	local function felt(key, text)
@@ -848,5 +884,6 @@ function T.what_is_held_down()
 	eq(t.ui.hub.pressed, "/all/row")
 	t.input:cancel() so("h- -- h- h- --", "taken away")
 end
+--: is_function(T.what_is_held_down, {}, {})
 
 return T

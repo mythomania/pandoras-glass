@@ -7,7 +7,7 @@
 -- (Pottier, "Simplifying Subtyping Constraints", 1996; what `coalesce` gives in Simple-sub). If nothing is known to arrive,
 -- it is the type that the file demands. What others only hand in keeps its demands, the greatest solution.
 --
--- closing(types) -> close(result, named_types, path): the type of what the file returns; those that other files can name
+-- closing(types) -> close(result, named_types, path, chunk): the type of what the file returns; those that other files can name; its tree
 --   Each function and scheme that they reach gets is_finished = true.
 --   Each variable of the file that they reach gets `closed`: "read" if others can read it, or else "given"; `file`; and
 --   found_in: the `of` of what it was found in, or { within = that } if it is a part of a function there. Each table gets
@@ -133,7 +133,7 @@ return function(types)
 		end
 	end
 
-	return function(result, named_types, path)
+	return function(result, named_types, path, chunk)
 		-- A class that is made in a function is a new one for each call, but others can name it, and there is only one name. So it
 		-- is one for all, unless it depends on what is only known in a call.
 		for _, type in ipairs(named_types) do
@@ -267,7 +267,7 @@ return function(types)
 		for _, one in ipairs(reached) do
 			local type = one.kind == "var" and direct[one] and writable[one] and default(one)
 			if type then
-				types.constrain(type, one, { kind = "value", file = path, node = one.of and one.of.node })
+				types.constrain(type, one, { kind = "value", file = path, node = one.of and one.of.node or chunk })
 			end
 		end
 		-- What functions that others hand in return arrives there, too. That says nothing about what it has to be, so it comes
