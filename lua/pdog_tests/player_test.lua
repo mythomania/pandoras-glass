@@ -287,6 +287,37 @@ T.one_picture_after_the_other = function()
 	assert(not attempt(function() player:go(0) return true end))
 end
 
+T.what_comes_next_is_known_before = function()
+	local player, film = open("small.mkv")
+	see(player, 0)
+	eq(player:coming(), nil)
+	player:play()
+	wait_for(function() return speaker.playing end)
+	-- Draws picture n, and waits for the one that is `step` later, as that's decoded by then.
+	local function draw(n, step)
+		hear(math.floor((n + 0.5) * 1001 / 24 * 8))
+		see(player, n)
+		local coming = nil
+		wait_for(function()
+			coming = player:coming()
+			return coming
+		end, "what comes after " .. n)
+		eq(which(coming), n + step)
+	end
+	for n = 1, 6 do draw(n, 1) end
+	-- One that was late doesn't count, but whoever always leaves one out will do it again.
+	draw(8, 1)
+	draw(10, 1)
+	draw(12, 1)
+	draw(14, 2)
+	draw(16, 2)
+	-- And back.
+	draw(17, 1)
+	player:pause()
+	eq(player:coming(), nil)
+	close(player, film)
+end
+
 T.other_speeds = function()
 	local player, film = open("small.mkv", { speed = 2 })
 	player:play()
