@@ -1,7 +1,7 @@
 Made by lua/bind/from_headers/keep.lua. docs/c.md, "What is kept between starts"
 version colors 2
 entry colors colors 2 linux-aarch64 colors.h ; data/c/colors/ data/c/LIBC/ ; data/c/claims/colors/looked-up.claims ; ;
-file dc3c4e3538a2e053
+file ac63f7575181e734
 input e509b2dea0af5eab data/c/claims/colors/looked-up.claims
 input - data/c/colors/bits/alltypes.h
 input - data/c/colors/bits/stdint.h

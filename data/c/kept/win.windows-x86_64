@@ -1,7 +1,7 @@
 Made by lua/bind/from_headers/keep.lua. docs/c.md, "What is kept between starts"
 version win 1
 entry win win 1 windows-x86_64 win.h ; data/c/win/ data/c/LIBC/ ; data/c/claims/win/looked-up.claims ; ;
-file 0f7df6be8123b0b6
+file a713143f305ce3ab
 input 5b326656fe7c5862 data/c/claims/win/looked-up.claims
 input - data/c/win/stddef.h
 input 9567c4ee6d90582c data/c/win/win.h
