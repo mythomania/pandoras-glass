@@ -326,7 +326,11 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   waits (`finishing`) leaves something open without a word; only a pass over the whole program can refuse a pause where none is possible,
   such as in drawing; the JavaScript for it isn't generated yet; the one `error` in `lua/pausing.lua` goes. The user on the idea in
   general, before the trial: "weird control flow just seems... bad in general".
-- **Failures, stopping and cleanup: where the conversation of December 29 got to.** Nothing is decided; what isn't quoted is the assistant's thinking.
+- **Failures, stopping and cleanup: where the conversation of December 29 got to.** Only the first point is decided; what isn't quoted is the assistant's thinking.
+  - What came of it later that day, reluctantly: a function returns either what was asked for or why there is none, as a `OneOf`, and whoever calls it checks
+    that and can return the failure as it is. "i dont like DUs... alas...", then "idk i guess we do need a DU after all. OneOf it is...". So this is where our own
+    code uses one, although it avoids them elsewhere. Two results that can each be missing also allow both or neither. Still open: what a failure has in
+    it, as a reason that is only text is "awful horrible". The assistant's: what types can refuse isn't a failure, such as a wrong argument.
   - `OneOf` for enums is "slop" to the user. Of its 764 uses, 541 are only fixed texts, 161 only types of ours, 62 have `Number` or `String`. An enum of
     plain values (`M.gone = {}` with a named type `{}`) works in the checker today, except that any `{}` passes as one; a newtype would stop that.
     Values that carry something are "just DUs but idk about unions". A closed list of cases doesn't fit what can go wrong behind an interface.
