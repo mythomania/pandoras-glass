@@ -490,7 +490,7 @@ function M.connect(tools, reach, about, list, options)
 						-- Where the body is one of the fields, the type of the whole is the operation's.
 						local own = services.operation(about, name)
 						local typed = types.as_record(types.flat(reply.type, names)) or own and types.as_record(types.flat(own.gives, names))
-						if reply.field then fields[reply.field] = value else fields = schema.fields(value) or fields end
+						if reply.field then fields[reply.field] = value else for key, one in pairs(schema.fields(value) or {}) do fields[key] = one end end
 						for _, place in ipairs(reply.headers) do
 							local said = headers[place.name:lower()]
 							if place.is == "headers" then

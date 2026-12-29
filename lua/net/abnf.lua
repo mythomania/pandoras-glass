@@ -994,14 +994,9 @@ function M.speaker(grammar, options)
 		--: is(value, Json)
 		local shape = shape_of(node)
 		local only = shape.only
-		local fields = {}
-		--: is(fields, Map(String, Json))
-		if only then fields[only.name] = value
-		else
-			local own = schema.fields(value)
-			if not own then return nil end
-			fields = own
-		end
+		local fields = only and { [only.name] = value } or schema.fields(value)
+		--: is(fields, Optional(Map(String, Json)))
+		if not fields then return nil end
 		local used, left = {}, 0
 		--: is(used, Map(String, Number))
 		for name, one in pairs(fields) do

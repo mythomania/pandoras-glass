@@ -285,8 +285,9 @@ local function value_at(self, tag, name, length, attribute)
 		local skipped = packets.number_at(bytes, 1, 2) or 0
 		return bytes:sub(5 + skipped)
 	elseif tag == tags.begCollection then
-		local fields, member = {}, nil
-		--: is(fields, Fields); is(member, Optional(String))
+		-- lists: the items of those fields that have several.
+		local fields, lists, member = {}, {}, nil
+		--: is(fields, Fields); is(lists, Map(String, List(Json))); is(member, Optional(String))
 		while self.at + 4 <= #text do
 			local own_tag = text:byte(self.at) or 0
 			local name_length = packets.number_at(text, self.at + 1, 2) or 0
@@ -303,10 +304,11 @@ local function value_at(self, tag, name, length, attribute)
 				local key = member or "?"
 				local own = attribute and attribute.members[key]
 				local value, before = value_at(self, own_tag, key, value_length, own), fields[key]
-				local items = schema.items(before)
+				local items = lists[key]
 				if items then items[#items + 1] = value
-				elseif before ~= nil then fields[key] = { is = "list", items = { before, value } }
-				elseif own and own.is_many then fields[key] = { is = "list", items = { value } }
+				elseif before ~= nil or own and own.is_many then
+					local new = before ~= nil and { before, value } or { value } --: is(new, List(Json))
+					lists[key], fields[key] = new, { is = "list", items = new }
 				else fields[key] = value end
 			end
 		end
@@ -342,19 +344,18 @@ function M.parse(registry, text)
 	local self = { text = text, at = 9, registry = registry }
 	--: is(self, Reader)
 	local groups = {}
-	--: is(groups, Map(String, List(Json)))
-	local group, now, last = "", nil, ""
-	--: is(now, Optional(Fields))
+	--: is(groups, Map(String, List(Fields)))
+	-- lists: the items of those fields of `now` that have several.
+	local group, now, last, lists = "", nil, "", {}
+	--: is(now, Optional(Fields)); is(lists, Map(String, List(Json)))
 	while self.at <= #text do
 		local tag = text:byte(self.at) or 3
 		if tag == 3 then break end
 		if tag < 0x10 then
 			group = registry.group_tags[tag] or "unknown"
-			local whole = { is = "object", fields = {} }
-			--: is(whole, Json)
-			now = schema.fields(whole)
-			local list = groups[group]
-			if list then list[#list + 1] = whole else groups[group] = { whole } end
+			local list = groups[group] or {}
+			list[#list + 1] = {}
+			groups[group], now, lists = list, list[#list], {}
 			self.at = self.at + 1
 		else
 			local name_length = packets.number_at(text, self.at + 1, 2)
@@ -369,15 +370,22 @@ function M.parse(registry, text)
 			local value = value_at(self, tag, name, value_length, own)
 			if now then
 				local before = now[name]
-				local items = is_more and schema.items(before)
+				local items = is_more and lists[name]
 				if items then items[#items + 1] = value
-				elseif is_more and before ~= nil then now[name] = { is = "list", items = { before, value } }
-				elseif own and own.is_many and tag >= 0x20 then now[name] = { is = "list", items = { value } }
-				else now[name] = value end
+				elseif is_more and before ~= nil or own and own.is_many and tag >= 0x20 then
+					local new = is_more and before ~= nil and { before, value } or { value } --: is(new, List(Json))
+					lists[name], now[name] = new, { is = "list", items = new }
+				else lists[name], now[name] = nil, value end
 			end
 		end
 	end
-	return status, groups
+	local out = {} --: is(out, Map(String, List(Json)))
+	for name, list in pairs(groups) do
+		local all = {} --: is(all, List(Json))
+		for i, fields in ipairs(list) do all[i] = { is = "object", fields = fields } end
+		out[name] = all
+	end
+	return status, out
 end
 --: is_function(M.parse, { Registry, String }, { Optional(Number), Optional(Map(String, List(Json))) })
 

@@ -71,7 +71,9 @@ function M.new(o)
 			attempt(function()
 				local f, texts = values.fields(one), {} --: is(texts, Map(String, Number))
 				for name, number in pairs(values.fields(f.texts)) do texts[name] = values.number(number) end
-				all[key] = { texts = texts, how = f.how, more = type(f.more) == "table" and values.items(f.more) or {}, is_unsaved = values.boolean(f.is_unsaved), seen = values.number(f.seen) }
+				local more = {} --: is(more, List(Json))
+				for i, state in ipairs(type(f.more) == "table" and values.items(f.more) or {}) do more[i] = state end
+				all[key] = { texts = texts, how = f.how, more = more, is_unsaved = values.boolean(f.is_unsaved), seen = values.number(f.seen) }
 				return true
 			end)
 		end

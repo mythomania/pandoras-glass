@@ -129,7 +129,8 @@ return function(o)
 		if type(elements) == "table" and elements.is ~= "null" then
 			local all = {} --: is(all, List(json.Json))
 			-- Version 3 has them by name, the ones before as a list.
-			if elements.is == "object" then for _, one in pairs(elements.fields) do all[#all + 1] = one end else all = elements.items end
+			if elements.is == "object" then for _, one in pairs(elements.fields) do all[#all + 1] = one end
+			else for _, one in ipairs(elements.items) do all[#all + 1] = one end end
 			for _, one in ipairs(all) do
 				if type(one) ~= "table" or one.is ~= "object" then continue end
 				local address, attribute, list = one.fields.originalUrl, one.fields.attrPath, one.fields.storePaths

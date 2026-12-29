@@ -110,16 +110,20 @@ end
 
 function M.free(element)
 	--: is(element, Element)
-	local fields, is_plain = {}, true
-	--: is(fields, Map(String, Json))
+	-- lists: of the names that come more than once.
+	local fields, lists, is_plain = {}, {}, true
+	--: is(fields, Map(String, Json)); is(lists, Map(String, List(Json)))
 	for key, value in pairs(element.attributes) do fields["@" .. key] = value is_plain = false end
 	local inner = xml.children(element)
 	for _, one in ipairs(inner) do
 		is_plain = false
-		local value, before = M.free(one), fields[one.name]
+		local value, before, list = M.free(one), fields[one.name], lists[one.name]
 		if before == nil then fields[one.name] = value
-		elseif type(before) == "table" and before.is == "list" then before.items[#before.items + 1] = value
-		else fields[one.name] = { is = "list", items = { before, value } } end
+		elseif list then list[#list + 1] = value
+		else
+			local both = { before, value } --: is(both, List(Json))
+			lists[one.name], fields[one.name] = both, { is = "list", items = both }
+		end
 	end
 	if is_plain then return xml.text(element) end
 	if #inner == 0 then

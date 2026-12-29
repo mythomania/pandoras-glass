@@ -50,6 +50,21 @@ local function items_in(value)
 	return attempt(function() return values.items(value) end) or {}
 end
 --: is_function(items_in, { Optional(Json) }, { List(Json) })
+-- The same as tables of one's own, to change them.
+local function own_fields(value)
+	--: is(value, Optional(Json))
+	local out = {} --: is(out, Map(String, Json))
+	for name, one in pairs(fields_in(value)) do out[name] = one end
+	return out
+end
+--: is_function(own_fields, { Optional(Json) }, { Map(String, Json) })
+local function own_items(value)
+	--: is(value, Optional(Json))
+	local out = {} --: is(out, List(Json))
+	for i, one in ipairs(items_in(value)) do out[i] = one end
+	return out
+end
+--: is_function(own_items, { Optional(Json) }, { List(Json) })
 local function text_of(value)
 	--: is(value, Optional(Json))
 	return type(value) == "string" and value or nil
@@ -72,17 +87,22 @@ end
 function M.kept_at(text, led)
 	--: is(text, String); is(led, Function({ String }, { String }))
 	return attempt(function()
-		local all, is_another = values.fields(json.read_any(text)), false
-		for _, item in ipairs(values.items(all.records)) do
+		local all, records, is_another = {}, {}, false --: is(all, Map(String, Json)); is(records, List(Json))
+		for name, value in pairs(values.fields(json.read_any(text))) do all[name] = value end
+		for i, item in ipairs(values.items(all.records)) do
 			local record = values.fields(item)
 			local path = values.text(record.path)
 			local now = led(path)
+			records[i] = item
 			if now ~= path then
 				local was = { path } --: is(was, List(Json))
 				for _, one in ipairs(items_in(record.was)) do if one ~= path and one ~= now and #was < MOST_WAS then was[#was + 1] = one end end
-				record.path, record.was, is_another = now, list(was), true
+				local new = own_fields(item)
+				new.path, new.was = now, list(was)
+				records[i], is_another = object(new), true
 			end
 		end
+		all.records = list(records)
 		return is_another and json.write_any(object(all)) or text
 	end) or text
 end
@@ -149,13 +169,13 @@ end
 function M.join(there, came, tools)
 	--: is(there, KeptSession); is(came, KeptSession); is(tools, JoiningTools)
 	local tells, added = {}, {} --: is(tells, List(String)); is(added, Map(Number, String))
-	local session = fields_in(there.open_text and json.read_any(there.open_text))
-	local kept = fields_in(there.kept_table and json.read_any(there.kept_table))
+	local session = own_fields(there.open_text and json.read_any(there.open_text))
+	local kept = own_fields(there.kept_table and json.read_any(there.kept_table))
 	local came_kept = fields_in(came.kept_table and json.read_any(came.kept_table))
 	local before_session = fields_in(tools.session_before and json.read_any(tools.session_before))
 
 	-- What is kept: the identifiers of both, which are random, so two are only equal if they're the same thing's. Where both have made one for a path, that of the folder is used.
-	local records, by_id, by_path, is_now = items_in(kept.records), {}, {}, {} --: is(by_id, Set(String)); is(by_path, Map(String, String)); is(is_now, Map(String, String))
+	local records, by_id, by_path, is_now = own_items(kept.records), {}, {}, {} --: is(by_id, Set(String)); is(by_path, Map(String, String)); is(is_now, Map(String, String))
 	for _, item in ipairs(records) do
 		local f = fields_in(item)
 		local id, path = text_of(f.id), text_of(f.path)
@@ -186,7 +206,7 @@ function M.join(there, came, tools)
 	local came_session = fields_in(came.open_text and json.read_any(with_ids(came.open_text)))
 
 	-- The typed texts, and what else views keep of things without a window.
-	local entries, came_entries = fields_in(session.written), fields_in(came_session.written)
+	local entries, came_entries = own_fields(session.written), own_fields(came_session.written)
 	local last = 0
 	for number in pairs(there.text_files) do last = math.max(last, number) end
 	for number in pairs(came.text_files) do last = math.max(last, number) end
@@ -216,8 +236,8 @@ function M.join(there, came, tools)
 		local own = not named[number] and tools.text_in(bytes)
 		if own then
 			local key = with_ids(own.of)
-			local entry = fields_in(came_entries[key])
-			local texts = fields_in(entry.texts)
+			local entry = own_fields(came_entries[key])
+			local texts = own_fields(entry.texts)
 			local other = texts[own.name]
 			-- As everything.written has it: the later one began with all of the earlier one.
 			if type(other) ~= "number" or other < number then texts[own.name] = number end
@@ -229,8 +249,8 @@ function M.join(there, came, tools)
 	for key in pairs(came_entries) do keys[#keys + 1] = key end
 	table.sort(keys)
 	for _, key in ipairs(keys) do
-		local theirs, mine = fields_in(came_entries[key]), fields_in(entries[key])
-		local texts, names = fields_in(mine.texts), {} --: is(names, List(String))
+		local theirs, mine = fields_in(came_entries[key]), own_fields(entries[key])
+		local texts, names = own_fields(mine.texts), {} --: is(names, List(String))
 		local is_new = entries[key] == nil
 		for name in pairs(fields_in(theirs.texts)) do names[#names + 1] = name end
 		table.sort(names)
@@ -267,7 +287,7 @@ function M.join(there, came, tools)
 		local how = fields_in(theirs.how)
 		local is_text_alone = #names > 0 and mine.how ~= nil and fields_in(how.view).caret ~= nil and #items_in(how.done) == 0 and #items_in(how.undone) == 0
 		if theirs.how ~= nil and theirs.is_unsaved == true and not is_text_alone then
-			local more = items_in(mine.more)
+			local more = own_items(mine.more)
 			local all = { unpack(more) } --: is(all, List(Json))
 			if mine.how ~= nil then all[#all + 1] = mine.how end
 			local came_states = { unpack(items_in(theirs.more)) } --: is(came_states, List(Json))
@@ -287,7 +307,7 @@ function M.join(there, came, tools)
 	session.written = object(entries)
 
 	-- What nobody touched since the two were one is in both, or was closed there.
-	local windows, windows_before = items_in(session.windows), items_in(before_session.windows)
+	local windows, windows_before = own_items(session.windows), items_in(before_session.windows)
 	for _, window in ipairs(items_in(came_session.windows)) do
 		if has(windows, window) or has(windows_before, window) then continue end
 		local f, is_there = fields_in(window), false
@@ -302,14 +322,14 @@ function M.join(there, came, tools)
 		if not is_there then windows[#windows + 1] = window end
 	end
 	session.windows = list(windows)
-	local closed = items_in(session.closed)
+	local closed = own_items(session.closed)
 	for _, one in ipairs(items_in(came_session.closed)) do if not has(closed, one) and not has(items_in(before_session.closed), one) then closed[#closed + 1] = one end end
 	table.sort(closed, function(a, b)
 		local one, other = fields_in(a).closed_at, fields_in(b).closed_at
 		return (type(one) == "number" and one or 0) < (type(other) == "number" and other or 0)
 	end)
 	session.closed = list(closed)
-	local recent, is_recent = items_in(session.recent), {} --: is(is_recent, Set(String))
+	local recent, is_recent = own_items(session.recent), {} --: is(is_recent, Set(String))
 	for _, one in ipairs(recent) do is_recent[text_of(fields_in(one).key) or ""] = true end
 	for _, one in ipairs(items_in(came_session.recent)) do if not is_recent[text_of(fields_in(one).key) or ""] then recent[#recent + 1] = one end end
 	session.recent = list(recent)

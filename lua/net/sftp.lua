@@ -59,7 +59,6 @@ function M.service(text)
 	end
 	local EXTENDED = numbers.SSH_FILEXFER_ATTR_EXTENDED or 0
 	local fields = packets.type(attributes, {}).fields
-	for _, field in ipairs(fields) do field.is_required = false end
 	local others = { ATTRS = { type = { is = "named", name = "ATTRS" }, write = function(value)
 		local own, flags = schema.fields(value) or NONE, 0
 		local there = {}
@@ -122,8 +121,8 @@ function M.service(text)
 			local takes = {}
 			--: is(takes, List(types.Field))
 			for _, field in ipairs(packets.type(own.all, others).fields) do
-				if field.name == "pflags" then field.type = { is = "named", name = "Flags" } end
-				if field.name ~= "id" then takes[#takes + 1] = field end
+				if field.name == "pflags" then takes[#takes + 1] = { name = field.name, type = { is = "named", name = "Flags" }, is_required = field.is_required }
+				elseif field.name ~= "id" then takes[#takes + 1] = field end
 			end
 			answers[called] = answer or "STATUS"
 			operations[#operations + 1] = { name = called, about = "", takes = { is = "record", fields = takes, others = nil }, gives = gives[answer or "STATUS"] or NOTHING, effect = EFFECTS[called] or "unknown", is_in_parts = false, is_old = false }

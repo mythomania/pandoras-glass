@@ -203,9 +203,11 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     Readonly doesn't cover what a function in the table does when it's called. Filling a cache counts as changing.
   - "writeback into annotations to prevent it from changing": the checker works out where `Mutable` is needed and writes it in. From then on it compares, and
     a function that needs more than it says is an error. What is no longer needed can be taken out by itself, except in interfaces, where it can be meant.
-  - What the trial showed on December 29: with 22,700 `Mutable` in our code and 17,300 in what is generated, all files pass, at about the same speed. A few
-    lines cause thousands of them: `lua/commands/words.lua` alone 2,240, by filling a list that is in a table already, and a few places that
-    change a `Json`, or could, about 1,900. Finding them took 19 rounds over all files and has to become one pass. Not built: writing them in, error messages, the generators.
+  - What the trial showed on December 29: with 22,400 `Mutable` in our code and 15,100 in what is generated, all files pass, at about the same speed. Three
+    quarters only hand something on. Finding them took 19 rounds over all files and has to become one pass. Not built: writing them in, error messages, the generators.
+    About 3,300 are of `Json`, which is one type for everything: calendar and contact files, among others, are read, changed in place and written.
+    The trial's own rules cause about 1,900 in our code: a local that begins with a table that is written out and later gets another one; a
+    result that is `Mutable` as a whole because what it brings is; and a list in a new table, which its maker can't fill without a word.
   - `Mutable` is only a name for now, as a refactoring can change it.
   - A table is filled, then put somewhere, and "only changed before": after that it isn't changed through the old name, whatever it was put into; if
     that can be changed, then through that. "that's linearity": putting a list somewhere uses it up, at most once; an open file is used up exactly

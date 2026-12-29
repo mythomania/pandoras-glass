@@ -77,7 +77,7 @@ function M.option(command, name, values, suffix)
 	if #values < least or #values > #found.values and not (takes_many and found.how == "next") then
 		return nil, name .. " takes " .. (least == #found.values and "" or least .. " to ") .. #found.values .. " values, not " .. #values
 	end
-	local argument = { words = { name .. (suffix and ":" .. M.text(suffix) or "") }, places = {} } --: is(argument, Argument)
+	local words, given_places = { name .. (suffix and ":" .. M.text(suffix) or "") }, {} --: is(words, List(String)); is(given_places, List(Place))
 	for index, given in ipairs(values) do
 		local text, place = written(given)
 		local value = found.values[index]
@@ -87,13 +87,13 @@ function M.option(command, name, values, suffix)
 			if not is_known then return nil, name .. " takes one of " .. table.concat(value.choices, ", ") .. ", not " .. text end
 		end
 		if value and value.kind == "number" and not tonumber(text) then return nil, name .. " takes a number, not " .. text end
-		if place then argument.places[#argument.places + 1] = place end
-		local last = argument.words[#argument.words] or ""
-		if index == 1 and found.how == "equals" then argument.words[#argument.words] = last .. "=" .. text
-		elseif index == 1 and found.how == "joined" then argument.words[#argument.words] = last .. text
-		else argument.words[#argument.words + 1] = text end
+		if place then given_places[#given_places + 1] = place end
+		local last = words[#words] or ""
+		if index == 1 and found.how == "equals" then words[#words] = last .. "=" .. text
+		elseif index == 1 and found.how == "joined" then words[#words] = last .. text
+		else words[#words + 1] = text end
 	end
-	return argument
+	return { words = words, places = given_places }
 end
 --: is_function(M.option, { description.Command, String, List(Given), Optional(String) }, { Optional(Argument), Optional(String) })
 
@@ -101,13 +101,14 @@ function M.call(program, first, arguments)
 	--: is(program, String)
 	--: is(first, List(String))
 	--: is(arguments, List(Argument))
-	local call = { program = program, words = {}, places = {} } --: is(call, Call)
-	for _, word in ipairs(first) do call.words[#call.words + 1] = word end
+	local words, given_places = {}, {} --: is(words, List(String)); is(given_places, List(Place))
+	for _, word in ipairs(first) do words[#words + 1] = word end
 	for _, argument in ipairs(arguments) do
-		for _, word in ipairs(argument.words) do call.words[#call.words + 1] = word end
-		for _, place in ipairs(argument.places) do call.places[#call.places + 1] = place end
+		for _, word in ipairs(argument.words) do words[#words + 1] = word end
+		for _, place in ipairs(argument.places) do given_places[#given_places + 1] = place end
 	end
-	return call
+	return { program = program, words = words, places = given_places }
 end
+--: is_function(M.call, { String, List(String), List(Argument) }, { Call })
 
 return M

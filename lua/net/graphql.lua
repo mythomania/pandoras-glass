@@ -298,17 +298,21 @@ function M.parse(source)
 		end
 		return items
 	end
-	local order, all = {}, {}
-	--: is(order, List(String)); is(all, Map(String, Fields))
+	-- lists: what is in lists of each of `all`, which get them at the end.
+	local order, all, lists = {}, {}, {}
+	--: is(order, List(String)); is(all, Map(String, Fields)); is(lists, Map(String, Map(String, List(Json))))
 	-- That of an extension goes to what is there.
 	local function add(name, key, items)
 		--: is(name, String)
 		--: is(key, String)
 		--: is(items, List(Json))
-		local own = all[name]
-		if not own then return end
-		local before = items_of(own[key])
-		if not before then own[key] = list(items) return end
+		local own = lists[name]
+		if not own then
+			lists[name] = { [key] = items }
+			return
+		end
+		local before = own[key]
+		if not before then own[key] = items return end
 		for _, one in ipairs(items) do before[#before + 1] = one end
 	end
 	local roots = { query = "Query", mutation = "Mutation", subscription = "Subscription" }
@@ -389,6 +393,10 @@ function M.parse(source)
 			order[#order + 1] = name
 			all[name] = { kind = "SCALAR", name = name }
 		end
+	end
+	for name, own in pairs(lists) do
+		local fields = all[name]
+		if fields then for key, items in pairs(own) do fields[key] = list(items) end end
 	end
 	local items = {}
 	--: is(items, List(Json))
