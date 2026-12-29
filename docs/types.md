@@ -526,6 +526,21 @@ the cache is the same whoever wrote it. A wrong order, a process that dies or a 
 - A process takes up to 0.6 GB in a full check, as it unpacks the types of all that its files require.
 - A process is a companion (`lua/companions.lua`), started with `start=annotated_lua.worker`, that is told files and answers over the connection to it (`workers_apart.lua`). There are none on Windows.
 
+## Writing types in
+
+    git ls-files -z '*.lua' | bin/everything start=annotated_lua.run write_types.lua lua/ui/state.lua                     # writes these files
+    git ls-files -z '*.lua' | bin/everything start=annotated_lua.run write_types.lua --check --say all lua/ui/state.lua   # only says what it would write, and what it leaves out
+
+`write_types.lua` writes the types that the checker infers for the parameters and results of functions with a name into a file that has none for them, so that from then on each check compares
+them. Locals and what is written already stay as they are. `inferred.lua` says how a type is found: from what the function does with a parameter, from what it is called with if it is a local
+that is only ever called, and from what it returns.
+
+It only names types that the file or one that it requires declares, and never adds a `OneOf`. Where several fit or none does, it writes nothing and says why. A type that one declared type extends,
+or a few fixed texts, are left to a person too, as either could be meant. What it wrote is checked, and taken out again if that finds an error, and a file is only written if the checker then accepts all of it.
+Many files at once need much memory: 369 took more than 4 GB, so give it a folder at a time.
+
+`is_function(f, { Number }, {})` keeps others from using a result of `f`, but `f` itself can still return one.
+
 ## Formatting
 
     bin/everything start=annotated_lua.run format.lua lua/text/editor.lua           # writes these files
