@@ -217,9 +217,12 @@ return function(vk, memory, shaders)
 	function Ticket_:wait(ms)
 		--: is(ms, Number)
 		if self.state == "waiting" then
-			local code = vk.vkWaitForFences(self.device, { self.fence }, max(0, floor(ms * 1e6)))
+			local fence = self.fence
+			if not fence then error("an order without a fence waits for nothing", 2) end
+			local code = vk.vkWaitForFences(self.device, { fence }, max(0, floor(ms * 1e6)))
 			if code == 0 then
 				self.state = "done"
+				self.finish()
 			elseif code < 0 then
 				self.state = "lost"
 			end
@@ -227,6 +230,7 @@ return function(vk, memory, shaders)
 		return self.state
 	end
 	--: extends(Ticket_, Ticket)
+	local function nothing_to_end() end
 
 	local Card = {}
 	Card.__index = Card
@@ -955,10 +959,12 @@ return function(vk, memory, shaders)
 		end
 		-- The program calculates the same, but its numbers may have been rounded on the way.
 		if costs and most > costs.longest * 1.01 then error("these triangles could take too long", 3) end
+		-- Such as an order that only lets go of pictures.
+		if #steps == 0 then return setmetatable({ device = self.device, fence = nil, state = "done", exported = {}, signal = nil, finish = nothing_to_end }, Ticket_) end
 		local fence, code = vk.vkCreateFence(self.device, {})
 		local pool = fence and vk.vkCreateCommandPool(self.device, { queueFamilyIndex = self.family })
 		local commands = pool and vk.vkAllocateCommandBuffers(self.device, { commandPool = pool })
-		if not fence or not commands then return nil, "no memory for an order: " .. (code or 0) end
+		if not fence or not pool or not commands then return nil, "no memory for an order: " .. (code or 0) end
 		if vk.vkBeginCommandBuffer(commands, {}) ~= 0 then return nil, "no memory for an order" end
 		local order = { commands = commands, family = self.family, uses = {}, whole = {}, rooms = {}, shared = {} }
 		--: is(order, Order)
@@ -992,7 +998,14 @@ return function(vk, memory, shaders)
 		if self.signals and #exported > 0 and #order.rooms == 0 then semaphore = vk.vkCreateSemaphore(self.device, { VkExportSemaphoreCreateInfo = {} }) end
 		code = vk.vkQueueSubmit(self.queue, { { pCommandBuffers = { commands }, pSignalSemaphores = semaphore and { semaphore } or nil } }, fence)
 		if code ~= 0 then return nil, "the card takes no order: " .. code end
-		local ticket = setmetatable({ device = self.device, fence = fence, state = "waiting", exported = exported, signal = nil }, Ticket_)
+		-- Otherwise they'd exist until Lua's collector finds them, and one later order would have to wait until those of about 80 orders are destroyed.
+		local function finish()
+			vk.vkFreeCommandBuffers(commands)
+			vk.vkDestroyCommandPool(pool)
+			vk.vkDestroyFence(fence)
+			if semaphore then vk.vkDestroySemaphore(semaphore) end
+		end
+		local ticket = setmetatable({ device = self.device, fence = fence, state = "waiting", exported = exported, signal = nil, finish = finish }, Ticket_)
 		if semaphore then ticket.signal = vk.vkGetSemaphoreFdKHR(self.device, { semaphore = semaphore }) end
 		for picture, one in pairs(order.uses) do picture.use = one end
 		for picture in pairs(order.whole) do picture.is_whole = true end

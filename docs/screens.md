@@ -963,16 +963,50 @@ Measured on the built-in graphics, in a private sway on the same card, 1920×108
 
 | | graphics card | processor |
 |---|---|---|
-| zooming into a JPEG of 11 megapixels: from the input to the first new picture, median and 90 % | 9 ms, 15 ms | 81 ms, 106 ms |
-| scrolling a long text in a transparent window without blur, the same | 8 ms, 19 ms | 9 ms, 17 ms |
-| scrolling a long text over a blurred backdrop, the same | 12 ms, 20 ms | 18 ms, 26 ms |
+| scrolling a long text over a blurred backdrop: from the input until the compositor gets the first new picture, median and 90 %, read from the compositor's log | 12 ms, 20 ms | 18 ms, 26 ms |
 | a film of 3840×2160 at 60 per second on a 1920×1080 screen: pictures per second, with those of the controls | 65 | 66 |
 | the same: processor time per second, of all processes | 1.15 s, 0.69 of them for decoding | 1.21 s, 1.04 of them for decoding |
 | the same on a 3840×2160 screen | 49 to 50, 1.13 s, 0.70 of them for decoding | 65 to 66, 2.07 s, 1.67 of them for decoding |
 
+### From the input to the picture
+
+Measured on the same graphics and in the same private sway, at 60 refreshes per second. Single steps of the wheel come from a virtual pointer, 25 to 40 ms apart: 300 in a long text (1800×1000, transparent, without blur), and 200 with Ctrl over a JPEG of 11 megapixels in a tiled window. A copy of the program notes the time (`CLOCK_MONOTONIC`) at each of these points, in both processes; the compositor says when it has shown a picture (`wp_presentation`). Median and 90 %, in ms:
+
+| Part | | scrolling | zooming |
+|---|---|---|---|
+| until our process has the input | the compositor passes it on | 0.1, 0.2 | 0.1, 0.2 |
+| the input is handled | which action it is, and what that changes | 0.6, 1.0 | 0.1, 0.2 |
+| what is shown is worked out | layout of the lines that come into view | 1.2, 1.6 | 0.1, 0.2 |
+| until the picture is begun | zooming takes a second turn of the loop: in the first one nothing has changed yet | 0 | 0.5, 0.6 |
+| the order is made | the display list, then its records | 1.1, 3.5 | 0.3, 0.4 |
+| the order is written | | 0.1, 0.2 | 0.1, 0.1 |
+| the card's process begins | it waits for the message | 0.02, 0.04 | 0.02, 0.04 |
+| it makes the card's commands | | 0.5, 0.7 | 0.7, 1.7 |
+| its answer, and the picture is handed to the compositor | | 0.1, 0.2 | 0.1, 0.2 |
+| **from the input to handing it over** | | **3.7, 8.5** | **1.9, 3.1** |
+| the compositor shows it | waiting for a refresh, if one has just been | 0.1, 0.2 | 0.2, 15.5 |
+| **from the wheel to the screen** | | **4.1, 9.4** | **2.4, 17.5** |
+| from the input until the card has finished, 3.5 and 4.5 of it for drawing | | 7.3, 12.4 | 6.4, 8.0 |
+
+- **At rest** (80 steps, 250 to 500 ms apart), scrolling takes 3.7 and 4.4 ms from the wheel to the screen, and zooming 3.1 and 18.3.
+- **If the processor draws,** scrolling takes 9.8 and 13.7 ms, of which 7.4 and 8.3 are for drawing, and zooming 19.7 and 30.5, of which 6.7 and 22 are for drawing.
+- **At 144 refreshes per second** our parts take the same time, and the compositor's 90 % is 5.5 ms instead of 15.5. So that part is waiting for the refresh, and the others aren't.
+- **What this can't show:** a private sway has no screen. At rest it draws at once and calls that shown, without waiting for a refresh or for the card. On a real screen a picture can't be there before the card has finished, and the wait for the next refresh is added.
+- **What is over the median in scrolling:** about every ninth step, a further stretch of the text is prepared at once, which takes 5 to 9 ms. More than a quarter of that is choosing the font of each line number again. The rest is mostly Lua's collector: each allocation while it's at work has to pay for a part of it.
+- **A floating window that changes its size with the picture** takes longer: 9.9 and 20 ms while zooming. The controls beside it are closed and opened again at each step, with about 25 orders instead of one. These also push the picture out of the card's memory (`STAYS` in `draw/on_card.lua`), so that all of its 41 MB are sent again.
+
+**What keeps this short:**
+
+- **LuaJIT keeps what it has compiled.** The program raises its limits to 8000 traces and 64 MB (`lua/everything/start.lua`). With the defaults, scrolling fills them after about eleven steps; then everything is thrown away and compiled again, which takes a third of the time. It costs 15 to 22 MB of memory.
+- **An order's memory is used again** for the one after the next (`Cards:finish`), so that it isn't garbage each time.
+- **The actions of a thing are worked out once per press,** although a step of the wheel can be bound to several.
+- **What an order needed in Vulkan ends with it,** instead of when the collector of the card's process finds it. Otherwise one order in about 80 has to wait until all of these are destroyed. What is still left to that collector, such as descriptor sets, which nothing in our binding ends, takes 4 to 6 ms once in about 65 orders.
+- **An order that only lets go of pictures isn't given to the card,** so the next one doesn't wait for it.
+
 **What makes scrolling fast on the card:**
 
 - **The program doesn't wait for the card.** The kernel lets the compositor wait: the card's process attaches a sync file for the order to the picture (`VK_KHR_external_semaphore_fd`, `DMA_BUF_IOCTL_IMPORT_SYNC_FILE`, since Linux 6.0), and answers at once. Without that, or if pixels are read back, it answers when the order is finished. The next order only begins after that, so a card that hangs is still noticed.
+  **This doesn't always hold:** in the private sway, 21 of 980 pictures at rest after scrolling were the one from two pictures before, until something else changed. So sway had read the buffer before the card had filled it. That only happened when sway drew with OpenGL: with Vulkan it was 0 of 420, and also 0 of 420 if the answer waits until the order is finished. Why the kernel's wait fails there isn't known, nor whether other compositors have it.
 - **Most items have a small shader.** `plain.frag` is `item.frag` without gradients, pictures, blending, soft shadows and filters. `interface.lua` says which items are plain.
 - **What a hole leaves out isn't drawn.** An item around a box is drawn as up to four parts. A hole that lies outside of what is drawn is left out: each control beside a window made one, and with it a layer as large as the window. With that, a frame over a blurred backdrop takes the built-in graphics 4.1 ms instead of 12.5; without a backdrop 2.9 instead of 3.5.
 

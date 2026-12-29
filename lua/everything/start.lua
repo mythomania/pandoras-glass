@@ -124,4 +124,9 @@ if named then
 	os.exit(modules.require(named)(extended()) == true)
 end
 local start = require("everything.starting.passing")(outside)
-if start then require("everything.starting.main")(outside, start) end
+if start then
+	-- With LuaJIT's defaults of 1000 traces and 2 MB, all compiled code is thrown away after about every eleventh step of the wheel in a text, and compiled again.
+	-- That takes a third of the time (docs/screens.md, "From the input to the picture").
+	require("jit.opt").start("maxmcode=65536", "maxtrace=8000")
+	require("everything.starting.main")(outside, start)
+end

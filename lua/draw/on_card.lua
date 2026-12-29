@@ -15,7 +15,7 @@
 --     gpu.orders
 --   cards:copy(id, into, x, y, w, h): copies these pixels to the same position in
 --     another picture
---   cards:finish() -> the order for gpu.orders, as Bytes
+--   cards:finish() -> the order for gpu.orders, as Bytes. They're only valid until the next finish(), which uses their memory again
 --
 -- Recently used masks and pictures stay on the card. So does the content of
 -- movable groups, as records in their own coordinates (a Scene): while a group is
@@ -96,6 +96,9 @@ for index, name in ipairs(interface.modes) do MODES[name] = index end
 local Words = {}
 Words.__index = Words
 
+-- The first sizes of an order's words and items, and the largest that is kept for a later order.
+local WORDS, ITEMS, MOST_KEPT = 65536, 256 * ITEM, 2 ^ 18
+
 local function new_words(memory, size)
 	--: is(memory, memories.Memory)
 	local own = memory.UInt32s(size)
@@ -115,6 +118,17 @@ function Words:room(count)
 	return at
 end
 
+-- Begins anew in the same memory, which is all zeros again.
+function Words:empty()
+	if self.own:size() > MOST_KEPT then
+		local own = self.memory.UInt32s(WORDS)
+		self.own, self.floats, self.bytes = own, own:floats(), own:bytes()
+	else
+		self.own:fill(0, self.count, 0)
+	end
+	self.count = 0
+end
+
 local Cards = {}
 Cards.__index = Cards
 
@@ -131,7 +145,7 @@ function M.new(memory)
 	--: is(tables, Map(paints.Table, Number))
 	local pages = { mask = {}, color = {} }
 	--: is(pages, Map(String, List(Page)))
-	local scenes, words = {}, new_words(memory, 65536)
+	local scenes, words = {}, new_words(memory, WORDS)
 	--: is(scenes, Map(movables.Movable, List(Scene)))
 	local pending = weak_map() --: is(pending, Map(movables.Movable, Pending))
 	local counts = weak_map() --: is(counts, Map(Pixels, Number))
@@ -142,9 +156,10 @@ function M.new(memory)
 	-- counts: from draw.rewritten, for the pixels that are on the card. pixels: what this order uploads after the words, pixels_size in all; uploads: where
 	-- `before` has their positions. converted: pictures of films, by their samples and by their size (w * 65536 + h)
 	-- words: masks to be copied to pictures, and records that are only for this order. records, items: where records are currently written, for a scene or this order.
+	-- sent: the memory of the order before, which is used again for the next one. The two take turns, as finish() returns parts of it that are still to be sent
 	-- epoch: incremented when something is released that scenes may refer to
 	return setmetatable({ memory = memory, scenes = scenes, pending = pending, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables, taps = taps,
-		words = words, records = words, items = new_words(memory, 256 * ITEM), before = {}, steps = {}, counts = counts, pixels = pixels, pixels_size = 0, uploads = uploads, samples = samples, converted = converted, next_id = M.FIRST, order = 1, cover = nil,
+		words = words, records = words, items = new_words(memory, ITEMS), sent = { words = new_words(memory, WORDS), items = new_words(memory, ITEMS) }, before = {}, steps = {}, counts = counts, pixels = pixels, pixels_size = 0, uploads = uploads, samples = samples, converted = converted, next_id = M.FIRST, order = 1, cover = nil,
 		draws = {}, gone = {}, across = 0, high = {} }, Cards)
 end
 
@@ -400,9 +415,11 @@ function Cards:finish()
 	for _, id in ipairs(self.gone) do orders.code.gone(steps, id) end
 	local order = orders.pack(self.memory, words.own, words.count, steps, self.pixels)
 	self.uploads, self.samples, self.pixels, self.pixels_size = {}, {}, {}, 0
-	local memory = self.memory
-	local fresh = new_words(memory, 65536)
-	self.words, self.records, self.items, self.before, self.steps, self.draws, self.gone = fresh, fresh, new_words(memory, 256 * ITEM), {}, {}, {}, {}
+	local free = self.sent
+	free.words:empty()
+	free.items:empty()
+	self.words, self.records, self.items, self.sent = free.words, free.words, free.items, { words = words, items = items }
+	self.before, self.steps, self.draws, self.gone = {}, {}, {}, {}
 	self.tables, self.taps = weak_map(), weak_map()
 	self.order = self.order + 1
 	for kind, pages in pairs(self.pages) do
