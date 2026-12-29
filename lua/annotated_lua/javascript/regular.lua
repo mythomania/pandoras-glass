@@ -66,7 +66,9 @@ return function(pattern, use)
 			local first = at
 			while pattern:sub(at, at) ~= "]" or at == first do
 				local one = pattern:sub(at, at)
-				if one:byte() >= 128 then
+				if one == "" then
+					return nil, "a '[' without a ']'"
+				elseif one:byte() >= 128 then
 					return nil, "non-ASCII characters in '[]'"
 				elseif one == "%" then
 					local letter = pattern:sub(at + 1, at + 1)
