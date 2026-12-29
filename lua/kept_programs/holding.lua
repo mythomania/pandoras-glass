@@ -33,7 +33,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 	--: is(new, kept_programs.NewProgram)
 	--: is(removed, Function({}, {}))
 	local log = logs.new()
-	local run, ended, is_full, was_asked, said, unread, trouble = nil, nil, false, false, "", 0, nil
+	local run, ended, is_full, was_asked, said, unread, trouble, last_number = nil, nil, false, false, "", 0, nil, 0
 	--: is(run, Optional(running.Run)); is(ended, Optional(kept_programs.ProgramEnded)); is(trouble, Optional(String))
 	local listening, waiting, tags = {}, {}, {}
 	--: is(listening, Set(Function({}, {}))); is(waiting, List(results.Told(results.Nothing))); is(tags, List(TaggedWriting))
@@ -66,7 +66,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 	local function emit(text)
 		--: is(text, String)
 		if new.message_framing ~= "lines" then unread = 0 end
-		log.add_message("program", text, unix_time())
+		last_number = log.add_message("program", text, unix_time())
 	end
 	local push = new.message_framing == "lines" and rpc.lines(emit) or lsp_texts.framed(emit, function() end_with("it wrote something that isn't a message") end)
 	local program, why = commands.open(new.program_path)
@@ -120,7 +120,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 					if is_over then return end
 					if was_full ~= is_full then
 						was_full = is_full
-						follower.heard({ is = "full", has_to_wait = is_full })
+						follower.heard({ is = "full", has_to_wait = is_full, kept_until = last_number })
 					end
 					local ending = ended
 					if ending and not is_over then
@@ -156,6 +156,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 			text = text .. "\n"
 		else text = lsp_texts.frame(text) end
 		local number = log.add_message("us", writing.written_text, unix_time())
+		last_number = number
 		tags[#tags + 1] = { tagged_number = number, given_tag = writing.writing_tag }
 		if #tags > MOST_TAGS then table.remove(tags, 1) end
 		-- In pieces, as what a pipe doesn't take at once is cut anew each time.
@@ -168,7 +169,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 		look_at_size()
 		tell_all()
 		if refused then return results.later(tools, told, results.failed(refused)) end
-		local fullness = { is = "full", has_to_wait = is_full } --: is(fullness, kept_programs.Fullness)
+		local fullness = { is = "full", has_to_wait = is_full, kept_until = last_number } --: is(fullness, kept_programs.Fullness)
 		return results.later(tools, told, results.done(fullness))
 	end, end_program = function(patience_ms, told)
 		local to = run

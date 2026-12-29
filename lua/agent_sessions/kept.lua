@@ -61,9 +61,10 @@ function M.why_ended(ending)
 	local said = ending.last_said:match("%S.*%S")
 	local all = {}
 	--: is(all, List(String))
-	all[1] = ending.end_reason
-	if type(said) == "string" then all[#all + 1] = said end
-	return #all > 0 and table.concat(all, ": ") or "the program ended"
+	local status, signal = ending.exit_status, ending.ended_by_signal
+	all[1] = ending.end_reason or "the program ended" .. (signal and " by signal " .. signal or status and status ~= 0 and " with status " .. status or "")
+	if type(said) == "string" then all[2] = said end
+	return table.concat(all, ": ")
 end
 --: is_function(M.why_ended, { Optional(kept_programs.ProgramEnded) }, { String })
 
@@ -126,13 +127,16 @@ function M.until_now(tools, known, session, key, told)
 	local steps = results.steps()
 	steps.now(session.list_entries(function(listed)
 		if listed.is ~= "done" then return told(listed, nil) end
-		steps.now(session.find_usage(function(used)
-			if used.is ~= "done" then return told(used, nil) end
+		local function tell(usage)
+			--: is(usage, Optional(sessions.Usage))
 			local last = listed.value.items[1]
 			local id = last and known.entry_id(last)
-			local before = { began_with_session = key, last_entry_id = id and id.id or "", taken_before = used.value } --: is(before, FromBefore)
+			local before = { began_with_session = key, last_entry_id = id and id.id or "", taken_before = usage } --: is(before, FromBefore)
 			told(results.done(before), function(hear) return results.later(tools, hear, listed) end)
-		end))
+		end
+		local find_usage = session.find_usage
+		if not find_usage then return tell(nil) end
+		steps.now(find_usage(function(used) if used.is == "done" then tell(used.value) else told(used, nil) end end))
 	end))
 	return steps.running
 end

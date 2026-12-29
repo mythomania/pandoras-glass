@@ -49,6 +49,8 @@ function M.new(tools, random, program, uses)
 	local last, stale, sent, is_there, is_over, is_full, is_losing, was_in_vain = 0, -1, nil, false, false, false, false, false
 	--: is(sent, Optional(SentMessage))
 	local unlost = nil --: is(unlost, Optional(List(Number)))
+	-- is_sure: there's no room, although all that is kept was heard, and what isn't needed of it was dropped.
+	local is_sure, last_heard, asks_after = false, 0, 0
 	local pump
 
 	local function trouble(saying, result)
@@ -105,6 +107,22 @@ function M.new(tools, random, program, uses)
 
 	local function lose()
 		if not is_full or is_losing or is_over then return end
+		if not is_sure then
+			if last_heard < asks_after then return end
+			is_losing = true
+			local none, heard_by_then = {}, last_heard --: is(none, List(Number))
+			-- It's answered after all that was asked to be dropped before.
+			program.shorten_messages({ shortened_numbers = none, is_loss = false }, function(result)
+				is_losing = false
+				if result.is == "done" then
+					is_full, asks_after = result.value.has_to_wait, result.value.kept_until
+					is_sure = asks_after <= heard_by_then
+					return lose()
+				end
+				tools.wake(lose, tools.now_ms() + AGAIN_MS)
+			end)
+			return
+		end
 		local before = unlost
 		local numbers, bytes = before or {}, 0
 		--: is(numbers, List(Number))
@@ -125,7 +143,7 @@ function M.new(tools, random, program, uses)
 		program.shorten_messages({ shortened_numbers = numbers, is_loss = true }, function(result)
 			is_losing = false
 			if result.is == "done" then
-				is_full = result.value.has_to_wait
+				is_full, is_sure, asks_after = result.value.has_to_wait, false, result.value.kept_until
 				return lose()
 			end
 			unlost = numbers
@@ -151,7 +169,9 @@ function M.new(tools, random, program, uses)
 		if is_over then return end
 		if happening.is == "message" then
 			if happening.written_by == "us" then last = happening.message_number end
+			last_heard = happening.message_number
 			uses.heard_message(happening)
+			lose()
 			look_at_sent()
 			pump()
 		elseif happening.is == "up to now" then
@@ -159,7 +179,7 @@ function M.new(tools, random, program, uses)
 			uses.heard_those_before(happening.lost_messages, happening.is_ended_by_then)
 			pump()
 		elseif happening.is == "full" then
-			is_full = happening.has_to_wait
+			is_full, is_sure, asks_after = happening.has_to_wait, false, happening.kept_until
 			lose()
 		elseif happening.is == "ended" then finish(happening)
 		else finish(nil) end

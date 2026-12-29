@@ -20,7 +20,7 @@
 --   ProgramHappening.is: "message": written_by: "program" or "us", whoever that was. stands_from: smaller than message_number if it stands for those from there on
 --     "up to now": all from before was told. After each beginning, once. last_by_us: the number of the last message by "us", also if that isn't there any more. lost_messages: how many were
 --       lost until now, in all. is_ended_by_then: "ended" comes next
---     "full": so much is kept that the program has to wait until something is shortened. Nothing is ever dropped by itself
+--     "full": so much is kept that the program has to wait until something is shortened. Nothing is ever dropped by itself. kept_until: the number of the last message by then
 --     "ended": it hears and says nothing any more. exit_status, ended_by_signal: nil: not known. end_reason: for people, if it's known. last_said: the end of what it wrote for people (its
 --       standard error output), of which only that is kept. was_asked: whether end_program was called
 --     "lost track": messages were shortened that this follower hasn't heard, so it can't be gone on from there. Only following from 0 helps. Nothing comes after it
@@ -36,7 +36,7 @@ local M = {}
 --: NewProgram = { kept_id = String, program_kind = String, program_note = results.Content(String), runs_in_directory = String, program_path = String, program_words = List(String), program_variables = results.Password(List(String)), message_framing = MessageFraming, lives_on = Boolean }
 --: KeptMessage = { is = "message", message_number = Number, stands_from = Number, written_by = WrittenBy, message_text = results.Content(String), told_at_unix_seconds = Number }
 --: UpToNow = { is = "up to now", last_by_us = Number, lost_messages = Number, is_ended_by_then = Boolean }
---: Fullness = { is = "full", has_to_wait = Boolean }
+--: Fullness = { is = "full", has_to_wait = Boolean, kept_until = Number }
 --: ProgramEnded = { is = "ended", exit_status = Optional(Number), ended_by_signal = Optional(Number), end_reason = Optional(String), last_said = results.Content(String), was_asked = Boolean }
 --: LostTrack = { is = "lost track" }
 --: ProgramHappening = OneOf(KeptMessage, UpToNow, Fullness, ProgramEnded, LostTrack)

@@ -33,7 +33,7 @@ local watching = require("watching")
 --: StateChanged = { is = "state", state = State }
 --: Happening = OneOf(Added, EntryChanged, Writing, StateChanged)
 --: About = { program_name = String, title = Optional(watching.Content), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
---: Session = { key = String, about = About, list_entries = Function({ results.Told(results.Part(session.Entry)) }, { results.Running }), find_usage = Function({ results.Told(session.Usage) }, { results.Running }), follow = Optional(Function({ results.Follower(session.Happening) }, { results.Running })), talk = Optional(session.Talk) }
+--: Session = { key = String, about = About, list_entries = Function({ results.Told(results.Part(session.Entry)) }, { results.Running }), find_usage = Optional(Function({ results.Told(session.Usage) }, { results.Running })), follow = Optional(Function({ results.Follower(session.Happening) }, { results.Running })), talk = Optional(session.Talk) }
 --: Request = { does = Doing, why = Optional(watching.Content), who_asks = Optional(String), is_same_as = Function({ session.Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(session.WayToAllow), refuse = Function({ results.Content(String), results.Told(results.Nothing) }, { results.Running }) }
 --: Asked = { is = "asked", request = Request }
 --: Settled = { is = "settled", request = Request }
@@ -1128,10 +1128,10 @@ function kinds.Session(watcher)
 				local call = { does = "session.Session.list_entries", on = on(), part = part, result = result } --: is(call, Session_list_entries)
 				return call
 			end, 1),
-			find_usage = watching.called(own_find_usage, kinds.Usage(watcher), watcher.began, function(result)
+			find_usage = own_find_usage and watching.called(own_find_usage, kinds.Usage(watcher), watcher.began, function(result)
 				local call = { does = "session.Session.find_usage", on = on(), result = result } --: is(call, Session_find_usage)
 				return call
-			end),
+			end) or nil,
 			follow = own_follow and watching.followed(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "session.Session.follow", on = on(), heard = heard } --: is(call, Session_follow)
 				return call

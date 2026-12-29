@@ -6,7 +6,7 @@
 --     about: as it was when the Session was told. title: nil if it has none yet. directory: where the agent works. changed_at: when something was last said or done
 --     list_entries(told): what was said and done, the newest first. What somebody went back from isn't in it
 --     find_usage(told): what it took of the service until now, with all that it delegated. input_tokens: with the cached ones. estimated_us_dollars: what the program says about that, and no bill; nil if it says
---       nothing
+--       nothing. find_usage is nil where the program doesn't say how much it took
 --     follow(follower): what happens from now on. nil where nobody can say
 --     talk: nil for one that doesn't run here, or that is only for reading
 --   Happening.is: "added": entry. "changed": entry, as it is now: such as an action that is done. "writing": a piece of a text or thought that will be added once it's whole.
@@ -94,7 +94,7 @@ local M = {}
 --: About = { program_name = String, title = Optional(results.Content(String)), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
 --: Usage = { input_tokens = Number, cached_input_tokens = Number, output_tokens = Number, estimated_us_dollars = Optional(Number) }
 --: Talk = { hears_while_working = Boolean, send_text = Function({ results.Content(String), results.Told(Entry) }, { Running }), stop_working = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), end_session = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
---: Session = { key = results.Key(String), about = About, list_entries = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_usage = results.ReadOnly(Function({ results.Told(Usage) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))), talk = Optional(Talk) }
+--: Session = { key = results.Key(String), about = About, list_entries = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_usage = Optional(results.ReadOnly(Function({ results.Told(Usage) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))), talk = Optional(Talk) }
 --: WayToAllow = { allows_what = String, is_only_once = Boolean, allow_it = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
 --: Request = { does = Doing, why = Optional(results.Content(String)), who_asks = Optional(String), is_same_as = Function({ Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(WayToAllow), refuse = results.Idempotent(Function({ results.Content(String), results.Told(Nothing) }, { Running })) }
 --: Asked = { is = "asked", request = Request }

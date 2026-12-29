@@ -23,7 +23,7 @@ local M = {}
 --: local Running = results.Running
 --: local Told = results.Told(results.Nothing)
 --: ListEntries = Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })
---: Options = { tools = results.Tools, known = known_ones.Known, id = String, about = sessions.About, earlier = Optional(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })), find_usage = Function({ results.Told(sessions.Usage) }, { Running }), talk = sessions.Talk }
+--: Options = { tools = results.Tools, known = known_ones.Known, id = String, about = sessions.About, earlier = Optional(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })), find_usage = Optional(Function({ results.Told(sessions.Usage) }, { Running })), talk = sessions.Talk }
 --: SayIt = Function({ Told }, {})
 --: WaySaid = { way_allows = String, way_is_once = Boolean, say_way = SayIt }
 --: AskedPermission = { asks_to = sessions.Doing, asks_because = Optional(String), asked_by = Optional(String), reason_is_heard = Boolean, said_ways = List(WaySaid), say_refusal = Function({ String, Told }, {}) }

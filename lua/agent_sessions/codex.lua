@@ -302,7 +302,15 @@ return function(options)
 				elseif name == "item/reasoning/summaryTextDelta" or name == "item/reasoning/textDelta" then thread.live.writing(true, text_of(given.delta) or "") end
 				if not thread.deltas[item_id] then thread.deltas[item_id] = {} end
 				local own = thread.deltas[item_id]
-				if own then own[#own + 1] = number end
+				if own then
+					own[#own + 1] = number
+					-- The whole comes later, so a long one needs no more room meanwhile. The first can be what says that the item began.
+					if #own > MOST_JUNK then
+						local first = table.remove(own, 1)
+						drop(own)
+						thread.deltas[item_id] = { first }
+					end
+				end
 			elseif name == "serverRequest/resolved" then
 				local key = json.write(given.requestId or "")
 				local asked = questions[key]

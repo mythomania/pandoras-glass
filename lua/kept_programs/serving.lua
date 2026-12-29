@@ -86,7 +86,7 @@ return function(kept, tools)
 					elseif happening.is == "up to now" then
 						if not was_up_to_now then say(id, { is = "up to now", last_by_us = happening.last_by_us, lost = happening.lost_messages, has_ended = happening.is_ended_by_then }, "") end
 						was_up_to_now = true
-					elseif happening.is == "full" then say(id, { is = "full", is_full = happening.has_to_wait }, "")
+					elseif happening.is == "full" then say(id, { is = "full", is_full = happening.has_to_wait, last = happening.kept_until }, "")
 					elseif happening.is == "ended" then
 						local fields = { is = "ended", said = happening.last_said, was_asked = happening.was_asked } --: is(fields, Fields)
 						fields.exit_code, fields.signal, fields.why = happening.exit_status, happening.ended_by_signal, happening.end_reason
@@ -160,7 +160,7 @@ return function(kept, tools)
 				for _, one in ipairs(items_of(asked.numbers) or {}) do numbers[#numbers + 1] = number_of(one) end
 				program.shorten_messages({ shortened_numbers = numbers, stand_in_text = asked.has_text == true and body or nil, is_loss = asked.is_loss == true }, function(result)
 					if result.is ~= "done" then return trouble(id, result) end
-					say(id, { is = "done", is_full = result.value.has_to_wait }, "")
+					say(id, { is = "done", is_full = result.value.has_to_wait, last = result.value.kept_until }, "")
 				end)
 			elseif does == "end" then program.end_program(number_of(asked.patience_ms) or 0, plain(id))
 			elseif does == "remove" then program.remove_program(plain(id))

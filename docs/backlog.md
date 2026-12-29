@@ -80,7 +80,7 @@ all code is gone through once. 2 waits for the rules of form ("Consistency").
      - Processes that lock themselves in: `lua/locked/start.lua` loads its libraries and opens its files, turns the compiler off and then locks itself; `lua/apart/start.lua`
        holds one library, uses `ffi` for its first calls and hands it, `io` and the lock to `inside.lua`. What starts them has to load, hand and forget in just that order.
      - The helpers with a start of their own, which only take `dofile`: `everything/index_start.lua`, `files/disk_start.lua`, `files/saving_start.lua`, `finding/filing_start.lua`,
-       `linux/terminal_keeper_start.lua`, `things/helping_start.lua`, `writing/unpacking_start.lua`. Companions can be started with `start=MODULE` now, as the page's is.
+       `linux/keeper_start.lua`, `things/helping_start.lua`, `writing/unpacking_start.lua`. Companions can be started with `start=MODULE` now, as the page's is.
      - `lua/sandbox.lua` reads the modules with `io` and is loaded before there is anything that could be handed to it.
      - `lua/programs.lua` takes `ffi`, `io` and `os`, for the tools, the tests and the checker.
      Then the tools and the tests: they are what else `outside` in `lua/everything/conventions.lua` lists.
@@ -149,10 +149,9 @@ might as well think carefully about it".
   The D-Bus types for it and its menu are there, unused.
 - **One process from login to logout,** started by the system, whether or not there are windows. The Nix package is there (`package.nix`); the start at
   login and a module for NixOS aren't. No system is special, so what starts it is one of several ways.
-- **Sessions with coding agents, on the desktop and on the phone:** "i want my own remote control", and "it shouldnt be terminal on phone". The app holds
-  the session, and "ideally i'd want the session to survive everything restarts". `lua/agent_sessions/` runs them already (agent-sessions.md); missing
-  are a view, sessions in a process that stays (as terminals have), a protocol that an older one of those still speaks after an update ("its more
-  about api stability"), and what is said about background tasks. Tried with Claude Code 2.1.355: a message can't be sent to a subagent over JSON, it
+- **Sessions with coding agents, on the desktop and on the phone:** "i want my own remote control", and "it shouldnt be terminal on phone". `lua/agent_sessions/`
+  runs them (agent-sessions.md), in a process that stays ("ideally i'd want the session to survive everything restarts", "its more about api stability"); missing
+  are a view, starting that process from the app, trying the agents that speak ACP, and what is said about background tasks. Tried with Claude Code 2.1.355: a message can't be sent to a subagent over JSON, it
   always reaches the main session.
 - **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", for a few of
   family and friends as well as for a company's. The assistant's: a computer gets out of a bad upgrade by itself, as nobody may be able to reach it then: it

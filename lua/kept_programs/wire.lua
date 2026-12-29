@@ -14,9 +14,9 @@
 --     "follow": program_id, after. "write": program_id, after, tag; the body. "shorten": program_id, numbers, is_loss, has_text; the body if has_text
 --     "end": program_id, patience_ms. "remove": program_id
 --   Answers: id: that of the request. is:
---     "failed", "not now": why. "done": number: of what was written, program: what was started, or is_full: after "shorten". "others wrote"
+--     "failed", "not now": why. "done": number: of what was written, program: what was started, or is_full, last: after "shorten". "others wrote"
 --     to "follow list": "list": programs: a list of objects with program_id, kind, note, directory, most_kept_bytes
---     to "follow": "message": number, from, by, at; the body. "up to now": last_by_us, lost, has_ended. "full": is_full. "ended": exit_code, signal, why, said, was_asked. "lost track"
+--     to "follow": "message": number, from, by, at; the body. "up to now": last_by_us, lost, has_ended. "full": is_full, last: the number of the last message by then. "ended": exit_code, signal, why, said, was_asked. "lost track"
 --   First, before any request, there is one answer without an id: { is = "hello" }
 local json = require("web.json")
 local messages = require("things.messages")

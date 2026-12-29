@@ -121,7 +121,7 @@ return function(tools, reach)
 				elseif kind == "up to now" then
 					if not was_up_to_now then own.heard({ is = "up to now", last_by_us = number_of(answer.last_by_us) or 0, lost_messages = number_of(answer.lost) or 0, is_ended_by_then = answer.has_ended == true }) end
 					was_up_to_now = true
-				elseif kind == "full" then own.heard({ is = "full", has_to_wait = answer.is_full == true })
+				elseif kind == "full" then own.heard({ is = "full", has_to_wait = answer.is_full == true, kept_until = number_of(answer.last) or 0 })
 				elseif kind == "ended" then finish({ is = "ended", exit_status = number_of(answer.exit_code), ended_by_signal = number_of(answer.signal), end_reason = text_of(answer.why), last_said = text_of(answer.said) or "", was_asked = answer.was_asked == true })
 				elseif kind == "lost track" then finish({ is = "lost track" })
 				elseif kind == "failed" then finish({ is = "ended", end_reason = GONE, last_said = "", was_asked = false }) end
@@ -136,7 +136,7 @@ return function(tools, reach)
 			end })
 		end, shorten_messages = function(shortening, told)
 			return ask({ has_many_answers = false, take_answer = function(answer)
-				local fullness = { is = "full", has_to_wait = answer.is_full == true } --: is(fullness, kept_programs.Fullness)
+				local fullness = { is = "full", has_to_wait = answer.is_full == true, kept_until = number_of(answer.last) or 0 } --: is(fullness, kept_programs.Fullness)
 				if answer.is == "done" then told(results.done(fullness)) else told(trouble(answer)) end
 			end, put_request = function()
 				local numbers, text = {}, shortening.stand_in_text

@@ -469,7 +469,15 @@ return function(options)
 				local delta = fields_of(event.delta) or NONE
 				if not pieces[parent] then pieces[parent] = {} end
 				local own_pieces = pieces[parent]
-				if own_pieces then own_pieces[#own_pieces + 1] = number end
+				if own_pieces then
+					own_pieces[#own_pieces + 1] = number
+					-- The whole comes later, so a long one needs no more room meanwhile. The first says that it works.
+					if #own_pieces > MOST_JUNK then
+						local first = table.remove(own_pieces, 1)
+						drop(own_pieces)
+						pieces[parent] = { first }
+					end
+				end
 				if event.type == "message_start" and parent == "" then main.set_working(true) end
 				local text, thought = text_of(delta.text), text_of(delta.thinking)
 				if text then into.writing(false, text) elseif thought and thought ~= "" then into.writing(true, thought) end
