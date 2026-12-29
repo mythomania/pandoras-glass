@@ -1218,3 +1218,8 @@ check/filled.lua: only the right of: state.put[one] or place
 check/filled.lua: only the right of: state.put[other] or state.made[other] and place
 check/filled.lua: only the right of: target.type == "Name" and declarations[target]
 check/filled.lua: only the right of: to.made[one] or other.made[one]
+
+== Only tells when the rest of the checker is wrong: that a file which was to be checked has no result. Tried by hand, with a checker that leaves out the files of a folder that are in a circle
+check/check.lua: always: check.is_done(path)
+check/check.lua: left out: outside.print_error(path .. ": it wasn't checked")
+check/check.lua: only the left of: #errors == 0 and #paths > 0 and done == #paths

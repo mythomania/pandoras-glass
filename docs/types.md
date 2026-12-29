@@ -590,6 +590,10 @@ a file once those that it requires are done, and some written steps name the fil
 in a folder, `cache.lua` over a folder and real processes. Neither sees `cache.lua` writing a wrong entry that it also reads back wrongly the same way,
 nor two real processes writing at the same instant.
 
+`check/tests/planted_test.lua` guards the way to the repository's own files: one file of each folder begins with a mistake in what `check.lua --all` reads, and each
+has to be found (3 s, only when the checker or the folders are others). `check/all` also counts the files itself and compares that with how many were checked for names and for types, and `check.lua`
+fails if a file that it was to check has no result.
+
 `check/tests/` was removed with the other tests on December 28, 2026 and restored the same day, as a guard that is to be run (the compiler's, `check/javascript/tests/`, came back after it: docs/javascript.md, "Tests"). The whole of
 `check/run tests/all.lua` then passed: every test without a failure, and 24 planted mistakes all noticed, in 374 seconds one test at a time on four cores.
 `check/all` runs three of them each time: `attack_test.lua`, `known_test.lua` and `kept_test.lua` with 6 random steps. That adds about 2 seconds to a run
