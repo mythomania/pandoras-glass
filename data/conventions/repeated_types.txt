@@ -1,4 +1,4 @@
-# The types whose name was declared more than once when the convention "a type name is declared once" of lua/everything/conventions.lua began. Only remove from this list.
+# The types whose name was declared more than once when the convention "a type name is declared once" of lua/pdog/conventions.lua began. Only remove from this list.
 lua/annotated_lua/javascript/tests/page/basics.lua: Part
 lua/actions/given.lua: Given
 lua/actions/invoking.lua: Choice Param Context Action Asking Ask Options
@@ -199,221 +199,221 @@ lua/drawings/drawing.lua: Tool Ask Drawing Measure Change
 lua/drawings/drawn.lua: Area
 lua/drawings/on_picture.lua: Options
 lua/drawings/tools.lua: Options Tools Draft
-lua/everything/application_source.lua: Options
-lua/everything/around.lua: Layout
-lua/everything/arranged.lua: Value Contents Arranged
-lua/everything/arranging.lua: Part Choice Group Kind Suggestion Reading Read Supply Line Opened More Written Arranged Clock
-lua/everything/ask_notices.lua: Options Notices
-lua/everything/asked.lua: Action Asked Options Tools Asking
-lua/everything/asks.lua: Who How Ask Options
-lua/everything/board_files.lua: One Wanted Live
-lua/everything/board_views.lua: What Changed
-lua/everything/bookmark_import.lua: Profile Options
-lua/everything/character_names.lua: Options
-lua/everything/chat_pieces.lua: Piece
-lua/everything/checking_backgrounds.lua: Options Checking
-lua/everything/confirm.lua: Field Options Other Asked
-lua/everything/copies.lua: Tool Others Options Copies
-lua/everything/declared_settings.lua: Lists
-lua/everything/deleting.lua: Item From Options As Counted Now
-lua/everything/desktop_palette.lua: Options
-lua/everything/desktop_presentation.lua: Tool Options Fitting Stand
-lua/everything/device_helpers.lua: Options
-lua/everything/disk.lua: Inside Place
-lua/everything/document_formats.lua: Reading
-lua/everything/doing.lua: Told Put Copied Files Done New Added Options Content Doing Step NewLink Moved
-lua/everything/drafted.lua: Draft Options
-lua/everything/drawing_models.lua: Held All Options
-lua/everything/drawn_document.lua: Fit Web Options
-lua/everything/drop_surface.lua: Options
-lua/everything/dropping.lua: Options
-lua/everything/editing_pictures.lua: Content Made Rendered Options
-lua/everything/encoded.lua: Options
-lua/everything/encoded_file.lua: Options
-lua/everything/eyedropper.lua: Pictures Got Told Options Snapshot Read View Point
-lua/everything/file_at.lua: Options Look At
-lua/everything/file_properties.lua: Parts
-lua/everything/file_search.lua: Wanted Found Options Place Search Told
-lua/everything/files_between.lua: Options Side
-lua/everything/files_here.lua: Options
-lua/everything/finder.lua: Known Listed Keys Options
-lua/everything/finding_in_files.lua: Options Language
-lua/everything/folder_steps.lua: How Options Places
-lua/everything/following.lua: Hear Follow Options Folder
-lua/everything/following_files.lua: Hear Options
-lua/everything/font_shown.lua: Options
-lua/everything/font_views.lua: Section Described Codes Named Letters
-lua/everything/graph_view.lua: Kind Reader Options Line
-lua/everything/held.lua: Told Options Held Now
-lua/everything/hiding.lua: Options
-lua/everything/history.lua: Step Source Handle Record Options Told Entry
-lua/everything/history_rows.lua: Row Changes Listing
-lua/everything/indexed_folders.lua: Entry Settings Open Offer Info Options
-lua/everything/indexed_window.lua: Options
-lua/everything/installing_fonts.lua: Found Options
-lua/everything/journal.lua: Disk New More Step Written Other Take Source
-lua/everything/keeping.lua: Move Hear Source Keeping
-lua/everything/kept_on_disk.lua: Record Move Options Kept
-lua/everything/key_setting.lua: Keys Options Listening
-lua/everything/known_names.lua: Hit Known Listed Root Tools Options ToRead Counted
-lua/everything/links.lua: Offer
-lua/everything/list_steps.lua: Options
-lua/everything/list_view.lua: Small Options Feed Said Has Order Shown
-lua/everything/listed.lua: Glance Known Listed
-lua/everything/listed_here.lua: Disk Options Here
-lua/everything/listed_sounds.lua: Options Known
-lua/everything/listing_source.lua: Options Fitting
-lua/everything/look.lua: Options Looks
-lua/everything/look_changes.lua: Options Step Part Changing
-lua/everything/look_layers.lua: Look
-lua/everything/looking.lua: Root Found Walk Options Only Look Wanted
-lua/everything/many.lua: Last Tools
-lua/everything/measuring.lua: Options Pass Measured
-lua/everything/model_files.lua: Beside Options
-lua/everything/model_views.lua: Camera Lack Limits Run Part Draw Described Piece
-lua/everything/moving_levels.lua: Look Display Options Moving
-lua/everything/mpris_service.lua: Options Value Named
-lua/everything/nested.lua: Options Nested
-lua/everything/note_files.lua: Kind Folder
-lua/everything/notes_source.lua: Read Options
-lua/everything/notice.lua: Options
-lua/everything/offered.lua: Group
-lua/everything/on_plane.lua: Filled
-lua/everything/one_playing.lua: Handed Holder Remote Told Stage
-lua/everything/open_text.lua: Join Text File State
-lua/everything/open_windows.lua: Window
-lua/everything/opener.lua: Where Inside Place Opener
-lua/everything/opening.lua: Options Kept
-lua/everything/opening_boards.lua: Tools Embedded Options
-lua/everything/opening_fonts.lua: Options
-lua/everything/opening_models.lua: Options
-lua/everything/opening_pdf.lua: Options
-lua/everything/opening_pictures.lua: Shared Options
-lua/everything/origins.lua: Options
-lua/everything/paced.lua: Tools
-lua/everything/pasting.lua: Opened Options Copying Cut
-lua/everything/picture_edits.lua: Area Jpeg Look Wanted Made ToAdd Before
-lua/everything/picture_formats.lua: How Format Step
-lua/everything/playing_here.lua: Wanted Playing Current
-lua/everything/presentation.lua: Box Size Tab Control Tool Point Spot Passing Around Options Window Offer Beside
-lua/everything/program.lua: Indexes Notebooks Options Program Recent
-lua/everything/reach.lua: Found Got Reach
-lua/everything/reading_boards.lua: Options
-lua/everything/recently_closed.lua: Entry Last Options Closed
-lua/everything/recognized.lua: Format
-lua/everything/remote_files.lua: What Put Copied
-lua/everything/remote_pictures.lua: May Wanted Heard Allowed Options Fetching
-lua/everything/remote_places.lua: Saved Options Action Places
-lua/everything/remote_source.lua: Options Made
-lua/everything/rendered_texts.lua: What Beginning Rendered Block Picture
-lua/everything/rendering_texts.lua: Web Held Options
-lua/everything/repository_signs.lua: Following Sign
-lua/everything/saved_searches.lua: Place Options About Made
-lua/everything/search.lua: Match Wanted Asked Row Search
-lua/everything/search_rows.lua: Row Changes Listing
-lua/everything/seen.lua: Document Seen
-lua/everything/serving_fonts.lua: Line Options
-lua/everything/serving_spectrograms.lua: Options Open Heard
-lua/everything/serving_waveforms.lua: Options
-lua/everything/set_parts.lua: Options Read
-lua/everything/set_properties.lua: Options Kept Step
-lua/everything/settings.lua: Fields Take Options Settings Change
-lua/everything/shared_folder.lua: History Copy Change Options Shared Place Back
-lua/everything/shared_notebooks.lua: Shared Places
-lua/everything/sharing.lua: Settings Options
-lua/everything/sharing_window.lua: Options Names
-lua/everything/shelf.lua: Options Whole Left Kept
-lua/everything/shelf_folder.lua: Item Options
-lua/everything/shipped.lua: Beside Counts Person Source
-lua/everything/side_preview.lua: Current Facts
-lua/everything/smalls.lua: Kept Options One
-lua/everything/sound_connections.lua: Thing Connection Graph Shown Tile Pair Line Group Laid Others Unit
-lua/everything/sound_peaks.lua: Options Service Entry Kept
-lua/everything/sound_rows.lua: Row Changes Listing
-lua/everything/sound_spectrograms.lua: Options Step Heard Piece Making Wanted Kept Service
-lua/everything/sound_voices.lua: Options
-lua/everything/sources.lua: Entry Ask Asked Tools Source Use Uses State Chosen
-lua/everything/squares.lua: Area Areas Options Laid Rect
-lua/everything/starting/answers.lua: Options Answers One
-lua/everything/starting/anywhere.lua: Options
-lua/everything/starting/archives.lua: Tools
-lua/everything/starting/asking.lua: Options
-lua/everything/starting/bookmarks.lua: Options
-lua/everything/starting/calling.lua: Options
-lua/everything/starting/checkers.lua: Options
-lua/everything/starting/checking_names.lua: Options
-lua/everything/starting/clipboard.lua: Options
-lua/everything/starting/fonts.lua: Options
-lua/everything/starting/given_files.lua: Options
-lua/everything/starting/indexes.lua: Indexes Options
-lua/everything/starting/kept.lua: Kept Options
-lua/everything/starting/lenses.lua: Options
-lua/everything/starting/lists.lua: Options
-lua/everything/starting/main.lua: Outside
-lua/everything/starting/media_controls.lua: Options
-lua/everything/starting/models.lua: Models Options
-lua/everything/starting/notebooks.lua: Notebooks Options
-lua/everything/starting/passing.lua: Outside Start
-lua/everything/starting/popups.lua: Options
-lua/everything/starting/remote.lua: Remote Options
-lua/everything/starting/repositories.lua: Options
-lua/everything/starting/running.lua: Options
-lua/everything/starting/schemas.lua: Schemas Options
-lua/everything/starting/search_sources.lua: Options
-lua/everything/starting/sharing.lua: Options
-lua/everything/starting/software.lua: Options
-lua/everything/starting/sound_connections.lua: Options
-lua/everything/starting/thumbnails.lua: Options
-lua/everything/starting/ways.lua: Spectrograms Ways Options
-lua/everything/stepping.lua: Known Make
-lua/everything/tabs.lua: Group Slot Opening Options
-lua/everything/task_source.lua: Options
-lua/everything/text_colors.lua: What Colors
-lua/everything/text_files.lua: Form ToRead Read Added Reader Wrong
-lua/everything/text_helping.lua: Kind NewText Place Change Run Part Choice Problem Choices
-lua/everything/texts_at.lua: Open Options Told Back Texts One
-lua/everything/thing.lua: Thing
-lua/everything/thing_window.lua: Asked Asking Places Own OpenWith Origin Look Place Apart Wanted Program Offered Lent Typed
-lua/everything/things_at.lua: Found Options
-lua/everything/trash_place.lua: From Options
-lua/everything/travel.lua: Options
-lua/everything/typed_conditions.lua: Options
-lua/everything/typed_names.lua: Piece
-lua/everything/versions.lua: Files Options
-lua/everything/visits.lua: Entry
-lua/everything/way.lua: Change Drawing Small Held Given Shown Rendered Content Around Files Searching Tool Many Things Several History Place View Way
-lua/everything/ways/also.lua: Kind Other Options
-lua/everything/ways/also_text.lua: Options
-lua/everything/ways/archive.lua: Options Archive
-lua/everything/ways/board.lua: Pictures Opener Options Frame
-lua/everything/ways/card.lua: Options
-lua/everything/ways/chat.lua: Options
-lua/everything/ways/data.lua: Schemas Seen Family
-lua/everything/ways/document.lua: Heading Drawn Web Glance Drawing Options
-lua/everything/ways/facts.lua: Reading Options Ways
-lua/everything/ways/film.lua: Options Named Beside Text Kept Paint
-lua/everything/ways/font.lua: Shown Opened Opener
-lua/everything/ways/list.lua: Of Kept
-lua/everything/ways/metadata.lua: Options
-lua/everything/ways/model.lua: Lack Shown Opened Opener Options
-lua/everything/ways/pdf.lua: Shown Opened About Opener
-lua/everything/ways/picture.lua: Solid Showing New Opened Opener Draw Options
-lua/everything/ways/row.lua: Of
-lua/everything/ways/run.lua: Options
-lua/everything/ways/software.lua: Of
-lua/everything/ways/sound_connections.lua: Held Ends Step Options Of Rules
-lua/everything/ways/spectrogram.lua: Playing Options Spectrograms Paint
-lua/everything/ways/table.lua: Options One Choice
-lua/everything/ways/trash.lua: Of Item
-lua/everything/web_access.lua: Entry Access Options
-lua/everything/web_loading.lua: Options
-lua/everything/web_page.lua: Notebooks Beginning Options
-lua/everything/web_rules.lua: Rule Settings Kind
-lua/everything/web_scopes.lua: Scope Done
-lua/everything/window_history.lua: Options Past Stamp
-lua/everything/window_states.lua: Rect Member State Options States
-lua/everything/words.lua: Options Words
-lua/everything/written.lua: Entry Begun Fresh Live Options
+lua/pdog/application_source.lua: Options
+lua/pdog/around.lua: Layout
+lua/pdog/arranged.lua: Value Contents Arranged
+lua/pdog/arranging.lua: Part Choice Group Kind Suggestion Reading Read Supply Line Opened More Written Arranged Clock
+lua/pdog/ask_notices.lua: Options Notices
+lua/pdog/asked.lua: Action Asked Options Tools Asking
+lua/pdog/asks.lua: Who How Ask Options
+lua/pdog/board_files.lua: One Wanted Live
+lua/pdog/board_views.lua: What Changed
+lua/pdog/bookmark_import.lua: Profile Options
+lua/pdog/character_names.lua: Options
+lua/pdog/chat_pieces.lua: Piece
+lua/pdog/checking_backgrounds.lua: Options Checking
+lua/pdog/confirm.lua: Field Options Other Asked
+lua/pdog/copies.lua: Tool Others Options Copies
+lua/pdog/declared_settings.lua: Lists
+lua/pdog/deleting.lua: Item From Options As Counted Now
+lua/pdog/desktop_palette.lua: Options
+lua/pdog/desktop_presentation.lua: Tool Options Fitting Stand
+lua/pdog/device_helpers.lua: Options
+lua/pdog/disk.lua: Inside Place
+lua/pdog/document_formats.lua: Reading
+lua/pdog/doing.lua: Told Put Copied Files Done New Added Options Content Doing Step NewLink Moved
+lua/pdog/drafted.lua: Draft Options
+lua/pdog/drawing_models.lua: Held All Options
+lua/pdog/drawn_document.lua: Fit Web Options
+lua/pdog/drop_surface.lua: Options
+lua/pdog/dropping.lua: Options
+lua/pdog/editing_pictures.lua: Content Made Rendered Options
+lua/pdog/encoded.lua: Options
+lua/pdog/encoded_file.lua: Options
+lua/pdog/eyedropper.lua: Pictures Got Told Options Snapshot Read View Point
+lua/pdog/file_at.lua: Options Look At
+lua/pdog/file_properties.lua: Parts
+lua/pdog/file_search.lua: Wanted Found Options Place Search Told
+lua/pdog/files_between.lua: Options Side
+lua/pdog/files_here.lua: Options
+lua/pdog/finder.lua: Known Listed Keys Options
+lua/pdog/finding_in_files.lua: Options Language
+lua/pdog/folder_steps.lua: How Options Places
+lua/pdog/following.lua: Hear Follow Options Folder
+lua/pdog/following_files.lua: Hear Options
+lua/pdog/font_shown.lua: Options
+lua/pdog/font_views.lua: Section Described Codes Named Letters
+lua/pdog/graph_view.lua: Kind Reader Options Line
+lua/pdog/held.lua: Told Options Held Now
+lua/pdog/hiding.lua: Options
+lua/pdog/history.lua: Step Source Handle Record Options Told Entry
+lua/pdog/history_rows.lua: Row Changes Listing
+lua/pdog/indexed_folders.lua: Entry Settings Open Offer Info Options
+lua/pdog/indexed_window.lua: Options
+lua/pdog/installing_fonts.lua: Found Options
+lua/pdog/journal.lua: Disk New More Step Written Other Take Source
+lua/pdog/keeping.lua: Move Hear Source Keeping
+lua/pdog/kept_on_disk.lua: Record Move Options Kept
+lua/pdog/key_setting.lua: Keys Options Listening
+lua/pdog/known_names.lua: Hit Known Listed Root Tools Options ToRead Counted
+lua/pdog/links.lua: Offer
+lua/pdog/list_steps.lua: Options
+lua/pdog/list_view.lua: Small Options Feed Said Has Order Shown
+lua/pdog/listed.lua: Glance Known Listed
+lua/pdog/listed_here.lua: Disk Options Here
+lua/pdog/listed_sounds.lua: Options Known
+lua/pdog/listing_source.lua: Options Fitting
+lua/pdog/look.lua: Options Looks
+lua/pdog/look_changes.lua: Options Step Part Changing
+lua/pdog/look_layers.lua: Look
+lua/pdog/looking.lua: Root Found Walk Options Only Look Wanted
+lua/pdog/many.lua: Last Tools
+lua/pdog/measuring.lua: Options Pass Measured
+lua/pdog/model_files.lua: Beside Options
+lua/pdog/model_views.lua: Camera Lack Limits Run Part Draw Described Piece
+lua/pdog/moving_levels.lua: Look Display Options Moving
+lua/pdog/mpris_service.lua: Options Value Named
+lua/pdog/nested.lua: Options Nested
+lua/pdog/note_files.lua: Kind Folder
+lua/pdog/notes_source.lua: Read Options
+lua/pdog/notice.lua: Options
+lua/pdog/offered.lua: Group
+lua/pdog/on_plane.lua: Filled
+lua/pdog/one_playing.lua: Handed Holder Remote Told Stage
+lua/pdog/open_text.lua: Join Text File State
+lua/pdog/open_windows.lua: Window
+lua/pdog/opener.lua: Where Inside Place Opener
+lua/pdog/opening.lua: Options Kept
+lua/pdog/opening_boards.lua: Tools Embedded Options
+lua/pdog/opening_fonts.lua: Options
+lua/pdog/opening_models.lua: Options
+lua/pdog/opening_pdf.lua: Options
+lua/pdog/opening_pictures.lua: Shared Options
+lua/pdog/origins.lua: Options
+lua/pdog/paced.lua: Tools
+lua/pdog/pasting.lua: Opened Options Copying Cut
+lua/pdog/picture_edits.lua: Area Jpeg Look Wanted Made ToAdd Before
+lua/pdog/picture_formats.lua: How Format Step
+lua/pdog/playing_here.lua: Wanted Playing Current
+lua/pdog/presentation.lua: Box Size Tab Control Tool Point Spot Passing Around Options Window Offer Beside
+lua/pdog/program.lua: Indexes Notebooks Options Program Recent
+lua/pdog/reach.lua: Found Got Reach
+lua/pdog/reading_boards.lua: Options
+lua/pdog/recently_closed.lua: Entry Last Options Closed
+lua/pdog/recognized.lua: Format
+lua/pdog/remote_files.lua: What Put Copied
+lua/pdog/remote_pictures.lua: May Wanted Heard Allowed Options Fetching
+lua/pdog/remote_places.lua: Saved Options Action Places
+lua/pdog/remote_source.lua: Options Made
+lua/pdog/rendered_texts.lua: What Beginning Rendered Block Picture
+lua/pdog/rendering_texts.lua: Web Held Options
+lua/pdog/repository_signs.lua: Following Sign
+lua/pdog/saved_searches.lua: Place Options About Made
+lua/pdog/search.lua: Match Wanted Asked Row Search
+lua/pdog/search_rows.lua: Row Changes Listing
+lua/pdog/seen.lua: Document Seen
+lua/pdog/serving_fonts.lua: Line Options
+lua/pdog/serving_spectrograms.lua: Options Open Heard
+lua/pdog/serving_waveforms.lua: Options
+lua/pdog/set_parts.lua: Options Read
+lua/pdog/set_properties.lua: Options Kept Step
+lua/pdog/settings.lua: Fields Take Options Settings Change
+lua/pdog/shared_folder.lua: History Copy Change Options Shared Place Back
+lua/pdog/shared_notebooks.lua: Shared Places
+lua/pdog/sharing.lua: Settings Options
+lua/pdog/sharing_window.lua: Options Names
+lua/pdog/shelf.lua: Options Whole Left Kept
+lua/pdog/shelf_folder.lua: Item Options
+lua/pdog/shipped.lua: Beside Counts Person Source
+lua/pdog/side_preview.lua: Current Facts
+lua/pdog/smalls.lua: Kept Options One
+lua/pdog/sound_connections.lua: Thing Connection Graph Shown Tile Pair Line Group Laid Others Unit
+lua/pdog/sound_peaks.lua: Options Service Entry Kept
+lua/pdog/sound_rows.lua: Row Changes Listing
+lua/pdog/sound_spectrograms.lua: Options Step Heard Piece Making Wanted Kept Service
+lua/pdog/sound_voices.lua: Options
+lua/pdog/sources.lua: Entry Ask Asked Tools Source Use Uses State Chosen
+lua/pdog/squares.lua: Area Areas Options Laid Rect
+lua/pdog/starting/answers.lua: Options Answers One
+lua/pdog/starting/anywhere.lua: Options
+lua/pdog/starting/archives.lua: Tools
+lua/pdog/starting/asking.lua: Options
+lua/pdog/starting/bookmarks.lua: Options
+lua/pdog/starting/calling.lua: Options
+lua/pdog/starting/checkers.lua: Options
+lua/pdog/starting/checking_names.lua: Options
+lua/pdog/starting/clipboard.lua: Options
+lua/pdog/starting/fonts.lua: Options
+lua/pdog/starting/given_files.lua: Options
+lua/pdog/starting/indexes.lua: Indexes Options
+lua/pdog/starting/kept.lua: Kept Options
+lua/pdog/starting/lenses.lua: Options
+lua/pdog/starting/lists.lua: Options
+lua/pdog/starting/main.lua: Outside
+lua/pdog/starting/media_controls.lua: Options
+lua/pdog/starting/models.lua: Models Options
+lua/pdog/starting/notebooks.lua: Notebooks Options
+lua/pdog/starting/passing.lua: Outside Start
+lua/pdog/starting/popups.lua: Options
+lua/pdog/starting/remote.lua: Remote Options
+lua/pdog/starting/repositories.lua: Options
+lua/pdog/starting/running.lua: Options
+lua/pdog/starting/schemas.lua: Schemas Options
+lua/pdog/starting/search_sources.lua: Options
+lua/pdog/starting/sharing.lua: Options
+lua/pdog/starting/software.lua: Options
+lua/pdog/starting/sound_connections.lua: Options
+lua/pdog/starting/thumbnails.lua: Options
+lua/pdog/starting/ways.lua: Spectrograms Ways Options
+lua/pdog/stepping.lua: Known Make
+lua/pdog/tabs.lua: Group Slot Opening Options
+lua/pdog/task_source.lua: Options
+lua/pdog/text_colors.lua: What Colors
+lua/pdog/text_files.lua: Form ToRead Read Added Reader Wrong
+lua/pdog/text_helping.lua: Kind NewText Place Change Run Part Choice Problem Choices
+lua/pdog/texts_at.lua: Open Options Told Back Texts One
+lua/pdog/thing.lua: Thing
+lua/pdog/thing_window.lua: Asked Asking Places Own OpenWith Origin Look Place Apart Wanted Program Offered Lent Typed
+lua/pdog/things_at.lua: Found Options
+lua/pdog/trash_place.lua: From Options
+lua/pdog/travel.lua: Options
+lua/pdog/typed_conditions.lua: Options
+lua/pdog/typed_names.lua: Piece
+lua/pdog/versions.lua: Files Options
+lua/pdog/visits.lua: Entry
+lua/pdog/way.lua: Change Drawing Small Held Given Shown Rendered Content Around Files Searching Tool Many Things Several History Place View Way
+lua/pdog/ways/also.lua: Kind Other Options
+lua/pdog/ways/also_text.lua: Options
+lua/pdog/ways/archive.lua: Options Archive
+lua/pdog/ways/board.lua: Pictures Opener Options Frame
+lua/pdog/ways/card.lua: Options
+lua/pdog/ways/chat.lua: Options
+lua/pdog/ways/data.lua: Schemas Seen Family
+lua/pdog/ways/document.lua: Heading Drawn Web Glance Drawing Options
+lua/pdog/ways/facts.lua: Reading Options Ways
+lua/pdog/ways/film.lua: Options Named Beside Text Kept Paint
+lua/pdog/ways/font.lua: Shown Opened Opener
+lua/pdog/ways/list.lua: Of Kept
+lua/pdog/ways/metadata.lua: Options
+lua/pdog/ways/model.lua: Lack Shown Opened Opener Options
+lua/pdog/ways/pdf.lua: Shown Opened About Opener
+lua/pdog/ways/picture.lua: Solid Showing New Opened Opener Draw Options
+lua/pdog/ways/row.lua: Of
+lua/pdog/ways/run.lua: Options
+lua/pdog/ways/software.lua: Of
+lua/pdog/ways/sound_connections.lua: Held Ends Step Options Of Rules
+lua/pdog/ways/spectrogram.lua: Playing Options Spectrograms Paint
+lua/pdog/ways/table.lua: Options One Choice
+lua/pdog/ways/trash.lua: Of Item
+lua/pdog/web_access.lua: Entry Access Options
+lua/pdog/web_loading.lua: Options
+lua/pdog/web_page.lua: Notebooks Beginning Options
+lua/pdog/web_rules.lua: Rule Settings Kind
+lua/pdog/web_scopes.lua: Scope Done
+lua/pdog/window_history.lua: Options Past Stamp
+lua/pdog/window_states.lua: Rect Member State Options States
+lua/pdog/words.lua: Options Words
+lua/pdog/written.lua: Entry Begun Fresh Live Options
 lua/executables/elf.lua: Section Found Load
 lua/executables/pe.lua: Pair Version Section Found Element Mapped Entry
 lua/executables/reading.lua: Options Reading Found
@@ -1203,18 +1203,18 @@ lua/writing/tree_colors_work.lua: System Asked
 lua/writing/unclosed.lua: Patch
 lua/writing/unpacking.lua: Options Places Question
 lua/x11/clipboard.lua: Stream Options Got Reading Sending Client
-lua/everything_tests/asking_test.lua: Late
-lua/everything_tests/by_hand/page_test.lua: Directory Png Support Act Case Seen Said Asked Made Drawn
-lua/everything_tests/by_hand/pages_laid_test.lua: Directory
-lua/everything_tests/by_hand/pages_styles_test.lua: Directory Support Made
-lua/everything_tests/by_hand/plane_test.lua: Directory Support State
-lua/everything_tests/connecting_test.lua: Support Written Started
-lua/everything_tests/html_test.lua: Line
-lua/everything_tests/noted.lua: Saved Noted
-lua/everything_tests/page/plane.lua: Model
-lua/everything_tests/page/things.lua: Tree Got Ids Found Ended Place Count Songs Handed
-lua/everything_tests/pages/lines.lua: Line
-lua/everything_tests/screen_reader_test.lua: Support Texts Shown
-lua/everything_tests/ui_test.lua: Support Root
-lua/everything_tests/ui_window_test.lua: Request Size Support
-lua/everything_tests/web_test.lua: Support Songs Clock Tab Desk
+lua/pdog_tests/asking_test.lua: Late
+lua/pdog_tests/by_hand/page_test.lua: Directory Png Support Act Case Seen Said Asked Made Drawn
+lua/pdog_tests/by_hand/pages_laid_test.lua: Directory
+lua/pdog_tests/by_hand/pages_styles_test.lua: Directory Support Made
+lua/pdog_tests/by_hand/plane_test.lua: Directory Support State
+lua/pdog_tests/connecting_test.lua: Support Written Started
+lua/pdog_tests/html_test.lua: Line
+lua/pdog_tests/noted.lua: Saved Noted
+lua/pdog_tests/page/plane.lua: Model
+lua/pdog_tests/page/things.lua: Tree Got Ids Found Ended Place Count Songs Handed
+lua/pdog_tests/pages/lines.lua: Line
+lua/pdog_tests/screen_reader_test.lua: Support Texts Shown
+lua/pdog_tests/ui_test.lua: Support Root
+lua/pdog_tests/ui_window_test.lua: Request Size Support
+lua/pdog_tests/web_test.lua: Support Songs Clock Tab Desk

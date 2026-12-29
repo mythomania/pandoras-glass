@@ -1,13 +1,13 @@
 -- What a VRM file says about itself (https://github.com/vrm-c/vrm-specification): an avatar in a binary glTF, with `VRM` (version 0) or
 -- `VRMC_vrm` (version 1) among the extensions of its JSON. model.gltf shows the model; this reads who made it, what may be done with it, and
--- what it has that isn't animated here, for the view of everything.ways.facts and for the search.
+-- what it has that isn't animated here, for the view of pdog.ways.facts and for the search.
 --
 --   vrm.is_named(name) -> whether the name ends in .vrm
 --   vrm.matches(begins) -> whether a file that begins like this is a binary glTF, which a VRM is; only reading tells whether it's an avatar
 --   vrm.is_avatar(begins) -> whether a file that begins like this is a VRM, if `begins` has all of its JSON; false if it's cut within it. LOOKED: as many bytes are enough for
 --     the JSON of most avatars
 --   vrm.read(file, name, told) -> a Running: told(done(Read)); done(nil) for a file that isn't a VRM; failed for a damaged one, with the reason as a fragment
---   vrm.show(file, name, told) -> the same as { json, open }, or done(nil), as everything.ways.facts takes it
+--   vrm.show(file, name, told) -> the same as { json, open }, or done(nil), as pdog.ways.facts takes it
 --   vrm.icon(file, told) -> told(done(the bytes of the image file that the avatar names as its thumbnail)), or done(nil)
 --   vrm.find_by(others) -> a files.finding ReadProperties: these of files named .vrm, and what `others` reads of the rest
 --   Read: facts; entries: metadata.entries'; open: the entries that are unfolded at first

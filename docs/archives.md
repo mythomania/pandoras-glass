@@ -1,6 +1,6 @@
 # Archives
 
-The user's words: files can contain files, "tar, tar.gz, zip, rar, 7z, asar, zstd, jar, exe", and "an archive is a way of viewing a file, not a separate type" (everything.md). On unpacking: "and drag out of archives!". The rest here was concluded by an LLM.
+The user's words: files can contain files, "tar, tar.gz, zip, rar, 7z, asar, zstd, jar, exe", and "an archive is a way of viewing a file, not a separate type" (settled.md). On unpacking: "and drag out of archives!". The rest here was concluded by an LLM.
 
 ## What it is
 
@@ -10,12 +10,12 @@ The formats were already read by `lua/files/inside.lua` and its Formats, which r
 
 | Part | Where |
 |---|---|
-| The inside of a file as a thing with an address | `Opener.open_inside({ path, within })` in `everything/opener.lua`, `everything/opening.lua` |
-| An archive shown as a folder | the Way `everything/ways/archive.lua`, which hands the inside to the Way for folders |
-| Copying out | `everything/files_here.lua`: a source that isn't on the disk is copied with `folders.copy_folder` and `folders.add_copy`, which work for any Folder |
+| The inside of a file as a thing with an address | `Opener.open_inside({ path, within })` in `pdog/opener.lua`, `pdog/opening.lua` |
+| An archive shown as a folder | the Way `pdog/ways/archive.lua`, which hands the inside to the Way for folders |
+| Copying out | `pdog/files_here.lua`: a source that isn't on the disk is copied with `folders.copy_folder` and `folders.add_copy`, which work for any Folder |
 | Unpack | `doing.unpack`, the action `unpack` |
 | Pack | `files/packing.lua`, `files_here.pack`, `doing.pack`, the action `compress` |
-| Files for other programs | `everything/handed.lua`: `text/uri-list` for things that have no path, unpacked when a program asks for it |
+| Files for other programs | `pdog/handed.lua`: `text/uri-list` for things that have no path, unpacked when a program asks for it |
 
 **Addresses.** `open/open_inside={"path":"/a/b.zip","within":[]}/list/docs/list/readme.txt`. `within` names archives inside the archive, each by its path in the one before, so nesting has no limit and nothing is opened that nobody asked for. `disk.inside_of(at)` reads such an address.
 
@@ -69,7 +69,7 @@ A file with one packed content and no folder in it (`notes.txt.gz`) isn't shown 
 
 ## Other programs
 
-A thing inside an archive has no path, and other programs take files by path (`text/uri-list`). So the entry is unpacked to `$XDG_CACHE_HOME/everything/given/` when a program asks for the list, which is at the drop for most, and that path is given. The same entry of the same version of the archive is unpacked once. What is older than a week is removed at the start.
+A thing inside an archive has no path, and other programs take files by path (`text/uri-list`). So the entry is unpacked to `$XDG_CACHE_HOME/pdog/given/` when a program asks for the list, which is at the drop for most, and that path is given. The same entry of the same version of the archive is unpacked once. What is older than a week is removed at the start.
 
 - **Wayland** (Hyprland, sway, GNOME, KDE) has no transfer of files that don't exist yet: X11 had XDS, and nothing replaced it. The data of a drag is written when the target asks, and the target waits, so unpacking at that moment works everywhere. A program that asks while the pointer is only over it makes the entry unpack early; nothing but the cache is written.
 - **Windows:** the same model exists there as delayed rendering of `CF_HDROP`, which is how 7-Zip does it. Whether `lua/windows` asks for the data that late wasn't tried.

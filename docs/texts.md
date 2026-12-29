@@ -2,11 +2,11 @@
 
 How labels, notices, errors, placeholders, tooltips and setting descriptions are worded. It applies to every string a person can see, in
 windows, in the web page and on the command line. It doesn't apply to docs, comments and reports: those are prose, and
-[everything.md](everything.md) says how to write them.
+[settled.md](settled.md) says how to write them.
 
 The measure is how GNOME, Apple and KDE word the same things. Their guidelines (GNOME HIG "Writing style", Apple HIG "Writing" and "Alerts",
 KDE HIG "Wording" and "Labels") were not at hand when this was written: the rules below are from memory of them, so check a rule against them
-before arguing from it. What the user said about texts is in everything.md, "Texts" ("ui prose", "unnecessarily wordy", "wtf is this slop").
+before arguing from it. What the user said about texts is in settled.md, "Texts" ("ui prose", "unnecessarily wordy", "wtf is this slop").
 
 ## Why this exists
 
@@ -71,7 +71,7 @@ The app's term is on the left. Use it for that thing and for nothing else.
 | shelf | the place that holds files between drags | tray, basket |
 | clipboard item | one entry of the clipboard history; "item" where the clipboard is already named | copy, copies, clip, entry |
 | trash | where "Move to trash" puts files | bin, recycle bin |
-| app | Everything itself, and other programs | program, application |
+| app | Pandora's Glass itself, and other programs | program, application |
 | desktop | the compositor or desktop environment | system, shell |
 | device | a phone or browser that shows the web page | client, remote |
 | this computer | where the app runs | host, server, machine |
@@ -94,9 +94,9 @@ Ids of actions and settings are not texts and keep their names (`look_dark`, `tr
 
 ## Where texts are
 
-- Action labels, prompts, tooltips, group and source names: `lua/everything/shipped.lua`.
-- Setting descriptions: `lua/everything/declared_settings.lua`.
-- Notices and errors: where they happen, in `lua/everything/` and in the readers (`lua/model`, `lua/picture`, `lua/files`, `lua/pdf`,
+- Action labels, prompts, tooltips, group and source names: `lua/pdog/shipped.lua`.
+- Setting descriptions: `lua/pdog/declared_settings.lua`.
+- Notices and errors: where they happen, in `lua/pdog/` and in the readers (`lua/model`, `lua/picture`, `lua/files`, `lua/pdf`,
   `lua/data` and so on). A reader's reason often reaches the screen after a "Can't open …: " that another module adds, so it is a fragment.
-- Usage on the command line: `lua/everything/start.lua`.
-- Tests that compare texts: `lua/everything_tests/`. Change them with the text.
+- Usage on the command line: `lua/pdog/start.lua`.
+- Tests that compare texts: `lua/pdog_tests/`. Change them with the text.

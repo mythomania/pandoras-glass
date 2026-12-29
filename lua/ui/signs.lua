@@ -1,5 +1,5 @@
 -- The signs that stand for an action or a choice where a sign is unmistakable, such as close, undo and play. One set for every row of controls, menu and page, so that the same thing
--- looks the same everywhere. An action names its sign in everything.shipped (`sign`); what has none is shown by its label.
+-- looks the same everywhere. An action names its sign in pdog.shipped (`sign`); what has none is shown by its label.
 --
 --   signs.SIGNS[name] -> Sign: strokes: lines, each a list of x, y, x, y, … in a square of SIDE logical pixels, all drawn WIDE wide with round ends; solids: closed convex shapes that are filled
 --   signs.SIDE, signs.WIDE, signs.MOST_JOINED

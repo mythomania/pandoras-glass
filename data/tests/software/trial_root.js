@@ -7,7 +7,7 @@
 //   older than the system. "flake": the same behind a flake.nix. "newer": as plain, but changed after the system was built. "none": no configuration.
 //   The configuration names trial-editor (plainly), trial-tool (as an override, which can't be read), trial-zlib (in an imported file; nothing links to it),
 //   and turns on a module for trial-browser.
-// ROOT: stands before the system's folders (EVERYTHING_SYSTEM_ROOT). HOME, DATA_HOME, CONFIG_HOME: the person's folders ($HOME, $XDG_DATA_HOME, $XDG_CONFIG_HOME).
+// ROOT: stands before the system's folders (PDOG_SYSTEM_ROOT). HOME, DATA_HOME, CONFIG_HOME: the person's folders ($HOME, $XDG_DATA_HOME, $XDG_CONFIG_HOME).
 // All four are made, and must not exist yet. For the desktop's menu: XDG_DATA_DIRS=ROOT/run/current-system/sw/share:ROOT/usr/share
 // It prints the programs that can be started to have running processes: PROGRAMS=path path ...
 // Needs bun (for SQLite) and a C compiler `cc` or `gcc` on PATH (for programs that only wait).

@@ -1,4 +1,4 @@
--- Plays films and sound in a page, with the browser's own player and its controls. On the desktop it's everything.ways.film.
+-- Plays films and sound in a page, with the browser's own player and its controls. On the desktop it's pdog.ways.film.
 --
 --   playing.new(browser, put_there, from) -> a Way with the id "film". put_there(put): a document that is a <div> of the page, and put(node) when it's there
 --     from: spectrograms(told): told(the computer's sound.spectrograms); file_of(part): the File that a Thing is; bytes: as in in_page.asking
@@ -16,9 +16,9 @@ local results = require("results")
 local scales = require("sound.scales")
 local shown = require("ui.shown")
 local spectrograms = require("sound.spectrograms")
-local thing = require("everything.thing")
+local thing = require("pdog.thing")
 local values = require("web.values")
-local way = require("everything.way")
+local way = require("pdog.way")
 
 local M = {}
 

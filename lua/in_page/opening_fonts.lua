@@ -1,7 +1,7 @@
--- Opens font files for everything.ways.font in a page: the browser draws the text with the file itself, and the computer says what is in it (everything.font_views). everything.opening_fonts is the one for windows.
+-- Opens font files for pdog.ways.font in a page: the browser draws the text with the file itself, and the computer says what is in it (pdog.font_views). pdog.opening_fonts is the one for windows.
 --
 --   opening_fonts({ fonts, file_of, address_of, specimen, picture_of, ink }) -> an Opener. fonts(told): told(the FontViews). file_of(part) -> the File that a Thing is. address_of(part): of its content, for the browser
---     specimen: of page/everything/font_specimen.js. picture_of(svg, w, h) -> a picture. ink(): the color of text, 0xAARRGGBB
+--     specimen: of page/pdog/font_specimen.js. picture_of(svg, w, h) -> a picture. ink(): the color of text, 0xAARRGGBB
 --   specimen(options) -> a Specimen: the content of the `document` element.
 --     address: of the file. names(codes, told): their names, as many. copy(text). set_axis(tag, value): somebody has moved its slider
 --     show(face, sections): from now on, it shows this face. close(): the browser forgets the font
@@ -9,14 +9,14 @@ local bars = require("ui.bar")
 local elements = require("ui.elements")
 local faces = require("font.face")
 local files = require("files.file")
-local font_views = require("everything.font_views")
-local font_way = require("everything.ways.font")
+local font_views = require("pdog.font_views")
+local font_way = require("pdog.ways.font")
 local looks = require("ui.looks")
 local paints = require("draw.paint")
 local results = require("results")
 local searching = require("ui.search")
 local selections = require("window.selections")
-local thing = require("everything.thing")
+local thing = require("pdog.thing")
 
 --: Specimen = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), is_still = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), trouble = Method({}, { Optional(String) }), show = Method({ faces.Face, List(font_views.Section) }, {}), close = Method({}, {}) }
 --: extends(Specimen, font_way.Shown)

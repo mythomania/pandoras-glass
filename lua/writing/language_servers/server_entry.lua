@@ -1,4 +1,4 @@
--- One language server that this program knows, as everything.starting.code_help finds and starts it. Each is a file beside this one and a line of code_help in everything.declared_settings.
+-- One language server that this program knows, as pdog.starting.code_help finds and starts it. Each is a file beside this one and a line of code_help in pdog.declared_settings.
 --
 -- It's shut in: no network, and of the files only the system's programs and libraries and one folder, all of them for reading. An entry is only here if somebody tried the server so, with real files.
 --

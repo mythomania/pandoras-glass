@@ -726,7 +726,7 @@ static DWORD WINAPI run(void *is_there)
 {
 	OleInitialize(NULL);
 	WNDCLASSEXW about = { .cbSize = sizeof about, .style = CS_HREDRAW | CS_VREDRAW, .lpfnWndProc = window_procedure, .hInstance = GetModuleHandleW(NULL), .lpszClassName = L"own window" };
-	// Of everything.exe; luajit.exe has none.
+	// Of pdog.exe; luajit.exe has none.
 	about.hIcon = LoadIconW(about.hInstance, MAKEINTRESOURCEW(1));
 	about.hIconSm = LoadImageW(about.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
 	RegisterClassExW(&about);

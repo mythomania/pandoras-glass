@@ -137,7 +137,7 @@ local function read_card(all)
 	all.taken.ccv3, all.taken.chara = true, true
 	section(all, "Character card", out)
 	says(all, "character card")
-	-- What everything.recognized finds the format by, where the beginning of the file doesn't show it.
+	-- What pdog.recognized finds the format by, where the beginning of the file doesn't show it.
 	find_by(all, "contains", "character_card")
 end
 --: is_function(read_card, { All }, {})

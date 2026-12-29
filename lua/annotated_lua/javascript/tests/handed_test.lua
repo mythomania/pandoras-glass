@@ -3,7 +3,7 @@
 local outside = ...
 local checker = require("annotated_lua.checker")
 local compile = require("annotated_lua.javascript.compile")
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 
 local in_lua = require("annotated_lua.javascript.tests.in_lua")
 

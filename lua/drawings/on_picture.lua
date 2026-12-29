@@ -2,8 +2,8 @@
 --
 --   on_picture.new(options) -> a drawing.Drawing. Options: those of the tools that are its own matter, and
 --     items(), edit(edits, text): what is drawn over it now, and how that is changed: it has to be in items() afterwards. style: of letters, as boards.drawn has it. now_ms
---     copy, copied: of everything.way's Around, for the clipboard
---   Drawing: tools: Tools as in everything.way. over(w, h): what is seen over a plane of this size, for ui.things' Plane
+--     copy, copied: of pdog.way's Around, for the clipboard
+--   Drawing: tools: Tools as in pdog.way. over(w, h): what is seen over a plane of this size, for ui.things' Plane
 --     resize, choosers, out: as drawings.tools has them. is_drawing(): whether one of the tools is in use; is_selecting(): the one for selecting. is_selected(): whether something is. select_all(), duplicate(). boxes(): where the items are, in units of the plane
 --     clipboard: drawings.clipboard's, for what is selected. Of what another program gives, only text becomes an item
 --   on_picture.COLORS, SOURCES: how boards.painting draws it: the colors are those of the items, whatever is behind them, and there is nothing of other files

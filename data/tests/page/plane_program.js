@@ -1,7 +1,7 @@
-// The page of lua/everything_tests/by_hand/plane_test.lua, with plane.lua's description.
+// The page of lua/pdog_tests/by_hand/plane_test.lua, with plane.lua's description.
 import { Changes } from "./things/changes.js";
 import * as keeping from "./ui/kept.js";
-import * as plane_page from "./everything_tests/page/plane.js";
+import * as plane_page from "./pdog_tests/page/plane.js";
 import * as showing from "./in_page/showing.js";
 import { native } from "./native.js";
 

@@ -9,7 +9,7 @@ for i = 5, select("#", ...) do numbers[i - 4] = tonumber((select(i, ...))) end
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
-local sys = dofile(root .. "/lua/linux.lua")({ root = root, only_c = true, process_name = require("everything.starting.process_names").name(keeps == "programs" and "linux/program_keeper" or "linux/terminal_keeper") })
+local sys = dofile(root .. "/lua/linux.lua")({ root = root, only_c = true, process_name = require("pdog.starting.process_names").name(keeps == "programs" and "linux/program_keeper" or "linux/terminal_keeper") })
 local messages = require("things.messages")
 local socket = require("linux.sockets")(sys.c, sys.memory, function() end)
 local own = socket.socket(assert((sys.c.dup(3))))

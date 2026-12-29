@@ -151,7 +151,7 @@ void win_watch_close(win_watch *watch);
 
 // Programs ----------------------------------------------------------------------------------------
 
-// What shuts programs in: an AppContainer, which gets at no file, no other program and no network but what it's given. name: a new one for each: "everything." or "everything.reads.", and 32 hexadecimal digits
+// What shuts programs in: an AppContainer, which gets at no file, no other program and no network but what it's given. name: a new one for each: "pdog." or "pdog.reads.", and 32 hexadecimal digits
 // notes: a folder of our own that is there, where it's written down as long as there is one, or "" for nowhere. If this process ends without win_unshut, win_clear_shut finds there what is left.
 win_container *win_shut(const char *name, int has_network, const char *notes);
 // Lets it at a file or a folder, which is noted in the access list of that and taken away by win_unshut.

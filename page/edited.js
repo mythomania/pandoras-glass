@@ -260,7 +260,7 @@ class EditedField {
 		node.scrollLeft = rect.left - frame.left < node.clientWidth * 0.75 ? 0 : rect.left - frame.left - node.clientWidth / 2;
 	}
 
-	/** Line, column and selection, as lua/everything/text_place.lua has them. */
+	/** Line, column and selection, as lua/pdog/text_place.lua has them. */
 	#say() {
 		const node = this.#node, { place, place_stays } = this.#wanted.shows, out = this.#place, text = this.#text.data, { selectionStart: from, selectionEnd: to } = node;
 		out.hidden = !place;

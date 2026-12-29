@@ -2,8 +2,8 @@
 --
 --   bin\luajit.exe lua/windows/packaged/shut.lua ROOT
 --
--- ROOT: this folder, written with "/", such as C:/Users/me/everything. In a window without administrator's rights.
-local root = arg[1] or error("which folder is it in? Such as C:/Users/me/everything", 0)
+-- ROOT: this folder, written with "/", such as C:/Users/me/pdog. In a window without administrator's rights.
+local root = arg[1] or error("which folder is it in? Such as C:/Users/me/pdog", 0)
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
 local bind = modules.require("bind.bind")({ ffi = require("ffi"), uncompiled = jit.off, compile = loadstring, require = _G.require, platform = "windows-x86_64",
@@ -15,13 +15,13 @@ local bind = modules.require("bind.bind")({ ffi = require("ffi"), uncompiled = j
 	end })
 local c, problems = bind.all(modules.require("bind.libraries")(root .. "/").win, root .. "/native/windows-x86_64/win.dll")
 if not c then error(problems[1].message, 0) end
-local own = assert(os.getenv("TEMP")):gsub("\\", "/") .. "/everything-tried-" .. c.win_process_id()
+local own = assert(os.getenv("TEMP")):gsub("\\", "/") .. "/pdog-tried-" .. c.win_process_id()
 local file = assert(io.open(own, "wb"))
 file:write("of the person")
 file:close()
 
 c.win_let_ours_read("/" .. root)
-local container = assert(c.win_shut_tight("everything.tried." .. c.win_process_id()))
+local container = assert(c.win_shut_tight("pdog.tried." .. c.win_process_id()))
 local program, code = c.win_start_locked("/" .. root .. "/bin/luajit.exe", ('"luajit.exe" "%s/tools/windows/shut_inside.lua" "%s" %d "%s"'):format(root, root, c.win_process_id(), own), "/" .. root, container,
 	assert(c.win_open("/" .. own, c.WIN_READ)), 2 ^ 28, 2 ^ 20)
 c.win_unshut(container)

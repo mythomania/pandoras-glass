@@ -8,7 +8,7 @@
 --     path: where the item is now, in the trash. The item itself is the file or folder there, with all that a file or folder has
 --     original_path: where it was. trashed_at_unix_seconds: when it was moved to the trash
 --
--- Putting back and deleting aren't functions of a row: they are changes to files, which what changes files does (everything.doing), so that they can be undone with the others.
+-- Putting back and deleting aren't functions of a row: they are changes to files, which what changes files does (pdog.doing), so that they can be undone with the others.
 local listing = require("finding.listing")
 local property = require("finding.property")
 local results = require("results")

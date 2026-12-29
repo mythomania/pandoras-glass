@@ -1,4 +1,4 @@
--- Pins a toplevel to the screen through its tag (xdg-toplevel-tag, https://wayland.app/protocols/xdg-toplevel-tag-v1), for GNOME, where the extension in data/gnome/pinning@everything reads it.
+-- Pins a toplevel to the screen through its tag (xdg-toplevel-tag, https://wayland.app/protocols/xdg-toplevel-tag-v1), for GNOME, where the extension in data/gnome/pinning@pdog reads it.
 --
 --   tagged.BUS_NAME: this name is owned on the session bus while the extension runs
 --   tagged.new({ conn, manager, toplevel }, pinned, w, h) -> tagged: call it before the first commit of the surface. Its size is configured as for any toplevel. manager: the bound global of tagged.INTERFACE
@@ -14,7 +14,7 @@ local u32 = wire.u32
 local M = {}
 
 M.INTERFACE = "xdg_toplevel_tag_manager_v1"
-M.BUS_NAME = "everything.Pinning"
+M.BUS_NAME = "pdog.Pinning"
 
 --: On = { conn = connection.Connection, manager = Number, toplevel = Number }
 

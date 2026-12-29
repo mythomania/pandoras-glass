@@ -3,7 +3,7 @@
 --
 --   bin/luajit lua/bind/from_headers/keep.lua
 --
--- Needed after each change of a header, a claim, a library, or lua/bind. lua/everything_tests/bind_test.lua says when it was forgotten.
+-- Needed after each change of a header, a claim, a library, or lua/bind. lua/pdog_tests/bind_test.lua says when it was forgotten.
 --
 --   bin/luajit lua/bind/from_headers/keep.lua compare       only says whether they would be the same
 --   bin/luajit lua/bind/from_headers/keep.lua why <library> <function>...       says what is missing to call these
@@ -234,7 +234,7 @@ if not arg or not arg[0]:find("keep%.lua$") then
 end
 
 local ROOT = arg[0]:match("^(.*)/lua/bind/from_headers/[^/]*$") or "."
-local formatted = loadfile(ROOT .. "/lua/everything/formatted_text.lua")(ROOT)
+local formatted = loadfile(ROOT .. "/lua/pdog/formatted_text.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local function read(path)
 	local file = io.open(path, "rb")

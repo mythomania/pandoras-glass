@@ -5,13 +5,13 @@
 --     uploading.stop(from) -> whether something was being added from that window
 local asking = require("in_page.asking")
 local browsers = require("web.browser")
-local doings = require("everything.doing")
+local doings = require("pdog.doing")
 local json = require("web.json")
-local reaching = require("everything.reach")
+local reaching = require("pdog.reach")
 local results = require("results")
 local selections = require("window.selections")
-local thing = require("everything.thing")
-local thing_windows = require("everything.thing_window")
+local thing = require("pdog.thing")
+local thing_windows = require("pdog.thing_window")
 local transfer = require("in_page.transfer")
 
 local M = {}

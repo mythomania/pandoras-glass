@@ -18,7 +18,7 @@
 --   * What a command buffer was given is needed by it, and it by the fence it was handed over with. Before a fence ends, it's
 --     waited for. So nothing ends while the card may use it, whatever the callers do.
 local ROOT = arg[0]:match("^(.*)/lua/gpu/from_khronos/[^/]*$") or "."
-local formatted = loadfile(ROOT .. "/lua/everything/formatted_text.lua")(ROOT)
+local formatted = loadfile(ROOT .. "/lua/pdog/formatted_text.lua")(ROOT)
 local registry = dofile(ROOT .. "/data/vulkan/registry.lua")
 local chosen = dofile(ROOT .. "/lua/gpu/from_khronos/chosen.lua")
 

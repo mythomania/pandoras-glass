@@ -1,6 +1,6 @@
 # Settings
 
-All settings are in one file, `$XDG_CONFIG_HOME/everything/settings.toml`.
+All settings are in one file, `$XDG_CONFIG_HOME/pdog/settings.toml`.
 
 ```toml
 graphics_card = "auto"
@@ -76,7 +76,7 @@ transparent_picture_background = "checkerboard"
 
 3. **The tables of a state are put over all ordinary layers,** in the same order among themselves: `default.unfocused`, `light.unfocused` or `dark.unfocused`, `by_type.….unfocused`, `by_path.….unfocused`, then the same for `over_window`. So what is said for a state counts more than anything said without one, and for a window in both states `over_window` counts more than `unfocused`.
 
-A state whose tables say nothing changes nothing, and costs nothing. The states are listed once, in `declared_settings.STATES`; another one (hovered, on another workspace) is a name there, a description, and whoever knows when a window is in it (`everything/window_states.lua`).
+A state whose tables say nothing changes nothing, and costs nothing. The states are listed once, in `declared_settings.STATES`; another one (hovered, on another workspace) is a name there, a description, and whoever knows when a window is in it (`pdog/window_states.lua`).
 
 Whether a window is over another one is only known where the desktop tells where windows are: on Hyprland and Sway. Elsewhere no window is ever in `over_window`. `unfocused` is known everywhere.
 
@@ -117,14 +117,14 @@ sort_by = "memory_bytes"
 | `filter_words` | words that an item must contain: in its name for folders, in any property for other lists |
 | `filter_<group>` | one line per filter group of the kind, with the choices that are on: `filter_kinds`, `filter_modified`, `filter_size`, `filter_length`, `filter_resolution` for folders; `filter_state`, `filter_memory` for programs; `filter_state`, `filter_scope` for services; `filter_direction`, `filter_kind` for audio apps and devices; `filter_kind`, `filter_state` for drives. `[]` lets everything through |
 
-- **The kind's data decides what is valid:** its columns, filter groups and choices, and what counts where nothing is set (`arranging.FOLDER` in `lua/everything/arranging.lua`, the others in `lua/everything/list_kinds.lua`). A column or sort order that the kind doesn't have is reported like any other wrong value. A new kind gets its table by being in `list_kinds.every`; nothing is declared for it by hand.
+- **The kind's data decides what is valid:** its columns, filter groups and choices, and what counts where nothing is set (`arranging.FOLDER` in `lua/pdog/arranging.lua`, the others in `lua/pdog/list_kinds.lua`). A column or sort order that the kind doesn't have is reported like any other wrong value. A new kind gets its table by being in `list_kinds.every`; nothing is declared for it by hand.
 - **Lines mix across layers** like everywhere else: a place that only says `direction` takes `sort_by` from the layers below. That is why a filter group can be `[]` and `filter_words` can be `""`: a place that opens without a filter says so over a layer below that has one.
 - **What the app writes:** the sort, view and "Always open … with this filter" of a list go to its place (`by_path`, with the path of the folder, or the address of a list that isn't one, such as `programs`). "Use this order/view for all folders", and its counterpart for other lists, moves them to `by_type.<kind>` and removes those lines from every place. A filter that the app writes has a line for a group that is off only where a layer below says something for it.
 - **Per window:** the filter that a window was closed with comes back with the window; it's state, not a setting.
 
 ## Declaration
 
-**Everything that can be in the file is declared once, in `lua/everything/declared_settings.lua`:** each table is a class whose `read` function has one line per setting, with its name, kind, default and description, made with `lua/data/declared.lua`. From that come
+**Everything that can be in the file is declared once, in `lua/pdog/declared_settings.lua`:** each table is a class whose `read` function has one line per setting, with its name, kind, default and description, made with `lua/data/declared.lua`. From that come
 
 - **the types:** the checker infers them, so `settings.now().clipboard_history.enabled.value` is a Boolean, and a misspelled or renamed setting is an error at the place that uses it;
 - **reading:** defaults, validation, layers, and the messages about what can't be used;
@@ -135,17 +135,17 @@ To add a setting, add its line there and use it. Names are only given as text wh
 
 What has to act on a change uses `settings.follow(f)`: `f(now)` is called at the start and after any change, and gives back what it can't use.
 
-**For other editors,** the program keeps the schema in `$XDG_CACHE_HOME/everything/settings.schema.json`, with the actions and graphics cards of this computer. VS Code with Even Better TOML takes it from the first line of the file: `#:schema file:///home/NAME/.cache/everything/settings.schema.json`.
+**For other editors,** the program keeps the schema in `$XDG_CACHE_HOME/pdog/settings.schema.json`, with the actions and graphics cards of this computer. VS Code with Even Better TOML takes it from the first line of the file: `#:schema file:///home/NAME/.cache/pdog/settings.schema.json`.
 
 ## Settings and state
 
-A **setting** is a choice that someone could want on another computer or in git. Everything else that the program keeps is **state**, in `$XDG_STATE_HOME/everything`: open windows, undo steps, what was used how often, connected devices, unsaved changes.
+A **setting** is a choice that someone could want on another computer or in git. Everything else that the program keeps is **state**, in `$XDG_STATE_HOME/pdog`: open windows, undo steps, what was used how often, connected devices, unsaved changes.
 
 Changes in the browser stay in that browser ([web.md](web.md)). The page only gets the appearance and how data files are shown, without the paths in `by_path`.
 
 ## Reading and writing
 
-- **`everything/settings.lua` is the only module that opens the file.** It also reads it: everything else gets the typed values.
+- **`pdog/settings.lua` is the only module that opens the file.** It also reads it: everything else gets the typed values.
 - **What isn't set has its default,** and the program writes only what was changed. A change from the program edits that line, or adds one, also in a list; comments, order and everything else stay as they are.
 - **The file is reloaded when it changes,** and everything in it applies at once.
 - **Values that can't be used are ignored,** one by one, and named in a message beside the window. Only `web_access` is stricter: a mistake in `block`, or a name in `web_access` that isn't known, blocks everything until it's corrected. If the file isn't valid TOML, the previous settings stay, and the program doesn't write to it until it is.

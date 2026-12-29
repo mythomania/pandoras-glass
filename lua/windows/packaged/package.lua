@@ -1,4 +1,4 @@
--- Puts together a download for Windows: all that is needed to run the program, as a ZIP file with one folder, "everything", in it. Runs on Linux, with git and coreutils.
+-- Puts together a download for Windows: all that is needed to run the program, as a ZIP file with one folder, "pdog", in it. Runs on Linux, with git and coreutils.
 --
 --   bin/luajit lua/windows/packaged/package.lua LANGUAGES OUT.zip
 --
@@ -10,7 +10,7 @@ if not languages or not out then
 	io.stderr:write("Usage: bin/luajit lua/windows/packaged/package.lua LANGUAGES OUT.zip\n")
 	os.exit(1)
 end
-local TOP = "everything/"
+local TOP = "pdog/"
 local NATIVE = "native/windows-x86_64/"
 
 local function quoted(text) return "'" .. text:gsub("'", "'\\''") .. "'" end
@@ -39,12 +39,12 @@ local function add(name, path)
 	files[name], names[#names + 1] = path, name
 end
 local git = "git -C " .. quoted(root) .. " "
-for name in said(git .. "ls-files -z bin/everything.exe bin/luajit.exe bin/lua " .. NATIVE .. " lua data licenses"):gmatch("[^%z]+") do
+for name in said(git .. "ls-files -z bin/pdog.exe bin/luajit.exe bin/lua " .. NATIVE .. " lua data licenses"):gmatch("[^%z]+") do
 	-- What is kept of bindings for Linux
 	if not name:find("^data/c/kept/.*%.linux%-") then add(name, root .. "/" .. name) end
 end
 add("README.txt", root .. "/data/built_from_source/windows/download.txt")
-for name in ("bin/everything.exe bin/luajit.exe bin/lua/jit/vmdef.lua " .. NATIVE .. "win.dll " .. NATIVE .. "shut.dll " .. NATIVE .. "colors.dll " .. NATIVE .. "ffmpeg.dll " .. NATIVE .. "harfbuzz.dll " .. NATIVE .. "sqlite.dll " .. NATIVE .. "tls.dll"):gmatch("%S+") do
+for name in ("bin/pdog.exe bin/luajit.exe bin/lua/jit/vmdef.lua " .. NATIVE .. "win.dll " .. NATIVE .. "shut.dll " .. NATIVE .. "colors.dll " .. NATIVE .. "ffmpeg.dll " .. NATIVE .. "harfbuzz.dll " .. NATIVE .. "sqlite.dll " .. NATIVE .. "tls.dll"):gmatch("%S+") do
 	assert(files[name], "git doesn't have " .. name)
 end
 local grammars = 0

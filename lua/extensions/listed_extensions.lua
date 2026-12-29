@@ -6,7 +6,7 @@
 --     look_at(program, told): asks this program again
 --     known_in(program) -> what was found there last, or nil
 --     extension_at(key) -> the program and its extension that this row was last, or nil
---   Rows have no functions: what changes an extension can be undone, which the functions of rows can't (everything.changing_extensions). Properties, of which a row has those that are known:
+--   Rows have no functions: what changes an extension can be undone, which the functions of rows can't (pdog.changing_extensions). Properties, of which a row has those that are known:
 --     app: the program. program: its program_id. version. identifier: the extension's id. note: what it says it is. folder: where its files are
 --     fixed: why it can't be changed or removed here, as extensions.extensible has it
 local extensible = require("extensions.extensible")

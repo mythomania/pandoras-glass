@@ -1,0 +1,409 @@
+-- Finding and replacing in the files of a folder, shown in the folder's window in place of its items. The search is pdog.file_search; its matches are proposed edits (ui.edit_review), which are only made
+-- when the person says so, as unsaved changes (pdog.texts_at). Without a replacement it only shows the matches; deleting them has to be asked for first.
+--
+--   finding_in_files({ search, coloring }) -> begin(around, files, saved, close) -> a Searching (pdog.way). files: around.files. saved: an earlier out(), or nil. close(): shows the items again
+local changes = require("things.changes")
+local edit_reviews = require("ui.edit_review")
+local edit_set = require("text.edit_set")
+local fields = require("ui.field")
+local file_search = require("pdog.file_search")
+local invoking = require("actions.invoking")
+local json = require("web.json")
+local keeping = require("ui.kept")
+local languages = require("writing.languages")
+local looks = require("ui.looks")
+local matching = require("text.matching")
+local open_text = require("pdog.open_text")
+local pattern = require("text.pattern")
+local results = require("results")
+local texts_at = require("pdog.texts_at")
+local things = require("ui.things")
+local timers = require("ui.timer")
+local values = require("web.values")
+local way = require("pdog.way")
+
+--: local Json = json.Json
+--: Options = { search = file_search.Search, coloring = open_text.Coloring }
+-- What an entry replaces, as its replacement changes with what is typed.
+--: Matched = { match = pattern.Match, content = String }
+-- code: nil if it's no code.
+--: Language = { name = String, outer = Optional(String), code = Optional(fields.Code) }
+
+-- WAITS_MS: after typing, until it's searched. SHOWS_MS: how often more matches are shown. SAID: how much of what was replaced is repeated
+local WAITS_MS, SHOWS_MS, SAID = 200, 100, 30
+-- With this many bytes to read for each search, an index is offered. INDEX_SIZE: how much larger it is than the texts, measured with our own code
+local WORTH_INDEXING, INDEX_SIZE = 2e7, 1.5
+-- What a person rarely means, unless they say so: the files of Git itself.
+local EXCLUDED = ".git"
+local PROSE = { asciidoc = true, markdown = true, typst = true } --: is(PROSE, Set(String))
+local TYPED, CHECKS = { "find", "replace", "include", "exclude" }, { "case", "word", "pattern", "hidden", "ignored" } --: is(TYPED, List(String)); is(CHECKS, List(String))
+local LABELS = { find = "Find", replace = "Replace with", include = "Files to include", exclude = "Files to exclude", case = "Match case", word = "Whole words", pattern = "Regular expression", hidden = "Hidden files", ignored = "Files ignored by Git" }
+--: is(LABELS, Map(String, String))
+local SKIPPED = { { "hidden", "hidden" }, { "ignored", "ignored by Git" }, { "excluded", "excluded" }, { "binary", "not text" }, { "encoded", "not in UTF-8" }, { "large", "too large" }, { "unreadable", "not readable" } } --: is(SKIPPED, List(List(String)))
+
+local function short(text)
+	--: is(text, String)
+	if #text <= SAID then return text end
+	return text:sub(1, SAID):gsub("[\192-\255][\128-\191]*$", "") .. "…"
+end
+--: is_function(short, { String }, { String })
+local function counted(count, one, many)
+	--: is(count, Number); is(one, String); is(many, String)
+	return count == 1 and "1 " .. one or count .. " " .. many
+end
+--: is_function(counted, { Number, String, String }, { String })
+
+return function(o)
+	--: is(o, Options)
+	return function(around, of_folder, saved, close)
+		--: is(around, way.Around); is(of_folder, way.Files); is(saved, Optional(Json)); is(close, Function({}, {}))
+		local texts, path = of_folder.texts, of_folder.path
+		local noted, before = changes.new(), saved and attempt(function() return values.fields(saved) end) or {}
+		--: is(before, Map(String, Json))
+		local timer, shows, running = nil, nil, nil --: is(timer, Optional(timers.Timer)); is(shows, Optional(timers.Timer)); is(running, Optional(results.Running))
+		local is_on, checks, typed = true, {}, {} --: is(checks, Map(String, Boolean)); is(typed, Map(String, fields.Field))
+		for _, id in ipairs(CHECKS) do checks[id] = before[id] == true end
+		-- review: what is shown, perhaps of the search before. names: how its texts are called. matched: by entry. searched: what found them.
+		-- in_list: the texts of review.
+		local review, names, matched, spoken, in_list, searched = nil, {}, {}, {}, {}, nil
+		--: is(in_list, List(edit_set.EditedText)); is(review, Optional(edit_reviews.Review)); is(names, Map(String, String)); is(matched, List(Matched)); is(spoken, Map(Number, Language)); is(searched, Optional(matching.Matching))
+		local wrong, skipped, is_searching, has_more, is_applying = nil, nil, false, false, false --: is(wrong, Optional(String)); is(skipped, Optional(file_search.Skipped))
+
+		-- checking: the index looks for newer changes. last: what was searched for last.
+		local indexing, checking, search_again, last = of_folder.indexing, false, nil, nil --: is(checking, Boolean); is(search_again, Optional(Function({}, {}))); is(last, Optional(matching.Matching))
+		-- Whether the matches are to be deleted: until something else is searched for or typed as the replacement.
+		local deletes = false --: is(deletes, Boolean)
+
+		local function typed_in(id)
+			--: is(id, String)
+			local field = typed[id]
+			return field and field:text() or ""
+		end
+		--: is_function(typed_in, { String }, { String })
+		local function replaces() return deletes or typed_in("replace") ~= "" end
+		--: is_function(replaces, {}, { Boolean })
+		local function end_review()
+			local now = review
+			review, names, matched, spoken, in_list = nil, {}, {}, {}, {}
+			if now then now:close() end
+		end
+		local function stop()
+			local now, waiting, showing = running, timer, shows
+			running, timer, shows, is_searching = nil, nil, nil, false
+			if now then now.stop() end
+			if waiting then around.timers:stop(waiting) end
+			if showing then around.timers:stop(showing) end
+		end
+
+		-- What was found ---------------------------------------------------------------------------------------------
+
+		local function language_of(index)
+			--: is(index, Number)
+			local known, text = spoken[index], in_list[index]
+			if known or not text then return known end
+			local language, outer = languages.of(o.coloring.languages, text.address:match("[^/]*$") or "", text.content)
+			local new = { name = language and language.name or "", outer = outer and outer.name, code = nil } --: is(new, Language)
+			if language and not PROSE[language.name] then new.code = { line = language.line, around = language.around, indent = nil } end
+			spoken[index] = new
+			return new
+		end
+		--: is_function(language_of, { Number }, { Optional(Language) })
+		-- What the entry becomes. Without a replacement the list shows the line as it is, as somebody may only be searching.
+		local function put_replacement(entry, own, with, by)
+			--: is(entry, edit_set.EditEntry); is(own, Matched); is(with, matching.Matching); is(by, String)
+			local part = entry.parts[1]
+			if not part then return end
+			part.replacement = with.replaced(own.content, own.match, by)
+			entry.label = by == "" and edit_reviews.line(own.content, own.match.from, own.match.to, own.content:sub(own.match.from + 1, own.match.to)) or nil
+		end
+		--: is_function(put_replacement, { edit_set.EditEntry, Matched, matching.Matching, String }, {})
+		local function open_match(index)
+			--: is(index, Number)
+			local own, one = review, matched[index]
+			local entry = own and own.set.entries[index]
+			local part = entry and entry.parts[1]
+			local text = own and part and own.set.texts[part.text]
+			if not one or not text then return end
+			of_folder.open(text.address, { from_byte = one.match.from, to_byte = one.match.to, text = one.content:sub(one.match.from + 1, one.match.to) })
+		end
+		local function show(found, with)
+			--: is(found, List(file_search.Found)); is(with, matching.Matching)
+			local new_texts, entries, new_matched, by = {}, {}, {}, typed_in("replace")
+			--: is(new_texts, List(edit_set.EditedText)); is(entries, List(edit_set.EditEntry)); is(new_matched, List(Matched))
+			if searched ~= with then
+				end_review()
+				searched = with
+			end
+			local first = review and #review.set.texts or 0
+			for i, one in ipairs(found) do
+				names[one.path] = one.name
+				new_texts[i] = { address = one.path, content = one.content }
+				for _, match in ipairs(one.matches) do
+					local entry = { label = nil, parts = { { text = first + i, from_byte = match.from, to_byte = match.to, replacement = "" } } } --: is(entry, edit_set.EditEntry)
+					local own = { match = match, content = one.content } --: is(own, Matched)
+					put_replacement(entry, own, with, by)
+					entries[#entries + 1], new_matched[#new_matched + 1] = entry, own
+				end
+			end
+			for _, one in ipairs(new_matched) do matched[#matched + 1] = one end
+			local now = review
+			if now then now:add(new_texts, entries)
+			elseif #entries > 0 then
+				in_list = new_texts
+				review = edit_reviews.new({ set = { title = "Matches", texts = new_texts, entries = entries, check = nil }, proposes = replaces(), open = open_match, now_ms = around.now_ms, kept = around.kept, name = function(address) return names[address] or address end, colors = function(index, read)
+					local language = language_of(index)
+					if not language or language.name == "" then return nil end
+					return o.coloring.colorer.open(language.name, read, language.outer)
+				end, code = function(index)
+					local language = language_of(index)
+					return language and language.code
+				end })
+			end
+			noted:wrote("page")
+		end
+		--: is_function(show, { List(file_search.Found), matching.Matching }, {})
+
+		-- is_again: after the index has looked for changes, which needs no other look
+		local function search(is_again)
+			--: is(is_again, Optional(Boolean))
+			stop()
+			deletes = false
+			wrong, skipped, has_more = nil, nil, false
+			local text = typed_in("find")
+			local with, why = matching.new({ text = text, is_case = checks.case == true, is_word = checks.word == true, is_pattern = checks.pattern == true })
+			if not with then
+				end_review()
+				wrong = text ~= "" and why or nil
+				noted:wrote("page")
+				return
+			end
+			local waiting = {} --: is(waiting, List(file_search.Found))
+			local function show_waiting()
+				local all = waiting
+				waiting, shows = {}, nil
+				if #all > 0 then show(all, with) end
+			end
+			is_searching, last = true, with
+			noted:wrote("page")
+			running = o.search(path, { matching = with, include = typed_in("include"), exclude = typed_in("exclude"), has_hidden = checks.hidden == true, has_ignored = checks.ignored == true }, (texts.changed(path)), function(found)
+				for _, one in ipairs(found) do waiting[#waiting + 1] = one end
+				if not shows then shows = around.timers:after(SHOWS_MS, show_waiting) end
+			end, function(now_skipped, is_cut)
+				local showing = shows
+				if showing then around.timers:stop(showing) end
+				show_waiting()
+				if searched ~= with then end_review() end
+				running, is_searching, skipped, has_more, checking = nil, false, now_skipped, is_cut, false
+				if indexing and now_skipped.by_index and now_skipped.is_checking and not is_again then
+					checking = true
+					indexing.recheck(function()
+						if last == with and is_on and not is_applying and not replaces() and search_again then search_again() end
+					end)
+				elseif indexing and not now_skipped.by_index and now_skipped.bytes > 0 and not is_cut then indexing.searched() end
+				noted:wrote("page")
+			end)
+		end
+		search_again = function() search(true) end
+		local function search_soon()
+			stop()
+			is_searching = typed_in("find") ~= ""
+			noted:wrote("page")
+			timer = around.timers:after(WAITS_MS, function() search() end)
+		end
+		local function show_replacements()
+			local own, with, by = review, searched, typed_in("replace")
+			if not own or not with then return end
+			for i, entry in ipairs(own.set.entries) do
+				local one = matched[i]
+				if one then put_replacement(entry, one, with, by) end
+			end
+			own:propose(replaces())
+			own:changed()
+		end
+		local function set_deletes(so)
+			--: is(so, Boolean)
+			deletes = so
+			show_replacements()
+			noted:wrote("page")
+			around.keep()
+		end
+
+		-- Not among the texts of the folder, which are kept with it.
+		local kept = keeping.new(nil)
+		for _, id in ipairs(TYPED) do
+			local first, last = before[id], nil --: is(last, Optional(String))
+			local text = type(first) == "string" and first or id == "exclude" and EXCLUDED or ""
+			last = text
+			typed[id] = kept:field(id, { text = text, now_ms = around.now_ms, changed = function(read)
+				local now = read()
+				if now == last then return end
+				last = now
+				if id == "replace" then
+					deletes = false
+					show_replacements()
+					noted:wrote("page")
+				else search_soon() end
+				around.keep()
+			end })
+		end
+
+		-- Applying ---------------------------------------------------------------------------------------------------
+
+		local function apply()
+			local own = review
+			if not own or is_applying or is_searching or not replaces() then return end
+			local chosen, count, in_texts, texts_count = {}, 0, {}, 0 --: is(chosen, edit_set.Chosen); is(in_texts, Set(Number))
+			for i, entry in ipairs(own.set.entries) do
+				local part, one = entry.parts[1], matched[i]
+				-- What is replaced by itself isn't a change.
+				if part and one and own:chosen()[i] and part.replacement ~= one.content:sub(one.match.from + 1, one.match.to) then
+					chosen[i], count = true, count + 1
+					if not in_texts[part.text] then in_texts[part.text], texts_count = true, texts_count + 1 end
+				end
+			end
+			if count == 0 then return around.say("Nothing to replace") end
+			local find, by = short(typed_in("find")), short(typed_in("replace"))
+			is_applying = true
+			noted:wrote("page")
+			texts.apply(own.set, chosen, function(back, why)
+				is_applying = false
+				noted:wrote("page")
+				if not back then return around.say("Can't replace: " .. (why or "")) end
+				local step = back --: is(step, texts_at.Back)
+				local function go(told)
+					--: is(told, Function({ Optional(String) }, {}))
+					step(function(other, wrong_now)
+						if other then step = other end
+						told(not other and (wrong_now or "The text has changed since the search.") or nil)
+					end)
+				end
+				--: is_function(go, { Function({ Optional(String) }, {}) }, {})
+				local change = { text = "replace “" .. find .. "” with “" .. by .. "”", brought = nil, kept = nil, back = go, forth = go } --: is(change, way.Change)
+				if by == "" then change.text = "delete “" .. find .. "”" end
+				around.did(change)
+				local key = around.key("save_all")
+				around.say(("%s %s in %s, not saved yet. Save all: %s"):format(by == "" and "Deleted" or "Replaced", counted(count, "match", "matches"), counted(texts_count, "file", "files"), key or around.label("save_all")))
+				close()
+			end)
+		end
+
+		-- What is seen ------------------------------------------------------------------------------------------------
+
+		local function status()
+			if wrong then return wrong end
+			local own, out = review, {} --: is(out, List(String))
+			if typed_in("find") == "" then return "" end
+			if own then out[1] = own:status() elseif is_searching then out[1] = "Searching…" else out[1] = "No matches" end
+			if own and is_searching then out[#out + 1] = "searching…" end
+			if has_more then out[#out + 1] = "only the first " .. file_search.MOST .. " matches are shown" end
+			local now = skipped
+			if now then
+				local counts, all = { hidden = now.hidden, ignored = now.ignored, excluded = now.excluded, binary = now.binary, encoded = now.encoded, large = now.large, unreadable = now.unreadable }, {} --: is(counts, Map(String, Number)); is(all, List(String))
+				for _, one in ipairs(SKIPPED) do
+					local count = counts[one[1] or ""] or 0
+					if count > 0 then all[#all + 1] = count .. " " .. (one[2] or "") end
+				end
+				if #all > 0 then out[#out + 1] = "skipped: " .. table.concat(all, ", ") end
+			end
+			if checking then out[#out + 1] = "checking for newer changes…" end
+			return table.concat(out, " · ")
+		end
+		--: is_function(status, {}, { String })
+		local function is_ready() return review ~= nil and not is_searching and not is_applying end
+		--: is_function(is_ready, {}, { Boolean })
+		local function can_apply() return replaces() and is_ready() end
+		--: is_function(can_apply, {}, { Boolean })
+		local function page(sheet)
+			--: is(sheet, looks.Sheet)
+			noted:read("page")
+			local lines, options = {}, {} --: is(lines, List(things.Thing)); is(options, List(things.Thing))
+			for _, id in ipairs(TYPED) do
+				local field, label = typed[id], LABELS[id] or ""
+				if field then
+					lines[#lines + 1] = { kind = "text", key = id .. "_label", look = sheet[id .. "_label"], text = label }
+					lines[#lines + 1] = { kind = "field", key = id, look = sheet[id], label = label, field = field, done = function(how)
+						if how == "enter" and (id == "find" or id == "include" or id == "exclude") then search() end
+					end }
+				end
+			end
+			for _, id in ipairs(CHECKS) do
+				options[#options + 1] = { kind = "check", key = id, text = LABELS[id] or "", checked = checks[id] and "true" or "false", set = function(so)
+					checks[id] = so
+					search_soon()
+					around.keep()
+				end }
+			end
+			local own = review
+			local below = {} --: is(below, List(things.Thing))
+			local function button(key, text, off, press)
+				--: is(key, String); is(text, String); is(off, Boolean); is(press, Function({}, {}))
+				below[#below + 1] = { kind = "button", key = key, look = sheet.choice, text = text, off = off, press = press }
+			end
+			if deletes then
+				-- First, so that a second click on "Delete matches…" deletes nothing. It has the same key, so that it gets the keyboard focus from there.
+				button("delete", "Cancel", is_applying, function() set_deletes(false) end)
+				button("apply", "Delete matches", not can_apply(), apply)
+			else
+				if replaces() then button("apply", "Replace", not can_apply(), apply) else button("delete", around.label("delete_matches"), not is_ready(), function() set_deletes(true) end) end
+				button("close", around.label("close_search"), false, close)
+			end
+			below[#below + 1] = { kind = "text", key = "status", look = sheet.status, text = status(), live = "status" }
+			-- Only where it makes a difference that somebody notices.
+			local info, now = indexing and indexing.info(), skipped
+			if indexing and info and not info.is_done then
+				below[#below + 1] = { kind = "text", key = "index_state", look = sheet.status, text = info.said }
+				button("indexed", around.label("indexed_folders"), false, indexing.open)
+			elseif indexing and not info and not is_searching and now and now.bytes > WORTH_INDEXING and indexing.can_add() then
+				below[#below + 1] = { kind = "text", key = "index_about", look = sheet.status, text = ("Read %.0f MB. An index would take about %.0f MB."):format(now.bytes / 1e6, now.bytes * INDEX_SIZE / 1e6) }
+				button("index", around.label("index_folder"), false, indexing.add)
+			end
+			local top = { { kind = "group", key = "typed", look = sheet.typed, children = lines }, { kind = "group", key = "options", look = sheet.options, children = options },
+				{ kind = "group", key = "below", look = sheet.options, children = below } } --: is(top, List(things.Thing))
+			local trouble = own and own:trouble()
+			if trouble then top[#top + 1] = { kind = "text", key = "trouble", look = sheet.status, text = trouble, live = "alert" } end
+			if not own then return { title = around.thing.name, look = sheet, top = top, main = { kind = "text", key = "nothing", text = "" } } end
+			return { title = around.thing.name, look = sheet, top = top, main = own:main(), side = own:side(sheet.row) }
+		end
+		--: is_function(page, { looks.Sheet }, { things.Page })
+
+		local first = typed.find
+		if first then
+			first:select(0, #first:text())
+			first:ask()
+		end
+		if typed_in("find") ~= "" then search() end
+		local own = { set_text = function(text)
+			local field = typed.find
+			if not field then return end
+			field.on:set_text(text)
+			field.on:select_all()
+			field:touched()
+		end, page = page, out = function()
+			local out = {} --: is(out, Map(String, Json))
+			for _, id in ipairs(TYPED) do out[id] = typed_in(id) end
+			for _, id in ipairs(CHECKS) do out[id] = checks[id] == true end
+			return { is = "object", fields = out }
+		end, actions = function()
+			noted:read("page")
+			local out = {} --: is(out, List(invoking.Action))
+			local function add(id, run)
+				--: is(id, String); is(run, Function({}, {}))
+				out[#out + 1] = { id = id, needs = {}, run = function(_, context)
+					run()
+					context.finish()
+				end }
+			end
+			if can_apply() then add("apply_changes", apply) elseif is_ready() then add("delete_matches", function() set_deletes(true) end) end
+			local active = review and review:active()
+			if active then add("open_match", function() open_match(active) end) end
+			add("close_search", close)
+			return out
+		end, ask = function() if first then first:ask() end end, again = search_soon, close = function()
+			if not is_on then return end
+			is_on = false
+			stop()
+			end_review()
+		end } --: is(own, way.Searching)
+		return own
+	end
+end

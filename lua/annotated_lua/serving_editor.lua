@@ -1,6 +1,6 @@
 -- The language server (language_server.lua): an editor starts it and speaks with it over its standard input and output. Only for Linux so far.
 --
---   bin/luajit lua/everything/start.lua start=annotated_lua.serving_editor
+--   bin/luajit lua/pdog/start.lua start=annotated_lua.serving_editor
 return function(outside)
 	if not outside.is_linux then
 		outside.write_error("the language server only runs on Linux so far\n")

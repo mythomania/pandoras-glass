@@ -4,11 +4,11 @@
 local outside = ...
 local programs = outside.programs()
 local listed = require("annotated_lua.listed")
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 
 -- A run takes up to 2 GB of memory and three cores, so at most two run at a time on a computer, whichever checkouts they are in. The others wait.
 -- CHECK_WORKERS: so many more processes check types at the same time, each on a core of its own with up to 0.6 GB. Without it there are none.
-programs.lock_of_user("everything-check", 2)
+programs.lock_of_user("pdog-check", 2)
 
 local files = listed(programs.files, programs.root, function(path) return path:find("%.lua$") or path:find("^page/.*%.js$") end)
 -- Alone, as the others read what it writes.
@@ -21,11 +21,11 @@ for _, words in ipairs({ { "check.lua", "--workers", ("%d"):format(tonumber(prog
 	{ "tests/attack_test.lua" }, { "tests/known_test.lua" }, { "tests/kept_test.lua" }, { "tests/conventions_test.lua" } }) do
 	jobs[#jobs + 1] = { name = words[1], words = programs.checking(words), how = { at = programs.root, input = files, output = "text", said = "output" } }
 end
--- lua/everything_tests/run.lua runs only those that a change can have affected. lua/everything_tests/all.lua has those that are slow or need the development shell. They run on Linux only.
+-- lua/pdog_tests/run.lua runs only those that a change can have affected. lua/pdog_tests/all.lua has those that are slow or need the development shell. They run on Linux only.
 if programs.os == "Linux" then
-	for _, name in ipairs(programs.names(programs.root .. "/lua/everything_tests", "_test%.lua$")) do
+	for _, name in ipairs(programs.names(programs.root .. "/lua/pdog_tests", "_test%.lua$")) do
 		local own = name:gsub("_test%.lua$", "")
-		jobs[#jobs + 1] = { name = own, words = programs.luajit({ programs.root .. "/lua/everything_tests/run.lua", own }), how = { at = programs.root, input = "", output = "text", said = "output" } }
+		jobs[#jobs + 1] = { name = own, words = programs.luajit({ programs.root .. "/lua/pdog_tests/run.lua", own }), how = { at = programs.root, input = "", output = "text", said = "output" } }
 	end
 end
 -- How many files check.lua and check_names.lua have to say that they checked, counted without listed.lua and without their own way of choosing them.

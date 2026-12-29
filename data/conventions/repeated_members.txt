@@ -1,4 +1,4 @@
-# The members whose name was declared more than once when the convention "a member name is declared once" of lua/everything/conventions.lua began. Only remove from this list.
+# The members whose name was declared more than once when the convention "a member name is declared once" of lua/pdog/conventions.lua began. Only remove from this list.
 lua/annotated_lua/javascript/tests/page/basics.lua Part: next is_on side name
 lua/actions/given.lua Given: id args
 lua/actions/invoking.lua Choice: value label note
@@ -865,754 +865,754 @@ lua/drawings/tools.lua Viewing: open refused
 lua/drawings/tools.lua Options: color_dialog plane origin board edit changed drag_of new_id viewing only is_always measure color size letters is_free palette ask say open pick_color saved
 lua/drawings/tools.lua Tools: tools hands shown draw resize choosers out text_item paste
 lua/drawings/tools.lua Draft: is points start from to
-lua/everything/application_source.lua Options: id label scope tools load say
-lua/everything/arranged.lua Contents: keys mark
-lua/everything/arranged.lua Filing: is_down fits
-lua/everything/arranged.lua Arranged: show came changed knows hold count total key_at has index_of stays
-lua/everything/arranging.lua Part: id name label wide of with measured bar summed whole set offered
-lua/everything/arranging.lua Choice: id label days from to has one many
-lua/everything/arranging.lua Group: id label name is choices of
-lua/everything/arranging.lua Kind: id label parts groups sort layout has_folders
-lua/everything/arranging.lua TypedPiece: from to colon conditions word
-lua/everything/arranging.lua Suggestion: label note from_byte to_byte text
-lua/everything/arranging.lua Reading: left all stop
-lua/everything/arranging.lua Read: known want stop
-lua/everything/arranging.lua Supply: name is_folder value said properties text want there reading is_read pieces suggest offers
-lua/everything/arranging.lua Line: label text
-lua/everything/arranging.lua Summed: kinds lines unread
-lua/everything/arranging.lua Opened: supply again close
-lua/everything/arranging.lua More: kind label open
-lua/everything/arranging.lua Arranged: sort filter layout
-lua/everything/arranging.lua Clock: now
-lua/everything/ask_notices.lua Options: notifier list says open now_ms wake
-lua/everything/ask_notices.lua Notices: follow stop
-lua/everything/asked.lua Action: id args ticket
-lua/everything/asked.lua Asked: paths action given token
-lua/everything/asked.lua Options: files directory unix_time random
-lua/everything/asked.lua Tools: written kind
-lua/everything/asked.lua Asking: put take
-lua/everything/asks.lua Who: name directory
-lua/everything/asks.lua Asker: input who known gone finish
-lua/everything/asks.lua How: shows question closing is_new
-lua/everything/asks.lua Ask: path name how since is_gone
-lua/everything/asks.lua Options: path_of read_file forget write_out changed unix_time now_ms wake
-lua/everything/asks.lua Asks: begin row closed seen list says
-lua/everything/board_files.lua One: there thing
-lua/everything/board_files.lua Wanted: id path x y w h is_seen
-lua/everything/board_files.lua Live: path nest
-lua/everything/board_files.lua BoardFiles: held enter file look open close path_on
-lua/everything/board_views.lua What: file text format
-lua/everything/board_views.lua ToChange: file format edits
-lua/everything/board_views.lua Changed: content unfit
-lua/everything/board_views.lua BoardViews: change read
-lua/everything/bookmark_import.lua Profile: name reads
-lua/everything/bookmark_import.lua Browser: id label profiles read
-lua/everything/bookmark_import.lua Options: path_of read_file shown
-lua/everything/bookmark_import.lua BookmarkImport: actions_of
-lua/everything/character_names.lua Options: read_file memory root
-lua/everything/chat_pieces.lua Piece: next
-lua/everything/checking_backgrounds.lua Options: read home told
-lua/everything/checking_backgrounds.lua Checking: check
-lua/everything/confirm.lua Field: label
-lua/everything/confirm.lua Options: now_ms seen bindings windows person log
-lua/everything/confirm.lua Other: text is_destructive run
-lua/everything/confirm.lua Asked: field typed other is_destructive is_ready closed question about yes run
-lua/everything/copies.lua Tool: id run
-lua/everything/copies.lua Switch: is_on set days
-lua/everything/copies.lua Others: is_on set name_of leaves_out
-lua/everything/copies.lua Options: history reach path_of shown read_file file_with open_list open confirm settings say front place_of mark switch others small now_ms wake unix_time
-lua/everything/copies.lua Copies: known offered_of tools show is_on clear heard watch offered actions_of restore
-lua/everything/copies.lua -: copy offered
-lua/everything/deleting.lua Item: path told_by through
-lua/everything/deleting.lua From: say
-lua/everything/deleting.lua Options: folder trash file_system_of confirm shown deleted busy cancel_key now_ms wake
-lua/everything/deleting.lua As: question yes first
-lua/everything/deleting.lua Deleting: ask stop
-lua/everything/deleting.lua Counted: links files folders bytes kind leads_to
-lua/everything/deleting.lua Now: from running
-lua/everything/deleting.lua -: path folder on
-lua/everything/desktop_palette.lua Options: windows person bindings blurs log
-lua/everything/desktop_presentation.lua Tool: id run
-lua/everything/desktop_presentation.lua Options: states tabs_above windows person bindings hands beside tools blurs picture_of now_ms log
-lua/everything/desktop_presentation.lua Fitting: sign count
-lua/everything/desktop_presentation.lua Stand: raw make
-lua/everything/device_helpers.lua Options: settings list kept
-lua/everything/disk.lua Inside: path within names
-lua/everything/disk.lua Place: address names
-lua/everything/document_formats.lua Reading: reader format
-lua/everything/doing.lua BackPlace: thing folder_at name
-lua/everything/doing.lua Files: trashed carry key is_in_trash put_in_trash put_back copy pack
-lua/everything/doing.lua New: name is_folder write
-lua/everything/doing.lua Options: files reach types is_wanted moved changed path_of many move_all
-lua/everything/doing.lua Doing: link unpack pack actions_of move copy remove add add_all put_in_trash put_back again
-lua/everything/doing.lua Step: folder_at name to_name is_back told_by noted
-lua/everything/doing.lua NewLink: name leads_to told_by
-lua/everything/drafted.lua Draft: text base
-lua/everything/drafted.lua Options: tools look field
-lua/everything/drafted.lua Drafted: look text set clear compare out back
-lua/everything/drawing_models.lua Held: key opened sent waits used_ms
-lua/everything/drawing_models.lua All: held
-lua/everything/drawing_models.lua Options: tools memory opening on_disk written path_of is_alone kept most_bytes set_of opens
-lua/everything/drawn_document.lua Web: may read
-lua/everything/drawn_document.lua Options: tools picture_of colorer languages read_picture web path_of screen
-lua/everything/drop_surface.lua Options: windows person stands seen takes take problem log now_ms wake
-lua/everything/drop_surface.lua DropSurface: open close
-lua/everything/dropping.lua Options: keys can_link holds trashes
-lua/everything/dropping.lua Drops: carry verb text
-lua/everything/editing_pictures.lua Content: id bytes digest from wanted trashed other
-lua/everything/editing_pictures.lua Made: count all order
-lua/everything/editing_pictures.lua ToPut: file content trashes
-lua/everything/editing_pictures.lua Rendered: bytes is_png format said from
-lua/everything/editing_pictures.lua Options: tools open cropping without made originals pixels
-lua/everything/encoded.lua Options: around language saved
-lua/everything/encoded.lua Encoded: use earlier read replace bytes is_known begins packed ended is_plain on top actions out
-lua/everything/encoded_file.lua Options: tools look encoding begins
-lua/everything/encoded_file.lua Encoded_file: look again
-lua/everything/eyedropper.lua Options: windows person stands take_screens picture_of style colors write now_ms wake log say
-lua/everything/eyedropper.lua Snapshot: list scale
-lua/everything/eyedropper.lua Read: color
-lua/everything/eyedropper.lua View: x y w h read hint
-lua/everything/eyedropper.lua Point: x y is_here drawn is_stale
-lua/everything/file_at.lua Options: reach types shows at
-lua/everything/file_at.lua At: look sign
-lua/everything/file_properties.lua Parts: pictures memory
-lua/everything/file_search.lua Skipped: bytes hidden ignored binary encoded large unreadable
-lua/everything/file_search.lua Found: path name content matches
-lua/everything/file_search.lua Options: tools folder most_bytes index
-lua/everything/file_search.lua Place: index below
-lua/everything/files_between.lua Options: reach folder place
-lua/everything/files_between.lua Side: open names written
-lua/everything/files_here.lua Options: between packing open_inside room wake now_ms copy reach folder trash
-lua/everything/finder.lua Known: at name is_folder note
-lua/everything/finder.lua Listed: title help nothing ask
-lua/everything/finder.lua Keys: shown listen
-lua/everything/finder.lua Conditions: suggest tokens
-lua/everything/finder.lua Options: conditions keys message list wants words show quit reopen sources chosen wake complete open small seen blank now_ms takes take closed
-lua/everything/finder.lua Finder: listed words close copy
-lua/everything/finder.lua -: source asked place
-lua/everything/finding_in_files.lua Options: search coloring
-lua/everything/finding_in_files.lua Matched: match content
-lua/everything/finding_in_files.lua Language: name outer code
-lua/everything/folder_steps.lua How: at sort filter
-lua/everything/folder_steps.lua Options: list clock follow read
-lua/everything/folder_steps.lua PlaceOptions: at_of seen
-lua/everything/folder_steps.lua Places: read named
-lua/everything/following.lua Options: reach path_of now_ms wake
-lua/everything/following.lua Folder: by_name names is_due is_begun waiting count running
-lua/everything/following_files.lua Options: files follow at_of
-lua/everything/font_shown.lua Options: confirm say name_of shown
-lua/everything/font_views.lua Section: name first count
-lua/everything/font_views.lua ToDescribe: file index
-lua/everything/font_views.lua Described: faces names face sections
-lua/everything/font_views.lua Codes: codes
-lua/everything/font_views.lua Named: names
-lua/everything/font_views.lua Letters: text path left top width height
-lua/everything/font_views.lua FontViews: describe names letters
-lua/everything/graph_view.lua Reader: kind_of read
-lua/everything/graph_view.lua Options: around graph name wrote
-lua/everything/graph_view.lua Line: key node part index
-lua/everything/graph_view.lua GraphView: page large plane ask search
-lua/everything/handed_over.lua Dropped: given spot
-lua/everything/held.lua Options: small_at small most_bytes now_ms wake
-lua/everything/held.lua Held: over leave of
-lua/everything/held.lua Now: given read stop is_gone
-lua/everything/hiding.lua Options: set_hidden stage sound
-lua/everything/hiding.lua Hiding: set
-lua/everything/history.lua Step: id text order time trouble
-lua/everything/history.lua Source: name at steps go
-lua/everything/history.lua Handle: changed close
-lua/everything/history.lua Record: add edited known listing unix_time at title
-lua/everything/history.lua Options: tools unix_time
-lua/everything/history.lua KnownEdit: id time
-lua/everything/history.lua Told: row sign
-lua/everything/history.lua Entry: number source rows
-lua/everything/history_rows.lua Changes: rows gone
-lua/everything/history_rows.lua Listing: list find_one follow_changes
-lua/everything/indexed_folders.lua Entry: path is_paused
-lua/everything/indexed_folders.lua Settings: is_automatic private folders
-lua/everything/indexed_folders.lua Open: entry index name counts bytes is_due stopped
-lua/everything/indexed_folders.lua Offer: why
-lua/everything/indexed_folders.lua Info: path said is_paused is_done bytes private replaced
-lua/everything/indexed_folders.lua Options: tools settings folder_at is_folder open_index place_of prepare directory list_files power room most_followed read_text most_searched read_properties log
-lua/everything/indexed_folders.lua IndexedFolders: place offer can_add add remove deleted pause list info is_automatic problem close changes
-lua/everything/indexed_window.lua Options: folders shown bytes open_settings seen bindings windows person log
-lua/everything/installing_fonts.lua Found: own other
-lua/everything/installing_fonts.lua Installing: folder path_of can find free ready shown
-lua/everything/installing_fonts.lua Options: files home folder files_of path_of
-lua/everything/journal.lua Disk: read replace begin remove part freed list
-lua/everything/journal.lua New: is edit
-lua/everything/journal.lua More: is edit
-lua/everything/journal.lua Undo: is
-lua/everything/journal.lua Redo: is
-lua/everything/journal.lua Written: of name saved
-lua/everything/journal.lua Other: of name number
-lua/everything/journal.lua Source: bytes line
-lua/everything/keeping.lua Move: key from to
-lua/everything/keeping.lua Source: key key_at at name is_missing look follow moved hold
-lua/everything/keeping.lua Keeping: key key_at at name is_missing look follow moved hold
-lua/everything/kept_on_disk.lua Record: id path token state used was
-lua/everything/kept_on_disk.lua Move: key from to
-lua/everything/kept_on_disk.lua Options: status volume list read write random follow is_in_trash now_ms wake unix_time log
-lua/everything/kept_on_disk.lua Kept: key_at path_of name_of is_missing look moved met follow hold count settle
-lua/everything/kept_on_disk.lua -: count until_ms
-lua/everything/key_setting.lua Options: own bound name keep
-lua/everything/key_setting.lua Listening: says hear changed
-lua/everything/key_setting.lua Setter: listen
-lua/everything/known_names.lua Hit: name is_folder folder_names title
-lua/everything/known_names.lua Known: whole is_whole find
-lua/everything/known_names.lua Titled: of reads read
-lua/everything/known_names.lua KnownNames: of
-lua/everything/known_names.lua Listed: folder_names names is_folder folded starts changed_at has_folders rules titles versions
-lua/everything/known_names.lua Root: by_path count is_whole used running waiting
-lua/everything/known_names.lua Tools: unix_time
-lua/everything/known_names.lua Options: tools listing titled
-lua/everything/known_names.lua ToRead: at path file
-lua/everything/known_names.lua Counted: count
-lua/everything/list_steps.lua Options: order at_of key_of name_of is_closed
-lua/everything/list_view.lua Small: kept key
-lua/everything/list_view.lua Options: search blank values
-lua/everything/list_view.lua Feed: kind at_of key_of sample reload ask measured find control progress sign
-lua/everything/list_view.lua RowSign: text label state
-lua/everything/list_view.lua RowControl: sign label is_on is_going press
-lua/everything/list_view.lua RowProgress: share seek wave live
-lua/everything/list_view.lua Said: sort filter layout
-lua/everything/list_view.lua Has: supply thing
-lua/everything/list_view.lua Order: count key_at index_of
-lua/everything/list_view.lua Shown: view came changed is_closed order how redraw
-lua/everything/list_view.lua -: small size shown
-lua/everything/listed.lua Glance: count names
-lua/everything/listed.lua Known: names is_folder sizes times hidden marks
-lua/everything/listed.lua Listed: status names index is_folder size changed_at mark thing had
-lua/everything/listed_here.lua Disk: outline glance
-lua/everything/listed_here.lua Options: disk reached reach types path_of
-lua/everything/listed_here.lua Here: list glance
-lua/everything/listed_sounds.lua Options: tools graph windows called
-lua/everything/listed_sounds.lua Known: row sign
-lua/everything/listing_source.lua Options: id label scope said kind shows written list at_of open
-lua/everything/listing_source.lua Fitting: row fit
-lua/everything/look.lua Options: first settings
-lua/everything/look.lua Looks: blurs by_desktop redress follow holds note
-lua/everything/look_changes.lua Options: look again fields write
-lua/everything/look_changes.lua Step: back forth kept
-lua/everything/look_changes.lua Part: names before after
-lua/everything/look_changes.lua Changing: by said change change_all arrange arrange_all usual has_own moved
-lua/everything/look_layers.lua Look: set own placed holds seen seen_in scheme is_dark blurs can_blur by_desktop redress
-lua/everything/looking.lua Root: at name folder path
-lua/everything/looking.lua Found: thing places line rank
-lua/everything/looking.lua Walk: root list place known
-lua/everything/looking.lua Options: tools reach types roots read_properties folder_at index names titled kind_of
-lua/everything/looking.lua Only: these with_inside
-lua/everything/looking.lua Wanted: all below
-lua/everything/many.lua Last: id list verb
-lua/everything/many.lua Tools: unix_time now_ms wake
-lua/everything/measuring.lua Options: changed written
-lua/everything/measuring.lua Pass: root uses state why files stop
-lua/everything/measuring.lua Measured: want again stop is_running says notes use
-lua/everything/model_files.lua Options: files read_model wake
-lua/everything/model_files.lua ModelFiles: on_disk reached
-lua/everything/model_views.lua Camera: name field pose half
-lua/everything/model_views.lua Lack: text is_minor
-lua/everything/model_views.lua ToPreview: file side
-lua/everything/model_views.lua Run: at stride kind parts is_normalized
-lua/everything/model_views.lua Part: mode count indices position normal color uv vertex_end index_end base_color alpha_mode alpha_cutoff is_double_sided is_unlit image wrap_u wrap_v uv_transform magnify minify between_levels
-lua/everything/model_views.lua Draw: part matrix is_mirrored
-lua/everything/model_views.lua Described: least most scale center vertex_bytes index_bytes parts draws images lacks cameras front
-lua/everything/model_views.lua Piece: file at
-lua/everything/model_views.lua ToTexture: file image size
-lua/everything/model_views.lua ModelViews: limits small describe texture
-lua/everything/moving_levels.lua Look: wave rate
-lua/everything/moving_levels.lua Display: kind shape scale
-lua/everything/moving_levels.lua Options: timers now_ms display look sounds changed
-lua/everything/moving_levels.lua Moving: values
-lua/everything/mpris_service.lua Options: stage bus instance soon
-lua/everything/mpris_service.lua Value: signature text write
-lua/everything/mpris_service.lua Named: name value
-lua/everything/nested.lua Options: person is_quiet window close
-lua/everything/nested.lua Nested: element has_focus use close given within box controls
-lua/everything/note_files.lua Days: title file folder
-lua/everything/note_files.lua Folder: path name kind days
-lua/everything/notes_source.lua Options: id label scope folders look has_texts path_of read open
-lua/everything/notes_source.lua NoteFile: found folder from
-lua/everything/notice.lua Options: seen bindings windows person now_ms wake log
-lua/everything/offered.lua Group: label ids
-lua/everything/on_plane.lua Filled: of mode insets
-lua/everything/on_plane.lua OnPlane: pictures close plane zoom shape size page
-lua/everything/one_playing.lua Handed: position volume is_muted speed is_playing
-lua/everything/one_playing.lua Holder: at state stop look
-lua/everything/one_playing.lua Remote: at name state length about play pause go set_volume stop step
-lua/everything/one_playing.lua Told: changed leave
-lua/everything/one_playing.lua Stage: begin leave hand remote watch sounds look
-lua/everything/open_text.lua Since: of later
-lua/everything/open_text.lua Coloring: since languages colorer language
-lua/everything/open_text.lua Text: is_shared tools field page saved top out bytes file_bytes now is_settled recoded unsaved closing close actions history looked reload
-lua/everything/open_text.lua View_: around field show mark is_changed recoded look_again
-lua/everything/open_text.lua File: at waiting views state
-lua/everything/open_text.lua State: given form theirs trouble is_again version hearers encoding noted
-lua/everything/open_windows.lua Window: id at name folder type is_unsaved go_to
-lua/everything/opener.lua Where: path
-lua/everything/opener.lua Inside: path within
-lua/everything/opener.lua Place: address
-lua/everything/opener.lua Opener: open_inside open_place
-lua/everything/opening.lua Options: place at kind home tools formats
-lua/everything/opening.lua Kept: told_by folder
-lua/everything/opening_boards.lua Tools: collect_for
-lua/everything/opening_boards.lua Embedded: image why
-lua/everything/opening_boards.lua Options: palette random tools readers read_picture picture_of font kind read_file things
-lua/everything/opening_fonts.lua Options: reader path_of names
-lua/everything/opening_models.lua Options: path_of opening files set_of
-lua/everything/opening_pdf.lua Options: pdf path_of network saving tools screen fonts
-lua/everything/opening_pictures.lua Shared: changes users own why stop
-lua/everything/opening_pictures.lua Options: unreadable memory home open read png reading cropping pixels
-lua/everything/origins.lua Options: attributes read_file
-lua/everything/paced.lua Tools: now_ms after
-lua/everything/paced.lua Paced: ask stop
-lua/everything/pasting.lua Options: stays many reach types work key cancel_key busy download log wake now_ms open
-lua/everything/pasting.lua Pasting: pack unpack download cut stop_copying add copy move put
-lua/everything/pasting.lua Downloaded: name content properties
-lua/everything/pasting.lua Copying: from running told
-lua/everything/pasting.lua Cut: all numbers thing
-lua/everything/picture_edits.lua Area: x y width height
-lua/everything/picture_edits.lua Jpeg: way width height step_x step_y
-lua/everything/picture_edits.lua Look: is_png is_jpeg formats jpeg
-lua/everything/picture_edits.lua Wanted: file part is_bare is_png is_jpeg format step most_bytes number shapes
-lua/everything/picture_edits.lua Made: id is_png format said
-lua/everything/picture_edits.lua ToAdd: id folder name
-lua/everything/picture_edits.lua ToReplace: id file
-lua/everything/picture_edits.lua Before: id is_in_trash
-lua/everything/picture_edits.lua PictureEdits: look make read add replace
-lua/everything/picture_formats.lua How: format step most_bytes number
-lua/everything/picture_formats.lua Format: id label words ending is_exact can_be_exact has_alpha moves note least
-lua/everything/picture_formats.lua Step: id label words
-lua/everything/playing_here.lua Voice: play pause go set_volume close is_playing is_over position length problem look peaks about
-lua/everything/playing_here.lua Wanted: at volume speed
-lua/everything/playing_here.lua Voices: first_volume after display show open
-lua/everything/playing_here.lua Host: thing order redraw chosen
-lua/everything/playing_here.lua Playing: control progress toolbars actions label close
-lua/everything/playing_here.lua Current: key at name fields position volume is_muted speed dragged is_wanted is_ended said told
-lua/everything/presentation.lua Tab: label is_shown is_unsaved show close drag
-lua/everything/presentation.lua DropBeside: takes joins take
-lua/everything/presentation.lua Control: sign tabs is_cut buttons run is_done id label lines more about is_kept at is_wide field done
-lua/everything/presentation.lua Tool: id run
-lua/everything/presentation.lua Point: x y
-lua/everything/presentation.lua Passing: under lifted copied takes over take
-lua/everything/presentation.lua Around: root is_part
-lua/everything/presentation.lua Options: around spot person title kept view first page seen controls press hover remembered remember restored came_forward used passing closed
-lua/everything/presentation.lua Window: state add come is_front replace open_chooser close forget go_to come_forward set_title size reshape copy copied clipboard at box open_menu pan move maximize drag tools
-lua/everything/presentation.lua PaletteOptions: title kept page pictures commands hear seen takes take closed
-lua/everything/presentation.lua PaletteWindow: close copy
-lua/everything/presentation.lua Offer: id label is_destructive
-lua/everything/presentation.lua Beside: actions run options side things window person close open
-lua/everything/presentation.lua NestIn: options person window close open
-lua/everything/presentation.lua Presentation: open
-lua/everything/program.lua Shipped: anywhere sources changes offers groups people bindings drops slots layout blank
-lua/everything/program.lua Indexes: folders open
-lua/everything/program.lua Notebooks: has set has_texts
-lua/everything/program.lua Anywhere: keys hint
-lua/everything/program.lua General: of label id run first by asked
-lua/everything/program.lua Options: remote licenses notifier capture_screen move_all open_inside open_place room packing list measure mount_image file_system_of versions stands origin_of open_link is_gone keeping download target_of color_dialog palette pick_color lists notebooks anywhere sources indexes copies places properties conditions hold_ending clock written open_with reach types ways look settings applied share windows person person_of trash shown file_with follow home own read_file kind make_folders copy folder find journal history unix_time now_ms wake log
-lua/everything/program.lua Program: look_again act capture_screen dropped stays start say notify asked quit finish open_list open front confirm small search
-lua/everything/program.lua Recent: key is_folder
-lua/everything/program.lua -: given spot
-lua/everything/reach.lua Found: at type value holds
-lua/everything/reach.lua Got: value holds
-lua/everything/reach.lua Reach: find call follow types
-lua/everything/reading_boards.lua Options: tools readers side
-lua/everything/recently_closed.lua Entry: at name as state
-lua/everything/recently_closed.lua Last: name run
-lua/everything/recently_closed.lua Options: saved unix_time
-lua/everything/recently_closed.lua Closed: add all take moved forget out at name as state
-lua/everything/recognized.lua Format: id check
-lua/everything/remote_files.lua What: folder name told_by
-lua/everything/remote_files.lua Put: name
-lua/everything/remote_files.lua ToCopy: folder name told_by to to_name
-lua/everything/remote_files.lua Copied: losses
-lua/everything/remote_files.lua RemoteFiles: put_in_trash copy
-lua/everything/remote_pictures.lua Wanted: may
-lua/everything/remote_pictures.lua Options: to secure tools files saving folder unix_time log
-lua/everything/remote_pictures.lua RemotePictures: get
-lua/everything/remote_pictures.lua Fetching: address hears stop wanted
-lua/everything/remote_pictures.lua -: path size at
-lua/everything/remote_places.lua Saved: name address
-lua/everything/remote_places.lua Options: remote saved save forget again
-lua/everything/remote_places.lua Action: id run
-lua/everything/remote_places.lua Places: shown says actions address_of name folder
-lua/everything/remote_source.lua Options: id label scope saved open
-lua/everything/remote_source.lua Made: source listed
-lua/everything/rendered_texts.lua What: format text file is_once from
-lua/everything/rendered_texts.lua Beginning: format file
-lua/everything/rendered_texts.lua Rendered: html css next
-lua/everything/rendered_texts.lua Block: format text number
-lua/everything/rendered_texts.lua Picture: format file address is_once
-lua/everything/rendered_texts.lua RenderedTexts: read read_beginning
-lua/everything/rendering_texts.lua Web: may get allow
-lua/everything/rendering_texts.lua Held: format file changed size document
-lua/everything/rendering_texts.lua Options: tools path_of web can_change
-lua/everything/repository_signs.lua Signs: status place is_there look stop
-lua/everything/repository_signs.lua Following: follow
-lua/everything/repository_signs.lua -: text label state place
-lua/everything/saved_searches.lua Place: name empty
-lua/everything/saved_searches.lua Options: store tools look path_of folder roots begin
-lua/everything/saved_searches.lua SavedSearches: all at_of has save remove changed named source
-lua/everything/saved_searches.lua About: these with_inside keys
-lua/everything/saved_searches.lua Stale: these with_inside keys
-lua/everything/saved_searches.lua Made: listing changed
-lua/everything/search.lua Match: at name is_folder places line rank
-lua/everything/search.lua Wanted: words reads
-lua/everything/search.lua Asked: source words
-lua/everything/search.lua Row: key label note is_first fit opens copies
-lua/everything/search.lua Search: sources ask find
-lua/everything/search_rows.lua Changes: rows gone
-lua/everything/search_rows.lua Listing: list find_one follow_changes
-lua/everything/seen.lua Help: problems completion explanations
-lua/everything/seen.lua Backdrop: window finder menu marking panel
-lua/everything/seen.lua Background: file mode scale insets
-lua/everything/seen.lua ListLook: sort filter layout
-lua/everything/seen.lua Document: sheet ink pale line accent raised letters halo color wide
-lua/everything/seen.lua Seen: readable background insets document search folder data text table cells unknown palette sharing picture behind through lists help editor model font colors marking panel backdrop line round window seen_in checkers control one other
-lua/everything/seen.lua -: fill line
-lua/everything/serving_fonts.lua Line: running waits
-lua/everything/serving_fonts.lua Options: line tools reader path_of names
-lua/everything/serving_spectrograms.lua Options: path_of open tiles look written tools
-lua/everything/serving_spectrograms.lua Open: of used_ms
-lua/everything/serving_waveforms.lua Options: path_of peaks_of
-lua/everything/set_parts.lua MoreOptions: names kind_of of follow key_of suggest
-lua/everything/set_parts.lua Options: of came at_once
-lua/everything/set_parts.lua Read: known want again stop
-lua/everything/set_properties.lua Options: kept path_of at_of folder kinds find where today
-lua/everything/set_properties.lua Unnamed: item at
-lua/everything/set_properties.lua Kept: at name
-lua/everything/set_properties.lua SetProperties: key_of of actions_of source kind_of names follow suggest
-lua/everything/set_properties.lua Step: key on taken put
-lua/everything/settings.lua Options: description read write problem told now_ms wake
-lua/everything/settings.lua Settings: now follow fields is_readable change again applied out restore changed
-lua/everything/settings.lua Change: names value added
-lua/everything/shared_folder.lua Thrown: path told_by
-lua/everything/shared_folder.lua History: written count
-lua/everything/shared_folder.lua Change: copy trash at keep
-lua/everything/shared_folder.lua Options: folder path history tools change
-lua/everything/shared_folder.lua Shared: folder files removed originals path_of
-lua/everything/shared_folder.lua Place: folder path
-lua/everything/shared_folder.lua Back: path name
-lua/everything/shared_notebooks.lua Shared: names name kind path days
-lua/everything/shared_notebooks.lua Places: folders roots path_of read
-lua/everything/sharing.lua Settings: is_on listen port addresses
-lua/everything/sharing.lua Sharing: settings change handing problem bases stop changes
-lua/everything/sharing.lua Options: settings prepare serve addresses log
-lua/everything/sharing_window.lua Options: sharing shown is_folder open_settings memory seen bindings windows person log
-lua/everything/shelf.lua Options: history folder reach things place_of kind size read_file lasts is_in_trash copies offered_of file_with offer say later keep
-lua/everything/shelf.lua OnShelf: holds real can_cut offered take add actions_of stays moved
-lua/everything/shelf.lua Left: copy now is_back
-lua/everything/shelf_folder.lua Item: copy name path at written
-lua/everything/shelf_folder.lua Options: history folder_at path_of now find tools
-lua/everything/shelf_folder.lua ShelfFolder: folder items item read follow
-lua/everything/shipped.lua Beside: id side
-lua/everything/shipped.lua Counts: property one many
-lua/everything/shipped.lua Person: sign question about label asks is_here is_last is_apart words
-lua/everything/shipped.lua Source: label scope
-lua/everything/side_preview.lua Current: at one why
-lua/everything/side_preview.lua Facts: count summed actions
-lua/everything/side_preview.lua -: thing own w by
-lua/everything/smalls.lua Kept: around forget
-lua/everything/smalls.lua Options: kept glance reach types ways side most_bytes target_of looked
-lua/everything/smalls.lua One: at small number ask
-lua/everything/smalls.lua Smalls: forget small small_at again
-lua/everything/sound_connections.lua Thing: key gives kind name about icon_name process_number application_id program_file other_side is_busy
-lua/everything/sound_connections.lua Connection: from to is_busy made_by
-lua/everything/sound_connections.lua Graph: things lines remembered
-lua/everything/sound_connections.lua KeptLine: from to remembered
-lua/everything/sound_connections.lua Shown: things lines kept
-lua/everything/sound_connections.lua Tile: key thing members column title small group x y w h
-lua/everything/sound_connections.lua Pair: from to
-lua/everything/sound_connections.lua Line: key from to is_busy made_by pairs remembered
-lua/everything/sound_connections.lua Group: key thing title x y w h
-lua/everything/sound_connections.lua Laid: tiles by_key lines groups w h
-lua/everything/sound_connections.lua Others: hears
-lua/everything/sound_connections.lua Unit: tiles group row was
-lua/everything/sound_peaks.lua Options: open files memory place_of cache most_bytes unix_time log
-lua/everything/sound_peaks.lua Service: of wave
-lua/everything/sound_peaks.lua Entry: stamp peaks is_settled used hearing wave
-lua/everything/sound_peaks.lua Kept: bytes seen_at
-lua/everything/sound_rows.lua Changes: rows gone
-lua/everything/sound_rows.lua Listing: list find_one follow_changes
-lua/everything/sound_spectrograms.lua Options: memory now_ms wake
-lua/everything/sound_spectrograms.lua Piece: samples from count first windows done
-lua/everything/sound_spectrograms.lua Making: key strip first per each stride windows asked done pieces hearing stop is_over is_working
-lua/everything/sound_spectrograms.lua Wanted: key first per columns hearing
-lua/everything/sound_spectrograms.lua Kept: strip used
-lua/everything/sound_spectrograms.lua Spectrogram: width height per rate picture close
-lua/everything/sound_spectrograms.lua Service: of
-lua/everything/sound_voices.lua Options: open play path_of facts first_volume after display show peaks
-lua/everything/sources.lua Entry: item fit opens copies
-lua/everything/sources.lua Asked: ask
-lua/everything/sources.lua Tools: copy
-lua/everything/sources.lua Source: id label scope asked open
-lua/everything/sources.lua Use: weight at
-lua/everything/sources.lua Uses: clock uses
-lua/everything/sources.lua State: typed order all
-lua/everything/sources.lua Chosen: choose score
-lua/everything/squares.lua Area: size smaller_count
-lua/everything/squares.lua Areas: area children parent name enter version
-lua/everything/squares.lua Options: areas plane choice list rule label written letter changed open size root
-lua/everything/squares.lua Squares: thing keep_still root pointed key_of leave
-lua/everything/squares.lua Laid: key size is_more count x y w h
-lua/everything/squares.lua Rect: key of look text x y w h
-lua/everything/squares.lua Pin: key x y
-lua/everything/squares.lua -: x y unit
-lua/everything/starting/answers.lua Options: serve path wake now_ms log read_input
-lua/everything/starting/answers.lua Answers: stop
-lua/everything/starting/answers.lua One: result heard is_gone who known
-lua/everything/starting/anywhere.lua Options: sys source
-lua/everything/starting/asking.lua Options: sys
-lua/everything/starting/bookmarks.lua Options: files random open_database cache home config tools properties kept store path_of
-lua/everything/starting/calling.lua Options: c memory source log exit environment execute read_input write
-lua/everything/starting/checkers.lua Options: sys settings languages path_of
-lua/everything/starting/checking_names.lua Options: sys log look settings home say
-lua/everything/starting/clipboard.lua Options: sys log state zone say file_name
-lua/everything/starting/fonts.lua Options: sys root
-lua/everything/starting/given_files.lua Options: sys
-lua/everything/starting/indexes.lua Indexes: folders names close
-lua/everything/starting/indexes.lua Options: sys log state settings properties notebook_folders
-lua/everything/starting/kept.lua Kept: on_disk keeping
-lua/everything/starting/kept.lua Options: sys state saving reach follow is_in_trash log
-lua/everything/starting/lenses.lua Options: sys windows person settings log
-lua/everything/starting/lists.lua Options: sys sounds trash folder interval_ms open reach written say notify
-lua/everything/starting/main.lua ComputerOptions: root app_id name log libraries index_keeping
-lua/everything/starting/main.lua Outside: root is_linux computer exit execute write
-lua/everything/starting/media_controls.lua Options: stage path_of bus wake now_ms unix_time
-lua/everything/starting/models.lua Models: opening files way limits
-lua/everything/starting/models.lua Options: sys look settings path_of
-lua/everything/starting/notebooks.lua Notebooks: folders
-lua/everything/starting/notebooks.lua Options: sys settings
-lua/everything/starting/passing.lua Few: c memory
-lua/everything/starting/passing.lua Outside: root arguments is_linux getenv exit execute read_file read_input write
-lua/everything/starting/passing.lua Start: log source state web can_change dropped named action arguments
-lua/everything/starting/popups.lua Options: sys settings
-lua/everything/starting/remote.lua Remote: place remote places saved close
-lua/everything/starting/remote.lua Options: sys root state log confirm changed settings again
-lua/everything/starting/repositories.lua Options: sys path_of log
-lua/everything/starting/running.lua Options: sys path_of
-lua/everything/starting/schemas.lua Schemas: data settings list kept loading
-lua/everything/starting/schemas.lua Options: sys root log state look settings saving home path_of
-lua/everything/starting/search_sources.lua Options: sys zone
-lua/everything/starting/search_sources.lua SearchSources: notes
-lua/everything/starting/search_sources.lua NoteOptions: folders look has_texts path_of read open
-lua/everything/starting/sharing.lua Options: sys character_names log state source home saving settings look reach types disk trash models ways coloring schemas sources notebook_folders index_of
-lua/everything/starting/software.lua Software: running_at listed
-lua/everything/starting/software.lua Options: sys home
-lua/everything/starting/sound_connections.lua Sounds: listing
-lua/everything/starting/sound_connections.lua Options: sys open saving state log
-lua/everything/starting/thumbnails.lua Options: sys settings log path_of ways
-lua/everything/starting/ways.lua Spectrograms: tiles look
-lua/everything/starting/ways.lua Ways: list stage peaks_of spectrograms metadata cropping letters blank
-lua/everything/starting/ways.lua Options: sys things properties character_names saving settings person coloring schemas loading families unreadable home path_of folder open at_of_path index_of wave_color log repositories above picture_of
-lua/everything/stepping.lua Known: at name
-lua/everything/stepping.lua Stepping: step position count go glance follow out
-lua/everything/tabs.lua Group: id list front rank
-lua/everything/tabs.lua Slot: group index
-lua/everything/tabs.lua Opening: first is_done waiting
-lua/everything/tabs.lua Options: open stands find quietly own_of takes take changed now_ms opens_in
-lua/everything/tabs.lua Tabs: join left hold take state ending restored
-lua/everything/task_source.lua Options: id label scope folders look path_of read open
-lua/everything/text_colors.lua What: language around text
-lua/everything/text_colors.lua Colors: names places
-lua/everything/text_colors.lua TextColors: read outline
-lua/everything/text_files.lua Form: mark ends
-lua/everything/text_files.lua ToRead: id is_guess language
-lua/everything/text_files.lua Read: content form written id is_guess sample
-lua/everything/text_files.lua Reader: add finish next_id
-lua/everything/text_files.lua Wrong: letter line
-lua/everything/text_helping.lua NewText: name text
-lua/everything/text_helping.lua Place: name text at_byte
-lua/everything/text_helping.lua Change: from_byte to_byte text
-lua/everything/text_helping.lua Run: text how
-lua/everything/text_helping.lua Part: kind depth sign runs
-lua/everything/text_helping.lua Choice: label about changes
-lua/everything/text_helping.lua Problem: from_byte to_byte kind message
-lua/everything/text_helping.lua Problems: problems
-lua/everything/text_helping.lua Choices: choices
-lua/everything/text_helping.lua Explanation: about
-lua/everything/text_helping.lua TextHelping: list_problems list_fixes complete explain
-lua/everything/texts_at.lua Open: field is_unsaved save
-lua/everything/texts_at.lua Options: folder windows written at_of now_ms
-lua/everything/texts_at.lua Texts: changed unsaved save
-lua/everything/texts_at.lua One: path on field
-lua/everything/thing.lua Thing: at seen type name value can
-lua/everything/thing_window.lua Asked: from got
-lua/everything/thing_window.lua Placing: label name got
-lua/everything/thing_window.lua Asking: says question is_new accept give_up
-lua/everything/thing_window.lua Places: now changed show add
-lua/everything/thing_window.lua PlaceAction: id run
-lua/everything/thing_window.lua Own: visits steps hand select is_place against write_out is_shared through find_in_files reshape size is_over text go_to_text is_unsaved save way id as thing moved renamed looked go_to come_forward out view close actions folder
-lua/everything/thing_window.lua OpenWith: is_on set
-lua/everything/thing_window.lua Cutting: has begin stop
-lua/everything/thing_window.lua Origin: address is_link is_converted
-lua/everything/thing_window.lua Look: seen seen_in is_dark changes
-lua/everything/thing_window.lua Place: is_read_only windows gone left restored came_forward
-lua/everything/thing_window.lua TabAction: id run
-lua/everything/thing_window.lua Tabbing: list show closes actions open opens_in takes joins let_go take
-lua/everything/thing_window.lua Trashing: at title is_in holds put_back empty
-lua/everything/thing_window.lua Travel: again to known beside show into back up
-lua/everything/thing_window.lua Apart: saved into opened
-lua/everything/thing_window.lua Wanted: view views apart
-lua/everything/thing_window.lua Program: travel steps_in tabs asking closing open_inside compare view_setting places save_as is_draft many sample unpack lead mount_image pack list measure follow_link move delete trash held restart history origin_of open_link kept_view keep_view color_dialog palette pick_color confirm download change_files cut stop_copying clock written share link_to applied reach types ways people bindings follow path_of can_cut is_missing file_with add edited texts adopt buttons layout look doing small small_again usage slots person_of now_ms log save open_with open find switch choose folders asked offer drops takes take quit most changes offers groups
-lua/everything/thing_window.lua Offered: id what
-lua/everything/thing_window.lua Lent: is_made content make
-lua/everything/thing_window.lua Typed: at is_wide label field got
-lua/everything/thing_window.lua -: actions run x y
-lua/everything/things_at.lua Found: is name thing why
-lua/everything/things_at.lua Options: reach types title
-lua/everything/things_at.lua ThingsAt: find is_gone
-lua/everything/trash_place.lua From: did
-lua/everything/trash_place.lua Options: trash reach kind make_folders find confirm shown put_back remove delete
-lua/everything/trash_place.lua TrashPlace: at is_in holds put_back empty take above
-lua/everything/trash_place.lua -: thing folder name
-lua/everything/travel.lua Options: types open before took quietly is_alone is_place visits
-lua/everything/typed_conditions.lua Options: names kind_of recent today
-lua/everything/typed_names.lua Piece: from to typed value value_from
-lua/everything/typed_names.lua -: name
-lua/everything/versions.lua Files: realpath read_file
-lua/everything/versions.lua Options: source root files execute wake now_ms
-lua/everything/versions.lua Versions: check restart finish
-lua/everything/visits.lua Entry: at name view kept steps w h place
-lua/everything/visits.lua Visits: left next went drop moved out
-lua/everything/way.lua Brought: folder_at name
-lua/everything/way.lua Change: text stop kept back forth
-lua/everything/way.lua Drawing: person size high seen
-lua/everything/way.lua Small: count table drawn picture text is_shaped way
-lua/everything/way.lua SmallOf: at name reach types part
-lua/everything/way.lua Held: name small
-lua/everything/way.lua Hovered: key small
-lua/everything/way.lua Given: name type write
-lua/everything/way.lua Shown: text set
-lua/everything/way.lua Applying: held changed save close
-lua/everything/way.lua Rendered: content format summary
-lua/everything/way.lua Applied: description problem copied open
-lua/everything/way.lua ChangeFiles: copy remove
-lua/everything/way.lua Nest: element has_focus enter close
-lua/everything/way.lua Against: name follow
-lua/everything/way.lua ViewSetting: value set
-lua/everything/way.lua Default: label is_now set
-lua/everything/way.lua Around: view_setting against knows save_as is_draft is_missing follow_link color_dialog pick_color kept_view keep_view confirm change_files version is_still press drag_of refuse is_derived format timers files list measure is_cut sample arrange steps_in arrange_all clock written opens link_to frame nest goes_on applied thing part saved reach types person kept now_ms log say begins read read_again replace note label key sign at follow add put_in_trash seen small small_again did keep copy copied edited run
-lua/everything/way.lua IndexInfo: said is_done
-lua/everything/way.lua Indexing: can_add add searched info open
-lua/everything/way.lua Files: path texts open
-lua/everything/way.lua Searching: set_text page out actions ask again close
-lua/everything/way.lua Tool: press stays id says begin finish give_up
-lua/everything/way.lua Many: folder_at status is_folder count at name thing
-lua/everything/way.lua Manys: of whole
-lua/everything/way.lua Things: steps has held at chosen choose came renamed over hover
-lua/everything/way.lua SidePreview: wide several
-lua/everything/way.lua Several: count tiles look pictures documents summed read
-lua/everything/way.lua OwnStep: of text
-lua/everything/way.lua History: can step text steps
-lua/everything/way.lua Takes: is_part says rects
-lua/everything/way.lua Place: key label words note go
-lua/everything/way.lua View: is_shared mode go_to_text find_in_files about toolbars text cancel choosers page size shape close closing unsaved out says hold keep_still notes given large pictures documents point actions places ask tools again label things is_place history zoom behind is_shaped takes looked reload readable x y w h
-lua/everything/way.lua AskedFor: control action fits title
-lua/everything/way.lua Way: keeps_small asked id shows open small
-lua/everything/ways/also.lua Kind: id value label
-lua/everything/ways/also.lua Other: as action open offers shares blocked cant first kind
-lua/everything/ways/also.lua Options: others back
-lua/everything/ways/also.lua -: w h wide high other kind setting
-lua/everything/ways/also_text.lua Options: text back
-lua/everything/ways/archive.lua Options: folder
-lua/everything/ways/archive.lua Archive: way other
-lua/everything/ways/board.lua Pictures: picture close
-lua/everything/ways/board.lua Opener: read pictures change new_id palette small take
-lua/everything/ways/board.lua Options: text opener view_of above
-lua/everything/ways/board.lua Frame: x y w h inner
-lua/everything/ways/card.lua Options: document view_of
-lua/everything/ways/chat.lua Options: document view_of
-lua/everything/ways/data.lua Schemas: known path_of choose is_chosen allow follow
-lua/everything/ways/data.lua Seen: key records grid shown choosers
-lua/everything/ways/data.lua Family: name label is_fixed is_general
-lua/everything/ways/data.lua Unfolded: drawn content worn scale
-lua/everything/ways/document.lua Heading: level name id
-lua/everything/ways/document.lua Drawn: shown show wear ask high headings go place load close
-lua/everything/ways/document.lua Web: has_file is_general allow has_own forget
-lua/everything/ways/document.lua Packed: view content version
-lua/everything/ways/document.lua Drawing: draw glance reads
-lua/everything/ways/document.lua Options: text drawing view_of web format
-lua/everything/ways/facts.lua Reading: is_named matches show icon
-lua/everything/ways/facts.lua Options: id data reading picture_of
-lua/everything/ways/facts.lua Ways: shown asked
-lua/everything/ways/film.lua Options: open play small path_of beside facts volumes memory takes_planes stage display show peaks_of wave_color peaks shared
-lua/everything/ways/film.lua Volumes: first master set_master
-lua/everything/ways/film.lua Named: title language
-lua/everything/ways/film.lua Beside: path name tag
-lua/everything/ways/film.lua Text: id label n path
-lua/everything/ways/film.lua Kept: at volume is_muted speed sound text
-lua/everything/ways/folder.lua -: key all
-lua/everything/ways/font.lua Shown: set_text set trouble
-lua/everything/ways/font.lua Hears: set_axis
-lua/everything/ways/font.lua Opened: faces names face shown close
-lua/everything/ways/font.lua Opener: open small
-lua/everything/ways/list.lua Of: id shows row kind labels is_place
-lua/everything/ways/list.lua Kept: row mark name properties named
-lua/everything/ways/metadata.lua Options: reading data set
-lua/everything/ways/model.lua Lack: text is_minor is_mark
-lua/everything/ways/model.lua Shown: least most lacks draw changed load
-lua/everything/ways/model.lua Opened: cameras front lacks show surface close
-lua/everything/ways/model.lua Opener: open small
-lua/everything/ways/model.lua Options: now_ms opener
-lua/everything/ways/pdf.lua Shown: changes ask zoom page go close
-lua/everything/ways/pdf.lua Opened: document shown
-lua/everything/ways/pdf.lua About: host bytes
-lua/everything/ways/pdf.lua Opener: changes state about fetch stop open small
-lua/everything/ways/picture.lua Solid: is_known rects
-lua/everything/ways/picture.lua Showing: large solid why stop
-lua/everything/ways/picture.lua FilledWith: picture part shapes is_mirrored
-lua/everything/ways/picture.lua Again: opened gone why
-lua/everything/ways/picture.lua New: content read is_png format lost replace
-lua/everything/ways/picture.lua Opened: shows_preview problem width height count has_alpha finest content is_png grid formats show fill again crop without close
-lua/everything/ways/picture.lua Opener: keeps_small first small
-lua/everything/ways/picture.lua Draw: palette new_id
-lua/everything/ways/picture.lua Options: checkers opener draw
-lua/everything/ways/row.lua Of: id shows kind gone data leaves_out parent
-lua/everything/ways/row.lua Parent: property label opens
-lua/everything/ways/run.lua Options: tools terminals installed path_of
-lua/everything/ways/software.lua Of: id shows kind document running_at open at_of_path
-lua/everything/ways/sound_connections.lua Held: is key x y is_moved over
-lua/everything/ways/sound_connections.lua Ends: from to from_name to_name
-lua/everything/ways/sound_connections.lua Step: text cut made remembered
-lua/everything/ways/sound_connections.lua Options: icon windows called
-lua/everything/ways/sound_connections.lua Of: id shows at
-lua/everything/ways/sound_connections.lua Rules: of sheet
-lua/everything/ways/spectrogram.lua Playing: view changes open track length position is_playing go
-lua/everything/ways/spectrogram.lua Options: tiles look path_of peaks_of view_of
-lua/everything/ways/spectrogram.lua Spectrograms: other plays
-lua/everything/ways/table.lua Options: tools open_database path_of coloring view_of
-lua/everything/ways/table.lua One: name changed grid shown choosers
-lua/everything/ways/table.lua Choice: has_names reads
-lua/everything/ways/table.lua -: text file
-lua/everything/ways/trash.lua Of: id shows kind labels shown origin elsewhere
-lua/everything/ways/trash.lua Elsewhere: things where
-lua/everything/ways/trash.lua Item: thing folder name origin called trashed at mark
-lua/everything/web_access.lua Entry: is_folder path device number born allow block
-lua/everything/web_access.lua Access: may allow has_own forget changes
-lua/everything/web_access.lua Options: settings allow files saving path log
-lua/everything/web_loading.lua Options: network settings allow files saving unix_time log state cache path_of place_of read_picture
-lua/everything/web_loading.lua Loading: access get way drawn
-lua/everything/web_page.lua Beginning: folder documents name notebooks shows can_change files removed edits models fonts waveforms spectrograms
-lua/everything/web_page.lua Options: web port places bases devices keep begin search tiles colors boards script look background
-lua/everything/web_rules.lua Settings: allow block
-lua/everything/window_history.lua Options: record name at lists history failed saved step
-lua/everything/window_history.lua Past: did changed close kept
-lua/everything/window_history.lua Stamp: id time order trouble
-lua/everything/window_states.lua Rect: x y w h
-lua/everything/window_states.lua Cover: rects fade
-lua/everything/window_states.lua Member: covers
-lua/everything/window_states.lua State: names is_over holes key
-lua/everything/window_states.lua Options: stands wake now_ms
-lua/everything/window_states.lua States: join leave focus of look move
-lua/everything/words.lua Options: zone unix_time
-lua/everything/words.lua Words: of
-lua/everything/written.lua Entry: texts how more is_unsaved seen
-lua/everything/written.lua Begun: number go_on steps whole failed
-lua/everything/written.lua Fresh: before
-lua/everything/written.lua Live: key name number waiting since
-lua/everything/written.lua Options: journal saved unix_time now_ms wake changed trouble
-lua/everything/written.lua Written_: stands took left forget unsaved is_unsaved texts heard adopt before closed settle moved out
+lua/pdog/application_source.lua Options: id label scope tools load say
+lua/pdog/arranged.lua Contents: keys mark
+lua/pdog/arranged.lua Filing: is_down fits
+lua/pdog/arranged.lua Arranged: show came changed knows hold count total key_at has index_of stays
+lua/pdog/arranging.lua Part: id name label wide of with measured bar summed whole set offered
+lua/pdog/arranging.lua Choice: id label days from to has one many
+lua/pdog/arranging.lua Group: id label name is choices of
+lua/pdog/arranging.lua Kind: id label parts groups sort layout has_folders
+lua/pdog/arranging.lua TypedPiece: from to colon conditions word
+lua/pdog/arranging.lua Suggestion: label note from_byte to_byte text
+lua/pdog/arranging.lua Reading: left all stop
+lua/pdog/arranging.lua Read: known want stop
+lua/pdog/arranging.lua Supply: name is_folder value said properties text want there reading is_read pieces suggest offers
+lua/pdog/arranging.lua Line: label text
+lua/pdog/arranging.lua Summed: kinds lines unread
+lua/pdog/arranging.lua Opened: supply again close
+lua/pdog/arranging.lua More: kind label open
+lua/pdog/arranging.lua Arranged: sort filter layout
+lua/pdog/arranging.lua Clock: now
+lua/pdog/ask_notices.lua Options: notifier list says open now_ms wake
+lua/pdog/ask_notices.lua Notices: follow stop
+lua/pdog/asked.lua Action: id args ticket
+lua/pdog/asked.lua Asked: paths action given token
+lua/pdog/asked.lua Options: files directory unix_time random
+lua/pdog/asked.lua Tools: written kind
+lua/pdog/asked.lua Asking: put take
+lua/pdog/asks.lua Who: name directory
+lua/pdog/asks.lua Asker: input who known gone finish
+lua/pdog/asks.lua How: shows question closing is_new
+lua/pdog/asks.lua Ask: path name how since is_gone
+lua/pdog/asks.lua Options: path_of read_file forget write_out changed unix_time now_ms wake
+lua/pdog/asks.lua Asks: begin row closed seen list says
+lua/pdog/board_files.lua One: there thing
+lua/pdog/board_files.lua Wanted: id path x y w h is_seen
+lua/pdog/board_files.lua Live: path nest
+lua/pdog/board_files.lua BoardFiles: held enter file look open close path_on
+lua/pdog/board_views.lua What: file text format
+lua/pdog/board_views.lua ToChange: file format edits
+lua/pdog/board_views.lua Changed: content unfit
+lua/pdog/board_views.lua BoardViews: change read
+lua/pdog/bookmark_import.lua Profile: name reads
+lua/pdog/bookmark_import.lua Browser: id label profiles read
+lua/pdog/bookmark_import.lua Options: path_of read_file shown
+lua/pdog/bookmark_import.lua BookmarkImport: actions_of
+lua/pdog/character_names.lua Options: read_file memory root
+lua/pdog/chat_pieces.lua Piece: next
+lua/pdog/checking_backgrounds.lua Options: read home told
+lua/pdog/checking_backgrounds.lua Checking: check
+lua/pdog/confirm.lua Field: label
+lua/pdog/confirm.lua Options: now_ms seen bindings windows person log
+lua/pdog/confirm.lua Other: text is_destructive run
+lua/pdog/confirm.lua Asked: field typed other is_destructive is_ready closed question about yes run
+lua/pdog/copies.lua Tool: id run
+lua/pdog/copies.lua Switch: is_on set days
+lua/pdog/copies.lua Others: is_on set name_of leaves_out
+lua/pdog/copies.lua Options: history reach path_of shown read_file file_with open_list open confirm settings say front place_of mark switch others small now_ms wake unix_time
+lua/pdog/copies.lua Copies: known offered_of tools show is_on clear heard watch offered actions_of restore
+lua/pdog/copies.lua -: copy offered
+lua/pdog/deleting.lua Item: path told_by through
+lua/pdog/deleting.lua From: say
+lua/pdog/deleting.lua Options: folder trash file_system_of confirm shown deleted busy cancel_key now_ms wake
+lua/pdog/deleting.lua As: question yes first
+lua/pdog/deleting.lua Deleting: ask stop
+lua/pdog/deleting.lua Counted: links files folders bytes kind leads_to
+lua/pdog/deleting.lua Now: from running
+lua/pdog/deleting.lua -: path folder on
+lua/pdog/desktop_palette.lua Options: windows person bindings blurs log
+lua/pdog/desktop_presentation.lua Tool: id run
+lua/pdog/desktop_presentation.lua Options: states tabs_above windows person bindings hands beside tools blurs picture_of now_ms log
+lua/pdog/desktop_presentation.lua Fitting: sign count
+lua/pdog/desktop_presentation.lua Stand: raw make
+lua/pdog/device_helpers.lua Options: settings list kept
+lua/pdog/disk.lua Inside: path within names
+lua/pdog/disk.lua Place: address names
+lua/pdog/document_formats.lua Reading: reader format
+lua/pdog/doing.lua BackPlace: thing folder_at name
+lua/pdog/doing.lua Files: trashed carry key is_in_trash put_in_trash put_back copy pack
+lua/pdog/doing.lua New: name is_folder write
+lua/pdog/doing.lua Options: files reach types is_wanted moved changed path_of many move_all
+lua/pdog/doing.lua Doing: link unpack pack actions_of move copy remove add add_all put_in_trash put_back again
+lua/pdog/doing.lua Step: folder_at name to_name is_back told_by noted
+lua/pdog/doing.lua NewLink: name leads_to told_by
+lua/pdog/drafted.lua Draft: text base
+lua/pdog/drafted.lua Options: tools look field
+lua/pdog/drafted.lua Drafted: look text set clear compare out back
+lua/pdog/drawing_models.lua Held: key opened sent waits used_ms
+lua/pdog/drawing_models.lua All: held
+lua/pdog/drawing_models.lua Options: tools memory opening on_disk written path_of is_alone kept most_bytes set_of opens
+lua/pdog/drawn_document.lua Web: may read
+lua/pdog/drawn_document.lua Options: tools picture_of colorer languages read_picture web path_of screen
+lua/pdog/drop_surface.lua Options: windows person stands seen takes take problem log now_ms wake
+lua/pdog/drop_surface.lua DropSurface: open close
+lua/pdog/dropping.lua Options: keys can_link holds trashes
+lua/pdog/dropping.lua Drops: carry verb text
+lua/pdog/editing_pictures.lua Content: id bytes digest from wanted trashed other
+lua/pdog/editing_pictures.lua Made: count all order
+lua/pdog/editing_pictures.lua ToPut: file content trashes
+lua/pdog/editing_pictures.lua Rendered: bytes is_png format said from
+lua/pdog/editing_pictures.lua Options: tools open cropping without made originals pixels
+lua/pdog/encoded.lua Options: around language saved
+lua/pdog/encoded.lua Encoded: use earlier read replace bytes is_known begins packed ended is_plain on top actions out
+lua/pdog/encoded_file.lua Options: tools look encoding begins
+lua/pdog/encoded_file.lua Encoded_file: look again
+lua/pdog/eyedropper.lua Options: windows person stands take_screens picture_of style colors write now_ms wake log say
+lua/pdog/eyedropper.lua Snapshot: list scale
+lua/pdog/eyedropper.lua Read: color
+lua/pdog/eyedropper.lua View: x y w h read hint
+lua/pdog/eyedropper.lua Point: x y is_here drawn is_stale
+lua/pdog/file_at.lua Options: reach types shows at
+lua/pdog/file_at.lua At: look sign
+lua/pdog/file_properties.lua Parts: pictures memory
+lua/pdog/file_search.lua Skipped: bytes hidden ignored binary encoded large unreadable
+lua/pdog/file_search.lua Found: path name content matches
+lua/pdog/file_search.lua Options: tools folder most_bytes index
+lua/pdog/file_search.lua Place: index below
+lua/pdog/files_between.lua Options: reach folder place
+lua/pdog/files_between.lua Side: open names written
+lua/pdog/files_here.lua Options: between packing open_inside room wake now_ms copy reach folder trash
+lua/pdog/finder.lua Known: at name is_folder note
+lua/pdog/finder.lua Listed: title help nothing ask
+lua/pdog/finder.lua Keys: shown listen
+lua/pdog/finder.lua Conditions: suggest tokens
+lua/pdog/finder.lua Options: conditions keys message list wants words show quit reopen sources chosen wake complete open small seen blank now_ms takes take closed
+lua/pdog/finder.lua Finder: listed words close copy
+lua/pdog/finder.lua -: source asked place
+lua/pdog/finding_in_files.lua Options: search coloring
+lua/pdog/finding_in_files.lua Matched: match content
+lua/pdog/finding_in_files.lua Language: name outer code
+lua/pdog/folder_steps.lua How: at sort filter
+lua/pdog/folder_steps.lua Options: list clock follow read
+lua/pdog/folder_steps.lua PlaceOptions: at_of seen
+lua/pdog/folder_steps.lua Places: read named
+lua/pdog/following.lua Options: reach path_of now_ms wake
+lua/pdog/following.lua Folder: by_name names is_due is_begun waiting count running
+lua/pdog/following_files.lua Options: files follow at_of
+lua/pdog/font_shown.lua Options: confirm say name_of shown
+lua/pdog/font_views.lua Section: name first count
+lua/pdog/font_views.lua ToDescribe: file index
+lua/pdog/font_views.lua Described: faces names face sections
+lua/pdog/font_views.lua Codes: codes
+lua/pdog/font_views.lua Named: names
+lua/pdog/font_views.lua Letters: text path left top width height
+lua/pdog/font_views.lua FontViews: describe names letters
+lua/pdog/graph_view.lua Reader: kind_of read
+lua/pdog/graph_view.lua Options: around graph name wrote
+lua/pdog/graph_view.lua Line: key node part index
+lua/pdog/graph_view.lua GraphView: page large plane ask search
+lua/pdog/handed_over.lua Dropped: given spot
+lua/pdog/held.lua Options: small_at small most_bytes now_ms wake
+lua/pdog/held.lua Held: over leave of
+lua/pdog/held.lua Now: given read stop is_gone
+lua/pdog/hiding.lua Options: set_hidden stage sound
+lua/pdog/hiding.lua Hiding: set
+lua/pdog/history.lua Step: id text order time trouble
+lua/pdog/history.lua Source: name at steps go
+lua/pdog/history.lua Handle: changed close
+lua/pdog/history.lua Record: add edited known listing unix_time at title
+lua/pdog/history.lua Options: tools unix_time
+lua/pdog/history.lua KnownEdit: id time
+lua/pdog/history.lua Told: row sign
+lua/pdog/history.lua Entry: number source rows
+lua/pdog/history_rows.lua Changes: rows gone
+lua/pdog/history_rows.lua Listing: list find_one follow_changes
+lua/pdog/indexed_folders.lua Entry: path is_paused
+lua/pdog/indexed_folders.lua Settings: is_automatic private folders
+lua/pdog/indexed_folders.lua Open: entry index name counts bytes is_due stopped
+lua/pdog/indexed_folders.lua Offer: why
+lua/pdog/indexed_folders.lua Info: path said is_paused is_done bytes private replaced
+lua/pdog/indexed_folders.lua Options: tools settings folder_at is_folder open_index place_of prepare directory list_files power room most_followed read_text most_searched read_properties log
+lua/pdog/indexed_folders.lua IndexedFolders: place offer can_add add remove deleted pause list info is_automatic problem close changes
+lua/pdog/indexed_window.lua Options: folders shown bytes open_settings seen bindings windows person log
+lua/pdog/installing_fonts.lua Found: own other
+lua/pdog/installing_fonts.lua Installing: folder path_of can find free ready shown
+lua/pdog/installing_fonts.lua Options: files home folder files_of path_of
+lua/pdog/journal.lua Disk: read replace begin remove part freed list
+lua/pdog/journal.lua New: is edit
+lua/pdog/journal.lua More: is edit
+lua/pdog/journal.lua Undo: is
+lua/pdog/journal.lua Redo: is
+lua/pdog/journal.lua Written: of name saved
+lua/pdog/journal.lua Other: of name number
+lua/pdog/journal.lua Source: bytes line
+lua/pdog/keeping.lua Move: key from to
+lua/pdog/keeping.lua Source: key key_at at name is_missing look follow moved hold
+lua/pdog/keeping.lua Keeping: key key_at at name is_missing look follow moved hold
+lua/pdog/kept_on_disk.lua Record: id path token state used was
+lua/pdog/kept_on_disk.lua Move: key from to
+lua/pdog/kept_on_disk.lua Options: status volume list read write random follow is_in_trash now_ms wake unix_time log
+lua/pdog/kept_on_disk.lua Kept: key_at path_of name_of is_missing look moved met follow hold count settle
+lua/pdog/kept_on_disk.lua -: count until_ms
+lua/pdog/key_setting.lua Options: own bound name keep
+lua/pdog/key_setting.lua Listening: says hear changed
+lua/pdog/key_setting.lua Setter: listen
+lua/pdog/known_names.lua Hit: name is_folder folder_names title
+lua/pdog/known_names.lua Known: whole is_whole find
+lua/pdog/known_names.lua Titled: of reads read
+lua/pdog/known_names.lua KnownNames: of
+lua/pdog/known_names.lua Listed: folder_names names is_folder folded starts changed_at has_folders rules titles versions
+lua/pdog/known_names.lua Root: by_path count is_whole used running waiting
+lua/pdog/known_names.lua Tools: unix_time
+lua/pdog/known_names.lua Options: tools listing titled
+lua/pdog/known_names.lua ToRead: at path file
+lua/pdog/known_names.lua Counted: count
+lua/pdog/list_steps.lua Options: order at_of key_of name_of is_closed
+lua/pdog/list_view.lua Small: kept key
+lua/pdog/list_view.lua Options: search blank values
+lua/pdog/list_view.lua Feed: kind at_of key_of sample reload ask measured find control progress sign
+lua/pdog/list_view.lua RowSign: text label state
+lua/pdog/list_view.lua RowControl: sign label is_on is_going press
+lua/pdog/list_view.lua RowProgress: share seek wave live
+lua/pdog/list_view.lua Said: sort filter layout
+lua/pdog/list_view.lua Has: supply thing
+lua/pdog/list_view.lua Order: count key_at index_of
+lua/pdog/list_view.lua Shown: view came changed is_closed order how redraw
+lua/pdog/list_view.lua -: small size shown
+lua/pdog/listed.lua Glance: count names
+lua/pdog/listed.lua Known: names is_folder sizes times hidden marks
+lua/pdog/listed.lua Listed: status names index is_folder size changed_at mark thing had
+lua/pdog/listed_here.lua Disk: outline glance
+lua/pdog/listed_here.lua Options: disk reached reach types path_of
+lua/pdog/listed_here.lua Here: list glance
+lua/pdog/listed_sounds.lua Options: tools graph windows called
+lua/pdog/listed_sounds.lua Known: row sign
+lua/pdog/listing_source.lua Options: id label scope said kind shows written list at_of open
+lua/pdog/listing_source.lua Fitting: row fit
+lua/pdog/look.lua Options: first settings
+lua/pdog/look.lua Looks: blurs by_desktop redress follow holds note
+lua/pdog/look_changes.lua Options: look again fields write
+lua/pdog/look_changes.lua Step: back forth kept
+lua/pdog/look_changes.lua Part: names before after
+lua/pdog/look_changes.lua Changing: by said change change_all arrange arrange_all usual has_own moved
+lua/pdog/look_layers.lua Look: set own placed holds seen seen_in scheme is_dark blurs can_blur by_desktop redress
+lua/pdog/looking.lua Root: at name folder path
+lua/pdog/looking.lua Found: thing places line rank
+lua/pdog/looking.lua Walk: root list place known
+lua/pdog/looking.lua Options: tools reach types roots read_properties folder_at index names titled kind_of
+lua/pdog/looking.lua Only: these with_inside
+lua/pdog/looking.lua Wanted: all below
+lua/pdog/many.lua Last: id list verb
+lua/pdog/many.lua Tools: unix_time now_ms wake
+lua/pdog/measuring.lua Options: changed written
+lua/pdog/measuring.lua Pass: root uses state why files stop
+lua/pdog/measuring.lua Measured: want again stop is_running says notes use
+lua/pdog/model_files.lua Options: files read_model wake
+lua/pdog/model_files.lua ModelFiles: on_disk reached
+lua/pdog/model_views.lua Camera: name field pose half
+lua/pdog/model_views.lua Lack: text is_minor
+lua/pdog/model_views.lua ToPreview: file side
+lua/pdog/model_views.lua Run: at stride kind parts is_normalized
+lua/pdog/model_views.lua Part: mode count indices position normal color uv vertex_end index_end base_color alpha_mode alpha_cutoff is_double_sided is_unlit image wrap_u wrap_v uv_transform magnify minify between_levels
+lua/pdog/model_views.lua Draw: part matrix is_mirrored
+lua/pdog/model_views.lua Described: least most scale center vertex_bytes index_bytes parts draws images lacks cameras front
+lua/pdog/model_views.lua Piece: file at
+lua/pdog/model_views.lua ToTexture: file image size
+lua/pdog/model_views.lua ModelViews: limits small describe texture
+lua/pdog/moving_levels.lua Look: wave rate
+lua/pdog/moving_levels.lua Display: kind shape scale
+lua/pdog/moving_levels.lua Options: timers now_ms display look sounds changed
+lua/pdog/moving_levels.lua Moving: values
+lua/pdog/mpris_service.lua Options: stage bus instance soon
+lua/pdog/mpris_service.lua Value: signature text write
+lua/pdog/mpris_service.lua Named: name value
+lua/pdog/nested.lua Options: person is_quiet window close
+lua/pdog/nested.lua Nested: element has_focus use close given within box controls
+lua/pdog/note_files.lua Days: title file folder
+lua/pdog/note_files.lua Folder: path name kind days
+lua/pdog/notes_source.lua Options: id label scope folders look has_texts path_of read open
+lua/pdog/notes_source.lua NoteFile: found folder from
+lua/pdog/notice.lua Options: seen bindings windows person now_ms wake log
+lua/pdog/offered.lua Group: label ids
+lua/pdog/on_plane.lua Filled: of mode insets
+lua/pdog/on_plane.lua OnPlane: pictures close plane zoom shape size page
+lua/pdog/one_playing.lua Handed: position volume is_muted speed is_playing
+lua/pdog/one_playing.lua Holder: at state stop look
+lua/pdog/one_playing.lua Remote: at name state length about play pause go set_volume stop step
+lua/pdog/one_playing.lua Told: changed leave
+lua/pdog/one_playing.lua Stage: begin leave hand remote watch sounds look
+lua/pdog/open_text.lua Since: of later
+lua/pdog/open_text.lua Coloring: since languages colorer language
+lua/pdog/open_text.lua Text: is_shared tools field page saved top out bytes file_bytes now is_settled recoded unsaved closing close actions history looked reload
+lua/pdog/open_text.lua View_: around field show mark is_changed recoded look_again
+lua/pdog/open_text.lua File: at waiting views state
+lua/pdog/open_text.lua State: given form theirs trouble is_again version hearers encoding noted
+lua/pdog/open_windows.lua Window: id at name folder type is_unsaved go_to
+lua/pdog/opener.lua Where: path
+lua/pdog/opener.lua Inside: path within
+lua/pdog/opener.lua Place: address
+lua/pdog/opener.lua Opener: open_inside open_place
+lua/pdog/opening.lua Options: place at kind home tools formats
+lua/pdog/opening.lua Kept: told_by folder
+lua/pdog/opening_boards.lua Tools: collect_for
+lua/pdog/opening_boards.lua Embedded: image why
+lua/pdog/opening_boards.lua Options: palette random tools readers read_picture picture_of font kind read_file things
+lua/pdog/opening_fonts.lua Options: reader path_of names
+lua/pdog/opening_models.lua Options: path_of opening files set_of
+lua/pdog/opening_pdf.lua Options: pdf path_of network saving tools screen fonts
+lua/pdog/opening_pictures.lua Shared: changes users own why stop
+lua/pdog/opening_pictures.lua Options: unreadable memory home open read png reading cropping pixels
+lua/pdog/origins.lua Options: attributes read_file
+lua/pdog/paced.lua Tools: now_ms after
+lua/pdog/paced.lua Paced: ask stop
+lua/pdog/pasting.lua Options: stays many reach types work key cancel_key busy download log wake now_ms open
+lua/pdog/pasting.lua Pasting: pack unpack download cut stop_copying add copy move put
+lua/pdog/pasting.lua Downloaded: name content properties
+lua/pdog/pasting.lua Copying: from running told
+lua/pdog/pasting.lua Cut: all numbers thing
+lua/pdog/picture_edits.lua Area: x y width height
+lua/pdog/picture_edits.lua Jpeg: way width height step_x step_y
+lua/pdog/picture_edits.lua Look: is_png is_jpeg formats jpeg
+lua/pdog/picture_edits.lua Wanted: file part is_bare is_png is_jpeg format step most_bytes number shapes
+lua/pdog/picture_edits.lua Made: id is_png format said
+lua/pdog/picture_edits.lua ToAdd: id folder name
+lua/pdog/picture_edits.lua ToReplace: id file
+lua/pdog/picture_edits.lua Before: id is_in_trash
+lua/pdog/picture_edits.lua PictureEdits: look make read add replace
+lua/pdog/picture_formats.lua How: format step most_bytes number
+lua/pdog/picture_formats.lua Format: id label words ending is_exact can_be_exact has_alpha moves note least
+lua/pdog/picture_formats.lua Step: id label words
+lua/pdog/playing_here.lua Voice: play pause go set_volume close is_playing is_over position length problem look peaks about
+lua/pdog/playing_here.lua Wanted: at volume speed
+lua/pdog/playing_here.lua Voices: first_volume after display show open
+lua/pdog/playing_here.lua Host: thing order redraw chosen
+lua/pdog/playing_here.lua Playing: control progress toolbars actions label close
+lua/pdog/playing_here.lua Current: key at name fields position volume is_muted speed dragged is_wanted is_ended said told
+lua/pdog/presentation.lua Tab: label is_shown is_unsaved show close drag
+lua/pdog/presentation.lua DropBeside: takes joins take
+lua/pdog/presentation.lua Control: sign tabs is_cut buttons run is_done id label lines more about is_kept at is_wide field done
+lua/pdog/presentation.lua Tool: id run
+lua/pdog/presentation.lua Point: x y
+lua/pdog/presentation.lua Passing: under lifted copied takes over take
+lua/pdog/presentation.lua Around: root is_part
+lua/pdog/presentation.lua Options: around spot person title kept view first page seen controls press hover remembered remember restored came_forward used passing closed
+lua/pdog/presentation.lua Window: state add come is_front replace open_chooser close forget go_to come_forward set_title size reshape copy copied clipboard at box open_menu pan move maximize drag tools
+lua/pdog/presentation.lua PaletteOptions: title kept page pictures commands hear seen takes take closed
+lua/pdog/presentation.lua PaletteWindow: close copy
+lua/pdog/presentation.lua Offer: id label is_destructive
+lua/pdog/presentation.lua Beside: actions run options side things window person close open
+lua/pdog/presentation.lua NestIn: options person window close open
+lua/pdog/presentation.lua Presentation: open
+lua/pdog/program.lua Shipped: anywhere sources changes offers groups people bindings drops slots layout blank
+lua/pdog/program.lua Indexes: folders open
+lua/pdog/program.lua Notebooks: has set has_texts
+lua/pdog/program.lua Anywhere: keys hint
+lua/pdog/program.lua General: of label id run first by asked
+lua/pdog/program.lua Options: remote licenses notifier capture_screen move_all open_inside open_place room packing list measure mount_image file_system_of versions stands origin_of open_link is_gone keeping download target_of color_dialog palette pick_color lists notebooks anywhere sources indexes copies places properties conditions hold_ending clock written open_with reach types ways look settings applied share windows person person_of trash shown file_with follow home own read_file kind make_folders copy folder find journal history unix_time now_ms wake log
+lua/pdog/program.lua Program: look_again act capture_screen dropped stays start say notify asked quit finish open_list open front confirm small search
+lua/pdog/program.lua Recent: key is_folder
+lua/pdog/program.lua -: given spot
+lua/pdog/reach.lua Found: at type value holds
+lua/pdog/reach.lua Got: value holds
+lua/pdog/reach.lua Reach: find call follow types
+lua/pdog/reading_boards.lua Options: tools readers side
+lua/pdog/recently_closed.lua Entry: at name as state
+lua/pdog/recently_closed.lua Last: name run
+lua/pdog/recently_closed.lua Options: saved unix_time
+lua/pdog/recently_closed.lua Closed: add all take moved forget out at name as state
+lua/pdog/recognized.lua Format: id check
+lua/pdog/remote_files.lua What: folder name told_by
+lua/pdog/remote_files.lua Put: name
+lua/pdog/remote_files.lua ToCopy: folder name told_by to to_name
+lua/pdog/remote_files.lua Copied: losses
+lua/pdog/remote_files.lua RemoteFiles: put_in_trash copy
+lua/pdog/remote_pictures.lua Wanted: may
+lua/pdog/remote_pictures.lua Options: to secure tools files saving folder unix_time log
+lua/pdog/remote_pictures.lua RemotePictures: get
+lua/pdog/remote_pictures.lua Fetching: address hears stop wanted
+lua/pdog/remote_pictures.lua -: path size at
+lua/pdog/remote_places.lua Saved: name address
+lua/pdog/remote_places.lua Options: remote saved save forget again
+lua/pdog/remote_places.lua Action: id run
+lua/pdog/remote_places.lua Places: shown says actions address_of name folder
+lua/pdog/remote_source.lua Options: id label scope saved open
+lua/pdog/remote_source.lua Made: source listed
+lua/pdog/rendered_texts.lua What: format text file is_once from
+lua/pdog/rendered_texts.lua Beginning: format file
+lua/pdog/rendered_texts.lua Rendered: html css next
+lua/pdog/rendered_texts.lua Block: format text number
+lua/pdog/rendered_texts.lua Picture: format file address is_once
+lua/pdog/rendered_texts.lua RenderedTexts: read read_beginning
+lua/pdog/rendering_texts.lua Web: may get allow
+lua/pdog/rendering_texts.lua Held: format file changed size document
+lua/pdog/rendering_texts.lua Options: tools path_of web can_change
+lua/pdog/repository_signs.lua Signs: status place is_there look stop
+lua/pdog/repository_signs.lua Following: follow
+lua/pdog/repository_signs.lua -: text label state place
+lua/pdog/saved_searches.lua Place: name empty
+lua/pdog/saved_searches.lua Options: store tools look path_of folder roots begin
+lua/pdog/saved_searches.lua SavedSearches: all at_of has save remove changed named source
+lua/pdog/saved_searches.lua About: these with_inside keys
+lua/pdog/saved_searches.lua Stale: these with_inside keys
+lua/pdog/saved_searches.lua Made: listing changed
+lua/pdog/search.lua Match: at name is_folder places line rank
+lua/pdog/search.lua Wanted: words reads
+lua/pdog/search.lua Asked: source words
+lua/pdog/search.lua Row: key label note is_first fit opens copies
+lua/pdog/search.lua Search: sources ask find
+lua/pdog/search_rows.lua Changes: rows gone
+lua/pdog/search_rows.lua Listing: list find_one follow_changes
+lua/pdog/seen.lua Help: problems completion explanations
+lua/pdog/seen.lua Backdrop: window finder menu marking panel
+lua/pdog/seen.lua Background: file mode scale insets
+lua/pdog/seen.lua ListLook: sort filter layout
+lua/pdog/seen.lua Document: sheet ink pale line accent raised letters halo color wide
+lua/pdog/seen.lua Seen: readable background insets document search folder data text table cells unknown palette sharing picture behind through lists help editor model font colors marking panel backdrop line round window seen_in checkers control one other
+lua/pdog/seen.lua -: fill line
+lua/pdog/serving_fonts.lua Line: running waits
+lua/pdog/serving_fonts.lua Options: line tools reader path_of names
+lua/pdog/serving_spectrograms.lua Options: path_of open tiles look written tools
+lua/pdog/serving_spectrograms.lua Open: of used_ms
+lua/pdog/serving_waveforms.lua Options: path_of peaks_of
+lua/pdog/set_parts.lua MoreOptions: names kind_of of follow key_of suggest
+lua/pdog/set_parts.lua Options: of came at_once
+lua/pdog/set_parts.lua Read: known want again stop
+lua/pdog/set_properties.lua Options: kept path_of at_of folder kinds find where today
+lua/pdog/set_properties.lua Unnamed: item at
+lua/pdog/set_properties.lua Kept: at name
+lua/pdog/set_properties.lua SetProperties: key_of of actions_of source kind_of names follow suggest
+lua/pdog/set_properties.lua Step: key on taken put
+lua/pdog/settings.lua Options: description read write problem told now_ms wake
+lua/pdog/settings.lua Settings: now follow fields is_readable change again applied out restore changed
+lua/pdog/settings.lua Change: names value added
+lua/pdog/shared_folder.lua Thrown: path told_by
+lua/pdog/shared_folder.lua History: written count
+lua/pdog/shared_folder.lua Change: copy trash at keep
+lua/pdog/shared_folder.lua Options: folder path history tools change
+lua/pdog/shared_folder.lua Shared: folder files removed originals path_of
+lua/pdog/shared_folder.lua Place: folder path
+lua/pdog/shared_folder.lua Back: path name
+lua/pdog/shared_notebooks.lua Shared: names name kind path days
+lua/pdog/shared_notebooks.lua Places: folders roots path_of read
+lua/pdog/sharing.lua Settings: is_on listen port addresses
+lua/pdog/sharing.lua Sharing: settings change handing problem bases stop changes
+lua/pdog/sharing.lua Options: settings prepare serve addresses log
+lua/pdog/sharing_window.lua Options: sharing shown is_folder open_settings memory seen bindings windows person log
+lua/pdog/shelf.lua Options: history folder reach things place_of kind size read_file lasts is_in_trash copies offered_of file_with offer say later keep
+lua/pdog/shelf.lua OnShelf: holds real can_cut offered take add actions_of stays moved
+lua/pdog/shelf.lua Left: copy now is_back
+lua/pdog/shelf_folder.lua Item: copy name path at written
+lua/pdog/shelf_folder.lua Options: history folder_at path_of now find tools
+lua/pdog/shelf_folder.lua ShelfFolder: folder items item read follow
+lua/pdog/shipped.lua Beside: id side
+lua/pdog/shipped.lua Counts: property one many
+lua/pdog/shipped.lua Person: sign question about label asks is_here is_last is_apart words
+lua/pdog/shipped.lua Source: label scope
+lua/pdog/side_preview.lua Current: at one why
+lua/pdog/side_preview.lua Facts: count summed actions
+lua/pdog/side_preview.lua -: thing own w by
+lua/pdog/smalls.lua Kept: around forget
+lua/pdog/smalls.lua Options: kept glance reach types ways side most_bytes target_of looked
+lua/pdog/smalls.lua One: at small number ask
+lua/pdog/smalls.lua Smalls: forget small small_at again
+lua/pdog/sound_connections.lua Thing: key gives kind name about icon_name process_number application_id program_file other_side is_busy
+lua/pdog/sound_connections.lua Connection: from to is_busy made_by
+lua/pdog/sound_connections.lua Graph: things lines remembered
+lua/pdog/sound_connections.lua KeptLine: from to remembered
+lua/pdog/sound_connections.lua Shown: things lines kept
+lua/pdog/sound_connections.lua Tile: key thing members column title small group x y w h
+lua/pdog/sound_connections.lua Pair: from to
+lua/pdog/sound_connections.lua Line: key from to is_busy made_by pairs remembered
+lua/pdog/sound_connections.lua Group: key thing title x y w h
+lua/pdog/sound_connections.lua Laid: tiles by_key lines groups w h
+lua/pdog/sound_connections.lua Others: hears
+lua/pdog/sound_connections.lua Unit: tiles group row was
+lua/pdog/sound_peaks.lua Options: open files memory place_of cache most_bytes unix_time log
+lua/pdog/sound_peaks.lua Service: of wave
+lua/pdog/sound_peaks.lua Entry: stamp peaks is_settled used hearing wave
+lua/pdog/sound_peaks.lua Kept: bytes seen_at
+lua/pdog/sound_rows.lua Changes: rows gone
+lua/pdog/sound_rows.lua Listing: list find_one follow_changes
+lua/pdog/sound_spectrograms.lua Options: memory now_ms wake
+lua/pdog/sound_spectrograms.lua Piece: samples from count first windows done
+lua/pdog/sound_spectrograms.lua Making: key strip first per each stride windows asked done pieces hearing stop is_over is_working
+lua/pdog/sound_spectrograms.lua Wanted: key first per columns hearing
+lua/pdog/sound_spectrograms.lua Kept: strip used
+lua/pdog/sound_spectrograms.lua Spectrogram: width height per rate picture close
+lua/pdog/sound_spectrograms.lua Service: of
+lua/pdog/sound_voices.lua Options: open play path_of facts first_volume after display show peaks
+lua/pdog/sources.lua Entry: item fit opens copies
+lua/pdog/sources.lua Asked: ask
+lua/pdog/sources.lua Tools: copy
+lua/pdog/sources.lua Source: id label scope asked open
+lua/pdog/sources.lua Use: weight at
+lua/pdog/sources.lua Uses: clock uses
+lua/pdog/sources.lua State: typed order all
+lua/pdog/sources.lua Chosen: choose score
+lua/pdog/squares.lua Area: size smaller_count
+lua/pdog/squares.lua Areas: area children parent name enter version
+lua/pdog/squares.lua Options: areas plane choice list rule label written letter changed open size root
+lua/pdog/squares.lua Squares: thing keep_still root pointed key_of leave
+lua/pdog/squares.lua Laid: key size is_more count x y w h
+lua/pdog/squares.lua Rect: key of look text x y w h
+lua/pdog/squares.lua Pin: key x y
+lua/pdog/squares.lua -: x y unit
+lua/pdog/starting/answers.lua Options: serve path wake now_ms log read_input
+lua/pdog/starting/answers.lua Answers: stop
+lua/pdog/starting/answers.lua One: result heard is_gone who known
+lua/pdog/starting/anywhere.lua Options: sys source
+lua/pdog/starting/asking.lua Options: sys
+lua/pdog/starting/bookmarks.lua Options: files random open_database cache home config tools properties kept store path_of
+lua/pdog/starting/calling.lua Options: c memory source log exit environment execute read_input write
+lua/pdog/starting/checkers.lua Options: sys settings languages path_of
+lua/pdog/starting/checking_names.lua Options: sys log look settings home say
+lua/pdog/starting/clipboard.lua Options: sys log state zone say file_name
+lua/pdog/starting/fonts.lua Options: sys root
+lua/pdog/starting/given_files.lua Options: sys
+lua/pdog/starting/indexes.lua Indexes: folders names close
+lua/pdog/starting/indexes.lua Options: sys log state settings properties notebook_folders
+lua/pdog/starting/kept.lua Kept: on_disk keeping
+lua/pdog/starting/kept.lua Options: sys state saving reach follow is_in_trash log
+lua/pdog/starting/lenses.lua Options: sys windows person settings log
+lua/pdog/starting/lists.lua Options: sys sounds trash folder interval_ms open reach written say notify
+lua/pdog/starting/main.lua ComputerOptions: root app_id name log libraries index_keeping mixer_name
+lua/pdog/starting/main.lua Outside: root is_linux computer exit execute write
+lua/pdog/starting/media_controls.lua Options: stage path_of bus wake now_ms unix_time
+lua/pdog/starting/models.lua Models: opening files way limits
+lua/pdog/starting/models.lua Options: sys look settings path_of
+lua/pdog/starting/notebooks.lua Notebooks: folders
+lua/pdog/starting/notebooks.lua Options: sys settings
+lua/pdog/starting/passing.lua Few: c memory
+lua/pdog/starting/passing.lua Outside: root arguments is_linux getenv exit execute read_file read_input write
+lua/pdog/starting/passing.lua Start: log source state web can_change dropped named action arguments
+lua/pdog/starting/popups.lua Options: sys settings
+lua/pdog/starting/remote.lua Remote: place remote places saved close
+lua/pdog/starting/remote.lua Options: sys root state log confirm changed settings again
+lua/pdog/starting/repositories.lua Options: sys path_of log
+lua/pdog/starting/running.lua Options: sys path_of
+lua/pdog/starting/schemas.lua Schemas: data settings list kept loading
+lua/pdog/starting/schemas.lua Options: sys root log state look settings saving home path_of
+lua/pdog/starting/search_sources.lua Options: sys zone
+lua/pdog/starting/search_sources.lua SearchSources: notes
+lua/pdog/starting/search_sources.lua NoteOptions: folders look has_texts path_of read open
+lua/pdog/starting/sharing.lua Options: sys character_names log state source home saving settings look reach types disk trash models ways coloring schemas sources notebook_folders index_of
+lua/pdog/starting/software.lua Software: running_at listed
+lua/pdog/starting/software.lua Options: sys home
+lua/pdog/starting/sound_connections.lua Sounds: listing
+lua/pdog/starting/sound_connections.lua Options: sys open saving state log
+lua/pdog/starting/thumbnails.lua Options: sys settings log path_of ways
+lua/pdog/starting/ways.lua Spectrograms: tiles look
+lua/pdog/starting/ways.lua Ways: list stage peaks_of spectrograms metadata cropping letters blank
+lua/pdog/starting/ways.lua Options: sys things properties character_names saving settings person coloring schemas loading families unreadable home path_of folder open at_of_path index_of wave_color log repositories above picture_of
+lua/pdog/stepping.lua Known: at name
+lua/pdog/stepping.lua Stepping: step position count go glance follow out
+lua/pdog/tabs.lua Group: id list front rank
+lua/pdog/tabs.lua Slot: group index
+lua/pdog/tabs.lua Opening: first is_done waiting
+lua/pdog/tabs.lua Options: open stands find quietly own_of takes take changed now_ms opens_in
+lua/pdog/tabs.lua Tabs: join left hold take state ending restored
+lua/pdog/task_source.lua Options: id label scope folders look path_of read open
+lua/pdog/text_colors.lua What: language around text
+lua/pdog/text_colors.lua Colors: names places
+lua/pdog/text_colors.lua TextColors: read outline
+lua/pdog/text_files.lua Form: mark ends
+lua/pdog/text_files.lua ToRead: id is_guess language
+lua/pdog/text_files.lua Read: content form written id is_guess sample
+lua/pdog/text_files.lua Reader: add finish next_id
+lua/pdog/text_files.lua Wrong: letter line
+lua/pdog/text_helping.lua NewText: name text
+lua/pdog/text_helping.lua Place: name text at_byte
+lua/pdog/text_helping.lua Change: from_byte to_byte text
+lua/pdog/text_helping.lua Run: text how
+lua/pdog/text_helping.lua Part: kind depth sign runs
+lua/pdog/text_helping.lua Choice: label about changes
+lua/pdog/text_helping.lua Problem: from_byte to_byte kind message
+lua/pdog/text_helping.lua Problems: problems
+lua/pdog/text_helping.lua Choices: choices
+lua/pdog/text_helping.lua Explanation: about
+lua/pdog/text_helping.lua TextHelping: list_problems list_fixes complete explain
+lua/pdog/texts_at.lua Open: field is_unsaved save
+lua/pdog/texts_at.lua Options: folder windows written at_of now_ms
+lua/pdog/texts_at.lua Texts: changed unsaved save
+lua/pdog/texts_at.lua One: path on field
+lua/pdog/thing.lua Thing: at seen type name value can
+lua/pdog/thing_window.lua Asked: from got
+lua/pdog/thing_window.lua Placing: label name got
+lua/pdog/thing_window.lua Asking: says question is_new accept give_up
+lua/pdog/thing_window.lua Places: now changed show add
+lua/pdog/thing_window.lua PlaceAction: id run
+lua/pdog/thing_window.lua Own: visits steps hand select is_place against write_out is_shared through find_in_files reshape size is_over text go_to_text is_unsaved save way id as thing moved renamed looked go_to come_forward out view close actions folder
+lua/pdog/thing_window.lua OpenWith: is_on set
+lua/pdog/thing_window.lua Cutting: has begin stop
+lua/pdog/thing_window.lua Origin: address is_link is_converted
+lua/pdog/thing_window.lua Look: seen seen_in is_dark changes
+lua/pdog/thing_window.lua Place: is_read_only windows gone left restored came_forward
+lua/pdog/thing_window.lua TabAction: id run
+lua/pdog/thing_window.lua Tabbing: list show closes actions open opens_in takes joins let_go take
+lua/pdog/thing_window.lua Trashing: at title is_in holds put_back empty
+lua/pdog/thing_window.lua Travel: again to known beside show into back up
+lua/pdog/thing_window.lua Apart: saved into opened
+lua/pdog/thing_window.lua Wanted: view views apart
+lua/pdog/thing_window.lua Program: travel steps_in tabs asking closing open_inside compare view_setting places save_as is_draft many sample unpack lead mount_image pack list measure follow_link move delete trash held restart history origin_of open_link kept_view keep_view color_dialog palette pick_color confirm download change_files cut stop_copying clock written share link_to applied reach types ways people bindings follow path_of can_cut is_missing file_with add edited texts adopt buttons layout look doing small small_again usage slots person_of now_ms log save open_with open find switch choose folders asked offer drops takes take quit most changes offers groups
+lua/pdog/thing_window.lua Offered: id what
+lua/pdog/thing_window.lua Lent: is_made content make
+lua/pdog/thing_window.lua Typed: at is_wide label field got
+lua/pdog/thing_window.lua -: actions run x y
+lua/pdog/things_at.lua Found: is name thing why
+lua/pdog/things_at.lua Options: reach types title
+lua/pdog/things_at.lua ThingsAt: find is_gone
+lua/pdog/trash_place.lua From: did
+lua/pdog/trash_place.lua Options: trash reach kind make_folders find confirm shown put_back remove delete
+lua/pdog/trash_place.lua TrashPlace: at is_in holds put_back empty take above
+lua/pdog/trash_place.lua -: thing folder name
+lua/pdog/travel.lua Options: types open before took quietly is_alone is_place visits
+lua/pdog/typed_conditions.lua Options: names kind_of recent today
+lua/pdog/typed_names.lua Piece: from to typed value value_from
+lua/pdog/typed_names.lua -: name
+lua/pdog/versions.lua Files: realpath read_file
+lua/pdog/versions.lua Options: source root files execute wake now_ms
+lua/pdog/versions.lua Versions: check restart finish
+lua/pdog/visits.lua Entry: at name view kept steps w h place
+lua/pdog/visits.lua Visits: left next went drop moved out
+lua/pdog/way.lua Brought: folder_at name
+lua/pdog/way.lua Change: text stop kept back forth
+lua/pdog/way.lua Drawing: person size high seen
+lua/pdog/way.lua Small: count table drawn picture text is_shaped way
+lua/pdog/way.lua SmallOf: at name reach types part
+lua/pdog/way.lua Held: name small
+lua/pdog/way.lua Hovered: key small
+lua/pdog/way.lua Given: name type write
+lua/pdog/way.lua Shown: text set
+lua/pdog/way.lua Applying: held changed save close
+lua/pdog/way.lua Rendered: content format summary
+lua/pdog/way.lua Applied: description problem copied open
+lua/pdog/way.lua ChangeFiles: copy remove
+lua/pdog/way.lua Nest: element has_focus enter close
+lua/pdog/way.lua Against: name follow
+lua/pdog/way.lua ViewSetting: value set
+lua/pdog/way.lua Default: label is_now set
+lua/pdog/way.lua Around: view_setting against knows save_as is_draft is_missing follow_link color_dialog pick_color kept_view keep_view confirm change_files version is_still press drag_of refuse is_derived format timers files list measure is_cut sample arrange steps_in arrange_all clock written opens link_to frame nest goes_on applied thing part saved reach types person kept now_ms log say begins read read_again replace note label key sign at follow add put_in_trash seen small small_again did keep copy copied edited run
+lua/pdog/way.lua IndexInfo: said is_done
+lua/pdog/way.lua Indexing: can_add add searched info open
+lua/pdog/way.lua Files: path texts open
+lua/pdog/way.lua Searching: set_text page out actions ask again close
+lua/pdog/way.lua Tool: press stays id says begin finish give_up
+lua/pdog/way.lua Many: folder_at status is_folder count at name thing
+lua/pdog/way.lua Manys: of whole
+lua/pdog/way.lua Things: steps has held at chosen choose came renamed over hover
+lua/pdog/way.lua SidePreview: wide several
+lua/pdog/way.lua Several: count tiles look pictures documents summed read
+lua/pdog/way.lua OwnStep: of text
+lua/pdog/way.lua History: can step text steps
+lua/pdog/way.lua Takes: is_part says rects
+lua/pdog/way.lua Place: key label words note go
+lua/pdog/way.lua View: is_shared mode go_to_text find_in_files about toolbars text cancel choosers page size shape close closing unsaved out says hold keep_still notes given large pictures documents point actions places ask tools again label things is_place history zoom behind is_shaped takes looked reload readable x y w h
+lua/pdog/way.lua AskedFor: control action fits title
+lua/pdog/way.lua Way: keeps_small asked id shows open small
+lua/pdog/ways/also.lua Kind: id value label
+lua/pdog/ways/also.lua Other: as action open offers shares blocked cant first kind
+lua/pdog/ways/also.lua Options: others back
+lua/pdog/ways/also.lua -: w h wide high other kind setting
+lua/pdog/ways/also_text.lua Options: text back
+lua/pdog/ways/archive.lua Options: folder
+lua/pdog/ways/archive.lua Archive: way other
+lua/pdog/ways/board.lua Pictures: picture close
+lua/pdog/ways/board.lua Opener: read pictures change new_id palette small take
+lua/pdog/ways/board.lua Options: text opener view_of above
+lua/pdog/ways/board.lua Frame: x y w h inner
+lua/pdog/ways/card.lua Options: document view_of
+lua/pdog/ways/chat.lua Options: document view_of
+lua/pdog/ways/data.lua Schemas: known path_of choose is_chosen allow follow
+lua/pdog/ways/data.lua Seen: key records grid shown choosers
+lua/pdog/ways/data.lua Family: name label is_fixed is_general
+lua/pdog/ways/data.lua Unfolded: drawn content worn scale
+lua/pdog/ways/document.lua Heading: level name id
+lua/pdog/ways/document.lua Drawn: shown show wear ask high headings go place load close
+lua/pdog/ways/document.lua Web: has_file is_general allow has_own forget
+lua/pdog/ways/document.lua Packed: view content version
+lua/pdog/ways/document.lua Drawing: draw glance reads
+lua/pdog/ways/document.lua Options: text drawing view_of web format
+lua/pdog/ways/facts.lua Reading: is_named matches show icon
+lua/pdog/ways/facts.lua Options: id data reading picture_of
+lua/pdog/ways/facts.lua Ways: shown asked
+lua/pdog/ways/film.lua Options: open play small path_of beside facts volumes memory takes_planes stage display show peaks_of wave_color peaks shared
+lua/pdog/ways/film.lua Volumes: first master set_master
+lua/pdog/ways/film.lua Named: title language
+lua/pdog/ways/film.lua Beside: path name tag
+lua/pdog/ways/film.lua Text: id label n path
+lua/pdog/ways/film.lua Kept: at volume is_muted speed sound text
+lua/pdog/ways/folder.lua -: key all
+lua/pdog/ways/font.lua Shown: set_text set trouble
+lua/pdog/ways/font.lua Hears: set_axis
+lua/pdog/ways/font.lua Opened: faces names face shown close
+lua/pdog/ways/font.lua Opener: open small
+lua/pdog/ways/list.lua Of: id shows row kind labels is_place
+lua/pdog/ways/list.lua Kept: row mark name properties named
+lua/pdog/ways/metadata.lua Options: reading data set
+lua/pdog/ways/model.lua Lack: text is_minor is_mark
+lua/pdog/ways/model.lua Shown: least most lacks draw changed load
+lua/pdog/ways/model.lua Opened: cameras front lacks show surface close
+lua/pdog/ways/model.lua Opener: open small
+lua/pdog/ways/model.lua Options: now_ms opener
+lua/pdog/ways/pdf.lua Shown: changes ask zoom page go close
+lua/pdog/ways/pdf.lua Opened: document shown
+lua/pdog/ways/pdf.lua About: host bytes
+lua/pdog/ways/pdf.lua Opener: changes state about fetch stop open small
+lua/pdog/ways/picture.lua Solid: is_known rects
+lua/pdog/ways/picture.lua Showing: large solid why stop
+lua/pdog/ways/picture.lua FilledWith: picture part shapes is_mirrored
+lua/pdog/ways/picture.lua Again: opened gone why
+lua/pdog/ways/picture.lua New: content read is_png format lost replace
+lua/pdog/ways/picture.lua Opened: shows_preview problem width height count has_alpha finest content is_png grid formats show fill again crop without close
+lua/pdog/ways/picture.lua Opener: keeps_small first small
+lua/pdog/ways/picture.lua Draw: palette new_id
+lua/pdog/ways/picture.lua Options: checkers opener draw
+lua/pdog/ways/row.lua Of: id shows kind gone data leaves_out parent
+lua/pdog/ways/row.lua Parent: property label opens
+lua/pdog/ways/run.lua Options: tools terminals installed path_of
+lua/pdog/ways/software.lua Of: id shows kind document running_at open at_of_path
+lua/pdog/ways/sound_connections.lua Held: is key x y is_moved over
+lua/pdog/ways/sound_connections.lua Ends: from to from_name to_name
+lua/pdog/ways/sound_connections.lua Step: text cut made remembered
+lua/pdog/ways/sound_connections.lua Options: icon windows called
+lua/pdog/ways/sound_connections.lua Of: id shows at
+lua/pdog/ways/sound_connections.lua Rules: of sheet
+lua/pdog/ways/spectrogram.lua Playing: view changes open track length position is_playing go
+lua/pdog/ways/spectrogram.lua Options: tiles look path_of peaks_of view_of
+lua/pdog/ways/spectrogram.lua Spectrograms: other plays
+lua/pdog/ways/table.lua Options: tools open_database path_of coloring view_of
+lua/pdog/ways/table.lua One: name changed grid shown choosers
+lua/pdog/ways/table.lua Choice: has_names reads
+lua/pdog/ways/table.lua -: text file
+lua/pdog/ways/trash.lua Of: id shows kind labels shown origin elsewhere
+lua/pdog/ways/trash.lua Elsewhere: things where
+lua/pdog/ways/trash.lua Item: thing folder name origin called trashed at mark
+lua/pdog/web_access.lua Entry: is_folder path device number born allow block
+lua/pdog/web_access.lua Access: may allow has_own forget changes
+lua/pdog/web_access.lua Options: settings allow files saving path log
+lua/pdog/web_loading.lua Options: network settings allow files saving unix_time log state cache path_of place_of read_picture
+lua/pdog/web_loading.lua Loading: access get way drawn
+lua/pdog/web_page.lua Beginning: folder documents name notebooks shows can_change files removed edits models fonts waveforms spectrograms
+lua/pdog/web_page.lua Options: web port places bases devices keep begin search tiles colors boards script look background
+lua/pdog/web_rules.lua Settings: allow block
+lua/pdog/window_history.lua Options: record name at lists history failed saved step
+lua/pdog/window_history.lua Past: did changed close kept
+lua/pdog/window_history.lua Stamp: id time order trouble
+lua/pdog/window_states.lua Rect: x y w h
+lua/pdog/window_states.lua Cover: rects fade
+lua/pdog/window_states.lua Member: covers
+lua/pdog/window_states.lua State: names is_over holes key
+lua/pdog/window_states.lua Options: stands wake now_ms
+lua/pdog/window_states.lua States: join leave focus of look move
+lua/pdog/words.lua Options: zone unix_time
+lua/pdog/words.lua Words: of
+lua/pdog/written.lua Entry: texts how more is_unsaved seen
+lua/pdog/written.lua Begun: number go_on steps whole failed
+lua/pdog/written.lua Fresh: before
+lua/pdog/written.lua Live: key name number waiting since
+lua/pdog/written.lua Options: journal saved unix_time now_ms wake changed trouble
+lua/pdog/written.lua Written_: stands took left forget unsaved is_unsaved texts heard adopt before closed settle moved out
 lua/executables/elf.lua Section: name type size_bytes
 lua/executables/elf.lua Found: class is_big_endian type machine interpreter needed sections
 lua/executables/elf.lua Load: address at size
@@ -2362,7 +2362,7 @@ lua/linux/speaking.lua Options: c memory socket now_ms
 lua/linux/steam_plays.lua Options: c memory
 lua/linux/steam_plays.lua Seen: app_id process_id
 lua/linux/supplies.lua Machine: devices look
-lua/linux/system.lua Options: collector index_keeping c hb sqlite tls memory share architecture getenv root app_id name log
+lua/linux/system.lua Options: collector index_keeping c hb sqlite tls memory share architecture getenv root app_id name log mixer_name
 lua/linux/terminal_programs.lua Options: c memory socket now_ms watch
 lua/linux/trash.lua Options: at files home data user zone unix_time later
 lua/linux/trash.lua Place: things notes top
@@ -4931,56 +4931,56 @@ lua/x11/clipboard.lua Options: stream wake now_ms log
 lua/x11/clipboard.lua Reading: target property told pieces size till is_over
 lua/x11/clipboard.lua Sending: property kind bytes at till
 lua/x11/clipboard.lua Client: o input had output written state count waiting most window atoms names events changed hear ours queue
-lua/everything_tests/asking_test.lua Late: asking asked come
-lua/everything_tests/by_hand/page_test.lua Directory: path write read remove
-lua/everything_tests/by_hand/page_test.lua Png: decode
-lua/everything_tests/by_hand/page_test.lua Support: root BUNDLED read style glyphs memory png directory LONGEST run program skip setting
-lua/everything_tests/by_hand/page_test.lua Act: does path id
-lua/everything_tests/by_hand/page_test.lua Case: name page act so sizes high said also
-lua/everything_tests/by_hand/page_test.lua Seen: kind name numbers colors room
-lua/everything_tests/by_hand/page_test.lua Said: word says on
-lua/everything_tests/by_hand/page_test.lua Asked: name on when act so w met only
-lua/everything_tests/by_hand/page_test.lua Made: fields sheet targets count kept
-lua/everything_tests/by_hand/page_test.lua Drawn: name says
-lua/everything_tests/by_hand/pages_laid_test.lua Directory: path write read remove
-lua/everything_tests/by_hand/pages_styles_test.lua Directory: path write read remove
-lua/everything_tests/by_hand/pages_styles_test.lua Support: root directory run program setting
-lua/everything_tests/by_hand/pages_styles_test.lua Made: element styling
-lua/everything_tests/by_hand/plane_test.lua Directory: path write read remove
-lua/everything_tests/by_hand/plane_test.lua Support: root BUNDLED read style glyphs memory directory LONGEST run program skip setting
-lua/everything_tests/by_hand/plane_test.lua Used: area trial plane kept last percent rtl
-lua/everything_tests/by_hand/plane_test.lua State: area text percent numbers focus
-lua/everything_tests/connecting_test.lua Support: style glyphs memory
-lua/everything_tests/connecting_test.lua Written: bytes size hash
-lua/everything_tests/connecting_test.lua Started: trial handing copied picture time now
-lua/everything_tests/html_test.lua Line: depth says is_text
-lua/everything_tests/noted.lua Noted: records out
-lua/everything_tests/page/plane.lua Model: area list plane turned turn w h
-lua/everything_tests/page/things.lua Song: id title seconds
-lua/everything_tests/page/things.lua Tree: name inside
-lua/everything_tests/page/things.lua Got: is song
-lua/everything_tests/page/things.lua Ids: is ids
-lua/everything_tests/page/things.lua Found: is by first who
-lua/everything_tests/page/things.lua Ended: is why
-lua/everything_tests/page/things.lua Place: is tree song
-lua/everything_tests/page/things.lua Count: is
-lua/everything_tests/page/things.lua Titles: count
-lua/everything_tests/page/things.lua Songs: get ids find rename move all titles
-lua/everything_tests/page/things.lua Handed: songs
-lua/everything_tests/pages/lines.lua Line: depth says is_text
-lua/everything_tests/screen_reader_test.lua Support: style glyphs memory
-lua/everything_tests/screen_reader_test.lua Loop: conn far
-lua/everything_tests/screen_reader_test.lua Texts: status done
-lua/everything_tests/screen_reader_test.lua Shown: trial loop reader choice heard pressed field said texts
-lua/everything_tests/ui_test.lua Support: style glyphs memory
-lua/everything_tests/ui_test.lua Boxes: root set
-lua/everything_tests/ui_window_test.lua Request: payload
-lua/everything_tests/ui_window_test.lua Compositor: waiting now surface open event id find frame release
-lua/everything_tests/ui_window_test.lua Size: width height read_keymap
-lua/everything_tests/ui_window_test.lua Support: style glyphs memory compositor new
-lua/everything_tests/web_test.lua Support: libc memory setting
-lua/everything_tests/web_test.lua Songs: titles changes waiting ends done
-lua/everything_tests/web_test.lua Clock: now
-lua/everything_tests/web_test.lua Tab: came got code unsent connection
-lua/everything_tests/web_test.lua Desk: songs line clock log noted
-lua/everything_tests/web_test.lua House: noted devices songs handing clock come log
+lua/pdog_tests/asking_test.lua Late: asking asked come
+lua/pdog_tests/by_hand/page_test.lua Directory: path write read remove
+lua/pdog_tests/by_hand/page_test.lua Png: decode
+lua/pdog_tests/by_hand/page_test.lua Support: root BUNDLED read style glyphs memory png directory LONGEST run program skip setting
+lua/pdog_tests/by_hand/page_test.lua Act: does path id
+lua/pdog_tests/by_hand/page_test.lua Case: name page act so sizes high said also
+lua/pdog_tests/by_hand/page_test.lua Seen: kind name numbers colors room
+lua/pdog_tests/by_hand/page_test.lua Said: word says on
+lua/pdog_tests/by_hand/page_test.lua Asked: name on when act so w met only
+lua/pdog_tests/by_hand/page_test.lua Made: fields sheet targets count kept
+lua/pdog_tests/by_hand/page_test.lua Drawn: name says
+lua/pdog_tests/by_hand/pages_laid_test.lua Directory: path write read remove
+lua/pdog_tests/by_hand/pages_styles_test.lua Directory: path write read remove
+lua/pdog_tests/by_hand/pages_styles_test.lua Support: root directory run program setting
+lua/pdog_tests/by_hand/pages_styles_test.lua Made: element styling
+lua/pdog_tests/by_hand/plane_test.lua Directory: path write read remove
+lua/pdog_tests/by_hand/plane_test.lua Support: root BUNDLED read style glyphs memory directory LONGEST run program skip setting
+lua/pdog_tests/by_hand/plane_test.lua Used: area trial plane kept last percent rtl
+lua/pdog_tests/by_hand/plane_test.lua State: area text percent numbers focus
+lua/pdog_tests/connecting_test.lua Support: style glyphs memory
+lua/pdog_tests/connecting_test.lua Written: bytes size hash
+lua/pdog_tests/connecting_test.lua Started: trial handing copied picture time now
+lua/pdog_tests/html_test.lua Line: depth says is_text
+lua/pdog_tests/noted.lua Noted: records out
+lua/pdog_tests/page/plane.lua Model: area list plane turned turn w h
+lua/pdog_tests/page/things.lua Song: id title seconds
+lua/pdog_tests/page/things.lua Tree: name inside
+lua/pdog_tests/page/things.lua Got: is song
+lua/pdog_tests/page/things.lua Ids: is ids
+lua/pdog_tests/page/things.lua Found: is by first who
+lua/pdog_tests/page/things.lua Ended: is why
+lua/pdog_tests/page/things.lua Place: is tree song
+lua/pdog_tests/page/things.lua Count: is
+lua/pdog_tests/page/things.lua Titles: count
+lua/pdog_tests/page/things.lua Songs: get ids find rename move all titles
+lua/pdog_tests/page/things.lua Handed: songs
+lua/pdog_tests/pages/lines.lua Line: depth says is_text
+lua/pdog_tests/screen_reader_test.lua Support: style glyphs memory
+lua/pdog_tests/screen_reader_test.lua Loop: conn far
+lua/pdog_tests/screen_reader_test.lua Texts: status done
+lua/pdog_tests/screen_reader_test.lua Shown: trial loop reader choice heard pressed field said texts
+lua/pdog_tests/ui_test.lua Support: style glyphs memory
+lua/pdog_tests/ui_test.lua Boxes: root set
+lua/pdog_tests/ui_window_test.lua Request: payload
+lua/pdog_tests/ui_window_test.lua Compositor: waiting now surface open event id find frame release
+lua/pdog_tests/ui_window_test.lua Size: width height read_keymap
+lua/pdog_tests/ui_window_test.lua Support: style glyphs memory compositor new
+lua/pdog_tests/web_test.lua Support: libc memory setting
+lua/pdog_tests/web_test.lua Songs: titles changes waiting ends done
+lua/pdog_tests/web_test.lua Clock: now
+lua/pdog_tests/web_test.lua Tab: came got code unsent connection
+lua/pdog_tests/web_test.lua Desk: songs line clock log noted
+lua/pdog_tests/web_test.lua House: noted devices songs handing clock come log

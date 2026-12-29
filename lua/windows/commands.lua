@@ -93,7 +93,7 @@ return function(opts)
 
 	local function shut(program, handed, has_network)
 		--: is(program, String); is(handed, List(Place)); is(has_network, Boolean)
-		local container, code = c.win_shut("everything." .. hash.hex(opts.random(16)), has_network and 1 or 0, opts.notes)
+		local container, code = c.win_shut("pdog." .. hash.hex(opts.random(16)), has_network and 1 or 0, opts.notes)
 		if not container then return nil, "it can't be shut in: " .. why_of(code), refusal(code) end
 		-- What comes with it is usually beside it.
 		local wanted, rights = { path.dirname(program) }, { "read" } --: is(rights, List(String))

@@ -112,13 +112,13 @@ A search gives the same results with an index as without one. It finds the files
 **What isn't in the index:**
 
 - Hidden files and those that Git ignores. The index knows that they're there, so that they can be counted as skipped. A search that includes them reads all files.
-- Files that may contain passwords or keys, by their names (`search_index.excluded_file_names`; the default is `PRIVATE` in `lua/everything/indexed_folders.lua`) or because they contain a private key. They're read for each search.
+- Files that may contain passwords or keys, by their names (`search_index.excluded_file_names`; the default is `PRIVATE` in `lua/pdog/indexed_folders.lua`) or because they contain a private key. They're read for each search.
 - Files over 4 MiB, also read for each search, up to the size that the app can open.
 - Changes that haven't been indexed yet. The files they're in are read, too.
 
 **Folders in folders:** indexing a folder deletes the separate indexes of the folders in it. Removing it removes those too.
 
-**Names:** a search by name doesn't list the folder each time. An index that is whole answers for names, too; a searched folder without one has its names listed once, from when the search window opens, and kept in memory (`lua/everything/known_names.lua`), checked by the folders' change times and by what their `.gitignore` say while somebody searches.
+**Names:** a search by name doesn't list the folder each time. An index that is whole answers for names, too; a searched folder without one has its names listed once, from when the search window opens, and kept in memory (`lua/pdog/known_names.lua`), checked by the folders' change times and by what their `.gitignore` say while somebody searches.
 
 **Building** runs in processes with low priority for processor and disk (not on Windows yet): the process that writes an index also lists its folder, reads the texts and hears of changes (`lua/finding/keeping.lua`), so none of that takes the app's own process, which starts it, is told its state, and searches. If that process ends, the app starts it again, and it looks at everything once. It pauses on battery, with less than 5 GB of free disk space and when the user says so. For this repository (3,800 files), it takes about 35 s and 62 MB. Searches then take 25 to 300 ms instead of 1 to 4 s.
 

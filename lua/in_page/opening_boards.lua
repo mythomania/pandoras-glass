@@ -1,11 +1,11 @@
--- Opens boards for everything.ways.board in a page: the computer reads the file (everything.board_views), and the page draws it. everything.opening_boards is the one for windows.
+-- Opens boards for pdog.ways.board in a page: the computer reads the file (pdog.board_views), and the page draws it. pdog.opening_boards is the one for windows.
 --
 --   opening_boards({ palette, boards, side, file_of, image_of, let_go }) -> an Opener. boards(told): told(the BoardViews). file_of(thing) -> the File that it is, or nil
 --     image_of, let_go: of in_page.parts
 local board_carried = require("boards.board_carried")
 local clipboards = require("drawings.clipboard")
-local board_views = require("everything.board_views")
-local board_way = require("everything.ways.board")
+local board_views = require("pdog.board_views")
+local board_way = require("pdog.ways.board")
 local carried = require("web.carried")
 local browsers = require("web.browser")
 local color_choosers = require("ui.color_chooser")
@@ -16,13 +16,13 @@ local paints = require("draw.paint")
 local results = require("results")
 local selections = require("window.selections")
 local texts = require("unicode.texts")
-local thing = require("everything.thing")
+local thing = require("pdog.thing")
 local transfer = require("in_page.transfer")
 
 --: Options = { palette = List(color_choosers.Named), boards = Function({ Function({ board_views.BoardViews }, {}) }, {}), side = carried.Side, file_of = Function({ thing.Thing }, { Optional(files.File) }), image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), browser = browsers.Window }
 --: Embedded = { image = Optional(paints.Image), why = String }
 
--- Bytes: as everything.opening_boards has it.
+-- Bytes: as pdog.opening_boards has it.
 local MOST_EMBEDDED = 16 * 1000 * 1000
 
 return function(o)

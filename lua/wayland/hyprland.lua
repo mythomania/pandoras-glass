@@ -29,7 +29,7 @@ local values = require("web.values")
 local windows = require("window.window")
 
 -- HIDING: the special workspace that set_hidden puts this program's windows on. Hyprland shows a special workspace only when asked to, and nothing here asks.
-local M = { NAME = "hyprland", HIDING = "special:everything" }
+local M = { NAME = "hyprland", HIDING = "special:pdog" }
 
 local abs, floor, max = math.abs, math.floor, math.max
 

@@ -319,11 +319,11 @@ return function(opts)
 		random = random,
 		open_with = function(endings)
 			--: is(endings, String)
-			local program = opts.root .. "/bin/everything.exe"
+			local program = opts.root .. "/bin/pdog.exe"
 			if not opts.name or disk.kind(program) ~= "file" then return nil end
 			return { is_on = function() return c.win_is_open_with(program) ~= 0 end, set = function(is_on)
 				--: is(is_on, Boolean)
-				local ok, code = c.win_open_with(program, "Everything", endings, is_on and 1 or 0)
+				local ok, code = c.win_open_with(program, "Pandora's Glass", endings, is_on and 1 or 0)
 				return ok ~= nil, not ok and why_of(code) or nil
 			end }
 		end,

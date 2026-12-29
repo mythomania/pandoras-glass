@@ -1,4 +1,4 @@
--- The search window of a page (everything.finder), and what is searched in it: actions, open windows, what was open before, and what only the computer can search (everything.search).
+-- The search window of a page (pdog.finder), and what is searched in it: actions, open windows, what was open before, and what only the computer can search (pdog.search).
 --
 --   search.new(options) -> { find, set_there }
 --     find(from, got, list, into): opens it. from: the window it's for. got(address): a folder is wanted. list: only what is in it. into(address): what is picked is given to this instead of being opened
@@ -6,18 +6,18 @@
 --     options: windows(): the open ones, the last used last. recent(): addresses, the last used first. begins: the address that the page began with
 --       known(at): what the page knows about it. small_of(at): its small version. go(at, from): opens it; from: the window that the search was opened for, where a folder can go on
 --       look: in_page.look_here's. show: opens a palette. seen, blank, now_ms, wake, log: as elsewhere in the page
-local finders = require("everything.finder")
+local finders = require("pdog.finder")
 local look_here = require("in_page.look_here")
 local paints = require("draw.paint")
 local palettes = require("ui.palette")
-local presentations = require("everything.presentation")
-local recently_closed = require("everything.recently_closed")
+local presentations = require("pdog.presentation")
+local recently_closed = require("pdog.recently_closed")
 local results = require("results")
-local searches = require("everything.search")
-local seens = require("everything.seen")
-local shipped = require("everything.shipped")
-local sources = require("everything.sources")
-local thing_windows = require("everything.thing_window")
+local searches = require("pdog.search")
+local seens = require("pdog.seen")
+local shipped = require("pdog.shipped")
+local sources = require("pdog.sources")
+local thing_windows = require("pdog.thing_window")
 
 local M = {}
 
@@ -29,7 +29,7 @@ local M = {}
 function M.new(o)
 	--: is(o, Options)
 	local search, finder = nil, nil --: is(search, Optional(searches.Search)); is(finder, Optional(finders.Finder))
-	-- As everything.looking does on the computer. ended(whether there are contents that "all" would search besides)
+	-- As pdog.looking does on the computer. ended(whether there are contents that "all" would search besides)
 	local function look_for(words, add, ended, reads)
 		--: is(words, String); is(add, Function({ List(searches.Match) }, {})); is(ended, Function({ Boolean }, {})); is(reads, String)
 		local steps = results.steps()
@@ -94,7 +94,7 @@ function M.new(o)
 			end }
 		end
 		--: is_function(item_of, { Found, Boolean }, { palettes.Item })
-		-- As everything.program has them on the computer.
+		-- As pdog.program has them on the computer.
 		local searched = {} --: is(searched, List(sources.Source))
 		local function add_source(id, is_at_once, begin)
 			--: is(id, String); is(is_at_once, Boolean); is(begin, Function({ sources.Tools }, { sources.Ask }))

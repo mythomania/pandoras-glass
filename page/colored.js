@@ -2,7 +2,7 @@
 // instead. The field's own is transparent, and everything else about it is as always: caret, selection, undo, spelling. Where a browser doesn't have that, the text stays plain.
 import * as code_colors from "./ui/code_colors.js";
 import { guests } from "./in_page/matching.js";
-/** @import { Colors } from "./everything/text_colors.js" */
+/** @import { Colors } from "./pdog/text_colors.js" */
 /** @import { Result, Running } from "./results.js" */
 
 /** ask: tells what stands where in that text. @typedef {{ ask: (text: string, told: (result: Result<Colors>) => void) => Running }} Colored */

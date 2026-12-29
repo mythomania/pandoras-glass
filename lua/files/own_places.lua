@@ -1,6 +1,6 @@
 -- Where the program keeps what is its own: in the folder that the system has for it, or, where nothing can be written there, in one that stands in for it on a file system in memory.
 -- Only the start asks this. Whatever keeps something is handed the path of the place, and works the same in either. What is only in a stand-in goes back to the folder at the next start that can write
--- there (files.stand_ins, everything.starting.taking_over), so a stand-in with something in it is only removed after that.
+-- there (files.stand_ins, pdog.starting.taking_over), so a stand-in with something in it is only removed after that.
 --
 --   own_places.new(files, random, view, in_memory) -> choose; files: files.on_disk's Files; random(count) -> bytes that nobody can guess; view: bind.memory's
 --     in_memory(number, is_made) -> the folders in which a stand-in can be made, best first, from 1 on; nil: there are no more. Each has to be one that only this user can write to, as the name of a stand-in can be guessed
@@ -16,6 +16,7 @@
 --     possible_paths() -> all paths at which the same folder can ever be, also this one
 --     left_over() -> the stand-in with what isn't in the folder yet, if this is the folder itself, or nil
 --     go_on_in(stand_in, why) -> the OwnPlace that is this stand-in, for when what is in it can't be put into the folder now
+local earlier_name = require("files.earlier_name")
 local on_disk = require("files.on_disk")
 local memories = require("bind.memory")
 local paths = require("path")
@@ -52,7 +53,7 @@ end
 
 local M = {}
 
--- What a stand-in for the state folder begins with. Of it only the stores are written in place, but not their large contents, nor what was set apart (everything.starting.taking_over). What was asked for is handed over once (everything.asked), and what is there
+-- What a stand-in for the state folder begins with. Of it only the stores are written in place, but not their large contents, nor what was set apart (pdog.starting.taking_over). What was asked for is handed over once (pdog.asked), and what is there
 -- for a moment only is no part of it: a write that was cut off, and the memory that the connections to a database share.
 function M.begins_state(name)
 	--: is(name, String)
@@ -87,19 +88,19 @@ function M.new(files, random, view, in_memory)
 	local function choose(path, begins)
 		--: is(path, String); is(begins, BeginsWith)
 		local known = nil --: is(known, Optional(String))
-		local function name()
+		local function mark()
 			local hash = require("web.hash")
-			known = known or "/everything-" .. hash.hex(hash.sha256(path)):sub(1, 16)
+			known = known or "-" .. hash.hex(hash.sha256(path)):sub(1, 16)
 			return known
 		end
-		--: is_function(name, {}, { String })
+		--: is_function(mark, {}, { String })
 		local function possible()
 			local out, number = { path }, 0 --: is(out, List(String))
 			while true do
 				number = number + 1
 				local folder = in_memory(number, false)
 				if not folder then return out end
-				if folder ~= "" then out[#out + 1] = folder .. name() end
+				if folder ~= "" then for _, name in ipairs({ earlier_name.NAME, earlier_name.EARLIER }) do out[#out + 1] = folder .. "/" .. name .. mark() end end
 			end
 		end
 		--: is_function(possible, {}, { List(String) })
@@ -133,7 +134,8 @@ function M.new(files, random, view, in_memory)
 			number = number + 1
 			local folder = in_memory(number, true)
 			if not folder then break end
-			local own = folder .. name()
+			local own = folder .. "/" .. earlier_name.NAME .. mark()
+
 			if files.kind(folder) == "dir" and files.make_private(own) and not problem_with(own) then return stand_in(own, trouble) end
 		end
 		place.is_lasting, place.why_stood_in = false, trouble

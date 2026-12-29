@@ -5,7 +5,7 @@
 -- For an editor: lua/formatting/formatter.lua gives the edits of one text.
 local outside = ...
 local flat = require("annotated_lua.flat")
-local settings = require("everything.conventions").formatting
+local settings = require("pdog.conventions").formatting
 local formatter = outside.library("formatting.formatter")
 local source_edits = outside.library("text.source_edits")
 local style = outside.library(settings.style)
@@ -22,7 +22,7 @@ for _, argument in ipairs(outside.arguments) do
 end
 if is_all then
 	if not settings.is_on then
-		outside.print("format: it is off in lua/everything/conventions.lua")
+		outside.print("format: it is off in lua/pdog/conventions.lua")
 		return true
 	end
 	for path in outside.input():gmatch("[^%z]+") do

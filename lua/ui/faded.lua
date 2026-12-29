@@ -1,4 +1,4 @@
--- Shows a window's content fainter in some places, down to nothing: where another window lies over it that has to be read (everything.window_states).
+-- Shows a window's content fainter in some places, down to nothing: where another window lies over it that has to be read (pdog.window_states).
 --
 --   faded.new() -> Faded, for one window
 --   faded:put(holes) -> whether anything is other than before. holes: the places in logical pixels, and how much is taken away in each, 0 to 1

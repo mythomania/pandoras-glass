@@ -1,58 +1,58 @@
--- The program in a browser: the windows of things (everything.thing_window), shown by in_page.presentation. What things are, and what can be seen of them, comes from the computer; everything else is done here.
--- page/everything/start.js starts it, and hands it what is still written in JavaScript.
+-- The program in a browser: the windows of things (pdog.thing_window), shown by in_page.presentation. What things are, and what can be seen of them, comes from the computer; everything else is done here.
+-- page/pdog/start.js starts it, and hands it what is still written in JavaScript.
 --
 -- The address of the page says which window is active: after "?" is the address of its thing, as web.reaching has it. So each has a link of its own, and the browser goes back and forth between them.
--- A folder that is opened from a folder is shown in the same window (everything.travel). Each such step is one of the browser's history, so its Back and Forward do what the window's do
+-- A folder that is opened from a folder is shown in the same window (pdog.travel). Each such step is one of the browser's history, so its Back and Forward do what the window's do
 -- if that is where they lead; the window's own Back and Forward add no step there.
 -- What belongs only to the UI, such as how far somebody has scrolled, is kept for each thing, also after its window was closed.
-local arounds = require("everything.around")
+local arounds = require("pdog.around")
 local asking = require("in_page.asking")
-local arranging = require("everything.arranging")
+local arranging = require("pdog.arranging")
 local bindings = require("ui.bindings")
 local browsers = require("web.browser")
 local carried = require("web.carried")
 local described = require("web.described")
 local declared = require("data.declared")
-local declared_settings = require("everything.declared_settings")
+local declared_settings = require("pdog.declared_settings")
 local contents = require("in_page.contents")
-local doing = require("everything.doing")
+local doing = require("pdog.doing")
 local fields = require("ui.field")
 local file_carried = require("files.file_carried")
 local file_types = require("files.file_types")
 local files = require("files.file")
-local files_there = require("everything.files_there")
+local files_there = require("pdog.files_there")
 local folder_types = require("folders.folder_types")
-local following = require("everything.following")
+local following = require("pdog.following")
 local going = require("in_page.going")
-local dropping = require("everything.dropping")
-local handed = require("everything.handed")
+local dropping = require("pdog.dropping")
+local handed = require("pdog.handed")
 local in_page = require("in_page.parts")
 local json = require("web.json")
-local links = require("everything.links")
+local links = require("pdog.links")
 local link_files = require("files.link_files")
 local look_here = require("in_page.look_here")
-local looking = require("everything.look_layers")
+local looking = require("pdog.look_layers")
 local looks = require("ui.looks")
 local offering = require("in_page.offering")
-local offered = require("everything.offered")
+local offered = require("pdog.offered")
 local palettes = require("ui.palette")
 local page_presentations = require("in_page.presentation")
 local page_reach = require("in_page.reach")
-local pasting = require("everything.pasting")
-local presentations = require("everything.presentation")
+local pasting = require("pdog.pasting")
+local presentations = require("pdog.presentation")
 local results = require("results")
 local search = require("in_page.search")
-local recently_closed = require("everything.recently_closed")
-local search_carried = require("everything.search_carried")
+local recently_closed = require("pdog.recently_closed")
+local search_carried = require("pdog.search_carried")
 local selections = require("window.selections")
-local shipped = require("everything.shipped")
+local shipped = require("pdog.shipped")
 local slots = require("actions.slots")
-local smalls_of = require("everything.smalls")
-local symbols = require("everything.symbols")
-local text = require("everything.ways.text")
+local smalls_of = require("pdog.smalls")
+local symbols = require("pdog.symbols")
+local text = require("pdog.ways.text")
 local texts = require("unicode.texts")
-local thing = require("everything.thing")
-local thing_windows = require("everything.thing_window")
+local thing = require("pdog.thing")
+local thing_windows = require("pdog.thing_window")
 local tolds = require("in_page.told")
 local transfer = require("in_page.transfer")
 local unsaved_texts = require("in_page.unsaved")
@@ -60,7 +60,7 @@ local uploading = require("in_page.uploading")
 local usages = require("actions.usage")
 local views = require("in_page.views")
 local values = require("web.values")
-local way = require("everything.way")
+local way = require("pdog.way")
 
 --: local Json = json.Json
 --: local Own = thing_windows.Own
@@ -74,10 +74,10 @@ local SMALL, MOST_HIDDEN = 320, 8
 local KEEP_MS, ERROR_MS = 300, 5000
 -- So many links are followed one after the other, as they can lead to each other.
 local MOST_LINKS = 10
--- Where the computer gives out the folder that is shared, what does things with its files, and what was moved to the trash from here (everything.web_page).
+-- Where the computer gives out the folder that is shared, what does things with its files, and what was moved to the trash from here (pdog.web_page).
 local SHARED, REMOTE_FILES, REMOVED = "shared", "files", "removed"
 
--- What the computer says in the page. look: the appearance settings of the computer, as JSON (everything.web_page). begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called.
+-- What the computer says in the page. look: the appearance settings of the computer, as JSON (pdog.web_page). begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called.
 -- can_change: this device can change files; can_arrange: also add, move and remove them. has_models: the computer draws 3D models.
 --: First = { look = Optional(String), begins = String, name = String, can_change = Boolean, can_arrange = Boolean, has_models = Boolean }
 
@@ -132,7 +132,7 @@ local function waking(browser)
 end
 --: is_function(waking, { browsers.Window }, { Function({ Function({}, {}), Optional(Number) }, {}) })
 
--- As words.of in lua/everything/words.lua, in the browser's language.
+-- As words.of in lua/pdog/words.lua, in the browser's language.
 local function writing(browser)
 	--: is(browser, browsers.Window)
 	local bytes, units = {}, { "byte", "kilobyte", "megabyte", "gigabyte", "terabyte" } --: is(bytes, List(browsers.Format))
@@ -394,7 +394,7 @@ return function(browser, parts)
 		if at ~= wanted() then history.pushState(nil, "", link_to(at)) end
 		open(at, nil)
 	end
-	-- The same from a window: a folder, and what is shown as one, goes on in a window that shows such a place (everything.travel), unless a window shows it already.
+	-- The same from a window: a folder, and what is shown as one, goes on in a window that shows such a place (pdog.travel), unless a window shows it already.
 	local go_from = function(at, from)
 		--: is(at, String); is(from, Optional(Own))
 		go(at)
@@ -532,7 +532,7 @@ return function(browser, parts)
 		if open_kept and not entry.as then open_kept(entry.at, function() end) elseif open_at then open_at(entry.at, entry.as, nil, 0, { is_back = true }) end
 	end
 	--: is_function(reopen, { recently_closed.Entry }, {})
-	-- As everything.program has it.
+	-- As pdog.program has it.
 	local function save_as(own, name, content, folder_at, taken, finished)
 		--: is(own, Own); is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
 		local function failed(why)
@@ -624,7 +624,7 @@ return function(browser, parts)
 		asking = nil, closing = nil,
 		-- What a page keeps is in the browser's storage, not in the program's folders.
 		loses = nil,
-		-- The things of a folder are all there anyway (everything.many).
+		-- The things of a folder are all there anyway (pdog.many).
 		many = nil, sample = nil,
 		-- Drives are this computer's (docs/lists.md): a page has neither their list nor "Mount" for a disk image.
 		lead = nil, mount_image = nil,
@@ -733,7 +733,7 @@ return function(browser, parts)
 			if told then told(there.own, "") end
 			return
 		end
-		-- The window that it goes on in says itself what it's waiting for (everything.travel).
+		-- The window that it goes on in says itself what it's waiting for (pdog.travel).
 		if not from then
 			if opening[key] then return end
 			opening[key] = true

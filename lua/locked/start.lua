@@ -21,7 +21,7 @@ local is_open, sys = pcall(open, { root = root, libraries = { select(9 + #readab
 -- Without them, the process can only say why it doesn't start, such as "libffmpeg.so: it's incomplete".
 local trouble
 if not is_open then trouble, sys = tostring(sys):gsub("^[^:]*[/\\]", ""), open({ root = root, libraries = {}, only_c = true }) end
-if jit.os == "Linux" then sys.c.prctl_PR_SET_NAME(require("everything.starting.process_names").name(module)) end
+if jit.os == "Linux" then sys.c.prctl_PR_SET_NAME(require("pdog.starting.process_names").name(module)) end
 -- Compiled code needs memory that can be executed, which the lock refuses. Until
 -- here it saves most of the time, as every byte of a library is looked at.
 local can_compile = compiles == "1" and jit.os ~= "Windows"

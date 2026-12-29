@@ -5,7 +5,7 @@
 --
 -- jj sees each change of a file as soon as it is run. So a version is what it calls a commit with a new one begun after it, and what isn't saved is
 -- what is in that new one. It has no current branch, only bookmarks that stay where they are. Here one of them is the current one and goes along with
--- what is saved: the one that switch_to was last called of, which is kept as everything.branch in jj's settings of the repository, as long as it's at
+-- what is saved: the one that switch_to was last called of, which is kept as pdog.branch in jj's settings of the repository, as long as it's at
 -- the newest version, or else the only one that is there. There may be none.
 local commands = require("commands.running")
 local files_of = require("repositories.files")
@@ -29,7 +29,9 @@ local words = require("commands.words")
 -- What was last done, which can be more than one operation of jj: the operation before it and the last of it, and what the current branch was.
 --: Done = { before = String, after = String, branch = String }
 
-local CURRENT = "everything.branch"
+local CURRENT = "pdog.branch"
+-- What it was kept as until the program's name changed. It's only read, and the next switch writes the other one.
+local EARLIER_CURRENT = "everything.branch"
 
 local function split(text)
 	--: is(text, String)
@@ -176,10 +178,16 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(String) }, {}))
-		look(steps, jj.config_list.call({ jj.config_list.repo(), jj.config_list.template("value"), jj.config_list.text(CURRENT) }), fail, function(output)
-			local value = json.read(output)
-			next_(type(value) == "string" and value or nil)
-		end)
+		local function read(name, told)
+			--: is(name, String); is(told, Function({ Optional(String) }, {}))
+			look(steps, jj.config_list.call({ jj.config_list.repo(), jj.config_list.template("value"), jj.config_list.text(name) }), fail, function(output)
+				local value = json.read(output)
+				told(type(value) == "string" and value or nil)
+			end)
+		end
+		--: is_function(read, { String, Function({ Optional(String) }, {}) }, {})
+		read(CURRENT, function(value) if value then next_(value) else read(EARLIER_CURRENT, next_) end end)
+
 	end
 	local function keep(steps, name, fail, next_)
 		--: is(steps, Steps)

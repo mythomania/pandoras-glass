@@ -447,7 +447,7 @@ return function(options)
 			local refused = refusals[1]
 			-- Section 5.1 of JSON-RPC: there's no such method.
 			if refused then return rpc_talking.refusal(refused, -32601, "this can't be answered here") end
-			if not has_introduced then return rpc_talking.request(number, "initialize", { clientInfo = object({ name = "everything", version = options.client_version }) }) end
+			if not has_introduced then return rpc_talking.request(number, "initialize", { clientInfo = object({ name = "pdog", version = options.client_version }) }) end
 			if not is_known then return nil end
 			if not has_noted then return rpc_talking.note("initialized", {}) end
 			if has_begun_thread then return nil end

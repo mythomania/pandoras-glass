@@ -13,9 +13,9 @@ Nothing here is about Claude Code. A program that wants something from the perso
 script. And it's not a new kind of thing in the app:
 
 - **Asking is an action with needs whose result goes back to whoever started it.** Actions and their needs exist; the Ask shows a need beside a window [C:
-  `actions/invoking.lua`, `thing_window.lua`]. `everything do ACTION` starts one from outside [C: `everything/asked.lua`]. What's missing is the way back.
+  `actions/invoking.lua`, `thing_window.lua`]. `pdog do ACTION` starts one from outside [C: `pdog/asked.lua`]. What's missing is the way back.
 - **What is asked about is a thing in its ordinary window.** A text is edited where texts are edited, a picture where pictures are. No kind of thing gets a window or a
-  start command of its own (docs/everything.md), so there is no "prompt window".
+  start command of its own (docs/settled.md), so there is no "prompt window".
 - **Something new is a draft.** A thing that has no place yet exists for screenshots [C: docs/capture.md, "As built"]. "Write me a text" and "draw on a screenshot"
   begin as one.
 
@@ -25,13 +25,13 @@ So three things are added: a result for `do`, two actions (`show`, `ask`), and a
 
 `do` gets one general rule: **it prints the action's result and ends when the action has finished.** Actions without a result finish at once, as today.
 
-    everything do show PATH                    show this to the person; doesn't wait
-    everything do ask PATH                     wait until the person accepts or gives up
-    everything do ask '{"new": "text"}'        nothing is handed: the person makes it
-    … | everything do ask '{"name": "reply.md"}'      the thing is the standard input
+    pdog do show PATH                    show this to the person; doesn't wait
+    pdog do ask PATH                     wait until the person accepts or gives up
+    pdog do ask '{"new": "text"}'        nothing is handed: the person makes it
+    … | pdog do ask '{"name": "reply.md"}'      the thing is the standard input
 
 The arguments are the action's needs as one JSON object, as `do` has them now. One shorthand: an argument that isn't a JSON object is a path and fills the need
-`thing`. That's what makes `EDITOR="everything do ask"` work, since such callers append a path.
+`thing`. That's what makes `EDITOR="pdog do ask"` work, since such callers append a path.
 
 | Need | Means | If left out |
 |---|---|---|
@@ -73,12 +73,12 @@ is theirs to keep or delete.
 open: the answer comes back over it, and a closed connection tells each side that the other is gone. Starts that don't wait stay as they are.
 
 As built (step 1): the action itself still travels as a file, with a ticket; the caller then connects to `asked/answer.socket` in the state folder and sends the
-ticket, and the answer is the status, a newline and what to print (`linux/answering.lua`, `everything/starting/answers.lua`). That keeps one way in, and an action
+ticket, and the answer is the status, a newline and what to print (`linux/answering.lua`, `pdog/starting/answers.lua`). That keeps one way in, and an action
 that came with a start is still done before the windows of the last run return. If no instance runs, `do` starts one that doesn't end with the caller (`setsid`),
 and waits for it.
 
-As built (step 2): `show` and `ask` are in `general_actions` (`everything/program.lua`), and the open asks are in `everything/asks.lua`, by the thing's path. The caller's side is
-`everything/starting/calling.lua`.
+As built (step 2): `show` and `ask` are in `general_actions` (`pdog/program.lua`), and the open asks are in `pdog/asks.lua`, by the thing's path. The caller's side is
+`pdog/starting/calling.lua`.
 
 - **Paths** are made absolute by the caller, which knows its working directory. **The standard input** is read by the caller if no `thing` and no `new` is given and it's neither a terminal nor
   `/dev/null`, and handed over as a file beside the action's.
@@ -90,23 +90,23 @@ As built (step 2): `show` and `ask` are in `general_actions` (`everything/progra
 - **A new picture** is white, 1280 by 720.
 - `do` with `state=DIR` waits too, and starts its instance with that folder. A start whose instance never listened takes its action back, so the next start doesn't run it. An instance
   that was ending when it was told has taken nothing: the caller sees that the action's file is still there and goes on with the next instance.
-- **Everything opens for reading** (docs/program.md), so an `ask` turns on Edit once the window is there (`begin_typing` in `everything/thing_window.lua`), since being
+- **Everything opens for reading** (docs/program.md), so an `ask` turns on Edit once the window is there (`begin_typing` in `pdog/thing_window.lua`), since being
   asked is being asked to write. A `show` opens it as usual. The window remembers how it was, as always, so the file opens that way the next time too.
 - **A path where nothing is** (its folder must exist): an empty text opens as a draft with the path's name, and nothing is created. Accepting writes it at the path, drops the draft and
   answers with the path. Closed or given up, there is no file; closed, the draft stays in the app. `show` refuses such a path.
 - **A file that is asked about opens as if for the first time,** with the cursor at the start and not where it was: the asker may have written it anew, as `git commit` does with its
   message file. Only if something typed into it is still unsaved, it opens as it was.
-- **As `$EDITOR`:** `export EDITOR="$HOME/…/bin/everything do ask"` in the shell's profile. The program adds the path. Ctrl+Enter or "Accept" is the editor's save and quit; closing
+- **As `$EDITOR`:** `export EDITOR="$HOME/…/bin/pdog do ask"` in the shell's profile. The program adds the path. Ctrl+Enter or "Accept" is the editor's save and quit; closing
   the window answers 2, which `git commit` takes as a failed editor and aborts. So that closing the window accepts instead, the needs come before the path, quoted for the shell that
-  runs the editor: `export EDITOR="$HOME/…/bin/everything do ask '{\"closing\":\"accepts\"}'"`. The path, as it's the result, is printed on the standard output, where `git` shows it.
+  runs the editor: `export EDITOR="$HOME/…/bin/pdog do ask '{\"closing\":\"accepts\"}'"`. The path, as it's the result, is printed on the standard output, where `git` shows it.
 
-As built (step 3): the row is a control beside the window (`ask` in `everything/thing_window.lua`, drawn by `everything/desktop_presentation.lua`), first at the bottom left and always
+As built (step 3): the row is a control beside the window (`ask` in `pdog/thing_window.lua`, drawn by `pdog/desktop_presentation.lua`), first at the bottom left and always
 visible while the ask is open: "*program*, in *folder*, asks", the question, and the buttons "Accept" and "Give up", or "Send" and "Don't send" for something new (`"new"`) that was made for the ask. Both are also actions of the window (`accept_ask`,
 `give_up_ask`; `send_ask`, `not_send_ask`), so
 they're in the search and can have keys; Accept and Send have Ctrl+Enter. Escape and Enter don't answer, unlike the design above: Escape closes too many other things first, and Enter types.
 After either answer the window closes.
 
-- **Who asks** (`everything/starting/asking.lua`): the process at the other end of the socket (`SO_PEERCRED`) is the start that waits, so the name is that of the process that started it
+- **Who asks** (`pdog/starting/asking.lua`): the process at the other end of the socket (`SO_PEERCRED`) is the start that waits, so the name is that of the process that started it
   (`/proc/…/stat`, `comm`), passing over shells that run a command line (`sh -c`), as `git` starts an editor through one. The folder is where the start works (`/proc/…/cwd`). Wrappers
   such as `env`, `sudo` or `timeout` aren't passed over. If nothing can be read: "Another program asks".
 - **A killed caller:** the row says "*program* asked and is gone" and has no buttons; the window and what was typed stay.
@@ -119,8 +119,8 @@ As built (step 4):
   it to move, copy or delete. It has no key by default.
 - **The search** has the same rows as a source of its own, "Waiting for you" (`asks` or `asked` before the words limits it to them), found by the thing's name, the program or
   the question. Such a row replaces the row of the thing's open window.
-- **The notification** (`everything/ask_notices.lua`, through `notifications/desktop.lua` on the session bus) comes one second after an ask began, if its window hasn't been in front
-  by then; with Everything as the program, the row's line as the title, and the question and the thing's name as the text. A click on it brings the window. It's closed when the ask is
+- **The notification** (`pdog/ask_notices.lua`, through `notifications/desktop.lua` on the session bus) comes one second after an ask began, if its window hasn't been in front
+  by then; with Pandora's Glass as the program, the row's line as the title, and the question and the thing's name as the text. A click on it brings the window. It's closed when the ask is
   answered, when the caller is gone, when the window has been in front, and when the app ends. Each ask is told once. A `show` is in the list until its window has been in front, and
   has no notification. Without a session bus or a program that shows notifications, nothing is told, and the list still has it.
 - A window that the app opens gets the focus or not as the compositor decides; the app only doesn't ask for it.

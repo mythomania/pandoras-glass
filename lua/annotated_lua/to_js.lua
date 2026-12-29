@@ -24,7 +24,7 @@ local function read(path)
 	sources[path] = sources[path] or outside.read(path)
 	return sources[path]
 end
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 local paths, handed, entry = {}, nil, nil
 local is_page, is_check = false, false
 for _, one in ipairs(outside.arguments) do

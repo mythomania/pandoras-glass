@@ -59,7 +59,7 @@
 --     line comes soon after `to`: then it's seen beyond that
 --   Peaks: pairs: `count` times two bytes, the least and the largest sample (int8, -127 to 127, all channels mixed) of each stretch of `per` samples from the start on;
 --     rate: samples a second. count is at most 4096. clipped: a bit for each stretch, the first the lowest of the first byte: one of the samples that were looked
---     at in it was at full scale in a channel (film.peaks' FULL; everything.sound_peaks' is_clipped reads it). fine: the same pairs as int16 (the low byte
+--     at in it was at full scale in a channel (film.peaks' FULL; pdog.sound_peaks' is_clipped reads it). fine: the same pairs as int16 (the low byte
 --     first, -32767 to 32767), four bytes a stretch. Before is_complete it has the beginning of a short track, and all of a long one coarsely (film.peaks):
 --     is_whole says that the pairs cover the whole track, and `decoded` how many of the stretches were decoded; the others have the values of the one before
 --   Picture: { px, w, h }, as draw.list's image takes them, and { at, length }:

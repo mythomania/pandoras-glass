@@ -14,7 +14,7 @@
 --   from the last character, as 2d, or as -2d-1 if it's negative. A number n below 30 is one digit; below 930 two, 30 + (n-30)/90 first; else three, 40 + (n-930)/8100 first.
 -- gb18030_from, gb18030_to: where the ranges with four bytes begin, as pointers, and as code points.
 local root = arg[0]:match("^(.*)lua/pages/[^/]*$")
-local formatted = loadfile(root .. "lua/everything/formatted_text.lua")(root .. ".")
+local formatted = loadfile(root .. "lua/pdog/formatted_text.lua")(root .. ".")
 local modules = dofile(root .. "lua/sandbox.lua").modules(root .. "lua/")
 local json, utf8 = modules.require("web.json"), modules.require("unicode.utf8")
 local folder = assert(arg[1], "lua/pages/from_whatwg.lua FOLDER [OUT-FOLDER [ENCODINGS-FILE]]")

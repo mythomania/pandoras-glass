@@ -1,7 +1,7 @@
 PDFium reads PDF files. It isn't part of this program: it's downloaded when a PDF file is first opened, after asking.
 Built by Benoit Blanchon, not by us or Google: https://github.com/bblanchon/pdfium-binaries, release chromium/8230. Its source: https://pdfium.googlesource.com/pdfium/+/refs/heads/chromium/8230
 Changed: symbol tables that aren't used are left out of the library file. What is downloaded and what is kept are both compared with checksums in this program (lua/pdf/libraries.lua and lua/bind/libraries.lua).
-The licenses of everything that is in that build are kept with it, in the folder “libraries” of this program's data (on Linux ~/.local/share/everything/libraries/pdfium-8230/licenses).
+The licenses of everything that is in that build are kept with it, in the folder “libraries” of this program's data (on Linux ~/.local/share/pdog/libraries/pdfium-8230/licenses).
 
 The license of the build:
 

@@ -403,7 +403,7 @@ local ACCESSIBLE = {
 		return answered("au", { v.items({ v.number(low), v.number(high) }) })
 	end,
 	GetAttributes = function(_, o)
-		local attributes = { toolkit = "everything" }
+		local attributes = { toolkit = "pdog" }
 		--: is(attributes, Map(String, String))
 		if o.about.is.role == "combobox" then
 			attributes.valuetext = o.about.is.value or ""
@@ -906,7 +906,7 @@ local function root_property(self, interface, name)
 	--: is(interface, String)
 	--: is(name, String)
 	if interface == "Application" then
-		if name == "ToolkitName" then return { "s", v.text("everything") }
+		if name == "ToolkitName" then return { "s", v.text("pdog") }
 		elseif name == "Version" or name == "ToolkitVersion" then return { "s", v.text("1") }
 		elseif name == "AtspiVersion" then return { "s", v.text("2.1") }
 		elseif name == "InterfaceVersion" then return { "u", v.number(1) }
@@ -935,7 +935,7 @@ local function root_method(self, member, args)
 	elseif member == "GetChildAtIndex" then return answered("(so)", { children[number_at(args, 1) + 1] or reference(self, nil) })
 	elseif member == "GetIndexInParent" then return numbers("i", { -1 })
 	elseif member == "GetState" then return answered("au", { v.items({ v.number(0), v.number(0) }) })
-	elseif member == "GetAttributes" then return answered("a{ss}", { pairs_of({ toolkit = "everything" }) })
+	elseif member == "GetAttributes" then return answered("a{ss}", { pairs_of({ toolkit = "pdog" }) })
 	elseif member == "GetApplication" then return answered("(so)", { reference(self, ROOT) })
 	elseif member == "GetInterfaces" then return strings({ SPI .. "Accessible", SPI .. "Application" })
 	elseif member == "GetRelationSet" then return answered("a(ua(so))", { v.items({}) })

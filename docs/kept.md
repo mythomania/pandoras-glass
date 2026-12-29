@@ -10,14 +10,14 @@ built this and answered by the coordinating agent; they are marked so. Nothing h
 
 ## The parts
 
-- `everything/keeping.lua`: what a keeper uses. A keeper asks for the **key** of the thing at an address, stores the key, and later asks where the thing with that key is.
+- `pdog/keeping.lua`: what a keeper uses. A keeper asks for the **key** of the thing at an address, stores the key, and later asks where the thing with that key is.
   A key is opaque: nothing outside the source that made it reads it. Sources answer for the things that they can recognize; for anything else the key is the address, as
   before (a web address, a row of a list, a file in an archive or on another computer).
-- `everything/kept_on_disk.lua`: the one source there is, for files and folders of this computer's disks. It has a table of records in the state folder (`kept.json`).
+- `pdog/kept_on_disk.lua`: the one source there is, for files and folders of this computer's disks. It has a table of records in the state folder (`kept.json`).
   This is the shape of Cap'n Proto's capabilities and of the browser's handles: an opaque token outside, a table on the side that owns the thing. It is this source's own
   table, not a registry that every kind of thing has to use.
-- `everything/kept_places.lua`: wraps the keepers that are asked by address (unsaved texts, Back and Forward, the properties store), so that they store keys.
-- `everything/starting/kept.lua`: makes them at the start, and keeps the copies named under "What changed on disk".
+- `pdog/kept_places.lua`: wraps the keepers that are asked by address (unsaved texts, Back and Forward, the properties store), so that they store keys.
+- `pdog/starting/kept.lua`: makes them at the start, and keeps the copies named under "What changed on disk".
 
 A record is `{ id, path, token, state, used, was }`. The lookups by id, by path, by token and by an earlier path are each one lookup in a map; nothing passes over all
 records except the start, the sweep and writing the file.
@@ -68,7 +68,7 @@ program's window on the tree's top folder, 12 s after the start:
 | 3000 | 1 | 13 | 42 MB | 92 to 119 MB | 0.9 s |
 | 6000 | 1 | 13 | 46 MB | 137 MB | 1.3 s |
 
-A record costs about 1.7 kB, a followed folder about 10 kB of Lua memory and 27 kB of resident memory, most of it in what `everything.following` and the folder's
+A record costs about 1.7 kB, a followed folder about 10 kB of Lua memory and 27 kB of resident memory, most of it in what `pdog.following` and the folder's
 reach keep for each folder, which were made for a few windows. That can't be had for nothing, so it is bounded: 1024 folders are followed at most (my pick: about
 10 MB of Lua memory at worst), the first ones that are asked for. What is kept in a folder beyond that is looked at when it's asked for and at each start, so rule 5 can't
 apply there: a new file at its path is taken for the same thing. The resident memory varied by 30 MB between two runs of the same case; the Lua memory was measured
@@ -123,10 +123,10 @@ record doesn't depend on its position in the file or on any other record, and no
 
 The change is one way (the coordinator's answer): `open.json`, the files of unsaved texts and the properties in the store have keys where they had paths, and a version
 of the program from before can't read them. So before the first write, once, when the state folder has no `kept.json`, each of these is copied beside itself with
-`.before-kept-keys` at the end of its name, in the state folder (`~/.local/state/everything/`, or `$XDG_STATE_HOME/everything/`):
+`.before-kept-keys` at the end of its name, in the state folder (`~/.local/state/pdog/`, or `$XDG_STATE_HOME/pdog/`):
 
 - `open.json.before-kept-keys`, `open.new.json.before-kept-keys`
-- `stores/everything.before-kept-keys`, `stores/everything-wal.before-kept-keys`
+- `stores/pdog.before-kept-keys`, `stores/pdog-wal.before-kept-keys`
 - `written.N.before-kept-keys` for each file of unsaved text
 
 The program never reads or removes them. To go back: stop the program, remove `kept.json`, and put each copy back under its name.

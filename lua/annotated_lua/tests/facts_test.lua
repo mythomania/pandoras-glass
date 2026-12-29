@@ -41,7 +41,7 @@ end
 
 local order = {}
 local function read(path) return SOURCES[path] end
-local config = { provided = outside.names, annotation_names = require("everything.conventions").annotation_names,
+local config = { provided = outside.names, annotation_names = require("pdog.conventions").annotation_names,
 	module_roots = { { "", "" } }, outside = {} }
 local check = checker(config, outside.names, { "main.lua", "things.lua" }, read, true)
 check("main.lua")

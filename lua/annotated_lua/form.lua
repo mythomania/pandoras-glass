@@ -4,7 +4,7 @@
 --   --count: prints no errors, but for each rule the places where it refuses something, and how often each kind of node stands below each
 local outside = ...
 local count = require("annotated_lua.form.count")
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 local rules = require("annotated_lua.form.rules")
 local source_file = require("annotated_lua.source_file")
 local syntax = require("annotated_lua.syntax")

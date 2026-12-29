@@ -1,6 +1,6 @@
 {
-	"name": "everything-lua",
-	"displayName": "Everything Lua",
+	"name": "pdog-lua",
+	"displayName": "Pandora's Glass Lua",
 	"description": "Problems, types, definitions and uses in Lua, from the language server of the folder that is opened",
 	"publisher": "rhizone",
 	"version": "0.0.1",

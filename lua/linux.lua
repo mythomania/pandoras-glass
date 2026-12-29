@@ -12,7 +12,7 @@
 --     with only_c and companion_of, sys.libraries has them by their names. NAME=PATH: with this file, and not the one in native/. opts.only_c: sys only has c,
 --     memory, architecture and libraries, for a process that needs no more
 --     (locked/start.lua). opts.companion_of: sys is an Inside of companions.lua, with libraries, or nil.
---     opts.process_name: what the kernel calls this process from then on, of which it keeps 15 bytes (everything.starting.process_names)
+--     opts.process_name: what the kernel calls this process from then on, of which it keeps 15 bytes (pdog.starting.process_names)
 local ffi = require("ffi")
 
 return function(opts)

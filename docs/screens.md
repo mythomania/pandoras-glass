@@ -178,7 +178,7 @@ Taken from the specifications, where they say something:
 | corners that are too large, corners of a spread shadow | the factors of Backgrounds 3, 4.5 and 6.1.1 |
 | antialiasing, pictures made smaller or larger | no specification says. Ours: the exact area of the pixel that is covered; the mean of the area that a pixel stands for; between four pixels |
 
-**The tolerance is how far browsers are from each other.** `lua/everything_tests/by_hand/looks_test.lua` (`nix develop --command bin/luajit lua/everything_tests/all.lua looks`) draws 63 cases (4 of them text) here, in Chromium 158 with its CPU and
+**The tolerance is how far browsers are from each other.** `lua/pdog_tests/by_hand/looks_test.lua` (`nix develop --command bin/luajit lua/pdog_tests/all.lua looks`) draws 63 cases (4 of them text) here, in Chromium 158 with its CPU and
 its GPU drawing, and in Firefox 160, and compares them pixel by pixel. A case is marked if the nearest browser is further from us than the
 browsers are from each other (or than 3 of 255, for rounding). A fixed number would be wrong: along a round corner Chromium's own two
 ways differ by up to 58 of 255. The largest difference of a channel, at scale 1 [T]:
@@ -650,10 +650,10 @@ GNOME has no layer-shell. Two ways were tried in a GNOME 51.1 in a VM:
 
 - **As a panel over X11**, through XWayland. Nothing has to be installed, it keeps room free, and a click doesn't take the focus. But at a scale of 125 % everything is drawn at 200 % and shrunk, so it's blurred; the
   X screen changes its size with each scale; and it needs a whole X11 client, 2,500–4,000 lines estimated. That's half good, so it isn't built. It would serve X11 desktops at the same time.
-- **An extension of ours**, `data/gnome/pinning@everything`. This is what is built. A window says where it wants to be in its tag (`xdg_toplevel_tag_v1`, in GNOME since 49), and the extension puts it there. It reads tags that begin with "pinned " and
-  touches no other window. Sandboxed programs are left out. That it runs is seen by its name on the session's bus, `everything.Pinning`; without it `problem_with` says which extension is missing.
+- **An extension of ours**, `data/gnome/pinning@pdog`. This is what is built. A window says where it wants to be in its tag (`xdg_toplevel_tag_v1`, in GNOME since 49), and the extension puts it there. It reads tags that begin with "pinned " and
+  touches no other window. Sandboxed programs are left out. That it runs is seen by its name on the session's bus, `pdog.Pinning`; without it `problem_with` says which extension is missing.
 
-**How a person gets it:** copy the folder to `~/.local/share/gnome-shell/extensions/`, log out and in, as GNOME only looks for new ones at the start, and `gnome-extensions enable pinning@everything`. Were it on extensions.gnome.org, GNOME would
+**How a person gets it:** copy the folder to `~/.local/share/gnome-shell/extensions/`, log out and in, as GNOME only looks for new ones at the start, and `gnome-extensions enable pinning@pdog`. Were it on extensions.gnome.org, GNOME would
 install it after one question, without a new login. It isn't published there.
 
 **With a new version of GNOME** it's turned off until that number is in its `metadata.json`; 49 to 53 are in there, 52 and 53 unseen. One thing in it isn't meant for extensions: the list of what else keeps room free
@@ -669,22 +669,22 @@ workspace, it tells the program the place where the window will be, or quitting 
 ### Keys from anywhere
 
 `lua/keys/keys.lua` is the interface: which keys a program wants and what they do, and each press. `lua/keys/portal_keys.lua` is the impl for the portal GlobalShortcuts. GNOME asks once, with our wish filled in, and the person can take another key,
-then or later in the settings. It wants a file `everything.desktop` among the applications, else it refuses. Tried: asked, agreed, pressed, and pressed again after a new start, without a question.
+then or later in the settings. It wants a file `pdog.desktop` among the applications, else it refuses. Tried: asked, agreed, pressed, and pressed again after a new start, without a question.
 
 | | |
 |---|---|
 | GNOME, Hyprland, KDE [M] | the portal. In Hyprland the person writes the key into its configuration [M] |
-| Sway and others without it | a line in the desktop's own configuration that starts `bin/everything` again: that reaches the one that runs, and calls up finding |
+| Sway and others without it | a line in the desktop's own configuration that starts `bin/pdog` again: that reaches the one that runs, and calls up finding |
 | Windows | RegisterHotKey: no question, and it fails if somebody has the key |
 | macOS | RegisterEventHotKey [M] |
 
-**Nothing calls it yet**: `lua/everything/start.lua` has to follow it and call `program.find()`.
+**Nothing calls it yet**: `lua/pdog/start.lua` has to follow it and call `program.find()`.
 
 ### What isn't seamless on GNOME, the worst first
 
 1. **It stays light when the desktop is dark.** Nothing reads the setting (the portal Settings, `color-scheme`), nor the one for contrast or for larger text.
 2. **Pinning needs the extension**, and that a new login.
-3. **There's no `everything.desktop`**, so no icon and no name in the overview, and no key from anywhere.
+3. **There's no `pdog.desktop`**, so no icon and no name in the overview, and no key from anywhere.
 4. **Text can't be dragged** out of a text field or into one. That's so on every desktop. Files dragged in from GNOME's file manager arrive. Dragging out wasn't tried there.
 5. **No shadow and no round corners**, so a light window on a light one has no edge. The shadow would have to be a part of our own picture that isn't counted as the window.
 6. **Resizing begins 6 pixels inside the window**, not outside of it, which takes these from what lies there. A shadow would solve that, too.
@@ -919,7 +919,7 @@ What no rule is about: how long drawing takes, and mistakes in the driver.
 **Windows and popups can be drawn by a graphics card.** It has only run on the built-in graphics of a Ryzen 9 9900X (Mesa's RADV) and on software drivers. The processor draws until the card's process is ready, and
 takes over again when that ends. Then it's started again after 1 s, and after four times as long each time, up to five times. A process that worked for ten minutes starts this count anew.
 
-Measured with `tests/looks/card.lua` at 04d9584b, which is no longer kept, as the development shell has no driver for it: of the 63 cases of `lua/everything_tests/looks`, 62 differ by at most 3 of 255 from the processor's, and one (cut to an ellipse) by 4, in 10 pixels. Pictures in steps, in four ways and at seven sizes and angles, differ by 1, but for nearest when it's turned: there, up to 11 of 97,200 pixels take the neighbor.
+Measured with `tests/looks/card.lua` at 04d9584b, which is no longer kept, as the development shell has no driver for it: of the 63 cases of `lua/pdog_tests/looks`, 62 differ by at most 3 of 255 from the processor's, and one (cut to an ellipse) by 4, in 10 pixels. Pictures in steps, in four ways and at seven sizes and angles, differ by 1, but for nearest when it's turned: there, up to 11 of 97,200 pixels take the neighbor.
 
 A page of text of 720x640 that turns and zooms, with a driver that calculates on two threads of the processor [T]:
 
@@ -1001,7 +1001,7 @@ Measured on the same graphics and in the same private sway, at 60 refreshes per 
 
 **What keeps this short:**
 
-- **LuaJIT keeps what it has compiled.** The program raises its limits to 8000 traces and 64 MB (`lua/everything/start.lua`). With the defaults, scrolling fills them after about eleven steps; then everything is thrown away and compiled again, which takes a third of the time. It costs 15 to 22 MB of memory.
+- **LuaJIT keeps what it has compiled.** The program raises its limits to 8000 traces and 64 MB (`lua/pdog/start.lua`). With the defaults, scrolling fills them after about eleven steps; then everything is thrown away and compiled again, which takes a third of the time. It costs 15 to 22 MB of memory.
 - **An order's memory is used again** for the one after the next (`Cards:finish`), so that it isn't garbage each time.
 - **The actions of a thing are worked out once per press,** although a step of the wheel can be bound to several.
 - **What an order needed in Vulkan ends with it,** instead of when the collector of the card's process finds it. Otherwise one order in about 80 has to wait until all of these are destroyed. What is still left to that collector, such as descriptor sets, which nothing in our binding ends, takes 4 to 6 ms once in about 65 orders.
@@ -1050,7 +1050,7 @@ Agreed with the agent for `on-windows`, who knows it from documentation and hasn
 ### In which order, and what is measured
 
 1. **The interface:** lists as data, `show`, `movable`, the tree of boxes, with the processor behind it. Moving works then, slowly. It's built on `on-windows`, where the window is already an interface, once that is merged.
-2. **The card's process on lavapipe,** into memory. The 63 cases of `lua/everything_tests/looks` get the card as one more column, with the same measure: not further from the nearest browser than browsers are from each other.
+2. **The card's process on lavapipe,** into memory. The 63 cases of `lua/pdog_tests/looks` get the card as one more column, with the same measure: not further from the nearest browser than browsers are from each other.
 3. **In a window,** in a private compositor without a screen. Then popups, several windows and scales, and ending the card's process and the compositor while something is typed.
 4. **Shortly on the real cards,** the small one first.
 
@@ -1115,7 +1115,7 @@ In `/tmp/claude-1000/s/208316410056/scratchpad/screens/trial/`. The scratchpad c
 
 ## Lenses
 
-A lens (`lens.lens`) is a round area that shows the content under it changed, such as larger. One function says which point of the content is shown at each point of the lens. Both drawing and the pointer use it, so a click hits what is seen there. Each kind of lens is an entry in a list in `everything.start`, with its label for the command palette.
+A lens (`lens.lens`) is a round area that shows the content under it changed, such as larger. One function says which point of the content is shown at each point of the lens. Both drawing and the pointer use it, so a click hits what is seen there. Each kind of lens is an entry in a list in `pdog.start`, with its label for the command palette.
 
 `lens.over_windows` puts one over all windows of the program. It's a small layer-shell surface on each screen that the lens reaches, moved by its margins in the same commit as its picture. Three things follow from how Wayland works:
 

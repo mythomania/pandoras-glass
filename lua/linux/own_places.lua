@@ -7,6 +7,7 @@
 --     state_place_for(path) -> the OwnPlace for a state folder that the person named. folder_of_all(which): the folder that the system has for this of all programs
 --     drop_cache(): removes a stand-in for the cache, unless another instance uses it: for the end of the program. release_all(): this one uses none of them any more, as when the process ends
 -- The cache and the data are shared by all instances, also those with another state. Each holds a lock on the folders that stand in for as long as it runs, so that nobody takes them away.
+local earlier_name = require("files.earlier_name")
 local libc = require("c.libc")
 local linux_files = require("linux.files")
 local memories = require("bind.memory")
@@ -45,8 +46,9 @@ return function(c, memory, files, getenv, name)
 	local function folder_in_memory(number, is_made)
 		--: is(number, Number); is(is_made, Boolean)
 		if number == 1 then return env("XDG_RUNTIME_DIR") or "" end
-		if number > 2 then return nil end
-		local shared, there = "/dev/shm/everything-" .. ("%d"):format(c.getuid()), c.new.stat(1)
+		-- The third is where an earlier version can have left something.
+		if number > (is_made and 2 or 3) then return nil end
+		local shared, there = ("/dev/shm/%s-%d"):format(number == 2 and earlier_name.NAME or earlier_name.EARLIER, c.getuid()), c.new.stat(1)
 		if is_made then c.mkdir(shared, 448) end -- 0700
 		local mode = c.lstat(shared, there) and there:get_st_mode(0) or 0
 		return mode == 16384 + 448 and there:get_st_uid(0) == c.getuid() and shared or "" -- S_IFDIR + 0700
@@ -123,8 +125,9 @@ return function(c, memory, files, getenv, name)
 		if not name then return nil, "this app has no directories of its own" end
 		local known = chosen[which]
 		if known then return known end
-		local at, begins = path.join(folder_of_all(which), name), BEGINS[which]
-		-- What can't be written to the settings file is kept with the state (everything.settings), so that one needs no stand-in.
+		local at, begins = name == earlier_name.NAME and earlier_name.path_in(on_disk, folder_of_all(which)) or path.join(folder_of_all(which), name), BEGINS[which]
+
+		-- What can't be written to the settings file is kept with the state (pdog.settings), so that one needs no stand-in.
 		local own = not begins and own_places.here(on_disk, at) or begins and (which == "state" and choose(at, begins) or shared_place(which, at, begins)) or own_places.here(on_disk, at)
 		chosen[which] = own
 		return own

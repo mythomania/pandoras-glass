@@ -1,10 +1,10 @@
 // Errors, suggestions and explanations for the text fields of a page. In a window ui/field_help.lua and ui/help_popup.lua do it, and this does the same in the same way, but the computer says what there is
-// to say (lua/everything/text_helping.lua), and gets the whole text for it each time.
+// to say (lua/pdog/text_helping.lua), and gets the whole text for it each time.
 import * as code_colors from "./ui/code_colors.js";
 import * as looks from "./ui/looks.js";
 import { lay_over, places_in, put_behind } from "./colored.js";
 import { guests } from "./in_page/matching.js";
-/** @import { Choice, Part, Problem, TextHelping } from "./everything/text_helping.js" */
+/** @import { Choice, Part, Problem, TextHelping } from "./pdog/text_helping.js" */
 /** @import { Colors } from "./ui/marking.js" */
 /** @import { Result, Running } from "./results.js" */
 

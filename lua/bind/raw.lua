@@ -1,6 +1,6 @@
 -- The only file that uses the FFI for checked code, and the only one of lua/bind that isn't type-checked, because C
 -- values have no types (docs/c.md, "Security"). A mistake here can corrupt memory. So it only contains what needs the FFI,
--- and makes no decisions: core.lua decides, and lua/everything_tests/bind attacks both.
+-- and makes no decisions: core.lua decides, and lua/pdog_tests/bind attacks both.
 --
 -- raw(outside) -> core.lua's Raw, with its types. outside: see core.lua
 --

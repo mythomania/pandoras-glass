@@ -3,7 +3,7 @@
 --   opening({ memory, wake, picture, drawer }) -> Opening. wake: linux.system's
 --     picture(from, done): done(what is in this image file, colors multiplied with alpha; and how wide and high the file's image is, if this is a smaller one), or done(nil). from: path,
 --       or bytes
---   File: the file of a model wherever it is, such as on a disk or in an archive (everything.model_files makes them)
+--   File: the file of a model wherever it is, such as on a disk or in an archive (pdog.model_files makes them)
 --     read(done): done(model), or done(nil, why) if the file isn't a model that
 --       can be read. Model: scene; read(at, into) -> whether the file has bytes for all of `into` from byte `at`,
 --       which are there then; close()

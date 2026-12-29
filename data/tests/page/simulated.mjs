@@ -19,7 +19,7 @@ export function randomly(seed) {
 
 /** ask(command) gives what the script says to that, line by line, up to one with only ".": what, a name, and the rest. */
 export function computer(script, ...args) {
-	const child = spawn(`${root}/bin/luajit`, [`${root}/lua/everything_tests/page/${script}`, ...args], { stdio: ["pipe", "pipe", "inherit"] });
+	const child = spawn(`${root}/bin/luajit`, [`${root}/lua/pdog_tests/page/${script}`, ...args], { stdio: ["pipe", "pipe", "inherit"] });
 	child.stdout.setEncoding("utf8");
 	const lines = (async function* () {
 		let rest = "";

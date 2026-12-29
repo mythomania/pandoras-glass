@@ -7,7 +7,7 @@ local checker = require("annotated_lua.checker")
 local show_all = require("annotated_lua.errors").show_all
 local stated = require("annotated_lua.tests.stated")
 
-local annotation_names = require("everything.conventions").annotation_names
+local annotation_names = require("pdog.conventions").annotation_names
 
 -- What an accepted program may fail with: an unusual value of the right type. All else counts as a crash, so that nothing
 -- is overlooked because its message isn't known here. What `error` and `assert` are called with may be anything.

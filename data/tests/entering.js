@@ -1,5 +1,5 @@
 // What a device goes through that comes in by a link, and what another program under the same name gets of it, for
-// lua/everything_tests/by_hand/entering_test.lua, which hands something out meanwhile:
+// lua/pdog_tests/by_hand/entering_test.lua, which hands something out meanwhile:
 //
 //   bun data/tests/entering.js chromium|firefox BINARY DIR [NAME]
 //

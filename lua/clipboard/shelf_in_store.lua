@@ -19,7 +19,10 @@ local KIND, HIDDEN = "copy", "deleted copy"
 local SHELF, DROPPED, ONLY_COPIES = "on shelf", "dropped", "only copies"
 -- Longer ones are contents (bytes).
 local MOST_VALUE = 64 * 1024
+-- What the types of the program's own formats begin with, and began with before its name changed, as in copies from then.
+local OWN_TYPES, EARLIER_TYPES = "application/x-pdog-", "^application/x%-everything%-"
 -- How often a result is looked at until it's complete (ms).
+
 local AGAIN_MS = 8
 
 local function new(o)
@@ -49,6 +52,7 @@ local function new(o)
 		--: is(part, stores.Thing)
 		local type_, text, content = part.text("type"), part.text("data"), part.content("data")
 		if not type_ then return nil end
+		type_ = type_:gsub(EARLIER_TYPES, OWN_TYPES)
 		if content then return { type = type_, size = content.size, read = content.read } end
 		if not text then return nil end
 		local bytes = text

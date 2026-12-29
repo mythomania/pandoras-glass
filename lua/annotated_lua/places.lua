@@ -186,7 +186,7 @@ if outside.arguments[1] == "--write" then
 	local text = "-- Made by lua/annotated_lua/places.lua --write from what lua/annotated_lua/syntax.lua reads. Which kinds of nodes have which neighbors in them, after what the language allows between the two; and which kinds each of their fields can have.\n"
 		.. "local M = {\n\tplaces = {\n" .. listed(lines) .. "\t},\n\tchildren = {\n" .. listed(kinds_of) .. "\t},\n}\n--: is(M, { places = List(String), children = List(String) })\n\nreturn M\n"
 	-- As the other generators do it.
-	local settings = require("everything.conventions").formatting
+	local settings = require("pdog.conventions").formatting
 	if settings.is_on then
 		local format = outside.library("formatting.formatter").new({ reader = flat, compile = outside.compile }, outside.library(settings.style))
 		local edits, result = format.edits(text)
@@ -217,12 +217,12 @@ for key in pairs(known) do
 		fail("a listed place that isn't in the grammar: " .. key:gsub("\t", " "))
 	end
 end
-local own_style = outside.library(require("everything.conventions").formatting.style)
+local own_style = outside.library(require("pdog.conventions").formatting.style)
 for _, text in ipairs(styles.met_only_generally(own_style, gained)) do
 	fail("  in the repository's style, " .. text)
 end
 if #gained > 0 then
-	outside.print("Once the style answers them as it should: bin/everything start=annotated_lua.run places.lua --write > lua/formatting/listed_places.lua")
+	outside.print("Once the style answers them as it should: bin/pdog start=annotated_lua.run places.lua --write > lua/formatting/listed_places.lua")
 end
 
 -- Two texts of one program.

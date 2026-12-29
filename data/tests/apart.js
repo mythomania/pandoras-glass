@@ -1,4 +1,4 @@
-// Starts a browser as the tests do, shows it a page, and ends it: for lua/everything_tests/by_hand/apart_test.lua, which looks at what it has written where.
+// Starts a browser as the tests do, shows it a page, and ends it: for lua/pdog_tests/by_hand/apart_test.lua, which looks at what it has written where.
 //   bun data/tests/apart.js chromium|firefox BINARY DIR
 import { launch } from "../browsers/driver.js";
 

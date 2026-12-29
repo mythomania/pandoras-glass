@@ -25,7 +25,7 @@
 -- folding_data.lua (search): what a character is for whoever looks for a text, see lua/unicode/folding.lua: its compatibility decomposition, in
 -- small letters, without accents, and Katakana as Hiragana.
 local root = arg[0]:match("^(.*)lua/unicode/from_ucd/[^/]*$")
-local formatted = loadfile(root .. "lua/everything/formatted_text.lua")(root .. ".")
+local formatted = loadfile(root .. "lua/pdog/formatted_text.lua")(root .. ".")
 local utf8 = dofile(root .. "lua/sandbox.lua").modules(root .. "lua/").require("unicode.utf8")
 local ucd = dofile(root .. "lua/unicode/from_ucd/ucd.lua")(assert(arg[1], "lua/unicode/from_ucd/unicode.lua UCD [OUT-FOLDER]"))
 local out = arg[2] or root .. "lua/unicode"

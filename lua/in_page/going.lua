@@ -1,4 +1,4 @@
--- Where things open in a page: from place to place in one window (everything.travel), as tabs of a window (everything.tabs), and what the page's address is after each step.
+-- Where things open in a page: from place to place in one window (pdog.travel), as tabs of a window (pdog.tabs), and what the page's address is after each step.
 -- Each step is one of the browser's history, so its Back and Forward do what the window's do if that is where they lead. The window's own Back and Forward add no step there.
 --
 --   going.new(options) -> Going
@@ -6,9 +6,9 @@
 --     quietly(own, is_quiet): its view closes without the person closing a window. is_removed(at): it's in the trash, which has no folder above
 --     name_of(at): what the thing there is called. link_to(at): the page's address for it. wanted(): the address of what the page's address names now
 --     shows(at): whether a window shows it. is_open(own): whether that is still a window. own_of(id): the window with that id, if it's open
---     count(): how many windows and tabs are open. find(own, got): asks the person what to open; got(address). opens_in(thing, as_place): everything.tabs'. changed(): something is different that is to be there after a reload
+--     count(): how many windows and tabs are open. find(own, got): asks the person what to open; got(address). opens_in(thing, as_place): pdog.tabs'. changed(): something is different that is to be there after a reload
 --   Going: travel, tabs: thing_window's
---     left(own): it's closed. state(own, out) -> out with what says which window's tab it is (everything.tabs)
+--     left(own): it's closed. state(own, out) -> out with what says which window's tab it is (pdog.tabs)
 --     open_kept(state, open): for a window of before the reload, or one that was closed: open(into, done) is called once it's known whether the window that it was a tab of is there (then `into` shows it there);
 --       done(its window), or done(nil) if it didn't get one of its own
 --     from(at, window) -> whether the thing there goes on in that window, or is opened from it as from a folder: it is one that shows a place, and no window shows the thing yet
@@ -17,13 +17,13 @@
 local browsers = require("web.browser")
 local described = require("web.described")
 local json = require("web.json")
-local presentations = require("everything.presentation")
-local reaching = require("everything.reach")
-local tabs = require("everything.tabs")
-local thing = require("everything.thing")
-local thing_windows = require("everything.thing_window")
-local travels = require("everything.travel")
-local visits = require("everything.visits")
+local presentations = require("pdog.presentation")
+local reaching = require("pdog.reach")
+local tabs = require("pdog.tabs")
+local thing = require("pdog.thing")
+local thing_windows = require("pdog.thing_window")
+local travels = require("pdog.travel")
+local visits = require("pdog.visits")
 
 local M = {}
 

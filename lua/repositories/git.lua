@@ -6,7 +6,7 @@
 --
 -- What is staged and what isn't is all the same here: a version has everything, or what is chosen. Hooks and signing are as the repository has them set
 -- up. Of a merge only the side that this folder was on is told, with the merge itself as one version. save_some and save_parts leave a file called
--- everything-index beside git's own index.
+-- pdog-index beside git's own index.
 local commands = require("commands.running")
 local files_of = require("repositories.files")
 local folders = require("folders.folder")
@@ -162,7 +162,7 @@ return function(options)
 		end
 		local function sort_out()
 			local part = table.remove(left)
-			if not part then return look(steps, git.rev_parse.call({ git.rev_parse.absolute_git_dir() }), fail, function(directory) save((directory:gsub("\n$", "")) .. "/everything-index") end) end
+			if not part then return look(steps, git.rev_parse.call({ git.rev_parse.absolute_git_dir() }), fail, function(directory) save((directory:gsub("\n$", "")) .. "/pdog-index") end) end
 			if part.content then contents[#contents + 1] = part end
 			files_of.find(steps, folder, part.path, fail, function(entry)
 				local is_there = false

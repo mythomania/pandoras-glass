@@ -233,7 +233,7 @@ function M.helper(options)
 		end)
 		peer = new
 		local yes, markdown, has_begun = true, list({ "markdown", "plaintext" }), false
-		new.ask("initialize", { processId = NULL, clientInfo = object({ name = "everything" }), rootUri = root, workspaceFolders = list({ object({ uri = root, name = "folder" }) }), capabilities = object({
+		new.ask("initialize", { processId = NULL, clientInfo = object({ name = "pdog" }), rootUri = root, workspaceFolders = list({ object({ uri = root, name = "folder" }) }), capabilities = object({
 			general = object({ positionEncodings = list({ "utf-8", "utf-16" }) }), workspace = object({ configuration = yes, workspaceFolders = yes, didChangeWatchedFiles = object({ dynamicRegistration = options.follow_files ~= nil }) }),
 			textDocument = object({ publishDiagnostics = object({ versionSupport = yes }), diagnostic = object({}), hover = object({ contentFormat = markdown }), definition = object({}), references = object({}), rename = object({ prepareSupport = false }),
 				completion = object({ completionItem = object({ snippetSupport = false, documentationFormat = markdown }) }), codeAction = object({ codeActionLiteralSupport = object({ codeActionKind = object({ valueSet = list({ "quickfix" }) }) }) }) }),

@@ -4,7 +4,7 @@
 --     spawn: linux.apart's start. This file is the only one that gets it, and it only ever runs what a .desktop file of the menu's folders names, or systemd-run with that.
 --     getenv, kind(path), read_file(path): of this computer. folder_at(path) -> a Folder. tools
 --   A program gets the environment that this one was started with, as from a desktop's menu, but not the right to come to the front that was meant for this one.
---   Where the user's systemd can be reached, that starts it, as a service of its own, app-everything-NAME-N.service in app.slice, as KDE does it (systemd.io/DESKTOP_ENVIRONMENTS): it's
+--   Where the user's systemd can be reached, that starts it, as a service of its own, app-pdog-NAME-N.service in app.slice, as KDE does it (systemd.io/DESKTOP_ENVIRONMENTS): it's
 --   counted and limited by itself, and what it writes to its standard outputs is in the journal. Elsewhere this program starts it, and those outputs are this program's own (linux.apart).
 local apart = require("linux.apart")
 local applications = require("applications.application")
@@ -48,7 +48,7 @@ return function(o)
 		-- Unit names take letters, digits and a few signs (systemd.unit(5)); the number keeps two runs of one program apart.
 		local name = start.key:gsub("%.desktop$", ""):gsub("[^%w_.]", "_")
 		-- --no-block: it's done once systemd has the unit, not once the program has ended. A service gets what its manager has, so all that the program is to get is named.
-		local words = { "--user", "--quiet", "--collect", "--no-block", "--slice=app.slice", "--unit=app-everything-" .. name .. "-" .. ("%d"):format(o.tools.now_ms()) .. count .. ".service", "--working-directory=" .. directory } --: is(words, List(String))
+		local words = { "--user", "--quiet", "--collect", "--no-block", "--slice=app.slice", "--unit=app-pdog-" .. name .. "-" .. ("%d"):format(o.tools.now_ms()) .. count .. ".service", "--working-directory=" .. directory } --: is(words, List(String))
 		for _, one in ipairs(environment) do words[#words + 1] = "--setenv=" .. one end
 		words[#words + 1] = "--"
 		words[#words + 1] = start.path

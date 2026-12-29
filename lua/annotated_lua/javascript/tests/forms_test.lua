@@ -7,7 +7,7 @@ local compile = require("annotated_lua.javascript.compile")
 local in_lua = require("annotated_lua.javascript.tests.in_lua")
 local forms = require("annotated_lua.javascript.tests.forms")
 local show_all = require("annotated_lua.errors").show_all
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 
 local HERE, OTHER, TEXTS, UTF8 = "lua/forms.lua", "lua/two.lua", "lua/unicode/texts.lua", "lua/unicode/utf8.lua"
 local part, parts, found = tonumber(outside.arguments[1]), tonumber(outside.arguments[2]), nil

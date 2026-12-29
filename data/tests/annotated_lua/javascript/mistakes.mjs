@@ -42,7 +42,7 @@ let missed = 0, done = 0, late = 0;
 function test(copy, seconds) {
 	const start = performance.now();
 	return new Promise((settle) => {
-		const child = spawn("timeout", [String(seconds), join(copy, "bin/everything"), "start=annotated_lua.run", "javascript/tests/all.lua"], { stdio: "ignore",
+		const child = spawn("timeout", [String(seconds), join(copy, "bin/pdog"), "start=annotated_lua.run", "javascript/tests/all.lua"], { stdio: "ignore",
 			env: { ...process.env, CHROMIUM: "", FIREFOX: "", PROCESSES: "1", FAILED: "255", COUNT: "16" } });
 		child.on("close", (code) => settle(code === 0 ? "good" : seconds > 0 && performance.now() - start > seconds * 1000 ? "late" : "bad"));
 	});

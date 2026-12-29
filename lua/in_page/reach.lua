@@ -1,11 +1,11 @@
--- What a page sees of everything (everything.reach), by asking the computer.
+-- What a page sees of everything (pdog.reach), by asking the computer.
 --
 --   reach.new(side, types) -> a Reach. side: a Side of web.carried for the addresses beside the page. types: web.described's, of all that can come
 local addresses = require("web.addresses")
 local carried = require("web.carried")
 local described = require("web.described")
 local json = require("web.json")
-local reaching = require("everything.reach")
+local reaching = require("pdog.reach")
 local results = require("results")
 
 local M = {}

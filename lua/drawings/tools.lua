@@ -1,4 +1,4 @@
--- The tools for drawing on a board (boards.board), and for selecting on it: the same ones for a picture (drawings.on_picture) and for a board in a file (everything.ways.board). They don't know where the board is kept, nor who shows it.
+-- The tools for drawing on a board (boards.board), and for selecting on it: the same ones for a picture (drawings.on_picture) and for a board in a file (pdog.ways.board). They don't know where the board is kept, nor who shows it.
 --
 --   tools.new(options) -> Tools. Options:
 --     plane; origin(): the point of the board that is at the plane's top left corner now
@@ -9,7 +9,7 @@
 --     is_free: what the pen draws is smoothed, and as wide as Excalidraw's
 --     ask(label, text, area, got): asks for a text. area: where it's going to be, in units of the plane, or nil
 --     say(text): tells the user something. open(item): a double click on something without text. pick_color; saved: a previous out(), or nil
---   Tools: tools: Tools as in everything.way. hands: boards.selecting's
+--   Tools: tools: Tools as in pdog.way. hands: boards.selecting's
 --     shown() -> the board as it's seen, with what is just being drawn or erased, and what a drag moves of it, as boards.selecting has both. draw(list, scale, accent, paper): what is over it, such as handles
 --     resize(by): the lines are so many of the offered sizes wider, or with less than 0 thinner
 --     choosers(): for the colors and the width (ui.chooser). They're those of what is selected, and of what is drawn next

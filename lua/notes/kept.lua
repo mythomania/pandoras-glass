@@ -10,7 +10,7 @@
 --
 -- What it costs: every note is read and parsed when the notebook is first asked, on the thread that asks, and all of it is kept: the text, the parsed document, links and tasks. Measured with
 -- notes of 4 KB: 1,000 take 3.5 s and 0.5 GB, 10,000 over 20 s and 2 GB, about 50 times their size. `find` lists the folder, puts the links of all notes together and makes the plain text of each, every time.
--- That is what links, renaming and undoing need of a notebook. Whoever only wants to find notes asks the files instead (everything.note_files).
+-- That is what links, renaming and undoing need of a notebook. Whoever only wants to find notes asks the files instead (pdog.note_files).
 local days = require("times.days")
 local html = require("documents.html")
 local documents = require("documents.document")

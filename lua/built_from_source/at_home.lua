@@ -16,7 +16,8 @@ return function(programs, sources)
 		if not sum or #sum ~= 64 then fail(opts.known .. " doesn't say which one is needed") end
 
 		local folder = programs.get("XDG_DATA_HOME") or (programs.get("HOME") or fail("there is no HOME")) .. "/.local/share"
-		folder = folder .. "/everything/libraries"
+		folder = require("files.earlier_name").path_in(files, folder) .. "/libraries"
+
 		local there = folder .. "/" .. sum .. ".so"
 		if files.kind(there) and programs.sha256(there) == sum then return say("it's there already: " .. there) end
 		local jobs = programs.get("JOBS") or ("%d"):format(math.floor((programs.processors() + 1) / 2))
@@ -27,7 +28,7 @@ return function(programs, sources)
 			must({ "tar", "-xzf", sources.download("alpine", work), "-C", work .. "/root" })
 			local function inside(words, how)
 				local names = assert(files.realpath("/etc/resolv.conf"))
-				local all = { "nice", "bwrap", "--bind", work .. "/root", "/", "--dev", "/dev", "--proc", "/proc", "--bind", work .. "/tmp", "/tmp", "--bind", work .. "/out", "/out", "--ro-bind", programs.root, "/everything",
+				local all = { "nice", "bwrap", "--bind", work .. "/root", "/", "--dev", "/dev", "--proc", "/proc", "--bind", work .. "/tmp", "/tmp", "--bind", work .. "/out", "/out", "--ro-bind", programs.root, "/pdog",
 					"--ro-bind", names, "/etc/resolv.conf", "--unshare-user", "--uid", "0", "--gid", "0", "--unshare-pid", "--unshare-ipc", "--die-with-parent",
 					"--clearenv", "--setenv", "PATH", "/usr/sbin:/usr/bin:/sbin:/bin", "--setenv", "HOME", "/tmp", "--setenv", "JOBS", jobs, "--chdir", "/tmp" }
 				for _, word in ipairs(words) do all[#all + 1] = word end
@@ -37,7 +38,7 @@ return function(programs, sources)
 			-- Everything belongs to the one user that there is in here.
 			if inside({ "apk", "add", "--quiet", "--no-cache", "--no-chown", "build-base", "curl", unpack(opts.packages) }) ~= 0 then fail("what it's built with can't be installed") end
 			say("building " .. opts.thing .. " with " .. jobs .. " programs at once, which takes a few minutes")
-			local code, log = inside({ "/everything/bin/luajit", "/everything/tools/native.lua", "/out", "linux-x86_64", opts.library }, { output = "text", said = "output" })
+			local code, log = inside({ "/pdog/bin/luajit", "/pdog/lua/built_from_source/native.lua", "/out", "linux-x86_64", opts.library }, { output = "text", said = "output" })
 			if code ~= 0 then
 				local lines = {}
 				for line in log:gmatch("[^\n]*\n?") do lines[#lines + 1] = line ~= "" and line or nil end

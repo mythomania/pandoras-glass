@@ -1,4 +1,4 @@
--- Settings that are declared once, in functions that read them (everything.declared_settings): the checker knows the type of each from there, and so does everything else that needs to know what there is.
+-- Settings that are declared once, in functions that read them (pdog.declared_settings): the checker knows the type of each from there, and so does everything else that needs to know what there is.
 --
 --   A table of settings is a function read(at) -> a record with a Setting for each line, made with these:
 --     setting(at, name, kind, usual, about, more) -> Setting. optional(at, name, kind, about, more) -> the same, whose value is nil if it isn't set

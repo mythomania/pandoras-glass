@@ -46,7 +46,7 @@ Three parts, each depending only on the `Scene` type and not on each other:
   are a few hundred lines each and need nothing new in `Scene`. `lua/files/kinds.lua` already lists their endings under "3D models" [R].
 - **A drawer** (`lua/model/drawing.lua` has the types) has `prepare(scene) -> Drawn`, `drawn:draw(view, w, h, told)` with an image, and
   `drawn:close()`. `lua/model/on_card.lua` implements it with Vulkan. A drawer on the processor would be a second file and change nothing else.
-- **One Way** (`lua/everything/ways/model.lua`) shows a `Scene`. It knows neither glTF nor Vulkan; `starting/ways.lua` hands it the readers and the drawer.
+- **One Way** (`lua/pdog/ways/model.lua`) shows a `Scene`. It knows neither glTF nor Vulkan; `starting/ways.lua` hands it the readers and the drawer.
 
 Which drawer is used is a setting, as for anything replaceable. Another program that renders models, such as Blender or f3d, could be one more
 implementation behind the same interface. That isn't planned.
@@ -57,7 +57,7 @@ flat list with parent indices, translation, rotation and scale as the form of a 
 vertex, and right-handed coordinates with Y up. Different here, because glTF is: animation channels are per property with their own times, values
 are absolute and not relative to the rest pose, and any node can carry a mesh or a camera.
 
-A `.glb` also contains files: its images. Files can contain files (everything.md), which covers this: `lua/files/inside.lua` could list them so a texture
+A `.glb` also contains files: its images. Files can contain files (settled.md), which covers this: `lua/files/inside.lua` could list them so a texture
 opens as a picture. Not part of this.
 
 ## The Scene
@@ -118,7 +118,7 @@ that is one loop over each (about 10 to 30 ms for a million triangles with LuaJI
 would take some fifty times as long). `robustBufferAccess` is on in the card's process [R], so an index that slipped through reads zeros and gives a
 wrong triangle, and no memory that isn't the model's.
 
-**Limits are in bytes and seconds, never in counts**, and apply before memory is taken (everything.md: never assume how many items there will be).
+**Limits are in bytes and seconds, never in counts**, and apply before memory is taken (settled.md: never assume how many items there will be).
 A node, a material or an accessor each cost bytes of the description, so one limit on the locked process' memory covers them all. Defaults, all
 settings:
 
@@ -279,9 +279,9 @@ where a file brings no lights, or go.
   model is drawn, the pointer goes to what is behind the window, as for pictures (`click_through_empty_space`, on for models unless the settings say otherwise). With that
   off, the whole window is the model's, and a drag that turns it can begin on the empty space beside it. In a web page there is nothing behind, so it always can.
 - **A model that isn't a file on a disk,** such as one in an archive, opens the same way, with its preview (the user: "hmm opening glb in zip no worky?").
-  `model.opening` doesn't take a path but a `File`: `read`, `beside(names, …)` and `picture_beside(names, …)`. `everything.model_files` makes one from a path
+  `model.opening` doesn't take a path but a `File`: `read`, `beside(names, …)` and `picture_beside(names, …)`. `pdog.model_files` makes one from a path
   (the reader gets the open file, and what the model names is read below its folder, links followed) or from a `files.file.File` that was reached by its
-  address (`everything.file_at`): that one is read as a whole and handed to the reader as bytes, so only up to 256 MiB, and a `.gltf`'s buffers and
+  address (`pdog.file_at`): that one is read as a whole and handed to the reader as bytes, so only up to 256 MiB, and a `.gltf`'s buffers and
   textures are the entries beside it in the same archive, found by `file_at.beside`. Any Way can read a file and what is beside it like this; PDFs and
   database tables still need a path and don't open from an archive. A web page doesn't show the inside of an archive at all yet.
 - **Avatars (VRM)** (the user: ".vrm/.vroid previews how hard"). A `.vrm` is a binary glTF with the extension `VRM` (version 0.x) or `VRMC_vrm` (1.0), so the
@@ -306,8 +306,8 @@ where a file brings no lights, or go.
   is given back at once. Previews are only kept in memory today [R], so a model is drawn again after each start; keeping them on disk is open for
   pictures as well (media.md, "Thumbnails").
 - **A page in a browser** has the same Way. `model/opening.lua` opens a model by its path, and an Opener gives the Way its frames:
-  `everything/opening_models.lua` in windows, `lua/in_page/opening_models.lua` in a page. The page has the camera and asks the computer for a
-  picture of each view (`everything/model_views.lua`), one at a time. A picture is a JPEG with the alpha as gray below the colors, and once the view rests, an
+  `pdog/opening_models.lua` in windows, `lua/in_page/opening_models.lua` in a page. The page has the camera and asks the computer for a
+  picture of each view (`pdog/model_views.lua`), one at a time. A picture is a JPEG with the alpha as gray below the colors, and once the view rests, an
   exact PNG. A device can have 3 models open at once; one that nobody has looked at for 5 minutes is closed, and opened again by the next view. If
   only the model's file is shared, the files that it names aren't read. A WebGL drawer could take the place of the pictures behind the same Opener.
 
@@ -333,12 +333,12 @@ In the settings, for all, per type (`appearance.by_type.model`) or per file (`ap
 The first version drew every view on the computer and sent a picture for each turn. That went in as a taken default, and the user overturned it when
 they saw it: "bandwidth AND latency????????", then "consider downscaling textures + progressive streaming idk". They had settled long before that
 the page is a thin client that is "not fucking vnc". So in a page the browser draws the model, and turning it costs no round trip. What follows is the
-design. **Built:** `lua/model/sent.lua` (the two runs of bytes and the description), `lua/everything/drawing_models.lua` (the computer's answers, by the
+design. **Built:** `lua/model/sent.lua` (the two runs of bytes and the description), `lua/pdog/drawing_models.lua` (the computer's answers, by the
 file), `lua/in_page/opening_models.lua` (the page's side, WebGL 2, Lua compiled for the page) and `lua/model/shading.lua` (the shading text that the
 card's `solid.frag` and the browser's shader share). Seen in headless Chrome and Firefox with made-up models: a textured scene with a translucent
 part, and a torus of a million triangles (24 MB in six pieces). A model with more geometry than `max_web_page_geometry_mebibytes` isn't loaded by itself: the page shows the computer's picture of it, says so above the picture, and
 has the button "Load anyway" there; the menu has it too. The textures of one model stay under `max_web_page_texture_memory_mebibytes`; the largest are asked for smaller. The page asks
-the computer for both (`limits` of `everything.model_views`). A picture is drawn into a frame of the module's own (multisampled where
+the computer for both (`limits` of `pdog.model_views`). A picture is drawn into a frame of the module's own (multisampled where
 `supersampling_per_axis` is above 1) and copied to the canvas. Where the browser has `EXT_clip_control`, the depth is the card's: 32-bit floats, turned
 around, no far end. Elsewhere it is WebGL's usual depth between a near and a far distance around the scene, and the nearest thousandth of the far
 distance isn't drawn. Seen with pairs of surfaces 1e-3 to 1e-7 of the scene's size apart, from the opening view: Firefox tells four of the five
@@ -475,7 +475,7 @@ make a frame depend on what is seen; each primitive has its box for that, and it
      records) and `lua/model/card_writer.lua` (its orders). `lua/model/camera.lua` has the view.
    - `lua/linux/models.lua` starts the reader and a card process that is only for models, on the card that the setting for windows names, and
      with "none" on the driver that calculates on the processor.
-   - `lua/everything/ways/model.lua` is the Way. Its drags are bindings: "zoom view" on `content:wheel` (toward the pointer, as Ctrl+wheel does on every thing), "turn view" on `content:drag`, "pan view" on `content:shift+drag` and
+   - `lua/pdog/ways/model.lua` is the Way. Its drags are bindings: "zoom view" on `content:wheel` (toward the pointer, as Ctrl+wheel does on every thing), "turn view" on `content:drag`, "pan view" on `content:shift+drag` and
      `content:middle+drag` (`Around.drag_of`). Reset view, the turns by keys and the file's cameras are actions and a chooser like any other.
 
    **A frame is drawn in several orders** (`lua/model/card_drawer.lua`), so that none stays on a card for long: an order that runs into
@@ -528,7 +528,7 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    The card is measured once, and may be clocked down or hot later. Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
    (`MOST_PIXELS` in `lua/model/card_drawer.lua`); a larger texture is left out, and the window says so.
 
-   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Settings of its own are in the settings under `model` (the light, the camera's field of view, opening at the file's camera, supersampling; `Model` in `lua/everything/declared_settings.lua` has them, with their defaults). The limits on memory and time are `model_limits` of the settings. Each setting under `model` has actions (`model_light_stronger` and the like in `lua/everything/shipped.lua`). Not there yet: turning freely, smoothing; a message
+   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Settings of its own are in the settings under `model` (the light, the camera's field of view, opening at the file's camera, supersampling; `Model` in `lua/pdog/declared_settings.lua` has them, with their defaults). The limits on memory and time are `model_limits` of the settings. Each setting under `model` has actions (`model_light_stronger` and the like in `lua/pdog/shipped.lua`). Not there yet: turning freely, smoothing; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
    - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
    - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;

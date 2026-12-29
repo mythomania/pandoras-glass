@@ -5,7 +5,7 @@ local MOST_KEPT = 16 * 1024
 
 return function(outside)
 	local parent, to = outside.arguments[1], outside.arguments[2]
-	local sys = outside.computer({ root = outside.root, companion_of = parent, process_name = require("everything.starting.process_names").name("annotated_lua/page_companion") })
+	local sys = outside.computer({ root = outside.root, companion_of = parent, process_name = require("pdog.starting.process_names").name("annotated_lua/page_companion") })
 	if not sys then return false end
 	local said = {}
 	local is_good

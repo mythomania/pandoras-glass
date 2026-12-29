@@ -1,7 +1,7 @@
 -- growth_test.lua [times]: fails if the work for a program grows clearly faster than the program. Work is counted in
 -- instructions, so a busy machine changes nothing. times: prints instead how long a program as large as lua/ takes.
 local outside = ...
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 local checker = require("annotated_lua.checker")
 
 -- Four times the size may take this many times the work: 4 if it grows like the size, 16 if like its square.

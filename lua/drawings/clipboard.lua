@@ -1,9 +1,9 @@
--- Copying, cutting and pasting on a board: a file's (everything.ways.board), or what is drawn over a picture. What another program gives becomes items.
+-- Copying, cutting and pasting on a board: a file's (pdog.ways.board), or what is drawn over a picture. What another program gives becomes items.
 --
 --   clipboards.new(options) -> Clipboard. Options:
 --     board(): the one that there is now, or nil. seen(): the part of it that is visible, in its units, or nil: what is pasted has its middle in the middle of that
 --     lift, remove, paste, text_item: of drawings.tools and its hands. measure(text, size of the letters) -> width, height
---     copy, copied, say: of everything.way's Around
+--     copy, copied, say: of pdog.way's Around
 --     take: reads what another program gave; nil: only its text counts. take(given, embeds, told): told(what came, why something didn't). embeds: files that are pictures come as pictures
 --     path_on(path, told): told(the address under which this board has the file with this path, or nil if it can't have it; and whether its addresses begin at a vault, instead of at its folder); nil: none can
 --   Came: one of text; link: the address of a page of the web; picture: a data: URL, wide and high pixels; path: a file on this computer. name: of a file. With none of them: something that no board can have
@@ -65,7 +65,7 @@ end
 local function link_to(path)
 	--: is(path, String)
 	local out = "" --: is(out, String)
-	-- As everything.board_files writes the names on the way to a file.
+	-- As pdog.board_files writes the names on the way to a file.
 	for name in path:gmatch("[^/]+") do out = out .. "/" .. percent.key(name):gsub("%?", "%%3F") end
 	return out
 end

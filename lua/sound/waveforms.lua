@@ -1,4 +1,4 @@
--- The waveform of a whole audio file, for who is far from the file: a page draws it as the timeline. everything.serving_waveforms has them.
+-- The waveform of a whole audio file, for who is far from the file: a page draws it as the timeline. pdog.serving_waveforms has them.
 --
 --   Waveforms:
 --     read(file, told): told once all of the file is measured. levels: for each of COLUMNS stretches of equal length the least and then the largest sample, from -127 to 127,

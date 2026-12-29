@@ -1,5 +1,5 @@
 // parsed.mjs chromium|firefox <browser> <directory>: what the browser makes of each page in <directory>/pages.json, a list of texts, to <directory>/trees.json: a list of the same trees as texts, as
-// lua/everything_tests/html_test.lua writes its own. DOMParser runs no scripts and loads nothing. The browser gets a new profile in the directory.
+// lua/pdog_tests/html_test.lua writes its own. DOMParser runs no scripts and loads nothing. The browser gets a new profile in the directory.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch } from "../../browsers/driver.js";

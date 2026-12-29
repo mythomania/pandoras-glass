@@ -1,6 +1,6 @@
--- What a font file says of itself, for the view of metadata (everything.ways.metadata).
+-- What a font file says of itself, for the view of metadata (pdog.ways.metadata).
 --
---   metadata.new({ reader, path_of, names }) -> read(at, told): told(sections), as picture.metadata.entries has them, or told(nil, why). at: of a file; it's about its first font, and lists the names of the others. path_of, names: as of everything.opening_fonts
+--   metadata.new({ reader, path_of, names }) -> read(at, told): told(sections), as picture.metadata.entries has them, or told(nil, why). at: of a file; it's about its first font, and lists the names of the others. path_of, names: as of pdog.opening_fonts
 local characters = require("font.characters")
 local entries = require("picture.metadata.entries")
 local faces = require("font.face")

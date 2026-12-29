@@ -13,7 +13,7 @@
 --     derives it).
 --   letters, greek: ranges (start, end) of General_Category L* and of Script=Greek.
 local root = arg[0]:match("^(.*)lua/input/[^/]*$")
-local formatted = loadfile(root .. "lua/everything/formatted_text.lua")(root .. ".")
+local formatted = loadfile(root .. "lua/pdog/formatted_text.lua")(root .. ".")
 local ucd = dofile(root .. "lua/unicode/from_ucd/ucd.lua")(assert(arg[1], "lua/input/from_ucd.lua UCD [OUT-FILE]"))
 local out = arg[2] or root .. "lua/input/compose_data.lua"
 

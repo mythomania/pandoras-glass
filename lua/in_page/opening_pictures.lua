@@ -1,10 +1,10 @@
--- Opens pictures for everything.ways.picture in a page: the computer sends what is seen of one, in steps and tiles or as the file itself, and changes it (everything.picture_edits). everything.opening_pictures is the one for windows.
+-- Opens pictures for pdog.ways.picture in a page: the computer sends what is seen of one, in steps and tiles or as the file itself, and changes it (pdog.picture_edits). pdog.opening_pictures is the one for windows.
 --
 --   opening_pictures(options) -> an Opener. all: of in_page.pictures. bytes: of in_page.asking. picture_at: of in_page.parts. file_of(part) -> the File that a Thing is
 --     edits(told): told(the PictureEdits), or nil if this device can't change anything. folder_at(at, told): told(the Folder at that address), or told(nil, why)
---     side: where backgrounds are asked for (everything.backgrounds)
+--     side: where backgrounds are asked for (pdog.backgrounds)
 local asking = require("in_page.asking")
-local backgrounds = require("everything.backgrounds")
+local backgrounds = require("pdog.backgrounds")
 local browsers = require("web.browser")
 local carried = require("web.carried")
 local decoded = require("picture.picture")
@@ -14,17 +14,17 @@ local filled = require("in_page.filled")
 local folders = require("folders.folder")
 local nine_patch = require("picture.nine_patch")
 local paints = require("draw.paint")
-local picture = require("everything.ways.picture")
-local picture_edits = require("everything.picture_edits")
+local picture = require("pdog.ways.picture")
+local picture_edits = require("pdog.picture_edits")
 local pictures = require("in_page.pictures")
 local planes = require("ui.plane")
 local results = require("results")
 local shown = require("ui.shown")
-local text_files = require("everything.text_files")
-local thing = require("everything.thing")
+local text_files = require("pdog.text_files")
+local thing = require("pdog.thing")
 local tiled = require("in_page.tiles")
 local turned = require("picture.turned")
-local way = require("everything.way")
+local way = require("pdog.way")
 
 --: local Around = way.Around
 --: local File = files.File

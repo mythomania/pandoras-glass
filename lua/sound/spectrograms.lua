@@ -1,4 +1,4 @@
--- The spectrogram of an audio file, for who is far from the file: a page shows its picture. everything.serving_spectrograms has them.
+-- The spectrogram of an audio file, for who is far from the file: a page shows its picture. pdog.serving_spectrograms has them.
 --
 --   Spectrograms:
 --     look(file, told): what there is of the file's first sound. width, height: of the picture (pixels). seconds: how long what it shows is. rate: samples a

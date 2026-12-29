@@ -55,9 +55,9 @@ The user's own tool shows a ComfyUI image in tabs: the most important values, th
 | `lua/graphs/comfyui.lua` | a reader: from a workflow, a subgraph, or a prompt (the nodes that were run) to a graph |
 | `lua/graphs/layered.lua` | positions for nodes without any: columns in the direction of the links, ordered by where their links come from |
 | `lua/graphs/drawing.lua` | draws the visible part at a scale (`large` of `ui.shown`) |
-| `lua/everything/graph_view.lua` | the page: plane, outline, search, copying |
+| `lua/pdog/graph_view.lua` | the page: plane, outline, search, copying |
 
-A second format needs only another reader in the list of `lua/everything/graph_view.lua`.
+A second format needs only another reader in the list of `lua/pdog/graph_view.lua`.
 
 **Only what is visible is drawn.** Nodes and links are found with `draw.boxes`. Text is only laid out where it's large enough to be read, and parts of a node that would be smaller than a few pixels are left out. So the work depends on what is visible, not on the size of the workflow.
 
@@ -152,7 +152,7 @@ Metadata fits finding.md without changes to it: it becomes properties of the fil
 | `description` (also the title), `keywords`, `author`, `software` | text | `keywords:sea` |
 
 - **Words without a name** are searched in all of these, as in names and texts. `camera:` alone finds everything that has a camera.
-- **`lua/everything/typed_search.lua`** turns what was typed into conditions.
+- **`lua/pdog/typed_search.lua`** turns what was typed into conditions.
 - **`ReadProperties`** (`lua/files/finding.lua`) is a function from a file to its properties, beside `ReadText`, with a version. `reading.properties` implements it for images.
 - **Only parts of a file are read** (`in_parts.lua`): usually its first 64 KB, and for PNG the last 64 KB as well. TIFF, HEIC, AVIF and GIF are read whole, up to 32 MB.
 - **With an index,** a file is only read again if its size or time changed, or the version of `ReadProperties`. The palette doesn't use an index yet, so each search reads the images in the opened folders whose names don't match.
@@ -173,7 +173,7 @@ Those about cropping are in `docs/questions.md`.
 
 The user asked: "ooh gguf/safetensors metadata readers?" and "exe metadata reading?". Everything else here was concluded by an LLM and may be wrong.
 
-These files have no view of their own, so opening one shows what its headers say, as the same tree that image metadata has (`lua/everything/ways/facts.lua`, which hands JSON to the Way for data files). "Show metadata" (Ctrl+I) opens the same for a file in a folder, and for a program that another Way shows, such as one that is also an archive. The facts come first, in the format's own terms, then everything else. A list is one folded row with its count. A list of records ("Tensors", "Sections") becomes a sortable table with "Show as table".
+These files have no view of their own, so opening one shows what its headers say, as the same tree that image metadata has (`lua/pdog/ways/facts.lua`, which hands JSON to the Way for data files). "Show metadata" (Ctrl+I) opens the same for a file in a folder, and for a program that another Way shows, such as one that is also an archive. The facts come first, in the format's own terms, then everything else. A list is one folded row with its count. A list of records ("Tensors", "Sections") becomes a sortable table with "Show as table".
 
 | Format | Read by | Facts | Then |
 |---|---|---|---|

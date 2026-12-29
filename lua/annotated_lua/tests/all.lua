@@ -39,7 +39,7 @@ local length = 0
 for _, word in ipairs(head) do length = length + #word + 1 end
 local words, size = { unpack(head) }, length
 local asked = { programs.find("git"), "ls-files", "-z", "*.lua" }
-for _, folder in ipairs(require("everything.conventions").foreign) do asked[#asked + 1] = ":!" .. folder .. "/" end
+for _, folder in ipairs(require("pdog.conventions").foreign) do asked[#asked + 1] = ":!" .. folder .. "/" end
 for path in programs.must(asked, { at = programs.root, output = "text" }):gmatch("[^%z]+") do
 	path = programs.shown(programs.root .. "/" .. path)
 	if size + #path + 1 > MOST then

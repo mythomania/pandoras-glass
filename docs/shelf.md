@@ -4,7 +4,7 @@ A place to put things during a drag, and to drag them out of later. Built on Dec
 
 ## As built
 
-- **Files:** `everything/shelf.lua` has what can be done with the shelf: putting things there, taking them from it, and following files that are moved. `everything/shelf_folder.lua` lists it as a folder. Neither knows about windows, so something else could show the shelf too.
+- **Files:** `pdog/shelf.lua` has what can be done with the shelf: putting things there, taking them from it, and following files that are moved. `pdog/shelf_folder.lua` lists it as a folder. Neither knows about windows, so something else could show the shelf too.
 - **Keys:** "Shelf" (Ctrl+Alt+S) in every window and in the search window. "Open the shelf with a key from anywhere" in the search window asks the desktop for the same key (`"shelf"` in `desktop.global_shortcuts`), or says what to write into its configuration.
 - **It opens on the current workspace.** If it's open already, it's closed and opened again there.
 - **Actions:** "Put on shelf" for every thing: a file or folder as what is at its path, a copy in the history as itself, and anything else (a row of a list, a web address) as a link to its address (lists.md, "Things kept by their address"), "Remove from shelf" (Delete) and "Clear shelf", all with Undo. Pasting into the shelf works as well.
@@ -49,7 +49,7 @@ Things can be put there in three ways:
 - **Before a drag:** open it like any other folder and leave it open.
 - **Without dragging:** "Put on shelf" is an action on every thing and copy. Cut or copy on the shelf and paste in a folder. Dragging must not be the only way (WCAG 2.5.7), and a touchscreen has no key to press.
 
-The key is a system-wide shortcut where the desktop offers them to programs (KDE, GNOME 48 and later, Hyprland, Windows). Elsewhere, for example in Sway, a shortcut of the desktop runs `bin/everything do shelf`.
+The key is a system-wide shortcut where the desktop offers them to programs (KDE, GNOME 48 and later, Hyprland, Windows). Elsewhere, for example in Sway, a shortcut of the desktop runs `bin/pdog do shelf`.
 
 | Desktop | A key during a drag |
 |---|---|
@@ -88,7 +88,7 @@ The key is a system-wide shortcut where the desktop offers them to programs (KDE
 
 - **Moving is what dragging does everywhere in our program,** and it's what cutting and pasting does. One case differs from a direct drag: files dragged from another program straight into our folder are copied unless Shift is held. From the shelf they are moved if that program allowed moving.
 - **To other programs we only offer copying,** so that nothing is deleted by dragging it out, unless Shift is held when the drag starts. On Windows, dragging only copies so far, so it does here too.
-- **Choosing:** hold Ctrl to copy, Shift to move, as in other file managers. Every drag of ours has this (`everything/dropping.lua`), with Alt for a link.
+- **Choosing:** hold Ctrl to copy, Shift to move, as in other file managers. Every drag of ours has this (`pdog/dropping.lua`), with Alt for a link.
 - **While dragging, the target says "Move" or "Copy".**
 
 ## What others do

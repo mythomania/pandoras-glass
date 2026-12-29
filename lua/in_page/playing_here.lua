@@ -1,7 +1,7 @@
--- Plays an audio file of a folder in a page for everything.playing_here, with the browser's own <audio>. On the desktop it's everything.sound_voices.
+-- Plays an audio file of a folder in a page for pdog.playing_here, with the browser's own <audio>. On the desktop it's pdog.sound_voices.
 --
 --   playing_here.new(browser, types, sound, from) -> playing_here.Voices. from: waveforms(told): told(the computer's sound.waveforms); file_of(part): the File that a Thing is. sound: the computer's settings as they were when the page was loaded: first_volume() and master(), from 0 to 1
---     (sound.default_volume_percent, sound.master_volume_percent), after() (sound.after_playing), display() (what moves with the sound, everything.moving_levels' Display).
+--     (sound.default_volume_percent, sound.master_volume_percent), after() (sound.after_playing), display() (what moves with the sound, pdog.moving_levels' Display).
 --     Each file that plays has an <audio> of its own, which isn't in the document: the row and the bar are its controls.
 --
 -- What moves with the sound is drawn here and not with the page: the element with the class LEVELS (in_page.bar makes it) gets its shape as the CSS property --levels
@@ -11,13 +11,13 @@ local browsers = require("web.browser")
 local contents = require("in_page.contents")
 local described = require("web.described")
 local files = require("files.file")
-local moving_levels = require("everything.moving_levels")
+local moving_levels = require("pdog.moving_levels")
 local curves = require("ui.curve")
 local toolbars = require("ui.toolbar")
 local waveforms = require("sound.waveforms")
 local timers = require("ui.timer")
-local playing_here = require("everything.playing_here")
-local thing = require("everything.thing")
+local playing_here = require("pdog.playing_here")
+local thing = require("pdog.thing")
 
 local M = {}
 
@@ -34,7 +34,7 @@ local M = {}
 
 -- MediaError's.
 local NETWORK = 2
--- How many samples the browser's spectrum is made of, as on the desktop (everything.player_look).
+-- How many samples the browser's spectrum is made of, as on the desktop (pdog.player_look).
 local SIZE = 2048
 -- What is added to an AnalyserNode's levels so that 0 dB is a sine as loud as possible: it divides by the count of samples, where half of it is such a sine's
 -- share, and its Blackman window lets 0.42 of it through: -20 * log10(0.42 / 2).

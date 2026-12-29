@@ -2,12 +2,12 @@
 -- phone may need something else, and a device that can only read can have it, too. As settings.toml, but in the browser's storage and as JSON: what is about single things by share, the rest for all of them.
 --
 --   look_here.new({ browser, look, computer, share, changed, log }) -> { changes, reset(), has_any() }
---     look: everything.look_layers' Look. computer: the table `appearance` of the computer's settings. share: what the shared thing is called. changed(): it looks otherwise now. changes: a Changing of everything.look_changes
+--     look: pdog.look_layers' Look. computer: the table `appearance` of the computer's settings. share: what the shared thing is called. changed(): it looks otherwise now. changes: a Changing of pdog.look_changes
 local browsers = require("web.browser")
 local declared = require("data.declared")
 local json = require("web.json")
-local look_changes = require("everything.look_changes")
-local look_layers = require("everything.look_layers")
+local look_changes = require("pdog.look_changes")
+local look_layers = require("pdog.look_layers")
 
 local M = {}
 

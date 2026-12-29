@@ -15,7 +15,7 @@ The first step: one list of what is installed, from every source, and (below) wh
 - `list_updates`: what can be updated. No source has it yet: none can say without its tool or the network, and both are outside this step.
 - `install`, `remove`, `update`: `nil` when the source can't, or what it needs: administrator rights, a declaration to edit, a restart (of the app, the session, the computer). These are only stated and shown; nothing acts on them.
 
-Every source takes a root that stands before the system's paths, as `--root` of dpkg, pacman and apk does. The app reads it from `EVERYTHING_SYSTEM_ROOT`, which is for trials: the made-up system below is a root.
+Every source takes a root that stands before the system's paths, as `--root` of dpkg, pacman and apk does. The app reads it from `PDOG_SYSTEM_ROOT`, which is for trials: the made-up system below is a root.
 
 ### The sources, and how far each was tried
 

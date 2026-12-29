@@ -2,7 +2,7 @@
 -- is changed. The other guards give the checker programs of their own, so they don't see that it leaves out some of the repository's files, or drops what it finds in them.
 -- The standard input is that of check.lua --all. Only runs again when the checker, this file or the folders are others, as it takes some seconds.
 local outside = ...
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 local typed = require("annotated_lua.typed")
 local MISTAKE = "local planted_mistake = 1 + {} "
 

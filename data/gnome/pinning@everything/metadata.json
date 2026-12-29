@@ -1,7 +1,0 @@
-{
-	"uuid": "pinning@everything",
-	"name": "Pinning for Everything",
-	"description": "Puts the windows of Everything back where they were after a new start, and lets them lie at an edge of the screen, above or behind the others. It moves no other windows.",
-	"shell-version": ["45", "46", "47", "48", "49", "50", "51", "52", "53"],
-	"version": 1
-}

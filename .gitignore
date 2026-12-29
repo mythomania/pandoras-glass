@@ -10,7 +10,7 @@
 # Not run on that architecture yet:
 /native/linux-aarch64/languages/*.so.gz
 
-# What lua/annotated_lua/page.lua makes for `bin/everything web=DIR`:
+# What lua/annotated_lua/page.lua makes for `bin/pdog web=DIR`:
 /built/
 
 # What nix-direnv keeps for .envrc:

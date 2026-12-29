@@ -48,7 +48,7 @@ If another view of the same data should show it too, it belongs to the data. Oth
 
 Undo isn't part of the layer. Text fields undo typing; everything else is up to the program.
 
-**Guests:** a part of a tree can have a `ui.kept` of its own (`kept:guest`, `Part.guest`), so that its paths, state, focus and timers are apart from those around it and stay valid when it's shown elsewhere. `everything/nested.lua` shows whole things that way.
+**Guests:** a part of a tree can have a `ui.kept` of its own (`kept:guest`, `Part.guest`), so that its paths, state, focus and timers are apart from those around it and stay valid when it's shown elsewhere. `pdog/nested.lua` shows whole things that way.
 
 ## Layout
 

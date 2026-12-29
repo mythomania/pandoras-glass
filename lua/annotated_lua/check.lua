@@ -10,7 +10,7 @@ local outside = ...
 local checker = require("annotated_lua.checker")
 local start_workers = require("annotated_lua.workers")
 local in_order = require("annotated_lua.in_order")
-local repository = require("everything.conventions")
+local repository = require("pdog.conventions")
 local show_all = require("annotated_lua.errors").show_all
 local typed = require("annotated_lua.typed")
 

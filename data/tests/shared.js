@@ -1,4 +1,4 @@
-// Two browsers that share the songs of one program, over the line, for lua/everything_tests/by_hand/shared_test.lua, which hands them out meanwhile:
+// Two browsers that share the songs of one program, over the line, for lua/pdog_tests/by_hand/shared_test.lua, which hands them out meanwhile:
 //
 //   bun data/tests/shared.js chromium|firefox BINARY DIR
 //

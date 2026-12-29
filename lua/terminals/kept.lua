@@ -17,7 +17,7 @@ local M = {}
 --: local Started = programs.Started
 --: Options = { start = Function({ programs.Command, programs.Size, programs.On }, { Optional(Started), Optional(String) }), tools = results.Tools, environment = List(String), history_bytes = Number, decompress = Optional(Function({ String }, { Optional(String) })), changed = Optional(Function({ Number }, {})) }
 
-local OWN = { TERM = "xterm-256color", COLORTERM = "truecolor", TERM_PROGRAM = "everything" }
+local OWN = { TERM = "xterm-256color", COLORTERM = "truecolor", TERM_PROGRAM = "pdog" }
 --: is(OWN, Map(String, String))
 
 -- What each program gets. A later one of a name takes the place of an earlier one.
