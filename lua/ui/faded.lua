@@ -13,6 +13,39 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 local M = {}
 
+-- The whole window as parts that don't lie over each other, in device pixels, with how much the holes take away in each: where two holes meet, both count. Their edges are on whole pixels, as
+-- neighbors would show a line between them otherwise.
+local function parts_of(holes, w, h, scale)
+	--: is(holes, List(Hole)); is(w, Number); is(h, Number); is(scale, Number)
+	local function whole(at) return floor(at * scale + 0.5) end
+	--: is_function(whole, { Number }, { Number })
+	local parts = { { x = 0, y = 0, w = ceil(w * scale), h = ceil(h * scale), fade = 0 } } --: is(parts, List(Hole))
+	for _, hole in ipairs(holes) do
+		local left = {} --: is(left, List(Hole))
+		local function add(x0, y0, x1, y1, fade)
+			--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(fade, Number)
+			if x0 < x1 and y0 < y1 and fade < 1 then left[#left + 1] = { x = x0, y = y0, w = x1 - x0, h = y1 - y0, fade = fade } end
+		end
+		--: is_function(add, { Number, Number, Number, Number, Number }, {})
+		for _, one in ipairs(parts) do
+			local right, bottom = one.x + one.w, one.y + one.h
+			local x0, y0, x1, y1 = max(one.x, whole(hole.x)), max(one.y, whole(hole.y)), min(right, whole(hole.x + hole.w)), min(bottom, whole(hole.y + hole.h))
+			if x0 < x1 and y0 < y1 then
+				add(one.x, one.y, right, y0, one.fade)
+				add(one.x, y0, x0, y1, one.fade)
+				add(x0, y0, x1, y1, 1 - (1 - one.fade) * (1 - hole.fade))
+				add(x1, y0, right, y1, one.fade)
+				add(one.x, y1, right, bottom, one.fade)
+			else
+				left[#left + 1] = one
+			end
+		end
+		parts = left
+	end
+	return parts
+end
+--: is_function(parts_of, { List(Hole), Number, Number, Number }, { List(Hole) })
+
 local Faded = {}
 Faded.__index = Faded
 
@@ -54,15 +87,12 @@ function Faded:wrap(list, changed, w, h, scale)
 		for _, one in ipairs(self.known) do add(one) end
 	end
 	self.gone, self.is_new = {}, false
-	-- Each hole from what the ones before have left, so that where two meet, both count.
-	local whole = list
-	for _, hole in ipairs(self.known) do
-		local new = display.new()
-		new:group(whole, { cut = { x = 0, y = 0, w = w, h = h, hole = { x = hole.x, y = hole.y, w = hole.w, h = hole.h } } })
-		if hole.fade < 1 then new:group(whole, { cut = { x = hole.x, y = hole.y, w = hole.w, h = hole.h }, solid = 1 - hole.fade }) end
-		whole = new
+	if #self.known == 0 then return list, out end
+	local new = display.new()
+	for _, one in ipairs(parts_of(self.known, w, h, scale)) do
+		new:group(list, { cut = { x = one.x / scale, y = one.y / scale, w = one.w / scale, h = one.h / scale }, solid = 1 - one.fade })
 	end
-	return whole, out
+	return new, out
 end
 --: is_function(Faded.wrap, { Faded, display.DisplayList, List(Rect), Number, Number, Number }, { display.DisplayList, List(Rect) })
 

@@ -1387,6 +1387,8 @@ function M.new(o)
 		if now then now.close() end
 		if drop_surface then drop_surface.close() end
 		for _, one in ipairs(all) do one.close() end
+		-- The others, such as a notice or a question, would keep the program running.
+		o.windows:close_all()
 	end
 	local has_newer = false
 	local function restart()

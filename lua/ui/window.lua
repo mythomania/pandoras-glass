@@ -11,6 +11,7 @@
 --   windows:when_used(fn): calls fn(win) once, before the next key or press in any of the windows is handled. Compositors only let a window set the clipboard in answer to one
 --   windows:clear_clipboard(): afterwards it's empty
 --   windows:run(): until the person has closed the last of them. windows:is_open(): whether there is one
+--   windows:close_all(): each as if the person did
 --   windows:insides() -> what somebody adds to a window has of each of them
 local bit = require("bit")
 local behinds = require("backdrop.behind")
@@ -868,6 +869,10 @@ end
 -- Before the program writes down where its windows are, for the last time.
 function Windows:tell_places()
 	for _, one in ipairs(self.all) do one.win:tell_place() end
+end
+
+function Windows:close_all()
+	for _, one in ipairs(self.all) do one.close() end
 end
 
 function Windows:insides()
