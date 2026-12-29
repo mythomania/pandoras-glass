@@ -5,7 +5,7 @@
 -- hasn't got it: then the program goes without, and there is never one that does nothing instead.
 --
 --   Computer:
---     graphics: list() -> the graphics cards (gpu.cards); choose(which, told): which of them draws windows, as in linux.card. At first, none does;
+--     graphics: list() -> the graphics cards (gpu.cards); choose(which, told): which of them draws windows, as in linux.card. At first, none does. told(why, was_counted_on): it can't be used. was_counted_on: it has drawn something, or the environment names it;
 --       draws(): whether one does now
 --     popups: choose(way): how what is beside a window is shown: "by_desktop": as popups, or as parts of the window on a desktop that draws popups above all windows (wayland.placing's
 --       popups_over_windows); "popups"; "part_of_window": that wherever the desktop says where windows are. At first "by_desktop"
@@ -155,7 +155,7 @@ local windows = require("window.window")
 --: local OwnFolder = own_places.OwnFolder
 --: Graphics = {
 --:   list = Function({}, { List(cards.Card) }),
---:   choose = Function({ String, Function({ String }, {}) }, {}),
+--:   choose = Function({ String, Function({ String, Boolean }, {}) }, {}),
 --:   draws = Function({}, { Boolean }),
 --: }
 --: SmallLooks = { staying = Optional(staying.Staying), most_bytes = Function({}, { Number }) }

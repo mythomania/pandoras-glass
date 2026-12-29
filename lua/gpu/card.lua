@@ -19,7 +19,7 @@
 --   card:exported(w, h, modifiers) -> a picture, 0xAARRGGBB, that another process shows as a dma-buf, and an Export: where
 --     it is, or nil, nil and why not. modifiers: how it may lie in memory, https://docs.kernel.org/gpu/drm-uapi.html, "Open-Source
 --     User Waiver"; the driver takes one of them. It can only be filled, by "upload" and "copy". After each order that does,
---     the others may read it once that order is done (they can wait for ticket.signal), and before the next one nobody may any more: who calls sees to that.
+--     the others may read it once that order is done, and before the next one nobody may any more: who calls sees to that.
 --     The descriptor in the Export is the caller's to close
 --   card:let_go(picture): it isn't needed any more
 --   card:give_back(one): nor is this buffer or room, and it can't be used
@@ -56,9 +56,6 @@
 --   card.costs: what "solid" and "shrink" steps cost here (gpu.solid's Costs). An order that could take longer than their `longest` is an error. nil until
 --     gpu.solid_costs measures them; without them, these steps are an error
 --   ticket:wait(ms) -> "done", "waiting" or "lost"
---   ticket.exported: the exported pictures that the order fills. ticket.signal: a descriptor that the kernel signals
---     when the order is finished (a sync file, https://docs.kernel.org/driver-api/sync_file.html), or -1 if it already
---     is; nil if there are no such pictures, something is read back, or the driver can't. It's the caller's to close
 --   room:bytes() -> what was read, once that is done
 --
 -- A picture that nothing was put into yet has to be cleared or filled as a
@@ -91,7 +88,7 @@ local floor, min, max = math.floor, math.min, math.max
 -- Memory that both see. ticket: of the last order that uses it
 --: Shared = { buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory, mapped = Bytes, size = Number, usage = Number, ticket = Optional(Ticket) }
 --: Room = { kind = "room", size = Number, buffer = vulkan.VkBuffer, ticket = Optional(Ticket), bytes = Method({}, { Bytes }) }
---: Ticket = { state = String, wait = Method({ Number }, { String }), exported = List(Picture), signal = Optional(Number) }
+--: Ticket = { state = String, wait = Method({ Number }, { String }) }
 --: Part = { at = Number, x = Number, y = Number, w = Number, h = Number }
 --: By = { records = Buffer, items = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, reals = List(Number) }
 --: Draw = { first = Number, count = Number, masks = Optional(Picture), picture = Optional(Picture), behind = Optional(Picture), replaces = Boolean, is_plain = Boolean, is_planes = Boolean, by = By }
@@ -115,7 +112,6 @@ local SPARE, LEAST = 8, 65536
 -- Item 0 of these records covers everything and is transparent: what clears.
 local CLEARING = { 0, 0, 1e6, 1e6 }
 -- What it takes to make pictures for other programs.
-local SIGNALING = "VK_KHR_external_semaphore_fd"
 local SHARING = { "VK_KHR_image_format_list", "VK_EXT_image_drm_format_modifier", "VK_KHR_external_memory_fd", "VK_EXT_external_memory_dma_buf",
 	"VK_EXT_queue_family_foreign" }
 local AS_IT_IS = { 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0 }
@@ -220,6 +216,7 @@ return function(vk, memory, shaders)
 			local code = vk.vkWaitForFences(self.device, { self.fence }, max(0, floor(ms * 1e6)))
 			if code == 0 then
 				self.state = "done"
+				self.finish()
 			elseif code < 0 then
 				self.state = "lost"
 			end
@@ -227,6 +224,12 @@ return function(vk, memory, shaders)
 		return self.state
 	end
 	--: extends(Ticket_, Ticket)
+	-- Of an order without steps, such as one that only lets go of pictures: the card doesn't get it.
+	local Nothing_ = {}
+	Nothing_.__index = Nothing_
+	function Nothing_:wait() return self.state end
+	--: extends(Nothing_, Ticket)
+	local NOTHING = setmetatable({ state = "done" }, Nothing_)
 
 	local Card = {}
 	Card.__index = Card
@@ -262,15 +265,10 @@ return function(vk, memory, shaders)
 			if has[name] then names[#names + 1] = name end
 		end
 		if #names < #SHARING then names = {} end
-		local shares = #names > 0
-		-- Whether others can wait for an order themselves.
-		local signals = shares and has[SIGNALING] == true and band(vk.vkGetPhysicalDeviceExternalSemaphoreProperties(physical, {}).externalSemaphoreFeatures,
-			vk.VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT) ~= 0
-		if signals then names[#names + 1] = SIGNALING end
 		local device, code = vk.vkCreateDevice(physical, { pQueueCreateInfos = { { queueFamilyIndex = family, pQueuePriorities = { 1 } } },
 			pEnabledFeatures = {}, ppEnabledExtensionNames = names })
 		if not device then return nil, "it can't be opened: " .. (code or 0) end
-		local card = setmetatable({ physical = physical, shares = shares, signals = signals, device = device, queue = vk.vkGetDeviceQueue(device, family), family = family, limits = limits, most = most,
+		local card = setmetatable({ physical = physical, shares = #names > 0, device = device, queue = vk.vkGetDeviceQueue(device, family), family = family, limits = limits, most = most,
 			memories = vk.vkGetPhysicalDeviceMemoryProperties(physical), passes = {}, pipelines = {}, nothing = {}, clearing = nil, spare = {},
 			solid_passes = {}, solid_clears = nil, solid_covers = nil, solid_blends = nil, solid_shrinks = nil, solid_layout = nil, costs = nil }, Card)
 		local why = card:prepare()
@@ -955,10 +953,11 @@ return function(vk, memory, shaders)
 		end
 		-- The program calculates the same, but its numbers may have been rounded on the way.
 		if costs and most > costs.longest * 1.01 then error("these triangles could take too long", 3) end
+		if #steps == 0 then return NOTHING end
 		local fence, code = vk.vkCreateFence(self.device, {})
 		local pool = fence and vk.vkCreateCommandPool(self.device, { queueFamilyIndex = self.family })
 		local commands = pool and vk.vkAllocateCommandBuffers(self.device, { commandPool = pool })
-		if not fence or not commands then return nil, "no memory for an order: " .. (code or 0) end
+		if not fence or not pool or not commands then return nil, "no memory for an order: " .. (code or 0) end
 		if vk.vkBeginCommandBuffer(commands, {}) ~= 0 then return nil, "no memory for an order" end
 		local order = { commands = commands, family = self.family, uses = {}, whole = {}, rooms = {}, shared = {} }
 		--: is(order, Order)
@@ -987,13 +986,15 @@ return function(vk, memory, shaders)
 		end
 		for _, picture in ipairs(exported) do become(order, picture, ABROAD) end
 		if vk.vkEndCommandBuffer(commands) ~= 0 then return nil, "no memory for an order" end
-		local semaphore = nil
-		--: is(semaphore, Optional(vulkan.VkSemaphore))
-		if self.signals and #exported > 0 and #order.rooms == 0 then semaphore = vk.vkCreateSemaphore(self.device, { VkExportSemaphoreCreateInfo = {} }) end
-		code = vk.vkQueueSubmit(self.queue, { { pCommandBuffers = { commands }, pSignalSemaphores = semaphore and { semaphore } or nil } }, fence)
+		code = vk.vkQueueSubmit(self.queue, { { pCommandBuffers = { commands } } }, fence)
 		if code ~= 0 then return nil, "the card takes no order: " .. code end
-		local ticket = setmetatable({ device = self.device, fence = fence, state = "waiting", exported = exported, signal = nil }, Ticket_)
-		if semaphore then ticket.signal = vk.vkGetSemaphoreFdKHR(self.device, { semaphore = semaphore }) end
+		-- Otherwise they'd exist until Lua's collector finds them, and one later order would have to wait until those of about 80 orders are destroyed.
+		local function finish()
+			vk.vkFreeCommandBuffers(commands)
+			vk.vkDestroyCommandPool(pool)
+			vk.vkDestroyFence(fence)
+		end
+		local ticket = setmetatable({ device = self.device, fence = fence, state = "waiting", finish = finish }, Ticket_)
 		for picture, one in pairs(order.uses) do picture.use = one end
 		for picture in pairs(order.whole) do picture.is_whole = true end
 		for _, room in ipairs(order.rooms) do room.ticket = ticket end

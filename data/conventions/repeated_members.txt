@@ -2023,7 +2023,7 @@ lua/gpu/card.lua Picture: kind w h image view memory frames use is_whole depth
 lua/gpu/card.lua Buffer: kind size buffer memory
 lua/gpu/card.lua Shared: buffer memory size usage ticket
 lua/gpu/card.lua Room: kind size buffer ticket bytes
-lua/gpu/card.lua Ticket: state wait signal
+lua/gpu/card.lua Ticket: state wait
 lua/gpu/card.lua Part: at x y w h
 lua/gpu/card.lua By: records items x0 y0 x1 y1 reals
 lua/gpu/card.lua Draw: first count masks picture behind replaces is_plain by

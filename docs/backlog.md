@@ -233,7 +233,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - **64-bit integers that aren't boxed.** By another session, compiled code already calculates with them natively; what costs is keeping
   one in a table or taking it out of a trace.
 - **Vectors that are written out,** agreed on December 29, after types and readonly: a type for several numbers at once in the compiler, and Lua that calculates
-  with it. SSE2 first, as every 64-bit PC has it, then AVX2, and NEON on ARM. It's for wherever the processor draws: by default everywhere (`graphics_card` is "none"), and on computers whose graphics card we can't use.
+  with it. SSE2 first, as every 64-bit PC has it, then AVX2, and NEON on ARM. It's for wherever the processor draws: with `graphics_card = "none"`, on Windows, and on computers whose graphics card we can't use.
   It follows [Mike Pall's plan of 2012](http://lua-users.org/lists/lua-l/2012-02/msg00207.html). Instructions defined by a template of machine code are an
   ability; other code only gets the finished vectors. It begins with one type and what the loop of `raster.image` needs, to see whether it's worth the rest.
   Measured on a Ryzen 9 9900X, a picture with soft parts at 1920×1080: 13.9 ms with branches, 4.9 without, as it is now; gcc -O3 without branches 0.97 with SSE2 and 0.32
@@ -377,6 +377,11 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - The build scripts are Lua now. Not run for real since: ffmpeg, `write` and the grammars, anything for Windows, aarch64 or
   glibc, and `lua/built_from_source/films.lua` and `lua/built_from_source/pictures.lua` from start to finish. Seven short shell scripts are left, which only
   find and start LuaJIT.
+- **Handing a picture to the compositor before the card has finished it,** with explicit synchronization (`linux-drm-syncobj`): not decided, and not tried. The program did it until December 30, with a sync file in the dma-buf
+  for the kernel to let the compositor wait. In a private sway that draws with OpenGL, 33 of 1,540 pictures at rest after scrolling were then an older one, until something else changed (21 of 980, then 12 of 560). It was 0 of 420 with
+  sway on Vulkan, and 0 of 1,540 since the picture is only handed over once it's finished. The cause isn't known, nor whether other compositors have it. It would bring the hand-over forward by the time that the card draws, 3 to 5 ms for scrolling and zooming, though
+  a screen can't show the picture before the card has finished. What it cost to give up: a film of 3840×2160 on a screen of that size gets 39 pictures per second from the built-in graphics instead of 50. Beginning the
+  next picture while the card still draws this one might win that back without the compositor (the assistant's idea, not tried).
 
 ## Questions for the user
 

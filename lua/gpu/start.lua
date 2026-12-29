@@ -7,7 +7,7 @@
 -- The first message (apart.values) says which driver it loads and what it may
 -- do. Then each "order" comes with one or two descriptors: a file in memory
 -- with an order (gpu.orders), whose size is its second value, and one that the pixels it asks for are written
--- to. "done" with its number is the answer. "export" with a number, a size and
+-- to. "done" with its number is the answer, once the card has finished it. "export" with a number, a size and
 -- a list of modifiers makes a picture of that number, which is answered with
 -- "exported" and its descriptor, a dma-buf; "gone" ends it. Whatever goes wrong ends the
 -- process: the program draws by itself then, and may start another.
@@ -29,8 +29,6 @@ ssize_t card_send_with(int, const CardMessage *, int) __asm__("sendmsg");
 int card_clock(int, int64_t *) __asm__("clock_gettime");
 typedef struct { int fd; short events, revents; } CardPoll;
 int card_poll(CardPoll *, unsigned long, int) __asm__("poll");
-typedef struct { uint32_t flags; int32_t fd; } CardFence;
-int card_ioctl(int, unsigned long, CardFence *) __asm__("ioctl");
 ]])
 local C = ffi.C
 -- PR_SET_PDEATHSIG, SIGKILL: it ends with the program, whatever it does then.
@@ -180,27 +178,6 @@ local function each(f, fd, bytes, size, at)
 	end
 end
 
--- DMA_BUF_IOCTL_IMPORT_SYNC_FILE and DMA_BUF_SYNC_WRITE of linux/dma-buf.h, since Linux 6.0: whoever reads the picture then waits until the order is finished.
--- https://docs.kernel.org/driver-api/dma-buf.html
-local IMPORT, WRITES = 0x40086203, 2
-
--- Whether whoever shows the pictures of this order will wait for it by themselves.
-local function hand_over(ticket)
-	local signal = ticket.signal
-	if not signal then return false end
-	local is_right = true
-	for _, picture in ipairs(ticket.exported) do
-		for id, fd in pairs(exported) do
-			-- -1: it's finished already.
-			if there.pictures[id] == picture and signal >= 0 then
-				is_right = is_right and C.card_ioctl(fd, IMPORT, ffi.new("CardFence[1]", { { WRITES, signal } })) == 0
-			end
-		end
-	end
-	if signal >= 0 then C.card_close(signal) end
-	return is_right
-end
-
 -- Returns whether it can go on.
 local function draw(message)
 	local from, into = table.remove(fds, 1), message.values[1] and table.remove(fds, 1)
@@ -211,16 +188,14 @@ local function draw(message)
 	local done, ticket, answers = pcall(orders.run, card, memory, source, there)
 	C.card_close(from)
 	if not done or not ticket then say("cannot", 0, tostring(done and answers or ticket)) return false end
-	-- The program can show the pictures while the card still draws. Before the next order, this one has to be finished.
-	local is_told = #answers == 0 and hand_over(ticket)
-	if is_told then say("done", message.id) end
+	-- The program hands the pictures to the compositor after "done", and not every compositor waits for the card by itself (docs/screens.md).
 	if ticket:wait(LONGEST_MS) ~= "done" then say("cannot", 0, "the card is gone, or hangs") return false end
 	for _, answer in ipairs(answers) do
 		each(C.card_pwrite, into, ffi.cast("const char *", answer.room:bytes().p), answer.size, answer.at)
 		card:give_back(answer.room)
 	end
 	if into then C.card_close(into) end
-	if not is_told then say("done", message.id) end
+	say("done", message.id)
 	return true
 end
 

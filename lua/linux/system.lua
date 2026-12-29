@@ -320,17 +320,18 @@ return function(opts)
 
 	-- Its process starts with the first window.
 	local wanted = opts.getenv("DRAWS_ON")
-	local card, said = nil, function() end
-	--: is(card, Optional(cards.Card)); is(said, Function({ String }, {}))
+	local card, said = nil, function(_, _) end
+	--: is(card, Optional(cards.Card)); is(said, Function({ String, Boolean }, {}))
 	local function card_of_all()
 		local before = card
 		if before then return before end
 		local own = cards.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log, files = file,
-			getenv = opts.getenv, told = function(why) said(why) end, kept_in = function()
+			getenv = opts.getenv, told = function(why, has_drawn) said(why, has_drawn or wanted ~= nil) end, kept_in = function()
 				local directory = own_directory("cache")
 				local inside = directory and path.join(directory, "shaders")
 				return inside and file.make_private(inside) and inside or nil
-			end })
+			-- By then the first window is there. If the card took over during the start, its first picture came 30 ms later, as everything is recorded anew then.
+			end, starts_after_ms = 1000 })
 		card = own
 		if wanted then own:choose(wanted) end
 		return own
@@ -466,7 +467,7 @@ return function(opts)
 			list = function() return gpu_cards.list({ list = file.list, read_file = file.read_file }) end,
 			draws = function() return card ~= nil and card:shares(nil, nil) end,
 			choose = function(which, told)
-				--: is(which, String); is(told, Function({ String }, {}))
+				--: is(which, String); is(told, Function({ String, Boolean }, {}))
 				said = told
 				if not wanted then
 					card_of_all():choose(which)

@@ -34,7 +34,7 @@ function M.new(o)
 	local card, writer, which = nil, nil, o.which
 	--: is(card, Optional(cards.Card)); is(writer, Optional(card_writers.Writer))
 	local memory = o.card.memory
-	-- The card that draws windows, and the software driver if none does. MODELS_ON in the environment names another, as
+	-- The card that draws windows, and the software driver if none does, or if it can't be used at all. MODELS_ON in the environment names another, as
 	-- linux.card's choose has it, for trials.
 	local function on(chosen)
 		--: is(chosen, String)
@@ -45,6 +45,13 @@ function M.new(o)
 		local before = card
 		if before then return before end
 		local opts = o.card
+		local tell = opts.told
+		opts.told = function(why, has_drawn)
+			tell(why, has_drawn)
+			local own = card
+			-- One that has drawn models and then failed isn't replaced: it can be the model that is too much for it.
+			if own and not has_drawn and not opts.getenv("MODELS_ON") then own:choose("software") end
+		end
 		opts.new_writer = function(costs)
 			--: is(costs, solid.Costs)
 			local new = card_writers.new(memory, costs)
@@ -98,6 +105,7 @@ function M.new(o)
 		--: is(most_memory, Number); is(most_ms, Number)
 		o.reading.most_memory, o.reading.most_ms = most_memory, most_ms
 	end, choose = function(new)
+		if new == which then return end
 		which = new
 		local own = card
 		if own then own:choose(on(new)) end

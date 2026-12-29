@@ -631,7 +631,7 @@ function Settings.read(at)
 	local card = declared.text({ is = "text", choices = cards }, function(text) return text == "none" or text == "auto" or text:find("^%x%x%x%x:%x%x%x%x$") ~= nil end, "\"none\", \"auto\" or a PCI ID such as \"1002:744c\"")
 	local commands = at.known.commands or {}
 	return setmetatable({
-		graphics_card = setting(at, "graphics_card", card, "none", "GPU that draws windows. none: the CPU draws them. auto: the GPU that the desktop uses. Or the PCI ID of a GPU."),
+		graphics_card = setting(at, "graphics_card", card, "auto", "GPU that draws windows. none: the CPU draws them. auto: the GPU that the desktop uses. Or the PCI ID of a GPU."),
 		color_notation = setting(at, "color_notation", choice(NOTATIONS), notations.by_id(nil).id, "Notation of picked colors: " .. table.concat(SHOWN, ", ") .. "."),
 		model_limits = ModelLimits.read(section(at, "model_limits", "Limits for 3D models.")),
 		notify_connected_drives = setting(at, "notify_connected_drives", SWITCH, true, "Show a notice when a removable drive is connected."),

@@ -5,7 +5,8 @@
 --   card(opts) -> a Card. opts: { c, memory, architecture, root, socket,
 --     now_ms, log }, as linux.system has them; files: linux.files; getenv;
 --     kept_in(): a directory for what the driver compiled, or nil;
---     told(why): the card can't be used, so the processor draws until another is chosen
+--     told(why, has_drawn): the card can't be used, so the processor draws until another is chosen. has_drawn: it has drawn something since it was chosen
+--     starts_after_ms: how long after writer() was first called the first process starts; nil: at once
 --   choose(which): which one draws: "none", as at first; "auto": the one that the compositor uses; the PCI id of one, such as
 --     "1002:744c"; "software": a driver of Vulkan that calculates on the processor. No other is ever used instead
 --   writer() -> what draw.on_card made for this process, or nil if there's
@@ -49,8 +50,8 @@ local values = require("apart.values")
 --: Export = { fd = libc.Descriptor, offset = Number, pitch = Number, modifier = Modifier, most_w = Number, most_h = Number }
 --: Exported = Function({ Optional(Export) }, {})
 --: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }),
---:     log = Function({ String }, {}), files = linux_files.M, getenv = Function({ String }, { Optional(String) }), kept_in = Function({}, { Optional(String) }), told = Function({ String }, {}),
---:     new_writer = Optional(Function({ solid.Costs }, { Writer })) }
+--:     log = Function({ String }, {}), files = linux_files.M, getenv = Function({ String }, { Optional(String) }), kept_in = Function({}, { Optional(String) }), told = Function({ String, Boolean }, {}),
+--:     new_writer = Optional(Function({ solid.Costs }, { Writer })), starts_after_ms = Optional(Number) }
 -- What writes orders in place of draw.on_card, for a process that doesn't draw windows.
 --: Writer = { finish = Method({}, { List(memories.Bytes) }) }
 
@@ -131,7 +132,7 @@ end
 function Card:give_up(why)
 	--: is(why, String)
 	self.again_at = math.huge
-	self.opts.told(why .. ". Using the CPU instead.")
+	self.opts.told(why .. ". Using the CPU instead.", self.has_drawn)
 end
 
 function Card:start()
@@ -281,6 +282,7 @@ function Card:receive()
 			local sent = table.remove(self.waiting, 1)
 			self.opts.socket.wake(self.on_late, #self.waiting > 0 and self.opts.now_ms() + LONGEST_MS or nil)
 			if sent then
+				self.has_drawn = true
 				self.files[#self.files + 1] = sent.file
 				sent.done(true)
 			end
@@ -289,6 +291,17 @@ function Card:receive()
 end
 
 function Card:writer()
+	local after_ms = self.opts.starts_after_ms
+	if after_ms then
+		if not self.is_asked then
+			self.is_asked = true
+			self.opts.socket.wake(function()
+				self.opts.starts_after_ms = nil
+				self:writer()
+			end, self.opts.now_ms() + after_ms)
+		end
+		return nil
+	end
 	if not self.connection and not self.is_closed and self.opts.now_ms() >= self.again_at and self.chosen ~= "none" and (self.is_told or self.chosen ~= "auto") then
 		local missing = not self.drivers[self.which] and self:find()
 		if missing then
@@ -320,7 +333,7 @@ function Card:choose(which)
 	--: is(which, String)
 	if which == self.chosen then return end
 	self:lose("", false)
-	self.chosen, self.drivers, self.which, self.card, self.tries, self.again_at = which, {}, 1, nil, 0, 0
+	self.chosen, self.drivers, self.which, self.card, self.tries, self.again_at, self.has_drawn = which, {}, 1, nil, 0, 0, false
 end
 
 function Card:shares(major, minor)
@@ -439,7 +452,7 @@ function M.new(opts)
 	end, getenv = opts.getenv, architecture = opts.architecture })
 	local programs = processes({ c = opts.c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
 	-- unfit: why the drivers before `which` can't be used. chosen: as choose() has it. card: the one that this means. which: of the drivers is tried. is_told: whether prefer() was called. waiting: who waits for a picture, in the order in which they were sent
-	local self = setmetatable({ opts = opts, found = found, programs = programs, drivers = {}, unfit = {}, which = 1, chosen = "none", card = nil, is_told = false, ready_at = 0, pid = 0, fd = nil, connection = nil, read = values.reader(),
+	local self = setmetatable({ opts = opts, found = found, programs = programs, drivers = {}, unfit = {}, which = 1, chosen = "none", card = nil, is_told = false, is_asked = false, has_drawn = false, ready_at = 0, pid = 0, fd = nil, connection = nil, read = values.reader(),
 		own = nil, other = nil, wanted = nil, nodes = nil, fds = {}, exports = {}, waiting = {}, files = {}, ids = {}, last = 0, tries = 0, again_at = 0, is_closed = false, on_ready = function() end, on_late = function() end }, Card)
 	--: is(self.card, Optional(cards.Card))
 	--: is(self.fd, Optional(libc.Descriptor)); is(self.connection, Optional(sockets.Socket)); is(self.own, Optional(on_card.Cards)); is(self.other, Optional(Writer))

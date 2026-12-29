@@ -1609,6 +1609,21 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return out, order, needs_all
 	end
 	--: is_function(actions_for, { List(Thing) }, { Map(String, invoking.Action), List(String), Set(String) })
+	-- While a press is handled: what actions_for answered for these things. Several actions can be bound to one press, as to a step of the wheel, and each that isn't there asks for the same.
+	-- It ends when one of them runs, as that can change what there is.
+	--: PressedActions = { pressed_on = List(Thing), actions_there = Map(String, invoking.Action), offered_for_all = Set(String) }
+	local is_pressed, answered = false, nil --: is(answered, Optional(PressedActions))
+	local function actions_now(what)
+		--: is(what, List(Thing))
+		local known = answered
+		local is_same = known ~= nil and #known.pressed_on == #what
+		for i, one in ipairs(is_same and known and known.pressed_on or {}) do is_same = is_same and one == what[i] end
+		if known and is_same then return known.actions_there, known.offered_for_all end
+		local actions, _, needs_all = actions_for(what)
+		if is_pressed then answered = { pressed_on = what, actions_there = actions, offered_for_all = needs_all } end
+		return actions, needs_all
+	end
+	--: is_function(actions_now, { List(Thing) }, { Map(String, invoking.Action), Set(String) })
 
 	local function is_destructive(id)
 		--: is(id, String)
@@ -1668,9 +1683,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: is(what, List(Thing))
 		--: is(trigger, invoking.Trigger)
 		--: is(more, Optional(invoking.Args))
-		local actions, _, needs_all = actions_for(what)
+		local actions, needs_all = actions_now(what)
 		local action, many = actions[id], program.many
 		if not action then return false end
+		answered = nil
 		if not is_offering then end_offer() end
 		if many and needs_all[id] and many.of(what) then
 			if preparing then preparing() end
@@ -2002,7 +2018,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if tool and tool.press and not is_in_text and tool.press(name) then return true end
 		-- It means something in a list, and elsewhere the middle button does other things.
 		if name == "item:middle" and meant(event, nil)[1] == mine then return false end
-		return bindings.run(program.bindings, commands(), "thing", name, is_in_text, event)
+		is_pressed, answered = true, nil
+		local is_used = bindings.run(program.bindings, commands(), "thing", name, is_in_text, event)
+		is_pressed, answered = false, nil
+		return is_used
 	end
 	--: is_function(press, { String, Boolean, bindings.Event }, { Boolean })
 

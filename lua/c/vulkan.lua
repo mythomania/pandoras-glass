@@ -28,7 +28,6 @@ local memory = require("bind.memory")
 --: VkQueue = { is_open = Method({}, { Boolean }) }
 --: VkRenderPass = { is_open = Method({}, { Boolean }) }
 --: VkSampler = { is_open = Method({}, { Boolean }) }
---: VkSemaphore = { is_open = Method({}, { Boolean }) }
 --: VkShaderModule = { is_open = Method({}, { Boolean }) }
 --: VkApplicationInfo = {}
 --: VkAttachmentDescription = { format = Number, loadOp = Number, initialLayout = Number, finalLayout = Number }
@@ -51,14 +50,12 @@ local memory = require("bind.memory")
 --: VkDrmFormatModifierPropertiesEXT = { drmFormatModifier = Modifier, drmFormatModifierPlaneCount = Number, drmFormatModifierTilingFeatures = Number }
 --: VkDrmFormatModifierPropertiesListEXT = { pDrmFormatModifierProperties = List(VkDrmFormatModifierPropertiesEXT) }
 --: VkExportMemoryAllocateInfo = {}
---: VkExportSemaphoreCreateInfo = {}
 --: VkExtensionProperties = { extensionName = String }
 --: VkExtent2D = { width = Number, height = Number }
 --: VkExtent3D = { width = Number, height = Number }
 --: VkExternalImageFormatProperties = { externalMemoryProperties = VkExternalMemoryProperties }
 --: VkExternalMemoryImageCreateInfo = {}
 --: VkExternalMemoryProperties = { externalMemoryFeatures = Number }
---: VkExternalSemaphoreProperties = { externalSemaphoreFeatures = Number }
 --: VkFenceCreateInfo = {}
 --: VkFormatProperties = { optimalTilingFeatures = Number }
 --: VkFormatProperties2 = { VkDrmFormatModifierPropertiesListEXT = VkDrmFormatModifierPropertiesListEXT }
@@ -85,7 +82,6 @@ local memory = require("bind.memory")
 --: VkOffset3D = { x = Number, y = Number }
 --: VkPhysicalDeviceDrmPropertiesEXT = { hasPrimary = Boolean, hasRender = Boolean, primaryMajor = Number, primaryMinor = Number, renderMajor = Number, renderMinor = Number }
 --: VkPhysicalDeviceExternalImageFormatInfo = {}
---: VkPhysicalDeviceExternalSemaphoreInfo = {}
 --: VkPhysicalDeviceFeatures = {}
 --: VkPhysicalDeviceImageDrmFormatModifierInfoEXT = { drmFormatModifier = Modifier }
 --: VkPhysicalDeviceImageFormatInfo2 = { format = Number, usage = Number, VkPhysicalDeviceExternalImageFormatInfo = Optional(VkPhysicalDeviceExternalImageFormatInfo), VkPhysicalDeviceImageDrmFormatModifierInfoEXT = Optional(VkPhysicalDeviceImageDrmFormatModifierInfoEXT) }
@@ -109,10 +105,8 @@ local memory = require("bind.memory")
 --: VkRect2D = { offset = VkOffset2D, extent = VkExtent2D }
 --: VkRenderPassBeginInfo = { renderPass = VkRenderPass, framebuffer = VkFramebuffer, renderArea = VkRect2D }
 --: VkRenderPassCreateInfo = { pAttachments = List(VkAttachmentDescription), pSubpasses = List(VkSubpassDescription) }
---: VkSemaphoreCreateInfo = { VkExportSemaphoreCreateInfo = Optional(VkExportSemaphoreCreateInfo) }
---: VkSemaphoreGetFdInfoKHR = { semaphore = VkSemaphore }
 --: VkShaderModuleCreateInfo = { pCode = View }
---: VkSubmitInfo = { pCommandBuffers = List(VkCommandBuffer), pSignalSemaphores = Optional(List(VkSemaphore)) }
+--: VkSubmitInfo = { pCommandBuffers = List(VkCommandBuffer) }
 --: VkSubpassDescription = { pColorAttachments = List(VkAttachmentReference), pDepthStencilAttachment = Optional(VkAttachmentReference) }
 --: VkSubresourceLayout = { offset = Number, rowPitch = Number }
 --: VkViewport = { width = Number, height = Number }
@@ -150,7 +144,6 @@ local memory = require("bind.memory")
 --: 	vkCreateInstance = Function({ VkInstanceCreateInfo }, { Optional(VkInstance), Optional(Number) }),
 --: 	vkCreatePipelineLayout = Function({ VkDevice, VkPipelineLayoutCreateInfo }, { Optional(VkPipelineLayout), Optional(Number) }),
 --: 	vkCreateRenderPass = Function({ VkDevice, VkRenderPassCreateInfo }, { Optional(VkRenderPass), Optional(Number) }),
---: 	vkCreateSemaphore = Function({ VkDevice, VkSemaphoreCreateInfo }, { Optional(VkSemaphore), Optional(Number) }),
 --: 	vkCreateShaderModule = Function({ VkDevice, VkShaderModuleCreateInfo }, { Optional(VkShaderModule), Optional(Number) }),
 --: 	vkDestroyBuffer = Function({ VkBuffer }, {}),
 --: 	vkDestroyCommandPool = Function({ VkCommandPool }, {}),
@@ -165,7 +158,6 @@ local memory = require("bind.memory")
 --: 	vkDestroyPipeline = Function({ VkPipeline }, {}),
 --: 	vkDestroyPipelineLayout = Function({ VkPipelineLayout }, {}),
 --: 	vkDestroyRenderPass = Function({ VkRenderPass }, {}),
---: 	vkDestroySemaphore = Function({ VkSemaphore }, {}),
 --: 	vkDestroyShaderModule = Function({ VkShaderModule }, {}),
 --: 	vkEndCommandBuffer = Function({ VkCommandBuffer }, { Number }),
 --: 	vkEnumerateDeviceExtensionProperties = Function({ VkPhysicalDevice }, { Optional(List(VkExtensionProperties)), Optional(Number) }),
@@ -178,7 +170,6 @@ local memory = require("bind.memory")
 --: 	vkGetImageMemoryRequirements = Function({ VkDevice, VkImage }, { VkMemoryRequirements }),
 --: 	vkGetImageSubresourceLayout = Function({ VkDevice, VkImage, VkImageSubresource }, { VkSubresourceLayout }),
 --: 	vkGetMemoryFdKHR = Function({ VkDevice, VkMemoryGetFdInfoKHR }, { Optional(Number), Optional(Number) }),
---: 	vkGetPhysicalDeviceExternalSemaphoreProperties = Function({ VkPhysicalDevice, VkPhysicalDeviceExternalSemaphoreInfo }, { VkExternalSemaphoreProperties }),
 --: 	vkGetPhysicalDeviceFormatProperties = Function({ VkPhysicalDevice, Number }, { VkFormatProperties }),
 --: 	vkGetPhysicalDeviceFormatProperties2 = Function({ VkPhysicalDevice, Number }, { VkFormatProperties2 }),
 --: 	vkGetPhysicalDeviceImageFormatProperties = Function({ VkPhysicalDevice, Number, Number }, { Optional(VkImageFormatProperties), Optional(Number) }),
@@ -187,7 +178,6 @@ local memory = require("bind.memory")
 --: 	vkGetPhysicalDeviceProperties = Function({ VkPhysicalDevice }, { VkPhysicalDeviceProperties }),
 --: 	vkGetPhysicalDeviceProperties2 = Function({ VkPhysicalDevice }, { VkPhysicalDeviceProperties2 }),
 --: 	vkGetPhysicalDeviceQueueFamilyProperties = Function({ VkPhysicalDevice }, { List(VkQueueFamilyProperties) }),
---: 	vkGetSemaphoreFdKHR = Function({ VkDevice, VkSemaphoreGetFdInfoKHR }, { Optional(Number), Optional(Number) }),
 --: 	vkMapMemory = Function({ VkDevice, VkDeviceMemory, Number }, { Optional(Bytes), Optional(Number) }),
 --: 	vkQueueSubmit = Function({ VkQueue, List(VkSubmitInfo), VkFence }, { Number }),
 --: 	vkUpdateDescriptorSets = Function({ VkDevice, List(VkWriteDescriptorSet) }, {}),
@@ -217,7 +207,6 @@ local memory = require("bind.memory")
 --: 	VK_ERROR_OUT_OF_DEVICE_MEMORY = Number,
 --: 	VK_ERROR_OUT_OF_HOST_MEMORY = Number,
 --: 	VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT = Number,
---: 	VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT = Number,
 --: 	VK_FORMAT_B8G8R8A8_UNORM = Number,
 --: 	VK_FORMAT_D32_SFLOAT = Number,
 --: 	VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT = Number,

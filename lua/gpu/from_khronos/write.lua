@@ -289,10 +289,9 @@ function put_struct(writer, name)
 			put_value(inner, member, target, value, full, 0)
 			inner.close()
 		elseif given[member.name] and has(own.may, member.name) then
-			assert(member.stars > 0 and (member.optional or member.len and empty[member.len]), full .. " may not be left out")
+			assert(member.optional and member.stars > 0 and not member.len, full .. " may not be left out")
 			inner.open("if " .. value .. " ~= nil then")
-			if member.len then inner.add("core.some(\"" .. full .. "\", " .. value .. ", 1, 64)") end
-			put_value(inner, member, target, value, full, 0, member.len and "p." .. member.len)
+			put_value(inner, member, target, value, full, 0)
 			inner.close()
 		elseif given[member.name] then
 			if member.len then inner.add("core.some(\"" .. full .. "\", " .. value .. ", 1, 64)") end
@@ -386,14 +385,7 @@ local BEFORE = {
 	-- Each card allows as many at least.
 	vkAllocateMemory = 'core.right(core.card.memories < 4096, "vkAllocateMemory", "there are too many already")',
 	vkMapMemory = 'core.right(size == core.card.sizes[memory.cell], "vkMapMemory.size", "all of the memory has to be mapped, and only once")',
-	vkQueueSubmit = [[core.right(not core.card.pending[fence.cell], "vkQueueSubmit.fence", "it was used before")
-	for _, one in ipairs(pSubmits[1].pSignalSemaphores or {}) do
-		core.right(core.card.pending[one.cell] == nil, "vkQueueSubmit.pSignalSemaphores", "it was used before")
-		core.card.pending[one.cell] = false
-	end]],
-	-- pending: of a semaphore: nil: no order signals it; true: one does; false: it was exported, or that order failed
-	vkGetSemaphoreFdKHR = [[core.right(core.card.pending[pGetFdInfo.semaphore.cell], "vkGetSemaphoreFdKHR.semaphore", "no order signals it")
-	core.card.pending[pGetFdInfo.semaphore.cell] = false]],
+	vkQueueSubmit = 'core.right(not core.card.pending[fence.cell], "vkQueueSubmit.fence", "it was used before")',
 	vkUpdateDescriptorSets = [[for i = 2, #pDescriptorWrites do
 		core.right(pDescriptorWrites[i].dstSet == pDescriptorWrites[1].dstSet, "vkUpdateDescriptorSets", "one set at a time")
 	end]],
@@ -514,9 +506,6 @@ local function write_call(name)
 		if name == "vkQueueSubmit" then
 			-- A card that was lost may have got it.
 			writer.add("if code >= 0 or code == " .. constant("VK_ERROR_DEVICE_LOST") .. " then core.card.pending[fence.cell] = true end")
-			writer.open("if code >= 0 then")
-			writer.add("for _, one in ipairs(pSubmits[1].pSignalSemaphores or {}) do core.card.pending[one.cell] = true end")
-			writer.close()
 		end
 		if not last then
 			local keeper = KEEPERS[name] or parameters[1] == "commandBuffer" and "commandBuffer"

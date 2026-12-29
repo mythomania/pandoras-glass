@@ -6,7 +6,7 @@
 --   fixed: always this: a number, or the names of constants with "|" between them
 --   zero: always 0, which is a value like others there
 --   inner: a struct in this one that has nothing to give, and is filled with what is fixed in it
---   may: those of `given` that the caller may leave out: one struct by its address, which is NULL then, or a list, which is empty then
+--   may: those of `given` that the caller may leave out: one struct by its address, which is NULL then
 --   next: structs that may follow this one through pNext: the caller gives each as a field of that name, and of what Vulkan fills it
 --     gets them so
 --   What is in none of these is 0 or NULL, and the registry has to say that it may be left out. The length of an array, sType and
@@ -20,7 +20,7 @@ M.commands = {
 	vkDestroyInstance = {}, vkDestroyDevice = {}, vkDestroyBuffer = {}, vkDestroyImage = {}, vkDestroyImageView = {}, vkFreeMemory = {},
 	vkDestroyRenderPass = {}, vkDestroyFramebuffer = {}, vkDestroyShaderModule = {}, vkDestroyDescriptorSetLayout = {},
 	vkDestroyPipelineLayout = {}, vkDestroyDescriptorPool = {}, vkDestroyPipeline = {}, vkDestroyCommandPool = {},
-	vkFreeCommandBuffers = {}, vkDestroyFence = {}, vkDestroySemaphore = {},
+	vkFreeCommandBuffers = {}, vkDestroyFence = {},
 	vkEnumeratePhysicalDevices = { given = "instance" },
 	vkGetPhysicalDeviceProperties = { given = "physicalDevice" },
 	vkGetPhysicalDeviceQueueFamilyProperties = { given = "physicalDevice" },
@@ -33,7 +33,6 @@ M.commands = {
 	vkGetPhysicalDeviceProperties2 = { given = "physicalDevice" },
 	vkGetPhysicalDeviceFormatProperties2 = { given = "physicalDevice format" },
 	vkGetPhysicalDeviceImageFormatProperties2 = { given = "physicalDevice pImageFormatInfo" },
-	vkGetPhysicalDeviceExternalSemaphoreProperties = { given = "physicalDevice pExternalSemaphoreInfo" },
 	vkGetImageDrmFormatModifierPropertiesEXT = { given = "device image" },
 	vkGetImageSubresourceLayout = { given = "device image pSubresource" },
 	vkCreateDevice = { given = "physicalDevice pCreateInfo" },
@@ -64,9 +63,6 @@ M.commands = {
 	vkEndCommandBuffer = { given = "commandBuffer" },
 	vkCreateFence = { given = "device pCreateInfo" },
 	vkWaitForFences = { given = "device pFences timeout", fixed = { waitAll = 1 } },
-	-- Each is signaled by one order and exported after that, once.
-	vkCreateSemaphore = { given = "device pCreateInfo" },
-	vkGetSemaphoreFdKHR = { given = "device pGetFdInfo" },
 	vkQueueSubmit = { given = "queue pSubmits fence" },
 	vkCmdPipelineBarrier = { given = "commandBuffer srcStageMask dstStageMask pBufferMemoryBarriers pImageMemoryBarriers" },
 	vkCmdBeginRenderPass = { given = "commandBuffer pRenderPassBegin", fixed = { contents = "VK_SUBPASS_CONTENTS_INLINE" } },
@@ -181,13 +177,7 @@ M.structs = {
 	VkCommandBufferAllocateInfo = { given = "commandPool", fixed = { level = "VK_COMMAND_BUFFER_LEVEL_PRIMARY", commandBufferCount = 1 } },
 	VkCommandBufferBeginInfo = { fixed = { flags = "VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT" } },
 	VkFenceCreateInfo = {},
-	-- A file that the kernel signals when an order is finished: https://docs.kernel.org/driver-api/sync_file.html
-	VkPhysicalDeviceExternalSemaphoreInfo = { fixed = { handleType = "VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT" } },
-	VkExternalSemaphoreProperties = { given = "externalSemaphoreFeatures" },
-	VkSemaphoreCreateInfo = { next = "VkExportSemaphoreCreateInfo" },
-	VkExportSemaphoreCreateInfo = { fixed = { handleTypes = "VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT" } },
-	VkSemaphoreGetFdInfoKHR = { given = "semaphore", fixed = { handleType = "VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT" } },
-	VkSubmitInfo = { given = "pCommandBuffers pSignalSemaphores", may = "pSignalSemaphores" },
+	VkSubmitInfo = { given = "pCommandBuffers" },
 	VkBufferMemoryBarrier = { given = "srcAccessMask dstAccessMask buffer", fixed = { srcQueueFamilyIndex = "VK_QUEUE_FAMILY_IGNORED",
 		dstQueueFamilyIndex = "VK_QUEUE_FAMILY_IGNORED", size = "VK_WHOLE_SIZE" }, zero = "offset" },
 	VkImageMemoryBarrier = { given = "srcAccessMask dstAccessMask oldLayout newLayout srcQueueFamilyIndex dstQueueFamilyIndex image subresourceRange" },
@@ -197,14 +187,13 @@ M.structs = {
 	VkImageCopy = { given = "srcOffset dstOffset extent", inner = "srcSubresource dstSubresource" },
 }
 
-M.extensions = [[VK_KHR_image_format_list VK_EXT_image_drm_format_modifier VK_KHR_external_memory_fd VK_EXT_external_memory_dma_buf VK_KHR_external_semaphore_fd
+M.extensions = [[VK_KHR_image_format_list VK_EXT_image_drm_format_modifier VK_KHR_external_memory_fd VK_EXT_external_memory_dma_buf
 	VK_EXT_queue_family_foreign VK_EXT_physical_device_drm]]
 
 M.values = {
 	["API Constants"] = "VK_QUEUE_FAMILY_IGNORED VK_QUEUE_FAMILY_FOREIGN_EXT",
 	VkImageTiling = "VK_IMAGE_TILING_OPTIMAL VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT",
 	VkExternalMemoryFeatureFlagBits = "VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT",
-	VkExternalSemaphoreFeatureFlagBits = "VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT",
 	VkFormat = "VK_FORMAT_R8_UNORM VK_FORMAT_B8G8R8A8_UNORM VK_FORMAT_D32_SFLOAT",
 	VkBufferUsageFlagBits = "VK_BUFFER_USAGE_TRANSFER_SRC_BIT VK_BUFFER_USAGE_TRANSFER_DST_BIT VK_BUFFER_USAGE_STORAGE_BUFFER_BIT VK_BUFFER_USAGE_INDEX_BUFFER_BIT",
 	VkIndexType = "VK_INDEX_TYPE_UINT16 VK_INDEX_TYPE_UINT32",
