@@ -2,7 +2,7 @@
 -- claims put right what it guesses wrong. Since a guess can be wrong, nothing but apart/start.lua may load this file. The interface is that of gir.lua.
 --
 -- settings.more: headers: as an #include names them; claims: files; defines: "NAME=VALUE"; where: parts of the paths of headers whose functions are wanted, or
--- none for all in the first directory. settings.path: the library's file, or one that tools/inline.lua helped to make of it.
+-- none for all in the first directory. settings.path: the library's file, or one that lua/apart/inline_functions.lua helped to make of it.
 -- library.call's names: a function of C; "(constant)" with a name; "(functions)": all that can be called; "Struct.field", which reads or sets a field of an object.
 -- What goes in: memory that C reads is a String, or Items of numbers. For memory that C writes: how many elements, or what is in it at first; it comes back after
 -- the other results. A struct is Fields; a function a Hearer. What C is told of lengths comes from the memory, and isn't given.
@@ -380,7 +380,7 @@ return function(outside)
 			local at = bound.header:place(fn.from, fn.to)
 			local is_own = false
 			for _, where in ipairs(own_place) do is_own = is_own or at ~= nil and at.file:find(where, 1, true) ~= nil end
-			-- Made by tools/inline.lua.
+			-- Made by lua/apart/inline_functions.lua.
 			if fn.is_inline and is_own and library.has("inline_" .. name) then fn.is_inline, fn.symbol = false, "inline_" .. name end
 			if not fn.is_inline and is_own then names[#names + 1] = name end
 		end

@@ -68,7 +68,7 @@ Interlaced pictures contain the even lines of one moment and the odd lines of th
 - **They're detected per picture.** The field that is shown first is kept, and the other lines are interpolated, using also the pictures before and after. It's automatic, and also works in films that contain both kinds.
 - **One picture per picture in the file,** so that numbers, times and `picture_after` work as in other films. The second field isn't shown, so 25 pictures per second stay 25 instead of 50, and fast motion is less smooth than on a television.
 - **The result doesn't depend on how the picture was reached.** So the previous picture is decoded as well. Only `key_picture` skips this, and its interpolated lines can differ slightly.
-- **The algorithm is FFmpeg's bwdif** (LGPL). We don't export FFmpeg's filter functions, because calling them on an unconnected filter reads invalid memory. The library only has our function `comb_remove` in `tools/comb.c`, which takes three pictures and keeps no state.
+- **The algorithm is FFmpeg's bwdif** (LGPL). We don't export FFmpeg's filter functions, because calling them on an unconnected filter reads invalid memory. The library only has our function `comb_remove` in `data/c/ffmpeg/source/comb.c`, which takes three pictures and keeps no state.
 - **Limits:** a picture that is wrongly marked as interlaced loses some sharpness where it moves, and an unmarked one keeps its comb artifacts. Telecined films aren't restored. Packed raw formats such as UYVY aren't deinterlaced.
 
 ## Pictures
@@ -109,7 +109,7 @@ Interlaced pictures contain the even lines of one moment and the odd lines of th
 | 8000×8000 as 300×300: JPEG, PNG, WebP, TIFF | 0.15, 0.39, 0.47, 1.4 s | 30, 233, 108, 323 MB |
 | 20,000×20,000 as 300×300: JPEG, progressive JPEG, PNG | 1.3, 2.3, 2.5 s | 183, 1325, 1300 MB |
 
-**Maximum size:** FFmpeg assumes 8 bytes per pixel while the format is unknown and allows 2^31 bytes, about 16,000×16,000 (`av_image_check_size2`). `tools/ffmpeg.patch` changes this to 4 bytes for JPEG and PNG, about 23,000×23,000. It isn't safe for other formats: `libavcodec/pnmdec.c` calculates `width * height * 6` in 32 bits, which overflows from 358 million pixels.
+**Maximum size:** FFmpeg assumes 8 bytes per pixel while the format is unknown and allows 2^31 bytes, about 16,000×16,000 (`av_image_check_size2`). `data/c/ffmpeg/source/ffmpeg.patch` changes this to 4 bytes for JPEG and PNG, about 23,000×23,000. It isn't safe for other formats: `libavcodec/pnmdec.c` calculates `width * height * 6` in 32 bits, which overflows from 358 million pixels.
 JPEGs and PNGs just below the new limit were tested with a build that checks for overflows and invalid memory access.
 
 **Not supported:**
@@ -252,7 +252,7 @@ Modules for the process have the whole C library until it locks itself. So `sys`
 
 ### What it may still do
 
-`lua/linux/lock.lua` uses `seccomp` and Landlock, which need no privileges. `tests/locked/calls.lua` tries every system call number up to 1023 that isn't allowed, other flags for `clone`, and executable memory.
+`lua/linux/lock.lua` uses `seccomp` and Landlock, which need no privileges. `lua/everything_tests/locked/calls.lua` tries every system call number up to 1023 that isn't allowed, other flags for `clone`, and executable memory.
 
 | | |
 |---|---|
@@ -493,13 +493,13 @@ Both builds have the same version and functions, so `lua/c/ffmpeg.lua` works wit
 | **`ffmpeg`** | everything that FFmpeg can decode itself | 23.9 MB | 10.2 MB |
 
 - **Files are opened with the small build first,** which takes 15 ms. The full one is used if the file has pictures other than a cover, or something the small one can't read.
-- **The full build is too large to include,** so `bin/luajit tools/films.lua` builds it on the user's computer in a few minutes, into `~/.local/share/everything/libraries`, named by its SHA-256. If it's missing, the error says how to build it. Until it's removed from git, the one in `native/` is the fallback. A function to download it exists, but nothing uses it, as it hasn't been published anywhere.
+- **The full build is too large to include,** so `bin/luajit lua/built_from_source/films.lua` builds it on the user's computer in a few minutes, into `~/.local/share/everything/libraries`, named by its SHA-256. If it's missing, the error says how to build it. Until it's removed from git, the one in `native/` is the fallback. A function to download it exists, but nothing uses it, as it hasn't been published anywhere.
 - **It has to match the known checksum.** Builds are reproducible, since they run in a fixed Alpine Linux environment. If Alpine changes its compiler, the script reports a different result, and the checksum has to be updated.
 - **ARM and Windows** only have the full build in `native/`, which then reads everything.
 - **The small one plays** MP3, MP2, AAC, ALAC, FLAC, Opus, Vorbis, WavPack, Monkey's Audio, AC-3, E-AC-3, WMA 1 and 2, and common WAV and AIFF files, also in MP4, Matroska, WebM, Ogg and CAF.
 - **Both are a single library** with `libdav1d` and zlib included. FFmpeg's own AV1 decoder needs a GPU.
 - **Not included:** encoders, filters except bwdif, devices, network and FFmpeg's programs. Code that isn't there can't have security holes. For a film from the network, the program passes the bytes.
-- **Our changes** are in `tools/ffmpeg.patch` (the size limit for JPEG and PNG) and `tools/comb.c` (deinterlacing). The LGPL requires publishing them.
+- **Our changes** are in `data/c/ffmpeg/source/ffmpeg.patch` (the size limit for JPEG and PNG) and `data/c/ffmpeg/source/comb.c` (deinterlacing). The LGPL requires publishing them.
 
 `data/c/claims/ffmpeg/looked-up.claims` has the checked facts about FFmpeg's functions, each with its place in the source. They were looked up by hand, as FFmpeg's comments have no fixed form. A mistake there can only affect the media process. `AV_NOPTS_VALUE` (-2^63) is the only integer beyond 2^53 that Lua gets.
 
@@ -514,7 +514,7 @@ Both builds have the same version and functions, so `lua/c/ffmpeg.lua` works wit
 ## Tests
 
 - **Exact positions:** 71 films of 600 pictures and 38 sound tracks, made by FFmpeg with various codecs, open GOPs, variable rates and late starts. All jumps, steps and numbers gave the same picture as playing. Sounds are at the right position; AC-3 and E-AC-3 differ by added noise, MP2 and Opus by about one step of 16 bits.
-- **Damaged films:** 32,000 randomly damaged variants of 465 small films. FFmpeg crashed on one, which divides 0 by 0 for a reserved color matrix number (ITU-T H.273); we now treat that as unspecified. Another had times that no Number can hold. Both are in `tests/film/` (`odd.mov`, `when.ivf`). One process out of about 30,000 exited with status 1 while opening a film. This couldn't be reproduced, and the cause is unknown.
+- **Damaged films:** 32,000 randomly damaged variants of 465 small films. FFmpeg crashed on one, which divides 0 by 0 for a reserved color matrix number (ITU-T H.273); we now treat that as unspecified. Another had times that no Number can hold. Both are in `data/tests/film/` (`odd.mov`, `when.ivf`). One process out of about 30,000 exited with status 1 while opening a film. This couldn't be reproduced, and the cause is unknown.
 - **Damaged pictures:** 15,000 variants of 27 pictures in 14 formats, and 6,000 of HEIC files. No process crashed.
 - **HEIC with tiles:** 15 files from phones, cameras and test suites, compared with libheif 1.23.7. In 13, all colors are within 4 of 255. One has transparent overlays, which aren't supported. In one from a Sony camera, the bitstream and the container disagree about the black level; we follow the container, as the standard says.
 - **FFmpeg 9.1 has two bugs with overlaid pictures in HEIC:** negative positions are read as unsigned, which we correct, and the background color uses the lower 8 of 16 bits, which we can't detect.

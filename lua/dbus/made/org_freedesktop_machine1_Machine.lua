@@ -1,4 +1,4 @@
--- org.freedesktop.machine1.Machine, made by tools/dbus/write.lua from data/dbus/org.freedesktop.machine1.Machine.xml. Changes belong there.
+-- org.freedesktop.machine1.Machine, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.machine1.Machine.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: State
 local calls = require("dbus.calls")

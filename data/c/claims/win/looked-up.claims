@@ -1,4 +1,4 @@
--- Claims about win.dll, which is tools/win. Both files are ours, so whoever changes them looks here, too.
+-- Claims about win.dll, which is data/c/win/source. Both files are ours, so whoever changes them looks here, too.
 
 --: needs_no_start()
 --:   documented("win 1", "data/c/win/win.h:6")

@@ -1,4 +1,4 @@
--- Made by tools/commands/typed.lua from hledger.help, hledger print.help, hledger balance.help, hledger accounts.help. Change that or its sources, not this.
+-- Made by lua/commands/from_manuals/typed.lua from hledger.help, hledger print.help, hledger balance.help, hledger accounts.help. Change that or its sources, not this.
 local words = require("commands.words")
 local places = require("commands.places")
 

@@ -1,4 +1,4 @@
--- org.freedesktop.home1.Manager, made by tools/dbus/write.lua from data/dbus/org.freedesktop.home1.Manager.xml. Changes belong there.
+-- org.freedesktop.home1.Manager, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.home1.Manager.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local libc = require("c.libc")

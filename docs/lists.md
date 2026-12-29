@@ -34,7 +34,7 @@ listing.of({ tools, list, key_of, find_one, properties_of, follow, again_ms }) -
 - **A listing only works while somebody follows it.** No window, no sampling.
 - **Why properties are in the row,** instead of the window calling `properties_of` on the thing: a page only has values; measured values (processor use) aren't fields of the thing; and it's the format that columns, sorting, the filter and the search all read.
 
-To check when building: whether `tools/carried` generates for a type function like `Listing(T)`. If not, each kind declares its own `Listing` with its concrete `thing`, and the view reads them by structure.
+To check when building: whether `lua/web/carried_from_annotations` generates for a type function like `Listing(T)`. If not, each kind declares its own `Listing` with its concrete `thing`, and the view reads them by structure.
 
 **Projections, and where each is chosen:**
 
@@ -122,7 +122,7 @@ To check when building: whether `tools/carried` generates for a type function li
 - **Icons of rows:** `everything/smalls.lua` made previews only for files and folders. A thing that is neither is now handed to the Way that shows its type, if that Way has `small`; the software row's reads the icon file that the row names.
 - **In the search window** it's a source like the running programs ("Installed software", `software NAME` or `package NAME`): rows by their names, with the note "Installed · Version 1.2 · Source NixOS". It answers from what was read last.
 - **"Extensions"** is such a list too, of the extensions of other programs: [extensions.md](extensions.md). It isn't a source of the search window, as each search would start those programs.
-- **Tried** against a made-up system (`tools/software/trial_root.js`) in the box, and read-only against this computer without a window (counts only). What was pressed and what wasn't is in software.md.
+- **Tried** against a made-up system (`data/tests/software/trial_root.js`) in the box, and read-only against this computer without a window (counts only). What was pressed and what wasn't is in software.md.
 
 ## As built: drives
 
@@ -323,7 +323,7 @@ Each of those still needs its own access handed in `start.lua` (a bus name, a se
 
 The coordinator's pick of a topic, after the user's "not everything is a file. probably very little". Each list was pressed in a box for the nine things a file gets; the columns "was" are the branch before this, "is" after it. What was changed is under the table, what wasn't is in [questions.md](questions.md) ("Things that aren't files").
 
-**Pressed:** "Running programs" (the box's own processes), "Installed software" (a made-up system from `tools/software/trial_root.js`, behind `EVERYTHING_SYSTEM_ROOT`), "History" (two files moved to the trash), "Drives" (a stand-in for the disk service on a private bus), "Trash" (the box's own data folder). **Not pressed:** "Services": the box has neither systemd nor runit, so the list says "Can't list services: no systemd or runit found." and has no row; pressing it would need the real system bus. "Audio apps and devices": the box has no sound server, so the action isn't offered and the search says "Can't list audio apps and devices: no PipeWire server found.". Both lists are shown by the same Way and the same view as "Running programs" (`ways/list.lua`, `list_view.lua`), so what holds for its rows is expected of theirs; it wasn't seen.
+**Pressed:** "Running programs" (the box's own processes), "Installed software" (a made-up system from `data/tests/software/trial_root.js`, behind `EVERYTHING_SYSTEM_ROOT`), "History" (two files moved to the trash), "Drives" (a stand-in for the disk service on a private bus), "Trash" (the box's own data folder). **Not pressed:** "Services": the box has neither systemd nor runit, so the list says "Can't list services: no systemd or runit found." and has no row; pressing it would need the real system bus. "Audio apps and devices": the box has no sound server, so the action isn't offered and the search says "Can't list audio apps and devices: no PipeWire server found.". Both lists are shown by the same Way and the same view as "Running programs" (`ways/list.lua`, `list_view.lua`), so what holds for its rows is expected of theirs; it wasn't seen.
 
 | A file gets | Running programs | Installed software | History | Drives | Trash |
 |---|---|---|---|---|---|
@@ -341,7 +341,7 @@ The coordinator's pick of a topic, after the user's "not everything is a file. p
 
 **Changed, in what every list uses:**
 
-- **A row without functions has an address.** `tools/carried` wrote a record as a thing with an address only if it had a function, and everything else as a copied value. A row of installed software has none, so it came without an address, the list's view dropped it, and the list was empty until its author declared a `remove_software` that no row has. The rule is now: a type has an address if it has functions, or if a `find_one(key)` of its interface tells it, as the way "…/list/KEY" has to lead somewhere whether or not anything can be done with what is there. `remove_software` is gone. `files.trashed.Row` and `finding.listing.Row` have no functions either and are addressed now.
+- **A row without functions has an address.** `lua/web/carried_from_annotations` wrote a record as a thing with an address only if it had a function, and everything else as a copied value. A row of installed software has none, so it came without an address, the list's view dropped it, and the list was empty until its author declared a `remove_software` that no row has. The rule is now: a type has an address if it has functions, or if a `find_one(key)` of its interface tells it, as the way "…/list/KEY" has to lead somewhere whether or not anything can be done with what is there. `remove_software` is gone. `files.trashed.Row` and `finding.listing.Row` have no functions either and are addressed now.
 - **"Open as…" for any one thing in a list,** not only for a file (`thing_window.lua`): which views a thing has is its Ways' to say. With one view it says "“NAME” has only one view.", as for a file.
 - **Next and previous item from any list** (`everything/list_steps.lua`, handed out by `ways/list.lua` and `ways/trash.lua`): through the rows in the order and with the filter that the list's window has at the moment of the step, in O(log rows). It ends when that window is closed and isn't made again after a restart; a folder's goes on without its window (`folder_steps.lua`), as it lists the folder itself.
 - **The search finds a row by the texts of its properties** (`listing_source.lua`), after the rows that fit by name; the search has one text for everything that is said of a thing ("wtf do you mean two", everything.md). Cost: one fold of the row's texts per row whose name doesn't fit; 3,000 rows of 270 bytes took 0.8 ms.
@@ -413,7 +413,7 @@ addresses without a scheme through (`pages/viewing.lua`), and widening that is a
 
 **Tried** in a private box (Hyprland, a made-up home, no network, no session bus), with keys and the pointer, seen in screenshots. Running programs: a made-up program
 that only waits. Bookmarks: an exported file written for the run. Drives: the stand-in for the disk service on a private bus. Installed software and its history
-step: a made-up system from `tools/software/trial_root.js` behind `EVERYTHING_SYSTEM_ROOT`.
+step: a made-up system from `data/tests/software/trial_root.js` behind `EVERYTHING_SYSTEM_ROOT`.
 
 - **Saved search:** `bookmark:` saved from the search lists the three imported bookmarks by their titles with their URLs. On one: the menu (Open, "Open as…"), Enter
   (the browser is asked; the box has none, and a notice says "Can't open the link: …"), "Set property…" with `sea` ("Done: set “sea” on “Kite shop”"). A running

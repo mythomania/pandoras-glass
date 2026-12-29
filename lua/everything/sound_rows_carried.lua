@@ -1,4 +1,4 @@
--- From lua/everything/sound_rows.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/everything/sound_rows.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local sound_rows = require("everything.sound_rows")
 local json = require("web.json")

@@ -10,7 +10,7 @@ local sys = dofile(root .. "/lua/computer.lua")({ root = root, companion_of = pa
 if not sys then return end
 local said = {}
 local ok, is_good = pcall(function()
-	return loadfile(root .. "/check/start.lua")({ sandbox = sandbox, directory = root .. "/check/", program = "page.lua", arguments = { "to=" .. to },
+	return loadfile(root .. "/lua/annotated_lua/start.lua")({ sandbox = sandbox, directory = root .. "/lua/annotated_lua/", program = "page.lua", arguments = { "to=" .. to },
 		-- What didn't change since the last time isn't made again. Some MB for each version of the app, and at most twice `most` (KB).
 		kept_in = { directory = to:match("^(.*/)") .. "page parts/", most = 16 * 1024, files = sys.files, id = tonumber(parent) },
 		outside = { files = sys.files, root = root, unix_time = sys.unix_time, print_error = function(text) said[#said + 1] = text end } })

@@ -12,7 +12,7 @@ Wine isn't Windows.
 that Windows can't have (`< > : " \ | ? *`, a control character, a space or a dot at the end) is refused with that as the reason, and never changed silently. Names are
 16-bit units there, and half of a pair can stand alone in one. That is written as UTF-8 would write its number, so every file has a name here.
 
-**C.** What Lua needs of Windows comes through one library of ours, `tools/win` (built into `native/windows-x86_64/win.dll`), bound from its header and claims the generic, checked way as
+**C.** What Lua needs of Windows comes through one library of ours, `data/c/win/source` (built into `native/windows-x86_64/win.dll`), bound from its header and claims the generic, checked way as
 SQLite and tls are. The first plan was to bind Windows' own headers. Reading them works: `lua/bind` read all 5189 functions of mingw-w64's in 3 s. But what is needed most can't be said as claims (c.md):
 Windows goes on writing into memory after a call has returned (overlapped reads and writes), calls a program back at any time (a window's messages), and hands out objects
 with tables of functions (COM: dragging, composition). Each of these would have been trusted code in Lua instead, and C is the better place for it. The library decides
@@ -20,10 +20,10 @@ nothing: it has no rule in it that an impl for another system would need as well
 `lua/bind/platforms.lua` has what a compiler knows and no header says: `long` has 4 bytes, `wchar_t` 2, and a struct goes in a register only if it has 1, 2, 4 or 8 bytes. What is kept
 is named by platform (`windows-x86_64`), not by processor.
 
-**Building.** `bin/luajit tools/luajit.lua bin windows-x86_64` and `bin/luajit tools/native.lua native/windows-x86_64 windows-x86_64`, with a cross compiler of MinGW-w64 on any system. What comes out needs nothing but what Windows
+**Building.** `bin/luajit lua/built_from_source/luajit.lua bin windows-x86_64` and `bin/luajit lua/built_from_source/native.lua native/windows-x86_64 windows-x86_64`, with a cross compiler of MinGW-w64 on any system. What comes out needs nothing but what Windows
 has. LuaJIT's manifest makes file names UTF-8, lifts the limit of 260 characters, and has the density of each screen told.
 
-**What has to be shipped**: `bin/*.exe`, `bin/lua` (LuaJIT's own Lua files, for `luajit.exe -jdump` and the like), `native/windows-x86_64`, `lua`, `data` and `tools/claims/keep.lua`. Without `data/c/kept/*.windows-x86_64` all bindings are made anew at each start. `bin/everything.exe` starts the program without a console, with files and folders to open as arguments, and says "Starting Everything…" if there is no window after 1.5 s; what goes wrong
+**What has to be shipped**: `bin/*.exe`, `bin/lua` (LuaJIT's own Lua files, for `luajit.exe -jdump` and the like), `native/windows-x86_64`, `lua`, `data` and `lua/bind/from_headers/keep.lua`. Without `data/c/kept/*.windows-x86_64` all bindings are made anew at each start. `bin/everything.exe` starts the program without a console, with files and folders to open as arguments, and says "Starting Everything…" if there is no window after 1.5 s; what goes wrong
 is in a message box and in `%LOCALAPPDATA%\everything\log.txt`.
 
 **Its own folders**: settings in `%APPDATA%\everything`; state, data and what can be made again below `%LOCALAPPDATA%\everything`.
@@ -33,13 +33,13 @@ and nothing is asked again and again.
 
 **Processes of our own** (`lua/companions.lua`): the ones that wait for a disk and that help a store are the same on both systems (`files/disk_*`, `things/companion.lua`). Only how they are started and spoken with differs.
 
-**Programs that are shut in** (`lua/windows/commands.lua`, `tools/win/programs.c`). An AppContainer has no files, network or windows of others but what it's given, and a job object ends all that a program started, and holds its
+**Programs that are shut in** (`lua/windows/commands.lua`, `data/c/win/source/programs.c`). An AppContainer has no files, network or windows of others but what it's given, and a job object ends all that a program started, and holds its
 limits. The job also keeps it from the windows of others and the clipboard, which a container alone doesn't. The program is started suspended, and asked whether it is in an AppContainer (TokenIsAppContainer); if not, it's ended before it ran, and the caller is
 told. A folder that it may read gets an entry for that container in its access list, which is a change to the user's folder that Linux doesn't need; it's taken away again
 at the end. Each container is written down before it's made (`state\containers`, a file that is kept open and names what it changed). If this program is killed in between, the next start clears away exactly those: the entry, the container and the note. What another running program has written down stays.
 What has no such wall refuses: nothing runs with all rights because the wall wasn't there. Such a program can still read what Windows lets every container read: Windows' own files, and `HKCU\Software` in the registry.
 
-**What reads pictures and films** (`lua/windows/locked.lua`, `tools/win/locked.c`; inside `lua/windows/locked_inside.lua`, `tools/shut.c`) is LuaJIT anew, shut in further than that:
+**What reads pictures and films** (`lua/windows/locked.lua`, `data/c/win/source/locked.c`; inside `lua/windows/locked_inside.lua`, `data/c/shut/source/shut.c`) is LuaJIT anew, shut in further than that:
 - Its container is given nothing, and doesn't count as one of "all application packages" either (LPAC), so it can't read the registry.
 - It can use nothing of windows (win32k is switched off), start nothing, and load no library that Microsoft hasn't signed once ours are loaded. From then on it can make no code. Its job ends it with this program, and limits its memory.
 - It has three handles: the file, only to read and with a place of its own; a pipe; and memory that both have. What isn't a file, such as a picture in a page or a text to be colored, becomes one in the temporary folder, and is gone when it's closed, also if the program is killed. After a power cut it stays.
@@ -48,9 +48,9 @@ What has no such wall refuses: nothing runs with all rights because the wall was
   so, as in a folder on `C:\` that an administrator made, nothing is opened.
 - Windows starts no container without a profile (ERROR_FILE_NOT_FOUND), but only the start needs it: it's deleted right after, so nothing is left if somebody kills this program.
 
-**Sound** (`lua/windows/sound_lines.lua`, `tools/win/sound.c`): one stream by WASAPI in shared mode, to the speaker that Windows has as its default, also when that becomes another one. `sounds/mixed_output.lua` mixes into it. The thread that has deadlines is C and takes from a ring of 50 ms.
+**Sound** (`lua/windows/sound_lines.lua`, `data/c/win/source/sound.c`): one stream by WASAPI in shared mode, to the speaker that Windows has as its default, also when that becomes another one. `sounds/mixed_output.lua` mixes into it. The thread that has deadlines is C and takes from a ring of 50 ms.
 
-**Windows** (`tools/win/windows.c`, `lua/windows/{desk,pane,popup,window}.lua`) have a thread of their own in the library, as Windows runs loops of its own while one is moved or something is dragged. What
+**Windows** (`data/c/win/source/windows.c`, `lua/windows/{desk,pane,popup,window}.lua`) have a thread of their own in the library, as Windows runs loops of its own while one is moved or something is dragged. What
 happens is put in a queue that Lua reads in `poll`; the thread wakes the one port. It waits for Lua in only one case, below.
 - Pixels go to the window as a copy (`BitBlt`), and to one that isn't opaque with `UpdateLayeredWindow`. Nothing needs the GPU for that. `lua/gpu` needs only a loader for Vulkan, which is `vulkan-1.dll` there.
 - Windows sends the pointer to what is behind exactly where such a window has an alpha of 0. So what is empty in a picture lets clicks through, and in a wholly transparent folder all but the things in it. Where the pointer is wanted, 0 becomes 1 of 255, which nobody sees.
@@ -63,20 +63,20 @@ happens is put in a queue that Lua reads in `poll`; the thread wakes the one por
 - What is pinned to an edge and keeps it free is an AppBar. The keyboard can't be kept for oneself (`keyboard = "all"`), and `problem_with` says that.
 - Keys come with what they type. Repeating, dead keys and the choice among layouts are Windows'. Input methods go through IMM32; where their list lies is told, but not the text around the caret.
 
-**The clipboard and dragging** (`tools/win/passing.c`, `lua/windows/{passing,formats}.lua`): both offer types, and the bytes are only made when somebody asks. Then the windows' thread waits for Lua, at most 10 s. `formats.lua` turns
+**The clipboard and dragging** (`data/c/win/source/passing.c`, `lua/windows/{passing,formats}.lua`): both offer types, and the bytes are only made when somebody asks. Then the windows' thread waits for Lua, at most 10 s. `formats.lua` turns
 MIME types into what Windows' programs know: text into UTF-16, HTML with its head, lists of files into `CF_HDROP`, .bmp into a DIB, PNG, JPEG, GIF and RTF by their names there; anything else goes by its MIME type. When the last window closes, what is on the clipboard is
 handed over to Windows, so it's still there. There's no selection that middle click pastes. Things are only copied by dragging, never moved.
 
 **What is the same.** Interfaces are files of their own that need no impl: `files/on_disk.lua`, `waiting.lua`, `commands/running.lua`, `companions.lua`, `terminals/starting.lua`, `window/*`. `lua/computer.lua`
 picks the impls. Both systems make a `Computer` (`lua/computer/abilities.lua`). What only one of them has is an Optional field there, which the other one has to name as nil, not one that does nothing.
 
-**"Open with"** (`tools/win/open_with.c`): two actions in the command palette add the program to those menus and remove it again. It's only written for this user (`HKCU\Software\Classes\Applications\everything.exe`), needs no administrator, and never makes the program the one that opens something: that is asked by Windows alone.
+**"Open with"** (`data/c/win/source/open_with.c`): two actions in the command palette add the program to those menus and remove it again. It's only written for this user (`HKCU\Software\Classes\Applications\everything.exe`), needs no administrator, and never makes the program the one that opens something: that is asked by Windows alone.
 
 **Hidden files.** What has Windows' attribute "hidden" (`desktop.ini`, `AppData`) is treated as names with a dot in front are.
 
-**Colors of code** (`tools/colors.c`) run in the process that reads pictures, so the grammars are loaded before it shuts its last door. What isn't there on Windows: POSIX' regular expressions, for which musl's are built in; and loading a library from memory, so grammars have to be .dll files on the disk.
+**Colors of code** (`data/c/colors/source/colors.c`) run in the process that reads pictures, so the grammars are loaded before it shuts its last door. What isn't there on Windows: POSIX' regular expressions, for which musl's are built in; and loading a library from memory, so grammars have to be .dll files on the disk.
 Where nobody has looked at a grammar, as with a person's own, it isn't loaded: on Linux it's shut in further before that, and here that isn't built.
-**The 103 grammars aren't in the repository, only in the download** (below). They have 151 MB, or 12.7 MB packed one by one. `bin/luajit tools/native.lua native/windows-x86_64 windows-x86_64 languages` builds them, packed, in about 3 minutes; without them texts are plain.
+**The 103 grammars aren't in the repository, only in the download** (below). They have 151 MB, or 12.7 MB packed one by one. `bin/luajit lua/built_from_source/native.lua native/windows-x86_64 windows-x86_64 languages` builds them, packed, in about 3 minutes; without them texts are plain.
 Each is unpacked into `%LOCALAPPDATA%\everything\cache\languages` when a text first needs it (`lua/writing/unpacking.lua`), by a process of its own. Its SHA-256 has to be the one in `languages/checksums.txt`. That's also looked at once in each run of the program for one that was already there. Those of an older version are removed.
 
 **The trash** is Windows' own, by `IFileOperation`. Its **files are the thing that was listed**: a handle that lets nobody rename or remove it (`hold`), and NTFS' number, which counts up when it's used again. Two names can't be exchanged in one step there.
@@ -86,13 +86,13 @@ It needs the same density on all screens; otherwise the lens stays inside of one
 
 ## The download
 
-`bin/luajit tools/windows/package.lua LANGUAGES OUT.zip` makes it, on Linux: one folder with the programs, the libraries, `lua`, `data`, `tools`, the licenses, the grammars, `README.txt` and `checksums.txt` with the SHA-256 of each file. Beside it lies the SHA-256 of the whole. It has 33 MB, and 75 MB unpacked. LANGUAGES is the folder of the packed grammars.
+`bin/luajit lua/windows/packaged/package.lua LANGUAGES OUT.zip` makes it, on Linux: one folder with the programs, the libraries, `lua`, `data`, `tools`, the licenses, the grammars, `README.txt` and `checksums.txt` with the SHA-256 of each file. Beside it lies the SHA-256 of the whole. It has 33 MB, and 75 MB unpacked. LANGUAGES is the folder of the packed grammars.
 It takes what git has, so what isn't added yet is missing. The same commit gives the same file.
 
 - **It isn't signed.** Windows shows "Unknown publisher" the first time, and the person has to choose "Run". A signature needs a certificate, which costs money each year.
-- **Whoever publishes it** has to put the sources of FFmpeg beside it (`tools/sources.txt`), as the LGPL wants. Nothing has been published.
+- **Whoever publishes it** has to put the sources of FFmpeg beside it (`data/built_from_source/sources.txt`), as the LGPL wants. Nothing has been published.
 - There's no installer, and no entry in the Start menu.
-- **The icon** (`tools/windows/everything.ico`) is a placeholder: the six dots of the handle beside a window, drawn by `tools/windows/icon.lua`. `tools/luajit.lua` puts whatever is in that file into `everything.exe`.
+- **The icon** (`data/built_from_source/windows/everything.ico`) is a placeholder: the six dots of the handle beside a window, drawn by `lua/windows/packaged/icon.lua`. `lua/built_from_source/luajit.lua` puts whatever is in that file into `everything.exe`.
 
 ## What was seen
 

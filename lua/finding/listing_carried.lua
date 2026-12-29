@@ -1,4 +1,4 @@
--- From lua/finding/listing.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/finding/listing.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local listing = require("finding.listing")
 local json = require("web.json")

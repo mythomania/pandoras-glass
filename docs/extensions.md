@@ -49,4 +49,4 @@ It would take: a client for the gallery interface, choosing the marketplace for 
 - **VS Code 1.147**, shut in without network, with its own folders for extensions and data, and with extensions made by `lua/packages/vsix.lua`: install, replace by newer and older, undo, redo, both after a restart, uninstall, a pack, a dependency, one for a newer VS Code, an update without network. In the app's window: install, replace, undo, redo, uninstall, the list, a row's page.
 - **The other three** only as stand-ins that take the same words.
 - **Not tried:** an update that finds a newer version, as that needs the network.
-- `tests/extensions_test.lua`: the manifest, and undoing against a made-up program.
+- `lua/everything_tests/extensions_test.lua`: the manifest, and undoing against a made-up program.

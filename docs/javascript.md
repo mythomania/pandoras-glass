@@ -1,12 +1,12 @@
 # Compiling Lua to JavaScript
 
-`check/javascript/` compiles the UI's Lua modules to JavaScript, so that a web page can run the same UI code as a window. The page then responds to clicks and keys without waiting for the network, and only data is transferred.
+`lua/annotated_lua/javascript/` compiles the UI's Lua modules to JavaScript, so that a web page can run the same UI code as a window. The page then responds to clicks and keys without waiting for the network, and only data is transferred.
 The type checker provides the types that make this possible.
 
 - `page/build DIR [handed=FILE:TYPE] [one=FILE.js] [FILE.lua]...` compiles the modules that a page uses. `one=` bundles everything into one file.
-- `check/to_js.lua` is the command-line compiler, `check/javascript/compile.lua` the module.
+- `lua/annotated_lua/to_js.lua` is the command-line compiler, `lua/annotated_lua/javascript/compile.lua` the module.
 - `check/all` compiles the modules that `page/` imports and all `*_carried.lua` modules, so a construct that the compiler refuses is an error there, too.
-- What was compiled is kept (`check/cache.lua`): the JavaScript of a module depends on its source and on the sources of everything that it requires, directly or not. An unchanged tree takes under 1 s, a changed module 3 to 4 s, and one that almost everything uses, such as `lua/results.lua`, about 10 s, like a full build.
+- What was compiled is kept (`lua/annotated_lua/cache.lua`): the JavaScript of a module depends on its source and on the sources of everything that it requires, directly or not. An unchanged tree takes under 1 s, a changed module 3 to 4 s, and one that almost everything uses, such as `lua/results.lua`, about 10 s, like a full build.
 - `page/` contains the hand-written JavaScript. A file there replaces the Lua module with the same path, such as `page/unicode/texts.js`. The others are about the DOM, which browsers handle themselves: text fields, scrolling, dialogs.
 - `lua/web/browser.lua` has the types of what a browser provides, for Lua that only runs in a page, such as `lua/in_page/program.lua`. `page/everything/start.js` passes `window` to that.
 
@@ -28,7 +28,7 @@ One Lua file becomes one ES module with a source map, readable, with comments ke
 | `%`, number to text | `mod`, `text` from `page/lua.js` where the native operators could differ |
 | patterns | regular expressions; the pattern must be a literal |
 
-Objects of the browser have the names that they have in JavaScript, and null becomes nil (`check/javascript/browser.lua`):
+Objects of the browser have the names that they have in JavaScript, and null becomes nil (`lua/annotated_lua/javascript/browser.lua`):
 
 | Lua | JavaScript |
 |---|---|
@@ -42,10 +42,10 @@ Objects of the browser have the names that they have in JavaScript, and null bec
 
 ### For other programs
 
-What JavaScript itself provides has its types in the files of `check/javascript/provided.lua`: `lua/web/browser.lua` for browsers, `lua/in_vscode/` for VS Code and Node. `thing.on.data(hear)` is Node's `thing.on("data", hear)`.
+What JavaScript itself provides has its types in the files of `lua/annotated_lua/javascript/provided.lua`: `lua/web/browser.lua` for browsers, `lua/in_vscode/` for VS Code and Node. `thing.on.data(hear)` is Node's `thing.on("data", hear)`.
 null becomes nil in what a field or a call gives, but not in what a callback gets.
 
-A program that loads our code calls a function of it, such as `activate`. `check/to_js.lua entry=FILE:FUNCTION` makes `entry.js` for that (`check/javascript/entry.lua`): it imports the modules that the types of the function's first
+A program that loads our code calls a function of it, such as `activate`. `lua/annotated_lua/to_js.lua entry=FILE:FUNCTION` makes `entry.js` for that (`lua/annotated_lua/javascript/entry.lua`): it imports the modules that the types of the function's first
 parameter belong to, hands them over, and exports the function with the other parameters. So the Lua gets only what it is handed there, too. `vscode/build FILE` makes the extension for VS Code this way (types.md, "In an editor").
 
 ### Limits
@@ -78,7 +78,7 @@ In the page run the views, looks, selection, lists and menus. Data, files, histo
 
 ## JavaScript written by hand
 
-A file under `page/` with the path of a Lua module replaces that module in a page. The type checker checks whoever requires the module against the Lua file, and the compiler compiles them by it (`plan.lua`); the page then runs the other file. `check/javascript/stands_in.lua` holds the second to the first, whenever a page is made: in `check/all` and in every build, with the repository's LuaJIT alone. A mismatch is an error like one of the compiler, at its place in the JavaScript, with the places in the Lua that use what is missing.
+A file under `page/` with the path of a Lua module replaces that module in a page. The type checker checks whoever requires the module against the Lua file, and the compiler compiles them by it (`plan.lua`); the page then runs the other file. `lua/annotated_lua/javascript/stands_in.lua` holds the second to the first, whenever a page is made: in `check/all` and in every build, with the repository's LuaJIT alone. A mismatch is an error like one of the compiler, at its place in the JavaScript, with the places in the Lua that use what is missing.
 
 The rule: what a use can reach has to be there.
 
@@ -92,7 +92,7 @@ The rule: what a use can reach has to be there.
 
 Where both have a function, it names as many parameters, also the constructor of a class and the function that makes its objects in Lua: more arguments than that are dropped without a word, and fewer are parameters that no checked caller gives. A parameter that isn't used is written with `_` before its name.
 
-`check/javascript/by_hand.lua` reads the JavaScript without running it: the exports of the file, the parameters of functions, the methods and fields of classes (also those that a method sets with `this.name =`), the members of an object that is written out, and the `@typedef`s. It never guesses: where it can't read something, that's an error that says so.
+`lua/annotated_lua/javascript/by_hand.lua` reads the JavaScript without running it: the exports of the file, the parameters of functions, the methods and fields of classes (also those that a method sets with `this.name =`), the members of an object that is written out, and the `@typedef`s. It never guesses: where it can't read something, that's an error that says so.
 
 **What isn't compared**, as the text of the JavaScript doesn't say it and only a type checker for JavaScript could: what a function does with its parameters and what it returns, and the type of any value. TypeScript does that for the page as a whole, when somebody runs it (below); the JSDoc types in `page/` are for it.
 
@@ -158,7 +158,7 @@ starts with a new `page`. A program that passes `records` stores the numbers, so
 
 ## Tests
 
-`check/javascript/tests/` is the compiler's guard against regressions. `check/run javascript/tests/all.lua` runs it, by hand after a change to the compiler. `check/all` and `page/build` don't run it and need neither Node nor TypeScript: a build doesn't depend on it. It skips tools that aren't installed and says which. It finds them in the environment: `node` and `tsc` on `PATH`, the browsers in `CHROMIUM` and `FIREFOX` or else on `PATH`. `flake.nix` declares them (Node 24, TypeScript 7, Chromium, Firefox) and `flake.lock` pins them: `nix develop --command check/run javascript/tests/all.lua` runs it with them, and `.envrc` loads the same shell for whoever has nix-direnv. It runs the same programs in LuaJIT, Node and browsers and compares the output. `pairs` runs in random order, to find code that depends on it.
+`lua/annotated_lua/javascript/tests/` is the compiler's guard against regressions. `check/run javascript/tests/all.lua` runs it, by hand after a change to the compiler. `check/all` and `page/build` don't run it and need neither Node nor TypeScript: a build doesn't depend on it. It skips tools that aren't installed and says which. It finds them in the environment: `node` and `tsc` on `PATH`, the browsers in `CHROMIUM` and `FIREFOX` or else on `PATH`. `flake.nix` declares them (Node 24, TypeScript 7, Chromium, Firefox) and `flake.lock` pins them: `nix develop --command check/run javascript/tests/all.lua` runs it with them, and `.envrc` loads the same shell for whoever has nix-direnv. It runs the same programs in LuaJIT, Node and browsers and compares the output. `pairs` runs in random order, to find code that depends on it.
 
 - `forms.lua` combines every kind of value with every way it can reach every use. This finds errors that random functions don't.
 - `random.lua` writes random typed modules, made so that the two languages would differ if the compiler were careless; what they say has to be the same in LuaJIT and Node.
@@ -168,7 +168,7 @@ starts with a new `page`. A program that passes `records` stores the numbers, so
 - `maps.mjs` follows each place of a source map and expects the name there in the Lua, unless the compiler made the name.
 - `mistakes.mjs` plants errors in the compiler to see whether the tests notice. `unnoticed.txt` lists those that weren't and for which no program with a different result is known.
 
-It was removed with the other tests on December 28, 2026 and restored the same day from 04d9584b. Changed in it: the five programs lie in its folder now (they were `tests/page/`), `tests/apart` is `tools/apart.lua`, and `tests/by_hand/line_test.lua` runs the two programs that test the line (`tests/page/line_cases.mjs`, `line_random.mjs`): `nix develop --command bin/luajit tests/all.lua line`. Nothing runs TypeScript over a page that has a `handed.js`.
+It was removed with the other tests on December 28, 2026 and restored the same day from 04d9584b. Changed in it: the five programs lie in its folder now (they were `tests/page/`), `tests/apart` is `lua/everything_tests/apart.lua`, and `lua/everything_tests/by_hand/line_test.lua` runs the two programs that test the line (`data/tests/page/line_cases.mjs`, `line_random.mjs`): `nix develop --command bin/luajit lua/everything_tests/all.lua line`. Nothing runs TypeScript over a page that has a `handed.js`.
 
 What it said as it stood, on the tree of that day (the compiler was the same as at 04d9584b and the page's sources but for a few lines, so it will have said this before it was removed, too; that wasn't run):
 
@@ -178,6 +178,6 @@ What it said as it stood, on the tree of that day (the compiler was the same as 
 
 With that, the whole of it passes: 614 and 67 checks of messages, 30 of `one.lua`, 2,170 pieces of `forms.lua` compared (2,488 more are refused, which its lists allow), 40 random modules, 244,302 lines of the five programs the same in LuaJIT and Node, and the same in Chromium 158 and Firefox 160, 115,138 places of the maps. It takes about a minute on four cores.
 
-A sample of six planted mistakes (`mistakes.mjs 1 6`, four minutes with two copies at a time) then named three that nothing notices and that `unnoticed.txt` doesn't have: two in `handed.lua` (lines 50 and 705: with the second, a reading that takes nothing no longer counts what it is given), whose readings only the tests of the line run (`tests/by_hand/line_test.lua`, not tried with these mistakes), and one in `compile.lua` (line 35), for a required file that can't be parsed. They aren't in `unnoticed.txt`, as they aren't without effect: no test in `check/javascript/tests/` covers them.
+A sample of six planted mistakes (`mistakes.mjs 1 6`, four minutes with two copies at a time) then named three that nothing notices and that `unnoticed.txt` doesn't have: two in `handed.lua` (lines 50 and 705: with the second, a reading that takes nothing no longer counts what it is given), whose readings only the tests of the line run (`lua/everything_tests/by_hand/line_test.lua`, not tried with these mistakes), and one in `compile.lua` (line 35), for a required file that can't be parsed. They aren't in `unnoticed.txt`, as they aren't without effect: no test in `lua/annotated_lua/javascript/tests/` covers them.
 
 **TypeScript fails.** The runs above had no `tsc`. It ran on December 28, 2026 (TypeScript 7.0.2, without browsers): 573 errors in the page as `page/build` makes it, and errors in all 40 random modules (about 2,400), so "the whole of it passes" holds only for the parts without TypeScript. Nothing was changed for it yet.

@@ -1,4 +1,4 @@
-<!-- From RFC6352 by tools/net/extract.lua. -->
+<!-- From RFC6352 by lua/net/from_specifications/extract.lua. -->
 <!ELEMENT addressbook EMPTY>
 <!ELEMENT addressbook-description (#PCDATA)> <!-- property -->
 <!ELEMENT supported-address-data (address-data-type+)> <!-- property -->

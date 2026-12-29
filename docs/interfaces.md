@@ -58,8 +58,8 @@ An unmarked function counts as unknown: it's called with POST, never cached and 
 ### Adding an interface or an implementation
 
 1. Write the interface with its contract in the file header. Mark content, passwords, keys and what each function does.
-2. `bin/luajit tools/watched/write.lua folders.folder` generates the watcher (`folder_watched.lua`). Without arguments it regenerates all. A test fails if one is outdated.
-3. If pages need it, `bin/luajit tools/carried/write.lua folders.folder` generates `folder_carried.lua` and `folder_types.lua`. No test detects outdated ones, so run it after every change to the interface.
+2. `bin/luajit lua/watching_from_annotations/write.lua folders.folder` generates the watcher (`folder_watched.lua`). Without arguments it regenerates all. A test fails if one is outdated.
+3. If pages need it, `bin/luajit lua/web/carried_from_annotations/write.lua folders.folder` generates `folder_carried.lua` and `folder_types.lua`. No test detects outdated ones, so run it after every change to the interface.
 4. State an implementation's limits at the top of its file.
 
 ### Watching (`lua/watching.lua`)

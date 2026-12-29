@@ -1,4 +1,4 @@
--- From lua/sounds/connection_keeper.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/sounds/connection_keeper.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local described = require("web.described")
 local sound_graph_types = require("sounds.sound_graph_types")
 

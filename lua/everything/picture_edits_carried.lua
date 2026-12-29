@@ -1,4 +1,4 @@
--- From lua/everything/picture_edits.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/everything/picture_edits.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local picture_edits = require("everything.picture_edits")
 local json = require("web.json")

@@ -1,4 +1,4 @@
--- org.freedesktop.LogControl1, made by tools/dbus/write.lua from data/dbus/org.freedesktop.LogControl1.xml. Changes belong there.
+-- org.freedesktop.LogControl1, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.LogControl1.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: LogLevel LogTarget SyslogIdentifier
 local calls = require("dbus.calls")

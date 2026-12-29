@@ -1,5 +1,5 @@
 -- How the values of an interface get from the computer to a page and back: a value is copied, and a thing with functions becomes the address where they can be
--- called. What a `find_one` tells by its key has an address too, also without functions: it is a thing of that list, such as a row (finding.listing). tools/carried/write.lua makes a module for each interface with what is here, such as lua/folders/folder_carried.lua. docs/interfaces.md, "From elsewhere",
+-- called. What a `find_one` tells by its key has an address too, also without functions: it is a thing of that list, such as a row (finding.listing). lua/web/carried_from_annotations/write.lua makes a module for each interface with what is here, such as lua/folders/folder_carried.lua. docs/interfaces.md, "From elsewhere",
 -- has the reasons.
 --
 -- Both sides use the same modules, in the page as JavaScript. A Carried(T) says how one type is written as JSON and read:

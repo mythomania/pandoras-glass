@@ -1,4 +1,4 @@
--- From lua/programs/program_source.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/programs/program_source.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local program_source = require("programs.program_source")
 local results = require("results")
 local watching = require("watching")

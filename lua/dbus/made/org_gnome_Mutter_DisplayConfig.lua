@@ -1,4 +1,4 @@
--- org.gnome.Mutter.DisplayConfig, made by tools/dbus/write.lua from data/dbus/org.gnome.Mutter.DisplayConfig.xml. Changes belong there.
+-- org.gnome.Mutter.DisplayConfig, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.gnome.Mutter.DisplayConfig.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local live = require("dbus.live")

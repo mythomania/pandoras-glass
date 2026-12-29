@@ -1,4 +1,4 @@
--- From lua/finding/property.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/finding/property.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local described = require("web.described")
 
 local own = {

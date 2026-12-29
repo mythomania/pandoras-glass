@@ -1,4 +1,4 @@
--- From lua/everything/history_rows.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/everything/history_rows.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local history_rows = require("everything.history_rows")
 local json = require("web.json")

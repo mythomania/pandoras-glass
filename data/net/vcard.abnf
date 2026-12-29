@@ -1,4 +1,4 @@
-; From RFC6350 by tools/net/extract.lua.
+; From RFC6350 by lua/net/from_specifications/extract.lua.
 ; cardinality BEGIN 1
 ; cardinality END 1
 ; cardinality SOURCE *

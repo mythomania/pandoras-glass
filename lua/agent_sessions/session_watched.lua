@@ -1,4 +1,4 @@
--- From lua/agent_sessions/session.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/agent_sessions/session.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local session = require("agent_sessions.session")
 local results = require("results")
 local watching = require("watching")

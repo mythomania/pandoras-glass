@@ -1,4 +1,4 @@
--- From lua/finding/property.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/finding/property.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local property = require("finding.property")
 local json = require("web.json")

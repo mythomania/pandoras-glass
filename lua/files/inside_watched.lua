@@ -1,4 +1,4 @@
--- From lua/files/inside.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/files/inside.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local inside = require("files.inside")
 local results = require("results")
 local watching = require("watching")

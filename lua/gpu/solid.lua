@@ -1,5 +1,5 @@
 -- What the shaders for triangles with depth take (data/shaders/solid.vert, solid.frag, solid_shrink.frag), as gpu.interface says it for
--- the quads: said once, here. tools/card/shaders.lua makes the start of their GLSL from it and compares the compiled
+-- the quads: said once, here. lua/gpu/from_khronos/shaders.lua makes the start of their GLSL from it and compares the compiled
 -- ones with it; model.on_card writes what they read.
 --
 -- A draw is `count` vertices, three for each triangle. The vertex shader finds each by its number in the records:

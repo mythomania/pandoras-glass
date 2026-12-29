@@ -21,7 +21,7 @@ Measurements were made on a Ryzen 9 9900X with btrfs under heavy load, so times 
 - always writes under its own name, and can only undo its own changes;
 - can't move things in or out, and can't link to a thing just because it knows the id.
 
-Programs are distinguished by name, so the caller must make sure that no program gets another's name. `tests/store_test.lua` checks these rules.
+Programs are distinguished by name, so the caller must make sure that no program gets another's name. `lua/everything_tests/store_test.lua` checks these rules.
 
 ### History and undo
 
@@ -121,7 +121,7 @@ SQLite, its tables, the encoding of values, the location of contents and the fun
 
 SQLite runs in WAL mode with `synchronous = NORMAL`, which is consistent but can lose the last commits ([sqlite.org](https://www.sqlite.org/pragma.html#pragma_synchronous)). A small change takes 0.011 ms (median) instead of 9.5 ms with `FULL`. **Call `settle` some time after changes, and always before sending anything to another place;** it syncs once for everything before it.
 
-`tests/by_hand/power_cuts_test.lua` simulates power failures (`bin/luajit tests/all.lua power_cuts` in the development shell): it records all writes and syncs, cuts at random moments, and keeps any subset of the unsynced 512-byte blocks. It also checks that it detects missing syncs. Real disks aren't covered.
+`lua/everything_tests/by_hand/power_cuts_test.lua` simulates power failures (`bin/luajit lua/everything_tests/all.lua power_cuts` in the development shell): it records all writes and syncs, cuts at random moments, and keeps any subset of the unsynced 512-byte blocks. It also checks that it detects missing syncs. Real disks aren't covered.
 
 Ordinary files are replaced safely by `sys.replace_file` (`lua/linux/files.lua`): write a new file, sync, rename, sync the directory.
 
@@ -129,7 +129,7 @@ Ordinary files are replaced safely by `sys.replace_file` (`lua/linux/files.lua`)
 
 SQLite was chosen for its reliability after power failures, changes without a sync, its full-text index, and because any tool can open the file. LMDB needs a sync for each safe change (6.6 ms) and took 482 MB instead of 227 MB for a million things.
 
-`libsqlite.so` is SQLite 3.55.0 as it is, and `lua/things/rows.lua` calls its public functions through the layer for C (docs/c.md). `tools/native.lua <out> <target> sqlite` builds it. For another version: change `tools/sources.txt`, copy its `sqlite3.h` to `data/c/sqlite/`, look at each claim in `data/c/claims/sqlite/` again, as most were read in the code, build, and run `tools/claims/keep.lua`.
+`libsqlite.so` is SQLite 3.55.0 as it is, and `lua/things/rows.lua` calls its public functions through the layer for C (docs/c.md). `lua/built_from_source/native.lua <out> <target> sqlite` builds it. For another version: change `data/built_from_source/sources.txt`, copy its `sqlite3.h` to `data/c/sqlite/`, look at each claim in `data/c/claims/sqlite/` again, as most were read in the code, build, and run `lua/bind/from_headers/keep.lua`.
 
 Stores of versions 2 to 4 have a table with a tokenizer of ours, `pairs`, which no longer exists. The upgrade from 4 drops that table, and SQLite can do that without the tokenizer.
 
@@ -152,7 +152,7 @@ Stores of versions 2 to 4 have a table with a tokenizer of ours, `pairs`, which 
 
 ## Performance
 
-A program that is no longer kept measured these (`tests/store/run.lua` at 04d9584b). *Longest* is the longest time that a window would have been blocked.
+A program that is no longer kept measured these (`lua/everything_tests/store/run.lua` at 04d9584b). *Longest* is the longest time that a window would have been blocked.
 
 | 1,000,000 things with six fields (`large`, measured before format 5) | Median or total | Longest |
 |---|---|---|
@@ -169,7 +169,7 @@ A program that is no longer kept measured these (`tests/store/run.lua` at 04d958
 - Deleting 100,000 songs in one change takes 3.6 s and undoing it 4.7 s, while windows stay responsive.
 - With 50,000 pages of eight parts each, finding pages by a word on them takes 0.04 to 2 s, and by "e", which is on all of them, 16 s. Such a list is empty until it's complete. These were measured with about 70 other processes running.
 
-`tests/store/simple.lua` is a simple in-memory implementation that random operations are compared against (`tests/store_steps_test.lua`).
+`lua/everything_tests/store/simple.lua` is a simple in-memory implementation that random operations are compared against (`lua/everything_tests/store_steps_test.lua`).
 
 ## Not built
 

@@ -1,4 +1,4 @@
-// What Lua has and JavaScript hasn't, for the output of check/javascript.
+// What Lua has and JavaScript hasn't, for the output of lua/annotated_lua/javascript.
 
 /**
  * Runs f. Gives its result, or undefined and why it failed.

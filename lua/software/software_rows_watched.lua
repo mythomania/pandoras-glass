@@ -1,4 +1,4 @@
--- From lua/software/software_rows.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/software/software_rows.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local software_rows = require("software.software_rows")
 local results = require("results")
 local watching = require("watching")

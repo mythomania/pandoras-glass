@@ -1,4 +1,4 @@
--- org.kde.baloo.scheduler, made by tools/dbus/write.lua from data/dbus/org.kde.baloo.scheduler.xml. Changes belong there.
+-- org.kde.baloo.scheduler, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.kde.baloo.scheduler.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local live = require("dbus.live")

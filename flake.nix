@@ -9,7 +9,7 @@
   };
 
   outputs = { self, nixpkgs, flake-utils }:
-    # Only Linux: tools/apart.lua shuts browsers in with Linux namespaces.
+    # Only Linux: lua/everything_tests/apart.lua shuts browsers in with Linux namespaces.
     flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
@@ -17,30 +17,30 @@
       {
         packages.default = pkgs.callPackage ./package.nix { };
 
-        # mkShell also brings a C compiler: `cc` for tools/software/trial_root.js.
+        # mkShell also brings a C compiler: `cc` for data/tests/software/trial_root.js.
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
-            # check/javascript/tests/all.lua (run.mjs, browser.mjs, maps.mjs, mistakes.mjs), page/serve.mjs, tools/css/*.mjs
+            # lua/annotated_lua/javascript/tests/all.lua (run.mjs, browser.mjs, maps.mjs, mistakes.mjs), page/serve.mjs, data/browsers/*.mjs
             nodejs_24
-            # `tsc` for check/javascript/tests/all.lua. The major version decides what is accepted: 7 here.
+            # `tsc` for lua/annotated_lua/javascript/tests/all.lua. The major version decides what is accepted: 7 here.
             typescript
-            # tools/software/trial_root.js
+            # data/tests/software/trial_root.js
             bun
-            # tools/card/shaders.lua, which is given the paths of `glslang` and `spirv-val`
+            # lua/gpu/from_khronos/shaders.lua, which is given the paths of `glslang` and `spirv-val`
             glslang
             spirv-tools
-            # tools/sources.lua, tools/schemas.lua
+            # lua/built_from_source/sources.lua, lua/data/from_schemastore.lua
             curl
-            # check/tests/all.lua, tools/windows/package.lua
+            # lua/annotated_lua/tests/all.lua, lua/windows/packaged/package.lua
             git
-            # tools/films.lua, tools/pictures.lua
+            # lua/built_from_source/films.lua, lua/built_from_source/pictures.lua
             bubblewrap
-            # `unshare` and `setpriv` for tools/apart.lua
+            # `unshare` and `setpriv` for lua/everything_tests/apart.lua
             util-linux
-            # `ip` for tools/apart.lua
+            # `ip` for lua/everything_tests/apart.lua
             iproute2
           ];
-          # check/javascript/tests/all.lua and tools/css/*.mjs read these. The browsers aren't on PATH, so that `firefox`
+          # lua/annotated_lua/javascript/tests/all.lua and data/browsers/*.mjs read these. The browsers aren't on PATH, so that `firefox`
           # typed in this folder stays the one of whoever types it. CHROMIUM= FIREFOX= runs the collection without them.
           CHROMIUM = "${pkgs.chromium}/bin/chromium";
           FIREFOX = "${pkgs.firefox}/bin/firefox";

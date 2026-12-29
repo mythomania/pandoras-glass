@@ -1,4 +1,4 @@
--- From lua/everything/board_views.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/everything/board_views.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local board_views = require("everything.board_views")
 local json = require("web.json")

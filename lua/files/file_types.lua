@@ -1,4 +1,4 @@
--- From lua/files/file.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/files/file.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local described = require("web.described")
 local property_types = require("finding.property_types")
 

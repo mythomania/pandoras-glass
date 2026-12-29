@@ -99,4 +99,4 @@ Ids of actions and settings are not texts and keep their names (`look_dark`, `tr
 - Notices and errors: where they happen, in `lua/everything/` and in the readers (`lua/model`, `lua/picture`, `lua/files`, `lua/pdf`,
   `lua/data` and so on). A reader's reason often reaches the screen after a "Can't open …: " that another module adds, so it is a fragment.
 - Usage on the command line: `lua/everything/start.lua`.
-- Tests that compare texts: `tests/`. Change them with the text.
+- Tests that compare texts: `lua/everything_tests/`. Change them with the text.

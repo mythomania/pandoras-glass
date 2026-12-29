@@ -1,4 +1,4 @@
-; From RFC5545 by tools/net/extract.lua.
+; From RFC5545 by lua/net/from_specifications/extract.lua.
 contentline   = name *(";" param ) ":" value CRLF
 name          = iana-token / x-name
 iana-token    = 1*(ALPHA / DIGIT / "-")

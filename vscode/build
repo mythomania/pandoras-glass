@@ -1,4 +1,4 @@
 #!/bin/sh
-# build <file.vsix>: makes the extension for VS Code, for `code --install-extension`, as check/extension.lua says. Needs nothing but what is in the repository.
+# build <file.vsix>: makes the extension for VS Code, for `code --install-extension`, as lua/annotated_lua/extension.lua says. Needs nothing but what is in the repository.
 here=$(cd "$(dirname "$0")" && pwd)
 exec "$here/../bin/luajit" "$here/build.lua" "$here/.." "$@"

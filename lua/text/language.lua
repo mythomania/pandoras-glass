@@ -1,6 +1,6 @@
 -- Language tags (BCP 47, RFC 5646), with the likely subtags, aliases and
 -- script names of the Unicode CLDR (text.language_data, made by
--- tools/cldr.lua).
+-- lua/text/from_cldr.lua).
 --
 -- lang.parse(tag) -> { language, script, region, variants (list), rest },
 --   or nil when tag isn't a language tag. Subtags may be separated by "-"

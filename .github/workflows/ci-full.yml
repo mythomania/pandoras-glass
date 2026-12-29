@@ -32,7 +32,7 @@ jobs:
       - name: Test
         run: check/all --check
       - name: Test (what is kept of the libraries is what would be derived)
-        run: bin/luajit tools/claims/keep.lua compare
+        run: bin/luajit lua/bind/from_headers/keep.lua compare
 
   # The checker's guard collection.
   guard:

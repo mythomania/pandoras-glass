@@ -1,4 +1,4 @@
--- Made by tools/commands/typed.lua from 126 sources, jj abandon.help to jj workspace update-stale.help. Change that or its sources, not this.
+-- Made by lua/commands/from_manuals/typed.lua from 126 sources, jj abandon.help to jj workspace update-stale.help. Change that or its sources, not this.
 local words = require("commands.words")
 local places = require("commands.places")
 

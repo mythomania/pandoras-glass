@@ -1,4 +1,4 @@
--- Claims about shut.dll, which is tools/shut.c. Both files are ours, so whoever changes them looks here, too.
+-- Claims about shut.dll, which is data/c/shut/source/shut.c. Both files are ours, so whoever changes them looks here, too.
 
 --: needs_no_start()
 --:   documented("shut 1", "data/c/shut/shut.h:1")

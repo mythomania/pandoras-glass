@@ -9,9 +9,7 @@
 #   everything --files-id=FILE   only writes that name into FILE
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 ROOT=${DIR%/bin}
-# tools/claims: what is kept of the C bindings (data/c/kept) is only used while its inputs are there, and that's one of them. Without it, each process
-# makes them again from the headers, which takes about 35 MB.
-PARTS="bin check data lua page tools/claims native/linux-$(uname -m)"
+PARTS="bin check data lua page native/linux-$(uname -m)"
 files_id() {
 	(cd "$ROOT" && find $PARTS -type f -printf '%p %s %T@\n' 2>/dev/null | sort | sha256sum | cut -c1-16) 2>/dev/null
 }

@@ -1,4 +1,4 @@
--- From lua/folders/folder.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/folders/folder.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local folder = require("folders.folder")
 local json = require("web.json")

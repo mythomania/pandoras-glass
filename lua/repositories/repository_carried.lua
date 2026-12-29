@@ -1,4 +1,4 @@
--- From lua/repositories/repository.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/repositories/repository.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local repository = require("repositories.repository")
 local json = require("web.json")

@@ -1,4 +1,4 @@
--- From lua/sound/spectrograms.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/sound/spectrograms.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local spectrograms = require("sound.spectrograms")
 local json = require("web.json")

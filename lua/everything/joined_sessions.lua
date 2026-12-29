@@ -8,7 +8,7 @@
 --     tools: was_changed_there(number), was_changed_here(number): since the two were one, the file of that text was changed there, or in the one that came. make_draft(name, content) -> the path of a new draft
 --       day_now: in days since 1970. random_hex(count) -> so many bytes that nobody can guess, as hexadecimal digits. session_before: the text of the session when the two were one, if it's known. text_in(bytes) -> what the file of a text says (everything.journal's Written), or nil if it can't be read
 --     JoinedSession: joined_open, joined_table; added_files: { [number] = bytes }: files of typed texts to be added; for_person: what the person has to know
---   joined_sessions.FIELDS: all that a session has (everything.program's keep), which tests/taking_over_test.lua compares
+--   joined_sessions.FIELDS: all that a session has (everything.program's keep), which lua/everything_tests/taking_over_test.lua compares
 local journals = require("everything.journal")
 local json = require("web.json")
 local kept_on_disk = require("everything.kept_on_disk")

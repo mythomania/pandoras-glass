@@ -1,4 +1,4 @@
--- From lua/sounds/sound_graph.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/sounds/sound_graph.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local sound_graph = require("sounds.sound_graph")
 local json = require("web.json")

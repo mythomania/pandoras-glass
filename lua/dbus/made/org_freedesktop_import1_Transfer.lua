@@ -1,4 +1,4 @@
--- org.freedesktop.import1.Transfer, made by tools/dbus/write.lua from data/dbus/org.freedesktop.import1.Transfer.xml. Changes belong there.
+-- org.freedesktop.import1.Transfer, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.import1.Transfer.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: Progress
 local calls = require("dbus.calls")

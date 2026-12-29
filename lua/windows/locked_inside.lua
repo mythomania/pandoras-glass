@@ -1,4 +1,4 @@
--- What a locked process has inside, on Windows (locked.child): what tools/shut.c does, and nothing else.
+-- What a locked process has inside, on Windows (locked.child): what data/c/shut/source/shut.c does, and nothing else.
 --
 --   inside(sys, files) -> a locked.child Inside; sys: { c: c.shut, memory }. files: what it may read besides the film: { size, read(at, most) -> bytes or nil }
 local child = require("locked.child")

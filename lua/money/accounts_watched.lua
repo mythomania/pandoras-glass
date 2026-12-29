@@ -1,4 +1,4 @@
--- From lua/money/accounts.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/money/accounts.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local accounts = require("money.accounts")
 local results = require("results")
 local watching = require("watching")

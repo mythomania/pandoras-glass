@@ -249,7 +249,7 @@ then it stays. In a private Mutter 51.1 without a graphics card, that took about
 ### Windows
 
 `AddClipboardFormatListener` reports every change, and `GetClipboardOwner` leads to the window and its process. It returns nothing if the program copied without a window. The clipboard can only be open in one program at a time, so opening it is
-tried again a few times. `tools/win/passing.c` has most of what is needed; what's missing is the listener, reading without a window of ours in front, and the marks.
+tried again a few times. `data/c/win/source/passing.c` has most of what is needed; what's missing is the listener, reading without a window of ours in front, and the marks.
 
 Windows' own history (Win+V) can stay on. It doesn't put anything back by itself. What our program has copied remains there after it ends (windows.md).
 

@@ -1,4 +1,4 @@
-# From RFC4287 by tools/net/extract.lua.
+# From RFC4287 by lua/net/from_specifications/extract.lua.
 # -*- rnc -*-
 # RELAX NG Compact Syntax Grammar for the
 # Atom Format Specification Version 11

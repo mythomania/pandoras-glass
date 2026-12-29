@@ -1,4 +1,4 @@
--- From lua/media/mixing.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/media/mixing.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local mixing = require("media.mixing")
 local results = require("results")
 local watching = require("watching")

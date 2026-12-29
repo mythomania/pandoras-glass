@@ -1,4 +1,4 @@
--- org.freedesktop.login1.Seat, made by tools/dbus/write.lua from data/dbus/org.freedesktop.login1.Seat.xml. Changes belong there.
+-- org.freedesktop.login1.Seat, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.login1.Seat.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: Sessions
 local calls = require("dbus.calls")

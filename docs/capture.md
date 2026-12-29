@@ -90,7 +90,7 @@ What exists: `copy` on a picture offers the edited version as `image/png`, encod
    stays for `sharing` and `stays`; this is one more reason).
 3. **The clipboard history is not the mechanism.** It can be off, and it has rules about what it remembers. With it on, the copy is in the history like any other.
 4. **Formats.** Only `image/png` is offered. That's enough on Linux and macOS [M]. On Windows the clipboard wants `CF_DIBV5` (and many programs only read `CF_DIB`), with "PNG"
-   as an extra registered format [M]; `tools/win/passing.c` would have to offer both. Not verified.
+   as an extra registered format [M]; `data/c/win/source/passing.c` would have to offer both. Not verified.
 5. **Closing after copying** is question 3.
 
 ### Ctrl+S, and the dialog
@@ -314,7 +314,7 @@ names the second only where it's true, and desktop-specific files (`sway-portals
 ### What the app has for D-Bus, and what a backend needs
 
 Has [C]: its own D-Bus in Lua (`lua/dbus/`: wire format, authentication, a connection that never blocks); typed client modules generated from the interfaces' XML
-(`tools/dbus/write.lua` → `lua/dbus/made/`, among them all `org.freedesktop.impl.portal.*`, but only as a caller: `call`, `read`, `hear`, `follow`); taking a bus name
+(`lua/dbus/from_descriptions/write.lua` → `lua/dbus/made/`, among them all `org.freedesktop.impl.portal.*`, but only as a caller: `call`, `read`, `hear`, `follow`); taking a bus name
 (`Bus.offer(name, serve, done)`, `RequestName` without queueing); answering calls (`connection:answer(serve)`: one function for everything that arrives, with
 `call.answer(signature, write)` and `call.refuse(name, text)`, which can be called later, so a dialog that takes minutes is possible); sending signals (`connection:signal`).
 

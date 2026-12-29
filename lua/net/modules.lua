@@ -1,5 +1,5 @@
 -- A service as a Lua module, for programs that are written for it: a function for each operation, whose arguments and answer the typechecker knows. It's made
--- once and kept with the program, by tools/net/module.lua.
+-- once and kept with the program, by lua/net/from_specifications/module.lua.
 --
 --   modules.write(service, names, about) -> the text of the module. names: of the operations wanted, or nil for all. about: where it's from, for its first line
 --
@@ -230,7 +230,7 @@ function M.write(service, wanted, about)
 				:format(called, takes, gives.text, table.concat(writes), ("%q"):format(operation.name), gives.name, called, takes, gives.text)
 		end
 	end
-	return "-- " .. about .. " Made by tools/net/module.lua: don't change it here.\n" .. [[
+	return "-- " .. about .. " Made by lua/net/from_specifications/module.lua: don't change it here.\n" .. [[
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")

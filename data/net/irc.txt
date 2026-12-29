@@ -1,4 +1,4 @@
-# From RFC2812 by tools/net/extract.lua: command, name, parameters, about; reply, number, name, what it says
+# From RFC2812 by lua/net/from_specifications/extract.lua: command, name, parameters, about; reply, number, name, what it says
 command	PASS	<password>	The PASS command is used to set a 'connection password'.
 command	NICK	<nickname>	NICK command is used to give user a nickname or change the existing one.
 command	USER	<user> <mode> <unused> <realname>	The USER command is used at the beginning of connection to specify the username, hostname and realname of a new user.

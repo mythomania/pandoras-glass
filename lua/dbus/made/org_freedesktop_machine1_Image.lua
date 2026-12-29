@@ -1,4 +1,4 @@
--- org.freedesktop.machine1.Image, made by tools/dbus/write.lua from data/dbus/org.freedesktop.machine1.Image.xml. Changes belong there.
+-- org.freedesktop.machine1.Image, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.machine1.Image.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: Name Path Type ReadOnly CreationTimestamp ModificationTimestamp Usage Limit UsageExclusive LimitExclusive
 local calls = require("dbus.calls")

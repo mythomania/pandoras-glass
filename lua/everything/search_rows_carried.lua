@@ -1,4 +1,4 @@
--- From lua/everything/search_rows.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/everything/search_rows.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local search_rows = require("everything.search_rows")
 local json = require("web.json")

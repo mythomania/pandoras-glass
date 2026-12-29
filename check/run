@@ -1,5 +1,5 @@
 #!/bin/sh
-# run <script.lua> [argument]...: runs a script of this directory with the repository's LuaJIT.
+# run <script.lua> [argument]...: runs a script of lua/annotated_lua/ with the repository's LuaJIT.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-exec "$here/../bin/luajit" "$here/start.lua" "$@"
+exec "$here/../bin/luajit" "$here/../lua/annotated_lua/start.lua" "$@"

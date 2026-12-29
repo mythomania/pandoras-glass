@@ -1,4 +1,4 @@
--- Seeing all that is done with an interface, whoever is behind it and without either knowing. tools/watched/write.lua makes a wrapper for each of them, such as
+-- Seeing all that is done with an interface, whoever is behind it and without either knowing. lua/watching_from_annotations/write.lua makes a wrapper for each of them, such as
 -- lua/folders/folder_watched.lua, with what is here. Nothing is made into text: whoever is told gets what really happened, with its type.
 --
 -- A wrapper module, here folder_watched of folders.folder, has:

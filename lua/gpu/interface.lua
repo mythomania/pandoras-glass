@@ -1,5 +1,5 @@
 -- What draw.on_card writes for the shaders, and what those take: said once,
--- here. tools/card/shaders.lua makes the start of their GLSL from it, and
+-- here. lua/gpu/from_khronos/shaders.lua makes the start of their GLSL from it, and
 -- compares what the compiled ones say of themselves with it.
 --
 -- One quad is drawn for each item. An item is ITEM words of 32 bits in the

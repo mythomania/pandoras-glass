@@ -856,13 +856,13 @@ Taken without asking:
 
 ## The removed tests (December 28, 2026)
 
-The folders `tests/`, `check/tests/` and `check/javascript/tests/` were removed in bb5eb663, as nothing ran them. They are in the
+The folders `lua/everything_tests/`, `lua/annotated_lua/tests/` and `lua/annotated_lua/javascript/tests/` were removed in bb5eb663, as nothing ran them. They are in the
 history at 04d9584b.
 
-`check/tests/` is back, unchanged from 04d9584b: of it the user said "regression tests as in what if our checker becomes unsound
-again", so it is kept and run. `check/javascript/tests/` came back after it (below). Of `tests/`, what can catch a mistake is back, as "no tests" was a
-misreading: the user doesn't want tests that assert that the feature is the feature. `check/all` runs `tests/*_test.lua`; `tests/all.lua` runs what is slow or needs
-the development shell, by hand. `check/tests/attacks.lua` is the
+`lua/annotated_lua/tests/` is back, unchanged from 04d9584b: of it the user said "regression tests as in what if our checker becomes unsound
+again", so it is kept and run. `lua/annotated_lua/javascript/tests/` came back after it (below). Of `lua/everything_tests/`, what can catch a mistake is back, as "no tests" was a
+misreading: the user doesn't want tests that assert that the feature is the feature. `check/all` runs `lua/everything_tests/*_test.lua`; `lua/everything_tests/all.lua` runs what is slow or needs
+the development shell, by hand. `lua/annotated_lua/tests/attacks.lua` is the
 collection of programs written to get something unsound past the type checker; `docs/types.md`, "Implementation and tests", says
 how it is run and what the first run after the restoring found. Open: what of it runs with every `check/all`. Taken until that is
 settled: the programs that attack it, those with a known outcome, and the guard of what it keeps between runs and of its processes
@@ -873,7 +873,7 @@ Also open: the mistakes that `check/run tests/plant.lua` plants in `kept.lua`, `
 time, or that an error elsewhere hides, are not in `unnoticed.txt`, so a run with another seed can name one. Taken: none was added
 there; whether they are listed is the user's to say.
 
-`check/javascript/tests/`, the guard of the compiler from Lua to JavaScript, is back as well. It was the only thing that ran TypeScript over
+`lua/annotated_lua/javascript/tests/`, the guard of the compiler from Lua to JavaScript, is back as well. It was the only thing that ran TypeScript over
 what the compiler makes. Asked whether that should come back, the user said (as the coordinating agent passed it on): "yeah although it
 should be as a regression test not necessary for sound standard builds or no?", and "we can always check/fuzz against ts right?". So it is
 run on its own, by hand after a change to the compiler; `check/all` and `page/build` neither run it nor need Node or TypeScript.
@@ -886,16 +886,16 @@ run on its own, by hand after a change to the compiler; `check/all` and `page/bu
   JavaScript or the settings in `tsconfig.json` change for it.
 - The random module of seed 25 is not the same in every run (two of three runs of `check/run javascript/tests/random_test.lua 25 40`
   printed the same, one another), so the number of errors TypeScript counts in it varies. Not looked into.
-- The shell of `flake.nix` leaves out what `tools/native.lua` and `tools/luajit.lua` need: they build on Alpine with `apk`, and for
+- The shell of `flake.nix` leaves out what `lua/built_from_source/native.lua` and `lua/built_from_source/luajit.lua` need: they build on Alpine with `apk`, and for
   Windows with MinGW-w64, so they don't run from that shell as written. Open: whether the shell should be able to rebuild the bundled
   libraries.
 - Five programs of the removed `tests/page/` (they drive the UI's modules with random steps and say what happened, for the comparison of
   LuaJIT, Node and the browsers) and `tests/apart` (it keeps a test's browsers from the folders, the screen and the network of whoever runs
-  it) came back with it, as `check/javascript/tests/page/` and what is `tools/apart.lua` now. Taken, as the collection compares nothing of
+  it) came back with it, as `lua/annotated_lua/javascript/tests/page/` and what is `lua/everything_tests/apart.lua` now. Taken, as the collection compares nothing of
   the UI without them.
-- `line_cases.mjs` and `line_random.mjs` test the line and not the compiler: `tests/by_hand/line_test.lua` runs them. TypeScript over a page with a
+- `line_cases.mjs` and `line_random.mjs` test the line and not the compiler: `lua/everything_tests/by_hand/line_test.lua` runs them. TypeScript over a page with a
   `handed.js` can't come back to this folder as it is: `to_js.lua` puts `handed.lua` into the first folder of the path of the types it is made from, so for
-  types under `check/` it can't require the library.
+  types under `lua/annotated_lua/` it can't require the library.
 
 ## Things found again after another program moved them (December 28, 2026)
 
@@ -926,17 +926,17 @@ Taken without asking:
 
 - **No more processes unless asked.** `check/all` starts worker processes only if `CHECK_WORKERS` is set, as each takes a core and up to 0.6 GB, and agents
   are held to four cores. Open: what the number should be on a person's own computer when nothing is set, such as one per core.
-- **The garbage collector's settings stay** (`setpause` 160, `setstepmul` 400 in `check/start.lua`). Measured on a full check: pause 180 with stepmul 1000
+- **The garbage collector's settings stay** (`setpause` 160, `setstepmul` 400 in `lua/annotated_lua/start.lua`). Measured on a full check: pause 180 with stepmul 1000
   takes 6 to 9% less time and 6% more memory (0.80 GB for 0.76), pause 200 takes 12% less time for the same memory as 180. Open: whether the time is worth
   the memory.
-- **Generated files are checked like any other.** The 323 files under `lua/dbus/made` and `lua/commands/made` are written by `tools/dbus/write.lua` and
-  `tools/commands/typed.lua` with their annotations. Their types could be written out by the generator only if the checker trusted them without walking the
+- **Generated files are checked like any other.** The 323 files under `lua/dbus/made` and `lua/commands/made` are written by `lua/dbus/from_descriptions/write.lua` and
+  `lua/commands/from_manuals/typed.lua` with their annotations. Their types could be written out by the generator only if the checker trusted them without walking the
   code, and then a mistake in the generator would be code that no check has seen. They are walked once and kept; they only cost in a check from an empty
   cache, where worker processes take them in parallel.
 
 Open:
 
-- **Where a node of another file is in its source** (`places` in `check/interface.lua`) is kept beside a file's types and is in no unit, so a comment added
+- **Where a node of another file is in its source** (`places` in `lua/annotated_lua/interface.lua`) is kept beside a file's types and is in no unit, so a comment added
   to a file doesn't make the files that require it be checked again. This was so before units. Only messages read these positions; nothing keeps code that
   decides a type from reading them. Making that impossible means that positions of other files are handed to `errors.lua` alone.
 - **Types are unpacked whole.** A full check unpacks 11 million values of kept types, of which the files that require them can reach 6.1 million (13,326 of
@@ -966,10 +966,10 @@ comparison; "CI (full)" is those and `check/run tests/all.lua` on Linux x86-64, 
   whether "CI" (a few minutes, nothing installed) should run on a push to master after all.
 - **Nothing recorded what built the binaries that are there.** No file named a compiler, a system or a run for any of them, and
   `native/linux-x86_64/libffmpeg.so` isn't the build whose checksum `lua/film/libraries.lua` has (the same size, another SHA-256).
-  `tools/vendored.txt` records them now as "by-hand" with the pins of today, so that the first run doesn't put all 104 MB into the history a second
-  time. Left out are the two `libcolors.so` for Linux, which are older than the last change of `tools/colors.c`: the first run builds those two
+  `data/built_from_source/vendored.txt` records them now as "by-hand" with the pins of today, so that the first run doesn't put all 104 MB into the history a second
+  time. Left out are the two `libcolors.so` for Linux, which are older than the last change of `data/c/colors/source/colors.c`: the first run builds those two
   (0.5 MB). Open: whether everything should be built once by the workflow, so that each binary has a run that made it; that adds about 50 MB to what
-  a clone downloads. To do it, delete a unit's lines from `tools/vendored.txt`, or the file.
+  a clone downloads. To do it, delete a unit's lines from `data/built_from_source/vendored.txt`, or the file.
 - **The workflow commits to the branch it was started on,** as crescent's does, and what it commits has run nowhere: the libraries for Windows would
   come from Alpine's MinGW-w64, and nothing says what the present ones came from. Open: a pull request instead of a commit.
 - **Windows in "CI (full)"** needs `bin/luajit` to start `luajit.exe` in the shell that Git for Windows brings; that line is new and untried, as is every
@@ -977,7 +977,7 @@ comparison; "CI (full)" is those and `check/run tests/all.lua` on Linux x86-64, 
 - **crescent's fourth workflow** publishes its documentation as a site. Taken: none here, as `docs/` isn't built into one.
 
 ## Rules of form
-Taken by the agent that built the first step (`check/form/`, run with `check/run form.lua`), not settled by the user. No rule is in force: `forms` in `check/repository.lua` is empty.
+Taken by the agent that built the first step (`lua/annotated_lua/form/`, run with `check/run form.lua`), not settled by the user. No rule is in force: `forms` in `lua/everything/conventions.lua` is empty.
 - **What a pattern of several statements is matched against.** Taken: the whole file, so `$$before local $m = {} $$rest return $m` is about a file's last statement and nothing in a function. A run of statements inside any block can't be written yet; it needs a way to say "in any list of statements".
 - **How a `where` names a kind of node.** Taken: as a name (`kind($x) == Table`), which is refused when the rules are loaded if no such kind exists. In quotes it is a text, and a misspelled one is never equal to anything, silently. Kinds and types share names (`String`, `Function`), which has to be decided before `is($x, String)` exists.
 - **`function($$p) $$b end` doesn't match a function that takes `...`**, since the reader keeps that as a field and not as a parameter. Taken: left so; such a rule needs a second pattern, `function($$p, ...) $$b end`.

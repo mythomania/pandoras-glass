@@ -1,4 +1,4 @@
--- org.freedesktop.home1.Home, made by tools/dbus/write.lua from data/dbus/org.freedesktop.home1.Home.xml. Changes belong there.
+-- org.freedesktop.home1.Home, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.home1.Home.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: State
 local calls = require("dbus.calls")

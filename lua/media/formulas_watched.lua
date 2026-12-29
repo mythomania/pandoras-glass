@@ -1,4 +1,4 @@
--- From lua/media/formulas.lua. Made by tools/watched/write.lua: don't change it here.
+-- From lua/media/formulas.lua. Made by lua/watching_from_annotations/write.lua: don't change it here.
 local formulas = require("media.formulas")
 local results = require("results")
 local watching = require("watching")

@@ -14,7 +14,7 @@
 --       getenv(name), read_file(path) -> text or nil
 --       locale: a POSIX locale name
 --       decompress(data) -> text, or nil (gzip)
---       copy: the directory of the copy (made by tools/compose_tables.lua):
+--       copy: the directory of the copy (made by lua/input/from_libx11.lua):
 --         compose.dir.gz, locale.alias.gz, each distinct Compose file once as
 --         <n>.gz, and index ("<dir> <n>" lines)
 local compose = require("input.compose")

@@ -1,4 +1,4 @@
--- org.mpris.MediaPlayer2.Player, made by tools/dbus/write.lua from data/dbus/org.mpris.MediaPlayer2.Player.xml. Changes belong there.
+-- org.mpris.MediaPlayer2.Player, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.mpris.MediaPlayer2.Player.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: Position CanControl
 local calls = require("dbus.calls")

@@ -65,7 +65,7 @@ return function(program, commands, from)
 
 	local out = {} --: is(out, List(String))
 	local function add(...) out[#out + 1] = table.concat({ ... }) end
-	add("-- Made by tools/commands/typed.lua from ", from, ". Change that or its sources, not this.")
+	add("-- Made by lua/commands/from_manuals/typed.lua from ", from, ". Change that or its sources, not this.")
 	add("local words = require(\"commands.words\")")
 	add("local places = require(\"commands.places\")")
 	add("")

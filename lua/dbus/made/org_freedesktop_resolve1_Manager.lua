@@ -1,4 +1,4 @@
--- org.freedesktop.resolve1.Manager, made by tools/dbus/write.lua from data/dbus/org.freedesktop.resolve1.Manager.xml. Changes belong there.
+-- org.freedesktop.resolve1.Manager, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.resolve1.Manager.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: LLMNR MulticastDNS DNSOverTLS Domains TransactionStatistics CacheStatistics DNSSEC DNSSECStatistics DNSSECSupported DNSSECNegativeTrustAnchors DNSStubListener ResolvConfMode
 local calls = require("dbus.calls")

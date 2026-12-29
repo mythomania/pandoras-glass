@@ -1,7 +1,7 @@
--- Claims about libtls.so, which is tools/tls.c and Mbed TLS. Both files are ours, so whoever changes them looks here, too.
+-- Claims about libtls.so, which is data/c/tls/source/tls.c and Mbed TLS. Both files are ours, so whoever changes them looks here, too.
 
 --: needs_no_start()
---:   seen_in_code("tls 1", "tools/tls.c:130")
+--:   seen_in_code("tls 1", "data/c/tls/source/tls.c:130")
 --    int result = psa_crypto_init() ? -1 : mbedtls_x509_crt_parse(&trust->certificates, text, length + 1);
 --: takes_any_order(tls_trust)
 --:   documented("tls 1", "data/c/tls/tls.h:13")
@@ -15,34 +15,34 @@
 --:     documented("tls 1", "data/c/tls/tls.h:8")
 --      "tls-1". Another number as soon as anything here changes.
 --:   is_string(result)
---:     seen_in_code("tls 1", "tools/tls.c:41")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:41")
 --      return "tls-1";
 --:   is_static(result)
---:     seen_in_code("tls 1", "tools/tls.c:41")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:41")
 --      return "tls-1";
 --:   never_fails()
---:     seen_in_code("tls 1", "tools/tls.c:41")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:41")
 --      return "tls-1";
 --: end
 
 --: function c.tls_trust_these(pem, length)
 --:   is_length_of(length, pem)
---:     seen_in_code("tls 1", "tools/tls.c:126")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:126")
 --      memcpy(text, pem, length);
 --:   takes_any(pem)
 --:     documented("tls 1", "data/c/tls/tls.h:11")
 --      Whom to believe who somebody is: certificates in PEM. Those that can't be read are left out; NULL if none is left.
 --:   keeps_nothing(pem)
---:     seen_in_code("tls 1", "tools/tls.c:126")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:126")
 --      memcpy(text, pem, length);
 --:   is_new(result)
---:     seen_in_code("tls 1", "tools/tls.c:117")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:117")
 --      tls_trust *trust = calloc(1, sizeof *trust);
 --:   is_failure(NULL)
 --:     documented("tls 1", "data/c/tls/tls.h:11")
 --      Whom to believe who somebody is: certificates in PEM. Those that can't be read are left out; NULL if none is left.
 --:   is_released_by(result, tls_forget)
---:     seen_in_code("tls 1", "tools/tls.c:113")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:113")
 --      free(trust);
 --: end
 
@@ -54,46 +54,46 @@
 
 --: function c.tls_open(trust, host)
 --:   keeps_nothing(trust)
---:     seen_in_code("tls 1", "tools/tls.c:110")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:110")
 --      if (--trust->users)
 --:   is_string(host)
---:     seen_in_code("tls 1", "tools/tls.c:159")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:159")
 --      if (mbedtls_ssl_setup(&session->ssl, &session->config) || mbedtls_ssl_set_hostname(&session->ssl, host))
 --:   takes_any(host)
 --:     documented("tls 1", "data/c/tls/tls.h:16")
 --      host: whom the other side has to prove to be: a name, or an address as text. NULL if there is no memory, or it's no name.
 --:   keeps_nothing(host)
---:     seen_in_code("tls 1", "tools/tls.c:159")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:159")
 --      if (mbedtls_ssl_setup(&session->ssl, &session->config) || mbedtls_ssl_set_hostname(&session->ssl, host))
 --:   is_new(result)
---:     seen_in_code("tls 1", "tools/tls.c:144")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:144")
 --      tls_session *session = calloc(1, sizeof *session);
 --:   is_failure(NULL)
 --:     documented("tls 1", "data/c/tls/tls.h:16")
 --      host: whom the other side has to prove to be: a name, or an address as text. NULL if there is no memory, or it's no name.
 --:   is_released_by(result, tls_close)
---:     seen_in_code("tls 1", "tools/tls.c:181")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:181")
 --      free(session);
 --: end
 
 --: function c.tls_close(session)
 --:   releases(session)
---:     seen_in_code("tls 1", "tools/tls.c:181")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:181")
 --      free(session);
 --: end
 
 --: function c.tls_came(session, bytes, length)
 --:   keeps_nothing(session)
---:     seen_in_code("tls 1", "tools/tls.c:187")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:187")
 --      if (add(&session->in, bytes, length))
 --:   is_length_of(length, bytes)
---:     seen_in_code("tls 1", "tools/tls.c:187")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:187")
 --      if (add(&session->in, bytes, length))
 --:   takes_any(bytes)
 --:     documented("tls 1", "data/c/tls/tls.h:20")
 --      Takes all of it, or fails.
 --:   keeps_nothing(bytes)
---:     seen_in_code("tls 1", "tools/tls.c:66")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:66")
 --      memcpy(b->at + b->to, from, length);
 --:   is_failure_below(0)
 --:     documented("tls 1", "data/c/tls/tls.h:2")
@@ -102,25 +102,25 @@
 
 --: function c.tls_leaves(session, room, size)
 --:   keeps_nothing(session)
---:     seen_in_code("tls 1", "tools/tls.c:198")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:198")
 --      return take(&session->out, room, size);
 --:   is_length_of(size, room)
 --:     documented("tls 1", "data/c/tls/tls.h:22")
 --      Writes what is to be sent now, as much of it as fits. Returns how many bytes, 0 if there are none. To be asked after each of the others.
 --:   only_writes(room)
---:     seen_in_code("tls 1", "tools/tls.c:78")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:78")
 --      memcpy(to, b->at + b->from, length);
 --:   keeps_nothing(room)
---:     seen_in_code("tls 1", "tools/tls.c:78")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:78")
 --      memcpy(to, b->at + b->from, length);
 --:   never_fails()
---:     seen_in_code("tls 1", "tools/tls.c:198")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:198")
 --      return take(&session->out, room, size);
 --: end
 
 --: function c.tls_is_ready(session)
 --:   keeps_nothing(session)
---:     seen_in_code("tls 1", "tools/tls.c:202")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:202")
 --      return !session->failed && mbedtls_ssl_is_handshake_over(&session->ssl);
 --:   never_fails()
 --:     documented("tls 1", "data/c/tls/tls.h:25")
@@ -129,10 +129,10 @@
 
 --: function c.tls_write(session, bytes, length)
 --:   keeps_nothing(session)
---:     seen_in_code("tls 1", "tools/tls.c:210")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:210")
 --      int result = mbedtls_ssl_write(&session->ssl, bytes, length > MOST ? MOST : length);
 --:   is_length_of(length, bytes)
---:     seen_in_code("tls 1", "tools/tls.c:210")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:210")
 --      int result = mbedtls_ssl_write(&session->ssl, bytes, length > MOST ? MOST : length);
 --:   takes_any(bytes)
 --:     documented("tls 1", "data/c/tls/tls.h:27")
@@ -147,16 +147,16 @@
 
 --: function c.tls_read(session, room, size)
 --:   keeps_nothing(session)
---:     seen_in_code("tls 1", "tools/tls.c:224")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:224")
 --      result = mbedtls_ssl_read(&session->ssl, room, size > MOST ? MOST : size);
 --:   is_length_of(size, room)
 --:     documented("tls 1", "data/c/tls/tls.h:29")
 --      Writes what the other side said. Returns how many bytes, or 0 if there are none yet. TLS_ENDED: it said that this was all.
 --:   only_writes(room)
---:     seen_in_code("tls 1", "tools/tls.c:224")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:224")
 --      result = mbedtls_ssl_read(&session->ssl, room, size > MOST ? MOST : size);
 --:   keeps_nothing(room)
---:     seen_in_code("tls 1", "tools/tls.c:224")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:224")
 --      result = mbedtls_ssl_read(&session->ssl, room, size > MOST ? MOST : size);
 --:   is_failure_below(0)
 --:     documented("tls 1", "data/c/tls/tls.h:2")
@@ -165,7 +165,7 @@
 
 --: function c.tls_end(session)
 --:   keeps_nothing(session)
---:     seen_in_code("tls 1", "tools/tls.c:236")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:236")
 --      return mbedtls_ssl_is_handshake_over(&session->ssl) && mbedtls_ssl_close_notify(&session->ssl) ? -2 : 0;
 --:   is_failure_below(0)
 --:     documented("tls 1", "data/c/tls/tls.h:2")
@@ -174,16 +174,16 @@
 
 --: function c.tls_why(session, room, size)
 --:   keeps_nothing(session)
---:     seen_in_code("tls 1", "tools/tls.c:240")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:240")
 --      size_t length = strlen(session->why);
 --:   is_length_of(size, room)
 --:     documented("tls 1", "data/c/tls/tls.h:34")
 --      Writes what went wrong last, as much of it as fits. Returns its length.
 --:   only_writes(room)
---:     seen_in_code("tls 1", "tools/tls.c:244")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:244")
 --      memcpy(room, session->why, length);
 --:   keeps_nothing(room)
---:     seen_in_code("tls 1", "tools/tls.c:244")
+--:     seen_in_code("tls 1", "data/c/tls/source/tls.c:244")
 --      memcpy(room, session->why, length);
 --:   never_fails()
 --:     documented("tls 1", "data/c/tls/tls.h:34")

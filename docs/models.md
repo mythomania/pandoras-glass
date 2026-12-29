@@ -214,8 +214,8 @@ them before a merge.
    fixed count of 4 to one that `card.lua` compares with the records' size. Push constants stay within 128 bytes: one word that says where the
    draw's table is.
 4. **A second pair of shaders,** `data/shaders/solid.vert` and `solid.frag`, described by `lua/gpu/solid.lua` beside `gpu/interface.lua` and compiled
-   and compared by `tools/card/shaders.lua`. They have no loops in step 1. Skinning has one that counts to 4, which `gpu/loops.lua` accepts.
-5. **Each new rule of Vulkan** that these calls bring gets its line in `data/vulkan/held`, read by hand, as `tools/card/rules.lua` demands. That is
+   and compared by `lua/gpu/from_khronos/shaders.lua`. They have no loops in step 1. Skinning has one that counts to 4, which `gpu/loops.lua` accepts.
+5. **Each new rule of Vulkan** that these calls bring gets its line in `data/vulkan/held`, read by hand, as `lua/gpu/from_khronos/rules.lua` demands. That is
    the main cost of this step.
 
 **Textures have no sampler.** Pictures are read with `texelFetch` today, and there's no `VkSampler` [R]. Step 1 wraps (repeat, mirror, clamp) and
@@ -548,7 +548,7 @@ in plain colors with a message. Draco, meshopt and KTX2 aren't read for now, and
 
 **For other agents:**
 
-- `a6a0a0f7087cf110f` reads the changes to `lua/gpu/card.lua`, `lua/gpu/orders.lua`, `lua/gpu/spirv.lua`, `tools/card/` and `data/vulkan/held` before a merge. In
+- `a6a0a0f7087cf110f` reads the changes to `lua/gpu/card.lua`, `lua/gpu/orders.lua`, `lua/gpu/spirv.lua`, `lua/gpu/from_khronos/` and `data/vulkan/held` before a merge. In
   `held`, 22 rules that were "constant" now rest on `card.lua` or on the calls at the start. They were found by searching the constant rules for depth,
   aspect and layout words, not by reading all 1,800 again, and `rules.lua` wasn't run with the layers' source. The same agent is changing how an order's
   bytes travel and which card is used, on `fonts`; this branch leaves both alone.

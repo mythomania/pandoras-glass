@@ -1,4 +1,4 @@
--- Binary packets as the documents about SSH write them (RFC 4251, section 5), and what tools/net/extract.lua makes of them.
+-- Binary packets as the documents about SSH write them (RFC 4251, section 5), and what lua/net/from_specifications/extract.lua makes of them.
 --
 --   packets.read(text) -> a Description: { numbers, packets, after }. numbers: all "#define"s. packets: the fields of each, by name. after: which others the
 --     text names after it, in their order

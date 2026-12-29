@@ -1,12 +1,12 @@
 # Type checker
 
-`check/` is a static type checker for this repository's Lua. It infers most types; the rest are annotations in `--:` comments, which LuaJIT ignores.
+`lua/annotated_lua/` is a static type checker for this repository's Lua. It infers most types; the rest are annotations in `--:` comments, which LuaJIT ignores.
 
     check/all                                                          # the whole repository
     git ls-files -z '*.lua' | check/run check.lua lua/text/editor.lua  # one file and everything it requires
 
 The second command needs the list of Lua files on standard input to resolve `require`. `check/all` type-checks the files listed as `typed` in
-`check/repository.lua`, and checks only syntax and names in the others. `untyped` in the same file lists the exceptions, mostly FFI code and process entry points, with reasons.
+`lua/everything/conventions.lua`, and checks only syntax and names in the others. `untyped` in the same file lists the exceptions, mostly FFI code and process entry points, with reasons.
 
 **Guarantee:** an accepted program never indexes, calls or does arithmetic on a value of the wrong type, and `nil` never appears where the type
 excludes it. It can still fail in other ways: `error`, a malformed pattern, a list with a gap, a wrong key given to `next`, stack overflow, an endless loop.
@@ -14,7 +14,7 @@ The guarantee is tested, not proven, and it holds as far as all files are checke
 
 There is no `any`, no cast and no comment to suppress an error. An unchecked spot would make errors show up in other code that is correct.
 
-A Lua block below that is followed by an error produced exactly that error, and the others were accepted, when `check/tests/document_test.lua` last ran them.
+A Lua block below that is followed by an error produced exactly that error, and the others were accepted, when `lua/annotated_lua/tests/document_test.lua` last ran them.
 
 ## When to annotate
 
@@ -480,21 +480,21 @@ The hash of a stream is made while `divide` writes it (`stream`, `add` and `key_
 
 ## In an editor
 
-`check/helper.lua` is the checker for open texts, as a `Helper` (`lua/writing/helper.lua`): problems with their other places, types, definitions and uses, also in other files. What the
+`lua/annotated_lua/helper.lua` is the checker for open texts, as a `Helper` (`lua/writing/helper.lua`): problems with their other places, types, definitions and uses, also in other files. What the
 editor has counts, not the file on disk, also for the files that require it.
 
-- **Language server:** `lua/writing/language_server.lua` serves any `Helper` over the Language Server Protocol 3.17. `check/language_server.lua` hands it the checker, and an editor starts
+- **Language server:** `lua/writing/language_server.lua` serves any `Helper` over the Language Server Protocol 3.17. `lua/annotated_lua/language_server.lua` hands it the checker, and an editor starts
   `bin/luajit lua/writing/language_server_start.lua`, which speaks over its standard input and output. Linux only so far.
 - **Only what changed is checked again:** the results are those of "Checking only what changed", kept in memory while a text is being changed. Checking takes turns every 10 ms, or after the
   step that it is in (up to about 0.2 s): questions about a place come first, then problems, then uses.
 - **A text that can't be parsed** shows its syntax error. Types, definitions and uses are then told from the last version that could be parsed, but only where the lines that changed since can't
-  have made them different (`check/still_true.lua`): names and declared types, no inferred ones. Otherwise there is no type, and definitions and uses say why there is no answer.
+  have made them different (`lua/annotated_lua/still_true.lua`): names and declared types, no inferred ones. Otherwise there is no type, and definitions and uses say why there is no answer.
 - **Uses** are all or none: if a file that could contain some can't be parsed, the answer says which.
 - Problems are told for open files only, as a `Helper` has no way to tell others.
 
 ### VS Code
 
-`lua/in_vscode/extension.lua` is an extension for VS Code 1.100 or later, compiled by `check/to_js.lua` (docs/javascript.md, "For other programs"). It uses no packages. For each opened folder that has
+`lua/in_vscode/extension.lua` is an extension for VS Code 1.100 or later, compiled by `lua/annotated_lua/to_js.lua` (docs/javascript.md, "For other programs"). It uses no packages. For each opened folder that has
 `lua/writing/language_server_start.lua`, it starts that folder's own server, so each checkout is checked by its own rules. As this runs a program of the folder, it does nothing until VS Code
 is told to trust the folder.
 
@@ -531,9 +531,9 @@ the cache is the same whoever wrote it. A wrong order, a process that dies or a 
     check/run format.lua lua/text/editor.lua           # writes these files
     check/run format.lua --check lua/text/editor.lua   # only says which would change, and fails if one would
 
-`check/all` does the first with all files before it checks them, and `check/all --check` the second, once `formatting.is_on` in `check/repository.lua` is true. It is false
-until all files were formatted in a commit of their own. After that commit's formatting, `tools/carried/write.lua`, `tools/card/write.lua` and `tools/claims/keep.lua` have to
-run, as what they write has hashes of sources. The generators in `tools/` format what they write by `tools/formatted.lua`, under the same setting.
+`check/all` does the first with all files before it checks them, and `check/all --check` the second, once `formatting.is_on` in `lua/everything/conventions.lua` is true. It is false
+until all files were formatted in a commit of their own. After that commit's formatting, `lua/web/carried_from_annotations/write.lua`, `lua/gpu/from_khronos/write.lua` and `lua/bind/from_headers/keep.lua` have to
+run, as what they write has hashes of sources. The generators format what they write by `lua/everything/formatted_text.lua`, under the same setting.
 
 **Guarantee:** a file is only written if its tree, annotations, comments and LuaJIT's bytecode are those from before, if formatting it again changes nothing, and if nobody changed
 it meanwhile (`lua/text/source_edits.lua`; on Windows, which can't exchange two names, a change in the last instant before the rename would be lost). Any other file is named, with why.
@@ -548,23 +548,23 @@ places are new, which of them only a general rule of the style answers, and whic
 
 ## Our conventions
 
-`conventions` in `check/repository.lua` has what this repository demands of its own declarations. These aren't rules of the type checker, which knows nothing of them, and they hold
+`conventions` in `lua/everything/conventions.lua` has what this repository demands of its own declarations. These aren't rules of the type checker, which knows nothing of them, and they hold
 for no other code. `check_names.lua` applies them to all files together. Each convention is a record: what it is about (`type` or `member`), a condition that refuses a declaration,
-what to write instead, and the file with its exceptions. `check/conventions.lua` applies any such record, and `check/declared.lua` says what is known of a declaration.
+what to write instead, and the file with its exceptions. `lua/annotated_lua/conventions.lua` applies any such record, and `lua/annotated_lua/declared.lua` says what is known of a declaration.
 
 Two are in force: a type name is declared once, and a member name is declared once.
 
 - A type is the same as another where the code names it: `--: local Rect = shapes.Rect`.
 - A member is the same as that of another type where `extends` says that its type is one of those, directly or over others. The type checker compares the two in files that it checks.
-- They don't hold for files whose first line says that a program in `tools/` made them, or for those in `named_by_others`.
+- They don't hold for files whose first line says that a program of ours made them, or for those in `named_by_others`.
 
-`check/repeated_types.txt` and `check/repeated_members.txt` list what broke them when they began. An entry that no longer applies is an error, so the lists get shorter; an addition
+`data/conventions/repeated_types.txt` and `data/conventions/repeated_members.txt` list what broke them when they began. An entry that no longer applies is an error, so the lists get shorter; an addition
 shows in the diff. After renaming or merging types, this removes what no longer applies, and never adds anything:
 
-    git ls-files -z '*.lua' ':!bin/lua' | check/run check_names.lua --shorten check/repeated_members.txt > shorter.txt
+    git ls-files -z '*.lua' ':!bin/lua' | check/run check_names.lua --shorten data/conventions/repeated_members.txt > shorter.txt
 
 `extends` can't express these: the text that tells the cases of a `OneOf` apart (`is = "key"`), a field that is optional in only one of the two types, a field with a narrower
-type, and one that is a `Method` in one type and a `Function` in the other. New code that needs one of them adds to the list. A field can't be named as a type either (`x = Point.x`). `check/tests/conventions_test.lua` plants mistakes of each kind.
+type, and one that is a `Method` in one type and a `Function` in the other. New code that needs one of them adds to the list. A field can't be named as a type either (`x = Point.x`). `lua/annotated_lua/tests/conventions_test.lua` plants mistakes of each kind.
 
 ## Implementation and tests
 
@@ -575,12 +575,12 @@ Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the s
 `check/run tests/all.lua` runs all tests, on at most a quarter of the cores. Beside the repository's LuaJIT it needs only `git`, which it finds on `PATH`; the shell of `flake.nix` (`nix develop`, or `.envrc` with nix-direnv) has it. Many of the tests generate random programs, run the accepted ones and fail if a value has the wrong type.
 `check/run tests/plant.lua` tests the tests: it plants bugs in the checker and reports those that no test detects. Known undetected ones are in `unnoticed.txt`.
 
-`check/tests/attacks.lua` is the guard against the checker becoming unsound again: 2,101 programs written to get something unsound past it, each with the
+`lua/annotated_lua/tests/attacks.lua` is the guard against the checker becoming unsound again: 2,101 programs written to get something unsound past it, each with the
 outcome it must have, and `attacks.txt` with the errors of the refused ones. `check/run tests/attack_test.lua` runs them all in about 3 seconds.
-`check/tests/filled_random_test.lua` does the same for "Filled first": it runs random programs that put and change tables, and none that is accepted may change one too late.
+`lua/annotated_lua/tests/filled_random_test.lua` does the same for "Filled first": it runs random programs that put and change tables, and none that is accepted may change one too late.
 These tests call the checker directly: they don't cover what `kept.lua` and `cache.lua` keep between runs, or `check.lua`'s workers.
 
-`check/tests/kept_test.lua` guards those. A result that is out of date shows as a wrong "0 errors", which no other test sees. It edits a made-up
+`lua/annotated_lua/tests/kept_test.lua` guards those. A result that is out of date shows as a wrong "0 errors", which no other test sees. It edits a made-up
 repository step by step (`kept_steps.lua`: 71 written steps, one for each thing a file can take of another; then random edits) and after each step runs
 `check.lua` itself six ways, which all have to print the same: without a cache, with an empty one, with that of all steps before, with other processes
 from an empty cache and over a kept one, and with a cache that loses entries while it runs. The cache is a table in memory with the interface of
@@ -590,11 +590,11 @@ a file once those that it requires are done, and some written steps name the fil
 in a folder, `cache.lua` over a folder and real processes. Neither sees `cache.lua` writing a wrong entry that it also reads back wrongly the same way,
 nor two real processes writing at the same instant.
 
-`check/tests/planted_test.lua` guards the way to the repository's own files: one file of each folder begins with a mistake in what `check.lua --all` reads, and each
+`lua/annotated_lua/tests/planted_test.lua` guards the way to the repository's own files: one file of each folder begins with a mistake in what `check.lua --all` reads, and each
 has to be found (3 s, only when the checker or the folders are others). `check/all` also counts the files itself and compares that with how many were checked for names and for types, and `check.lua`
 fails if a file that it was to check has no result.
 
-`check/tests/` was removed with the other tests on December 28, 2026 and restored the same day, as a guard that is to be run (the compiler's, `check/javascript/tests/`, came back after it: docs/javascript.md, "Tests"). The whole of
+`lua/annotated_lua/tests/` was removed with the other tests on December 28, 2026 and restored the same day, as a guard that is to be run (the compiler's, `lua/annotated_lua/javascript/tests/`, came back after it: docs/javascript.md, "Tests"). The whole of
 `check/run tests/all.lua` then passed: every test without a failure, and 24 planted mistakes all noticed, in 374 seconds one test at a time on four cores.
 `check/all` runs three of them each time: `attack_test.lua`, `known_test.lua` and `kept_test.lua` with 6 random steps. That adds about 2 seconds to a run
 that keeps nothing (35 to 38 s on three cores) and under a second to one that finds everything kept (7.4 to 8.0 s), as they fill cores that are idle while

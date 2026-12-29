@@ -1,4 +1,4 @@
--- From lua/everything/text_helping.lua. Made by tools/carried/write.lua: don't change it here.
+-- From lua/everything/text_helping.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
 local carried = require("web.carried")
 local text_helping = require("everything.text_helping")
 local json = require("web.json")

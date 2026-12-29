@@ -1,5 +1,5 @@
 -- What was derived before, as one text for each library and platform: the Lua of each wrapper, to be read by people
--- too, with an index before it. tools/claims/keep.lua writes them. They are trusted like core.lua; docs/c.md, "What is
+-- too, with an index before it. lua/bind/from_headers/keep.lua writes them. They are trusted like core.lua; docs/c.md, "What is
 -- kept between starts", says why they aren't a new way in.
 --
 --   version <version>

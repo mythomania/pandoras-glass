@@ -62,7 +62,7 @@ Making them all takes 0.5 s of work, spread over about 2 s. In larger tables, th
 - Browsers scroll to content that sticks out because it's `turned` or `scaled`.
 - The page's Content-Security-Policy blocks inline styles, so a plane's picture and marks only appear once the script has run.
 
-`tests/by_hand/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `tests/by_hand/plane_test.lua` compares planes. They take minutes and run in the development shell: `nix develop --command bin/luajit tests/all.lua page plane`.
+`lua/everything_tests/by_hand/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `lua/everything_tests/by_hand/plane_test.lua` compares planes. They take minutes and run in the development shell: `nix develop --command bin/luajit lua/everything_tests/all.lua page plane`.
 
 ## Connecting other devices
 
@@ -90,7 +90,7 @@ The server also answers only requests with its own `Host` and `Origin`, which pr
 ### HTTPS
 
 The server listens only on localhost unless it's told otherwise, and doesn't do TLS itself. Put a reverse proxy such as `tailscale serve` in front, which must pass `Host` on unchanged, and tell the program its public address (`addresses` in the sharing settings, `lua/everything/sharing.lua`).
-Without HTTPS, browsers disable clipboard access for scripts, and others in the network can read along. `tailscale serve` publishes the computer's name in the certificate transparency log. This setup was tested with a similar proxy (`tests/front.js`), not with Tailscale itself.
+Without HTTPS, browsers disable clipboard access for scripts, and others in the network can read along. `tailscale serve` publishes the computer's name in the certificate transparency log. This setup was tested with a similar proxy (`data/tests/front.js`), not with Tailscale itself.
 
 If the address is `localhost`, no QR code is shown, because it would lead a phone to itself.
 
@@ -119,7 +119,7 @@ bin/everything web=~/Pictures              # shares it until the program ends, a
 bin/everything change=~/Pictures           # the same, and the browser can change it
 ```
 
-- The app builds the page's program when sharing is turned on, if the sources have changed since; that takes about 10 s the first time, and then only what changed is compiled again. The result and what was compiled are in the cache directory. That's another process of the repository's LuaJIT (`lua/everything/page_start.lua`, started as in `lua/companions.lua`), which runs `check/page.lua`; it needs no shell and nothing from PATH. `page/build` runs the same for other pages.
+- The app builds the page's program when sharing is turned on, if the sources have changed since; that takes about 10 s the first time, and then only what changed is compiled again. The result and what was compiled are in the cache directory. That's another process of the repository's LuaJIT (`lua/everything/page_start.lua`, started as in `lua/companions.lua`), which runs `lua/annotated_lua/page.lua`; it needs no shell and nothing from PATH. `page/build` runs the same for other pages.
 - `lua/everything/web_page.lua` serves the page and says what a device can reach.
 - `lua/in_page/program.lua` is the page's program, started by `page/everything/start.js`: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
 - `lua/in_page/presentation.lua` shows the windows, with `desk.lua` (their places), `bar.lua` (the bar at the top of each) and `palette.lua`. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.

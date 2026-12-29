@@ -1,4 +1,4 @@
--- org.kde.kdeconnect.device, made by tools/dbus/write.lua from data/dbus/org.kde.kdeconnect.device.xml. Changes belong there.
+-- org.kde.kdeconnect.device, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.kde.kdeconnect.device.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local live = require("dbus.live")

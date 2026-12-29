@@ -6,7 +6,7 @@
 --   words.operand(value) -> Argument, or nil and why not
 --   words.raw(text) -> Argument: any text as it is, also what no description knows of
 --   words.call(program, words, arguments) -> Call, for a program (linux.commands). words: what stands first, such as { "log" }
---   words.text, words.number, words.place: what the code made by tools/commands/typed.lua is written with
+--   words.text, words.number, words.place: what the code made by lua/commands/from_manuals/typed.lua is written with
 local description = require("commands.description")
 local places = require("commands.places")
 

@@ -1,4 +1,4 @@
--- org.freedesktop.network1.Manager, made by tools/dbus/write.lua from data/dbus/org.freedesktop.network1.Manager.xml. Changes belong there.
+-- org.freedesktop.network1.Manager, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.network1.Manager.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: NamespaceNSID
 local calls = require("dbus.calls")
