@@ -169,6 +169,9 @@ might as well think carefully about it".
   The assistant's: whoever needs something only says what, and not where it comes from. Some places know projects, versions and licenses, others only hold
   files. Either it's known what is needed, or somebody looks through a catalog. Where it came from and its license stay with it. Nothing is downloaded without
   asking, unless a setting allows it. A project can say which version it needs. Schemas are downloaded already, in a way of their own.
+- **Clouds, and what runs in them,** "just part of everything": Wrangler, the APIs of AWS and Google Cloud, workerd, LocalStack, `act` (GitHub Actions on one's
+  own computer), Cloudflare's Kitesurf (a browser engine that runs on Workers). Deno's celld was named too; it has no more releases and is being merged into workerd.
+  The assistant's: LocalStack speaks the API of AWS, so the same code can control either.
 - **Folders on SMB,** such as a NAS or a Windows share: one more implementation of `Folder`, beside SFTP, WebDAV and S3.
 - **Extensions of other programs:** "extension managers for various apps", "updating etc etc". Built for VS Code and its relatives ([extensions.md](extensions.md)). Missing:
   which updates there are, which needs a marketplace to be asked; other programs, GNOME Shell being the next that fits.
