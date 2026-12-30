@@ -699,7 +699,7 @@ program is gone. Not tried: GNOME's and KDE's own menus.
 `lua/tray/tray.lua` is the interface. `lua/tray/status_notifier.lua` is the impl for Linux (StatusNotifierItem, with its menu as com.canonical.dbusmenu), `lua/windows/notification_icon.lua` the one for Windows, which isn't connected yet ([windows.md](windows.md), "What is still to come"). A press opens the search window; the menu has what needs no window (`tray` in
 `pdog/shipped.lua`). All of it is in the search window too, as GNOME shows no tray without an extension. The setting `desktop.tray_icon`, or “Hide tray icon”, turns it off. It doesn't keep the app running: that is `keep_running_without_windows`.
 
-It is the app's icon of clear glass, the same on every bar: "nah the transparent stuff for the tray plz". Its pixels, at 16, 20, 22, 24, 32 and 48, come from `data/built_from_source/windows/pdog.ico` (`lua/pdog/icon_file.lua`). If that can't be read, there is no tray icon, and the log says why.
+It is the app's icon of clear glass, with darker edges only here, the same on every bar. The user chose it: "nah the transparent stuff for the tray plz", and of the variants with darker edges, "third it is". Its pixels, at 16, 22, 24, 32 and 48, come from `data/built_from_source/tray.ico`, which `lua/windows/packaged/icon.lua` draws and `lua/pdog/icon_file.lua` reads. If that can't be read, there is no tray icon, and the log says why.
 
 ### What isn't seamless on GNOME, the worst first
 

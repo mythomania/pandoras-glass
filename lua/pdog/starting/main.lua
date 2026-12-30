@@ -654,7 +654,7 @@ return function(outside, start)
 	if desktop_tray then
 		-- Nobody waits for what the menu starts: what went wrong is said beside a window.
 		local nobody = { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(_, why) if why ~= "" then app().say(why) end end } --: is(nobody, asking.Asker)
-		local tray = starting_tray(desktop_tray(), settings, "Pandora's Glass", function() return sys.files.read_file(root .. "/data/built_from_source/windows/pdog.ico") end, log, function()
+		local tray = starting_tray(desktop_tray(), settings, "Pandora's Glass", function() return sys.files.read_file(root .. "/data/built_from_source/tray.ico") end, log, function()
 			local out = {} --: is(out, List(trays.TrayItem))
 			for i, group in ipairs(shipped.tray) do
 				for place, one in ipairs(app().offered_without_window(group)) do

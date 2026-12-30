@@ -1,6 +1,6 @@
 -- The pictures in an icon file (.ico) that lua/windows/packaged/icon.lua wrote: 32 bits a pixel. https://learn.microsoft.com/en-us/windows/win32/menurc/resources-in-ico-files
 --
---   icon_file(bytes) -> the pictures without compression, the smallest first as in the file; or nil and why not. One in PNG, of 256 pixels, is left out
+--   icon_file(bytes) -> the pictures without compression, the smallest first as in the file; or nil and why not. One in PNG is left out
 local trays = require("tray.tray")
 
 local HEAD, ENTRY, BITMAP_HEAD = 6, 16, 40
