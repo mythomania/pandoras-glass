@@ -55,7 +55,7 @@ local M = {}
 -- As soundpack_validator.rs has it (MAX_CONFIG_BYTES).
 M.MOST_BYTES = 2 ^ 20
 -- Bytes of a text that is shown, and of one that has to fit into a line; recordings of one key; keys that are named in one sentence.
-local LONGEST, LONGEST_IN_LINE, MOST_TAKES, MOST_NAMED = 300, 80, 32, 4
+local LONGEST, LONGEST_IN_LINE, MOST_TAKES, MOST_NAMED = 300, 50, 32, 4
 local WHOLE = { begins_ms = 0, ends_at_ms = nil } --: is(WHOLE, SoundSpan)
 local PLAYS_WHOLE = { press_span = WHOLE, release_span = nil } --: is(PLAYS_WHOLE, KeyTake)
 

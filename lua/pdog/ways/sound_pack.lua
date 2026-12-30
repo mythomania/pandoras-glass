@@ -268,7 +268,8 @@ function M.new(here)
 				pack_said = { of = "group", lay = { kind = "down", gap = 0.125 } },
 				pack_icon = { of = "picture", most_w = 4, most_h = 4 },
 				pack_note = { of = "text", size = 0.875, color = pale },
-				pack_faults = { of = "group", lay = { kind = "down", gap = 0.125 }, most_h = 4.5 },
+				-- All that can be long is in this one, so that a pack can't push the keyboard out of the window.
+				pack_details = { of = "group", lay = { kind = "down", gap = 0.125 }, most_h = 4.5 },
 				pack_keyboard = { of = "plane" },
 			})
 			rules = { rules_of = document, pack_sheet = sheet }
@@ -302,7 +303,6 @@ function M.new(here)
 			local out = with_press .. " of " .. boxes .. " keys have a sound"
 			if with_release > 0 then out = out .. ", " .. with_release .. " of them also when let go" end
 			if others > 0 then out = out .. ". " .. others .. (with_press == 0 and "" or " more") .. " below the keyboard" end
-			if own.varies_pitch then out = out .. ". The pack asks for a slightly different pitch each time, which isn't done here" end
 			return out .. "."
 		end
 		local function page()
@@ -330,8 +330,7 @@ function M.new(here)
 			if icon then head[1] = { kind = "picture", key = "icon", look = sheet.pack_icon, picture = "icon", label = "" } end
 			head[#head + 1] = { kind = "group", key = "said", look = sheet.pack_said, children = said }
 			local top = { { kind = "group", key = "head", look = sheet.pack_head, children = head } } --: is(top, List(things.Thing))
-			local about, faults = own and own.pack_about, {} --: is(faults, List(things.Thing))
-			if about then top[#top + 1] = { kind = "text", key = "about", text = about } end
+			local about, details = own and own.pack_about, {} --: is(details, List(things.Thing))
 			if own and sounds then
 				top[#top + 1] = { kind = "text", key = "covers", text = said_of(own) }
 				top[#top + 1] = { kind = "text", key = "state", live = "status", look = sheet.pack_note, text = sounds.has_decoded_all() and how_to_hear or "Reading the sounds…" }
@@ -339,14 +338,16 @@ function M.new(here)
 			local function fault(text)
 				--: is(text, String)
 				--: returns()
-				faults[#faults + 1] = { kind = "text", key = "fault " .. #faults, text = text }
+				details[#details + 1] = { kind = "text", key = "fault " .. #details, text = text }
 			end
 			local silent = keys and keys.why_silent()
 			if why_not then fault("Can't use this pack: " .. (why_not:gsub("%.$", "")) .. ".") end
 			if silent then fault("Nothing can be heard: " .. (silent:gsub("%.$", "")) .. ".") end
 			for _, one in ipairs(own and own.pack_faults or {}) do fault(one) end
 			for _, one in ipairs(sounds and sounds.decoding_faults() or {}) do fault(one) end
-			if #faults > 0 then top[#top + 1] = { kind = "group", key = "faults", label = "Problems", look = sheet.pack_faults, children = faults } end
+			if own and own.varies_pitch then fault("The pack asks for a slightly different pitch each time, which isn't done here.") end
+			if about then details[#details + 1] = { kind = "text", key = "about", text = about } end
+			if #details > 0 then top[#top + 1] = { kind = "group", key = "details", label = "Details", look = sheet.pack_details, children = details } end
 			top[#top + 1] = { kind = "group", key = "buttons", look = document.sheet.both, children = { { kind = "button", key = "files", look = document.sheet.choice, text = "Show files", press = function() around.run(files_action, { around.thing }) end } } }
 			local above = { { kind = "group", key = "", look = sheet.pack_top, children = top } } --: is(above, List(things.Thing))
 			if not own then return { title = name, look = document.sheet, top = above, main = { kind = "text", key = "none", text = "" } } end
