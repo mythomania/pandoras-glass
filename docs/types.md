@@ -93,6 +93,7 @@ return song and play(song, 0.5) or why
 | `Set(K)` | a table whose values are all `true`; remove an item with `set[key] = nil` |
 | `{ name = String }` | a table with these fields |
 | `Function({ A, B }, { R })` | parameters and results |
+| `Function({ A }, { R, Nil }, { Nil, S })` | the same with several ways to return, as with several `returns` lines; also in `Method` and `is_function` |
 | `Method({ A }, { R })` | a field of a declared type that is called as `x:name(a)` |
 | `Rest(T)` | last in a parameter or result list: any number of further values |
 | `OneOf(A, B)` | a union |
@@ -158,7 +159,11 @@ A signature is written before the code, so that it's decided before the code:
 - `returns(Song, Nil)` for what it returns. `returns()`: nothing. `return stop()` is fine there if the type of `stop` states no results either, so a function can end in a call of itself without filling the stack; returning anything else is an error. Without `returns`, the results are inferred.
 - A function that returns in several ways has a `returns` line for each. All have as many types, and any two have a place where no value fits both, such as `Song` and `Nil`. After
   `local song, why = find(songs, name)`, a test of `song` then tells what `why` is, until one of them gets another value, which any loop around that does from its start. The same goes for `return find(songs, name)`
-  and `return song, why` in a function with the same lines. Only a call of the function itself gives that, and not one through a field with a `Function(...)` type, which can't say several lines.
+  and `return song, why` in a function with the same lines.
+- In a type, each way is a list of its own: `read = Function({ String }, { Content, Nil }, { Nil, ReadError })`. The same rules hold, and a call through `folder.read` tells as much. Of a parameter without a
+  type, nothing is known when it's called, so its results tell nothing of each other.
+- Where a type with several lists is asked for, each way in which the function returns has to be one of them. So a function with one list fits if that is one of them, as `{ Content, Nil }`, but not
+  `{ Optional(Content), Optional(ReadError) }`. Where one list is asked for, a function with several fits if each of them does.
 - A function that is handed over directly, as in `on_click(function(event) ... end)`, gets its type from there and needs no signature. One that has a named type gets it by `--: is(f, Blur)` below its `end`.
 
 What follows goes for all functions:

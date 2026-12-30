@@ -85,29 +85,33 @@ return function(types)
 			return pack_of(values, what)
 		end
 
+		-- The pack of several ways to return. nodes: where each of them is written
+		local function several(list, nodes)
+			for index, line in ipairs(list) do
+				if line.rest or #line == 0 or #line ~= #list[1] then
+					fail(nodes[index], messages.other_count(#line, #list[1], line.rest ~= nil))
+					return { rest = types.wrong() }
+				end
+				line.is_exact = true
+			end
+			local first, second = lines.find_same(list)
+			if first then
+				fail(nodes[second], messages.same_lines(text(nodes[first]), text(nodes[second])))
+			end
+			local results = lines.together(list)
+			results.is_stated, results.is_exact, results.lines = true, true, list
+			return results
+		end
 		local function results_type(calls)
 			local list = {}
 			for index, call in ipairs(calls) do
 				list[index] = pack_of(call.args, "result")
-				list[index].is_exact = #list[index] > 0
+			end
+			if #list > 1 then
+				return several(list, calls)
 			end
 			local results = list[1]
-			if #list == 1 then
-				results.rest = results.rest or #results == 0 and types.UNKNOWN or nil
-				return results
-			end
-			for index, line in ipairs(list) do
-				if line.rest or #line == 0 or #line ~= #results then
-					fail(calls[index], messages.other_count(#line, #results, line.rest ~= nil))
-					return { rest = types.wrong() }
-				end
-			end
-			local first, second = lines.find_same(list)
-			if first then
-				fail(calls[second], messages.same_lines(text(calls[first]), text(calls[second])))
-			end
-			results = lines.together(list)
-			results.is_stated, results.is_exact, results.lines = true, true, list
+			results.is_exact, results.rest = #results > 0, results.rest or #results == 0 and types.UNKNOWN or nil
 			return results
 		end
 
@@ -153,8 +157,19 @@ return function(types)
 
 		-- With results, a function gives those and no more, as in Luau. Without, what it gives isn't known, as with `void` in
 		-- TypeScript. It can always get more arguments than its type states. Of the library all is known.
-		local function function_type(args, results)
-			local func = { kind = "function", params = pack(args, "parameter"), results = pack(results, "result") }
+		-- ...: a list of results for each way to return
+		local function function_type(args, ...)
+			local func = { kind = "function", params = pack(args, "parameter") }
+			local nodes = { ... }
+			if #nodes > 1 then
+				local list = {}
+				for index, node in ipairs(nodes) do
+					list[index] = pack(node, "result")
+				end
+				func.params.is_partial, func.results = true, several(list, nodes)
+				return func
+			end
+			func.results = pack(nodes[1], "result")
 			if text then
 				func.params.is_partial, func.results.is_exact = true, #func.results > 0
 				func.results.rest = func.results.rest or #func.results == 0 and types.UNKNOWN or nil
@@ -193,7 +208,7 @@ return function(types)
 				result.shape = "list"
 				return result
 			end },
-			Function = { 2, function(node) return function_type(node.args[1], node.args[2]) end },
+			Function = { 2, function(node) return function_type(unpack(node.args)) end, is_least = true },
 			OneOf = { nil, function(node, is_raw)
 				local members = {}
 				for index, argument in ipairs(node.args) do
@@ -268,7 +283,7 @@ return function(types)
 					fail(node.callee, messages.value_as_type(text(node.callee)))
 				end
 				return types.wrong()
-			elseif constructor[1] and #node.args ~= constructor[1] then
+			elseif constructor[1] and #node.args ~= constructor[1] and not (constructor.is_least and #node.args > constructor[1]) then
 				return wrong_arguments(node, node.callee.name)
 			end
 			return constructor[2](node, is_raw)
@@ -327,7 +342,10 @@ return function(types)
 					value, changes = value.args[1], true
 				end
 				if value.type == "Call" and value.callee.name == "Method" then
-					local method = function_type(value.args[1], value.args[2])
+					local method = #value.args >= 2 and function_type(unpack(value.args)) or { kind = "function", params = {}, results = {} }
+					if #value.args < 2 then
+						fail(value, messages.type_arguments("Method", 2, "({ String }, { Number })"))
+					end
 					local label = readonly.mode and not changes and place and place(value, "method self") or nil
 					local self = readonly.mode and place and (not label and types.CHANGED or label ~= readonly.ALWAYS and { kind = "changed", readonly_by = label }) or types.TOP
 					table.insert(method.params, 1, self)

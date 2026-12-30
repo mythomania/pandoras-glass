@@ -1,5 +1,5 @@
 -- functions_test.lua <seed> <programs>: random declared function types, some of which extend others, and one use of one as
--- another or as a function without a name. The checker has to accept exactly those that the rules in docs/types.md allow, as
+-- another or as a function without a name, with what they give used as their type says. Some return in several ways, and some take or give named Strings and Numbers. The checker has to accept exactly those that the rules in docs/types.md allow, as
 -- worked out here once more in the plainest way.
 local outside = ...
 local run = require("annotated_lua.tests.runner")(outside)
@@ -14,7 +14,7 @@ local PLAIN = { "Number", "String", "Animal", "Dog", "Name", "SongName", "Moment
 local VALUES = { Name = "name", SongName = "song_name", Moment = "now", Number = "1", String = "\"a\"", Animal = "{ name = \"Tom\" }", Dog = "{ name = \"Rex\", age = 3 }" }
 
 -- A type: { is = one of PLAIN | "Optional" (of) | "Named" (a declared one)
--- | "Function" (params, result?) }. A declared one: { name, func, parents }
+-- | "Nil" | "Function" (params, lines) }. lines: the lists of results, one for each way to return, all as long; or none. A declared one: { name, func, parents }
 local function text_of(type)
 	if type.is == "Optional" then
 		return "Optional(" .. text_of(type.of) .. ")"
@@ -27,7 +27,15 @@ local function text_of(type)
 	for index, param in ipairs(type.params) do
 		params[index] = text_of(param)
 	end
-	return ("Function({ %s }, { %s })"):format(table.concat(params, ", "), type.result and text_of(type.result) or "")
+	local lines = {}
+	for index, line in ipairs(type.lines) do
+		local texts = {}
+		for place, result in ipairs(line) do
+			texts[place] = text_of(result)
+		end
+		lines[index] = "{ " .. table.concat(texts, ", ") .. " }"
+	end
+	return ("Function({ %s }, %s)"):format(table.concat(params, ", "), lines[1] and table.concat(lines, ", ") or "{}")
 end
 
 local function descends(named, from)
@@ -51,7 +59,7 @@ local function fits(a, b)
 		return a.is == b.is or ABOVE[a.is] ~= nil and ABOVE[a.is][b.is] == true
 	end
 	a = a.is == "Named" and a.named.func or a
-	if a.is ~= "Function" or #a.params > #b.params or b.result and not a.result then
+	if a.is ~= "Function" or #a.params > #b.params or b.lines[1] and #(a.lines[1] or {}) ~= #b.lines[1] then
 		return false
 	end
 	for index, param in ipairs(a.params) do
@@ -59,22 +67,45 @@ local function fits(a, b)
 			return false
 		end
 	end
-	return not b.result or fits(a.result, b.result)
+	-- Each way in which the one returns has to be one of the other.
+	for _, line in ipairs(b.lines[1] and a.lines or {}) do
+		local is_there = false
+		for _, wanted in ipairs(b.lines) do
+			local does_fit = true
+			for place, result in ipairs(line) do
+				does_fit = does_fit and fits(result, wanted[place])
+			end
+			is_there = is_there or does_fit
+		end
+		if not is_there then
+			return false
+		end
+	end
+	return true
 end
 
 -- Something of the type, written out where that type is wanted.
 local function value_of(type)
+	if type.is == "Nil" then
+		return "nil"
+	end
 	if type.is == "Optional" then
 		return value_of(type.of)
 	elseif VALUES[type.is] then
 		return VALUES[type.is]
 	end
 	local func = type.is == "Named" and type.named.func or type
-	return "function() " .. (func.result and "return " .. value_of(func.result) or "") .. " end"
+	local values = {}
+	for place, result in ipairs(func.lines[#func.lines] or {}) do
+		values[place] = value_of(result)
+	end
+	return "function() " .. (values[1] and "return " .. table.concat(values, ", ") or "") .. " end"
 end
 
+local NOTHING = { is = "Nil" }
 local function program(random)
 	local all, lines = {}, {}
+	local some_lines
 	local function a_type(depth)
 		local kind = random(depth > 0 and 9 or 6)
 		if kind <= 4 then
@@ -89,9 +120,24 @@ local function program(random)
 			for index = 1, random(0, 2) do
 				params[index] = a_type(depth - 1)
 			end
-			return { is = "Function", params = params, result = random(2) == 1 and a_type(depth - 1) or nil }
+			return { is = "Function", params = params, lines = some_lines(depth) }
 		end
 		return { is = "Dog" }
+	end
+	-- None, a list of one, or one or both of `{ A, Nil }` and `{ Nil, B }`, in any order
+	function some_lines(depth)
+		local way = random(6)
+		if way <= 2 then
+			return {}
+		elseif way <= 4 then
+			return { { a_type(depth - 1) } }
+		end
+		local first, second = a_type(depth - 1), a_type(depth - 1)
+		first, second = { first.is == "Optional" and first.of or first, NOTHING }, { NOTHING, second.is == "Optional" and second.of or second }
+		if random(2) == 1 then
+			first, second = second, first
+		end
+		return { first, random(4) > 1 and second or nil }
 	end
 	-- The same with small changes, so that it often fits.
 	local function like(func)
@@ -102,7 +148,14 @@ local function program(random)
 		if random(4) == 1 then
 			table.remove(params)
 		end
-		return { is = "Function", params = params, result = random(4) == 1 and a_type(1) or random(6) > 1 and func.result or nil }
+		local own = {}
+		for index, line in ipairs(func.lines) do
+			own[index] = line
+		end
+		if random(4) == 1 then
+			table.remove(own, random(#own))
+		end
+		return { is = "Function", params = params, lines = random(4) == 1 and some_lines(1) or own }
 	end
 	local is_right = true
 	for index = 1, random(2, 6) do
@@ -136,7 +189,16 @@ local function program(random)
 		args[index] = value_of(param)
 	end
 	lines[#lines + 1] = ("local function use(f) --: is(f, %s)"):format(text_of(wanted))
-	lines[#lines + 1] = ("\t%sf(%s)\nend"):format(func.result and "return " or "", table.concat(args, ", "))
+	local call = ("f(%s)"):format(table.concat(args, ", "))
+	if #func.lines == 2 then
+		-- What the test of one says of the other
+		local own = func.lines[1][1] ~= NOTHING and func.lines[1][1] or func.lines[2][1]
+		local other = func.lines[1][2] ~= NOTHING and func.lines[1][2] or func.lines[2][2]
+		lines[#lines + 1] = ("\tlocal value, why = %s\n\tif value == nil then\n\t\tlocal there = why --: is(there, %s)\n\telse\n\t\tlocal there = value --: is(there, %s)\n\tend\nend")
+			:format(call, text_of(other), text_of(own))
+	else
+		lines[#lines + 1] = ("\t%s%s\nend"):format(func.lines[1] and "return " or "", call)
+	end
 	lines[#lines + 1] = ("local function given(f) --: is(f, %s)\n\tuse(f)\nend"):format(text_of(given))
 	lines[#lines + 1] = ("given(%s)\nuse(%s)"):format(value_of(given), value_of(wanted))
 	return HEAD .. table.concat(lines, "\n"), is_right and fits(given, wanted)
@@ -148,7 +210,7 @@ for index = 1, count do
 	local outcome = run({ main = source })
 	local is_accepted = not outcome.broken and #outcome.errors == 0
 	accepted = accepted + (is_accepted and 1 or 0)
-	if is_accepted ~= is_right or outcome.crash or outcome.broken then
+	if is_accepted ~= is_right or is_accepted and outcome.crash or outcome.broken then
 		failures = failures + 1
 		if failures <= 5 then
 			outside.print(("FAIL %d: should be %s\n%s\n%s"):format(seed + index, is_right and "accepted" or "refused", source,

@@ -106,6 +106,17 @@ local function show(type, depth)
 end
 
 -- The `returns` that says what a pack of types.lua has, or nil if one of its types can't be written
+local function show_values(pack)
+	local texts = {}
+	for index, type in ipairs(pack) do
+		local found = {}
+		for _, one in ipairs(type.kind == "var" and type.lower or { type }) do
+			found[#found + 1] = one.kind == "nil" and "Nil" or show(one)
+		end
+		texts[index] = #found == 1 and found[1] or #found == 0 and "?" or "OneOf(" .. table.concat(found, ", ") .. ")"
+	end
+	return "(" .. table.concat(texts, ", ") .. ")"
+end
 local function show_returns(pack)
 	local texts = {}
 	for index, type in ipairs(pack) do
@@ -430,6 +441,12 @@ local function errors(source_of, types)
 			return messages.any_use(what, lhs.name, site.wants or wanted)
 		elseif kind == "count" then
 			return messages.count_returned((site.extended or is_place(site.node)) and what or nil, key.given, key.wanted, key.can_be_nil, key.is_path)
+		elseif kind == "lines" then
+			local ways = {}
+			for index, line in ipairs(rhs.results.lines) do
+				ways[index] = show_values(line)
+			end
+			return messages.other_lines((site.extended or is_place(site.node)) and what or nil, show_values(key), ways)
 		elseif kind == "returned" then
 			return messages.returned(what, got)
 		elseif kind == "counts" then

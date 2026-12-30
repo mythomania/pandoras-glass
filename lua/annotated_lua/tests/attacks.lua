@@ -18191,6 +18191,12 @@ local now = 5 --: is(now, Moment)
 local later = now + 1
 local is_late = now < now
 local text = now .. ""]] },
+{ "99 the length and the methods of a SongName", "refused", [[
+--: SongName = String
+local name = "a" --: is(name, SongName)
+local length = #name
+local loud = name:upper()
+local same = name == "a"]] },
 { "99 comparing SongNames, and testing what they are", "passes", [[
 --: SongName = String; IsLoud = Boolean
 local function kind(value)
@@ -18285,4 +18291,240 @@ function songs.make(text)
 	return name
 end
 return songs]] } },
+{ "100 a field that returns in several ways", "passes", [[
+--: Folder = { read = Function({ String }, { String, Nil }, { Nil, Number }) }
+local folder = {
+	read = function(name)
+		if name == "a" then return "content", nil end
+		return nil, 404
+	end,
+} --: is(folder, Folder)
+local function read(folder, name)
+	--: is(folder, Folder); is(name, String)
+	--: returns(String)
+	local content, why = folder.read(name)
+	if not content then return "no " .. why + 1 end
+	return content:upper()
+end
+assert(read(folder, "a") == "CONTENT" and read(folder, "b") == "no 405")]] },
+{ "100 what isn't tested", "refused", [[
+local function use(read)
+	--: is(read, Function({ String }, { String, Nil }, { Nil, Number }))
+	local content, why = read("a")
+	return content:upper()
+end
+return use(function(name) return nil, 404 end)]] },
+{ "100 one list where several are asked for", "passes", [[
+local function use(read)
+	--: is(read, Function({}, { String, Nil }, { Nil, Number }))
+	--: returns(Number)
+	local content, why = read()
+	return content and #content or why
+end
+local function always()
+	--: returns(String, Nil)
+	return "abc", nil
+end
+assert(use(always) == 3)]] },
+{ "100 one list that says less than several", "refused", [[
+local function use(read)
+	--: is(read, Function({}, { String, Nil }, { Nil, Number }))
+	--: returns(Number)
+	local content, why = read()
+	return content and #content or why
+end
+local function maybe()
+	--: returns(Optional(String), Optional(Number))
+	return nil, nil
+end
+return use(maybe) + 1]] },
+{ "100 several where one list is asked for", "passes", [[
+local function use(read)
+	--: is(read, Function({}, { Optional(String), Optional(Number) }))
+	--: returns(Number)
+	local content, why = read()
+	return (content and #content or 0) + (why or 0)
+end
+local function read()
+	--: returns(String, Nil)
+	--: returns(Nil, Number)
+	return nil, 5
+end
+assert(use(read) == 5)]] },
+{ "100 one list isn't linked", "refused", [[
+local function use(read)
+	--: is(read, Function({}, { Optional(String), Optional(Number) }))
+	local content, why = read()
+	if not content then return why + 1 end
+end
+use(function() return nil, nil end)]] },
+{ "100 other lines", "refused", [[
+local function use(read)
+	--: is(read, Function({}, { String, Nil }, { Nil, Number }))
+	--: returns()
+end
+local function read()
+	--: returns(String, Nil)
+	--: returns(Nil, String)
+	return nil, "why"
+end
+use(read)]] },
+{ "100 fewer lines, in another order", "passes", [[
+local function use(read)
+	--: is(read, Function({}, { "a", Number }, { "b", String }, { "c", Nil }))
+	--: returns(Number)
+	local kind, value = read()
+	if kind == "a" then return 1 end
+	return 2
+end
+local function read()
+	--: returns("c", Nil)
+	--: returns("a", Number)
+	return "a", 5
+end
+assert(use(read) == 1)]] },
+{ "100 a function without returns where several are asked for", "refused", [[
+local function use(read)
+	--: is(read, Function({ Number }, { String, Nil }, { Nil, Number }))
+	--: returns(Number)
+	local content, why = read(1)
+	return content and #content or why
+end
+local function read(way)
+	if way == 1 then return nil, nil end
+	return "a", 5
+end
+return use(read) + 1]] },
+{ "100 a function that is written there", "refused", [[
+local function use(read)
+	--: is(read, Function({ Number }, { String, Nil }, { Nil, Number }))
+	--: returns(Number)
+	local content, why = read(1)
+	return content and #content or why
+end
+use(function(way) return nil, way end)
+use(function(way) return nil, nil end)
+use(function(way) if way == 1 then return "a", nil end end)
+use(function(way) return "a" end)]] },
+{ "100 a letter for one of the results", "passes", [[
+local function wait(read)
+	--: is(read, Function({}, { T, Nil }, { Nil, String }))
+	--: returns(T, Nil); returns(Nil, String)
+	local value, why = read()
+	if why then return nil, why end
+	return value, nil
+end
+local function read()
+	--: returns(Number, Nil); returns(Nil, String)
+	return 5, nil
+end
+local value, why = wait(read)
+if why then error(why) end
+assert(value + 1 == 6)]] },
+{ "100 a letter that is nil", "refused", [[
+local function wait(read)
+	--: is(read, Function({}, { T, Nil }, { Nil, String }))
+	--: returns(T, Nil); returns(Nil, String)
+	return read()
+end
+local function read()
+	--: returns(Optional(Number), Nil); returns(Nil, String)
+	return nil, nil
+end
+local value, why = wait(read)
+if not why then return value + 1 end]] },
+{ "100 a declared function type", "passes", [[
+--: Read = Function({ String }, { String, Nil }, { Nil, Number })
+--: Told = { read = Read }
+local function use(read)
+	--: is(read, Read)
+	--: returns(Number)
+	local content, why = read("a")
+	if content then return #content end
+	return why
+end
+local told = { read = function(name) return nil, #name end } --: is(told, Told)
+assert(use(told.read) == 1 and use(function(name) return name, nil end) == 1)]] },
+{ "100 extends between functions that return in several ways", "refused", [[
+--: One = Function({}, { String, Nil })
+--: Two = Function({}, { String, Nil }, { Nil, Number })
+--: extends(Two, One)]] },
+{ "100 a method that returns in several ways", "passes", [[
+--: Finder = { find = Method({ String }, { String, Nil }, { Nil, Number }) }
+local C = {}
+C.__index = C
+function C:find(name)
+	--: is(name, String)
+	--: returns(String, Nil); returns(Nil, Number)
+	if name == "a" then return "content", nil end
+	return nil, 404
+end
+--: extends(C, Finder)
+local function use(finder, name)
+	--: is(finder, Finder); is(name, String)
+	--: returns(Number)
+	local content, why = finder:find(name)
+	if why then return why end
+	return #content
+end
+local made = setmetatable({}, C)
+assert(use(made, "a") == 7 and use(made, "b") == 404)]] },
+{ "100 is_function with several lists", "passes", [[
+local function one()
+	--: returns(String, Nil)
+	return "a", nil
+end
+local function other(way)
+	--: is(way, Number)
+	--: returns(Nil, Number)
+	return nil, way
+end
+local read = tostring(1) == "2" and one or other --: is_function(read, { Number }, { String, Nil }, { Nil, Number })
+local content, why = read(1)
+assert(content or why + 1 == 2)]] },
+{ "100 lists that can't be told apart", "refused", [[
+--: One = Function({}, { String, Nil }, { Optional(String), Nil })
+--: Two = Function({}, { String, Nil }, { Nil })
+--: Three = Function({}, { String, Nil }, { Nil, Rest(String) })
+--: Four = Function({}, {}, {})
+--: Five = Function({})
+--: Six = { read = Method({}) }]] },
+{ "100 in a list that others can change", "refused", [[
+local function always()
+	--: returns(String, Nil)
+	return "a", nil
+end
+local made = { always } --: is(made, List(Function({}, { String, Nil })))
+local two = made --: is(two, List(Function({}, { String, Nil }, { Nil, Number })))
+two[1] = function() return nil, 5 end
+local content = made[1]()
+return content:upper()]] },
+{ "100 a function of another file that returns in several ways", "passes", { main = [[
+local folders = require("folders")
+local folder = folders.new()
+local content, why = folder.read("b")
+if content then error("there") end
+assert(why + 1 == 405)]],
+folders = [[
+--: Folder = { read = Function({ String }, { String, Nil }, { Nil, Number }) }
+local folders = {}
+function folders.new()
+	--: returns(Folder)
+	return { read = function(name)
+		if name == "a" then return "content", nil end
+		return nil, 404
+	end }
+end
+return folders]] } },
+{ "100 a function whose type isn't known yet", "refused", [[
+local function use(read)
+	local content, why = read()
+	if content then return 0 end
+	return why + 1
+end
+local function read()
+	--: returns(String, Nil); returns(Nil, Number)
+	return nil, 5
+end
+return use(read)]] },
 }

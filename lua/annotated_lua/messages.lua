@@ -317,6 +317,11 @@ function messages.other_count(gives, wanted, has_rest)
 		or "each 'returns' of a function has as many types, but this has " .. gives .. " and the first " .. wanted,
 		not has_rest and gives < wanted and "write Nil for what isn't there" or nil
 end
+-- For a function where one is asked for that returns in several ways. gives: one of its own, ways: those
+function messages.other_lines(what, gives, ways)
+	return this(what, "this function") .. " returns " .. gives .. ", but it has to return one of " .. table.concat(ways, ", "),
+		"write a 'returns' for each way at the top of the function"
+end
 -- what?: the source of the value
 function messages.returned(what, got)
 	return "the function says that it returns nothing, but returns " .. (what and quoted(what) .. ", " or "") .. a(got),

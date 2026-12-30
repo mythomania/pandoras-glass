@@ -192,7 +192,11 @@ return function(whole)
 			end
 			text = cases(parts, has_nil)
 		elseif kind == "function" then
-			text = "Function(" .. pack(type.params, depth - 1, not is_read) .. ", " .. pack(type.results, depth - 1, is_read) .. ")"
+			local ways = {}
+			for index, line in ipairs(type.results.lines or { type.results }) do
+				ways[index] = pack(line, depth - 1, is_read)
+			end
+			text = "Function(" .. pack(type.params, depth - 1, not is_read) .. ", " .. table.concat(ways, ", ") .. ")"
 		elseif kind == "table" and type.bound then
 			text = show(type.bound, depth, is_read, seen)
 		elseif kind == "table" and type.index and not next(type.fields) then

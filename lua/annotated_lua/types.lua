@@ -77,6 +77,7 @@
 local deep = require("annotated_lua.deep")
 local in_order = require("annotated_lua.in_order")
 local new_generics = require("annotated_lua.generics")
+local new_lines = require("annotated_lua.lines")
 local readonly = require("annotated_lua.readonly")
 
 -- The bounds of every variable that has none yet, and what it has seen: most never get any. `types.grow` gives a
@@ -93,7 +94,7 @@ for name in ([[index newindex gc mode eq len lt le concat call add sub mul div m
 end
 
 return function(state)
-	local types = {}
+	local types, lines = {}, nil
 
 	types.NUMBER = { kind = "prim", name = "Number", plain = "Number" }
 	types.STRING = { kind = "prim", name = "String", plain = "String" }
@@ -1468,6 +1469,22 @@ return function(state)
 		elseif rhs.is_loop then
 			given = given.present or given
 		end
+		if wanted.lines and wanted.lines ~= given.lines and not given.is_never then
+			-- Each way in which it returns has to be one of those that are asked for, as whoever tests one of the values concludes the others from it.
+			for _, one in ipairs(given.lines or { given }) do
+				local line = lines.line_of(one, wanted.lines)
+				if not line then
+					state.site = site
+					state.fail("lines", lhs, rhs, from, to, one)
+					break
+				end
+				for index, target in ipairs(line) do
+					constrain(at(one, index), target, from, to)
+				end
+			end
+			state.is_inner = was_inner
+			return
+		end
 		local is_open = wanted.rest and wanted.rest.packs
 		for index = 1, is_open and #wanted or math.max(#given, #wanted) do
 			local target = wanted[index] or wanted.rest
@@ -2177,5 +2194,6 @@ return function(state)
 	end
 
 	new_generics(state, types)
+	lines = new_lines(types)
 	return types
 end

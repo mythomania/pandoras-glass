@@ -1619,7 +1619,12 @@ return function(state, types, annotations, library)
 			if signature and not signature.type.is_wrong then
 				check_results(signature.type.results, returns, inferred, node)
 			end
-			func.results = signature and signature.type.results or inferred
+			-- What is asked of a function that says nothing of its results is what its body is checked against.
+			local asked = not signature and goal and goal.results.lines and goal.results or nil
+			if asked then
+				check_results(asked, returns, inferred, node)
+			end
+			func.results = signature and signature.type.results or asked or inferred
 			func.params = signature and signature.is_whole and signature.type.params or func.params
 			-- A compiler has to know how many values there are, also those that nobody can use.
 			keep("functions", node, #func.results == 0 and { kind = "function", params = func.params, results = inferred } or func)
@@ -2381,7 +2386,7 @@ return function(state, types, annotations, library)
 			local node = statement.type == "CallStatement" and statement.call
 			local name, args = node and node.callee and node.callee.name, node and node.args
 			local before = mistakes
-			if not (name == "is_function" and #args == 3 or (name == "is" or name == "is_whole") and #args == 2) then
+			if not (name == "is_function" and #args >= 3 or (name == "is" or name == "is_whole") and #args == 2) then
 				return nil
 			elseif not resolved[node] then
 				local outer = letters
@@ -2393,7 +2398,7 @@ return function(state, types, annotations, library)
 				local what = name == "is_function" and "function" or args[1].type == "Index" and "is field"
 					or is_parameter[id] and (is_parameter[id] == "given" and "given" or "is parameter") or "local"
 				resolved[node] = name ~= "is_function" and resolve_for(what, resolve, args[2])
-					or resolve_for(what, function_type, args[2], args[3])
+					or resolve_for(what, function_type, unpack(args, 2))
 				letters = outer
 			end
 			if func then

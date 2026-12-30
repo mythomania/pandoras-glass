@@ -21,6 +21,8 @@ local MOVED = {
 		"local n = 1\nlocal function f(a)\n\t--: is(a, Number)\n\t--: returns(Number)\n\treturn a\nend\n--: is(n, Number)\nreturn f(n)\n" },
 	{ "said twice", "local M = {}\nfunction M.f() return 1 end\n--: is_function(M.f, {}, { Number })\n--: is(M.f, Function({}, { Number }))\nreturn M\n",
 		"local M = {}\nfunction M.f()\n\t--: returns(Number)\n\treturn 1\nend\nreturn M\n" },
+	{ "several ways to return", "local function f(a)\n\tif a then return a, nil end\n\treturn nil, 1\nend\n--: is_function(f, { Optional(String) }, { String, Nil }, { Nil, Number })\nreturn f\n",
+		"local function f(a)\n\t--: is(a, Optional(String))\n\t--: returns(String, Nil)\n\t--: returns(Nil, Number)\n\tif a then return a, nil end\n\treturn nil, 1\nend\nreturn f\n" },
 	{ "a method", "local C = {}\nC.__index = C\nfunction C.new() return setmetatable({ n = 1 }, C) end\nfunction C:up(by) return self.n + by end\n--: is_function(C.up, { C, Number }, { Number })\nreturn C\n",
 		"local C = {}\nC.__index = C\nfunction C.new() return setmetatable({ n = 1 }, C) end\nfunction C:up(by)\n\t--: is(by, Number)\n\t--: returns(Number)\n\treturn self.n + by\nend\nreturn C\n" },
 	{ "further values, and parameters without a name", "local function f(_, _, ...) return ... end\n--: is_function(f, { Number, String, Rest(Number) }, { Rest(Number) })\nreturn f\n",

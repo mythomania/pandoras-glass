@@ -115,7 +115,7 @@ return function(types, scope, taken, is_own)
 			return nil, { is = "cases", members = list }
 		elseif kind == "function" then
 			local parts = {}
-			for index, pack in ipairs({ type.params, type.results }) do
+			for index, pack in ipairs({ type.params, unpack(type.results.lines or { type.results }) }) do
 				local list = {}
 				for place, part in ipairs(pack) do
 					local text, why = (index == 1 and other or inner)(part)
@@ -125,7 +125,7 @@ return function(types, scope, taken, is_own)
 					list[place] = text
 				end
 				local rest = pack.rest
-				if index == 2 and rest and rest.packs and #rest.packs == 0 then
+				if index > 1 and rest and rest.packs and #rest.packs == 0 then
 					return none("unknown")
 				elseif rest and rest.kind ~= "top" then
 					local text, why = (index == 1 and other or inner)(rest)
@@ -136,21 +136,21 @@ return function(types, scope, taken, is_own)
 				end
 				parts[index] = joined(list)
 			end
-			local text = "Function(" .. parts[1] .. ", " .. parts[2] .. ")"
+			local text = "Function(" .. table.concat(parts, ", ") .. ")"
 			-- One that is written there is of no declared type, but could be meant as one of those that say the same.
 			local names = {}
 			for _, one in ipairs(type.site and not type.declared and scope or {}) do
 				local other = one.type
 				if other.kind == "function" and other.declared then
 					local lists = {}
-					for index, pack in ipairs({ other.params, other.results }) do
+					for index, pack in ipairs({ other.params, unpack(other.results.lines or { other.results }) }) do
 						local list = {}
 						for place, part in ipairs(pack) do
 							list[place] = written(part, index == 1 and handed or given, index == 1 and given or handed) or "?"
 						end
 						lists[index] = joined(list)
 					end
-					names[#names + 1] = "Function(" .. lists[1] .. ", " .. lists[2] .. ")" == text and one.name or nil
+					names[#names + 1] = "Function(" .. table.concat(lists, ", ") .. ")" == text and one.name or nil
 				end
 			end
 			if #names > 0 then

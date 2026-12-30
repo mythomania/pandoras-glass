@@ -6132,6 +6132,9 @@ c.lua:7: 'b' needs a B, but 'x' is an A, which isn't declared as one
 4: '<' needs a Number or a String, but 'now' is a Moment
 4: '<' needs a Number or a String, but 'now' is a Moment
 5: '..' needs a String or a Number, but 'now' is a Moment
+== 99 the length and the methods of a SongName
+3: '#' needs a String or a List, but 'name' is a SongName
+4: 'name' is a SongName, which has no method 'upper'
 == 99 a named Boolean can be false
 9: '+' needs a Number, but 'sure' is an IsLoud
 == 99 cases that are the same at runtime
@@ -6158,3 +6161,47 @@ c.lua:7: 'b' needs a B, but 'x' is an A, which isn't declared as one
 9: '..' needs a String or a Number, but 'songs.first()' is a SongName
 == 99 what another file makes a SongName of
 3: 'songs.make' needs a SongName, but 5 is a Number
+== 100 what isn't tested
+4: 'content' is possibly nil
+   help: test it first, as in: if content then
+== 100 one list that says less than several
+11: 'maybe' returns (Optional(String), Optional(Number)), but it has to return one of (String, Nil), (Nil, Number)
+   help: write a 'returns' for each way at the top of the function
+== 100 one list isn't linked
+4: 'why' is possibly nil
+   help: test it first, as in: if why then
+== 100 other lines
+10: 'read' returns (Nil, String), but it has to return one of (String, Nil), (Nil, Number)
+   help: write a 'returns' for each way at the top of the function
+== 100 a function without returns where several are asked for
+11: 'read' returns (OneOf(Nil, String), OneOf(Nil, Number)), but it has to return one of (String, Nil), (Nil, Number)
+   help: write a 'returns' for each way at the top of the function
+== 100 a function that is written there
+8: no 'returns' of the function says returns(Nil, Nil)
+   help: write --: returns(Nil, Nil) at the top of the function, if it's meant to return that
+9: this returns nothing, but the function says that it returns 2 values
+   help: write return nil, nil
+== 100 a letter that is nil
+11: 'value' is possibly nil
+   help: test it first, as in: if value then
+== 100 extends between functions that return in several ways
+3: Two returns a String or nil, not a String, so it cannot extend One
+== 100 lists that can't be told apart
+1: nothing tells { Optional(String), Nil } from { String, Nil }
+   help: each needs a place where the values differ, such as Nil in one and String in the other; or write one line for both
+2: each 'returns' of a function has as many types, but this has 1 and the first 2
+   help: write Nil for what isn't there
+3: 'Rest' can't be in one of several 'returns'
+4: each 'returns' of a function has as many types, but this has 0 and the first 0
+5: 'Function' needs 2 types in parentheses
+   help: write it as in Function({ String }, { Number })
+6: 'Method' needs 2 types in parentheses
+   help: write it as in Method({ String }, { Number })
+== 100 in a list that others can change
+6: 'two' contains nil, but it has to be a List(Function)
+   help: test it first, as in: if two then
+8: 'made[1]' is possibly nil
+   help: test it first, as in: if made[1] then
+== 100 a function whose type isn't known yet
+4: 'why' is possibly nil
+   help: test it first, as in: if why then
