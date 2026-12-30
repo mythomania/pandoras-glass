@@ -103,7 +103,7 @@ function T.hidden_and_ignored_files_are_left_out_at_any_depth()
 				by[name] = { is = "file", name = name, file = { size_bytes = #content, read = function(told) told(results.success(content)) return RUNNING end } }
 			elseif name then
 				local inner = folder_at(from .. name)
-				by[name] = { is = "folder", name = name, told_by = "", list = inner.list, find_one = inner.find_one }
+				by[name] = { is = "folder", name = name, entity_tag = "", list = inner.list, find_one = inner.find_one }
 			end
 		end
 		return { list = function(told)

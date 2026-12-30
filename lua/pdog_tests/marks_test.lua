@@ -39,7 +39,7 @@ IMPLS.as_browsers_do = shelf_in(require("marks.netscape"), function(world)
 end, "bookmarks.html")
 
 local function put(world, own, thing, properties) return world.value(function(told) return own.shelf.put_on({ thing = thing, properties = properties }, told) end) end
-local function find(world, own, wanted) return world.value(function(told) return own.shelf.find(wanted, told) end).items end
+local function find(world, own, wanted) return world.value(function(told) return own.shelf.find_items(wanted, told) end).items end
 local function tagged(text) return { { is = "text is", name = "tag", text = text } } end
 
 function CHECKS.one_page(world, own)
@@ -77,11 +77,11 @@ function CHECKS.what_not_everything_can_hold(world, own)
 		eq(#find(world, own, {}), 0)
 		return
 	end
-	local mark = put(world, own, GAMES[1], { rating, property.tag("a,b"), { is = "yes or no", name = "finished", is_so = false } })
+	local mark = put(world, own, GAMES[1], { rating, property.tag("a,b"), { is = "yes or no", name = "finished", is_true = false } })
 	eq(world.value(mark.open), GAMES[1])
-	eq(#find(world, own, { { is = "number from to", name = "rating", from = 4 } }), 1)
-	eq(#find(world, own, { { is = "number from to", name = "rating", to = 4 } }), 0)
-	eq(#find(world, own, { { is = "any of", conditions = { { is = "is so", name = "finished", is_so = true }, { is = "text is", name = "tag", text = "a,b" } } } }), 1)
+	eq(#find(world, own, { { is = "number from to", name = "rating", min_number = 4 } }), 1)
+	eq(#find(world, own, { { is = "number from to", name = "rating", max_number = 4 } }), 0)
+	eq(#find(world, own, { { is = "any of", conditions = { { is = "is so", name = "finished", is_true = true }, { is = "text is", name = "tag", text = "a,b" } } } }), 1)
 	-- The thing is gone, what was said about it isn't.
 	own.games[1] = nil
 	eq(world.ask(mark.open).is, "failed")
@@ -94,10 +94,10 @@ function CHECKS.what_cannot_be_read_is_told(world, own)
 	put(world, own, PAGE, { property.title("Whole") })
 	local text = own.own.read(own.file_name)
 	own.own.write(own.file_name, own.file_name == "bookmarks.html" and text:gsub("</DL>", "    <DT><A NAME=\"x\">Broken</A>\n</DL>") or "nonsense\n\n" .. text .. '{"note":"page x","properties":[{"name":"a"}]}\n')
-	local found = world.value(function(told) return own.shelf.find(property.conditions_from_search_text("whole"), told) end)
+	local found = world.value(function(told) return own.shelf.find_items(property.conditions_from_search_text("whole"), told) end)
 	eq(#found.items, 1)
 	local lost = {}
-	for i, one in ipairs(found.losses) do lost[i] = one.what .. ": " .. one.why end
+	for i, one in ipairs(found.losses) do lost[i] = one.lost_item_description .. ": " .. one.reason end
 	eq(table.concat(lost, ", "), own.file_name == "bookmarks.html" and "a bookmark: it has no address" or "line 1: it isn't a valid mark, a property in line 4: it isn't a property")
 	world.value(found.items[1].take_out)
 	assert(own.own.read(own.file_name):find(own.file_name == "bookmarks.html" and "Broken" or "nonsense", 1, true))
@@ -138,18 +138,18 @@ function tests.across_everything()
 	local slow, is_stopped = nil, false
 	local sources = {
 		{ name = "songs", findable = finding.by_looking(listing({ "red song" }, { "blue" }, { "another red" }), named) },
-		{ name = "away", findable = { find = function(_, told) return results.deliver_later(tools, told, results.failed("no network")) end } },
-		{ name = "slow", findable = { find = function(_, told)
+		{ name = "away", findable = { find_items = function(_, told) return results.deliver_later(tools, told, results.failed("no network")) end } },
+		{ name = "slow", findable = { find_items = function(_, told)
 			slow = told
-			return { stop = function() is_stopped = true end }
+			return { cancel = function() is_stopped = true end }
 		end } },
 		{ name = "games", findable = finding.map_results(finding.by_looking(function(told) return results.deliver_later(tools, told, results.list_page_result({ { title = "Red game" } }, nil, { { lost_item_description = "x.desktop", reason = "no title" } })) end, function(one) return named(one.title) end), function(one) return one.title end) },
 	}
 	local all = finding.combine_sources(tools, sources)
 	local heard, lost = {}, {}
 	local function hear(part)
-		for _, one in ipairs(part.losses) do lost[#lost + 1] = one.what .. ": " .. one.why end
-		for _, one in ipairs(part.items) do heard[#heard + 1] = one.source_name .. ": " .. (one.is == "found" and one.thing or one.result.why) end
+		for _, one in ipairs(part.losses) do lost[#lost + 1] = one.lost_item_description .. ": " .. one.reason end
+		for _, one in ipairs(part.items) do heard[#heard + 1] = one.source_name .. ": " .. (one.is == "found" and one.item or one.result.error_message) end
 		return part.list_more
 	end
 	local wanted = property.conditions_from_search_text("red")
@@ -164,7 +164,7 @@ function tests.across_everything()
 	assert(more, "one of them isn't done")
 	local last = nil
 	more(function(result) last = result end)
-	tools.wake(function() slow(results.list_page_result({ "red and slow" }, nil)) end, tools.now_ms() + 20)
+	tools.schedule(function() slow(results.list_page_result({ "red and slow" }, nil)) end, tools.now_ms() + 20)
 	world.run(function() return last end)
 	eq(hear(last.value), nil)
 	eq(heard[5], "slow: red and slow")

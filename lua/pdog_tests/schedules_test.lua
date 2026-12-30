@@ -8,7 +8,7 @@ local UTC = "TZif2" .. ("\0"):rep(15 + 16) .. "\0\0\0\1\0\0\0\1" .. ("\0"):rep(7
 local function crontab(world, text, log)
 	local own = world.directory()
 	own.write("tab", text)
-	return require("schedules.cron_tasks")({ tools = world.tools, folder = world.folder(own.path), name = "tab", user_name = "me", has_users = false, zone = assert(require("schedules.local_times")(UTC)), shell = assert(world.commands.open(world.need("sh", "SH_PROGRAM"))), place = world.commands.place(own.path, "write"), log = log }), own
+	return require("schedules.cron_tasks")({ tools = world.tools, folder = world.folder(own.path), name = "tab", user_name = "me", has_users = false, zone = assert(require("schedules.local_times")(UTC)), shell = assert(world.commands.open(world.need("sh", "SH_PROGRAM"))), place = world.commands.create_path_capability(own.path, "write"), log = log }), own
 end
 function TASKS.cron(world)
 	local own = {}
@@ -180,8 +180,8 @@ tests.noting_how_runs_end = in_a_world(function(world, eq)
 
 	local shown = plan(list[1], true)
 	eq(#shown.changes .. " " .. #shown.losses .. " " .. #shown.unknowns .. " " .. shown.changes[1].is, "1 0 1 changes")
-	eq(shown.changes[1].from, "0 3 * * *   a 1\\%%b")
-	eq(shown.changes[1].to, "0 3 * * *   " .. report .. "a 1\\%%b")
+	eq(shown.changes[1].previous_value, "0 3 * * *   a 1\\%%b")
+	eq(shown.changes[1].new_value, "0 3 * * *   " .. report .. "a 1\\%%b")
 	eq(read("tab"), before)
 	world.value(shown.carry_out)
 	eq(read("tab"), "# above\n0 3 * * *   " .. report .. "a 1\\%%b\n#held# 0 4 * * * exec b\n-0 5 * * * c\n")

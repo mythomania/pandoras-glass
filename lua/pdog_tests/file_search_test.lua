@@ -16,7 +16,7 @@ local RUNNING = { stop = function() end }
 
 -- Folders in memory. all: the content of each file, by path.
 local function world(all)
-	local tools = { now_ms = now, wake = function(f) f() end }
+	local tools = { now_ms = now, schedule = function(f) f() end }
 	local own = { all = all, tools = tools }
 	local function file(path)
 		local was = all[path]
@@ -34,7 +34,7 @@ local function world(all)
 					local name, rest = one:sub(#from + 1):match("^([^/]+)(.*)$")
 					if rest == "" then by_name[name] = { is = "file", name = name, file = file(one) } else
 						local inner = own.folder(from .. name)
-						by_name[name] = { is = "folder", name = name, told_by = "", list = inner.list, find_one = inner.find_one }
+						by_name[name] = { is = "folder", name = name, entity_tag = "", list = inner.list, find_one = inner.find_one }
 					end
 				end
 			end
@@ -82,7 +82,7 @@ function T.large_files()
 	eq(found(own, "/r", { text = "s.n", is_pattern = true }), "a 1")
 end
 
-local function part(text, from, to, by) return { parts = { { text = text, from_byte = from, to_byte = to, replacement = by } } } end
+local function part(text, from, to, by) return { edit_parts = { { text = text, from_byte = from, to_byte = to, replacement = by } } } end
 
 function T.open_and_closed_texts()
 	local own = world({ ["/a"] = "one\r\ntwo\r\n", ["/b"] = "one", ["/t.csv"] = "one" })

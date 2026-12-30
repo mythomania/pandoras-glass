@@ -93,7 +93,7 @@ function CHECKS.what_there_is_to_hear(world, own)
 	local there = world.directory()
 	local result, last = nil, nil
 	local running = media[1].save({ folder = world.folder(there.path), name = "saved.mp3" }, function(one) result = one end)
-	if running.follow_progress then running.follow_progress(function(progress) last = progress.done end) end
+	if running.follow_progress then running.follow_progress(function(progress) last = progress.completed_count end) end
 	world.run(function() return result end)
 	eq(result.is, "done", result.why)
 	assert(there.read("saved.mp3") == SOUND, "it isn't what it was")
@@ -104,7 +104,7 @@ end
 
 function CHECKS.hearing_of_new_ones(world, own)
 	local heard, state = {}, ""
-	local running = own.feed.follow_new_entries({ started = function(gap) state = gap.can_have_missed_some and "started again" or "started" end, interrupted = function() state = "interrupted" end, heard = function(entry) heard[#heard + 1] = entry.title end })
+	local running = own.feed.follow_new_entries({ started = function(gap) state = gap.can_have_missed_events and "started again" or "started" end, interrupted = function() state = "interrupted" end, on_event = function(entry) heard[#heard + 1] = entry.title end })
 	world.run(function() return state == "started" end)
 	eq(#heard, 0)
 	table.insert(own.site.entries, 1, { id = "three", title = "White", day = 3 })
@@ -118,7 +118,7 @@ function CHECKS.hearing_of_new_ones(world, own)
 	own.site.entries = { { id = "nine", title = "Mint", day = 9 } }
 	world.run(function() return heard[3] end)
 	eq(state, "started again")
-	running.stop()
+	running.cancel()
 	assert(own.site.same > 0, "it never said that it knows it already")
 end
 

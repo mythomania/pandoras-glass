@@ -37,7 +37,7 @@ local function made_up(files, fixed)
 	own.there = there
 	own.program = { program_id = "made-up", app_name = "Made-up", file_ending = "pkg", afterwards = nil, file_notice = nil, list_extensions = function(told)
 		local all = {}
-		for id, version in pairs(there) do all[#all + 1] = { extension_id = id, extension_name = id, extension_version = version, extension_about = nil, extension_folder = nil, takes_along = {}, extension_fixed = fixed } end
+		for id, version in pairs(there) do all[#all + 1] = { extension_id = id, extension_name = id, extension_version = version, extension_about = nil, extension_folder = nil, also_removed_extension_ids = {}, extension_fixed = fixed } end
 		told(results.with_losses({ extensions = all, program_fixed = nil }, {}))
 		return running
 	end, install_file = function(path, told)

@@ -30,7 +30,7 @@ end
 
 local function text(own_text, marks) return { { is = "paragraph", text = own_text, marks = marks or {} } } end
 local function plain(blocks) return (documents.plain(blocks):gsub("%s+$", "")) end
-local function all_cards(world, deck, wanted) return world.value(function(told) return results.list_all(function(hear) return deck.find(wanted or {}, hear) end, told) end) end
+local function all_cards(world, deck, wanted) return world.value(function(told) return results.list_all(function(hear) return deck.find_items(wanted or {}, hear) end, told) end) end
 local function due(world, deck)
 	local all = {}
 	for i, one in ipairs(world.value(deck.list_due)) do all[i] = plain(one.question) end
@@ -40,8 +40,8 @@ end
 function CHECKS.learns(world, own, eq)
 	local deck = own.deck
 	eq(#world.value(deck.list_due), 0, "nothing yet")
-	local function add(question, answer, marks) return world.value(function(told) return deck.add_card({ question = text(question, marks), answer = text(answer), properties = own.tags }, told) end) end
-	local pear = add("What is a pear? <b> & 1 < 2", "A *fruit*", { { is = "look", from_byte = 5, to_byte = 7, look = "strong" } })
+	local function add(question, answer, marks) return world.value(function(told) return deck.add_flashcard({ question = text(question, marks), answer = text(answer), properties = own.tags }, told) end) end
+	local pear = add("What is a pear? <b> & 1 < 2", "A *fruit*", { { is = "look", from_byte = 5, to_byte = 7, text_style = "strong" } })
 	eq(plain(pear.question) .. "/" .. plain(pear.answer), "What is a pear? <b> & 1 < 2/A *fruit*", "as it was written")
 	eq(documents.texts(pear.question)[1].marks[1].text_style, "strong", "with its looks")
 	assert(pear.is_due and not pear.comes_back_at_unix_seconds, "a new one")
@@ -101,7 +101,7 @@ function CHECKS_OF.in_notes(world, own, eq)
 	own.own.write("Trees.md", "Above.\n\n" .. wanted:gsub("^%-%-%-.-%-%-%-\n", "#flashcards\n"))
 	world.value(function(told) return all[2].grade("forgotten", told) end)
 	assert(support.files.read_file(own.own.path .. "/Trees.md"):find("another\n<!--SR:!2026-12-26,0,230-->", 1, true), "found again")
-	eq(world.ask(function(told) return own.deck.add_card({ question = text("x"), answer = { text("a")[1], text("b")[1] }, properties = {} }, told) end).is, "failed", "an empty line would end it")
+	eq(world.ask(function(told) return own.deck.add_flashcard({ question = text("x"), answer = { text("a")[1], text("b")[1] }, properties = {} }, told) end).is, "failed", "an empty line would end it")
 end
 
 local tests = neighbors.each(support, IMPLS, CHECKS)

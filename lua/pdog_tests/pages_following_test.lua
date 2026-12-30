@@ -10,7 +10,7 @@ local samples = require("pdog_tests.document_samples")(support)
 local viewings = require("pages.viewing")
 
 local folders = require("folders.folder")
-local LOOK = { text = "#202124", faint = "#5f6368", back = "#ffffff", raised = "#f1f3f4", line = "#dadce0", accent = "#1a5fb4", text_px = 16, families = "sans-serif", fixed_families = "monospace", word = "#1e7a34", number = "#9a3a00", comment = "#6b7075", name = "#1a5fb4", added = "#d8f5dd", removed = "#fbe0e0", marked = "#fff2b8" }
+local LOOK = { text = "#202124", faint = "#5f6368", background_color = "#ffffff", raised = "#f1f3f4", line = "#dadce0", accent = "#1a5fb4", text_px = 16, families = "sans-serif", fixed_families = "monospace", word = "#1e7a34", number = "#9a3a00", comment = "#6b7075", name = "#1a5fb4", added = "#d8f5dd", removed = "#fbe0e0", comment_highlight_color = "#fff2b8" }
 
 local function shown(world, name, reading, most_bytes)
 	local place = world.directory()
@@ -67,7 +67,7 @@ function CHECKS.a_file_that_others_write(world, _, eq)
 	own.following:close()
 	own.write("notes.md", "four\n")
 	local is_later = false
-	world.tools.wake(function() is_later = true end, 300)
+	world.tools.schedule(function() is_later = true end, 300)
 	world.run(function() return is_later end)
 	eq(own.text(), "three")
 end
@@ -77,7 +77,7 @@ function CHECKS.a_page_with_pictures_beside_it(world, _, eq)
 	local inside = world.value(function(told) return own.folder.add_folder("in", told) end)
 	world.value(function(told) return inside.add_file({ name = "a b.png", content = "\137PNG inside" }, told) end)
 	own.write("look.css", "p { color: #ff0000 }")
-	world.value(function(told) return own.folder.add_link({ name = "leads.png", leads_to = "look.css" }, told) end)
+	world.value(function(told) return own.folder.add_link({ name = "leads.png", link_target = "look.css" }, told) end)
 	own.write("page.html", [[<!doctype html><meta charset=windows-1252><link rel=stylesheet href=look.css><details><summary>More</summary>inside</details><p>caf]] .. "\233" .. [[</p>
 <img src="in/a%20b.png?1"><img src="../outside.png"><img src="/etc/hostname"><img src="leads.png"><img src="in/%2e%2e/look.css"><img src="https://example.org/seen.gif"><img src="//example.org/seen.gif">]])
 	own.open()
@@ -90,7 +90,7 @@ function CHECKS.a_page_with_pictures_beside_it(world, _, eq)
 	eq(count, 1, "only what lies beside it")
 	for _, one in ipairs({ "../outside.png", "/etc/hostname", "leads.png", "in/%2e%2e/look.css", "https://example.org/seen.gif", "//example.org/seen.gif" }) do eq(source:find('src="' .. one .. '"', 1, true) ~= nil, true, one) end
 	-- What was unfolded stays so in the next version.
-	local lead = own.viewing:piece(own.viewing:keys()[1]).leads[1]
+	local lead = own.viewing:get_block_layout(own.viewing:keys()[1]).leads[1]
 	own.viewing:press(lead)
 	eq(own.text():find("^More\ninside\ncafé") ~= nil, true)
 	own.write("page.html", "<!doctype html><details><summary>More</summary>inside</details><p>tea</p>")

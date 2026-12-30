@@ -57,7 +57,7 @@ function CHECKS.nothing_is_overwritten(world, own, eq)
 	add(world, folder, "a", "first")
 	local result = world.ask(function(told) return folder.add_file({ name = "a", content = "second" }, told) end)
 	eq(result.is, "failed")
-	assert(result.why:find("already", 1, true), result.why)
+	assert(result.error_message:find("already", 1, true), result.error_message)
 	eq(world.ask(function(told) return folder.add_folder("a", told) end).is, "failed")
 	eq(read(world, list(world, folder).a), "first")
 	world.value(function(told) return folder.add_folder("b", told) end)
@@ -226,7 +226,7 @@ function CHECKS.stopping(world, own, eq)
 	local file = add(world, folder, "a", content)
 	local function stopped_at_once(start) return world.ask(function(told)
 		local running = start(told)
-		world.tools.wake(function() running.stop() running.stop() end, 0)
+		world.tools.schedule(function() running.cancel() running.cancel() end, 0)
 		return running
 	end) end
 	local result = stopped_at_once(file.file.read)
@@ -287,7 +287,7 @@ function CHECKS.writing_in_pieces(world, own, eq)
 		write(world, late, ("x"):rep(size))
 		own.put(name, "by somebody else")
 		eq(world.ask(late.finish).is, "failed")
-		world.value(late.give_up)
+		world.value(late.cancel)
 		eq(read(world, list(world, own.folder)[name]), "by somebody else")
 		local other = again(name, size + 1)
 		write(world, other, ("y"):rep(size))
@@ -299,17 +299,17 @@ function CHECKS.writing_in_pieces(world, own, eq)
 		write(world, other, ("w"):rep(size))
 		own.put(name, "by somebody else again")
 		eq(world.ask(other.finish).is, "failed")
-		world.value(other.give_up)
+		world.value(other.cancel)
 		eq(read(world, list(world, own.folder)[name]), "by somebody else again")
 	end
 	-- Without the size, or with a wrong one.
 	local any = own.folder.add_file_in_pieces
 	local begun = world.ask(function(told) return any({ name = "c", size_bytes = nil }, told) end)
 	eq(begun.is, list(world, own.folder).a.file.is_size_needed_first and "failed" or "done")
-	if begun.is == "done" then world.value(begun.value.give_up) end
+	if begun.is == "done" then world.value(begun.value.cancel) end
 	local given_up = new("c", #piece)
 	write(world, given_up, piece)
-	world.value(given_up.give_up)
+	world.value(given_up.cancel)
 	eq(world.value(new("empty", 0).finish).file.size_bytes, 0)
 	eq(names(world, own.folder), "file a, file b3, file b9437184, file empty")
 	for _, name in ipairs({ "", "..", "a/b" }) do eq(world.ask(function(told) return own.folder.add_file_in_pieces({ name = name, size_bytes = 1 }, told) end).is, "failed", name) end
@@ -358,15 +358,15 @@ function CHECKS.links(world, own, eq)
 	local folder = own.folder
 	local add_link = folder.add_link
 	if not add_link then return end
-	local function new(name, leads_to) return world.ask(function(told) return add_link({ name = name, leads_to = leads_to }, told) end) end
+	local function new(name, leads_to) return world.ask(function(told) return add_link({ name = name, link_target = leads_to }, told) end) end
 	add(world, folder, "a", "1")
 	local inner = world.value(function(told) return folder.add_folder("inner", told) end)
 	add(world, inner, "b", "2")
 	for name, leads_to in pairs({ to_a = "a", to_inner = "inner", nowhere = "../no such <thing>/é", absolute = "/nonexistent" }) do
 		local made = new(name, leads_to)
 		eq(made.is, "done", made.why)
-		eq(made.value.leads_to, leads_to)
-		eq(list(world, folder)[name].leads_to, leads_to)
+		eq(made.value.link_target, leads_to)
+		eq(list(world, folder)[name].link_target, leads_to)
 	end
 	eq(names(world, folder), "file a, folder inner, link absolute, link nowhere, link to_a, link to_inner")
 	eq(new("a", "inner").is, "failed")
@@ -402,7 +402,7 @@ function CHECKS.hearing_of_changes(world, own, eq)
 	local follow = folder.follow_changes
 	if not follow then return end
 	local heard, is_started = {}, false
-	local running = follow({ started = function() is_started = true end, heard = function(name) heard[name] = true end, interrupted = function() end, ended = function(trouble) heard["ended: " .. trouble.is] = true end })
+	local running = follow({ started = function() is_started = true end, on_event = function(name) heard[name] = true end, interrupted = function() end, ended = function(trouble) heard["ended: " .. trouble.is] = true end })
 	world.run(function() return is_started end)
 	local file = add(world, folder, "a", "1")
 	world.run(function() return heard.a end)
@@ -417,7 +417,7 @@ function CHECKS.hearing_of_changes(world, own, eq)
 	heard = {}
 	world.value(list(world, folder).c.remove)
 	world.run(function() return heard.c end)
-	running.stop()
+	running.cancel()
 	heard = {}
 	add(world, folder, "d", "1")
 	eq(next(heard), nil)
@@ -446,13 +446,13 @@ function CHECKS.copying(world, own, eq)
 	local inner = world.value(function(told) return source.add_folder("inner", told) end)
 	local deep = world.value(function(told) return inner.add_folder("deep", told) end)
 	add(world, deep, "b", "2")
-	world.value(function(told) return inner.add_link({ name = "to b", leads_to = "deep/b" }, told) end)
-	world.value(function(told) return deep.add_link({ name = "back", leads_to = "../deep/b" }, told) end)
-	for name, leads_to in pairs({ out = "../large", ["far out"] = "/etc" }) do world.value(function(told) return inner.add_link({ name = name, leads_to = leads_to }, told) end) end
+	world.value(function(told) return inner.add_link({ name = "to b", link_target = "deep/b" }, told) end)
+	world.value(function(told) return deep.add_link({ name = "back", link_target = "../deep/b" }, told) end)
+	for name, leads_to in pairs({ out = "../large", ["far out"] = "/etc" }) do world.value(function(told) return inner.add_link({ name = name, link_target = leads_to }, told) end) end
 	local whole = world.value(function(told) return folders.copy_folder(inner, { folder = folder, name = "whole" }, nil, told) end)
 	if folder.add_link then
 		eq(#whole.losses, 2)
-		for _, loss in ipairs(whole.losses) do eq(loss.what:match("out$") and loss.why, "it points outside of the copied folder") end
+		for _, loss in ipairs(whole.losses) do eq(loss.lost_item_description:match("out$") and loss.reason, "it points outside of the copied folder") end
 		eq(names(world, whole.value), "folder deep, link to b")
 	else
 		eq(#whole.losses, 4)

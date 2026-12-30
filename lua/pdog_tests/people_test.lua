@@ -93,14 +93,14 @@ end
 
 function CHECKS.following(world, own)
 	local heard, is_started = {}, false
-	local running = own.book.follow_changes({ started = function() is_started = true end, interrupted = function() end, heard = function(happening) heard[#heard + 1] = happening.is .. " " .. happening.person.name end })
+	local running = own.book.follow_changes({ started = function() is_started = true end, interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.is .. " " .. happening.person.name end })
 	world.run(function() return is_started end)
 	local person = add(world, own, people.new("A"))
 	world.run(function() return heard[1] end)
 	world.value(function(told) return person.change({ name = "B" }, told) end)
 	world.run(function() return heard[2] end)
 	eq(table.concat(heard, ", "), "added A, changed B")
-	running.stop()
+	running.cancel()
 end
 
 neighbors.add_watched(IMPLS, "in_a_folder", require("people.people_watched").AddressBook, "book")
@@ -154,7 +154,7 @@ function tests.whom_one_has_had_mails_with()
 	local function mail(sender, ...) return { sender = sender, recipients = { ... }, copy_recipients = {} } end
 	local ann, bob, me = { name = "Ann", address = "Ann@example.org" }, { name = "", address = "bob@example.org" }, { name = "Me", address = "me@example.org" }
 	local function later(value) return function(told)
-		world.tools.wake(function() told({ is = "done", value = value }) end, world.tools.now_ms())
+		world.tools.schedule(function() told({ is = "done", value = value }) end, world.tools.now_ms())
 		return { stop = function() end }
 	end end
 	local mailbox = { list_mails = later({ losses = {}, items = { mail(ann, me), mail(bob, me) }, list_more = later({ losses = {}, items = { mail(me, { name = "Bob B.", address = "BOB@example.org" }), mail(nil, { name = "x", address = "undisclosed" }) } }) }) }

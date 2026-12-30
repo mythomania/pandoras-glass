@@ -14,7 +14,7 @@ local function disk()
 		done(true)
 	end, begin = function(name)
 		files[name] = ""
-		return { add = function(text) files[name] = files[name] .. text end, settled = function(done) done(true) end, close = function() end }
+		return { append = function(text) files[name] = files[name] .. text end, call_when_written = function(done) done(true) end, close = function() end }
 	end, remove = function(name) files[name] = nil end, part = function(name, from, count) return files[name] and files[name]:sub(from + 1, from + count) end, list = function()
 		local out = {}
 		for name in pairs(files) do out[#out + 1] = name end

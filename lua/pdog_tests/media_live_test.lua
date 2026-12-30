@@ -54,7 +54,7 @@ end
 function CHECKS.is_stopped(world, of)
 	eq(world.ask(function(told)
 		local running
-		running = of(100).follow({ picture = function() running.stop() end, sound = nil, missed = function() end }, told)
+		running = of(100).follow({ picture = function() running.cancel() end, sound = nil, missed = function() end }, told)
 		return running
 	end).is, "stopped")
 end
@@ -96,7 +96,7 @@ function CHECKS.is_kept(world, of)
 	near(image.values:get(0) / 65535, 1, 0.02)
 	-- Only as much as there's room for.
 	both = world.value(function(told) return live.record_to_memory({ tools = world.tools, memory = memory }, source, { seconds = 60, bytes = 50000 }, told) end)
-	eq(both.losses[1].why, "there's no more room for it")
+	eq(both.losses[1].reason, "there's no more room for it")
 	both = world.value(function(told) return live.record_to_memory({ tools = world.tools, memory = memory }, source, { seconds = 0.5, bytes = 2 ^ 28 }, told) end)
 	near(both.value.seconds, 0.5, 1e-6)
 	eq(#both.losses <= 1, true)

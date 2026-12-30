@@ -71,13 +71,13 @@ function CHECKS.pieces_are_one_film_again(world, recorder)
 	local folder, progress = world.folder(world.directory().path), 0
 	local both = world.value(function(told)
 		local running = recorder.record(wanted(live(world, 1.5), folder), told)
-		running.follow_progress(function(now) progress = now.done end)
+		running.follow_progress(function(now) progress = now.completed_count end)
 		return running
 	end)
 	near(both.value.seconds, 1.5, 0.06)
 	eq(both.value.count_pieces, 4)
 	near(progress, 1.5, 0.06)
-	if not recorder.has_pictures then eq(both.losses[1].what, "the pictures") end
+	if not recorder.has_pictures then eq(both.losses[1].lost_item_description, "the pictures") end
 	local own, count = whole(world, folder)
 	eq(count, 4)
 	check(world, recorder, own, 1.5)
@@ -88,7 +88,7 @@ function CHECKS.stopping_is_how_it_ends(world, recorder)
 	local both = world.value(function(told)
 		local running
 		running = recorder.record(wanted(live(world, 60), folder, { seconds_per_piece = 10 }), told)
-		running.follow_progress(function(now) if now.done > 0.7 then running.stop() end end)
+		running.follow_progress(function(now) if now.completed_count > 0.7 then running.cancel() end end)
 		return running
 	end)
 	assert(both.value.seconds > 0.7 and both.value.seconds < 5, both.value.seconds)
@@ -138,7 +138,7 @@ function CHECKS.what_breaks_in_the_middle(world, recorder)
 	local both = world.value(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.failed("the cable")), folder), told) end)
 	near(both.value.seconds, 1.2, 1e-6)
 	local why
-	for _, loss in ipairs(both.losses) do if loss.what:find("^what came after") then why = loss.why end end
+	for _, loss in ipairs(both.losses) do if loss.lost_item_description:find("^what came after") then why = loss.reason end end
 	eq(why, "the cable")
 	near((whole(world, folder)).seconds, 1.2, 0.06)
 	-- What is there already isn't replaced.

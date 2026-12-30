@@ -99,13 +99,13 @@ function T.what_is_handed_out_leads_no_further()
 		only_functions(ocr.doing("x"), "undo") only_functions(ocr.at(1), "the past") only_functions(store, "the person's store")
 		eq(ocr.by, nil) eq(ocr.for_program, nil) eq(ocr.settle, nil) eq(ocr.find_object(page.id).look().set, nil) eq(ocr.find_object(page.id).look().was, nil)
 		-- Knowing an id or a name is not enough.
-		eq(ocr.find_object(diary.id), nil) eq(ocr.find_object(sword.id), nil) eq(ocr.at(1).thing(diary.id), nil)
+		eq(ocr.find_object(diary.id), nil) eq(ocr.find_object(sword.id), nil) eq(ocr.at(1).find_object(diary.id), nil)
 		local song = store.named("song/1")
 		store.change({ "x" }, function() song.set("title", "Song") end)
 		assert(ocr.named("song/1").id ~= song.id)
 		eq(ocr.named("song/1").text("title"), nil)
 		-- What is found, listed and looked up is only from in here.
-		eq(ocr.find_objects({}).count(), 2) eq(ocr.at(1).find({}).count(), 2) eq(ocr.find_objects({ conditions = text_has("secret") }).count(), 0)
+		eq(ocr.find_objects({}).count(), 2) eq(ocr.at(1).find_objects({}).count(), 2) eq(ocr.find_objects({ conditions = text_has("secret") }).count(), 0)
 		for _, entry in ipairs(ocr.log()) do
 			eq(entry.says, nil, "words of others")
 			for _, id in ipairs(entry.list_changed_object_ids()) do assert(id == page.id or id == mark.id) end
@@ -411,7 +411,7 @@ function T.a_list_gives_all_its_ids_at_once()
 			end
 		end)
 		finish(keeper)
-		for _, query in ipairs({ { kind = "song" }, { kind = "rare" }, { conditions = text_has("song 1") }, { conditions = text_has("nothing") }, {} }) do
+		for _, query in ipairs({ { object_type = "song" }, { object_type = "rare" }, { conditions = text_has("song 1") }, { conditions = text_has("nothing") }, {} }) do
 			local list = store.find_objects(query)
 			local ids = list.ids()
 			eq(#ids, list.count())
@@ -582,10 +582,10 @@ function T.any_earlier_state_can_be_seen_and_brought_back()
 		eq(#page.was("title", 3), 1) eq(#page.was("title", nil, 1), 1) eq(page.was("language")[2].author.program, "ocr")
 		-- A thing.
 		eq(page.at(2).text("title"), "Chapter 3") eq(page.at(2).text("language"), "ja") eq(page.at(1).text("language"), nil) eq(page.at(0).text("title"), nil)
-		eq(#mark.at(2).links("shows"), 1) eq(#mark.at(3).links("shows"), 0) eq(sword.at(2).is_gone(), false) eq(sword.at(3).is_gone(), true)
+		eq(#mark.at(2).links("shows"), 1) eq(#mark.at(3).links("shows"), 0) eq(sword.at(2).is_deleted(), false) eq(sword.at(3).is_deleted(), true)
 		-- Everything.
-		eq(store.at(2).find({ object_type = "page" }).count(), 1) eq(store.at(2).thing(store.at(2).find({ object_type = "page" }).key_at(1)).text("title"), "Chapter 3")
-		eq(store.at(2).find({ object_type = "entry" }).count(), 1) eq(store.at(3).find({ object_type = "entry" }).count(), 0) eq(store.at(0).find({}).count(), 0)
+		eq(store.at(2).find_objects({ object_type = "page" }).count(), 1) eq(store.at(2).find_object(store.at(2).find_objects({ object_type = "page" }).key_at(1)).text("title"), "Chapter 3")
+		eq(store.at(2).find_objects({ object_type = "entry" }).count(), 1) eq(store.at(3).find_objects({ object_type = "entry" }).count(), 0) eq(store.at(0).find_objects({}).count(), 0)
 		eq(store.moment(was[2].time), 1) eq(store.moment(0), 0) eq(store.moment(math.huge), 5)
 		eq(#store.log(), 5) eq(store.log(4, 2)[1].change, 3) eq(#store.log(4, 2), 2) eq(words(store.log()[1].list_changed_object_ids()), later.id)
 		-- Back: one field, all of it, and that taken back again.

@@ -15,7 +15,7 @@ local function open(files, output_error_message)
 	local events = { played = 0 }
 	local output = { problem = output_error_message, keep_ready = function() end, play = function()
 		events.played = events.played + 1
-		return { is_over = false, stop = function() end }
+		return { has_playback_ended = false, stop = function() end }
 	end }
 	local function floats(count) return { size = function() return count end, get = function() return 0 end, set = function() end, copy = function() end, part = function() end } end
 	local viewers = sound_pack.new({ sound_output = output, generate_random_bytes = function(count) return ("\0"):rep(count) end, decode_pack_icon = function(_, _, callback) callback(nil) end, default_folder_viewer = {},
@@ -23,20 +23,20 @@ local function open(files, output_error_message)
 			if source.bytes ~= "sound" then return callback(nil, "not an audio file") end
 			callback({ sounds = { { rate = 1000, channels = 1, length = 1, is_measured = true } }, close = function() end, sound = function(_, _, _, count, callback_samples) callback_samples(floats(count)) end })
 		end } })
-	local reach = { way_beside = function(_, name) return FOLDER .. "/" .. name end, way_of = function(_, _, given) return FOLDER .. "/" .. tostring(given) end,
-		find = function(address, callback)
+	local reach = { create_sibling_address = function(_, name) return FOLDER .. "/" .. name end, create_call_address = function(_, _, given) return FOLDER .. "/" .. tostring(given) end,
+		find_resource = function(address, callback)
 			local name = address:match("([^/]*)$")
 			local content = files[name]
 			if not content then callback(results.failed("not found")) return OPERATION end
-			callback(results.success({ type = "files.file.File", value = { is = "object", fields = { at = address, size_bytes = #content } } }))
+			callback(results.success({ type_name = "files.file.File", value = { is = "object", fields = { at = address, size_bytes = #content } } }))
 			return OPERATION
 		end, call = function(address, _, _, callback)
 			callback(results.success({ value = files[address:match("([^/]*)$")] }))
 			return OPERATION
 		end }
 	local document = { ink = 0xFF000000, pale = 0xFF000000, accent = 0xFF000000, raised = 0xFF000000, line = 0xFF000000, sheet = {} }
-	local context = { reach = reach, types = { ["files.file.File"] = { is = "record", fields = {} } }, kept = keeping.new(), thing = { name = "pack", at = FOLDER }, part = { at = FOLDER },
-		timers = { after = function() return {} end, stop = function() end }, seen = function() return { document = document } end, run = function() end }
+	local context = { resource_client = reach, types = { ["files.file.File"] = { is = "record", fields = {} } }, kept = keeping.new(), resource = { name = "pack", at = FOLDER }, viewed_part = { address = FOLDER },
+		timers = { schedule_after = function() return {} end, cancel_timer = function() end }, get_theme = function() return { document = document } end, run = function() end }
 	local view
 	viewers.pack_folder_viewer.open(context, function(opened) view = opened end)
 	return view, events

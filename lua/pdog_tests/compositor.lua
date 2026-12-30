@@ -317,7 +317,7 @@ function Compositor:open(opts)
 					return true
 				end }
 			end,
-			take = function(fd) return fd end,
+			read_and_close = function(fd) return fd end,
 			close = function() end,
 		},
 		read_keymap = opts.read_keymap, cursor_image = opts.cursor_image or function() end, input_method = opts.input_method,

@@ -11,7 +11,7 @@ local TEXTS = { ["/p/a"] = "use name\nname again\n", ["/p/b"] = "the name\n" }
 -- places: what the Helper finds. trouble: it can't open texts, because of this
 local function world(places, trouble)
 	local own, waiting, now = { said = {}, open = {}, opened = 0, asked = 0 }, {}, 0
-	local tools = { now_ms = function() return now end, wake = function(act, at) waiting[act] = at end }
+	local tools = { now_ms = function() return now end, schedule = function(act, at) waiting[act] = at end }
 	function own.run(ms)
 		local ends = now + ms
 		while true do
@@ -60,8 +60,8 @@ local function world(places, trouble)
 	end
 	return own
 end
-local function place(name, from, line, text) return { name = name, from_byte = from, to_byte = from + 4, seen_place = { line_number = line, line_text = text, name_text = "name" } } end
-local function selected(field) return field.on:selected_text() .. " " .. (field:selection()) end
+local function place(name, from, line, text) return { name = name, from_byte = from, to_byte = from + 4, source_excerpt = { line_number = line, line_text = text, name_text = "name" } } end
+local function selected(field) return field.edited_text:selected_text() .. " " .. (field:selection()) end
 
 T.one_place_in_another_file_and_back = function()
 	local own = world({ place("b", 4, 1, "the name") })
@@ -88,7 +88,7 @@ T.several_places_are_a_list = function()
 	a.help:list_uses()
 	own.run(100)
 	local shown = {}
-	for i, one in ipairs(own.list.items) do shown[i] = one.label .. " | " .. one.note end
+	for i, one in ipairs(own.list.items) do shown[i] = one.label .. " | " .. one.secondary_text end
 	eq(own.list.title .. "\n" .. table.concat(shown, "\n"), "Uses\nuse name | a · Line 1\nname again | a · Line 2\nthe name | b · Line 1", "the list")
 	own.list.items[2].run()
 	eq(selected(a), "name 9", "in the same text")

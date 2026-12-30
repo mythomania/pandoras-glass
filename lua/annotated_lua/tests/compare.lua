@@ -5,7 +5,7 @@ local tree = require("annotated_lua.tests.tree")
 local checker = require("annotated_lua.names")
 
 local nothing = { globals = {}, modules = {} }
-local check_names = checker({ provided = nothing, annotation_names = {}, module_roots = {}, outside = {} }, nothing, {})
+local check_names = checker({ provided = nothing, annotation_names = {}, module_roots = {}, unrestricted_files = {} }, nothing, {})
 
 return function(outside)
 	local compare = { failures = 0, code_limits = 0 }

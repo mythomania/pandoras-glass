@@ -46,7 +46,7 @@ return {
 		local answer, asked = value('{"name":"Ann","old":["An"]}'), nil
 		local connection = { about = own.about, call = function(name, arguments, hearing)
 			asked = name .. json.write({ is = "object", fields = arguments })
-			hearing.ended({ is = "answer", value = answer, notes = {} })
+			hearing.on_ended({ is = "answer", value = answer, notes = {} })
 		end }
 		made.user(connection, { id = "7", order = "UP" }, function(got)
 			eq(got.name .. got.old[1], "AnnAn")

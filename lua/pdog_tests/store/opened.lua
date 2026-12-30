@@ -82,11 +82,11 @@ local OCR = { program = "ocr", version = "1.2 model 4f" }
 -- A page with a mark by the person, and what this links to; and something that nobody else should see.
 local function manga(keeper)
 	local store = keeper.person
-	local page, sword, mark, diary = store.new(), store.new(), store.new(), store.new()
+	local page, sword, mark, diary = store.create_object(), store.create_object(), store.create_object(), store.create_object()
 	store.change({ "begin" }, function()
 		page.set("kind", "page") page.set("title", "Chapter 3") page.set("number", 7)
 		sword.set("kind", "entry") sword.set("title", "Sword") sword.set("text", "about the sword")
-		mark.set("kind", "part") mark.set_link("of", page) mark.add("shows", sword, "a")
+		mark.set("kind", "part") mark.set_link("of", page) mark.add_object_link("shows", sword, "a")
 		diary.set("title", "Diary") diary.set("text", "secret")
 	end)
 	return page, sword, mark, diary
@@ -139,7 +139,7 @@ local function titles(store, list)
 		local id = list.key_at(i)
 		assert(not seen[id], "twice")
 		seen[id] = true
-		all[i] = store.thing(id).text("title")
+		all[i] = store.find_object(id).text("title")
 	end
 	return table.concat(all, ","), #all
 end

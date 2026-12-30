@@ -21,7 +21,7 @@ local basis = outside.cache()
 
 -- What is asked at the same time takes turns, as the event loop of a program does it.
 local waiting = {}
-local tools = { now_ms = function() return 0 end, wake = function(f) waiting[#waiting + 1] = f end }
+local tools = { now_ms = function() return 0 end, schedule = function(f) waiting[#waiting + 1] = f end }
 local function new_store()
 	local entries, store = {}, {}
 	for name, field in pairs(basis or {}) do
@@ -69,7 +69,7 @@ local function answer_of(begin)
 end
 local function value_of(begin)
 	local answer = answer_of(begin)
-	return assert(answer.value, answer.why)
+	return assert(answer.value, answer.error_message)
 end
 
 local failures = 0
@@ -88,7 +88,7 @@ local function shown_places(places)
 	return table.concat(list, " ")
 end
 local function shown_answer(answer)
-	return answer.is == "done" and shown_places(answer.value) or answer.is .. ": " .. answer.why
+	return answer.is == "done" and shown_places(answer.value) or answer.is .. ": " .. answer.error_message
 end
 local function shown_problems(list, is_raw, size)
 	local all = {}
@@ -216,7 +216,7 @@ local function check_folder(saved, paths, most_names)
 			local text, answers = now[path], 0
 			opened[path].explain(random(#text + 1) - 1, function() answers = answers + 1 end)
 			opened[path].find_uses(random(#text + 1) - 1, function() answers = answers + 1 end)
-			opened[path].list_problems(function() answers = answers + 1 end).stop()
+			opened[path].list_problems(function() answers = answers + 1 end).cancel()
 			for _ = 1, random(4) do
 				table.remove(waiting, 1)()
 			end
@@ -248,7 +248,7 @@ local function check_folder(saved, paths, most_names)
 					local wanted = answer_of(function(told) other[name](at, told) end)
 					local first, second = name == "explain" and found.value or shown_answer(found), name == "explain" and wanted.value or shown_answer(wanted)
 					if first ~= second then
-						fail("step " .. step .. ", " .. name .. " in " .. path .. " at " .. at, first or found.why, "instead of", second or wanted.why)
+						fail("step " .. step .. ", " .. name .. " in " .. path .. " at " .. at, first or found.error_message, "instead of", second or wanted.error_message)
 					end
 				end
 			end

@@ -226,7 +226,7 @@ function OF_FILMS.broken_ones(world, opener, own)
 	local running
 	local result = world.ask(function(told)
 		running = opener.open(file_of(world, FOLDER .. "small.mkv"), told)
-		world.tools.wake(function() running.stop() end, world.tools.now_ms() + 2)
+		world.tools.schedule(function() running.cancel() end, world.tools.now_ms() + 2)
 	end)
 	eq(result.is, "stopped")
 	empties(world, own)

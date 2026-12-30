@@ -50,8 +50,8 @@ local HTML = [[<!doctype html><title>x</title><h1>Winter storage</h1>
 <p>Last words: שלום עולם and more.<sup><a href="#n1">1</a></sup></p><ol><li id="n1">The note says dahlia, too. <a href="#x">↩</a></li></ol>
 <script>document.title = "ran"</script><img src="https://example.org/seen.gif">]]
 
-local LOOK = { text = "#202124", faint = "#5f6368", back = "#ffffff", raised = "#f1f3f4", line = "#dadce0", accent = "#1a5fb4", text_px = 16, families = "sans-serif", fixed_families = "monospace", word = "#1e7a34", number = "#9a3a00", comment = "#6b7075", name = "#1a5fb4", added = "#d8f5dd",
-	removed = "#fbe0e0", marked = "#fff2b8" }
+local LOOK = { text = "#202124", faint = "#5f6368", background_color = "#ffffff", raised = "#f1f3f4", line = "#dadce0", accent = "#1a5fb4", text_px = 16, families = "sans-serif", fixed_families = "monospace", word = "#1e7a34", number = "#9a3a00", comment = "#6b7075", name = "#1a5fb4", added = "#d8f5dd",
+	removed = "#fbe0e0", comment_highlight_color = "#fff2b8" }
 
 local KINDS = {
 	page = function(_, text) return { is = "page", html = text or HTML } end,
@@ -228,12 +228,12 @@ end
 function CHECKS.as_a_web_page(world, source, eq)
 	local PNG = "\137PNG\r\n\26\n and so on"
 	local own = shown(world, source, { load = function(wanted, told)
-		if wanted.address == "bulbs.png" then world.tools.wake(function() told({ is = "done", value = PNG }) end, 1) else world.tools.wake(function() told({ is = "failed", why = "no" }) end, 1) end
+		if wanted.address == "bulbs.png" then world.tools.schedule(function() told({ is = "done", value = PNG }) end, 1) else world.tools.schedule(function() told({ is = "failed", why = "no" }) end, 1) end
 		return { stop = function() end }
 	end })
 	own.viewing:html()
 	local version, done = own.viewing.version, false
-	world.tools.wake(function() done = true end, 20)
+	world.tools.schedule(function() done = true end, 20)
 	world.run(function() return done end)
 	local text, links = require("pages.framed").html(own.viewing:html(), "/shown/abc/")
 	eq(text:find("data:image/png;base64,iVBORw0KGgoaCiBhbmQgc28gb24=", 1, true) ~= nil or text:find("data:image/png;base64,", 1, true) ~= nil, true, "the picture is in it")
@@ -313,7 +313,7 @@ function CHECKS.searched(world, source, eq)
 	local by_name = { bulbs = ours.part, long = long.part }
 	local all = support.fonts("C")
 	local person, kept = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false), keeping.new(nil)
-	local page = { title = "Notes", look = require("ui.looks").sheet({}), top = {}, main = { kind = "group", key = "all", children = {
+	local page = { title = "Notes", style_sheet = require("ui.looks").sheet({}), top = {}, main = { kind = "group", key = "all", children = {
 		{ kind = "document", key = "one", document = "bulbs", label = "Bulbs" }, { kind = "document", key = "two", document = "long", label = "The UI" } } } }
 	ours.part.options.ui_state, long.part.options.ui_state = kept, kept:get_scoped_state("long")
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 700, h = 600, clock = { now = 0 },
@@ -391,7 +391,7 @@ function CHECKS.in_a_page_of_ours(world, source, eq)
 	local function page_of(is_main)
 		local text = { kind = "text", key = "text", text = "Beside it" }
 		local document = { kind = "document", key = "text of it", document = "bulbs", label = "Bulbs" }
-		return { title = "Notes", look = require("ui.looks").sheet({}), top = { text }, main = is_main and document or { kind = "group", key = "all", children = { document } } }
+		return { title = "Notes", style_sheet = require("ui.looks").sheet({}), top = { text }, main = is_main and document or { kind = "group", key = "all", children = { document } } }
 	end
 	for _, is_main in ipairs({ true, false }) do
 		-- Where one is in it is kept, so each gets its own.

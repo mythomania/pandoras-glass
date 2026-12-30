@@ -191,7 +191,7 @@ end
 local function new_player(pack, random_integer)
 	local played, stopped = {}, {}
 	local output = { play = function(_, sound)
-		local playing_sound = { is_over = false, number = #played + 1 }
+		local playing_sound = { has_playback_ended = false, number = #played + 1 }
 		function playing_sound.stop() playing_sound.is_over = true stopped[#stopped + 1] = playing_sound.number end
 		played[#played + 1] = sound.rate
 		return playing_sound

@@ -12,7 +12,7 @@ local SCHEMA = '{ "type": "object", "properties": { "color": { "enum": ["red", "
 -- A function that asks a TextHelping and returns the answer, and which schemas were asked for.
 local function made(own)
 	local waiting, asked = {}, {}
-	local tools = { now_ms = support.now_ms, wake = function(act, at) waiting[act] = at end }
+	local tools = { now_ms = support.now_ms, schedule = function(act, at) waiting[act] = at end }
 	local texts = helping_texts(device_helpers(tools, { settings = function() return own end, list = function() return nil end, kept = function(address)
 		asked[#asked + 1] = address
 		return address == "https://example.com/s.json" and SCHEMA or nil

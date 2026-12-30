@@ -17,7 +17,7 @@ local function file_of(bytes)
 		close = function() end,
 		bytes = function(_, from, count)
 			local first = math.min(from, #bytes)
-			return view:part(first, math.min(count, #bytes - first))
+			return view:subarray(first, math.min(count, #bytes - first))
 		end,
 	}
 end

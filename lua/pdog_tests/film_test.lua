@@ -242,7 +242,7 @@ T.lines_of_subtitles = function()
 	local all = assert(lines(film, 1, -5, 1e9))
 	eq(#all, 40)
 	for i, line in ipairs(all) do
-		assert(near(line.at, (i - 1) * 5 + 1, 1e-9) and near(line.length, (i - 1) % 10 == 0 and 8 or 2, 1e-9))
+		assert(near(line.start_seconds, (i - 1) * 5 + 1, 1e-9) and near(line.length, (i - 1) % 10 == 0 and 8 or 2, 1e-9))
 		eq(#line.parts, 2) eq(line.parts[2].italic, true) eq(line.parts[2].text, tostring(i - 1)) eq(line.place, 2)
 	end
 	-- The second ones, asked for at the same time as pictures.
@@ -276,7 +276,7 @@ T.subtitles_in_a_file_of_their_own = function()
 	end))
 	eq(film.pictures, nil) eq(#film.sounds, 0)
 	local found = assert(lines(film, 1, 0, 100))
-	eq(#found, 2) eq(found[1].at, 5.5) eq(found[1].length, 1.5)
+	eq(#found, 2) eq(found[1].start_seconds, 5.5) eq(found[1].length, 1.5)
 	eq(found[1].text, "A } \195\164") eq(found[2].text, "two\nlines")
 	eq(found[2].parts[1].bold, true) eq(found[2].parts[2].bold, false)
 	film:close()
@@ -346,7 +346,7 @@ T.subtitles_that_are_pictures = function()
 		eq(#found, 4)
 		for i, line in ipairs(found) do
 			local n = i - 1
-			assert(near(line.at, 2 * n + track - 1, 0.0011))
+			assert(near(line.start_seconds, 2 * n + track - 1, 0.0011))
 			eq(line.text, "") eq(#line.parts, 0)
 			local one = line.pictures[1]
 			if n < 3 or track == 1 then
@@ -385,7 +385,7 @@ T.subtitles_that_are_pictures = function()
 		local found, why = lines(film, 1, 0, 100)
 		eq(found, nil) eq(why, "the subtitles are too large")
 		local some = assert(lines(film, 1, 10, 13))
-		eq(#some, 2) eq(some[1].at, 10) eq(some[2].at, 12) eq(some[1].pictures[1].w, 4000) eq(some[1].length, 2)
+		eq(#some, 2) eq(some[1].start_seconds, 10) eq(some[2].start_seconds, 12) eq(some[1].pictures[1].w, 4000) eq(some[1].length, 2)
 	end
 	film:close()
 	-- Its data are damaged: what can be read is there, and the film goes on.

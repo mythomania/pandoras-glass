@@ -186,7 +186,7 @@ function M.new(support)
 		end
 		function own.stop()
 			if ended then return end
-			run:cancel()
+			run:stop()
 			world.run(function() return ended end)
 		end
 		function own.said() return said end

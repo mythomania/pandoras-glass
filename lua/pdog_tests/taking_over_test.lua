@@ -30,10 +30,10 @@ local function written_in(folder)
 		done(true)
 	end, begin = function(name)
 		local all = ""
-		return { add = function(text)
+		return { append = function(text)
 			all = all .. text
 			assert(disk.replace_file(folder .. "/" .. name, all))
-		end, settled = function(done) done(true) end, close = function() end }
+		end, call_when_written = function(done) done(true) end, close = function() end }
 	end, remove = function(name) disk.remove(folder .. "/" .. name) end, list = function()
 		local out = {}
 		for i, one in ipairs(disk.list(folder)) do out[i] = one.name end
@@ -97,7 +97,7 @@ local function draft(folder, name, text)
 end
 local function contents(folder)
 	local out = {}
-	for _, one in ipairs(disk.list(folder) or {}) do if one.kind ~= "dir" then out[disk.read_file(folder .. "/" .. one.name)] = one.name end end
+	for _, one in ipairs(disk.list(folder) or {}) do if one.file_type ~= "dir" then out[disk.read_file(folder .. "/" .. one.name)] = one.name end end
 	return out
 end
 local function computer(files)

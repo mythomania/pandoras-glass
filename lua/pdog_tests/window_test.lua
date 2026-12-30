@@ -70,7 +70,7 @@ function T.a_buffer_shows_the_picture()
 		end
 		eq(before and before:bytes():text(0, before:size() * 4), was, "what is shown while frame " .. i .. " is drawn")
 		list:replay(s, 0, 0, 1, support.glyphs())
-		win:show(list, rects)
+		win:present_frame(list, rects)
 		local shown = comp:shown()
 		assert(shown ~= before, "another buffer")
 		eq(shown:bytes():text(0, s.w * s.h * 4), s.px:bytes():text(0, s.w * s.h * 4), "frame " .. i)
@@ -88,7 +88,7 @@ function T.a_buffer_holds_the_last_frame()
 		more:group(list, {})
 		more:fill(i - 1, 0, 1, 1, 0xff000000 + i)
 		list = more
-		win:show(list, { { i - 1, 0, i, 1 } })
+		win:present_frame(list, { { i - 1, 0, i, 1 } })
 		for x = 0, i - 1 do eq(comp:shown():get(x) % 2 ^ 24, x + 1, "pixel " .. x .. " of frame " .. i) end
 		comp:frame()
 		comp:release()

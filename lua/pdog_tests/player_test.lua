@@ -30,7 +30,7 @@ end
 local speaker = {}
 function speaker:play(sound, options)
 	local one = { sound = sound, volume = options.volume, place = 0, sent = 0, samples = {}, is_stopped = false }
-	function one:heard() return self.place end
+	function one:get_position_samples() return self.place end
 	function one:stop() self.is_stopped = true end
 	function one:set_volume(volume) self.volume = volume end
 	self.playing, self.count = one, (self.count or 0) + 1
@@ -72,7 +72,7 @@ local function which(shown)
 end
 -- Waits until picture n is the one that's seen.
 local function see(player, n)
-	wait_for(function() return which((player:now())) == n end, "picture " .. n)
+	wait_for(function() return which((player:get_current_frame())) == n end, "picture " .. n)
 end
 -- The picture of small.mkv, whose times are whole milliseconds, that is seen after so many seconds.
 local function seen_at(at)

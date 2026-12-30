@@ -42,7 +42,7 @@ end
 local order = {}
 local function read(path) return SOURCES[path] end
 local config = { provided = outside.names, annotation_names = require("pdog.conventions").annotation_names,
-	module_roots = { { "", "" } }, outside = {} }
+	module_roots = { { "", "" } }, unrestricted_files = {} }
 local check = checker(config, outside.names, { "main.lua", "things.lua" }, read, true)
 check("main.lua")
 for index, path in ipairs(check.checked()) do

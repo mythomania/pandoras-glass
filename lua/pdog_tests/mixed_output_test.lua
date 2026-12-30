@@ -11,18 +11,18 @@ local RATE = 48000
 local function made(options)
 	local own = { out = { {}, {} }, can_open = true, opened = 0, is_open = false, logged = {}, now = 1000 }
 	local waiting = {}
-	local tools = { now_ms = function() return own.now end, wake = function(f, time) waiting[f] = time end }
+	local tools = { now_ms = function() return own.now end, schedule = function(f, time) waiting[f] = time end }
 	local lines = { name = "made up", open = function(wanted, told)
 		return results.deliver_later(tools, function(result)
 			if result.is ~= "done" then return told(result) end
-			if not own.can_open then return told({ is = "not now", why = "somebody else has it" }) end
+			if not own.can_open then return told({ is = "not now", error_message = "somebody else has it" }) end
 			own.opened, own.is_open = own.opened + 1, true
 			local buffer, size = {}, math.floor(wanted.delay_ms * RATE / 1000)
 			local follower
 			local line = { samples_per_second = RATE, channels = wanted.channels, is_alone = true, knows_delay = function() return true end, find_delay_samples = function() return #buffer end, close = function() own.is_open = false end }
 			function line.follow(given)
 				follower = given
-				return { stop = function() follower = nil end }
+				return { cancel = function() follower = nil end }
 			end
 			function line.write(samples, count)
 				count = math.min(count, size - #buffer, options and options.takes or count)
@@ -37,7 +37,7 @@ local function made(options)
 				end
 				for i = count + 1, #buffer do rest[#rest + 1] = buffer[i] end
 				buffer = rest
-				if follower and size > #buffer then follower.heard({ is = "room", samples = size - #buffer }) end
+				if follower and size > #buffer then follower.on_event({ is = "room", samples = size - #buffer }) end
 			end
 			own.break_line = function()
 				own.is_open, own.play = false, nil

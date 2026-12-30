@@ -10,9 +10,9 @@ local memory, eq = support.memory, support.eq
 local function speakers(world)
 	local speaker = { count = 0 }
 	function speaker:play(sound, options)
-		local from = options.from or 0
+		local from = options.start_sample or 0
 		local one = { sound = sound, volume = options.volume, from = from, place = from, sent = from, samples = {}, is_stopped = false }
-		function one:heard() return self.place end
+		function one:get_position_samples() return self.place end
 		function one:stop() self.is_stopped = true end
 		function one:set_volume(volume) self.volume = volume end
 		self.playing, self.count = one, self.count + 1
@@ -39,7 +39,7 @@ local function own_play(world, film, speaker, painter)
 	return assert(own_player({ tools = world.tools, memory = memory, painter = painter or require("media.own_painter")(world.tools, memory, nil), mixer = require("media.own_mixer")(world.tools, memory), sound = speaker, scale = 1 }, film))
 end
 local function open(world, speaker, name, folder)
-	local opener = world.library_opener(world.directory().path, require("film.player")({ memory = memory, sound = speaker, schedule = world.tools.wake, now_ms = support.now_ms }))
+	local opener = world.library_opener(world.directory().path, require("film.player")({ memory = memory, sound = speaker, schedule = world.tools.schedule, now_ms = support.now_ms }))
 	local file = world.value(function(told) return folders.get_entry(world.folder(folder or support.root .. "/data/tests/film"), name, told) end).file
 	return world.value(function(told) return opener.films.open(file, told) end).value
 end

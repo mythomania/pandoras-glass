@@ -180,7 +180,7 @@ function T.a_picture_made_of_tiles()
 		is_near(at(image, x, 24), COLORS[i % 2 == 1 and "B" or "W"], 3, "below, " .. x)
 	end
 	-- Across the seam.
-	local some = read(picture, { part = { x = 40, y = 3, width = 17, height = 5 } })
+	local some = read(picture, { crop_rectangle = { x = 40, y = 3, width = 17, height = 5 } })
 	for y = 0, 4 do
 		for x = 0, 16 do is_near(at(some, x, y), at(image, x + 40, y + 3), 0, "a part at " .. x .. " " .. y) end
 	end
@@ -320,7 +320,7 @@ function T.each_way_that_a_picture_can_be_turned()
 		has(read(picture, { fit = { width = 16, height = 16 } }), wanted, "small, way " .. way)
 		-- Any part has the pixels of the whole.
 		local part = { x = 5, y = 9, width = 23, height = 11 }
-		local some = read(picture, { part = part })
+		local some = read(picture, { crop_rectangle = part })
 		for y = 0, 10 do
 			for x = 0, 22 do is_near(at(some, x, y), at(all, x + 5, y + 9), 0, "way " .. way .. " at " .. x .. " " .. y) end
 		end
@@ -348,8 +348,8 @@ function T.sizes()
 		assert(why:find(wanted, 1, true), why)
 	end
 	refused({ number = 1 }, "the number of a picture can't be 1")
-	refused({ part = { x = 40, y = 0, width = 9, height = 1 } }, "the width of a part can't be 9")
-	refused({ part = { x = 0.5, y = 0, width = 9, height = 1 } }, "the left of a part can't be 0.5")
+	refused({ crop_rectangle = { x = 40, y = 0, width = 9, height = 1 } }, "the width of a part can't be 9")
+	refused({ crop_rectangle = { x = 0.5, y = 0, width = 9, height = 1 } }, "the left of a part can't be 0.5")
 	refused({ size = { width = 2 ^ 20, height = 2 ^ 20 } }, "an image can't have 1048576x1048576 pixels")
 	refused({ size = { width = 0, height = 5 } }, "the width of an image can't be 0")
 	has(read(picture), "RGBW", "after what was refused")
@@ -434,7 +434,7 @@ end
 
 function T.pixels_of_one_bit()
 	local picture = open("bits.bmp")
-	local some = read(picture, { part = { x = 3, y = 1, width = 5, height = 4 } })
+	local some = read(picture, { crop_rectangle = { x = 3, y = 1, width = 5, height = 4 } })
 	for y = 0, 3 do
 		for x = 0, 4 do eq(at(some, x, y)[2], x == 0 and y == 1 and 0 or 255) end
 	end

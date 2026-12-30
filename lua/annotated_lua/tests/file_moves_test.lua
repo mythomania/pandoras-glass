@@ -1,7 +1,7 @@
 -- file_moves_test.lua: what file_moves.lua moves, rewrites and refuses, with files in memory.
 local outside = ...
 local new_file_moves = require("annotated_lua.file_moves")
-local repository = { provided = require("annotated_lua.luajit"), annotation_names = {}, outside = {}, module_roots = { { "lua/a_tests/", "lua/", "lua/a_tests/" }, { "lua/", "lua/" } } }
+local repository = { provided = require("annotated_lua.luajit"), annotation_names = {}, unrestricted_files = {}, module_roots = { { "lua/a_tests/", "lua/", "lua/a_tests/" }, { "lua/", "lua/" } } }
 local tests, failures = 0, 0
 
 local function expect(name, list, sources, expected)

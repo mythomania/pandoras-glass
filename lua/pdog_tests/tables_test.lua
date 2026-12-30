@@ -41,7 +41,7 @@ end
 local function sqlite(world, path)
 	path = path or world.directory().path .. "/a b.db"
 	local start = require("apart.libraries").libraries({ c = world.c, memory = world.memory, architecture = support.architecture, root = assert(support.files.realpath(support.root)), socket = world.sockets, now_ms = support.now_ms, log = function() end })
-	return { tools = world.tools, asking = require("tables.sqlite_apart").new({ event_loop = world.tools, start = start, library = assert(support.files.realpath(support.SQLITE)), files = support.files, path = path }) }, path
+	return { event_loop = world.tools, database_client = require("tables.sqlite_apart").new({ event_loop = world.tools, start = start, library = assert(support.files.realpath(support.SQLITE)), files = support.files, path = path }) }, path
 end
 -- As another program does it.
 local function by_another(path)
@@ -71,7 +71,7 @@ function IMPLS.sqlite_with_a_key(world)
 	return { tables = made, name = "fruit", removes = true, bytes = true, large = true, is_sorted = true, other = function() return require("tables.sqlite").tables(options) end }
 end
 
-local function archive_tools(world) return { now_ms = world.tools.now_ms, wake = world.tools.wake, unix_time = world.tools.unix_time, memory = support.memory } end
+local function archive_tools(world) return { now_ms = world.tools.now_ms, schedule = world.tools.schedule, unix_time = world.tools.unix_time, memory = support.memory } end
 -- An archive that is made with our own ZIP, from an empty one.
 local function archived(world, files)
 	local empty = world.value(function(told) return archives.open(archive_tools(world), "PK\5\6" .. ("\0"):rep(18), told) end)
@@ -210,10 +210,10 @@ function CHECKS.any_place_in_any_order(world, own, eq)
 	for _, case in ipairs({ { conditions = {}, order = {} }, { conditions = { { is = "text has", text = "HIR" } }, order = {} }, { conditions = {}, order = { { column = "count", is_descending = false }, { column = "name", is_descending = true } } },
 		{ conditions = { { is = "not", condition = { is = "text is", name = "name", text = "n0003" } } }, order = { { column = note, is_descending = true } } } }) do
 		local function read(place, first, last)
-			return world.value(function(told) return table_.read_rows({ conditions = case.conditions, order = case.order, place = place, count = 7, from_column = first, to_column = last }, told) end)
+			return world.value(function(told) return table_.read_rows({ conditions = case.conditions, order = case.order, row_position = place, count = 7, from_column = first, to_column = last }, told) end)
 		end
 		local all, part = {}, read({ is = "first" })
-		eq(tostring(part.is_first) .. part.from, "true0", "the beginning")
+		eq(tostring(part.is_first) .. part.start_fraction, "true0", "the beginning")
 		while true do
 			for _, row in ipairs(part.rows) do all[#all + 1] = row end
 			if part.is_last then break end
@@ -233,11 +233,11 @@ function CHECKS.any_place_in_any_order(world, own, eq)
 		eq(keys(read({ is = "before", key = all[4].key }).rows), keys(some(1, 3)), "fewer before")
 		eq(read({ is = "before", key = all[4].key }).is_first, true, "none before these")
 		eq(keys(read({ is = "from", key = all[50].key }).rows), keys(some(50, 56)), "from")
-		for i = 2, #all do assert(all[i].at > all[i - 1].at, "each is further on than the one before it") end
+		for i = 2, #all do assert(all[i].sort_position > all[i - 1].sort_position, "each is further on than the one before it") end
 		-- One that doesn't meet them: next to where it would be.
 		if #case.conditions > 0 then
 			local every, at = {}, {}
-			local first = world.value(function(told) return table_.read_rows({ conditions = {}, order = case.order, place = { is = "first" }, count = 1000 }, told) end).rows
+			local first = world.value(function(told) return table_.read_rows({ conditions = {}, order = case.order, row_position = { is = "first" }, count = 1000 }, told) end).rows
 			for i, row in ipairs(all) do at[row.key] = i end
 			for i, row in ipairs(first) do if not at[row.key] and #row.values > 0 then every[#every + 1] = i end end
 			for _, i in ipairs({ every[1], every[math.ceil(#every / 2)], every[#every] }) do
@@ -248,15 +248,15 @@ function CHECKS.any_place_in_any_order(world, own, eq)
 				eq(keys(read({ is = "before", key = first[i].key }).rows), keys(some(math.max(1, behind - 7), behind - 1)), "before it")
 			end
 		end
-		local about = read({ is = "about", part = 0.5 })
-		assert(about.from > 0.4 and about.to < 0.6 and #about.rows == 7, "the middle: " .. about.from)
+		local about = read({ is = "about", fraction = 0.5 })
+		assert(about.start_fraction > 0.4 and about.end_fraction < 0.6 and #about.rows == 7, "the middle: " .. about.start_fraction)
 		eq(shown(read({ is = "from", key = all[50].key }, 2, 2).rows[1].values), shown({ all[50].values[2] }), "one column")
 		for i, one in ipairs(case.order) do
 			local number
 			for k, column in ipairs(table_.columns) do if column.id == one.column then number = k end end
 			local column, had_nothing = table_.columns[number], false
 			for k = 2, i == 1 and #all or 0 do
-				local a, b = tables.read(all[k - 1].values[number], column.reads), tables.read(all[k].values[number], column.reads)
+				local a, b = tables.read(all[k - 1].values[number], column.interpreted_type), tables.read(all[k].values[number], column.interpreted_type)
 				had_nothing = had_nothing or tables.get_value_type(a) == "nothing"
 				if had_nothing then eq(tables.get_value_type(b), "nothing", "nothing comes last") elseif tables.get_value_type(b) ~= "nothing" then assert(tables.compare(a, b) * (one.is_descending and -1 or 1) <= 0, "in order") end
 			end
@@ -302,7 +302,7 @@ function CHECKS.kinds_of_values(world, own, eq)
 		local can = false
 		for _, one in ipairs(kinds) do can = can or one == kind end
 		local result = world.ask(function(told) return own.tables.change({ of(own.name, { added = { { values = { "the " .. kind, value, "x_x0041_" } } } }) }, told) end)
-		eq(result.is, can and "done" or "failed", kind .. ": " .. (result.why or ""))
+		eq(result.is, can and "done" or "failed", kind .. ": " .. (result.error_message or ""))
 		if result.is == "done" then
 			local row = row_with(rows_of(world, table_of(world, own)), "the " .. kind)
 			local got = row.values[2]
@@ -342,7 +342,7 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 		eq(at, 0, "all of them")
 		for i, row in ipairs(out) do
 			eq(read({ is = "from", key = row.key }).rows[1].key, row.key, "from this one")
-			if i > 1 then assert(row.at > out[i - 1].at, "further on") end
+			if i > 1 then assert(row.sort_position > out[i - 1].sort_position, "further on") end
 		end
 		local count = world.value(function(told) return changed.table.count_rows({}, told) end)
 		for i = #out, 1, -1 do if is_blank(out[i]) then table.remove(out, i) end end
@@ -356,7 +356,7 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	end
 	local first = all()
 	local before = said(first)
-	local function put(row, column, value) return { row = row, first = 1, column = column, value = held(own, { value })[1] } end
+	local function put(row, column, value) return { row = row, first_value_column = 1, column = column, value = held(own, { value })[1] } end
 	local plum, pear, n5 = row_with(first, "Plum"), row_with(first, "Pear"), row_with(first, "n0005")
 	assert(changed:set("typing", { put(plum, 2, 99), put(pear, 3, "sweet") }))
 	eq(shown(changed:renew(plum).values), shown(held(own, { "Plum", 99, "" })), "a row that was read before")
@@ -411,8 +411,8 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	change(world, other, { of(own.name, { changed = { to(own, theirs, { "Fig", NOTHING, "theirs" }) } }) })
 	local refused = world.ask(function(told) return changed:save(told) end)
 	if refused.is == "failed" and changed.conflict_count == 0 then refused = world.ask(function(told) return changed:save(told) end) end
-	eq(refused.is .. changed.conflict_count, "failed1", "nothing is written: " .. (refused.why or ""))
-	eq(tables.text(row_with(all(), "Fig").unsaved.others[3]), "theirs", "what is there now")
+	eq(refused.is .. changed.conflict_count, "failed1", "nothing is written: " .. (refused.error_message or ""))
+	eq(tables.text(row_with(all(), "Fig").unsaved.conflicting_values_by_column[3]), "theirs", "what is there now")
 	eq(row_with(rows_of(world, table_of(world, own)), "Fig").values[3], "theirs", "it stays")
 	changed:resolve_conflicts(nil, true)
 	eq(world.ask(function(told) return changed:save(told) end).is, "done", "with both")
@@ -570,7 +570,7 @@ tests.formulas_and_moments_in_excel = with_world(function(world, eq)
 	local function rows_now() return rows_of(world, table_of(world, own)) end
 	local rows = rows_now()
 	eq(#rows, 3, "a row with nothing but looks is none")
-	eq(shown(rows[1].values) .. rows[1].looks[2].text .. rows[1].looks[3].text, "text:Pear|number:3|moment:2024-02-29 12:00:003.00 days2024-02-29 12:00", "a moment, and how it's written")
+	eq(shown(rows[1].values) .. rows[1].cell_styles[2].text .. rows[1].cell_styles[3].text, "text:Pear|number:3|moment:2024-02-29 12:00:003.00 days2024-02-29 12:00", "a moment, and how it's written")
 	eq(shown(rows[2].values) .. rows[2].values[2].source, "text:sum|formula:6|formula:4B2*2", "a formula and its result")
 	eq(tables.text(rows[3].values[1]), "1900-01-01", "the first day of Excel")
 	eq(tables.text(rows[3].values[2]), "false", "a result that is false isn't none")
@@ -594,7 +594,7 @@ tests.a_sheet_written_otherwise = with_world(function(world, eq)
 	local table_ = table_of(world, own)
 	eq(shown(rows_of(world, table_)[1].values), "text:1 < 2|number:5", "read")
 	local shape, extras = world.value(table_.read_shape), world.value(table_.read_extras)
-	eq(("%s %s %s %s"):format(shape.widths[3], shape.rows_in_sight, shape.columns_in_sight, extras.merged[1].to_column), "20.5 2 1 2", "its shape")
+	eq(("%s %s %s %s"):format(shape.column_widths_in_characters[3], shape.frozen_row_count, shape.columns_in_sight, extras.merged[1].to_column), "20.5 2 1 2", "its shape")
 	eq(world.ask(function(told) return own.tables.change({ of(own.name, { added = { { values = { "x" } } } }) }, told) end).is, "failed", "but not changed")
 	local seen = world.value(function(told) return table_.first_row_as_names(false, told) end)
 	eq(seen.columns[1].id .. seen.columns[1].letter .. #rows_of(world, seen), "AA2", "the first row as one like the others")
@@ -628,14 +628,14 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 	local names, opened, grid = {}, nil, nil
 	local function made()
 		return { name = "x", columns = columns, kinds = KINDS, removes = false, count_rows = function(_, told) return results.deliver_later(world.tools, told, results.success(#rows)) end, read_rows = function(asked, told)
-			local out, is_on = {}, asked.place.is ~= "from"
+			local out, is_on = {}, asked.row_position.is ~= "from"
 			for i, row in ipairs(rows) do
-				is_on = is_on or row.key == asked.place.key
+				is_on = is_on or row.key == asked.row_position.key
 				local values, looks = {}, {}
 				for k = asked.from_column or 1, asked.to_column or #columns do values[#values + 1], looks[#looks + 1] = row.values[k], row.looks and row.looks[k] or {} end
-				if is_on then out[#out + 1] = { key = row.key, at = i, values = values, looks = looks } end
+				if is_on then out[#out + 1] = { key = row.key, sort_position = i, values = values, cell_styles = looks } end
 			end
-			return results.deliver_later(world.tools, told, results.success({ rows = out, from = 0, to = 1, is_first = true, is_last = true }))
+			return results.deliver_later(world.tools, told, results.success({ rows = out, start_fraction = 0, end_fraction = 1, is_first = true, is_last = true }))
 		end }
 	end
 	grid = require("ui.grid").new({ event_loop = world.tools, table = made(), open = function(key, column) opened = key .. column end, table_writer = { set = function(_, puts) last_put = puts return true end, insert_rows = function() return {} end, remove = function() return true end, table = made, renew = function(row) return row end, find_current_key = function(key) return names[key] or key end } })
@@ -643,7 +643,7 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 		local quiet = 0
 		world.run(function()
 			quiet = grid.changing == 0 and not grid.is_busy and #grid.queue == 0 and quiet + 1 or 0
-			world.tools.wake(function() end, world.tools.now_ms() + 1)
+			world.tools.schedule(function() end, world.tools.now_ms() + 1)
 			return quiet > 2
 		end)
 	end
@@ -744,11 +744,11 @@ tests.a_file_with_commas = with_world(function(world, eq)
 	for i = 1, 60000 do lines[i + 1] = ('%d,2024-01-%02d,"a\n""%d"""'):format(i, i % 28 + 1, i) end
 	local large = open(table.concat(lines, "\n"), {})().value
 	eq(large.columns[1].interpreted_type .. large.columns[2].interpreted_type .. tostring(large.columns[3].interpreted_type) .. tostring(large.is_first_row_names), "numbermomentniltrue", "what the columns are read as")
-	local function read(order, place) return world.value(function(told) return large.read_rows({ conditions = {}, order = order, place = place, count = 2 }, told) end) end
+	local function read(order, place) return world.value(function(told) return large.read_rows({ conditions = {}, order = order, row_position = place, count = 2 }, told) end) end
 	eq(shown(read({}, { is = "last" }).rows[2].values), 'text:60000|text:2024-01-25|text:a\n"60000"', "the last one")
 	eq(read({ { column = "number", is_descending = true } }, { is = "first" }).rows[1].key, "60001", "by number")
 	local as_text = world.value(function(told) return large.read_column_as("number", nil, told) end)
-	eq(world.value(function(told) return as_text.read_rows({ conditions = {}, order = { { column = "number", is_descending = true } }, place = { is = "first" }, count = 2 }, told) end).rows[1].key, "10000", "by its text")
+	eq(world.value(function(told) return as_text.read_rows({ conditions = {}, order = { { column = "number", is_descending = true } }, row_position = { is = "first" }, count = 2 }, told) end).rows[1].key, "10000", "by its text")
 	eq(#world.value(function(told) return large.first_row_as_names(false, told) end).columns[1].name, 0, "without names")
 end)
 

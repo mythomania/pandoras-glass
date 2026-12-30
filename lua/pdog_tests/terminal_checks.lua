@@ -24,7 +24,7 @@ local function told_as(value)
 end
 
 local function new_one(world, impl, script, name)
-	return { name = name or "one", words = { impl.bash, "--norc", "--noprofile", "-c", script }, directory = world.home, environment = {}, size = { columns = 40, rows = 10 }, unclear_codes = {} }
+	return { name = name or "one", program_and_arguments = { impl.bash, "--norc", "--noprofile", "-c", script }, directory = world.home, environment = {}, size = { columns = 40, rows = 10 }, unclear_codes = {} }
 end
 local function run(world, impl, script, name)
 	return world.value(function(told) return impl.terminals.start(new_one(world, impl, script, name), told) end)
@@ -154,11 +154,11 @@ end
 function CHECKS.tells_what_happens(world, impl, eq)
 	local own = run(world, impl, [[read x; printf '\a'; printf '\033]777;notify;Done;all of it\033\\'; printf '\033]52;c;%s\033\\' "$(printf copied | base64)"; printf '\033]133;D;7\033\\'; echo over; read x]])
 	local heard = {}
-	local following = own.follow({ started = function() end, interrupted = function() end, heard = function(one) if one.is ~= "seen" then heard[#heard + 1] = one end end })
+	local following = own.follow({ started = function() end, interrupted = function() end, on_event = function(one) if one.is ~= "seen" then heard[#heard + 1] = one end end })
 	type_text(world, own, "\n")
 	screen_with(world, own, "over")
 	world.run(function() return #heard >= 4 end, function() return "only " .. #heard end)
-	following.stop()
+	following.cancel()
 	eq(told_as(heard), told_as({ { is = "rang" }, { is = "notified", title = "Done", text = "all of it" }, { is = "wants to copy", text = "copied" }, { is = "command ended", exit_code = 7 } }))
 end
 
@@ -213,7 +213,7 @@ end
 
 function CHECKS.lists_names_and_removes(world, impl, eq)
 	local lists = {}
-	local following = impl.terminals.follow_list({ started = function() end, interrupted = function() end, heard = function(list)
+	local following = impl.terminals.follow_list({ started = function() end, interrupted = function() end, on_event = function(list)
 		local names = {}
 		for i, one in ipairs(list) do names[i] = one.name end
 		table.sort(names)
@@ -234,12 +234,12 @@ function CHECKS.lists_names_and_removes(world, impl, eq)
 	ended(world, two)
 	eq(world.ask(two.remove).is, "done")
 	hears("three")
-	following.stop()
+	following.cancel()
 end
 
 function CHECKS.says_why_it_did_not_start(world, impl, eq)
 	local new = new_one(world, impl, "", "one")
-	new.words = { "there-is-no-such-program" }
+	new.program_and_arguments = { "there-is-no-such-program" }
 	local result = world.ask(function(told) return impl.terminals.start(new, told) end)
 	-- Who isn't told has a terminal that has ended at once.
 	eq(result.is, "failed")
@@ -250,15 +250,15 @@ function CHECKS.several_look_at_once(world, impl, eq)
 	local own = run(world, impl, [[for i in 1 2 3; do read x; echo "n$i"; done; read x]])
 	local texts, running = { {}, {} }, {}
 	for i = 1, 2 do
-		running[i] = own.follow({ started = function() end, interrupted = function() end, heard = function(one) if one.is == "seen" then texts[i] = using.texts(one.screen) end end })
+		running[i] = own.follow({ started = function() end, interrupted = function() end, on_event = function(one) if one.is == "seen" then texts[i] = using.texts(one.screen) end end })
 	end
 	type_text(world, own, "\n")
 	world.run(function() return table.concat(texts[1]):find("n1") and table.concat(texts[2]):find("n1") end)
-	running[1].stop()
+	running[1].cancel()
 	type_text(world, own, "\n")
 	world.run(function() return table.concat(texts[2]):find("n2") end)
 	eq(table.concat(texts[1]):find("n2"), nil)
-	running[2].stop()
+	running[2].cancel()
 end
 
 function CHECKS.can_be_logged_without_what_was_shown(world, impl, eq)

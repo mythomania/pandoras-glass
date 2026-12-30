@@ -105,7 +105,7 @@ function CHECKS.stopping_an_answer(world, own)
 	local first = world.value(function(told) return model.ask(question("slow"), told) end)
 	eq(first.items[1].text, "Hello, ")
 	local result
-	first.list_more(function(own) result = own end).stop()
+	first.list_more(function(own) result = own end).cancel()
 	eq(result, nil)
 	world.run(function() return result end, "stopping")
 	eq(result.is, "stopped")

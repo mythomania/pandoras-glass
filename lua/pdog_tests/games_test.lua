@@ -41,7 +41,7 @@ function IMPLS.from_steam(world)
 	support.run(5, "ln", "-s", bash, own.path .. "/reaper")
 	local sleep = world.need("sleep", "SLEEP")
 	own.write("SteamLaunch", sleep .. " 600 &\nwait\n")
-	local asked, place = {}, world.commands.place(own.path, "read")
+	local asked, place = {}, world.commands.create_path_capability(own.path, "read")
 	local plays = require("linux.steam_plays")({ c = world.c, memory = world.memory })
 	local reaper = running({ tools = world.tools, open = world.commands.open, environment = {}, moment_ms = 0 })
 	local library = steam({ tools = world.tools, steam = world.folder(own.path), folder_at = function(path) return path ~= "/nowhere" and world.folder(path) or nil end, open_address = function(address, told)
@@ -64,7 +64,7 @@ function IMPLS.from_the_menu(world)
 	second.write("c.desktop", "[Desktop Entry]\nType=Application\nName=Gone\nExec=not-there\nCategories=Game;\n")
 	second.write("d.desktop", "[Desktop Entry]\nType=Application\nName=Hidden\nExec=other\nCategories=Game;\nNoDisplay=true\n")
 	local library = desktop_entries({ tools = world.tools, runner = runner(world), folders = { world.folder(first.path), world.folder(second.path) }, find_program = function(name) return name == program and program or nil end,
-		directory = world.commands.place(own.path, "write"), place_of = function() return nil end, languages = { "de" } })
+		directory = world.commands.create_path_capability(own.path, "write"), place_of = function() return nil end, languages = { "de" } })
 	return { library = library, title = "Schach", count = 1, losses = { "c.desktop" }, own = own }
 end
 
@@ -88,7 +88,7 @@ function CHECKS.what_there_is(world, own)
 	local told = world.value(own.library.list_games)
 	eq(#told.value, own.count)
 	local lost = {}
-	for i, one in ipairs(told.losses) do lost[i] = one.what end
+	for i, one in ipairs(told.losses) do lost[i] = one.lost_item_description end
 	table.sort(lost)
 	eq(table.concat(lost, ", "), table.concat(own.losses, ", "))
 	assert(list(world, own)[own.title].game, own.title .. " isn't there")
@@ -161,7 +161,7 @@ function tests.a_game_that_breaks_off()
 	local start = { key = "x", path = make_program(own, "game", "#!/bin/sh\necho 'no screen' >&2\nexit 3\n"), words = {}, directory = world.commands.create_path_capability(own.path, "write") }
 	local result = world.ask(function(told) return runner(world).launch(start, told) end)
 	eq(result.is, "failed")
-	eq(result.why, "it ended with 3: no screen")
+	eq(result.error_message, "it ended with 3: no screen")
 	start.path = own.path .. "/gone"
 	eq(world.ask(function(told) return runner(world).launch(start, told) end).is, "failed")
 	world.close()

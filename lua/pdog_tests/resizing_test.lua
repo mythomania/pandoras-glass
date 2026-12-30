@@ -115,7 +115,7 @@ end
 local function test_file(name) return assert(support.files.read_file(support.root .. "/data/tests/picture/" .. name)) end
 local function resized(bytes, dimensions, format, more)
 	local picture = assert(wait(function(done) its.open({ bytes = bytes }, done) end))
-	local wanted = { picture = picture, bytes = bytes, jpeg = cropping.parse_jpeg(bytes), part = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = format == "png", is_jpeg = format == "jpeg", format = format, is_bare = false, part_dimensions = dimensions }
+	local wanted = { picture = picture, bytes = bytes, jpeg = cropping.parse_jpeg(bytes), crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = format == "png", is_jpeg = format == "jpeg", format = format, should_remove_hidden_data = false, part_dimensions = dimensions }
 	for key, value in pairs(more or {}) do wanted[key] = value end
 	local new = assert(wait(function(done) cropping.crop(wanted, done) end))
 	picture:close()
@@ -185,7 +185,7 @@ function T.a_plain_color_stays_exactly()
 end
 
 function T.what_is_drawn_over_it_is_resized_with_it()
-	local image = resized(png_of(40, 40, function() return 0xff000000 end), { scale_percent = 50 }, "png", { over = function(area)
+	local image = resized(png_of(40, 40, function() return 0xff000000 end), { scale_percent = 50 }, "png", { render_overlay = function(area)
 		local px = memory.UInt32s(area.width * area.height)
 		for y = 0, area.height - 1 do for x = 0, area.width - 1 do px:set(y * area.width + x, x + area.x < 20 and 0xffff0000 or 0) end end
 		return px

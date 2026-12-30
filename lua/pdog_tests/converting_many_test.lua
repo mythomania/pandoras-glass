@@ -15,7 +15,7 @@ local idle, other_end = pair()
 local its = pictures({ files = files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = (support.locked(sockets, fail)) })
 local function open(from, told) return its.open(from, told) end
 local function new_hand(own_files)
-	return converting_here({ image_files = own_files, memory = memory, now_ms = support.now_ms, schedule = sockets.wake, unix_time = function() return 0 end, open_to_convert = open, image_writing = nil, new_jpeg_quality = function() return nil end })
+	return converting_here({ image_files = own_files, memory = memory, now_ms = support.now_ms, schedule = sockets.schedule, unix_time = function() return 0 end, open_to_convert = open, image_writing = nil, new_jpeg_quality = function() return nil end })
 end
 local function new(start, own_files)
 	return converting.new({ part_files = own_files or files, random_text = function(count) return ("r"):rep(count) end, log_converting = fail, new_converter = start or function() return new_hand(own_files or files) end, converting_room = function() return 2, 2 ^ 24 end })
@@ -176,7 +176,7 @@ function T.a_converter_that_ends_is_replaced_once()
 		local hand = { look_through = function() end, stop_image = function(told) told() end, close_converter = function() end }
 		hand.convert_image = function(found, _, part)
 			assert(files.replace_file(found.copy_folder .. "/" .. part, "half"))
-			sockets.wake(function() hand.converter_lost("killed") end, 0)
+			sockets.schedule(function() hand.converter_lost("killed") end, 0)
 		end
 		return hand
 	end
@@ -230,7 +230,7 @@ function T.many_copies_are_one_change()
 		local its_converting = converting_pictures.new({ image_converting = new(), note_written = function(text, copies, told)
 			noted[#noted + 1] = { text = text, copies = copies }
 			told({ is_change = true }, "")
-		end, path_address = function(path) return "at " .. path end, shown_cancel_key = function() return nil end, note_busy = function(by) busy = busy + by end, now_ms = support.now_ms, schedule = sockets.wake })
+		end, path_address = function(path) return "at " .. path end, shown_cancel_key = function() return nil end, note_busy = function(by) busy = busy + by end, now_ms = support.now_ms, schedule = sockets.schedule })
 		local window = { say = function() end }
 		its_converting.start_converting(looked({ folder }, JPEG, true).found, JPEG, window, function(...) change, said, failed = ... end)
 		eq(busy, 1)

@@ -22,7 +22,7 @@ local function object(fields) return { is = "object", fields = fields } end
 local function ask(world, connection, name, arguments, hearing)
 	local outcome
 	hearing = hearing or {}
-	hearing.ended = function(one)
+	hearing.on_ended = function(one)
 		assert(not outcome, "ended twice")
 		outcome = one
 	end

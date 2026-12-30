@@ -34,7 +34,7 @@ return function(outside)
 		local outcome = { errors = {} }
 		local ran, problem = pcall(function()
 			local check = checker({ provided = provided, annotation_names = annotation_names,
-				module_roots = { { "", "" } }, outside = {} }, provided, paths, read)
+				module_roots = { { "", "" } }, unrestricted_files = {} }, provided, paths, read)
 			check("main.lua")
 			outcome.errors = check.errors()
 			outcome.text = show_all(outcome.errors, read)

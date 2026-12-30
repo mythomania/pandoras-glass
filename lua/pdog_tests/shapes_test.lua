@@ -67,7 +67,7 @@ function T.a_box_covers_what_lies_in_it()
 end
 
 function T.a_border_is_the_box_without_a_smaller_one()
-	local s = drawn(function(l) l:shape({ x = 5, y = 7, w = 40, h = 33, round = 12, border = 5 }, WHITE) end)
+	local s = drawn(function(l) l:shape({ x = 5, y = 7, w = 40, h = 33, corner_radius = 12, border = 5 }, WHITE) end)
 	local outer, inner = in_box(5, 7, 45, 40, 12, 12), in_box(10, 12, 40, 35, 7, 7)
 	near(s, counted(function(x, y) return outer(x, y) and not inner(x, y) end, 16), 0.02)
 end
@@ -105,7 +105,7 @@ end
 -- Gaussian of half the blur. This one is meant to be exact, so it's held to 1 %.
 function T.a_blur_is_a_gaussian()
 	local blur = 9
-	local s = drawn(function(l) l:shape({ x = 12, y = 14, w = 34, h = 22, round = 10, blur = blur }, WHITE) end)
+	local s = drawn(function(l) l:shape({ x = 12, y = 14, w = 34, h = 22, corner_radius = 10, blur = blur }, WHITE) end)
 	local inside, sigma, reach = in_box(12, 14, 46, 36, 10, 10), blur / 2, 14
 	-- The box in points of a quarter of a pixel, summed along one direction and then the other.
 	local N, weights, total = 4, {}, 0
@@ -137,7 +137,7 @@ end
 
 function T.a_gradient_mixes_premultiplied()
 	local s = drawn(function(l)
-		l:shape({ x = 0, y = 0, w = W, h = H }, { kind = "linear", x0 = 0, y0 = 0, x1 = W, y1 = 0, stops = { { 0, 0xffff0000 }, { 1, 0x000000ff } } })
+		l:shape({ x = 0, y = 0, w = W, h = H }, { kind = "linear", x0 = 0, y0 = 0, x1 = W, y1 = 0, color_stops = { { 0, 0xffff0000 }, { 1, 0x000000ff } } })
 	end, NOTHING)
 	for x = 0, W - 1 do
 		local solid = 255 * (1 - (x + 0.5) / W)
@@ -177,8 +177,8 @@ function T.a_frame_keeps_its_corners()
 		return (x < 2 or x > 5) and (y < 2 or y > 5) and 0xffff0000 or (x < 2 or x > 5 or y < 2 or y > 5) and 0xff00ff00 or 0xff0000ff
 	end)
 	local s = drawn(function(l)
-		l:shape({ x = 0, y = 0, w = 50, h = 40 }, { kind = "picture", image = image, x = 0, y = 0, w = 50, h = 40, cut = { 2, 2, 2, 2 },
-			sides = { 6, 6, 6, 6 } })
+		l:shape({ x = 0, y = 0, w = 50, h = 40 }, { kind = "picture", image = image, x = 0, y = 0, w = 50, h = 40, nine_slice_insets = { 2, 2, 2, 2 },
+			nine_slice_border_widths = { 6, 6, 6, 6 } })
 	end)
 	local function color(x, y) return bit.tohex(s.px:get(y * W + x)) end
 	eq(color(5, 5), "ffff0000") eq(color(44, 34), "ffff0000") eq(color(6, 5), "ff00ff00") eq(color(25, 39), "ff00ff00")
@@ -186,8 +186,8 @@ function T.a_frame_keeps_its_corners()
 end
 
 local function overlapping(l)
-	l:shape({ x = 5, y = 5, w = 30, h = 30, round = 6 }, 0xffff0000)
-	l:shape({ x = 20, y = 15, w = 30, h = 30, round = 6 }, 0x8000ff00)
+	l:shape({ x = 5, y = 5, w = 30, h = 30, corner_radius = 6 }, 0xffff0000)
+	l:shape({ x = 20, y = 15, w = 30, h = 30, corner_radius = 6 }, 0x8000ff00)
 end
 
 local function group(as, content)
@@ -210,8 +210,8 @@ end
 
 function T.a_group_is_let_through_as_a_whole()
 	-- By way of a surface of its own, which blending inside makes it take, and without.
-	local cut = { x = 8, y = 8, w = 35, h = 30, round = 9 }
-	local as = { solid = 0.6, cut = cut }
+	local cut = { x = 8, y = 8, w = 35, h = 30, corner_radius = 9 }
+	local as = { solid = 0.6, clip_shape = cut }
 	local direct = drawn(group(as), 0xff406080)
 	local layered = drawn(group(as, function(l)
 		overlapping(l)
@@ -228,7 +228,7 @@ end
 function T.what_lets_through_can_be_put_on_something_later()
 	-- Drawn onto nothing and that onto a color: as drawn onto the color.
 	local function scene(l)
-		l:shape({ x = 4, y = 6, w = 40, h = 30, round = 10, blur = 8 }, 0x80000000)
+		l:shape({ x = 4, y = 6, w = 40, h = 30, corner_radius = 10, blur = 8 }, 0x80000000)
 		overlapping(l)
 		l:round_rect(12, 12, 30, 20, 5, 0x60ffffff, 2, 0xff102030)
 		l:stroke({ 3, 3, 50, 40 }, 3, 0xa0c0a020)
@@ -256,11 +256,11 @@ local function everything(image, text)
 		card:text(text, 9, 9, 0xff203040, { color = 0xffffffff, recolored_rects = { { x = 6, y = 0, w = 9, h = 20 } } })
 		card:stroke({ 9, 9, 30, 30, 12, 28 }, 2, 0x90ff00ff)
 		card:round_rect(20, 20, 15, 9, 4, 0x80ffffff, 1, 0xff000000)
-		l:shape({ x = 0, y = 0, w = 60, h = 50 }, { kind = "conic", x = 30, y = 20, angle = 1, stops = { { 0, 0xff80c0ff }, { 1, 0xffffe0a0 } } })
+		l:shape({ x = 0, y = 0, w = 60, h = 50 }, { kind = "conic", x = 30, y = 20, angle = 1, color_stops = { { 0, 0xff80c0ff }, { 1, 0xffffe0a0 } } })
 		l:shape({ x = 2, y = 3, w = 50, h = 20 }, { kind = "picture", image = image, x = 5, y = 4, w = 11, h = 13, tiled = true })
-		l:group(card, { solid = 0.7, cut = { x = 5, y = 5, w = 32, h = 40, round = 10 } })
+		l:group(card, { solid = 0.7, clip_shape = { x = 5, y = 5, w = 32, h = 40, corner_radius = 10 } })
 		l:group(card, { map = list.create_rotation_scale_matrix(23, 20, 0.5, 1.2, 1), blend = "overlay" })
-		l:group(card, { map = { 0.8, 0, 0, 0.8, 20.3, 15.6 }, cut = { path = { { { 5, 5, 1 }, { 50, 10, 1 }, { 20, 45, 1 } } } } })
+		l:group(card, { map = { 0.8, 0, 0, 0.8, 20.3, 15.6 }, clip_shape = { path = { { { 5, 5, 1 }, { 50, 10, 1 }, { 20, 45, 1 } } } } })
 	end
 end
 

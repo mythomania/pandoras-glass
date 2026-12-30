@@ -189,7 +189,7 @@ end
 
 function Model:fits(id, query, root, at)
 	if self:is_gone(id, at) or not self:inside(root, id) or not self:was_there(id, at) then return false end
-	if query.kind and self:heard(id, "kind", "", at) ~= "s" .. query.kind then return false end
+	if query.object_type and self:heard(id, "kind", "", at) ~= "s" .. query.object_type then return false end
 	for field, to in pairs(query.links or {}) do
 		local item = self:heard(id, field, to, at)
 		if self:link(id, field, at) ~= to and (not item or item == "-") then return false end

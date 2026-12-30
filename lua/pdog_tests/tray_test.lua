@@ -18,7 +18,7 @@ local function made_up_bus()
 	local own = { registered = registered, signals = signals }
 	own.bus = { offer = function(name, answer) serve, own.name = answer, name end, close = function() own.is_closed = true end,
 		signal = function(path, _, member) signals[#signals + 1] = path .. " " .. member end,
-		service = function() return { there = function(tell) there = tell return function() there = nil end end, object = function()
+		service = function() return { subscribe_to_availability = function(tell) there = tell return function() there = nil end end, object = function()
 			return { call = function(ask)
 				local to = wire.writer(memory)
 				ask.write(to)
@@ -30,7 +30,7 @@ local function made_up_bus()
 	function own.call(path, interface, member, signature, ...)
 		local to, given, out, trouble = wire.writer(memory), { ... }, {}, nil
 		for i, one in ipairs(types.parse(signature)) do values.write(to, one, given[i]) end
-		serve({ message = { path = path, interface = interface, member = member }, body = wire.reader(memory, to:bytes(), true, {}), refuse = function(name) trouble = name end, answer = function(sent, write)
+		serve({ message = { path = path, interface = interface, member = member }, body = wire.reader(memory, to:bytes(), true, {}), refuse = function(name) trouble = name end, reply = function(sent, write)
 			local back = wire.writer(memory)
 			write(back)
 			local from = wire.reader(memory, back:bytes(), true, {})
@@ -149,7 +149,7 @@ function M.the_pictures_come_from_the_icon_file()
 end
 
 local function made_up_disk(there)
-	return { kind = function(path) return there[path] and "file" or nil end, is_link = function() return false end, read_file = function(path) return there[path] end,
+	return { find_file_type = function(path) return there[path] and "file" or nil end, is_link = function() return false end, read_file = function(path) return there[path] end,
 		replace_file = function(path, bytes) there[path] = bytes return true end, remove = function(path) there[path] = nil return true end }
 end
 local function entry(there, folder)

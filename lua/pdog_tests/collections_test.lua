@@ -20,13 +20,13 @@ end
 
 function IMPLS.in_our_store(world)
 	local path = world.directory().path .. "/things"
-	local open = require("things.keepers")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.wake, files = support.files,
+	local open = require("things.keepers")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.schedule, files = support.files,
 		random = world.tools.random, unix_time = world.tools.unix_time, now_ms = world.tools.now_ms, log = function() end })
 	local function start()
 		local keeper = assert(open(path))
 		world.finally(keeper.close)
 		-- As a program does it that shares its store: it looks before whatever it does.
-		local tools = { now_ms = world.tools.now_ms, wake = function(f, at) world.tools.wake(function()
+		local tools = { now_ms = world.tools.now_ms, schedule = function(f, at) world.tools.schedule(function()
 			keeper.notice()
 			f()
 		end, at) end }
@@ -54,7 +54,7 @@ function IMPLS.of_a_disk(world)
 end
 
 local function add(world, own, content, properties) return world.value(function(told) return own.collection.add_file({ content = content, properties = properties }, told) end) end
-local function find(world, collection, conditions) return world.value(function(told) return results.list_all(function(listed) return collection.find(conditions, listed) end, told) end) end
+local function find(world, collection, conditions) return world.value(function(told) return results.list_all(function(listed) return collection.find_items(conditions, listed) end, told) end) end
 -- The contents of what is found, in the order of the alphabet.
 local function contents(world, collection, query)
 	local all = {}
@@ -65,7 +65,7 @@ end
 local function shown(properties)
 	local all = {}
 	for _, one in ipairs(properties) do
-		all[#all + 1] = one.name .. "=" .. one.is .. ":" .. tostring(one.text or one.number or one.unix_seconds or one.is_so)
+		all[#all + 1] = one.name .. "=" .. one.is .. ":" .. tostring(one.text or one.number or one.unix_seconds or one.is_true)
 	end
 	table.sort(all)
 	return table.concat(all, ", ")
@@ -76,7 +76,7 @@ local function tagged(value) return is("tag", value) end
 local function has(name) return { is = "has", name = name } end
 local function no(condition) return { is = "not", condition = condition } end
 local function any(...) return { is = "any of", conditions = { ... } } end
-local function from_to(name, from, to) return { is = "number from to", name = name, from = from, to = to } end
+local function from_to(name, from, to) return { is = "number from to", name = name, min_number = from, max_number = to } end
 local RED, ANN = property.tag("red"), text("artist", "Ann")
 local ALL = {}
 
@@ -170,7 +170,7 @@ function CHECKS.values_are_kept_or_refused(world, own, eq)
 	local VALUES = { { { is = "number", name = "year", number = 2014.5 }, from_to("year", 2014.5, 2014.5), from_to("year", 2015) },
 		{ { is = "time", name = "at", unix_seconds = 1700000000 }, { is = "time from before", name = "at", from_unix_seconds = 1700000000, before_unix_seconds = 1700000001 },
 			{ is = "time from before", name = "at", before_unix_seconds = 1700000000 } },
-		{ { is = "yes or no", name = "good", is_so = false }, { is = "is so", name = "good", is_so = false }, { is = "is so", name = "good", is_so = true } } }
+		{ { is = "yes or no", name = "good", is_true = false }, { is = "is so", name = "good", is_true = false }, { is = "is so", name = "good", is_true = true } } }
 	local file = add(world, own, "one", {})
 	for _, one in ipairs(VALUES) do
 		local this_property = one[1]
@@ -186,7 +186,7 @@ function CHECKS.values_are_kept_or_refused(world, own, eq)
 		else
 			for _, result in ipairs({ set, added }) do
 				eq(result.is, "failed")
-				assert(result.why:find(this_property.is, 1, true), result.why)
+				assert(result.error_message:find(this_property.is, 1, true), result.error_message)
 			end
 			-- Nothing is half there.
 			eq(contents(world, collection, ALL), "one")
@@ -290,7 +290,7 @@ function CHECKS.large_files_come_in_pieces(world, own, eq)
 	-- Given up, nothing has happened.
 	local left = world.value(function(told) return collection.add_file_in_pieces({}, told) end)
 	world.value(function(told) return left.write("half", told) end)
-	world.value(left.give_up)
+	world.value(left.cancel)
 	eq(#find(world, collection, ALL), 1)
 end
 
@@ -299,13 +299,13 @@ function CHECKS.what_is_gone_is_not_an_empty_answer(world, own, eq)
 	local file = add(world, own, "one", { RED })
 	-- Stopped at once, it's told all the same, and only once.
 	local told, times = nil, 0
-	collection.find({ tagged("red") }, function(result) told, times = result, times + 1 end).stop()
+	collection.find_items({ tagged("red") }, function(result) told, times = result, times + 1 end).cancel()
 	world.run(function() return told end)
 	eq(contents(world, collection, { tagged("red") }), "one")
 	eq(times, 1)
 	if not own.leave then return end
 	own.leave()
-	for _, start in ipairs({ function(done) return collection.find({ tagged("red") }, done) end, function(done) return collection.find({}, done) end, function(done) return file.set_property(property.tag("blue"), done) end,
+	for _, start in ipairs({ function(done) return collection.find_items({ tagged("red") }, done) end, function(done) return collection.find_items({}, done) end, function(done) return file.set_property(property.tag("blue"), done) end,
 		file.list_properties, function(done) return collection.add_file({ content = "two", properties = {} }, done) end }) do
 		local result = world.ask(start)
 		assert(result.is == "failed" or result.is == "not now", result.is)

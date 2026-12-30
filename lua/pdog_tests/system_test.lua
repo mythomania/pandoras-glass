@@ -17,10 +17,10 @@ function T.descriptors_received_are_close_on_exec()
 	local got = b:recv(16, 1000)
 	eq(got.data, "x") eq(#got.fds, 1)
 	eq(support.is_close_on_exec(got.fds[1]), true)
-	eq(descriptors.take(got.fds[1], 4), "\0\42\0\0")
+	eq(descriptors.read_and_close(got.fds[1], 4), "\0\42\0\0")
 	-- The compositor says how long a keymap is.
 	assert(a:send("y", { memory.fd }))
-	eq(descriptors.take(b:recv(16, 1000).fds[1], 5000), nil)
+	eq(descriptors.read_and_close(b:recv(16, 1000).fds[1], 5000), nil)
 	memory:free() a:close() b:close()
 end
 
@@ -46,18 +46,18 @@ function T.a_wait_ends_when_a_time_has_come()
 	local start = support.now_ms()
 	local first, second, never = nil, nil, function() error("not at this time") end
 	local function again() second = support.now_ms() - start end
-	sockets.wake(function() first = support.now_ms() - start end, start + 20)
-	sockets.wake(again, start + 5000)
-	sockets.wake(again, start + 40)
-	sockets.wake(never, start + 30)
-	sockets.wake(never, nil)
+	sockets.schedule(function() first = support.now_ms() - start end, start + 20)
+	sockets.schedule(again, start + 5000)
+	sockets.schedule(again, start + 40)
+	sockets.schedule(never, start + 30)
+	sockets.schedule(never, nil)
 	eq(b:recv(16, -1).served, true)
 	assert(first >= 20) eq(second, nil)
 	eq(b:recv(16, -1).served, true)
 	assert(second >= 40)
 	eq(b:recv(16, 1).served, false)
 	-- One that fails is only told of.
-	sockets.wake(function() error("this one fails") end, 0)
+	sockets.schedule(function() error("this one fails") end, 0)
 	eq(b:recv(16, 0).served, true)
 	assert(table.remove(log):find("this one fails"))
 	a:close() b:close()
@@ -135,11 +135,11 @@ function T.times_in_order()
 	-- One that is due can give another that is due a later time.
 	local ran = {}
 	local first, second
-	function first() ran[#ran + 1] = "first" sockets.wake(second, support.now_ms() + 100000) end
+	function first() ran[#ran + 1] = "first" sockets.schedule(second, support.now_ms() + 100000) end
 	function second() ran[#ran + 1] = "second" sockets.wake(first, support.now_ms() + 100000) end
-	sockets.wake(first, 0) sockets.wake(second, 0)
+	sockets.schedule(first, 0) sockets.schedule(second, 0)
 	eq(sockets.wait(0), true) eq(#ran, 1)
-	sockets.wake(first, nil) sockets.wake(second, nil)
+	sockets.schedule(first, nil) sockets.schedule(second, nil)
 end
 
 function T.as_much_as_there_is_room_for()
@@ -235,30 +235,30 @@ end
 
 function T.files()
 	local dir = "/tmp/system_test." .. tostring({}):match("0x(%x+)")
-	eq(files.kind(dir), nil)
+	eq(files.find_file_type(dir), nil)
 	local p = dir .. "/a/b"
 	assert(files.replace_file(p, "first"))
 	assert(files.replace_file(p, ("second"):rep(20000)))
 	eq(files.read_file(p), ("second"):rep(20000))
 	eq(assert(files.open(p)):bytes(6, 200000):text(0, 6), "second")
 	eq(files.stat(p).size, 120000)
-	eq(files.kind(p), "file") eq(files.kind(dir), "dir") eq(files.is_link(p), false)
+	eq(files.find_file_type(p), "file") eq(files.find_file_type(dir), "dir") eq(files.is_link(p), false)
 	local f = assert(files.open(p))
 	assert(f:seek(119997))
 	eq(f:read(100), "ond") eq(f:read(100), "")
 	f:close()
 	eq(select(2, f:read(1)), "cannot read " .. p .. ": it is closed")
 	local listed = files.list(dir)
-	eq(#listed, 1) eq(listed[1].name, "a") eq(listed[1].kind, "dir")
+	eq(#listed, 1) eq(listed[1].name, "a") eq(listed[1].file_type, "dir")
 	eq(#files.list(dir .. "/a"), 1, "nothing else is left")
 	eq(files.realpath(dir .. "/a/../a/b"), p)
 	eq(select(2, files.read_file(dir .. "/none")), "cannot open " .. dir .. "/none: No such file or directory")
 	-- What a configuration can name but no file is called.
-	eq(files.kind(dir .. "\0"), nil) eq(files.read_file(p .. "\0x"), nil)
+	eq(files.find_file_type(dir .. "\0"), nil) eq(files.read_file(p .. "\0x"), nil)
 	assert(files.replace_file(p, ""))
 	eq(files.read_file(p), "") eq(assert(files.open(p)):bytes(0, 9):size(), 0)
 	support.remove(p, dir .. "/a", dir)
-	eq(files.kind(dir), nil)
+	eq(files.find_file_type(dir), nil)
 end
 
 -- What a power cut leaves can't be tried here, only the order that rules an empty file out: the bytes are on the disk before

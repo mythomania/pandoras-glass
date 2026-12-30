@@ -115,7 +115,7 @@ function CHECKS.what_repeats(world, own)
 	local early = 28 - 1 / 24
 	eq(shown(list(world, own)), ("Class 0, Class 7, Class 14, Class 21, Class %g, Class %g"):format(early, early + 7))
 	local all = list(world, own)
-	eq(all[3].series.repeats.times, 6)
+	eq(all[3].series.repeats.occurrence_count, 6)
 	eq(all[3].series.repeats.unit, "week")
 	-- One time is another.
 	local moved = world.value(function(told) return all[3].change({ when = at(MONDAY + 15 * DAY), title = "Late class" }, told) end)
@@ -136,7 +136,7 @@ function CHECKS.what_repeats(world, own)
 	-- From here on.
 	local later = world.value(function(told) return list(world, own)[3].series.change_from_here({ title = "Other class" }, told) end)
 	eq(later.title, "Other class")
-	eq(later.series.repeats.times, 3)
+	eq(later.series.repeats.occurrence_count, 3)
 	eq(shown(list(world, own)), ("Class %g, Late class 15, Other class %g, Other class %g, Other class %g"):format(1 + hour, 22 + hour, 29, 36))
 	world.value(list(world, own)[4].series.remove_from_here)
 	eq(shown(list(world, own)), ("Class %g, Late class 15, Other class %g"):format(1 + hour, 22 + hour))
@@ -198,7 +198,7 @@ end
 function CHECKS.following(world, own)
 	local heard, is_started = {}, false
 	local running = own.calendar.follow_changes({ started = function() is_started = true end, interrupted = function(why) heard[#heard + 1] = "interrupted" end,
-		heard = function(happening) heard[#heard + 1] = happening.is .. " " .. happening.event.title end })
+		on_event = function(happening) heard[#heard + 1] = happening.is .. " " .. happening.event.title end })
 	world.run(function() return is_started end)
 	local event = add(world, own, calendars.new("A", at(MONDAY)))
 	world.run(function() return heard[1] end)
@@ -207,7 +207,7 @@ function CHECKS.following(world, own)
 	world.value(event.remove)
 	world.run(function() return heard[3] end)
 	eq(table.concat(heard, ", "), "added A, changed B, removed B")
-	running.stop()
+	running.cancel()
 end
 
 function CHECKS.searching_and_free_times(world, own)
@@ -281,13 +281,13 @@ local function inviting_by_mail(watch)
 	local zones_of = exchanged.zones_of(support)
 	local function person(address, place)
 		local own, last = { calendar = nil }, nil
-		local options = { tools = world.tools, cards = place(world, support, "calendar").cards, format = format, zones_of = zones_of, here = zones_of("Europe/Berlin"), name = address, poll_ms = 50, my_addresses = { address } }
+		local options = { dependencies = world.tools, card_store = place(world, support, "calendar").cards, format = format, zones_of = zones_of, local_time_zone = zones_of("Europe/Berlin"), name = address, poll_ms = 50, my_addresses = { address } }
 		own.calendar = kept.calendar(options)
 		own.invitations = watch(require("calendars.invitations").of(options, { send_mail = function(mail, told)
 			local bytes = message.write(mail, { name = "", address = address }, { unix_time = MONDAY, message_id = "<x@example.org>", shows_hidden = false })
 			assert(bytes:find("Content%-Type: text/calendar; method=%u+; charset=utf%-8"))
 			last = { to = mail.recipients[1].address, content = message.read(world.tools, bytes) }
-			world.tools.wake(function() told({ is = "done", value = { not_sent_to = {} } }) end, world.tools.now_ms())
+			world.tools.schedule(function() told({ is = "done", value = { not_sent_to = {} } }) end, world.tools.now_ms())
 			return { cancel = function() end }
 		end }), world)
 		own.sent = function(to)
@@ -340,7 +340,7 @@ local function inviting_by_mail(watch)
 	local nothing = world.value(function(told) return bob.invitations.read({ attachments = { { name = "a.ics", content_type = "text/calendar", read = function(told) return results.deliver_later(world.tools, told, results.success("nothing")) end }, { name = "b", content_type = "text/plain", read = function() error("nobody has to read this") end } } }, told) end)
 	eq(#nothing.value, 0)
 	eq(#nothing.losses, 1)
-	eq(nothing.losses[1].what, "a.ics")
+	eq(nothing.losses[1].lost_item_description, "a.ics")
 	world.close()
 end
 function tests.inviting_by_mail() inviting_by_mail(function(invitations) return invitations end) end

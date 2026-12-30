@@ -92,8 +92,8 @@ local function text_has(text) return { { is = "text has", name = nil, text = tex
 local OCR = { program = "ocr", version = "1.2 model 4f" }
 
 local function manga(store, keeper)
-	local page, sword, girl, other, diary = store.new(), store.new(), store.new(), store.new(), store.new()
-	local face, blade = store.new(), store.new()
+	local page, sword, girl, other, diary = store.create_object(), store.create_object(), store.create_object(), store.create_object(), store.create_object()
+	local face, blade = store.create_object(), store.create_object()
 	local picture = assert(bring(keeper, store, PICTURE))
 	store.change({ "save a page" }, function()
 		page.set("kind", "page") page.set("title", "Chapter 3, page 7") page.set_content("image", picture)
@@ -104,7 +104,7 @@ local function manga(store, keeper)
 		for i, one in ipairs({ { face, girl }, { blade, sword } }) do
 			one[1].set("kind", "mark") one[1].set_link("of", page) one[1].set_content("on", picture)
 			one[1].set("where", places.area("image", { x = 100 * i, y = 40, width = 60, height = 80 }))
-			one[1].add("shows", one[2], "a")
+			one[1].add_object_link("shows", one[2], "a")
 		end
 	end)
 	return page, { sword = sword, girl = girl, other = other, diary = diary, face = face, blade = blade, picture = picture }
@@ -272,7 +272,7 @@ function T.a_program_with_a_page_reaches_only_the_page()
 		eq(whole(own.content("image")) == PICTURE, true) eq(#own.list_child_objects(), 2)
 		for _, thing in ipairs({ more.diary, more.other, more.sword }) do eq(program.find_object(thing.id), nil) end
 		eq(list_of(program.find_objects({})), ids(page, more.face, more.blade))
-		eq(list_of(program.find_objects({ kind = "page", with_parts = true, links = { shows = { more.girl.id, more.sword.id } } })), page.id)
+		eq(list_of(program.find_objects({ object_type = "page", with_parts = true, links = { shows = { more.girl.id, more.sword.id } } })), page.id)
 		eq(program.find_objects({ conditions = text_has("secret"), with_parts = true }).count(), 0)
 		-- Of an entry only its title.
 		local mark = assert(program.find_object(more.blade.id))
@@ -310,7 +310,7 @@ function T.a_list_of_the_past_finds_parts_that_are_moved_meanwhile()
 				-- So that the page is looked at anew.
 				store.change({ "x" }, function() page.set("title", "Page") end)
 				tick = 20
-				local list = store.at(then_).find({ kind = "page", with_parts = true, conditions = text_has("red") })
+				local list = store.at(then_).find_objects({ object_type = "page", with_parts = true, conditions = text_has("red") })
 				list.count()
 				for _ = 1, moment do keeper.work(0.01) end
 				store.change({ "x" }, function() line.set_link("of", other) end)
@@ -344,7 +344,7 @@ function T.words_of_a_text_are_marked_and_found_again()
 			return first and now:sub(first, last), is_changed
 		end
 		eq(marked(), "the sword is mine")
-		eq(list_of(store.find_objects({ kind = "note", with_parts = true, links = { shows = entry.id } })), note.id)
+		eq(list_of(store.find_objects({ object_type = "note", with_parts = true, links = { shows = entry.id } })), note.id)
 		eq(list_of(store.find_objects({ conditions = text_has("is mine"), links = { shows = entry.id } })), mark.id)
 		store.change({ "x" }, function() note.set("text", "Something new before it, 時間 and all. " .. text) end)
 		eq(marked(), "the sword is mine")
@@ -418,13 +418,13 @@ function T.random_parts_are_found_as_by_looking_at_all()
 			local function any(look, word, link, depth)
 				if own(look, word, link) then return true end
 				if depth > 20 or not query.with_parts then return false end
-				for _, part in ipairs(look.parts()) do if any(part, word, link, depth + 1) then return true end end
+				for _, part in ipairs(look.list_child_objects()) do if any(part, word, link, depth + 1) then return true end end
 				return false
 			end
 			local list = {}
 			for _, thing in ipairs(things) do
 				local look = look_of(thing)
-				if look and not look.is_gone() and look.text("kind") == query.kind and (not root or thing.id == root.id or keeper.for_program(OCR, root).thing(thing.id)) then
+				if look and not look.is_deleted() and look.text("kind") == query.object_type and (not root or thing.id == root.id or keeper.for_program(OCR, root).find_object(thing.id)) then
 					local fits = not query.conditions or any(look, query.conditions[1].text, nil, 0)
 					for _, link in ipairs(query.links and query.links.shows or {}) do fits = fits and any(look, nil, link, 0) end
 					if fits then list[#list + 1] = thing end
@@ -435,7 +435,7 @@ function T.random_parts_are_found_as_by_looking_at_all()
 		local function query()
 			local links = {}
 			for i = 1, 3 do if random_of(3) == 1 then links[#links + 1] = entries[i].id end end
-			return { kind = random_of(3) == 1 and "mark" or "page", with_parts = random_of(5) > 1, conditions = random_of(3) > 1 and text_has(WORDS[random_of(3)]) or nil, links = { shows = links } }
+			return { object_type = random_of(3) == 1 and "mark" or "page", with_parts = random_of(5) > 1, conditions = random_of(3) > 1 and text_has(WORDS[random_of(3)]) or nil, links = { shows = links } }
 		end
 		for _ = 1, support.setting("COUNT", 250) do
 			step = step + 1
@@ -470,12 +470,12 @@ function T.random_parts_are_found_as_by_looking_at_all()
 				-- Mostly of a moment ago: then what a thing is on has changed more often than the thing itself.
 				local last = store.moment(math.huge)
 				local change = random_of(random_of(3) > 1 and math.max(last - 3, 0) or 0, last)
-				lists[#lists + 1] = { list = store.at(change).find(asked), query = asked, look_of = function(thing) return thing.at(change) end }
+				lists[#lists + 1] = { list = store.at(change).find_objects(asked), query = asked, look_of = function(thing) return thing.at(change) end }
 			elseif kind == 2 then
 				local root = things[random_of(#things)]
-				lists[#lists + 1] = { list = keeper.for_program(OCR, root).find(asked), query = asked, look_of = now, root = root }
+				lists[#lists + 1] = { list = keeper.for_program(OCR, root).find_objects(asked), query = asked, look_of = now, root = root }
 			else
-				lists[#lists + 1] = { list = store.find(asked), query = asked, look_of = now }
+				lists[#lists + 1] = { list = store.find_objects(asked), query = asked, look_of = now }
 			end
 			local one = lists[random_of(#lists)]
 			one.list.count()
@@ -483,9 +483,9 @@ function T.random_parts_are_found_as_by_looking_at_all()
 				finish(keeper)
 				for i, shown in ipairs(lists) do
 					local got = list_of(shown.list)
-					if not shown.list.is_done() then finish(keeper) got = list_of(shown.list) end
+					if not shown.list.is_complete() then finish(keeper) got = list_of(shown.list) end
 					local wanted = expected(shown.look_of, shown.query, shown.root)
-					if got ~= wanted then error(("list %d of %s: expected %s, got %s"):format(i, (shown.query.conditions and shown.query.conditions[1].text or "") .. " " .. shown.query.kind .. " " .. table.concat(shown.query.links.shows, " ") .. (shown.root and " root" or "") .. (shown.query.with_parts and " with parts" or ""), wanted, got), 0) end
+					if got ~= wanted then error(("list %d of %s: expected %s, got %s"):format(i, (shown.query.conditions and shown.query.conditions[1].text or "") .. " " .. shown.query.object_type .. " " .. table.concat(shown.query.links.shows, " ") .. (shown.root and " root" or "") .. (shown.query.with_parts and " with parts" or ""), wanted, got), 0) end
 				end
 			end
 		end

@@ -26,7 +26,7 @@ local function memfs(files)
 			if files[p] then return files[p] end
 			return nil, "cannot open " .. p
 		end,
-		kind = function(p)
+		find_file_type = function(p)
 			if files[p] then return "file" end
 			if dirs[p] then return "dir" end
 		end,

@@ -56,7 +56,7 @@ local function make(world, own, count)
 	own.write(entries)
 	return entries
 end
-local function find(world, own, conditions) return world.value(function(told) return results.list_all(function(part) return own.log.find(conditions, part) end, told) end) end
+local function find(world, own, conditions) return world.value(function(told) return results.list_all(function(part) return own.log.find_entries(conditions, part) end, told) end) end
 local function of_program(name) return { is = "text is", name = "program_name", text = name } end
 local function has(text) return { is = "text has", name = property.names.text, text = text } end
 local function newest_first(entries, fits)
@@ -79,7 +79,7 @@ function CHECKS.finding_all(world, own, eq)
 		eq(one.program_name, wanted.name)
 		eq(one.process_number, wanted.process)
 	end
-	local part = world.value(function(told) return own.log.find({}, told) end)
+	local part = world.value(function(told) return own.log.find_entries({}, told) end)
 	assert(#part.items < 450 and part.list_more)
 end
 
@@ -99,7 +99,7 @@ end
 function CHECKS.following_a_log(world, own, eq)
 	make(world, own, 9)
 	local heard = {}
-	local running = own.log.follow({ started = function(gap) heard[#heard + 1] = "started " .. tostring(gap.can_have_missed_some) end, heard = function(one) heard[#heard + 1] = one.text end, interrupted = function(why) heard[#heard + 1] = "interrupted " .. why end })
+	local running = own.log.follow({ started = function(gap) heard[#heard + 1] = "started " .. tostring(gap.can_have_missed_events) end, on_event = function(one) heard[#heard + 1] = one.text end, interrupted = function(why) heard[#heard + 1] = "interrupted " .. why end })
 	world.run(function() return heard[1] end)
 	local now = math.floor(world.tools.unix_time())
 	local function entry(text) return { at = now, name = "one", process = 5, priority = 3, text = text } end
@@ -107,7 +107,7 @@ function CHECKS.following_a_log(world, own, eq)
 	world.run(function() return #heard >= 2 end)
 	own.write({ entry("the second"), entry("the third") })
 	world.run(function() return #heard >= 4 end)
-	running.stop()
+	running.cancel()
 	eq(table.concat(heard, ", "), "started false, the first, the second, the third")
 end
 

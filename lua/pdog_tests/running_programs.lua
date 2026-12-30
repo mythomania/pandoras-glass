@@ -28,7 +28,7 @@ return function(support)
 		local function done(program, call, how, input)
 			local got, said, ending = {}, {}, nil
 			how.input = input ~= nil
-			local run, why, refusal = program:run(call, how, { output = function(bytes) got[#got + 1] = bytes end, said = function(bytes) said[#said + 1] = bytes end, ended = function(e) ending = e end })
+			local run, why, refusal = program:run(call, how, { output = function(bytes) got[#got + 1] = bytes end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(e) ending = e end })
 			if not run then return nil, why, refusal end
 			if input then
 				run:write(input)

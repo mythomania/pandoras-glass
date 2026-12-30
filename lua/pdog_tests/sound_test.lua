@@ -153,7 +153,7 @@ end
 -- What the server got of a stream.
 local function got(stream)
 	local floats = memory.Floats(#stream.data / 4)
-	floats:bytes():put(0, stream.data)
+	floats:bytes():write_string(0, stream.data)
 	local list = {}
 	for i = 0, floats:size() - 1 do list[i + 1] = floats:get(i) end
 	return list

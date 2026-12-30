@@ -17,7 +17,7 @@ local function new(text, opts)
 	return editor.new(edits.new(opts), style)
 end
 
-local function state(ed) return ed.on:text():sub(1, ed.on.caret) .. "|" .. ed.on:text():sub(ed.on.caret + 1) end
+local function state(ed) return ed.edited_text:text():sub(1, ed.edited_text.caret) .. "|" .. ed.edited_text:text():sub(ed.edited_text.caret + 1) end
 
 local T = {}
 

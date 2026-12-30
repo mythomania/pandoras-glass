@@ -8,7 +8,7 @@ local repository = require("pdog.conventions")
 local syntax = require("annotated_lua.syntax")
 
 local tests, failures = 0, 0
-local data = { provided = require("annotated_lua.luajit"), annotation_names = repository.annotation_names, module_roots = { { "lua/", "lua/" } }, outside = {} }
+local data = { provided = require("annotated_lua.luajit"), annotation_names = repository.annotation_names, module_roots = { { "lua/", "lua/" } }, unrestricted_files = {} }
 
 -- files: { path, source, is_others? }[]. lists: { types?, members? }: the text of the lists of exceptions. own?: conventions instead of the repository's
 -- wanted: what is reported, each "file:text" of the mistake and, after " / ", of its other place

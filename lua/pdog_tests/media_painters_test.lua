@@ -47,7 +47,7 @@ local function compare(world, painter, name, picture, wanted, options)
 	end)
 	if refused then
 		support.eq(result.is, "failed", name)
-		support.eq(result.why, refused, name)
+		support.eq(result.error_message, refused, name)
 		return nil
 	end
 	if result.is ~= "done" then error(name .. ": " .. result.is .. ": " .. (result.why or ""), 2) end

@@ -37,7 +37,7 @@ end
 
 -- One event loop for all. A clock that a wake has to wait for goes on when nothing else is to do.
 local waiting, now = {}, 0
-local tools = { now_ms = function() return now end, wake = function(f, at) waiting[#waiting + 1] = { f, at or now } end }
+local tools = { now_ms = function() return now end, schedule = function(f, at) waiting[#waiting + 1] = { f, at or now } end }
 local function turn()
 	local first
 	for index, one in ipairs(waiting) do
@@ -488,11 +488,11 @@ local function through_lsp(files)
 	end
 	local folder = folder_at("")
 	local program = { path = "", name = "checker", is_shut_in = true, run = function(_, _, _, on)
-		local say = serve(files, function(bytes) tools.wake(function() on.output(bytes) end, now) end, function() on.ended({}) end)
-		return { write = function(_, bytes) tools.wake(function() say(bytes) end, now) end, finish_input = function() end, waiting = function() return 0 end, hold = function() end,
-			go_on = function() end, stop = function() end }
+		local say = serve(files, function(bytes) tools.schedule(function() on.output(bytes) end, now) end, function() on.on_exit({}) end)
+		return { write = function(_, bytes) tools.schedule(function() say(bytes) end, now) end, finish_input = function() end, get_buffered_byte_count = function() return 0 end, pause_reading = function() end,
+			resume_reading = function() end, stop = function() end }
 	end }
-	return lsp.helper({ tools = tools, program = program, call = { program = "checker", words = {}, places = {} }, folder = folder, place = { path = ROOT, root = ROOT, access = "read" },
+	return lsp.helper({ event_loop = tools, program = program, call = { program = "checker", arguments = {}, path_capabilities = {} }, folder = folder, folder_capability = { path = ROOT, root = ROOT, access = "read" },
 		work = { path = "/work", root = "/work", access = "write" }, languages = { lua = "lua" }, patience_ms = 1000 })
 end
 local function value_of(begin)

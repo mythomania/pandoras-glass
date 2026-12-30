@@ -141,7 +141,7 @@ test("signs_are_only_text", function(world)
 			local found = documents.find_text(document.blocks, wanted, false)[1]
 			local told = world.ask(function(told) return document.change({ { is = "new text", block = found.block, from_byte = found.from_byte, to_byte = found.to_byte, text = text } }, told) end)
 			if told.is == "done" then assert(#documents.find_text(told.value.value.blocks, text, false) >= 1, wanted .. ": " .. text)
-			else assert(wanted == "Pear" and text:find("|") or told.why:find("only one line"), wanted .. ": " .. text .. ": " .. told.why) end
+			else assert(wanted == "Pear" and text:find("|") or told.error_message:find("only one line"), wanted .. ": " .. text .. ": " .. told.error_message) end
 		end
 		local written = org.serialize({ { is = "paragraph", text = text, marks = {} }, { is = "heading", level = 1, text = text, marks = {} }, { is = "code", text = text, marks = {} } }, function(what) error(what) end)
 		local again = open(world, written).blocks
@@ -156,8 +156,8 @@ test("changes_only_what_was_asked_for", function(world)
 		return world.value(function(told) return document.change({ make(found) }, told) end).value.content
 	end
 	eq(change("Last", function(at) return { is = "new text", block = at.block, from_byte = at.from_byte, to_byte = at.to_byte, text = "First" } end), (SAMPLE:gsub("Last words", "First words")), "a word")
-	eq(change("words", function(at) return { is = "marking", block = at.block, mark = { is = "look", from_byte = at.from_byte, to_byte = at.to_byte, look = "strong" } } end), (SAMPLE:gsub("Last words", "Last *words*")), "a mark")
-	eq(change("ord", function(at) return { is = "marking", block = at.block, mark = { is = "look", from_byte = at.from_byte, to_byte = at.to_byte, look = "strong" } } end):find("Last w\226\128\139*ord*\226\128\139s", 1, true) ~= nil, true, "in a word")
+	eq(change("words", function(at) return { is = "marking", block = at.block, mark = { is = "look", from_byte = at.from_byte, to_byte = at.to_byte, text_style = "strong" } } end), (SAMPLE:gsub("Last words", "Last *words*")), "a mark")
+	eq(change("ord", function(at) return { is = "marking", block = at.block, mark = { is = "look", from_byte = at.from_byte, to_byte = at.to_byte, text_style = "strong" } } end):find("Last w\226\128\139*ord*\226\128\139s", 1, true) ~= nil, true, "in a word")
 	eq(change("strong", function(at) return { is = "unmarking", block = at.block, mark = at.block.marks[1] } end), (SAMPLE:gsub("%*strong /both/%*", "strong /both/")), "without")
 	eq(change("Last", function(at) return { is = "addition", after = at.block, blocks = { { is = "paragraph", text = "- new", marks = {} } } } end), SAMPLE:gsub("\n$", "") .. "\n\n\226\128\139- new\n", "a new one")
 	eq(change("Second", function(at) return { is = "removal", block = at.block } end), (SAMPLE:gsub("%*%* Second\n", "")), "a heading less")

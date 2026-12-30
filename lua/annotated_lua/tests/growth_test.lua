@@ -169,7 +169,7 @@ local function check(files)
 		paths[#paths + 1] = path
 	end
 	table.sort(paths)
-	local config = setmetatable({ module_roots = { { "", "" } }, outside = {} }, { __index = repository })
+	local config = setmetatable({ module_roots = { { "", "" } }, unrestricted_files = {} }, { __index = repository })
 	local check_file = checker(config, outside.names, paths, function(path)
 		return files[path]
 	end)

@@ -9,9 +9,9 @@ local function part(text, from, to, replacement) return { text = text, from_byte
 
 function T.any_of_the_entries()
 	local set = { title = "Move", texts = { { address = "a", content = "one two three" }, { address = "b", content = "" } }, entries = {
-		{ parts = { part(1, 4, 8, ""), part(2, 0, 0, "two\n") } },
-		{ parts = { part(1, 13, 13, " four") } },
-		{ parts = { part(1, 13, 13, " five"), part(2, 0, 0, "five\n") } },
+		{ edit_parts = { part(1, 4, 8, ""), part(2, 0, 0, "two\n") } },
+		{ edit_parts = { part(1, 13, 13, " four") } },
+		{ edit_parts = { part(1, 13, 13, " five"), part(2, 0, 0, "five\n") } },
 	} }
 	local both = edit_set.compute_resulting_contents(set, { true, true, true })
 	eq(both[1], "one three four five") eq(both[2], "two\nfive\n")
@@ -21,20 +21,20 @@ function T.any_of_the_entries()
 	local on = edits.new({ text = set.texts[1].content, multiline = true, now_ms = function() return 0 end })
 	on:change(edit_set.compute_replacements_by_text(set, { true, true, true })[1], "set", { { anchor = 0, caret = 0 } })
 	eq(on:text(), both[1]) on:undo() eq(on:text(), "one two three")
-	set.check = function(i, content) return i == 1 and not content:find("two") and "two is needed" or nil end
+	set.validate_content = function(i, content) return i == 1 and not content:find("two") and "two is needed" or nil end
 	local none, why = edit_set.compute_resulting_contents(set, { true })
 	eq(none, nil) eq(why, "two is needed") eq(edit_set.compute_resulting_contents(set, { false, true })[1], "one two three four")
 end
 
 function T.what_does_not_fit()
-	local set = { title = "", texts = { { address = "a", content = "abcdef" } }, entries = { { parts = { part(1, 0, 3, "x") } }, { parts = { part(1, 2, 4, "y") } }, { parts = { part(1, 5, 9, "") } } } }
+	local set = { title = "", texts = { { address = "a", content = "abcdef" } }, entries = { { edit_parts = { part(1, 0, 3, "x") } }, { edit_parts = { part(1, 2, 4, "y") } }, { edit_parts = { part(1, 5, 9, "") } } } }
 	eq((edit_set.compute_replacements_by_text(set, { true, true })), nil) eq((edit_set.compute_replacements_by_text(set, { [3] = true })), nil) eq(edit_set.compute_resulting_contents(set, { [2] = true })[1], "abyef")
 end
 
 function T.several_texts_in_one_step()
 	local function text_of(content) return edits.new({ text = content, multiline = true, now_ms = function() return 0 end }) end
 	local set = { title = "Move", texts = { { address = "a", content = "one\ntwo\nthree\n" }, { address = "b", content = "x\n" } }, entries = {
-		{ parts = { part(1, 4, 8, ""), part(2, 0, 0, "two\n") } }, { parts = { part(1, 8, 13, "THREE!") } } } }
+		{ edit_parts = { part(1, 4, 8, ""), part(2, 0, 0, "two\n") } }, { edit_parts = { part(1, 8, 13, "THREE!") } } } }
 	local a, b = text_of(set.texts[1].content), text_of("x\n")
 	a:select(14, 14) b:select(0, 0)
 	a:replace(0, 0, "new\n", "type", 4, 4) a:select(17, 17)
@@ -60,7 +60,7 @@ function T.several_texts_in_one_step()
 end
 
 function T.a_text_that_has_changed_since()
-	local set = { title = "", texts = { { address = "a", content = "a\nb\nc\nd\n" } }, entries = { { parts = { part(1, 0, 1, "A") } }, { parts = { part(1, 2, 3, "B") } }, { parts = { part(1, 6, 7, "D") } } } }
+	local set = { title = "", texts = { { address = "a", content = "a\nb\nc\nd\n" } }, entries = { { edit_parts = { part(1, 0, 1, "A") } }, { edit_parts = { part(1, 2, 3, "B") } }, { edit_parts = { part(1, 6, 7, "D") } } } }
 	local now, left_out = edit_set.rebase(set, { "new\na\nx\nc\nd\n" })
 	eq(#left_out, 1) eq(left_out[1], 2) eq(edit_set.compute_resulting_contents(now, { true, true })[1], "new\nA\nx\nc\nD\n")
 end

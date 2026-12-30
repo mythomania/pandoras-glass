@@ -20,7 +20,7 @@ local function told(value, id)
 end
 
 local FIELDS = { "title", "text", "a", "tags", "next" }
-local QUERIES = { {}, { kind = "song" }, { kind = "page", order = "a" }, { kind = "song", conditions = text_has("OTHER") }, { conditions = text_has("x"), order = "text" } }
+local QUERIES = { {}, { object_type = "song" }, { object_type = "page", order = "a" }, { object_type = "song", conditions = text_has("OTHER") }, { conditions = text_has("x"), order = "text" } }
 
 -- is_slow: it's called with standing_still
 local function random_steps(seed, count, is_slow)
@@ -49,7 +49,7 @@ local function random_steps(seed, count, is_slow)
 		end
 		local function handle(scope, id)
 			if scope.root and not model:inside(scope.root, id) then return nil end
-			return scope.store.thing(id)
+			return scope.store.find_object(id)
 		end
 		local function value()
 			local kind = random(8)
@@ -98,14 +98,14 @@ local function random_steps(seed, count, is_slow)
 					thing.set_link(field, other)
 					model:put(id, field, program, "", "l" .. other.id)
 				elseif what == 10 then
-					thing.take(field, other)
+					thing.remove_link(field, other)
 					model:put(id, field, program, other.id, "-")
 				elseif what == 11 and not model:is_lost(other.id) and not model:inside(id, other.id) and id ~= scope.root then
 					thing.set_link("of", other)
 					model:put(id, "of", program, "", "l" .. other.id)
 				else
 					local at = "p" .. random(9)
-					thing.add(field, other, at)
+					thing.add_object_link(field, other, at)
 					model:put(id, field, program, other.id, "s" .. at)
 				end
 			end
@@ -129,10 +129,10 @@ local function random_steps(seed, count, is_slow)
 			end
 			if not not_its_parts then
 			local ids = {}
-			for i, other in ipairs(look.parts()) do ids[i] = other.id end
+			for i, other in ipairs(look.list_child_objects()) do ids[i] = other.id end
 			eq(words(ids), words(model:parts(id, at)), "parts")
 			end
-			eq(look.is_gone(), model:is_gone(id, at))
+			eq(look.is_deleted(), model:is_gone(id, at))
 		end
 		-- The same things, and in an order that is right; which of two that are sorted by the same comes first is left open.
 		local function same_list(ids, query, root, at)
@@ -190,7 +190,7 @@ local function random_steps(seed, count, is_slow)
 			end
 			local query = one_of(QUERIES)
 			if random(3) == 1 then query = { links = { [one_of(FIELDS)] = one_of(things) } } end
-			if random(2) == 1 then query = { kind = one_of({ "song", "page", false }) or nil, order = one_of(FIELDS), conditions = query.conditions, links = query.links } end
+			if random(2) == 1 then query = { object_type = one_of({ "song", "page", false }) or nil, order = one_of(FIELDS), conditions = query.conditions, links = query.links } end
 			for i = #carried[k], 1, -1 do
 				local one = carried[k][i]
 				local ids = list_of(one.list)
@@ -208,10 +208,10 @@ local function random_steps(seed, count, is_slow)
 			end
 			if #carried[k] < 4 and not scope.root then
 				local then_ = random(2) == 1 and at or nil
-				carried[k][#carried[k] + 1] = { list = then_ and scope.store.at(then_).find(query) or scope.store.find_objects(query), query = query, at = then_ }
+				carried[k][#carried[k] + 1] = { list = then_ and scope.store.at(then_).find_objects(query) or scope.store.find_objects(query), query = query, at = then_ }
 				return
 			end
-			local now, then_ = scope.store.find_objects(query), scope.store.at(at).find(query)
+			local now, then_ = scope.store.find_objects(query), scope.store.at(at).find_objects(query)
 			while not (now.is_complete() and then_.is_complete()) do keepers[k].work(0.3) end
 			same_list(list_of(now), query, scope.root)
 			same_list(list_of(then_), query, scope.root, at)
@@ -280,7 +280,7 @@ local function random_steps(seed, count, is_slow)
 				keepers[k].notice()
 				if random(5) == 1 and #carried[k] < 6 then
 					-- Asked for while somebody else is writing.
-					local query = { kind = one_of({ "song", "page", false }) or nil, order = one_of(FIELDS) }
+					local query = { object_type = one_of({ "song", "page", false }) or nil, order = one_of(FIELDS) }
 					eq(writer:change(function()
 						local list = keepers[k].person.find_objects(query)
 						list.count()

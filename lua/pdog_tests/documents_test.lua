@@ -115,14 +115,14 @@ end
 
 function CHECKS.marks_come_and_go(world, own, eq)
 	local document = read(world, own)
-	for _, mark in ipairs({ { is = "look", look = "strong" }, { is = "look", look = "emphasized" }, { is = "look", look = "struck" }, { is = "look", look = "highlighted" }, { is = "code" }, { is = "link", address = "https://example.org/b?c=d&e=f" } }) do
+	for _, mark in ipairs({ { is = "look", text_style = "strong" }, { is = "look", text_style = "emphasized" }, { is = "look", text_style = "struck" }, { is = "look", text_style = "highlighted" }, { is = "code" }, { is = "link", address = "https://example.org/b?c=d&e=f" } }) do
 		local passage = only(document, "words & more")
 		mark.from_byte, mark.to_byte = passage.from_byte, passage.to_byte
 		local with = change(world, document, { is = "marking", block = passage.block, mark = mark }).value
 		local block = only(with, "Last words & more.").block
 		eq(#block.marks, 1, mark.is)
 		local got = block.marks[1]
-		eq(got.is .. (got.text_style or got.address or "") .. got.from_byte .. "-" .. got.to_byte, mark.is .. (mark.look or mark.address or "") .. "5-17", "what was asked for")
+		eq(got.is .. (got.text_style or got.address or "") .. got.from_byte .. "-" .. got.to_byte, mark.is .. (mark.text_style or mark.address or "") .. "5-17", "what was asked for")
 		local without = change(world, with, { is = "unmarking", block = block, mark = got }).value
 		eq(#only(without, "Last words & more.").block.marks, 0, mark.is .. " is gone")
 	end
@@ -143,7 +143,7 @@ function CHECKS.blocks_come_and_go(world, own, eq)
 	local document = read(world, own)
 	local count = #documents.texts(document.blocks)
 	local quote = document.blocks[5]
-	local more = change(world, document, { is = "addition", after = document.blocks[2], blocks = { { is = "heading", level = 2, text = "New part", marks = {} }, { is = "paragraph", text = "New & strong", marks = { { is = "look", look = "strong", from_byte = 6, to_byte = 12 } } } } }).value
+	local more = change(world, document, { is = "addition", after = document.blocks[2], blocks = { { is = "heading", level = 2, text = "New part", marks = {} }, { is = "paragraph", text = "New & strong", marks = { { is = "look", text_style = "strong", from_byte = 6, to_byte = 12 } } } } }).value
 	eq(more.blocks[3].is .. more.blocks[3].level .. more.blocks[3].text .. more.blocks[4].text .. more.blocks[4].marks[1].from_byte, "heading2New partNew & strong6", "added")
 	eq(#documents.texts(more.blocks), count + 2, "and nothing else")
 	local again = change(world, more, { is = "removal", block = more.blocks[3] }, { is = "removal", block = more.blocks[4] }).value
@@ -213,7 +213,7 @@ function CHECKS.random_changes(world, own, eq)
 			eq(#got, #all, "as many texts")
 			for i, one in ipairs(got) do eq(one.text, i == number and wanted or all[i].text, "text " .. i) end
 			document = result.value.value
-		else failed[#failed + 1] = ("%q: %q instead of %q: %s"):format(block.text:sub(1, 60), new, block.text:sub(starts[from] + 1, starts[to]), result.why or result.is) end
+		else failed[#failed + 1] = ("%q: %q instead of %q: %s"):format(block.text:sub(1, 60), new, block.text:sub(starts[from] + 1, starts[to]), result.error_message or result.is) end
 	end
 	assert(done >= 120, done .. " of 150 worked:\n" .. table.concat(failed, "\n"))
 end
