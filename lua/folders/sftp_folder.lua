@@ -336,7 +336,7 @@ return function(options)
 			--: returns(Operation)
 			return rename(path, name, latest_attributes.attributes, new_path, new_name, callback, function(new_attributes) callback(results.success(M.create_file_entry(new_path, new_name, new_attributes))) end)
 		end
-		return locations.register_placed_file(path, {
+		return locations.register_file_entry(path, {
 			discriminator = "file", entity_tag = entity_tag_from_attributes(attributes), name = name, file = M.file(path, name, attributes, latest_attributes), has_same_path = path_locations.never_same,
 			remove = function(callback) return remove(path, name, latest_attributes.attributes, callback) end,
 			rename = function(new_name, callback) return rename_file(parent_prefix .. new_name, new_name, callback) end,

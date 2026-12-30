@@ -1959,7 +1959,7 @@ lua/folders/remote_folders.lua ServerState: discriminator error_message
 lua/folders/remote_folders.lua ServerConnection: token current_state is_login_blocked login_connection host
 lua/folders/remote_folders.lua RemoteFolders: open_remote_folder allow_login get_server_state disconnect close
 lua/folders/remote_address.lua RemoteAddress: scheme user host port path
-lua/folders/s3_folder.lua S3FolderOptions: tools connection bucket path
+lua/folders/s3_folder.lua S3FolderOptions: event_loop connection bucket path
 lua/folders/sftp_folder.lua EventLoopWithRandom: random
 lua/folders/sftp_folder.lua SftpFolderOptions: event_loop connection path
 lua/folders/sftp_folder.lua LatestAttributes: attributes

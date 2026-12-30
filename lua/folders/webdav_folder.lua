@@ -267,7 +267,7 @@ return function(options)
 			--: returns(Operation)
 			return rename(path, name, latest_item.webdav_item, new_path, new_name, callback, function(new_item) callback(results.success(M.create_file_entry(new_name, new_item))) end)
 		end
-		return locations.register_placed_file(path, {
+		return locations.register_file_entry(path, {
 			discriminator = "file", entity_tag = (item.strong_etag or item.changed_at_unix_seconds) and item.content_tag or "", name = name, file = M.file(name, item, latest_item), has_same_path = path_locations.never_same,
 			rename = function(new_name, callback) return rename_file(path:sub(1, #path - #name) .. new_name, new_name, callback) end,
 			move_to = function(destination, callback)

@@ -631,7 +631,7 @@ local function look_inside(options, archive_file, listing)
 				end
 			end
 		end
-		return places.register_placed_file(path, placed)
+		return places.register_file_entry(path, placed)
 	end
 
 	function own.subfolder(path)

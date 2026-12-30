@@ -17,14 +17,14 @@ local s3 = require("services.s3")
 local services = require("net.service")
 local times = require("services.times")
 
---: S3FolderOptions = { tools = results.EventLoop, connection = services.Connection, bucket = String, path = String }
+--: S3FolderOptions = { event_loop = results.EventLoop, connection = services.Connection, bucket = String, path = String }
 --: local Operation = results.Operation
 --: local NoValue = results.NoValue
 --: local S3ObjectSummary = s3_objects.S3ObjectSummary
 
 return function(options)
 	--: is(options, S3FolderOptions)
-	local event_loop, connection, bucket = options.tools, options.connection, options.bucket
+	local event_loop, connection, bucket = options.event_loop, options.connection, options.bucket
 	local M = {}
 	local objects = s3_objects.new({ event_loop = event_loop, connection = connection, bucket = bucket, key_property = nil })
 	local locations, already_exists_error, error_result_from_conditional_outcome, write_object, create_writer_opener = objects.path_locations, s3_objects.already_exists_error, s3_objects.error_result_from_conditional_outcome, objects.write, objects.beginning
@@ -50,7 +50,7 @@ return function(options)
 		--: is(object_summary, S3ObjectSummary)
 		--: returns(folders.FileEntry)
 		local latest_state = { object_summary = object_summary } --: is(latest_state, s3_objects.LatestObjectState)
-		return locations.register_placed_file(key, { discriminator = "file", entity_tag = object_summary.tag, name = object_summary.name, file = objects.file(key, object_summary, latest_state), has_same_path = path_locations.never_same, known_hard_link_count = 1, remove = function(callback) return objects.delete(key, latest_state.object_summary, callback) end })
+		return locations.register_file_entry(key, { discriminator = "file", entity_tag = object_summary.tag, name = object_summary.name, file = objects.file(key, object_summary, latest_state), has_same_path = path_locations.never_same, known_hard_link_count = 1, remove = function(callback) return objects.delete(key, latest_state.object_summary, callback) end })
 	end
 
 	function M.create_subfolder_entry(key_prefix, name)

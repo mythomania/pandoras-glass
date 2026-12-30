@@ -12,7 +12,7 @@ local identities = require("files.path_identities")
 local M = {}
 
 --: PathLocation = { path = String, identity = String }
---: PathLocations = { register_file = Function({ String, files.File }, { files.File }), register_placed_file = Function({ String, folders.FileEntry }, { folders.FileEntry }), register_folder = Function({ String, folders.Folder }, { folders.Folder }), register_subfolder = Function({ String, folders.Subfolder }, { folders.Subfolder }), find_folder_path = Function({ folders.Folder }, { Optional(String) }), find_file_path = Function({ files.File }, { Optional(String) }), record_rename = Function({ String, String }, {}), record_removal = Function({ String }, {}), record_hard_link = Function({ String, String }, {}) }
+--: PathLocations = { register_file = Function({ String, files.File }, { files.File }), register_file_entry = Function({ String, folders.FileEntry }, { folders.FileEntry }), register_folder = Function({ String, folders.Folder }, { folders.Folder }), register_subfolder = Function({ String, folders.Subfolder }, { folders.Subfolder }), find_folder_path = Function({ folders.Folder }, { Optional(String) }), find_file_path = Function({ files.File }, { Optional(String) }), record_rename = Function({ String, String }, {}), record_removal = Function({ String }, {}), record_hard_link = Function({ String, String }, {}) }
 
 function M.never_same() return false end
 
@@ -30,8 +30,8 @@ function M.new()
 		end
 		locations_by_file[file] = location
 		return file
-	end, register_placed_file = function(path, file_entry)
-		file_entry.has_same_path = function(other_placed_file) return paths_by_file_entry[other_placed_file] == path end
+	end, register_file_entry = function(path, file_entry)
+		file_entry.has_same_path = function(other_file_entry) return paths_by_file_entry[other_file_entry] == path end
 		paths_by_file_entry[file_entry] = path
 		return file_entry
 	end, register_folder = function(path, folder)

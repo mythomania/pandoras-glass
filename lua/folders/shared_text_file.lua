@@ -7,9 +7,9 @@
 local folders = require("folders.folder")
 local results = require("results")
 
---: local Running = results.Operation
+--: local Operation = results.Operation
 --: EditText = Function({ String }, { Optional(String), Optional(String) })
---: TextFile = { read = Function({ results.ResultCallback(String) }, { Running }), edit_text = Function({ EditText, results.ResultCallback(String) }, { Running }), remove = Function({ results.ResultCallback(results.NoValue) }, { Running }) }
+--: TextFile = { read = Function({ results.ResultCallback(String) }, { Operation }), edit_text = Function({ EditText, results.ResultCallback(String) }, { Operation }), remove = Function({ results.ResultCallback(results.NoValue) }, { Operation }) }
 
 local function open_shared_text_file(folder, name)
 	--: is(folder, folders.Folder)
