@@ -1,6 +1,6 @@
 -- Makes the types of an interface as data (lua/web/type_descriptions.lua) from its annotations.
 --
---   types.write(watched, parse, name, read) -> the text of the module; as with lua/web/carried_from_annotations/generate_codec.lua, which refuses what can't be carried
+--   types.write(watched, parse, name, read) -> the text of the module; as with lua/web/codecs_from_annotations/generate_codec.lua, which refuses what can't be carried
 local M = {}
 
 local PRIMITIVE_DESCRIPTIONS = { String = '{ discriminator = "text", sensitivity = "nothing private" }', Number = '{ discriminator = "number" }', Boolean = '{ discriminator = "yes or no" }' }
@@ -85,7 +85,7 @@ function M.write(wrapper_generator, parse, module_name, read_module)
 		local module_alias = other_module_name:match("[^.]*$") .. "_types"
 		type_module_aliases[index], require_lines[index] = module_alias, ('local %s = require("%s_types")\n'):format(module_alias, other_module_name)
 	end
-	return ("-- From lua/%s.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.\n"):format((module_name:gsub("%.", "/"))) .. 'local described = require("web.type_descriptions")\n' .. table.concat(require_lines) .. '\nlocal own = {\n' .. table.concat(lines, "\n")
+	return ("-- From lua/%s.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.\n"):format((module_name:gsub("%.", "/"))) .. 'local described = require("web.type_descriptions")\n' .. table.concat(require_lines) .. '\nlocal own = {\n' .. table.concat(lines, "\n")
 		.. "\n} --: is(own, described.Types)\n\n" .. ("return described.merge(own, { %s })\n"):format(table.concat(type_module_aliases, ", "))
 end
 

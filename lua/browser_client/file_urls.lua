@@ -10,7 +10,7 @@ local described = require("web.type_descriptions")
 local file_codec = require("files.file_codec")
 local files = require("files.file")
 local json = require("web.json")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local thing = require("pdog.resource")
 
 local texts = require("unicode.text_operations")

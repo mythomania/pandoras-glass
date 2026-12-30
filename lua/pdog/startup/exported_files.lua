@@ -3,7 +3,7 @@
 --   given_files({ sys }) -> given: file_with(name, content) -> the path of a file with it, or nil. address_with(name, content): the same as an address. place(key) -> a folder of its own for what is unpacked, or nil.
 --     holds(path): whether it's in there, so that it's removed one day
 local abilities = require("computer.platform_interface")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 
 --: Options = { sys = abilities.Computer }
 

@@ -14,11 +14,11 @@
 --   thing.in_folder(reach, folder_at, name) -> the address of the entry with this name
 local texts = require("unicode.text_operations")
 local described = require("web.type_descriptions")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local json = require("web.json")
 local reaching = require("pdog.resource_client")
 local results = require("results")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

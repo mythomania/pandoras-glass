@@ -19,7 +19,7 @@ local results = require("results")
 local texts_at = require("pdog.file_texts")
 local things = require("ui.page_description")
 local timers = require("ui.timer")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 --: local Json = json.Json

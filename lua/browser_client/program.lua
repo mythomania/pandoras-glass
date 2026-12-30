@@ -57,9 +57,9 @@ local tolds = require("browser_client.event_stream_client")
 local transfer = require("browser_client.data_transfer")
 local unsaved_texts = require("browser_client.unsaved_changes")
 local uploading = require("browser_client.upload")
-local usages = require("actions.usage")
+local usages = require("actions.usage_tracker")
 local views = require("browser_client.viewers")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 --: local Json = json.Json

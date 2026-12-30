@@ -6,7 +6,7 @@
 -- nothing else when asked like this. data/commands/known.lua says how it's asked.
 local ROOT = arg[0]:match("^(.*)/lua/commands/from_manuals/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
-local description_reader = modules.require("commands.reader_selection")
+local description_reader = modules.require("commands.description_reader")
 local output_directory, program_name = arg[1], arg[2]
 local program_facts = dofile(ROOT .. "/data/commands/known.lua")[program_name] or {}
 local help_argument = program_facts.help or "--help"

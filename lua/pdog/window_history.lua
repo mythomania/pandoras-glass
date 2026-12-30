@@ -16,7 +16,7 @@
 -- The order of a window's steps is that of Undo: a view's own steps come before the window's, whenever each was made.
 local histories = require("pdog.history")
 local json = require("web.json")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local weak = require("web.weak_map")
 

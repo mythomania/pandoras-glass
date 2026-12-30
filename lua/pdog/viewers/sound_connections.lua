@@ -41,7 +41,7 @@ local results = require("results")
 local seens = require("pdog.theme")
 local sound_connections = require("pdog.sound_connections")
 local things = require("ui.page_description")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 --: local Json = json.Json

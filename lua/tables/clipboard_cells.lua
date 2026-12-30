@@ -5,7 +5,7 @@
 --   copied.to_json(value), copied.from_json(json): one value. The result of a formula isn't kept
 local json = require("web.json")
 local tables = require("tables.table")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

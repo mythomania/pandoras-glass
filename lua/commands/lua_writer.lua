@@ -2,7 +2,7 @@
 -- `git.log.call({ ... })` what a Program (linux.commands) runs. An option of one command isn't one of another for the checker.
 --
 --   typed(program, commands, from) -> the file. commands: of commands.description; from: where they were read, for people
-local command_description = require("commands.description")
+local command_description = require("commands.command_description")
 
 --: local Command = command_description.Command
 

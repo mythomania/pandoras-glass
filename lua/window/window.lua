@@ -8,7 +8,7 @@
 --     session: for restoring the position in a later run of the program. All other state, such as the size, has to be saved by the program
 --       id: the value that `began` received in the earlier run; nil: a new window. began(id): the value to save. Never called if the desktop doesn't support this
 --       place: the last value that `moved` received; nil: a new window. spot: where a new window should be, if the desktop allows it. moved(place): the position has changed. restored(workspace): the window was moved to its place, on this workspace, if that isn't visible
---   where: window.pinning' Where; nil: an ordinary window
+--   where: window.window_role' Where; nil: an ordinary window
 --
 -- Fields:
 --   w, h: the size in device pixels; scale: device pixels per logical pixel (a multiple of 1/120)
@@ -16,7 +16,7 @@
 --   constrained: whether the desktop determines the size, because the window is tiled, maximized or fullscreen
 --   can_blur: whether the desktop can blur what is behind the window
 --   maximized: whether it's maximized, by the user or by maximize()
---   where: its current window.pinning' Where
+--   where: its current window.window_role' Where
 --   tag: its identifier in window.desktop_window_positions; nil: that doesn't know this window
 --   is_waiting: whether it's pinned to a screen that doesn't exist at the moment. It's shown when the screen is connected, and ready() is false until then
 --
@@ -115,7 +115,7 @@ local memory = require("bind.memory")
 local display_list = require("draw.list")
 local input_methods = require("input.input_method")
 local saved_position = require("window.saved_position")
-local window_role = require("window.pinning")
+local window_role = require("window.window_role")
 local popups = require("window.popup")
 local region = require("draw.region")
 local data_exchange = require("window.data_exchange")

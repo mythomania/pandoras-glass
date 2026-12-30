@@ -7,11 +7,11 @@
 --   handed.instead(offered, given, address) -> Offered: gives other programs a different content than the thing's own. address(name, content) -> the address of a file with it, or nil
 --   handed.OWN: the type used within this program. handed.read(text) -> verb and the addresses, or nil. The addresses include the version hashes
 local json = require("web.json")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local selections = require("window.data_exchange")
 local texts = require("unicode.text_operations")
 local thing = require("pdog.resource")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 local M = {}

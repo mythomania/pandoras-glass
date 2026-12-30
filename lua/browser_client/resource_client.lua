@@ -1,7 +1,7 @@
 -- What a page sees of everything (pdog.resource_client), by asking the computer.
 --
 --   reach.new(side, types) -> a Reach. side: a Side of web.codec for the addresses beside the page. types: web.type_descriptions's, of all that can come
-local addresses = require("web.resource_urls")
+local addresses = require("web.resource_addresses")
 local carried = require("web.codec")
 local described = require("web.type_descriptions")
 local json = require("web.json")

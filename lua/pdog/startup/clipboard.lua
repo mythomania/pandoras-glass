@@ -1,6 +1,6 @@
 -- The clipboard history: where it's kept, the rules for it from the settings, and the clipboard of the desktop.
 --
---   clipboard({ sys, log, state, zone, say, file_name }) -> clipboard. state: the folder that the program keeps things in. zone: times.zones'. say(text): beside a window. file_name: of the settings
+--   clipboard({ sys, log, state, zone, say, file_name }) -> clipboard. state: the folder that the program keeps things in. zone: times.time_zones'. say(text): beside a window. file_name: of the settings
 --     history: clipboard.history. follow(settings): takes the rules from pdog.settings, from now on; before that, the usual ones are used. others, switch: for pdog.clipboard_history. watch(copies): shows it what others copy, if the rules allow it.
 --     close(): after the last use
 local abilities = require("computer.platform_interface")
@@ -12,7 +12,7 @@ local declared_settings = require("pdog.settings_schema")
 local own_settings = require("pdog.settings")
 local stores = require("object_store.store")
 local system_clipboard = require("clipboard.system_clipboard")
-local zones = require("times.zones")
+local zones = require("times.time_zones")
 
 
 --: Options = { sys = abilities.Computer, log = Function({ String }, {}), state = String, zone = zones.TimeZone, say = Function({ String }, {}), file_name = String }

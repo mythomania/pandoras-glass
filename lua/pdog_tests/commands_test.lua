@@ -1,8 +1,8 @@
 -- commands/ and linux.commands: reading what describes a command, writing what it's called with, and running it.
-local blocks = require("commands.blocks")
-local description = require("commands.description")
+local blocks = require("commands.text_blocks")
+local description = require("commands.command_description")
 local output = require("commands.output_reader")
-local sources = require("commands.reader_selection")
+local sources = require("commands.description_reader")
 local words = require("commands.argument_list")
 local support = ...
 local eq = support.eq

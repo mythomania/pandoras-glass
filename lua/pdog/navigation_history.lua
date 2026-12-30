@@ -12,7 +12,7 @@
 --     steps: the place that it was opened from, as its pdog.neighbor_navigation wrote it; nil: none that can be reached again
 --   At most MOST entries are kept in each direction.
 local json = require("web.json")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

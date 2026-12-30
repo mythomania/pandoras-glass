@@ -7,7 +7,7 @@ local json = require("web.json")
 local reaching = require("pdog.resource_client")
 local results = require("results")
 local thing = require("pdog.resource")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 --: local Json = json.Json
 

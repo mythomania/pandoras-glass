@@ -8,7 +8,7 @@
 local json = require("web.json")
 local placed = require("window.saved_position")
 local placing = require("wayland.window_positions")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

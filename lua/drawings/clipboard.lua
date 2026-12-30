@@ -12,7 +12,7 @@
 local boards = require("boards.board")
 local copying = require("boards.copying")
 local painting = require("boards.item_renderer")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local selections = require("window.data_exchange")
 local texts = require("unicode.text_operations")
 

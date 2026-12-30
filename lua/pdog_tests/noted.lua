@@ -1,7 +1,7 @@
--- What web.page_connection has to know after a start, noted in a table, for tests without a store.
+-- What web.shared_object_server has to know after a start, noted in a table, for tests without a store.
 --
 --   noted.new(saved) -> { records, out() -> plain data, for `saved` after a new start }
-local lines = require("web.page_connection")
+local lines = require("web.shared_object_server")
 
 local M = {}
 

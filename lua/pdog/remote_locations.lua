@@ -14,7 +14,7 @@
 local addresses = require("folders.remote_address")
 local disk = require("pdog.disk")
 local folders = require("folders.folder")
-local remotes = require("folders.remote")
+local remotes = require("folders.remote_folders")
 
 --: Saved = { name = String, address = String }
 --: Options = { remote = remotes.RemoteFolders, saved = Function({}, { List(Saved) }), save = Function({ String, String }, { Optional(String) }), forget = Function({ String }, { Optional(String) }), again = Function({ String }, {}) }

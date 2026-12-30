@@ -2,9 +2,9 @@
 -- paragraphs, their indentation and fonts. Pages may define macros of their own, with conditions and numbers; these are
 -- carried out. Drawings, equations, traps and the size of a sheet aren't.
 --
---   roff(source, include) -> commands.blocks' Blocks. include(name) -> the source of another page that this one is or
+--   roff(source, include) -> commands.text_blocks' Blocks. include(name) -> the source of another page that this one is or
 --     contains, or nil (".so man1/other.1")
-local text_blocks = require("commands.blocks")
+local text_blocks = require("commands.text_blocks")
 local mdoc = require("commands.mdoc")
 
 -- The indentation that groff gives a paragraph below its tag, in columns.

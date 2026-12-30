@@ -1,13 +1,13 @@
 -- The words that a command is called with. Order matters to many programs (ffmpeg, find, ImageMagick) and is harmless to the
 -- others, so a call is a list, in which options and operands stand as they are to be given. Nothing passes a shell.
 --
---   words.option(command, name, values, suffix) -> Argument, or nil and why not. command: commands.description's; name: "--max-count";
+--   words.option(command, name, values, suffix) -> Argument, or nil and why not. command: commands.command_description's; name: "--max-count";
 --     values: texts, numbers or places; suffix: "v" for -c:v
 --   words.operand(value) -> Argument, or nil and why not
 --   words.raw(text) -> Argument: any text as it is, also what no description knows of
 --   words.call(program, words, arguments) -> Call, for a program (linux.commands). words: what stands first, such as { "log" }
 --   words.text, words.number, words.place: what the code made by lua/commands/from_manuals/write_lua.lua is written with
-local command_description = require("commands.description")
+local command_description = require("commands.command_description")
 local path_capabilities = require("commands.path_capabilities")
 
 --: local PathCapability = path_capabilities.PathCapability

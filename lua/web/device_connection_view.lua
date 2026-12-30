@@ -1,7 +1,7 @@
 -- What there is to see where something is handed out (web.server): a link for one more device, the same as a picture to scan,
 -- and which devices were let in, each with a button that ends it. It is a description (ui.page_description), for a window or a dialog.
 --
---   connecting.new(options) -> connecting; options: { handing: web.server's, invite(): the link, instead of the handing's own; about(device): what one of web.devices' list can reach; gives, copy(text), timers: those of the UI, from
+--   connecting.new(options) -> connecting; options: { handing: web.server's, invite(): the link, instead of the handing's own; about(device): what one of web.device_registry' list can reach; gives, copy(text), timers: those of the UI, from
 --     its ui.persistent_state, memory }
 --     gives: what others can do then, as a sentence, such as "Whoever is connected can see and change your songs."
 --   connecting:things(look) -> a list of things. look: the rules named "scan", "code", "address", "actions", "device" and "about" in
@@ -12,11 +12,11 @@
 -- A link that was used or is too old is replaced by a new one, as long as somebody looks. One that nobody used stays good
 -- for its few minutes also when the window is closed, as it may have been copied.
 local changes = require("object_store.change_tracking")
-local device_registry = require("web.devices")
+local device_registry = require("web.device_registry")
 local style_sheets = require("ui.style_sheets")
 local memories = require("bind.memory")
 local gradients_and_images = require("draw.gradients_and_images")
-local qr_code = require("web.qr")
+local qr_code = require("web.qr_code")
 local web_server = require("web.server")
 local page_description = require("ui.page_description")
 local timers = require("ui.timer")

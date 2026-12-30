@@ -3,7 +3,7 @@
 -- are read. Nothing is carried out, so what a script finds out while it runs isn't here.
 --
 --   fish(text, source) -> List(commands.description's Command), one for each program and each command below it
-local command_description = require("commands.description")
+local command_description = require("commands.command_description")
 
 -- The words of a script, line by line; in `code` those that fish would have to calculate.
 --: Word = { text = String, is_code = Boolean }

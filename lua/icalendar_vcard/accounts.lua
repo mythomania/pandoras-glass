@@ -16,7 +16,7 @@ local people = require("people.people")
 local results = require("results")
 local services = require("net.service")
 local tasks = require("tasks.task")
-local zones = require("times.zones")
+local zones = require("times.time_zones")
 
 local M = {}
 

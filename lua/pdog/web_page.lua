@@ -2,14 +2,14 @@
 --
 --   web_page.serve({ web, port, places, bases, devices, keep, begin, search, tiles, colors, boards, helping, script, look }) -> web.server's Handing, or nil and why
 --     web: linux.system's. port, places, devices, keep: as for web.server. bases: the public addresses, the one for links first
---     begin(gives, device, is_private) -> the Beginning of a device, or nil and why there is none. gives, is_private: what web.devices stores for the device. The device can reach everything from there
+--     begin(gives, device, is_private) -> the Beginning of a device, or nil and why there is none. gives, is_private: what web.device_registry stores for the device. The device can reach everything from there
 --     Beginning: { folder, name, notebooks, shows, can_change, files, removed }. notebooks(): those in it, as pdog.shared_notebooks' Shared. can_change: nil: the device can only read. files, removed: as pdog.shared_folder has them. name: the folder's display name. shows: the address below the folder of what is shown first; nil: the folder itself
 --     search(root, notebooks): an pdog.search for what is in pdog.open_folder_search's Root. tiles: image.tiles'. colors: pdog.text_colors'. boards(side): pdog.board_views'. helping: pdog.text_helping's. script: page/pdog/start.js with all its imports (lua/annotated_lua/page.lua). look() -> the fields of the user's settings
 --     background(path) -> a folder.Folder with only the picture there, which only reads. It's asked for the settings' background pictures; the device isn't told their paths, but names that are made up here
 local backgrounds = require("pdog.backgrounds")
 local carried = require("web.codec")
-local devices_of = require("web.devices")
-local files_of = require("web.files")
+local devices_of = require("web.device_registry")
+local files_of = require("web.page_files")
 local folder_codec = require("folders.folder_codec")
 local folders = require("folders.folder")
 local json = require("web.json")

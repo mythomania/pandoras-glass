@@ -1,8 +1,8 @@
--- From lua/pdog/history_rows.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+-- From lua/pdog/history_rows.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
 local carried = require("web.codec")
 local history_rows = require("pdog.history_rows")
 local json = require("web.json")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local weak = require("web.weak_map")
 local property_codec = require("search.property_codec")
 

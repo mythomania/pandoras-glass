@@ -22,7 +22,7 @@
 --   line.done(n) -> what a page is told of its change n if it was done
 local changes = require("object_store.change_tracking")
 local json = require("web.json")
-local json_validation = require("web.argument_validation")
+local json_validation = require("web.json_validation")
 
 local M = {}
 
@@ -41,7 +41,7 @@ local CHANGE_TIMEOUT_MESSAGE = "The connection timed out. The change may or may 
 local INVALID_MESSAGE_CODE, UNAUTHORIZED_CODE, REPLACED_CODE, OTHER_BUILD_CODE, GOING_AWAY_CODE = 4000, 4001, 4002, 4003, 1001
 
 --: local Json = json.Json
--- prepare reads the arguments, with web.argument_validation, and gives what then does the call. So an error of prepare is the page's
+-- prepare reads the arguments, with web.json_validation, and gives what then does the call. So an error of prepare is the page's
 -- fault, and one of the call is the thing's.
 -- What a reading's gives is JSON, or nil while it's waiting. It's called again whenever something it read has changed.
 --: ReadMethod = { discriminator = "read", prepare = Function({ List(Json) }, { Function({}, { Optional(String) }) }) }

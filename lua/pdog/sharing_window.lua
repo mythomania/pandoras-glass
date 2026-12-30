@@ -3,7 +3,7 @@
 --   sharing_window.open(options, path) -> nil, or why there's no window. options:
 --     sharing: pdog.sharing's. shown(path): as displayed. is_folder(path). has_home(path): whether the user's home folder is that, or in it. open_settings(): the file with the settings, for all that isn't in this window
 local bindings = require("ui.input_bindings")
-local connecting = require("web.device_link")
+local connecting = require("web.device_connection_view")
 local controls = require("ui.control")
 local declared = require("data.declared")
 local declared_settings = require("pdog.settings_schema")

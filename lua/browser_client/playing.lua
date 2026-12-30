@@ -17,7 +17,7 @@ local scales = require("audio_analysis.scales")
 local shown = require("ui.window_renderer")
 local spectrograms = require("audio_analysis.spectrograms")
 local thing = require("pdog.resource")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 local M = {}

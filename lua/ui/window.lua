@@ -1,7 +1,7 @@
 -- Shows UIs in windows: turns a window's events into those of ui.input, and draws when something is different.
 --
 --   window.new(system, reader, heard_copy) -> windows; system: what linux.system gives. reader: ui.atspi's, or nil. heard_copy(offered): called for whatever is copied in any of the windows, for a clipboard history; nil: nobody wants to know
---   windows:open(options, where) -> opened, or nil and why there is none; also while they run. options: as below. where: window.pinning' Where; nil: an ordinary window
+--   windows:open(options, where) -> opened, or nil and why there is none; also while they run. options: as below. where: window.window_role' Where; nil: an ordinary window
 --   windows:problem_with(where) -> why no window can be there on this desktop, or nil
 --   opened.put(where) -> whether it can, and why not: from now on it's there, with all it shows and what was done in it
 --   opened.set_title(title): what it's called from now on, also in the frame
@@ -26,7 +26,7 @@ local inputs = require("ui.input")
 local keeping = require("ui.persistent_state")
 local looks = require("ui.style_sheets")
 local placed = require("window.saved_position")
-local places = require("window.pinning")
+local places = require("window.window_role")
 local popped = require("ui.menu_popup")
 local popups = require("window.popup")
 local regions = require("draw.region")

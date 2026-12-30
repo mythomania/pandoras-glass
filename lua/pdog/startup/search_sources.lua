@@ -8,7 +8,7 @@ local note_files = require("pdog.note_files")
 local notes_source = require("pdog.notes_source")
 local searched = require("pdog.palette_sources")
 local shipped = require("pdog.default_configuration")
-local zones = require("times.zones")
+local zones = require("times.time_zones")
 
 --: Options = { sys = abilities.Computer, zone = zones.TimeZone }
 

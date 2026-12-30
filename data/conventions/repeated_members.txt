@@ -14,9 +14,9 @@ lua/actions/cancelable_operations.lua OperationState: was_canceled on_cancel
 lua/actions/menu_slot_assignment.lua ContextSlots: action_ids_by_slot
 lua/actions/menu_slot_assignment.lua SlotAssignmentOptions: find_group slot_count usage_tracker slots_by_context
 lua/actions/menu_slot_assignment.lua SlotAssigner: assign_slots
-lua/actions/usage.lua ActionUsage: weight
-lua/actions/usage.lua ContextUsage: clock
-lua/actions/usage.lua UsageTracker: estimate_usage_share
+lua/actions/usage_tracker.lua ActionUsage: weight
+lua/actions/usage_tracker.lua ContextUsage: clock
+lua/actions/usage_tracker.lua UsageTracker: estimate_usage_share
 lua/agent_sessions/claude_code.lua Options: tools known model_name
 lua/agent_sessions/claude_code.lua From: id up_to
 lua/agent_sessions/claude_code.lua Sent: told is_over
@@ -455,17 +455,17 @@ lua/collections/tmsu.lua Options: tools program place folder name_new_file
 lua/collections/tmsu.lua Known: path placed
 lua/collections/tmsu.lua Described: file properties is_shared
 lua/colors/notation.lua Notation: id label write
-lua/commands/blocks.lua Block: text_block_type indent_columns text character_fonts is_tag
-lua/commands/description.lua OptionName: suffix_name
-lua/commands/description.lua ValueDescription: name command_value_type choices has_only_listed_choices is_optional is_repeatable
-lua/commands/description.lua OptionName: text value_placement values
-lua/commands/description.lua Option: names text section
-lua/commands/description.lua SynopsisForm: text
-lua/commands/description.lua ExitStatusDescription: code text
-lua/commands/description.lua NamedDescription: name text
-lua/commands/description.lua Command: summary synopsis_forms options subcommands exit_statuses environment_variables unparsed_texts source_names
-lua/commands/fish.lua Word: text is_code
-lua/commands/fish.lua Line: words
+lua/commands/text_blocks.lua Block: text_block_type indent_columns text character_fonts is_tag
+lua/commands/command_description.lua OptionName: suffix_name
+lua/commands/command_description.lua ValueDescription: name command_value_type choices has_only_listed_choices is_optional is_repeatable
+lua/commands/command_description.lua OptionName: text value_placement values
+lua/commands/command_description.lua Option: names text section
+lua/commands/command_description.lua SynopsisForm: text
+lua/commands/command_description.lua ExitStatusDescription: code text
+lua/commands/command_description.lua NamedDescription: name text
+lua/commands/command_description.lua Command: summary synopsis_forms options subcommands exit_statuses environment_variables unparsed_texts source_names
+lua/commands/fish_completions.lua Word: text is_code
+lua/commands/fish_completions.lua Line: words
 lua/commands/option_syntax.lua NameRange: name_start name_end
 lua/commands/installed_programs.lua InstalledPrograms: get_program_state
 lua/commands/mdoc.lua MdocState: documented_command_name
@@ -475,8 +475,8 @@ lua/commands/output_reader.lua OutputLine: text line_severity is_transient compl
 lua/commands/output_reader.lua MachineReadableOutput: format_name option_words missing_value_name option_text
 lua/commands/output_reader.lua AdditionalOutput: command form words from
 lua/commands/output_reader.lua RecordFormat: format_text parse_record
-lua/commands/description_builder.lua Token: text font
-lua/commands/description_builder.lua Synopsis: form options
+lua/commands/command_description_builder.lua Token: text font
+lua/commands/command_description_builder.lua Synopsis: form options
 lua/commands/roff.lua InputFrame: lines line_index arguments macro_name
 lua/commands/roff.lua StyledText: texts fonts
 lua/commands/process_runner.lua RunOptions: process_working_directory environment accepts_input allows_network resource_limits
@@ -1904,8 +1904,8 @@ lua/search/property.lua Not: discriminator condition
 lua/search/property.lua AnyOf: discriminator conditions
 lua/search/property_type.lua PropertyType: discriminator choices
 lua/search/property_type.lua ComparisonBounds: inclusive_min inclusive_max exclusive_min exclusive_max
-lua/search/ranges.lua IntervalNode: start_number end_number interval_value treap_priority left_child right_child
-lua/search/ranges.lua IntervalTree: get_or_create_value remove_interval for_each_containing
+lua/search/interval_tree.lua IntervalNode: start_number end_number interval_value treap_priority left_child right_child
+lua/search/interval_tree.lua IntervalTree: get_or_create_value remove_interval for_each_containing
 lua/search/editable_properties.lua EditableProperties: list set remove
 lua/search/stored_editable_properties.lua EditablePropertyStoreOptions: store event_loop
 lua/search/stored_editable_properties.lua ItemProperties: key properties
@@ -1953,22 +1953,22 @@ lua/folders/disk_folder.lua KnownFolder: identity status
 lua/folders/disk_folder.lua DiskFolders: get_folder copy move_all measure_disk_usage close
 lua/folders/path_locations.lua PathLocation: path identity
 lua/folders/path_locations.lua PathLocations: register_file register_folder record_rename record_removal record_hard_link
-lua/folders/remote.lua RemoteFoldersDependencies: unix_time
-lua/folders/remote.lua RemoteFoldersOptions: dependencies create_ssh_connector protocol_description
-lua/folders/remote.lua ServerState: discriminator error_message
-lua/folders/remote.lua ServerConnection: token current_state is_login_blocked login_connection host
-lua/folders/remote.lua RemoteFolders: open_remote_folder allow_login get_server_state disconnect close
+lua/folders/remote_folders.lua RemoteFoldersDependencies: unix_time
+lua/folders/remote_folders.lua RemoteFoldersOptions: dependencies create_ssh_connector protocol_description
+lua/folders/remote_folders.lua ServerState: discriminator error_message
+lua/folders/remote_folders.lua ServerConnection: token current_state is_login_blocked login_connection host
+lua/folders/remote_folders.lua RemoteFolders: open_remote_folder allow_login get_server_state disconnect close
 lua/folders/remote_address.lua RemoteAddress: scheme user host port path
-lua/folders/s3.lua S3FolderOptions: tools connection bucket path
-lua/folders/sftp.lua EventLoopWithRandom: random
-lua/folders/sftp.lua SftpFolderOptions: event_loop connection path
-lua/folders/sftp.lua LatestAttributes: attributes
+lua/folders/s3_folder.lua S3FolderOptions: tools connection bucket path
+lua/folders/sftp_folder.lua EventLoopWithRandom: random
+lua/folders/sftp_folder.lua SftpFolderOptions: event_loop connection path
+lua/folders/sftp_folder.lua LatestAttributes: attributes
 lua/folders/ssh_prompts.lua SshPrompt: title description confirm_button_label input_label is_hidden
 lua/folders/entity_tags.lua EntityTagParts: file_type item_identity content_state
-lua/folders/webdav.lua EventLoopWithRandom: random
-lua/folders/webdav.lua WebdavFolderOptions: event_loop connection path
-lua/folders/webdav.lua WebdavItem: path is_folder size_bytes changed_at_unix_seconds content_tag
-lua/folders/webdav.lua LatestWebdavItem: webdav_item
+lua/folders/webdav_folder.lua EventLoopWithRandom: random
+lua/folders/webdav_folder.lua WebdavFolderOptions: event_loop connection path
+lua/folders/webdav_folder.lua WebdavItem: path is_folder size_bytes changed_at_unix_seconds content_tag
+lua/folders/webdav_folder.lua LatestWebdavItem: webdav_item
 lua/font/characters.lua Section: name count
 lua/font/font_face.lua Axis: tag name min default max is_hidden
 lua/font/font_face.lua Style: name axes
@@ -4312,11 +4312,11 @@ lua/object_store/store.lua Shared: kept now_ms lists queue later tidy log conten
 lua/object_store/store.lua There: value when wanted
 lua/object_store/store.lua -: step done
 lua/times/days.lua Day: year month day
-lua/times/repeats.lua RecurrenceWeekday: weekday nth
-lua/times/repeats.lua RecurrenceRule: unit interval months weekdays hours minutes seconds
-lua/times/zones.lua TimeZone: name get_offset_seconds
-lua/times/zones.lua TransitionRule: month nth weekday
-lua/times/zones.lua Observance: offset_seconds
+lua/times/recurrence.lua RecurrenceWeekday: weekday nth
+lua/times/recurrence.lua RecurrenceRule: unit interval months weekdays hours minutes seconds
+lua/times/time_zones.lua TimeZone: name get_offset_seconds
+lua/times/time_zones.lua TransitionRule: month nth weekday
+lua/times/time_zones.lua Observance: offset_seconds
 lua/ui/item_queries.lua Answers: step between all next among
 lua/ui/item_queries.lua Asked: step between all next among turn act
 lua/ui/item_queries.lua Now: step between all next among
@@ -4729,10 +4729,10 @@ lua/wayland/window.lua Size: w h
 lua/wayland/window.lua Here: surface
 lua/wayland/window.lua Target: surface popup
 lua/wayland/wire_format.lua Global: name interface version
-lua/web/calls.lua CompletionListener: on_call_finished on_call_progress
-lua/web/calls.lua PendingResponse: send_http_response
-lua/web/calls.lua TrackedCall: call_key read_request running_operation call_response pending_responses completion_listeners
-lua/web/calls.lua CallRegistryOptions: resource_server now_ms random schedule_processing
+lua/web/call_registry.lua CompletionListener: on_call_finished on_call_progress
+lua/web/call_registry.lua PendingResponse: send_http_response
+lua/web/call_registry.lua TrackedCall: call_key read_request running_operation call_response pending_responses completion_listeners
+lua/web/call_registry.lua CallRegistryOptions: resource_server now_ms random schedule_processing
 lua/web/codec.lua EncodedSuccess: discriminator value sensitivity
 lua/web/codec.lua BytesSuccess: discriminator bytes sensitivity
 lua/web/codec.lua EncodedEvent: discriminator value sensitivity
@@ -4745,7 +4745,7 @@ lua/web/codec.lua DecodedSuccess: discriminator value type_name
 lua/web/codec.lua DecodedEvent: discriminator value
 lua/web/codec.lua Endpoint: find_object send_request subscribe_to_events
 lua/web/codec.lua JsonCodec: write read key_from_value types_hash bytes_from_value
-lua/web/device_link.lua DeviceConnectionViewOptions: create_custom_invitation_link copy_to_clipboard timers memory
+lua/web/device_connection_view.lua DeviceConnectionViewOptions: create_custom_invitation_link copy_to_clipboard timers memory
 lua/web/type_descriptions.lua TextType: discriminator sensitivity
 lua/web/type_descriptions.lua LiteralType: discriminator text
 lua/web/type_descriptions.lua NumberType: discriminator
@@ -4763,28 +4763,28 @@ lua/web/type_descriptions.lua FunctionDescription: name side_effects can_destroy
 lua/web/type_descriptions.lua RecordType: discriminator fields functions key
 lua/web/type_descriptions.lua ChoiceType: discriminator
 lua/web/type_descriptions.lua UnionType: discriminator discriminator_field
-lua/web/devices.lua Device: id credentials_hash granted_access is_connection_private
-lua/web/devices.lua DeviceInvitation: valid_until_ms access_to_grant
-lua/web/devices.lua DeviceRegistryOptions: random now_ms unix_time initial_devices on_devices_changed
-lua/web/devices.lua DeviceInfo: id connected_since_unix_seconds reported_user_agent granted_access is_connection_private
-lua/web/frames.lua WebSocketMessage: discriminator text data
+lua/web/device_registry.lua Device: id credentials_hash granted_access is_connection_private
+lua/web/device_registry.lua DeviceInvitation: valid_until_ms access_to_grant
+lua/web/device_registry.lua DeviceRegistryOptions: random now_ms unix_time initial_devices on_devices_changed
+lua/web/device_registry.lua DeviceInfo: id connected_since_unix_seconds reported_user_agent granted_access is_connection_private
+lua/web/websocket_frames.lua WebSocketMessage: discriminator text data
 lua/web/http.lua HttpRequest: method path query headers body bytes_after_request
 lua/web/json.lua Null: discriminator
 lua/web/json.lua JsonArray: discriminator items
 lua/web/json.lua JsonObject: discriminator fields field_order
 lua/web/json.lua JsonParseOptions: allows_escaped_bytes on_nested_value
-lua/web/page_connection.lua ReadMethod: discriminator prepare
-lua/web/page_connection.lua QueryMethod: discriminator prepare
-lua/web/page_connection.lua ChangeMethod: discriminator prepare
-lua/web/page_connection.lua RunningChange: page_state change_started_at_ms finish_change
-lua/web/page_connection.lua PageState: last_saved_change last_started_change last_acknowledged_change connection_order is_change_running change_responses
-lua/web/page_connection.lua PageStateStore: load_pages record_change_start save_page delete_pages
-lua/web/page_connection.lua WebSocketConnection: read_message send get_unsent_byte_count close
-lua/web/page_connection.lua ActiveReading: reader last_sent_entry evaluate_reading
-lua/web/page_connection.lua SharedObjectServerOptions: has_running_changes create_shared_objects page_build_id now_ms log schedule_processing page_state_store
-lua/web/page_connection.lua EntryHandler: part_count
-lua/web/qr.lua QrVersion: codeword_count correction_codeword_count block_count
-lua/web/qr.lua QrCode: size modules
+lua/web/shared_object_server.lua ReadMethod: discriminator prepare
+lua/web/shared_object_server.lua QueryMethod: discriminator prepare
+lua/web/shared_object_server.lua ChangeMethod: discriminator prepare
+lua/web/shared_object_server.lua RunningChange: page_state change_started_at_ms finish_change
+lua/web/shared_object_server.lua PageState: last_saved_change last_started_change last_acknowledged_change connection_order is_change_running change_responses
+lua/web/shared_object_server.lua PageStateStore: load_pages record_change_start save_page delete_pages
+lua/web/shared_object_server.lua WebSocketConnection: read_message send get_unsent_byte_count close
+lua/web/shared_object_server.lua ActiveReading: reader last_sent_entry evaluate_reading
+lua/web/shared_object_server.lua SharedObjectServerOptions: has_running_changes create_shared_objects page_build_id now_ms log schedule_processing page_state_store
+lua/web/shared_object_server.lua EntryHandler: part_count
+lua/web/qr_code.lua QrVersion: codeword_count correction_codeword_count block_count
+lua/web/qr_code.lua QrCode: size modules
 lua/web/resource_server.lua HttpResponse: status response_content_type body response_sensitivity is_response_immutable
 lua/web/resource_server.lua ContentReader: size_bytes content_tag read_byte_range
 lua/web/resource_server.lua ResourceServerOptions: log
@@ -4816,13 +4816,13 @@ lua/window/saved_position.lua MonitorGeometry: name x y w h work_area is_active
 lua/window/saved_position.lua WindowPlacement: monitor_connector_name saved_monitor_description screen_w screen_h x y w h visible_fraction workspace is_floating is_sticky desktop_name
 lua/window/saved_position.lua ScreenPosition: monitor_connector_name x y
 lua/window/saved_position.lua WindowDesktopState: desktop_name workspace is_floating is_sticky
-lua/window/pinning.lua ScreenEdges: top right bottom left
-lua/window/pinning.lua EdgeGaps: top right bottom left
-lua/window/pinning.lua ReservesSpace: discriminator reserved_size
-lua/window/pinning.lua AvoidsReservedSpace: discriminator
-lua/window/pinning.lua IgnoresReservedSpace: discriminator
-lua/window/pinning.lua OrdinaryWindow: discriminator
-lua/window/pinning.lua PinnedWindow: discriminator level edges gaps width height reserved_space_mode screen keyboard_focus_mode
+lua/window/window_role.lua ScreenEdges: top right bottom left
+lua/window/window_role.lua EdgeGaps: top right bottom left
+lua/window/window_role.lua ReservesSpace: discriminator reserved_size
+lua/window/window_role.lua AvoidsReservedSpace: discriminator
+lua/window/window_role.lua IgnoresReservedSpace: discriminator
+lua/window/window_role.lua OrdinaryWindow: discriminator
+lua/window/window_role.lua PinnedWindow: discriminator level edges gaps width height reserved_space_mode screen keyboard_focus_mode
 lua/window/popup_positioning.lua PopupAxis: anchor_rect_start anchor_rect_size anchor_side gravity_side offset_px popup_size min_position max_position
 lua/window/popup.lua Rect: x y w h
 lua/window/popup.lua RoundedRect: x y w h corner_radius_px

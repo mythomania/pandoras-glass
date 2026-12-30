@@ -22,7 +22,7 @@ local json = require("web.json")
 local results = require("results")
 local sound_rows = require("pdog.sound_rows")
 local view = require("pdog.viewers.sound_connections")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

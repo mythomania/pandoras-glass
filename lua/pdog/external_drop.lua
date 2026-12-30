@@ -8,7 +8,7 @@ local hash = require("web.hash")
 local json = require("web.json")
 local presentations = require("pdog.presentation")
 local selections = require("window.data_exchange")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

@@ -225,11 +225,11 @@ function M.write(wrapper_generator, parse, module_name, read_module, hash)
 		local node = types[type_name]
 		bodies[index] = node.type == "Table" and record_codec_body(type_name, node) or union_codec_body(type_name, node)
 	end
-	add_line("-- From lua/%s.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.", (module_name:gsub("%.", "/")))
+	add_line("-- From lua/%s.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.", (module_name:gsub("%.", "/")))
 	add_line('local carried = require("web.codec")')
 	add_line("local %s = require(%q)", module_alias, module_name)
 	add_line('local json = require("web.json")')
-	add_line('local values = require("web.argument_validation")')
+	add_line('local values = require("web.json_validation")')
 	local has_resources = false
 	for _, type_name in ipairs(interface.declared.order) do has_resources = has_resources or has_address(type_name) end
 	if has_resources then add_line('local weak = require("web.weak_map")') end

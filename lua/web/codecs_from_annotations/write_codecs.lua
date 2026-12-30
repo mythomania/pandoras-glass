@@ -1,14 +1,14 @@
 -- Makes what carries the interfaces to a page (lua/web/codec.lua), next to each: lua/folders/folder_codec.lua from lua/folders/folder.lua.
 --
---   bin/luajit lua/web/carried_from_annotations/write_codecs.lua [folders.folder ...]
+--   bin/luajit lua/web/codecs_from_annotations/write_codecs.lua [folders.folder ...]
 --
 -- And beside it what its types are as data (lua/web/type_descriptions.lua): lua/folders/folder_types.lua.
 -- Without a name, all that are there already.
-local REPOSITORY_ROOT = arg[0]:match("^(.*)/lua/web/carried_from_annotations/[^/]*$") or "."
+local REPOSITORY_ROOT = arg[0]:match("^(.*)/lua/web/codecs_from_annotations/[^/]*$") or "."
 local format_source = loadfile(REPOSITORY_ROOT .. "/lua/pdog/formatted_text.lua")(REPOSITORY_ROOT)
 local modules = dofile(REPOSITORY_ROOT .. "/lua/sandbox.lua").modules(REPOSITORY_ROOT .. "/lua/")
-local codec_generator = modules.load(REPOSITORY_ROOT .. "/lua/web/carried_from_annotations/generate_codec.lua")()
-local type_description_generator = modules.load(REPOSITORY_ROOT .. "/lua/web/carried_from_annotations/generate_type_descriptions.lua")()
+local codec_generator = modules.load(REPOSITORY_ROOT .. "/lua/web/codecs_from_annotations/generate_codec.lua")()
+local type_description_generator = modules.load(REPOSITORY_ROOT .. "/lua/web/codecs_from_annotations/generate_type_descriptions.lua")()
 local wrapper_generator = modules.load(REPOSITORY_ROOT .. "/lua/watching_from_annotations/generate_wrapper.lua")()
 local hash = modules.load(REPOSITORY_ROOT .. "/lua/web/hash.lua")()
 local syntax = modules.load(REPOSITORY_ROOT .. "/lua/annotated_lua/syntax.lua")()

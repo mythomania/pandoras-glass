@@ -8,11 +8,11 @@
 --   disk.inside_of(at) -> where a thing in such a folder is: path, within, and names: those that lead to it from the top of the innermost archive; none for the folder itself. nil: it isn't in one
 --   disk.place_at(reach, address) -> the address of a folder on another machine (pdog.resource_opener, open_place). address: as folders.remote_address writes it
 --   disk.place_of(at) -> where a thing on another machine is: address: of the folder that was opened, and names: those that lead to the thing from there. nil: it isn't on one
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local json = require("web.json")
 local reaching = require("pdog.resource_client")
 local thing = require("pdog.resource")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

@@ -1,8 +1,8 @@
--- From lua/boards/board.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+-- From lua/boards/board.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
 local carried = require("web.codec")
 local board = require("boards.board")
 local json = require("web.json")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 -- Another one if the types are others, so that nothing old is read as something new.
 local VERSION = "0b31af78"

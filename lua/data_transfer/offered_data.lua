@@ -5,7 +5,7 @@
 --   handing.file({ name, type, path, more }) -> offered: as a file, and as its bytes. path(done): gives a path that other programs may have, or nil and why;
 --     it's asked once. more: what else it can be, by type: { type, bytes(done) }
 -- Taken for granted: that whoever is handed a path only reads it, and soon.
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local selections = require("window.data_exchange")
 
 local M = {}

@@ -27,7 +27,7 @@ local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 local sftp = require("net.sftp")
-local sftp_folder = require("folders.sftp")
+local sftp_folder = require("folders.sftp_folder")
 local streams = require("net.streams")
 
 local M = {}

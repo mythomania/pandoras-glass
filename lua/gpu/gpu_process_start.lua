@@ -120,7 +120,7 @@ local function open(settings)
 		solid_shrink = contents(root .. "/data/shaders/solid_shrink.frag.spv") }
 	dofile(root .. "/lua/library_process/sandbox.lua")(ffi, { read = texts(limits.read), write = texts(limits.write), sockets = {}, libraries = texts(limits.libraries), calls = texts(limits.calls),
 		domains = {}, landlock = limits.landlock.fields, architecture = limits.architecture, socket = limits.socket, has_network = false, may_be_open = true })
-	local vk, memory = dofile(root .. "/lua/gpu_process.lua")(root, settings.driver)
+	local vk, memory = dofile(root .. "/lua/vulkan_loader.lua")(root, settings.driver)
 	local gpu = require("gpu.vulkan_device")(vk, memory, shaders)
 	local pick, place
 	for index, one in ipairs(assert(gpu.list())) do

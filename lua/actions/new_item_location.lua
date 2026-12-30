@@ -6,7 +6,7 @@
 --   places.read(value) -> folder, name; nil if it isn't one. A name is never empty and has no "/"
 local actions = require("actions.action")
 local json = require("web.json")
-local argument_validation = require("web.argument_validation")
+local argument_validation = require("web.json_validation")
 
 local M = {}
 

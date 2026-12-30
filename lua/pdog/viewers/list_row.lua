@@ -11,10 +11,10 @@
 -- a listing may measure only while it's followed, and the changes carry the whole row, so nothing is asked again. A row that is gone shows nothing and says so.
 local arranging = require("pdog.list_sorting")
 local json = require("web.json")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local results = require("results")
 local thing = require("pdog.resource")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local words = require("pdog.display_text")
 

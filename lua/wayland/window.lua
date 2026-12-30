@@ -4,7 +4,7 @@
 --   window.problem_with(socket, close_fd, where) -> why there can't be a window there, or nil;
 --     socket: a new connection to the compositor, which this function closes
 --   window.open(system, opts, where) -> window, or nil and why
---     where: window.pinning' Where; nil: an ordinary window
+--     where: window.window_role' Where; nil: an ordinary window
 --     system:
 --       socket: a connection to the compositor (linux.sockets)
 --       descriptors: linux.descriptors
@@ -36,7 +36,7 @@ local libc = require("c.libc")
 local memory = require("bind.memory")
 local placed = require("window.saved_position")
 local placing = require("wayland.window_positions")
-local places = require("window.pinning")
+local places = require("window.window_role")
 local tagged = require("wayland.toplevel_tag_pinning")
 local popups = require("wayland.popup")
 local dmabufs = require("wayland.dmabuf")

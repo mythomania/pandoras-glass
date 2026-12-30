@@ -10,7 +10,7 @@
 --
 -- All in logical pixels.
 local json = require("web.json")
-local argument_validation = require("web.argument_validation")
+local argument_validation = require("web.json_validation")
 
 local M = {}
 

@@ -31,7 +31,7 @@
 --     change_from_here(changes, told), remove_from_here(told): this one time and all after it. The first tells the Event of this time, in a series of its own
 --     repeat_differently(repeats, told): the first time stays
 --     answer_all(answer, told): as an Event's, for all times but those that were changed on their own
---     repeats: nil in it stands for what can't be said (lua/times/repeats.lua): then only the times themselves are known
+--     repeats: nil in it stands for what can't be said (lua/times/recurrence.lua): then only the times themselves are known
 --     extra_clocks, left_out_clocks: when it begins besides, and when it doesn't although it would
 --   EventChanges: nil: stays as it is. A text is taken away with ""
 --   A calendar that can't keep something of a NewEvent fails, and adds nothing.
@@ -42,7 +42,7 @@
 --   calendar.free_times(calendars, period, at_least_seconds, unix_of, told): when nothing is in any of them that makes busy, for at least so long. unix_of(clock): for
 --     what is by the clocks of wherever one is
 local days = require("times.days")
-local repeats = require("times.repeats")
+local repeats = require("times.recurrence")
 local finding = require("search.searchable")
 local property = require("search.property")
 local results = require("results")

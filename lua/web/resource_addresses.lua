@@ -3,7 +3,7 @@
 --   addresses.way_of(at, name, given) -> of what this function of the thing there gives; it has to be one that reads. given: what it takes, or nil
 --   addresses.beside(at, key) -> of another one in the same list
 local json = require("web.json")
-local percent_encoding = require("web.percent")
+local percent_encoding = require("web.percent_encoding")
 
 local M = {}
 

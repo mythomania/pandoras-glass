@@ -7,7 +7,7 @@
 --   output.ways(command, added) -> which forms made for programs a command can write, as its options say. added: what they don't
 --     say (`writes` in data/commands/known.lua), or nil
 --   output.is_busy(text, busy) -> whether a program says that it could work later; busy: of data/commands/known.lua
-local command_description = require("commands.description")
+local command_description = require("commands.command_description")
 
 local M = {}
 

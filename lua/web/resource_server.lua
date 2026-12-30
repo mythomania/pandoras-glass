@@ -20,10 +20,10 @@
 --
 -- A thing that was given out is kept for a while. If it's no longer there, the way is gone again from where something is, by calling what reads. An address ends in "#" and a
 -- hash of what the thing was told with, so that what was done for one doesn't reach another that is at its place now.
-local resource_addresses = require("web.resource_urls")
+local resource_addresses = require("web.resource_addresses")
 local codec = require("web.codec")
 local hash = require("web.hash")
-local percent_encoding = require("web.percent")
+local percent_encoding = require("web.percent_encoding")
 local json = require("web.json")
 local results = require("results")
 

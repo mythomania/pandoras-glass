@@ -1,7 +1,7 @@
 -- Reads what programs print for --help and the like: nothing but text, where only the columns say what belongs together.
 --
---   plain(text) -> commands.blocks' Blocks
-local text_blocks = require("commands.blocks")
+--   plain(text) -> commands.text_blocks' Blocks
+local text_blocks = require("commands.text_blocks")
 
 -- Text is moved to the column where it begins; a tab goes to the next multiple of 8.
 local function expand_tabs(line)

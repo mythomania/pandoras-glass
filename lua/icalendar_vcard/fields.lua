@@ -15,10 +15,10 @@
 --   fields.zone(zone) -> the component VTIMEZONE of a Zone, or nil if nobody knows its rule
 local days = require("times.days")
 local json = require("web.json")
-local repeats = require("times.repeats")
-local rules = require("times.rules")
+local repeats = require("times.recurrence")
+local rules = require("times.recurrence_rule_format")
 local schema = require("net.schema")
-local zones = require("times.zones")
+local zones = require("times.time_zones")
 
 local M = {}
 

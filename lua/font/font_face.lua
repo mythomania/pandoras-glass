@@ -3,7 +3,7 @@
 --   face.read(text) -> a Face; an error if it can't be right. face.finite(value, most) -> value; an error if it's farther from 0 than that, or no number
 --   Face: in the font's own words; "" where it says nothing. ranges: its code points, as text.harfbuzz' unicodes has them. characters: how many. sample: a text for it. letters: one or two characters
 local contents = require("web.json")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

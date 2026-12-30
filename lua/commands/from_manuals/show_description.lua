@@ -6,7 +6,7 @@
 -- FILE: a manual page, or what --help printed if its name ends in ".help", or completions for fish in ".fish". Nothing is run.
 local ROOT = arg[0]:match("^(.*)/lua/commands/from_manuals/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
-local description_reader = modules.require("commands.reader_selection")
+local description_reader = modules.require("commands.description_reader")
 
 local function read_file(path)
 	local file = io.open(path, "rb")

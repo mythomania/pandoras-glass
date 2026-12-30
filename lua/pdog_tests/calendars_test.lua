@@ -4,10 +4,10 @@ local exchanged = require("pdog_tests.exchanged")
 local kept = require("calendars.icalendar_calendar")
 local neighbors = require("pdog_tests.neighbors")
 local property = require("search.property")
-local repeats = require("times.repeats")
+local repeats = require("times.recurrence")
 local results = require("results")
-local rules = require("times.rules")
-local zones = require("times.zones")
+local rules = require("times.recurrence_rule_format")
+local zones = require("times.time_zones")
 local support = ...
 local eq = support.eq
 

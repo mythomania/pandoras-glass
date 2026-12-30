@@ -15,7 +15,7 @@ local list_view = require("pdog.list_view")
 local property = require("search.property")
 local results = require("results")
 local thing = require("pdog.resource")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 --: local Json = json.Json

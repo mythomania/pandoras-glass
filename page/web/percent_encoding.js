@@ -1,4 +1,4 @@
-// Percent-encoding (RFC 3986, 2.1). In a page this replaces lua/web/percent.lua.
+// Percent-encoding (RFC 3986, 2.1). In a page this replaces lua/web/percent_encoding.lua.
 import { bytes_of, text_of } from "./bytes.js";
 
 /** @param {string} text */

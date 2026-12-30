@@ -5,9 +5,9 @@
 --   names() -> the names of all pages about commands, sorted
 --   read(name) -> what is known of that program and all commands below it (commands.description), none if there's no page, and what
 --     couldn't be read. `git` also reads git-log and the others.
-local description = require("commands.description")
+local description = require("commands.command_description")
 local path = require("path")
-local sources = require("commands.reader_selection")
+local sources = require("commands.description_reader")
 
 -- Sections of the manual that are about commands: for everybody, games, and for who looks after the system.
 local SECTIONS = { "man1", "man6", "man8" }

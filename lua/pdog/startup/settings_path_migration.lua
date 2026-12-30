@@ -7,7 +7,7 @@
 local declared = require("data.declared")
 local looks_of = require("pdog.appearance")
 local own_settings = require("pdog.settings")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 
 local M = {}
 

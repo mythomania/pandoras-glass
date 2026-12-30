@@ -10,10 +10,10 @@
 local arranging = require("pdog.list_sorting")
 local json = require("web.json")
 local paints = require("draw.gradients_and_images")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local results = require("results")
 local thing = require("pdog.resource")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 --: local Json = json.Json

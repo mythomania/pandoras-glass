@@ -1,7 +1,7 @@
 -- Days of the Gregorian calendar, and clocks on the wall: what a clock shows in some place, without which place.
 --
 --   Day: month: 1 to 12
---   Clock: a number: the seconds from 1970-01-01 00:00 to what the clock shows, as if there were no zones. It isn't a time: zones.lua makes one of it
+--   Clock: a number: the seconds from 1970-01-01 00:00 to what the clock shows, as if there were no zones. It isn't a time: time_zones.lua makes one of it
 --
 --   days.number(day) -> days since 1970-01-01. days.from_number(number) -> a Day
 --   days.clock(day, hour, minute, second) -> a Clock. days.parts(clock) -> Day, hour, minute, second

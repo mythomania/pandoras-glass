@@ -25,7 +25,7 @@
 local json = require("web.json")
 local placed = require("window.saved_position")
 local stands = require("window.desktop_window_positions")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local windows = require("window.window")
 
 -- HIDING: the special workspace that set_hidden puts this program's windows on. Hyprland shows a special workspace only when asked to, and nothing here asks.

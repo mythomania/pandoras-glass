@@ -27,7 +27,7 @@ local looks = require("ui.style_sheets")
 local painting = require("boards.item_renderer")
 local planes = require("ui.zoomable_plane")
 local selecting = require("boards.selection_tool")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

@@ -16,7 +16,7 @@
 --       key it says so. stop(): what waits isn't read
 --   set_parts.supply(inner, read, kind, kind_of, pieces, suggest) -> the arranging.Supply that also has the parts of a `kind` made here. pieces: its `pieces`. suggest: its `suggest`
 local arranging = require("pdog.list_sorting")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local property = require("search.property")
 local property_kind = require("search.property_type")
 local settable = require("search.editable_properties")

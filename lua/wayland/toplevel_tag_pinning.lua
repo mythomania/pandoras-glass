@@ -5,7 +5,7 @@
 --   tagged:change(pinned, w, h): the screen can't be changed
 local connection = require("wayland.connection")
 local json = require("web.json")
-local places = require("window.pinning")
+local places = require("window.window_role")
 local wire = require("wayland.wire_format")
 
 local ceil, max = math.ceil, math.max

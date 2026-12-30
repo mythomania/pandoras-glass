@@ -8,7 +8,7 @@ local json = require("web.json")
 local list_kinds = require("pdog.list_types")
 local offered = require("pdog.available_actions")
 local texts = require("unicode.text_operations")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

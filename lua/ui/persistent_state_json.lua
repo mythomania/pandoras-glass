@@ -8,7 +8,7 @@ local json = require("web.json")
 local keeping = require("ui.persistent_state")
 local places = require("ui.scroll_position")
 local planes = require("ui.zoomable_plane")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

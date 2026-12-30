@@ -21,7 +21,7 @@ local fields = require("ui.text_field")
 local journals = require("pdog.journal")
 local json = require("web.json")
 local pieces = require("text.piece_tree")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

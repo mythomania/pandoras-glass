@@ -1,4 +1,4 @@
--- What the build's code for the things of a program (web.page_connection's Things) reads arguments with. They come from strangers, so
+-- What the build's code for the things of a program (web.shared_object_server's Things) reads arguments with. They come from strangers, so
 -- each of these gives an error if the value isn't what it says. json.text and json.number write.
 local json = require("web.json")
 

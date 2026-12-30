@@ -28,7 +28,7 @@ local json = require("web.json")
 local on_disk = require("files.file_system")
 local paths = require("path")
 local sorted_texts = require("search.sorted_texts")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

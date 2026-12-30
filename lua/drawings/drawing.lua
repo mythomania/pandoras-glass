@@ -16,7 +16,7 @@ local json = require("web.json")
 local looks = require("ui.style_sheets")
 local planes = require("ui.zoomable_plane")
 local saved_board = require("boards.saved_board")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

@@ -1,7 +1,7 @@
 -- What the computer says to pages by itself, over one WebSocket for each: what is followed, how far something is, and that a late answer is there. The answer itself comes
 -- over HTTP. It knows of no sockets; web.server has those. browser_client.event_stream_client is the other side.
 --
---   telling.new({ calls(device), now_ms(), log(message), soon() }) -> Telling; calls(device): its web.calls'. soon(): turn has to be called in the next turn of the program
+--   telling.new({ calls(device), now_ms(), log(message), soon() }) -> Telling; calls(device): its web.call_registry'. soon(): turn has to be called in the next turn of the program
 --   telling:connect(device, wire) -> { alive(), gone() }, or nil: the device reaches nothing. wire: { next() -> the next whole message or nil, send(text), unsent() -> how
 --     many bytes haven't left yet, close(code) }; once closed, none of them is called again
 --   telling:turn() -> after how many ms it has to be called again, or nil. telling:forget(device), telling:stop()
@@ -11,11 +11,11 @@
 --   { discriminator = "leave", id }
 --   { discriminator = "wait", call }: how far a call is, { discriminator = "progress", call, done, total, unit }, and once { discriminator = "ready", call }: it can be asked for
 --   { discriminator = "here" }: what each side answers the other's with, so that both know that the connection isn't broken
-local call_registry = require("web.calls")
+local call_registry = require("web.call_registry")
 local codec = require("web.codec")
 local json = require("web.json")
 local results = require("results")
-local json_validation = require("web.argument_validation")
+local json_validation = require("web.json_validation")
 
 local M = {}
 

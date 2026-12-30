@@ -1,4 +1,4 @@
-// Reading what came as JSON: each gives an error if it isn't what it says. In a page this stands for lua/web/argument_validation.lua.
+// Reading what came as JSON: each gives an error if it isn't what it says. In a page this stands for lua/web/json_validation.lua.
 /** @import { Json } from "./json.js" */
 
 /**

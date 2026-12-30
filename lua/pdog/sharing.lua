@@ -10,15 +10,15 @@
 --     bases(settings) -> the addresses that a link can begin with, the best one first. stop(): until the next start
 --     changes: object_store.change_tracking, "sharing"
 --   sharing.gives(path, can_change) -> what a device gets with a link to that. sharing.path_of(gives) -> the path, or nil
---   sharing.may_change(settings, gives, is_private) -> whether such a device can change what it gets. is_private: as in web.devices. sharing.is_private(link): whether nobody on the way can read what is sent there
+--   sharing.may_change(settings, gives, is_private) -> whether such a device can change what it gets. is_private: as in web.device_registry. sharing.is_private(link): whether nobody on the way can read what is sent there
 local changes = require("object_store.change_tracking")
 local declared = require("data.declared")
 local declared_settings = require("pdog.settings_schema")
-local devices = require("web.devices")
+local devices = require("web.device_registry")
 local json = require("web.json")
 local own_settings = require("pdog.settings")
 local servers = require("web.server")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

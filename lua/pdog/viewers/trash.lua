@@ -30,7 +30,7 @@ local links = require("pdog.link_targets")
 local search_rows = require("pdog.search_rows")
 local texts = require("unicode.text_operations")
 local trashed = require("files.trashed")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 --: Of = {

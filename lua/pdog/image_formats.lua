@@ -13,7 +13,7 @@ local invoking = require("actions.action")
 local json = require("web.json")
 local resizing = require("image.resizing")
 local texts = require("unicode.text_operations")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

@@ -1,4 +1,4 @@
--- From lua/pdog/remote_image_edits.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+-- From lua/pdog/remote_image_edits.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
 local described = require("web.type_descriptions")
 local board_types = require("boards.board_types")
 local file_types = require("files.file_types")

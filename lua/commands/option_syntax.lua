@@ -1,10 +1,10 @@
 -- Reads how a source writes an option: "-n, --lines=[+]NUM", "--color[=WHEN]", "-resize <geometry>", "-c[:stream] codec".
 --
---   heads.option(text, fonts, is_sure) -> its names and the rest that isn't part of them, or nil if that's no option. fonts: as commands.blocks has them, or "".
+--   heads.option(text, fonts, is_sure) -> its names and the rest that isn't part of them, or nil if that's no option. fonts: as commands.text_blocks has them, or "".
 --     is_sure: whether text is known to have nothing else in it, as in "-v be verbose"
 --   heads.value(text, is_optional) -> Value: "<file>", "{always,never}", "FILE"
 --   heads.values(text, fonts, is_optional) -> several of them after each other
-local command_description = require("commands.description")
+local command_description = require("commands.command_description")
 
 --: local OptionName = command_description.OptionName
 --: local ValueDescription = command_description.ValueDescription

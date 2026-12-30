@@ -59,7 +59,7 @@ An unmarked function counts as unknown: it's called with POST, never cached and 
 
 1. Write the interface with its contract in the file header. Mark content, passwords, keys and what each function does.
 2. `bin/luajit lua/watching_from_annotations/write_wrappers.lua folders.folder` generates the watcher (`folder_observer.lua`). Without arguments it regenerates all. A test fails if one is outdated.
-3. If pages need it, `bin/luajit lua/web/carried_from_annotations/write_codecs.lua folders.folder` generates `folder_codec.lua` and `folder_types.lua`. No test detects outdated ones, so run it after every change to the interface.
+3. If pages need it, `bin/luajit lua/web/codecs_from_annotations/write_codecs.lua folders.folder` generates `folder_codec.lua` and `folder_types.lua`. No test detects outdated ones, so run it after every change to the interface.
 4. State an implementation's limits at the top of its file.
 
 ### Watching (`lua/call_observer.lua`)
@@ -70,7 +70,7 @@ A watcher receives typed data, not text: the function (`does`), the object (`on`
 
 - **Entries contain live objects.** Whoever can read an entry can use its File, so whoever creates the log must decide what it contains and who gets it.
 - **Content is replaced by its size** unless the watcher's `keeps_content(where)` returns true for that place. Passwords are never included. Names, addresses and error reasons aren't content.
-- To find all operations on a file, use `visit(call, { File = function(file) … end })` and `file.is_same_as(other)`, as `lua/folders/file_log.lua` does.
+- To find all operations on a file, use `visit(call, { File = function(file) … end })` and `file.is_same_as(other)`, as `lua/folders/file_call_filter.lua` does.
 
 ## Files
 
@@ -179,7 +179,7 @@ Interface functions can't take callbacks other than `Told` and `Follower`; the g
 | `lua/web/codec.lua` | the library that the generated modules use |
 | `lua/web/type_descriptions.lua` | the format of `folder_types.lua`: types as data, for generic UIs |
 | `lua/web/resource_server.lua` | resolves addresses on the computer |
-| `lua/web/calls.lua` | running and finished calls of one device |
+| `lua/web/call_registry.lua` | running and finished calls of one device |
 | `lua/web/server.lua` | HTTP and `ETag`; `reached` returns the objects that a device starts from |
 | `lua/web/event_stream.lua`, `lua/browser_client/event_stream_client.lua` | the WebSocket |
 | `lua/browser_client/resource_requests.lua` | calls from the page |

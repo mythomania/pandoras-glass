@@ -25,7 +25,7 @@ local selections = require("window.data_exchange")
 local setting = require("data.setting")
 
 local data_value = require("data.data_value")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 local M = {}

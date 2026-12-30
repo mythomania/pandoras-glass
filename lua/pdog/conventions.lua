@@ -21,7 +21,7 @@ return {
 	unrestricted_files = {
 		["lua/platform.lua"] = true,
 		["lua/linux.lua"] = true,
-		["lua/gpu_process.lua"] = true,
+		["lua/vulkan_loader.lua"] = true,
 		["lua/gpu/gpu_process_start.lua"] = true,
 		["lua/gpu/from_khronos/extract_registry.lua"] = true,
 		["lua/gpu/from_khronos/write_bindings.lua"] = true,
@@ -66,7 +66,7 @@ return {
 		["lua/unicode/from_ucd/unicode.lua"] = true,
 		["lua/net/from_specifications/generate_module.lua"] = true,
 		["lua/watching_from_annotations/write_wrappers.lua"] = true,
-		["lua/web/carried_from_annotations/write_codecs.lua"] = true,
+		["lua/web/codecs_from_annotations/write_codecs.lua"] = true,
 		["lua/sandboxed_process/child_start.lua"] = true,
 		["lua/object_store/store_worker_start.lua"] = true,
 		["lua/files/disk_worker_start.lua"] = true,
@@ -177,7 +177,7 @@ return {
 	},
 	-- Folders in those whose files have no types yet. Of two folders that a file is in, the longer one decides.
 	not_yet_typed = { "lua/annotated_lua/", "lua/pdog_tests/",
-		"lua/bind/from_headers/", "lua/gpu/from_khronos/", "lua/dbus/from_descriptions/", "lua/commands/from_manuals/", "lua/net/from_specifications/", "lua/watching_from_annotations/", "lua/web/carried_from_annotations/", "lua/windows/packaged/", "lua/unicode/from_ucd/", "lua/built_from_source/" },
+		"lua/bind/from_headers/", "lua/gpu/from_khronos/", "lua/dbus/from_descriptions/", "lua/commands/from_manuals/", "lua/net/from_specifications/", "lua/watching_from_annotations/", "lua/web/codecs_from_annotations/", "lua/windows/packaged/", "lua/unicode/from_ucd/", "lua/built_from_source/" },
 	untyped = {
 		["lua/pdog/conventions.lua"] = "has no types yet",
 		["lua/library_process/inline_functions.lua"] = "has no types yet",
@@ -195,7 +195,7 @@ return {
 		["lua/bind/raw_windows.lua"] = "calls C, whose values have no types",
 		["lua/platform.lua"] = "takes the garbage collector and dofile from LuaJIT",
 		["lua/linux.lua"] = "takes the FFI, files and the environment from LuaJIT",
-		["lua/gpu_process.lua"] = "takes the FFI and a file from LuaJIT",
+		["lua/vulkan_loader.lua"] = "takes the FFI and a file from LuaJIT",
 		["lua/gpu/gpu_process_start.lua"] = "starts a program, with the FFI, io and dofile",
 		["lua/windows.lua"] = "takes the FFI, files and the environment from LuaJIT",
 		["lua/pdog/start.lua"] = "starts a program: hands it arg, io, os, xpcall and dofile",

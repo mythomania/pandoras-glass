@@ -23,7 +23,7 @@ local shown = require("ui.window_renderer")
 local texts = require("unicode.text_operations")
 local things = require("ui.page_description")
 local timing = require("ui.timer")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 local M = {}

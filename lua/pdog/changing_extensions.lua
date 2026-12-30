@@ -23,7 +23,7 @@ local manifests = require("extensions.vscode_manifest")
 local on_disk = require("files.file_system")
 local results = require("results")
 local texts = require("unicode.text_operations")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 local M = {}

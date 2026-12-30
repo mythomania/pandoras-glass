@@ -1,5 +1,5 @@
--- From lua/times/repeats.lua. Made by lua/watching_from_annotations/write_wrappers.lua: don't change it here.
-local repeats = require("times.repeats")
+-- From lua/times/recurrence.lua. Made by lua/watching_from_annotations/write_wrappers.lua: don't change it here.
+local repeats = require("times.recurrence")
 local results = require("results")
 local call_observer = require("call_observer")
 

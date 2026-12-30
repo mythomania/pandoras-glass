@@ -1,8 +1,8 @@
--- A Repeats (repeats.lua) as calendars write it (RFC 5545, section 3.3.10): { FREQ = "MONTHLY", BYDAY = "-1FR" }.
+-- A Repeats (recurrence.lua) as calendars write it (RFC 5545, section 3.3.10): { FREQ = "MONTHLY", BYDAY = "-1FR" }.
 --
 --   rules.read(words, clock_of) -> a Repeats, or nil and why not. clock_of(text) -> the Clock of what UNTIL has, or nil
 --   rules.write(repeats, until_) -> the words. until_(clock) -> how UNTIL is written
-local recurrence = require("times.repeats")
+local recurrence = require("times.recurrence")
 
 local M = {}
 

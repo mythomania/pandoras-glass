@@ -43,7 +43,7 @@ local results = require("results")
 local thing = require("pdog.resource")
 local entity_tags = require("folders.entity_tags")
 local trashes = require("files.trash")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 local M = {}

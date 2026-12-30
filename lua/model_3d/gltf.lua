@@ -32,7 +32,7 @@
 -- Indices of vertices and positions aren't looked at here: scene.check_primitive does that where the bytes are.
 local hash = require("web.hash")
 local json = require("web.json")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local scenes = require("model_3d.scene")
 
 local M = {}

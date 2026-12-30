@@ -7,7 +7,7 @@
 --   words.new({ zone, unix_time }) -> Words: of(name, value) -> the text for a simple value, or nil
 local days = require("times.days")
 local json = require("web.json")
-local zones = require("times.zones")
+local zones = require("times.time_zones")
 
 local M = {}
 

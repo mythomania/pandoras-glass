@@ -15,7 +15,7 @@ local folders = require("folders.folder")
 local installed = require("commands.installed_programs")
 local questions = require("folders.ssh_prompts")
 local remote_places = require("pdog.remote_locations")
-local remotes = require("folders.remote")
+local remotes = require("folders.remote_folders")
 local results = require("results")
 local sftp = require("net.sftp")
 

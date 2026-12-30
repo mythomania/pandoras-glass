@@ -18,7 +18,7 @@ local declared = require("data.declared")
 local declared_settings = require("pdog.settings_schema")
 local json = require("web.json")
 local look_layers = require("pdog.appearance_layers")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

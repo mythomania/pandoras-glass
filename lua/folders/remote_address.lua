@@ -13,7 +13,7 @@
 --
 -- Address: scheme: "sftp". host: a name, an address, or what the person's ssh settings call a machine. user, port: nil: what ssh takes by itself. path: absolute, or seen from the
 --   login folder if it doesn't begin with "/"; "": that folder
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 
 local M = {}
 

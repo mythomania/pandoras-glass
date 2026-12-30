@@ -1,4 +1,4 @@
--- A lens across all windows of this program, on desktops that tell where those are (window.desktop_window_positions) and let a program pin something to the screen (window.pinning). Elsewhere it stays inside of one window (lens.window_lens).
+-- A lens across all windows of this program, on desktops that tell where those are (window.desktop_window_positions) and let a program pin something to the screen (window.window_role). Elsewhere it stays inside of one window (lens.window_lens).
 --
 --   over_windows({ windows, stands, person, now_ms, wake, log, own }, kind) -> Tool: run(inside) opens it over that window, or closes it if it's open. own(): as lens.window_lens has it
 --
@@ -11,7 +11,7 @@ local elements = require("ui.elements")
 local in_window = require("lens.window_lens")
 local keeping = require("ui.persistent_state")
 local lenses = require("lens.lens")
-local places = require("window.pinning")
+local places = require("window.window_role")
 local popups = require("window.popup")
 local regions = require("draw.region")
 local shows = require("ui.window")

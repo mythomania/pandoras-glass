@@ -33,7 +33,7 @@
 --   source.place_here: a place_of for links that begin with "#", to the same part
 --   source.where(place, at_byte) -> the part, a place in the source and the Piece that a text that is put there belongs to, or nil
 local documents = require("documents.document")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local results = require("results")
 
 local M = {}

@@ -236,7 +236,7 @@ return function(outside, start)
 	end
 
 	local described = require("web.type_descriptions")
-	local days, on_disk, zones = require("times.days"), require("pdog.disk"), require("times.zones")
+	local days, on_disk, zones = require("times.days"), require("pdog.disk"), require("times.time_zones")
 	-- How large pictures in lists are (device pixels: 8 lines of text on a screen of 200 %), and of how large files (bytes).
 	local SMALL, MOST_FOR_SMALL = 320, 64 * 2 ^ 20
 	-- What the program saves for itself. So much may wait in memory before long texts wait instead (bytes).

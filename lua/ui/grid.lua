@@ -47,7 +47,7 @@ local property = require("search.property")
 local results = require("results")
 local searching = require("ui.search")
 local tables = require("tables.table")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

@@ -4,8 +4,8 @@ local results = require("results")
 local call_observer = require("call_observer")
 local days = require("times.days")
 local days_observer = require("times.days_observer")
-local repeats = require("times.repeats")
-local repeats_observer = require("times.repeats_observer")
+local repeats = require("times.recurrence")
+local repeats_observer = require("times.recurrence_observer")
 
 --: Place = OneOf("Event.icalendar", "Event.notes", "Event.place", "Event.title", "EventChanges.notes", "EventChanges.place", "EventChanges.title", "NewEvent.notes", "NewEvent.place", "NewEvent.title")
 --: EventChanges = { title = Optional(call_observer.ObservedContent), when = Optional(calendar.When), place = Optional(call_observer.ObservedContent), notes = Optional(call_observer.ObservedContent), link = Optional(String), labels = Optional(List(String)), is_busy = Optional(Boolean), is_canceled = Optional(Boolean), guests = Optional(List(calendar.Invited)), reminders = Optional(List(calendar.Reminder)) }

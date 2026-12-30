@@ -1,11 +1,11 @@
 -- Knows by its name which reader a source needs.
 --
---   sources.read(name, text, include) -> List(commands.description's Command). name: "git-log.1", "pijul.help" (what
+--   sources.read(name, text, include) -> List(commands.command_description's Command). name: "git-log.1", "pijul.help" (what
 --     `pijul --help` printed; "pijul record.help" is that of `pijul record`) or "hg.fish". include: as in commands.roff
-local command_description = require("commands.description")
-local read_fish_completions = require("commands.fish")
+local command_description = require("commands.command_description")
+local read_fish_completions = require("commands.fish_completions")
 local blocks_from_help_text = require("commands.help_text_reader")
-local build_command_descriptions = require("commands.description_builder")
+local build_command_descriptions = require("commands.command_description_builder")
 local blocks_from_roff = require("commands.roff")
 
 local M = {}

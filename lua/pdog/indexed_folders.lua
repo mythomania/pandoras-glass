@@ -31,7 +31,7 @@ local own_settings = require("pdog.settings")
 local left_out = require("folders.ignore_rules")
 local hash = require("web.hash")
 local supplies = require("power.power_supply")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

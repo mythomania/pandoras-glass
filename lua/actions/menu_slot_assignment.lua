@@ -6,7 +6,7 @@
 --       initial: by slot: what a context begins with. If that is another than it was, it holds again, unless the person has placed something in that context
 --       is_apart(id), an option: this one only gets a slot by place(). group(id), an option: of those with the same group, one slot is enough: one that can be done takes the slot of one that can't
 --     place(context, id, slot): where the person wants it; it stays there, and what was there gets its old slot
-local usage_trackers = require("actions.usage")
+local usage_trackers = require("actions.usage_tracker")
 
 local M = {}
 

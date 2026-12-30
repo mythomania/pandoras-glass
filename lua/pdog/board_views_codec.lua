@@ -1,8 +1,8 @@
--- From lua/pdog/board_views.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+-- From lua/pdog/board_views.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
 local carried = require("web.codec")
 local board_views = require("pdog.board_views")
 local json = require("web.json")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local weak = require("web.weak_map")
 local board_codec = require("boards.board_codec")
 local file_codec = require("files.file_codec")

@@ -19,7 +19,7 @@ local json = require("web.json")
 local pieces = require("text.piece_tree")
 local savings = require("files.save_queue")
 local kept_json = require("ui.persistent_state_json")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

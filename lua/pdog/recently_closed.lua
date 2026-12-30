@@ -9,7 +9,7 @@
 --   At most MOST windows are kept, for DAYS at most. The unsaved changes in them don't depend on that (pdog.edited_texts).
 --   recently_closed.since(entry, now) -> when it was closed, in words
 local json = require("web.json")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

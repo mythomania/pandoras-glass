@@ -4,7 +4,7 @@ lua/actions/bound_action.lua: BoundAction
 lua/actions/action.lua: ParameterChoice ActionParameter ActionContext Action ActionInvokerDependencies
 lua/actions/cancelable_operations.lua: CancelableOperation CancelableOperations OperationState
 lua/actions/menu_slot_assignment.lua: ContextSlots SlotsByContext SlotAssignmentOptions
-lua/actions/usage.lua: ContextUsage UsageByContext UsageTracker
+lua/actions/usage_tracker.lua: ContextUsage UsageByContext UsageTracker
 lua/agent_sessions/claude_code.lua: Options From Sent
 lua/agent_sessions/claude_jsonl.lua: Told Ends Piece
 lua/agent_sessions/claude_saved_sessions.lua: Options State Use
@@ -86,15 +86,15 @@ lua/collections/folder_collection.lua: Options Seen
 lua/collections/add_to_folder.lua: Options
 lua/collections/tmsu.lua: Options Known Described
 lua/colors/notation.lua: Notation
-lua/commands/blocks.lua: BlockType Block Blocks
-lua/commands/description.lua: ValueDescription ValuePlacement OptionName Option SynopsisForm ExitStatusDescription NamedDescription Command
-lua/commands/fish.lua: Word Line
+lua/commands/text_blocks.lua: BlockType Block Blocks
+lua/commands/command_description.lua: ValueDescription ValuePlacement OptionName Option SynopsisForm ExitStatusDescription NamedDescription Command
+lua/commands/fish_completions.lua: Word Line
 lua/commands/option_syntax.lua: NameRange
 lua/commands/installed_programs.lua: ProgramState InstalledPrograms
 lua/commands/mdoc.lua: MdocState MacroStyle
 lua/commands/output_reader.lua: OutputReader OutputLine MachineReadableOutput AdditionalOutput RecordFormat
 lua/commands/path_capabilities.lua: Access
-lua/commands/description_builder.lua: Token
+lua/commands/command_description_builder.lua: Token
 lua/commands/roff.lua: InputFrame StyledText
 lua/commands/process_runner.lua: ResourceLimits ProcessFileChange Program ProgramOpener
 lua/commands/argument_list.lua: ArgumentValue Argument Call
@@ -475,7 +475,7 @@ lua/search/stored_property_types.lua: PropertyTypeStoreOptions
 lua/search/item_list.lua: Row Listing
 lua/search/property.lua: TextProperty Property PropertyExists Condition
 lua/search/property_type.lua: ComparisonBounds
-lua/search/ranges.lua: IntervalNode
+lua/search/interval_tree.lua: IntervalNode
 lua/search/editable_properties.lua: ChangeProperty
 lua/search/stored_editable_properties.lua: EditablePropertyStoreOptions PropertyMove
 lua/search/sorted_texts.lua: SortedTexts
@@ -486,13 +486,13 @@ lua/folders/folder_index.lua: FolderIndexOptions FolderIndex SearchableFolderOpt
 lua/folders/ignore_rules.lua: IgnoreRuleLevel LevelsCallback GetIgnoreRulesText FilteredFolder FilteredFolderOptions
 lua/folders/disk_folder.lua: DiskFoldersOptions CompactListing CompactReaders KnownFile LatestStatus FolderReference DiskFolders
 lua/folders/path_locations.lua: PathLocation PathLocations
-lua/folders/remote.lua: RemoteFoldersOptions ServerState ServerConnection RemoteFolders
+lua/folders/remote_folders.lua: RemoteFoldersOptions ServerState ServerConnection RemoteFolders
 lua/folders/remote_address.lua: RemoteAddress
-lua/folders/s3.lua: S3FolderOptions
-lua/folders/sftp.lua: EventLoopWithRandom SftpFolderOptions LatestAttributes RenamePaths
+lua/folders/s3_folder.lua: S3FolderOptions
+lua/folders/sftp_folder.lua: EventLoopWithRandom SftpFolderOptions LatestAttributes RenamePaths
 lua/folders/ssh_prompts.lua: SshPrompt
 lua/folders/entity_tags.lua: EntityTagParts
-lua/folders/webdav.lua: EventLoopWithRandom WebdavFolderOptions WebdavItem LatestWebdavItem
+lua/folders/webdav_folder.lua: EventLoopWithRandom WebdavFolderOptions WebdavItem LatestWebdavItem
 lua/font/characters.lua: Section
 lua/font/font_face.lua: Axis Style Feature Face
 lua/font/opentype_features.lua: Shown
@@ -1028,8 +1028,8 @@ lua/object_store/lua_table_text.lua: Value
 lua/object_store/sqlite_database.lua: Value Column
 lua/object_store/text_sorted_keys.lua: Search
 lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Coming Look Said Entry Left Back Doing Then Store Options Waiting Shared There
-lua/times/repeats.lua: RecurrenceUnit
-lua/times/zones.lua: TimeZone TransitionRule PosixTimeZoneRule
+lua/times/recurrence.lua: RecurrenceUnit
+lua/times/time_zones.lua: TimeZone TransitionRule PosixTimeZoneRule
 lua/ui/item_queries.lua: Step Between All Next Among Answers Asked Question Now
 lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown Property
 lua/ui/adjacent_controls.lua: Box Control Told Open Options One Pressed
@@ -1117,16 +1117,16 @@ lua/wayland/toplevel_tag_pinning.lua: On
 lua/wayland/text_input.lua: Connection Sent
 lua/wayland/touch.lua: Event Waiting
 lua/wayland/window.lua: System Queue Held Pending Size Here Target
-lua/web/calls.lua: HttpResponseCallback CompletionListener PendingResponse TrackedCall CallRegistryOptions
+lua/web/call_registry.lua: HttpResponseCallback CompletionListener PendingResponse TrackedCall CallRegistryOptions
 lua/web/codec.lua: EncodedSuccess BytesSuccess EncodedResult EncodedEvent SubscriptionStarted RegisteredObject
-lua/web/device_link.lua: DeviceConnectionViewOptions
+lua/web/device_connection_view.lua: DeviceConnectionViewOptions
 lua/web/type_descriptions.lua: TextType NoValueType LoginType ListType ListPageType TypeReference RecordField ResponseType RecordType ChoiceType TypeDescription TypeDescriptions
-lua/web/devices.lua: DeviceInvitation SavedDevices DeviceRegistryOptions DeviceInfo
-lua/web/frames.lua: WebSocketMessage
+lua/web/device_registry.lua: DeviceInvitation SavedDevices DeviceRegistryOptions DeviceInfo
+lua/web/websocket_frames.lua: WebSocketMessage
 lua/web/http.lua: HttpHeader HttpRequest
 lua/web/json.lua: Null JsonArray JsonObject JsonTableValue JsonParseOptions
-lua/web/page_connection.lua: ReadMethod AnswerWriterCallback QueryMethod ChangeResultCallback SharedObjects RunningChange PageState PageStateStore WebSocketConnection ActiveReading SharedObjectServerOptions EntryHandler
-lua/web/qr.lua: QrVersion QrCode
+lua/web/shared_object_server.lua: ReadMethod AnswerWriterCallback QueryMethod ChangeResultCallback SharedObjects RunningChange PageState PageStateStore WebSocketConnection ActiveReading SharedObjectServerOptions EntryHandler
+lua/web/qr_code.lua: QrVersion QrCode
 lua/web/resource_server.lua: HttpResponse ContentReader ResourceServerOptions CachedObject GenerationCache
 lua/web/server.lua: Connection Listener HttpContent InitialValuesReader WebServerOptions BaseUrl SiteOptions ContentTransfer IncompleteRequest
 lua/web/event_stream.lua: WebSocketConnection ConnectionListener EventStreamOptions
@@ -1134,7 +1134,7 @@ lua/model_weights/gguf.lua: Value Pair Header Kind
 lua/model_weights/model_weights.lua: Facts Read
 lua/model_weights/safetensors.lua: Pair Header
 lua/window/saved_position.lua: WindowBox MonitorGeometry WindowDesktopState
-lua/window/pinning.lua: PinnedLevel ScreenEdges ReservedSpaceMode
+lua/window/window_role.lua: PinnedLevel ScreenEdges ReservedSpaceMode
 lua/window/popup_positioning.lua: PopupAxis
 lua/window/popup.lua: Rect Margin Popup
 lua/window/data_exchange.lua: PressedModifiers

@@ -7,7 +7,7 @@
 -- Each set is indexed under one of its conditions, or under each part of an "any of". Sets that can't be indexed are checked for every thing: those with only "not" conditions or empty texts, and empty sets.
 -- "text has" conditions are indexed under the substring that has the fewest sets so far, so adding a set never requires rebuilding the index.
 local property = require("search.property")
-local interval_tree = require("search.ranges")
+local interval_tree = require("search.interval_tree")
 
 local M = {}
 

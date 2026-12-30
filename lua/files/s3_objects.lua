@@ -1,4 +1,4 @@
--- The objects of a bucket in S3-compatible storage (net.smithy, data/net/s3.json), as Files. folders.s3 and collections.s3_collection decide which are shown and how they are found.
+-- The objects of a bucket in S3-compatible storage (net.smithy, data/net/s3.json), as Files. folders.s3_folder and collections.s3_collection decide which are shown and how they are found.
 --
 --   s3_objects.new({ tools, connection, bucket, key_property }) -> Objects. key_property: the name of a property with the object's key; nil: there is none
 --     file(key, found) -> a File, whose identity is its key

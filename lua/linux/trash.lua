@@ -1,7 +1,7 @@
 -- files.trash as the desktops of Linux share it (specifications.freedesktop.org/trash, 1.0).
 --
 --   trash({ at, files, home, data, user, zone, unix_time, later }) -> a Trash
---     at(path) -> a folder.Folder. files: files.file_system's Files. home: the person's own directory. data: $XDG_DATA_HOME. user: their number. zone: the clocks here (times.zones)
+--     at(path) -> a folder.Folder. files: files.file_system's Files. home: the person's own directory. data: $XDG_DATA_HOME. user: their number. zone: the clocks here (times.time_zones)
 --     later(run): runs it once the program has done what waits; nil: a list is read in one piece
 --
 -- Listed are the home trash and, of every mounted file system, "$topdir/.Trash/$uid" (only if ".Trash" is a real directory with the sticky bit) and "$topdir/.Trash-$uid",
@@ -13,7 +13,7 @@ local on_disk = require("files.file_system")
 local paths = require("path")
 local results = require("results")
 local trashes = require("files.trash")
-local zones = require("times.zones")
+local zones = require("times.time_zones")
 
 --: local Put = trashes.TrashedPathCallback
 --: local Told = trashes.TrashCompletionCallback

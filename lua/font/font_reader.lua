@@ -24,7 +24,7 @@ local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 local processes = require("sandboxed_process.process")
 local raster = require("draw.raster")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 

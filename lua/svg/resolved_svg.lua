@@ -7,7 +7,7 @@
 local hash = require("web.hash")
 local json = require("web.json")
 local paths = require("svg.paths")
-local percent = require("web.percent")
+local percent = require("web.percent_encoding")
 local scenes = require("svg.scene")
 local texts = require("svg.text_layout")
 

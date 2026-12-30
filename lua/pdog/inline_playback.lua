@@ -26,7 +26,7 @@ local each_frame = require("pdog.animation_frames")
 local one_playing = require("pdog.exclusive_playback")
 local thing = require("pdog.resource")
 local toolbars = require("ui.toolbar")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 local M = {}

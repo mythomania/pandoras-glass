@@ -12,8 +12,8 @@
 local journals = require("pdog.journal")
 local json = require("web.json")
 local kept_on_disk = require("pdog.disk_references")
-local percent = require("web.percent")
-local values = require("web.argument_validation")
+local percent = require("web.percent_encoding")
+local values = require("web.json_validation")
 
 local M = {}
 

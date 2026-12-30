@@ -1,11 +1,11 @@
 -- The birthdays of the people in an address book, as a calendar that can only be read.
 --
---   birthdays(book, here) -> a calendar.Calendar. here: a times.zones' Zone. On February 29 somebody is celebrated only in the years that have one
+--   birthdays(book, here) -> a calendar.Calendar. here: a times.time_zones' Zone. On February 29 somebody is celebrated only in the years that have one
 local calendars = require("calendars.calendar")
 local days = require("times.days")
 local people = require("people.people")
 local results = require("results")
-local zones = require("times.zones")
+local zones = require("times.time_zones")
 
 --: local Event = calendars.Event
 

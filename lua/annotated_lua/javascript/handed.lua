@@ -3,7 +3,7 @@
 --
 -- handed(facts_of, path, name) -> { lua, js, needs }, problems
 --   name: a type that this file declares: a record of things, which are records of functions or of further things
---   lua: the source of a module things(handed) -> web.page_connection's Things
+--   lua: the source of a module things(handed) -> web.shared_object_server's Things
 --   js: that of a module for the page, handed.js, whose default export gives stand-ins of the same type from a page/line.js
 --   needs: { [path] = { [name] = true } }: the types that js names
 --   problems: what can't cross, in the form of source_file.lua. There are no sources then
@@ -735,7 +735,7 @@ local function lua_source(things_type, module_name, modules)
 	return things, problems, function(name)
 		handed_as = module_name(modules.path) .. name
 		local list = { "-- Made by lua/annotated_lua/javascript/handed.lua from the type " .. name .. " of " .. modules.path .. ".",
-			'local json = require("web.json")', 'local lines = require("web.page_connection")', 'local values = require("web.argument_validation")' }
+			'local json = require("web.json")', 'local lines = require("web.shared_object_server")', 'local values = require("web.json_validation")' }
 		for _, path in ipairs(sorted_keys(modules.names)) do
 			list[#list + 1] = ("local %s = require(%q)"):format(modules.names[path], module_of(path))
 		end

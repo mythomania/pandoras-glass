@@ -3,8 +3,8 @@
 --   reading(found, words, source) -> List(Command), or an empty one if nothing in it looks like a command: the first is what the
 --     page is about, the others are commands below it that the same page describes. words: what it's called with, or {} to
 --     take that from the page; source: named in the result
-local text_blocks = require("commands.blocks")
-local command_description = require("commands.description")
+local text_blocks = require("commands.text_blocks")
+local command_description = require("commands.command_description")
 local option_syntax = require("commands.option_syntax")
 local blocks_from_help_text = require("commands.help_text_reader")
 

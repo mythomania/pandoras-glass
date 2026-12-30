@@ -12,11 +12,11 @@ local content_lines = require("net.content_lines")
 local days = require("times.days")
 local fields = require("icalendar_vcard.fields")
 local hash = require("web.hash")
-local repeats = require("times.repeats")
+local repeats = require("times.recurrence")
 local results = require("results")
-local rules = require("times.rules")
+local rules = require("times.recurrence_rule_format")
 local schema = require("net.schema")
-local zones = require("times.zones")
+local zones = require("times.time_zones")
 
 local M = {}
 

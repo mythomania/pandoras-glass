@@ -1,4 +1,4 @@
--- From lua/pdog/resource_opener.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+-- From lua/pdog/resource_opener.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
 local described = require("web.type_descriptions")
 local folder_types = require("folders.folder_types")
 

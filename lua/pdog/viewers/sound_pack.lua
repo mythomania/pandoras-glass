@@ -25,7 +25,7 @@ local sound_outputs = require("audio_io.sound_output")
 local thing = require("pdog.resource")
 local things = require("ui.page_description")
 local typed_sounds = require("key_sounds.typed_sounds")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local zip_beginning = require("key_sounds.zip_beginning")
 

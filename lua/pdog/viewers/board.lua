@@ -34,7 +34,7 @@ local saved_board = require("boards.saved_board")
 local declared_settings = require("pdog.settings_schema")
 local seens = require("pdog.theme")
 local texts = require("unicode.text_operations")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local weak = require("web.weak_map")
 

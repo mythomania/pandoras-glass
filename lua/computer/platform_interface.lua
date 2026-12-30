@@ -17,7 +17,7 @@
 --     locale: the person's, such as "ja_JP.UTF-8", or on Windows "ja-JP"
 --     stands() -> window.desktop_window_positions' Stands, or nil where the desktop doesn't tell where windows are
 --     set_windows_hidden(is_hidden, done): hides all windows of this program, or shows them where they were (linux.desktops' set_hidden). done(whether it worked, why not)
---     problem_with_window(where) -> why no window can be there, by window.pinning, or nil
+--     problem_with_window(where) -> why no window can be there, by window.window_role, or nil
 --     open_window(opts, where) -> window.window, or nil and why; where: as window.window takes it, nil: an ordinary one; opts: { title,
 --       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
 --       window.window takes it. What
@@ -79,7 +79,7 @@
 --     is_lending() -> whether a connection without a window is still needed, as what was copied in the window is on the clipboard: until another program copies something, the program has to go on
 --     capturing() -> screens.capturing's Capturing: pictures of the screens, by wlr-screencopy. What it can do here, its describe says
 --     hear_stillness(told) -> stop. told(is_still): whether the desktop is set to show fewer animations, after each change; false before the first call
---     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
+--     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.time_zones and schedules.local_times; nil if nobody knows
 --     small_looks({ staying, most_bytes }) -> image.previews' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: files.permanent_drives's Staying: which disks stay, as the person says, or nil: nobody said. most_bytes(): so much of what this program made stays
 --     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
 --     drives(folder_at) -> the disks.disk.Disks of this computer, from UDisks on the system's bus (linux.drives); folder_at(path): the Folder there. The bus is connected at the call
@@ -133,7 +133,7 @@ local other_windows = require("wayland.other_windows")
 local open_pdf = require("pdf.open_pdf")
 local image_encoder = require("image.image_encoder")
 local image = require("image.image")
-local window_role = require("window.pinning")
+local window_role = require("window.window_role")
 local player = require("video.player")
 local power_supply = require("power.power_supply")
 local program_rows = require("processes.program_rows")

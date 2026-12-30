@@ -1,4 +1,4 @@
--- Hands things to pages on other devices: the page and its files over HTTP, then the line (web.page_connection) over a WebSocket. A
+-- Hands things to pages on other devices: the page and its files over HTTP, then the line (web.shared_object_server) over a WebSocket. A
 -- program is handed it like a window. Nothing listens until something is handed out, and then only on this machine,
 -- unless other places are named. TLS is up to a proxy in front, such as `tailscale serve`.
 --
@@ -12,8 +12,8 @@
 --       for any other are refused, except for IP addresses where others than this machine can connect. The first is used for links. What stands in front has to hand on
 --       the Host that the browser sent; the path before ours, "/files", it can hand on or leave out.
 --     content(path, device, first) -> { type, body, keep, headers, status }, or nil: the page, "/", and its files. Only devices that were let in get any. For
---       a browser all of it lies in a path of the device's own (web.devices), so addresses in it have to be relative: "ui.js", "line".
---       keep: a browser may keep it for ever, as for web.files'; nothing of the person's is to be kept. first(asked): web.page_connection's line:first
+--       a browser all of it lies in a path of the device's own (web.device_registry), so addresses in it have to be relative: "ui.js", "line".
+--       keep: a browser may keep it for ever, as for web.page_files'; nothing of the person's is to be kept. first(asked): web.shared_object_server's line:first
 --       for this device, for the page to bring along.
 --       headers: instead of ours of the same name, for what a frame in the page shows (pages.sandboxed_iframe); such a page can only be in a frame if they say so.
 --       status: 200 if it isn't said; 204 for an address that only tells us something, and leaves the browser where it is.
@@ -22,26 +22,26 @@
 --       The content of a file is also at "content/{at}?type=video/mp4", or "content/{at}?save=NAME" for a download, for elements and links that load it themselves. It's read as it's sent, and a part
 --       of it can be asked for (Range). Only types that a browser runs nothing of are allowed there; anything else is a download
 --     only_reads(device): whether the functions that change something are missing for it; nil: none are
---     things(device), stamp, records, is_going(): web.page_connection's. devices, keep(list): what web.devices has as `saved` and `keep`
+--     things(device), stamp, records, is_going(): web.shared_object_server's. devices, keep(list): what web.device_registry has as `saved` and `keep`
 --   server.origin(text) -> an address as a browser writes it, small and without the usual port, or nil if it isn't one of a whole name
 --   server.is_here(link) -> whether it leads every device to itself, so that only what is on this computer gets here by it, or through a tunnel such as that of SSH
 --   server.address(text) -> { origin, prefix }, or nil: the same, which may have a path; prefix: "" or as "/files"
---   handing:invite(gives, at) -> a link that lets one device in, once and for five minutes. gives: as for web.devices. at: the address that it begins with; nil: the first of origins
+--   handing:invite(gives, at) -> a link that lets one device in, once and for five minutes. gives: as for web.device_registry. at: the address that it begins with; nil: the first of origins
 --   handing.troubles: why it doesn't listen at some of the places
 --   handing:left(link) -> for how many ms it still lets somebody in, or nil
---   handing.devices: web.devices, to list them; handing:pages(id) -> how many pages it has open
+--   handing.devices: web.device_registry, to list them; handing:pages(id) -> how many pages it has open
 --   handing:finish(id): ends a device, all of its pages at once
 --   handing:stop(): ends all, and listens no more. Devices stay let in, for the next time
 local deflate = require("deflate")
-local call_registry = require("web.calls")
-local device_registry = require("web.devices")
+local call_registry = require("web.call_registry")
+local device_registry = require("web.device_registry")
 local dns = require("net.dns")
 local create_sha256 = require("object_store.incremental_sha256")
-local websocket_frames = require("web.frames")
+local websocket_frames = require("web.websocket_frames")
 local hash = require("web.hash")
 local http = require("web.http")
-local percent_encoding = require("web.percent")
-local shared_object_server = require("web.page_connection")
+local percent_encoding = require("web.percent_encoding")
+local shared_object_server = require("web.shared_object_server")
 local memories = require("bind.memory")
 local json = require("web.json")
 local resource_server = require("web.resource_server")

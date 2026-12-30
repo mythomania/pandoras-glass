@@ -1,4 +1,4 @@
--- From lua/audio_io/sound_graph.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+-- From lua/audio_io/sound_graph.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.
 local described = require("web.type_descriptions")
 
 local own = {

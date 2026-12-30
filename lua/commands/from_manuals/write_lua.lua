@@ -9,7 +9,7 @@ local ROOT = arg[0]:match("^(.*)/lua/commands/from_manuals/[^/]*$") or "."
 local format_lua = loadfile(ROOT .. "/lua/pdog/formatted_text.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local generate_lua_module = modules.require("commands.lua_writer")
-local description_reader = modules.require("commands.reader_selection")
+local description_reader = modules.require("commands.description_reader")
 
 local function read_file(path)
 	local file = io.open(path, "rb")

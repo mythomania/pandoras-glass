@@ -1,4 +1,4 @@
--- The types of an interface as data: its values, and what its functions take and return. lua/web/carried_from_annotations/write_codecs.lua generates them, such as lua/folders/folder_types.lua. A generic UI uses
+-- The types of an interface as data: its values, and what its functions take and return. lua/web/codecs_from_annotations/write_codecs.lua generates them, such as lua/folders/folder_types.lua. A generic UI uses
 -- them to show the JSON of web.codec and to ask for arguments.
 --
 --   Types: by full name, such as "folders.folder.Folder", including types of other interfaces that they use

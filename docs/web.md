@@ -201,7 +201,7 @@ For data files (JSON, YAML, TOML and so on), the page shows the same help as a w
 
 What is shared is a thing: a file, a folder, or the whole app, which can open any path. The page gets that thing and whatever can be reached from it (`web.resource_server`). There's no separate list of allowed folders.
 
-"View" or "View and change" is chosen for each link; "View" is preselected. What a device gets is stored with it (`gives` in `web/devices.lua`, in `devices.json`), and the list of devices shows it. To change it, disconnect the device and make a new link.
+"View" or "View and change" is chosen for each link; "View" is preselected. What a device gets is stored with it (`gives` in `web/device_registry.lua`, in `devices.json`), and the list of devices shows it. To change it, disconnect the device and make a new link.
 
 - **View:** the server offers only the functions that read (`web.resource_server` without `change_key`), so it doesn't depend on hidden buttons.
 - **View and change:** saving, creating files and folders, renaming, moving, copying and moving to the trash, only within what is shared (`pdog/shared_folder.lua`). Not possible: deleting permanently, creating links, making files executable, changing the app's settings. For a single file, only saving.

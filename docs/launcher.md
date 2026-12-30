@@ -167,7 +167,7 @@ What the others do [S]: Launchy sorts by exact match, then use, then position of
 Proposed:
 
 1. **How the text fits the name**, computed by one shared function for all sources, not by each source. `rank_of` in `pdog/open_folder_search.lua` is that function, local to files today: the same, begins with it, has all words. Ranks 4 and 5 (only the path, only the content) generalize to "only another property".
-2. **Use, for this text.** `actions/usage.lua` counts use by context with recent use outweighing old [C]. With the typed text as the most specific context and "anywhere" as the general one, what was chosen for "fi" leads for "fi", and what is chosen often leads within the same fit. Recent things then need no rule of their own: they're the things with use.
+2. **Use, for this text.** `actions/usage_tracker.lua` counts use by context with recent use outweighing old [C]. With the typed text as the most specific context and "anywhere" as the general one, what was chosen for "fi" leads for "fi", and what is chosen often leads within the same fit. Recent things then need no rule of their own: they're the things with use.
 3. **The source's place in the user's list of sources**, for what is still equal.
 
 Two exceptions. An Answer comes first when the whole text reads as one. An Offer comes last and is never run by an Enter that was pressed before it appeared, as today.

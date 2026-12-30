@@ -25,7 +25,7 @@ local stands = require("window.desktop_window_positions")
 local thing = require("pdog.resource")
 local stepping = require("pdog.neighbor_navigation")
 local thing_window = require("pdog.resource_window")
-local values = require("web.argument_validation")
+local values = require("web.json_validation")
 
 local M = {}
 
