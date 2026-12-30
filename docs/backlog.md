@@ -74,7 +74,10 @@ From December 30. Quotes are the user's, the rest is the assistant's.
 5. **The rest of the type checking,** "also pretty critical". The order is the assistant's.
    - **Subtyping instead of `OneOf` in our own code:** `Shape`, with `extends(Circle, Shape)` and `extends(Rectangle, Shape)`, and "exhaustiveness for subtyping": an error where a case is forgotten. The error comes first, then our code is changed. It doesn't wait longer because of "context poisoning": whoever reads our code writes more of it.
      Enums are the same without data, and never strings ("eww strings"): `Left`, `Right` and `Center` are each a `TextAlignment`, a value declared once and referred to. Text is only used where something leaves the program, such as in a saved file, and is converted there.
-     In the way: such a value is an empty table, and the checker lets any `{}` pass as one. Most `OneOf`s in our code are enums. Open: subtypes that an extension adds after our code was checked.
+     In the way: such a value is an empty table, and the checker lets any `{}` pass as one. Most `OneOf`s in our code are enums.
+     "closed sets ever being right should be rare": code asks the value, such as an alignment for the position of the text, instead of listing the cases. Then a subtype that an extension adds needs no change in our code.
+     A lint of ours, not the type checker, refuses code that lists the cases of a type, unless the type is in "a comprehensive list" for our code. The assistant's: the list is the only place where a type is said to be closed, with the reason why it can never grow.
+     So `OneOf` isn't replaced one to one. A tool can find the places that list cases; what they ask instead is thought through for each type.
    - **One refactoring tool** that finds places by what they mean, instead of one each for names, files, `Mutable` and forms. What it can't decide it lists.
    - **Types for the files that aren't checked:** 355 on December 29, of the checker, the tests and the tools. Refactoring gets stuck in them.
    - **Newtypes, errors as types, and `Mutable`,** as things and properties are built from them.
