@@ -1,32 +1,8 @@
--- Searches a source with an index: the properties of its things are indexed once, and updated when they change. docs/finding.md explains the design.
+-- Searches a source with an index: the properties of its items are indexed once, and updated when they change. See docs/finding.md for the
+-- design.
 --
---   indexed.new({ tools, filed, source, place, is_wanted, log, changed, apart }) -> an Indexed, or nil and why
---     apart: an Apart: the index is kept up to date somewhere else, by another Indexed of the same source and file (search.index_maintenance), so this one only searches, and passes on what it's told
---       and asked. state: what that one's `kept` gives. nil: this one indexes
---     place: a Place, for where the things are stored: is_encrypted, is_removable, needs_password: nil if unknown. If any of these is true or unknown, an index is only created if the user has allowed it for
---       this source (is_wanted), because the content could then be read from this computer's own disk
---       disk: its id in files.permanent_drives. If the user revokes that the disk is permanent, the owner of this index has to call give_up. nil: unknown, or not on a disk
---     filed: the index file for this source (search.indexes). source: a search.index_source Source(T). log(line): never contains content of things. changed() (optional): state() may be another now
---   Indexed:
---     findable: returns the same as checking each thing (finding.by_asking). Each result was just fetched from the source again, and still matches. Until everything is indexed, the losses say what is missing
---     find_below(below, conditions, told, is_as_filed): as findable.find, only for things whose keys begin with `below`. is_as_filed: those that fitted when they were indexed, without another look: for what source.said tells
---     state(): is_whole: there has been a complete pass, so that the index knows everything but changes. is_known: all changes since are known. is_heard: and later ones will be. is_working. why: why it can't go on for now, or nil
---     find_several(keys, told): the things themselves, as in search.index_source
---     list_keys(below, conditions, most, told): Keys: the keys of things that fitted when they were indexed, at most that many, and whether those are all. The source isn't asked, so this costs what is found,
---       and suits what a key says itself, such as a name
---     list_left(most, told): keys of things whose texts aren't in the index in their current state, at most that many. To find in them, they have to be read
---     count(names, told): search.index_process's
---     look_up(keys, names, told): search.index_file's Known of each key, from the file alone: what was indexed with these names, and the stamp that the source gave then.
---       stamp "": it isn't indexed, or was by another version of the source
---     hold(so): from now on, texts aren't read for the index, and a first pass doesn't go on. Changes are still noticed, so what list_left tells stays complete
---     close(): stops indexing. The index is kept for the next time
---     kept(): a Kept: its state with what couldn't be listed. waiting(): the keys of things that may have changed and aren't in the index as they are now. queue(keys): these may have changed
---
---       If there may be changes since the source was last checked, there is a loss with that time (since_unix_seconds)
---     look_again(told): for "Reload": done once the source has been checked for all changes
---     take_out(keys, told): for things that were just permanently deleted. Done once their data can't be read from the file any more. give_up(told): closes the index and deletes its file
---
--- Indexing starts immediately and is done in small steps: first the list of things, then the texts that have to be read, TEXTS things or BYTES at a time. Searches take precedence.
+-- Indexing starts immediately and is done in small steps: first a pass that lists all items, then the texts that have to be read. Requests
+-- for searches take precedence.
 local change_detection = require("search.change_detection")
 local index_file = require("search.index_file")
 local index_process = require("search.index_process")
@@ -39,23 +15,59 @@ local permanent_drives = require("files.permanent_drives")
 local M = {}
 
 --: local Operation = results.Operation
+-- unix_time(): Returns the current time in Unix seconds.
 --: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(EventLoopWithUnixTime, results.EventLoop)
 --: extends(IndexStateWithDataLosses, IndexState)
--- Compares the disk of the path with the disk of the directory where the index would be stored. If both are on the same encrypted or removable disk, neither counts as encrypted or removable.
--- With a Staying, disks that are marked as permanent don't count as removable.
+-- get_storage_properties(path, index_directory, permanent_drives): Compares the disk of the path with the disk of the directory where the
+--   index would be stored. If both are on the same encrypted or removable disk, neither counts as encrypted or removable. If
+--   permanent_drives is given, disks that are marked as permanent don't count as removable.
 --: GetStorageProperties = Function({ String, String, Optional(permanent_drives.PermanentDrives) }, { StorageProperties })
+-- Describes where the items are stored. A value is nil if it's unknown.
+-- disk: The ID of the disk in files.permanent_drives, also nil if the items aren't on a disk. If the user revokes that this disk is
+--   permanent, the owner of the index has to call delete_index.
 --: StorageProperties = { is_encrypted = Optional(Boolean), is_removable = Optional(Boolean), needs_password = Optional(Boolean), disk = Optional(String) }
+-- has_completed_pass: Whether all items have been listed at least once, so that the index has everything except later changes.
+-- is_up_to_date: Whether all changes since then are known. is_notified_immediately: Whether later changes will be known as well.
+-- error_message: Why indexing can't continue at the moment, or nil.
 --: IndexState = { has_completed_pass = Boolean, is_up_to_date = Boolean, is_notified_immediately = Boolean, is_working = Boolean, error_message = Optional(String) }
+-- losses: What couldn't be listed in the last pass.
 --: IndexStateWithDataLosses = { has_completed_pass = Boolean, is_up_to_date = Boolean, is_notified_immediately = Boolean, is_working = Boolean, error_message = Optional(String), losses = List(results.DataLoss) }
+-- Keeps the index of the same source and file up to date in another process (search.index_maintenance).
+-- request_pending_keys(max_count, callback): As IndexedSource.list_pending_keys. The other functions are those of IndexedSource.
 --: RemoteIndexer = { get_indexer_state = Function({}, { IndexStateWithDataLosses }), request_pending_keys = Function({ Number, results.ResultCallback(List(String)) }, { Operation }), queue_keys = Function({ List(String) }, {}), refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), close = Function({}, {}) }
+-- remote_indexer: If set, this IndexedSource only searches, and passes everything that concerns indexing on to it. nil: this one does the
+--   indexing.
+-- on_state_changed(): Called when the state may have changed. log(line): The line never has any content of items.
+-- is_allowed_by_user: Whether the user has allowed an index for this source although its storage is private, see M.new.
 --: function IndexedSourceOptions(T) return { remote_indexer = Optional(RemoteIndexer), on_state_changed = Optional(Function({}, {})), event_loop = EventLoopWithUnixTime, storage_properties = StorageProperties, is_allowed_by_user = Boolean, index_file = index_process.IndexFileClient, source = index_source.IndexSource(T), log = Function({ String }, {}) } end
+-- is_complete: Whether these are all matches.
 --: FoundKeys = { keys = List(String), is_complete = Boolean }
+-- findable: Returns the same results as checking each item. Each result has just been fetched from the source again and still matches. The
+--   data losses say what isn't indexed yet and, if there may be changes since the last check, the time of that check.
+-- find_items_below(key_prefix, conditions, callback, accepts_indexed_state): Like findable, only for items whose keys start with
+--   key_prefix. accepts_indexed_state: Returns the items that matched when they were indexed, without checking them again. For properties
+--   from the source's list_properties_found_while_reading.
+-- list_keys(key_prefix, conditions, max_count, callback): Returns the keys of items that matched when they were indexed. Doesn't access the
+--   source, so it's fast. Suitable if the keys themselves have what is needed, such as a file name.
+-- list_keys_not_indexed(max_count, callback): Returns the keys of items whose current texts aren't in the index. To search these, they have
+--   to be read.
+-- list_pending_keys(): Returns the keys of items that may have changed and whose current state isn't in the index.
+-- queue_keys(keys): These items may have changed, so they are checked again.
+-- read_indexed_items(keys, names, callback): Returns what was indexed for each key, without accessing the source: the stamp, and the
+--   properties with these names. The stamp is "" if the item isn't indexed, or was indexed by another version of the source.
+-- set_indexing_paused(is_paused): While paused, texts aren't read, and a first pass isn't started. Steps that are already running finish.
+--   Changes are still detected, so list_keys_not_indexed stays complete.
+-- refresh(callback): Calls back when a new pass has checked the source for all changes.
+-- erase_deleted_items(keys, callback): For items that were just permanently deleted. Calls back when their data can't be recovered from the
+--   index file anymore.
+-- delete_index(callback): Closes the index and deletes its file. close(): Stops indexing, but keeps the file for the next time.
 --: function IndexedSource(T) return { get_state_with_data_losses = Function({}, { IndexStateWithDataLosses }), list_pending_keys = Function({}, { List(String) }), queue_keys = Function({ List(String) }, {}), list_keys = Function({ String, List(property.Condition), Number, results.ResultCallback(FoundKeys) }, { Operation }), find_items_below = Function({ String, List(property.Condition), results.ResultCallback(results.ListPage(T)), Optional(Boolean) }, { Operation }), get_index_state = Function({}, { IndexState }), list_keys_not_indexed = Function({ Number, results.ResultCallback(List(String)) }, { Operation }),
 --:     count_items = Function({ List(String), results.ResultCallback(index_process.IndexedItemCounts) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}), find_by_keys = index_source.FindByKeys(T), findable = searchable.SearchableSource(T), refresh = Function({ results.ResultCallback(results.NoValue) }, { Operation }), erase_deleted_items = Function({ List(String), results.ResultCallback(results.NoValue) }, { Operation }),
 --:     delete_index = Function({ results.ResultCallback(results.NoValue) }, { Operation }), close = Function({}, {}),
 --:     read_indexed_items = Function({ List(String), List(String), results.ResultCallback(List(index_file.IndexedItem)) }, { Operation }) } end
 
+-- Returns why the content shouldn't be copied to this computer's own disk, or nil if there is no reason.
 local function find_privacy_reason(storage_properties)
 	--: is(storage_properties, StorageProperties)
 	--: returns(Optional(String))
@@ -66,21 +78,23 @@ local function find_privacy_reason(storage_properties)
 	return nil
 end
 
--- The maximum number of things per batch, and of bytes of text.
+-- MAX_BYTES_PER_BATCH only counts texts.
 local MAX_ITEMS_PER_BATCH, MAX_BYTES_PER_BATCH = 32, 2 ^ 20
--- How many things have their texts read for one put.
+-- The maximum number of items whose texts are read for one transaction.
 local MAX_ITEMS_PER_TEXT_BATCH = 256
 -- The delay before retrying after an error, if the source doesn't specify one.
 local RETRY_MS = 60 * 1000
 
+-- Returns nil and an error message if the items are on encrypted, removable or password-protected storage, or if any of these is unknown,
+-- unless the user has allowed it: their content could then be read from this computer's own disk.
 function M.new(options)
 	--: is(options, IndexedSourceOptions(T))
 	--: returns(Optional(IndexedSource(T)), Optional(String))
 	local reason = find_privacy_reason(options.storage_properties)
 	if reason and not options.is_allowed_by_user then return nil, reason .. ": its content isn't indexed without your permission" end
 	local event_loop, index_client, source, remote_indexer = options.event_loop, options.index_file, options.source, options.remote_indexer
-	-- Whether changes are known: false until the first complete pass since the start, and after a gap in change notifications.
-	-- has_begun: whether has_completed_pass is known. current: what was taken from the queue and isn't in the index yet.
+	-- is_up_to_date is false until the first complete pass since the start, and after a gap in change notifications. has_completed_pass is
+	-- only known once has_started_pass is true. current_keys were taken from the queue and aren't in the index yet.
 	local is_up_to_date, has_completed_pass, is_paused, has_started_pass, current_keys = false, false, false, false, {}
 	--: is(has_completed_pass, Boolean); is(is_paused, Boolean); is(has_started_pass, Boolean); is(current_keys, List(String))
 	local is_closed, is_busy, needs_pass, has_unread_texts, steps, last_error_message, subscription = false, false, true, true, results.create_operation_sequence(), nil, nil
@@ -89,10 +103,10 @@ function M.new(options)
 		local on_state_changed = options.on_state_changed
 		if on_state_changed and not is_closed then on_state_changed() end
 	end
-	-- The things that may have changed, in order and without duplicates.
+	-- The keys of items that may have changed, without duplicates.
 	local queue, is_queued, listing_losses = {}, {}, {}
 	--: is(queue, List(String)); is(is_queued, Set(String)); is(listing_losses, List(results.DataLoss))
-	-- waiting: callbacks for the end of the next pass. served: callbacks for the end of the current pass, which were there before it started.
+	-- The callbacks of refresh: those that wait for the next pass, and those that were there before the current pass started.
 	local waiting_callbacks, current_pass_callbacks = {}, {}
 	--: is(waiting_callbacks, List(results.ResultCallback(results.NoValue))); is(current_pass_callbacks, List(results.ResultCallback(results.NoValue)))
 	local run_next_step
@@ -115,7 +129,7 @@ function M.new(options)
 		if not is_busy then schedule_next_step(0) end
 	end
 
-	-- The prefix of stamps in the file. A new version of the source therefore changes all stamps.
+	-- Stamps in the file start with the version of the source, so a new version changes all of them.
 	local stamp_prefix = source.version .. "\0"
 	local function remove_stamp_prefix(text)
 		--: is(text, String)
@@ -141,7 +155,7 @@ function M.new(options)
 		local error_message = results.error_message_from_result(error_result)
 		if error_message ~= last_error_message then options.log("the index isn't complete for now: " .. error_message) end
 		last_error_message = error_message
-		-- The index can have been made anew, or another copy of the program can have written to it.
+		-- The index may have been created again, or another copy of the program may have written to it.
 		needs_pass = true
 		notify_state_changed()
 		schedule_next_step(error_result.discriminator == "not now" and error_result.retry_after_ms or RETRY_MS)
@@ -156,7 +170,7 @@ function M.new(options)
 		end
 	end
 
-	-- Indexes the properties of each, without the texts that have to be read.
+	-- Indexes the properties of each item, without the texts that have to be read.
 	local function index_items(changed_items, continuation)
 		--: is(changed_items, List(change_detection.ChangedItem(T))); is(continuation, Function({}, {}))
 		--: returns()
@@ -302,7 +316,7 @@ function M.new(options)
 		end))
 	end
 
-	-- Some at a time: each put is a transaction, and each question a turn of the process that answers it.
+	-- Reads the texts of a limited number of items, because each put_items is a transaction and each request occupies the indexing process.
 	local function read_texts()
 		--: returns()
 		steps.set_current_operation(index_client.list_unread_keys(MAX_ITEMS_PER_TEXT_BATCH, function(list_result)
@@ -335,7 +349,7 @@ function M.new(options)
 					--: returns()
 					index = index + 1
 					local key = keys[index]
-					-- What is left stays unread, and comes with the next ones.
+					-- Texts beyond the limit stay unread until the next batch.
 					if not key or batch_bytes > MAX_BYTES_PER_BATCH then return write_batch() end
 					local changed_item = fetch_result.value.items_by_key[key]
 					if fetch_result.value.losses[key] then
@@ -426,7 +440,7 @@ function M.new(options)
 				local state = get_state_with_losses()
 				if is_first then for i, loss in ipairs(state.losses) do losses[i] = loss end end
 				for i, found_item in ipairs(search_response.found_items) do keys[i] = found_item.key end
-				-- Skips empty parts.
+				-- Skips empty pages.
 				if #keys + #losses == 0 and request_more then return operation_sequence.set_current_operation(request_more(create_search_callback(operation_sequence, page_callback, false))) end
 				if not request_more then
 					local since_unix_seconds = search_response.last_pass_started_unix_seconds
@@ -604,7 +618,7 @@ function M.new(options)
 			end
 		end }
 	end, erase_deleted_items = function(keys, callback)
-		-- They may be in the batch that is being indexed right now, so they are checked again afterwards.
+		-- The items may be in the batch that is being indexed right now, so they are checked again afterwards.
 		queue_keys(keys)
 		return index_client.remove_items(keys, source.has_hierarchical_keys, callback)
 	end, delete_index = function(callback)

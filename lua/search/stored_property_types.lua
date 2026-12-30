@@ -1,18 +1,16 @@
--- The kinds that people declared for the names of properties (search.property_type), kept in a store (object_store.store): each as a thing of its own with the type as it's
--- written, so that the store has every earlier declaration of a name (docs/store.md).
---
---   kinds_in_store({ store }) -> Kinds. store: a object_store.store Store
---   Kinds:
---     of(name) -> the Kind that is declared for this name; nil: none, and its values are texts. text_of(name) -> the same as it's written
---     names() -> the names that have one, sorted
---     declare(name, text, ended): from now on. text: a type as search.property_type reads it; nil: the name has none any more. ended(why): nil once it's kept
---   What is set already stays as it is: a value that isn't of a kind declared later is still the text that it was.
+-- The types that the user declared for the names of properties (search.property_type), kept in an object store (object_store.store). Each
+-- declaration is a separate object, so the store has every earlier type of a name (docs/store.md).
+-- Declaring a type doesn't change existing values: a value that doesn't have the type stays a text.
 local property_type = require("search.property_type")
 local object_store = require("object_store.store")
 
 --: PropertyTypeStoreOptions = {
 --:   store = object_store.Store,
 --: }
+-- find_property_type(name), find_property_type_text(name): Return the declared type, or nil if there is none and the values are texts.
+-- list_names_with_type(): Returns the names sorted.
+-- declare_property_type(name, type_text, callback): type_text is in the syntax of property_type.parse, or nil to remove the declaration.
+-- Calls back with nil once it's saved, or with an error message.
 --: PropertyTypeStore = {
 --:   find_property_type = Function({ String }, { Optional(property_type.PropertyType) }),
 --:   find_property_type_text = Function({ String }, { Optional(String) }),
@@ -25,7 +23,7 @@ local OBJECT_TYPE, NAMES_OBJECT_NAME = "property kind", "property kinds"
 return function(options)
 	--: is(options, PropertyTypeStoreOptions)
 	local store = options.store
-	-- The names of all that are declared, with a line break after each: one thing to read instead of a search for each list that is opened.
+	-- Contains all declared names, each on its own line, so that listing them doesn't need a search in the store.
 	local names_object = store.named(NAMES_OBJECT_NAME)
 	local objects_by_name, types_by_text = {}, {} --: is(objects_by_name, Map(String, object_store.StoredObject)); is(types_by_text, Map(String, property_type.PropertyType))
 	local function get_object(name)

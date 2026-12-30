@@ -1,19 +1,6 @@
--- The interface through which search.indexed_source gets things. Calendars, folders and so on have their own sources; others can be created from their normal interface. It isn't part of those interfaces.
---
---   Source(T): keys here are paths to things within the source
---     list_changes(known, told): see search.change_detection. It's called repeatedly, at any time
---     find_several(keys, told): the ones that currently exist. Keys that are missing in `there` no longer exist, except for those in `losses`, whose state is unknown. stamp: "" if fetching a single thing doesn't return one
---     ask_for(steps, thing, fail, next_): gets its properties, as for finding.by_asking
---     said(thing): after its unread texts were read: further properties that were found out while reading them. nil: there are none
---     follow(tell, fail): tell(keys, false): these may have changed or been removed; tell(nil, was_gap): anything may have changed. was_gap: whether notifications were lost, as opposed to a regular check. fail(trouble): there won't be any more notifications. nil: changes can't be followed, so the source is checked every again_ms
---     list_waiting(): keys of things that have changed, which weren't told to followers yet because they change all the time. nil: there are none
---     is_heard(): whether followers are notified of each change immediately. If not, there may be changes since the last check
---     is_tree: whether keys are hierarchical, with "/" between the key of a thing and its children's
---     version: has to change when the same thing would be read or interpreted differently, so that everything is indexed again
---
---   sources.listed({ tools, list, key_of, find_one, properties_of, follow, again_ms }) -> a Source for something that can only list everything: list(told): parts. find_one: nil if finding one takes as long as listing all
---   sources.one_by_one(find_one, at_once) -> a find_several. find_one(key, told): a Changed(T), or nil. at_once: how many are asked for at the same time; nil: 8
---   sources.following(follow_changes, key_of) -> a follow, and its is_heard. follow_changes(follower): as in calendars and notebooks. key_of(happening)
+-- The interface through which search.indexed_source gets the items of a source, such as a calendar or a folder. It isn't part of the
+-- interfaces of calendars, folders and so on. Sources can implement it themselves, or have it created from their normal interface with
+-- create_source_from_list.
 local change_detection = require("search.change_detection")
 local searchable = require("search.searchable")
 local item_keys = require("search.item_keys")
@@ -24,20 +11,40 @@ local index_protocol = require("search.index_protocol")
 local M = {}
 
 --: local Operation = results.Operation
+-- items_by_key: The items that currently exist. A key that is in neither items_by_key nor losses no longer exists.
+-- losses: Error messages by key, for items whose state is unknown.
 --: function FetchedItems(T) return { items_by_key = Map(String, change_detection.ChangedItem(T)), losses = Map(String, String) } end
+-- callback(keys, false): These items may have changed or been removed.
+-- callback(nil, was_gap): Any item may have changed. was_gap: Whether notifications were lost, as opposed to a regular check.
 --: ChangeCallback = Function({ Optional(List(String)), Boolean }, {})
+-- subscribe(callback, fail): fail(error_result) means that there won't be any more notifications.
 --: SubscribeToChanges = Function({ ChangeCallback, Function({ results.ErrorResult }, {}) }, { Operation })
+-- A stamp can be "" if fetching a single item doesn't return one.
 --: function FindByKeys(T) return Function({ List(String), results.ResultCallback(FetchedItems(T)) }, { Operation }) end
+-- request_properties(steps, item, fail, continuation): As in searchable.create_searchable_from_requests.
 --: function RequestProperties(T) return Function({ results.OperationSequence, T, Function({ results.ErrorResult }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}) end
+-- list_changes(previous_state, callback): See search.change_detection. Can be called repeatedly, at any time.
+-- list_properties_found_while_reading(item): Returns further properties that were found while reading the item's unread texts. Called after
+--   these were read. nil if there are never any.
+-- list_unreported_changed_keys(): Returns the keys of changed items that weren't reported to the subscriber yet, because they change
+--   constantly. nil if there are never any.
+-- subscribe_to_item_changes: nil if the source can't report changes. It's then checked every check_interval_ms.
+-- is_notified_immediately(): Returns whether each change is currently reported immediately. If not, there may be changes since the last
+--   check.
+-- has_hierarchical_keys: Whether the key of an item is followed by "/" in the keys of its descendants.
+-- version: Has to change when the same item would be read or interpreted differently, so that everything is indexed again.
 --: function IndexSource(T) return { list_changes = Function({ change_detection.PreviousState, results.ResultCallback(change_detection.ChangeSet(T)) }, { Operation }), find_by_keys = FindByKeys(T), request_item_properties = RequestProperties(T), list_properties_found_while_reading = Optional(Function({ T }, { List(property.Property) })), list_unreported_changed_keys = Optional(Function({}, { List(String) })), subscribe_to_item_changes = Optional(SubscribeToChanges), is_notified_immediately = Function({}, { Boolean }), check_interval_ms = Number, has_hierarchical_keys = Boolean, version = String } end
+-- find_one: nil if finding one item takes as long as listing all.
 --: function ListSourceOptions(T) return { event_loop = results.EventLoop, list_all_items = Function({ results.ResultCallback(results.ListPage(T)) }, { Operation }), get_key = Function({ T }, { String }), find_one = Optional(Function({ String, results.ResultCallback(Optional(T)) }, { Operation })),
 --:     properties_from_item = Function({ T }, { List(property.Property) }), subscribe_to_item_changes = Optional(SubscribeToChanges), is_notified_immediately = Optional(Function({}, { Boolean })), check_interval_ms = Number } end
 
--- For sources without notifications: often enough to find new things the same day, and rarely enough that the load isn't noticeable.
+-- For sources without notifications: often enough to find new items the same day, and rarely enough that the load isn't noticeable.
 M.DEFAULT_CHECK_INTERVAL_MS = 15 * 60 * 1000
--- The number of simultaneous requests.
 local MAX_SIMULTANEOUS_REQUESTS = 8
 
+-- create_find_by_keys(find_one, max_simultaneous_requests): Returns a FindByKeys that requests each item separately, at most
+--   max_simultaneous_requests (default 8) at the same time.
+-- find_one(key, callback): Calls back with nil if the item doesn't exist.
 function M.create_find_by_keys(find_one, max_simultaneous_requests)
 	--: is(find_one, Function({ String, results.ResultCallback(Optional(change_detection.ChangedItem(T))) }, { Operation })); is(max_simultaneous_requests, Optional(Number))
 	--: returns(FindByKeys(T))
@@ -83,6 +90,8 @@ function M.create_find_by_keys(find_one, max_simultaneous_requests)
 	end
 end
 
+-- Returns the subscribe_to_item_changes and the is_notified_immediately of an IndexSource, given the follow_changes of another interface.
+-- get_key(event): Returns the key of the item that an event is about.
 function M.create_change_subscription(follow_changes, get_key)
 	--: is(follow_changes, Function({ results.EventListener(T) }, { Operation })); is(get_key, Function({ T }, { String }))
 	--: returns(SubscribeToChanges, Function({}, { Boolean }))
@@ -97,6 +106,7 @@ function M.create_change_subscription(follow_changes, get_key)
 	end, function() return is_subscribed end
 end
 
+-- Returns an IndexSource for something that can only list all items. The stamps are derived from the properties.
 function M.create_source_from_list(options)
 	--: is(options, ListSourceOptions(T))
 	--: returns(IndexSource(T))

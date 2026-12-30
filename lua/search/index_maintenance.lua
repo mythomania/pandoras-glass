@@ -1,14 +1,10 @@
--- Indexes that are kept up to date in the process that writes them (search.index_process), so that the program only starts that, hears how far it is, and searches: listing a source, reading its texts
--- and putting them into the file take the processor for minutes, which the program's own process owes to whoever types. docs/finding.md, "Where an index is kept up to date".
+-- Keeps indexes up to date in the process that writes them (search.index_process). Listing a source, reading its texts and indexing them
+-- can use the processor for minutes, which would block the user interface in the program's own process. See docs/finding.md, "Where an
+-- index is kept up to date".
 --
---   keeping.here({ make, now_ms, wake }) -> what filing.serve takes as `keeping`
---     make(filed, given, changed) -> a Keeper, or nil and why: that of an Indexed (search.indexed_source) which indexes this file; given: what the program gave to `there`. changed(): what it tells is another now
---     Keeper: kept, waiting, queue, look_again, hold, close: the Indexed's. mark(): a text that the program is told when it changes, for what the source's other half there has to know
---   keeping.there({ tools, filed, given, changed, log, marked }) -> search.indexed_source's Apart, for the Indexed in the program that searches this file. filed: of search.indexes, with `kept`
---     marked(): the Keeper's mark is another one than before. log(line): as indexed's
---
--- The program asks with Filed's `kept`, and is told with `heard`, at most every SAY_MS, whenever the state is another. If the process ends, it's started again, and the Keeper there begins with a look at
--- everything, so what was only known to the one that ended isn't lost.
+-- The program sends requests with IndexFileClient.request_maintenance. When the state of an index changes, it receives a message, at most
+-- every MIN_NOTIFICATION_INTERVAL_MS. If the process ends, the client starts maintenance again. It then begins with a new pass, so changes
+-- that only the ended process knew about aren't lost.
 local index_process = require("search.index_process")
 local indexed_source = require("search.indexed_source")
 local results = require("results")
@@ -18,16 +14,25 @@ local M = {}
 
 --: local Operation = results.Operation
 --: local NoValue = results.NoValue
+-- The functions of the IndexedSource (search.indexed_source) that does the indexing.
+-- get_source_revision(): Returns a text that changes when the client's part of the source has to know about something, see
+--   on_source_revision_changed.
 --: IndexMaintainer = { get_state_with_data_losses = Function({}, { indexed_source.IndexStateWithDataLosses }), list_pending_keys = Function({}, { List(String) }), queue_keys = Function({ List(String) }, {}), refresh = Function({ results.ResultCallback(NoValue) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}),
 --:     close = Function({}, {}), get_source_revision = Function({}, { String }) }
+-- create_index_maintainer(index_file, arguments, on_state_changed): Returns nil and an error message if it can't be indexed. arguments: The
+--   index_maintainer_arguments of the client.
 --: CreateIndexMaintainer = Function({ index_process.IndexFileClient, List(String), Function({}, {}) }, { Optional(IndexMaintainer), Optional(String) })
 --: IndexMaintenanceServerOptions = { create_index_maintainer = CreateIndexMaintainer, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
--- asked, done: how many looks at everything the program has asked for, and up to which they have ended. pass_why: why the last of them failed, or ""
+-- requested_refresh_count: The number of refreshes that the program has requested, which is also the number of the last one.
+--   finished_refresh_count: The number of the last finished one. refresh_error_message: Why that one failed, or "".
 --: MaintainedIndex = { maintainer = IndexMaintainer, encoded_arguments = String, requested_refresh_count = Number, finished_refresh_count = Number, refresh_error_message = String, is_notification_scheduled = Boolean, send_state = Function({}, {}) }
+-- on_source_revision_changed(): Called when get_source_revision of the IndexMaintainer returns another value. log(line): The line never has
+--   any content of items.
 --: IndexMaintenanceClientOptions = { event_loop = indexed_source.EventLoopWithUnixTime, index_file = index_process.IndexFileClient, index_maintainer_arguments = List(String), on_state_changed = Function({}, {}), log = Function({ String }, {}), on_source_revision_changed = Function({}, {}) }
+-- refresh_number: nil until the process has accepted the request.
 --: PendingRefresh = { callback = results.ResultCallback(NoValue), refresh_number = Optional(Number), has_called_back = Boolean }
 
--- How often the program is told at most (ms). The delay before the process is asked again after it couldn't be.
+-- RETRY_MS: The delay before trying to start maintenance again after an error.
 local MIN_NOTIFICATION_INTERVAL_MS, RETRY_MS = 250, 5000
 local NOT_MAINTAINED_MESSAGE = "this index isn't kept up to date here"
 
@@ -37,6 +42,7 @@ local function yes_or_no_from_boolean(value)
 	return value and "yes" or "no"
 end
 
+-- Returns the create_maintenance_server for index_process.serve.
 function M.create_server(options)
 	--: is(options, IndexMaintenanceServerOptions)
 	--: returns(Function({ index_process.SendIndexRequest, Function({ List(String) }, {}) }, { index_process.IndexMaintenanceServer }))
@@ -138,6 +144,7 @@ function M.create_server(options)
 	end
 end
 
+-- Returns the RemoteIndexer for the IndexedSource in the program that searches this file.
 function M.create_client(options)
 	--: is(options, IndexMaintenanceClientOptions)
 	--: returns(indexed_source.RemoteIndexer)
@@ -156,7 +163,8 @@ function M.create_client(options)
 		refresh.has_called_back = true
 		refresh.callback(result)
 	end
-	-- Tells those whose look at everything has ended. with: what all of them are told instead, because nobody will know.
+	-- Calls back for the refreshes that have finished. override_result: If set, calls back with this for all accepted requests instead,
+	--   because their results will never be known.
 	local function finish_completed_refreshes(override_result)
 		--: is(override_result, Optional(results.Result(NoValue)))
 		--: returns()
@@ -180,7 +188,7 @@ function M.create_client(options)
 		end)
 	end
 
-	-- Takes the state from what the process said, from that place on. Whether there was one.
+	-- Reads the state from a response or message, starting at start_index. Returns false if the index isn't maintained in the process.
 	local function apply_state(texts, start_index)
 		--: is(texts, List(String)); is(start_index, Number)
 		--: returns(Boolean)

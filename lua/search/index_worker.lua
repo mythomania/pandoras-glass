@@ -1,14 +1,14 @@
--- The entry point of the indexing process (search.index_process). search.indexes is the program's side.
---
---   filing_companion({ sys, library, is_only_read, keeping }): returns when the parent process is gone or no longer needs it; sys: worker_process.lua's Inside. keeping: filing.serve's
+-- The main function of the indexing processes (search.index_process), called by their entry points. search.indexes starts these processes.
 local c_sqlite = require("c.sqlite")
 local worker_process = require("worker_process")
 local index_process = require("search.index_process")
 local streams = require("net.streams")
 local index_protocol = require("search.index_protocol")
 
+-- create_maintenance_server: As in index_process.serve.
 --: IndexWorkerOptions = { create_maintenance_server = Optional(Function({ index_process.SendIndexRequest, Function({ List(String) }, {}) }, { index_process.IndexMaintenanceServer })), worker_context = worker_process.WorkerContext, library = c_sqlite.Library, is_read_only = Boolean }
 
+-- Returns when the parent process has ended or closed the connection.
 return function(options)
 	--: is(options, IndexWorkerOptions)
 	local worker_context = options.worker_context
@@ -18,7 +18,7 @@ return function(options)
 	if not options.is_read_only then worker_context.lower_priority() end
 	index_process.serve({ create_maintenance_server = options.create_maintenance_server, schedule = worker_context.schedule, is_read_only = options.is_read_only, library = options.library, now_ms = worker_context.now_ms, wait_for_requests = function(max_ms)
 		local until_ms = worker_context.now_ms() + max_ms
-		-- An incomplete question isn't returned, so keep reading.
+		-- wait returns whenever data arrives, even if no request is complete yet.
 		while #encoded_requests == 0 and not is_disconnected do
 			local remaining_ms = max_ms < 0 and -1 or math.ceil(until_ms - worker_context.now_ms())
 			if max_ms >= 0 and remaining_ms <= 0 then break end

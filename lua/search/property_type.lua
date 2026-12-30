@@ -1,50 +1,19 @@
--- What the values of a property that people set are (search.editable_properties): a kind, declared for a name. It's written as a type in the program's own type language, the one of
--- the `--:` annotations (docs/types.md), of which a value that a person types can have these:
---   String                     text
---   Number                     a number
---   Boolean                    yes or no
---   times.days.Day             a date
---   OneOf("low", "high")       one of these texts
---   pdog.resource.Thing     another thing, by its address or its path
---   List(…)                    several of one of the above
--- A name without a declared kind has texts.
---
---   property_kind.read(text) -> the Kind, or nil and why it isn't one
---   property_kind.write(kind) -> as `read` takes it
---   property_kind.label(kind) -> for people: "Number", "One of: low, high", "List of dates"
---   property_kind.value(kind, name, typed) -> the properties that what a person typed means for this name, several for a list (with commas between them); or nil and why not
---   property_kind.said(one) -> a property's value for people: a time at midnight is a date. property_kind.sorts(all) -> what things with these properties of one name are sorted by
---   Where only texts are kept, such as in the extended attributes of a file:
---     property_kind.to_text(one) -> its value as a text: "4.5", "2026-12-27", "yes"
---     property_kind.from_text(kind, name, text) -> the properties that such a text is; the text itself where it isn't what the kind says, so that nothing is lost
---     property_kind.readings(properties) -> these, and behind them what each text among them says when it's read as `to_text` writes: a number, a date, a yes or no, or
---       several of one of these with commas between them. Whoever reads such storage without knowing the kinds (a search in files, an index) gives these, so that what
---       is compared doesn't depend on who read it: the kind that is declared for a name decides what a search asks for, not what a reader finds
---   property_kind.conditions(kind, name, wanted) -> what the search compares for `name:wanted` (pdog.search_query), or nil if `wanted` isn't of the kind
---     Number and Date: one value, or a comparison as `compared` reads it. Boolean: yes, no
---   property_kind.compared(wanted, read) -> the Bounds of what is typed behind a name whose values have an order; nil if it isn't such a comparison. This is the one
---     reading of comparisons, for set properties and for what files have in them (a film's length, when a picture was taken)
---     read(text) -> low, high: what one typed value stands for, as a span with both ends in it: a number alone is low and high; "90s" of a length is 89.5 to 90.5;
---       "2026-12" is the month, from its first second to the first one after it
---     a        the span of a                            a..b     from the beginning of a to the end of b; either can be left out
---     >=a      from the beginning of a                  <=a      to the end of a
---     >a       beyond a: nothing that `a` alone finds   <a       before a, likewise
---     So `>` and `<` never have their bound in them and `>=` and `<=` always do: both can be typed, and if `>` had it there would be no way to ask for more than a
---   property_kind.numbers(name, bounds), property_kind.times(name, bounds) -> the conditions for these Bounds of numbers, or of times
---   property_kind.span(text) -> the first second of a year, a month or a day ("2026", "2026-12", "2026-12-27") and the first one after it; nil: it's none
+-- The types that users can declare for the names of properties (search.editable_properties), and conversion between property values and
+-- text. A name without a declared type has texts.
 local days = require("times.days")
 local fold = require("unicode.folding")
 local property = require("search.property")
 
 local M = {}
 
+-- choices: The allowed texts if the type is "one of", otherwise empty.
 --: PropertyType = {
 --:   discriminator = OneOf("text", "number", "yes or no", "date", "one of", "thing"),
 --:   choices = List(String),
 --:   is_list = Boolean,
 --: }
 --: local Property = property.Property
--- from, to: both in it. above, below: not in it
+-- The limits of a comparison, each nil if there is none.
 --: ComparisonBounds = {
 --:   inclusive_min = Optional(Number),
 --:   inclusive_max = Optional(Number),
@@ -76,7 +45,7 @@ local function create_property_type(discriminator, choices, is_list)
 	return property_type
 end
 
--- The texts between the parentheses of OneOf("a", "b"), written as Lua writes them in double quotes.
+-- Parses the arguments of OneOf("a", "b"): Lua string literals in double quotes, with \\ and \" as the only escapes.
 local function parse_string_literals(text)
 	--: is(text, String)
 	--: returns(Optional(List(String)))
@@ -126,12 +95,19 @@ local function parse_type(text, may_be_list)
 	return create_property_type(discriminator, {}, false), nil
 end
 
+-- Parses a type in the syntax of `--:` annotations (docs/types.md). Returns nil and an error message if it isn't one of these:
+--   String, Number, Boolean
+--   times.days.Day          a date
+--   OneOf("low", "high")    one of these texts
+--   pdog.resource.Thing     another item, by its address or path
+--   List(…)                 several values of one of the types above
 function M.parse(text)
 	--: is(text, String)
 	--: returns(Optional(PropertyType), Optional(String))
 	return parse_type(text, true)
 end
 
+-- Returns the type as text that parse accepts.
 function M.serialize(property_type)
 	--: is(property_type, PropertyType)
 	--: returns(String)
@@ -147,6 +123,7 @@ end
 
 local LABELS = { text = "Text", number = "Number", ["yes or no"] = "Yes or no", date = "Date", thing = "Item" } --: is(LABELS, Map(String, String))
 local PLURAL_LABELS = { text = "texts", number = "numbers", ["yes or no"] = "yes or no", date = "dates", thing = "items" } --: is(PLURAL_LABELS, Map(String, String))
+-- Returns a label for the user interface, such as "Number", "One of: low, high" or "List of dates".
 function M.get_label(property_type)
 	--: is(property_type, PropertyType)
 	--: returns(String)
@@ -154,7 +131,7 @@ function M.get_label(property_type)
 	return property_type.is_list and "List of " .. (PLURAL_LABELS[property_type.discriminator] or "") or LABELS[property_type.discriminator] or ""
 end
 
--- "2026-12-27" -> the first second of that day, in UTC: a date is the same day everywhere.
+-- Returns the start of the day in UTC, so that a date is the same day everywhere.
 local function unix_seconds_from_date(text)
 	--: is(text, String)
 	--: returns(Optional(Number))
@@ -204,6 +181,9 @@ local function parse_value(property_type, name, input)
 	return parsed_property, nil
 end
 
+-- properties_from_input(property_type, name, input): Parses what the user typed as the value of a property. Returns one property, or
+--   several without duplicates if the type is a list, whose values are separated by commas. Returns nil and an error message if the
+--   input doesn't have this type.
 function M.properties_from_input(property_type, name, input)
 	--: is(property_type, PropertyType); is(name, String); is(input, String)
 	--: returns(Optional(List(Property)), Optional(String))
@@ -226,6 +206,7 @@ function M.properties_from_input(property_type, name, input)
 	return properties, nil
 end
 
+-- Returns the value as text for storage that only holds text, such as "4.5", "2026-12-27" or "yes".
 function M.text_from_property(this_property)
 	--: is(this_property, Property)
 	--: returns(String)
@@ -235,6 +216,7 @@ function M.text_from_property(this_property)
 	else return this_property.is_true and "yes" or "no" end
 end
 
+-- Returns the value as text for the user interface.
 function M.format_value(this_property)
 	--: is(this_property, Property)
 	--: returns(String)
@@ -242,6 +224,8 @@ function M.format_value(this_property)
 	return M.text_from_property(this_property)
 end
 
+-- Parses a text written by text_from_property. If the text doesn't have this type, returns it unchanged as a text property, so that nothing
+-- is lost.
 function M.properties_from_stored_text(property_type, name, text)
 	--: is(property_type, PropertyType); is(name, String); is(text, String)
 	--: returns(List(Property))
@@ -249,8 +233,11 @@ function M.properties_from_stored_text(property_type, name, text)
 	return M.properties_from_input(property_type, name, text) or unparsed_properties
 end
 
--- What a text can be written as besides a text, each as a list, as one value is a list of one.
+-- All are lists, because a single value is also a list with one element.
 local PARSED_TYPES = { { discriminator = "number", choices = {}, is_list = true }, { discriminator = "date", choices = {}, is_list = true }, { discriminator = "yes or no", choices = {}, is_list = true } } --: is(PARSED_TYPES, List(PropertyType))
+-- Returns the properties, followed by the values that their texts have when parsed as a list of numbers, dates or booleans. Code that reads
+-- text storage without knowing the declared types, such as an index, uses this, so that search results don't depend on which code read the
+-- properties.
 function M.with_values_parsed_from_texts(properties)
 	--: is(properties, List(Property))
 	--: returns(List(Property))
@@ -269,6 +256,7 @@ function M.with_values_parsed_from_texts(properties)
 	return all_properties
 end
 
+-- Returns the value to sort an item by, given its properties of one name: a number or a case-folded text. Returns nil if there are none.
 function M.get_sort_key(properties)
 	--: is(properties, List(Property))
 	--: returns(Optional(OneOf(String, Number)))
@@ -279,6 +267,8 @@ function M.get_sort_key(properties)
 	return table.concat(texts, ", ")
 end
 
+-- Parses a year, a month or a day ("2026", "2026-12", "2026-12-27"). Returns its first second and the first second after it, in UTC, or
+-- nil.
 function M.parse_date_range(text)
 	--: is(text, String)
 	--: returns(Optional(Number), Optional(Number))
@@ -294,6 +284,16 @@ function M.parse_date_range(text)
 	return start_unix_seconds, days.day_number_from_day(next_day) * SECONDS_PER_DAY
 end
 
+-- parse_comparison(comparison, parse_range): Parses what the user typed after the name of a property whose values are ordered. Returns nil
+--   if it isn't a comparison.
+-- parse_range(text): Returns the first and the last value that a text stands for, or nil. These are equal for a number, but "2026-12" is a
+--   whole month, and "90s" can be the range 89.5 to 90.5.
+-- Syntax:
+--   a       within the range of a
+--   a..b    from the start of a to the end of b; one of them can be omitted
+--   >=a     from the start of a        <=a    to the end of a
+--   >a      after the end of a         <a     before the start of a
+-- The bounds of ">" and "<" are exclusive, and those of ">=" and "<=" are inclusive, so that every comparison can be expressed.
 function M.parse_comparison(comparison, parse_range)
 	--: is(comparison, String); is(parse_range, Function({ String }, { Optional(Number), Optional(Number) }))
 	--: returns(Optional(ComparisonBounds))
@@ -313,7 +313,7 @@ function M.parse_comparison(comparison, parse_range)
 	return bounds
 end
 
--- "number from to" has both of its ends in it, so an end that isn't to be in it is taken out by a second condition.
+-- "number from to" includes both of its ends, so a second condition excludes an exclusive end.
 function M.number_conditions_from_bounds(name, bounds)
 	--: is(name, String); is(bounds, ComparisonBounds)
 	--: returns(List(property.Condition))
@@ -324,8 +324,8 @@ function M.number_conditions_from_bounds(name, bounds)
 	return conditions
 end
 
--- A span of time ends with the first second after it, which "time from before" doesn't have in it: so the end of a span is its `before`, and what is beyond a span
--- begins there.
+-- The bounds have to come from parse_date_range, whose ranges end with the first second after them. "time from before" excludes that
+-- second, so inclusive_max is used as its exclusive end, and a range after exclusive_min starts there.
 function M.time_conditions_from_bounds(name, bounds)
 	--: is(name, String); is(bounds, ComparisonBounds)
 	--: returns(List(property.Condition))
@@ -340,6 +340,8 @@ local function parse_number_range(text)
 	return number, number
 end
 
+-- Returns the conditions for `name:input` in a search (pdog.search_query), or nil if the input doesn't have this type. For numbers and
+-- dates, the input can be a comparison (see parse_comparison).
 function M.conditions_from_search_value(property_type, name, input)
 	--: is(property_type, PropertyType); is(name, String); is(input, String)
 	--: returns(Optional(List(property.Condition)))

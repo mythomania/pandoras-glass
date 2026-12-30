@@ -1,6 +1,8 @@
--- The entry point of search.index_process's process, a new LuaJIT process started by search.indexes. It runs outside of the sandbox (sandbox.lua) and isn't type-checked, so it should only connect other modules:
+-- The entry point of the indexing processes (search.index_process), started by search.indexes as a new LuaJIT process. It runs outside of
+-- the sandbox (sandbox.lua) and isn't type-checked, so it should only connect other modules.
 --
---   index_process_start.lua ROOT PARENT HOW, as described in worker_process.lua. HOW: "search" or "write"
+-- Usage: index_process_start.lua ROOT PARENT MODE
+-- ROOT and PARENT are described in worker_process.lua. MODE is "search" or "write".
 local root, parent, mode = ...
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")

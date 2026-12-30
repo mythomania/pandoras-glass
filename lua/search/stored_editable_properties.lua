@@ -1,18 +1,6 @@
--- Settable properties (search.editable_properties) kept in a store (object_store.store), for things that can't keep them themselves: by a key that says which thing, such as its address.
--- The store keeps what a field said before, so every earlier state of a thing's properties is still there (docs/store.md).
---
---   settable_in_store({ store, tools }) -> InStore. store: a object_store.store Store. tools: results.Tools
---   InStore:
---     of(key) -> the Settable of the thing with this key
---     carry(moves, says, told): one change, after which what each `from` had here is with what `to` has, and `from` has nothing: for a thing that has another key now,
---       such as one that was moved or renamed
---     follow(hear) -> stops it. hear(keys): what the things with these keys have here is different now. Every change that is made through this is told, whoever makes
---       it, so nobody who changes something has to remember who wants to know
---     list_all(told): told(all): key and properties of each thing that has some here
---     held(key) -> what the thing with this key has here now
---     put_all(all, says, with, told): one change, after which each of these things has exactly these properties. says: what the change is called.
---       with(): run inside it, for what else belongs to the same change; nil for nothing
---     note_used(property): it was set just now, here or elsewhere. recent() -> the last MOST_RECENT that were, the newest first, each once
+-- Editable properties (search.editable_properties) in an object store (object_store.store), for items that can't store them themselves.
+-- Each item is identified by a key, such as its address.
+-- The store keeps the previous values of a field, so every earlier state of an item's properties is still available (docs/store.md).
 local json_lines = require("resource_annotations.json_lines")
 local property = require("search.property")
 local results = require("results")
@@ -33,6 +21,17 @@ local object_store = require("object_store.store")
 --:   source_key = String,
 --:   destination_key = String,
 --: }
+-- get_editable_properties(key): Returns the EditableProperties of the item with this key.
+-- list_all(callback): Calls back with all items that have properties here.
+-- get_properties(key): Returns the current properties of the item.
+-- replace_all_properties(items, change_label, apply_related_change, callback): Gives each item exactly these properties, as one change in
+--   the store. apply_related_change() is called within that change and can make other changes that belong to it.
+-- move_properties(moves, change_label, callback): Adds the properties of each source_key to those of its destination_key and removes them
+--   from source_key, as one change. For items whose key has changed, for example because they were moved or renamed.
+-- subscribe(callback): Calls callback(keys) after every change of the properties of these items through this object. Returns a function
+--   that ends the subscription.
+-- record_recent_property(property): Records that the user has just set this property, here or in other storage.
+-- list_recent_properties(): Returns the last MAX_RECENT_PROPERTIES recorded properties without duplicates, newest first.
 --: EditablePropertyStore = {
 --:   get_editable_properties = Function({ String }, { editable_properties.EditableProperties }),
 --:   list_all = Function({ Function({ List(ItemProperties) }, {}) }, {}),
@@ -46,7 +45,7 @@ local object_store = require("object_store.store")
 
 local OBJECT_TYPE, RECENT_OBJECT_NAME = "settable properties", "recently set properties"
 local MAX_RECENT_PROPERTIES = 40
--- How often a result is looked at until it's complete (ms).
+-- The interval at which list_all checks whether the store's search is complete.
 local RETRY_MS = 8
 
 local function parse_properties(text)
@@ -62,7 +61,8 @@ return function(options)
 	local store, event_loop = options.store, options.event_loop
 
 	local listeners = {} --: is(listeners, Map(Function({ List(String) }, {}), Boolean))
-	-- The one way in which what things have here changes. run(): sets it, inside the change. keys: of the things that it's about
+	-- All changes go through this function, so that subscribers are always notified. keys: The items whose properties change.
+	--   apply_change(): Makes the changes, within a change of the store.
 	local function change_objects(keys, change_label, apply_change, callback)
 		--: is(keys, List(String)); is(change_label, String); is(apply_change, Function({}, {})); is(callback, results.ResultCallback(NoValue))
 		--: returns(Operation)

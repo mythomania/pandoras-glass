@@ -1,26 +1,22 @@
--- Manages the index files (search.index_file), with two processes that do the work for all of them (search.index_process): one writes, and one searches.
---
---   indexes({ start, wake, now_ms, log }) -> { open, close }; start: from worker_process.lua
---     keeping: the file that the writing process runs, in lua/, if it also keeps indexes up to date (search.index_maintenance). nil: search/index_process_start.lua, and no Filed has `kept`
---   open(path) -> a search.index_process Filed. The file is created when something is indexed, but its directory has to exist. Anyone who can read the file can read its content, so the directory should only be accessible to the user. It doesn't
---     need backups
---   close(): ends the processes. If one ends by itself, it's restarted for the next question
+-- Manages index files (search.index_file) with two processes that do the work for all of them (search.index_process): one writes, and one
+-- searches. A process that ends unexpectedly is started again for the next request.
 local worker_process = require("worker_process")
 local index_process = require("search.index_process")
 local results = require("results")
 local streams = require("net.streams")
 local index_protocol = require("search.index_protocol")
 
--- The minimum delay before restarting the process after it ended unexpectedly.
+-- The minimum delay before a process is started again after it ended unexpectedly.
 local RESTART_DELAY_MS = 5000
 
+-- maintenance_script_path: The entry point of the writing process, relative to lua/, if it also keeps indexes up to date
+--   (search.index_maintenance). nil: search/index_process_start.lua, and request_maintenance fails.
 --: IndexesOptions = { maintenance_script_path = Optional(String), start_worker_process = worker_process.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 --: IndexRequest = { encoded_request = String, callback = results.ResultCallback(List(String)), has_called_back = Boolean }
 
 local function create_process(options, mode)
 	--: is(options, IndexesOptions); is(mode, String)
 	--: returns(index_process.SendIndexRequest, Function({}, {}), index_process.SetMaintenanceListener)
-	-- Who hears what the process says of an index by itself, by the path of its file.
 	local listeners_by_path = {} --: is(listeners_by_path, Map(String, Function({ List(String) }, {})))
 	local urgent_requests, waiting_requests, current_request, connection, is_closed, ended_at_ms = {}, {}, nil, nil, false, nil
 	--: is(urgent_requests, List(IndexRequest)); is(waiting_requests, List(IndexRequest)); is(current_request, Optional(IndexRequest)); is(connection, Optional(streams.Link)); is(ended_at_ms, Optional(Number)); is(is_closed, Boolean)
@@ -72,7 +68,8 @@ local function create_process(options, mode)
 		return nil
 	end
 
-	-- Sends one question at a time, so that the process reads all of it before it answers, and the two sides can't block each other with full sockets. Urgent questions come first.
+	-- Sends one request at a time, so that the process reads all of it before it responds. Otherwise both sides could block each other with
+	-- full sockets. Urgent requests come first.
 	send_next_request = function()
 		--: returns()
 		while not current_request do
@@ -110,6 +107,10 @@ local function create_process(options, mode)
 	end
 end
 
+-- Returns an object with these functions:
+-- open(path): Returns an IndexFileClient. The file is created when something is indexed, but its directory has to exist. Anyone who can
+--   read the file can read the indexed content, so only the user should have access to the directory. The file doesn't need backups.
+-- close(): Ends the processes.
 return function(options)
 	--: is(options, IndexesOptions)
 	local send_to_writer, close_writer, set_listener = create_process(options, "write")

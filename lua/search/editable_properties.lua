@@ -1,12 +1,6 @@
--- The properties of a thing that a person can set, change and remove (search.property): any name with any value. What kind of thing it is, and where the properties are kept, is
--- the implementation's: with the thing itself, as the extended attributes of a file on a disk are, or beside it, as search.stored_editable_properties keeps them.
---
---   Settable:
---     list(told): those that are set now
---     set(property, told): replaces all of that name. add_another(property, told): keeps them; done if it's there already, and fails where a name can only be there once
---     remove(property, told): exactly this one; done if it isn't there
---     All three fail for a property that can't be kept there, and then nothing is written.
---   settable.either(own, kept) -> a Settable of a thing whose own storage can't keep everything: what `own` refuses, or can't be asked for, `kept` has. Listed are those of both
+-- The properties (search.property) of an item that the user can set, change and remove, with any name and value. The implementation decides
+-- where they are stored: with the item, such as in the extended attributes of a file, or separately, as in
+-- search.stored_editable_properties.
 local property = require("search.property")
 local results = require("results")
 
@@ -16,6 +10,11 @@ local M = {}
 --: local NoValue = results.NoValue
 --: local ListProperties = results.ReadOnly(Function({ results.ResultCallback(List(property.Property)) }, { Operation }))
 --: ChangeProperty = Function({ property.Property, results.ResultCallback(NoValue) }, { Operation })
+-- set(property, callback): Replaces all properties with this name.
+-- add_another(property, callback): Keeps the others with this name. Succeeds if the property already exists, and fails if the storage only
+--   allows one property for each name.
+-- remove(property, callback): Removes exactly this property. Succeeds if it doesn't exist.
+-- All three fail without changing anything if the property can't be stored.
 --: EditableProperties = {
 --:   list = ListProperties,
 --:   set = ChangeProperty,
@@ -34,6 +33,8 @@ local function is_same(this_property, other_property)
 end
 M.is_same = is_same
 
+-- Returns the EditableProperties of an item whose own storage can't hold everything. `fallback` stores what `primary` rejects. Lists the
+-- properties of both without duplicates.
 function M.combine_with_fallback(primary, fallback)
 	--: is(primary, EditableProperties); is(fallback, EditableProperties)
 	--: returns(EditableProperties)
@@ -56,7 +57,7 @@ function M.combine_with_fallback(primary, fallback)
 		return { cancel = function() operation.cancel() end }
 	end
 	--: is(list, ListProperties)
-	-- What `kept` has under the name goes when the thing itself takes a new value for it, so that the name has the one value that was set.
+	-- Once `primary` has stored the new value, removes the properties with this name from `fallback`, so that only the new value remains.
 	local function set(this_property, callback)
 		--: is(this_property, property.Property); is(callback, results.ResultCallback(NoValue))
 		local operation = { cancel = function() end } --: is(operation, Operation)
@@ -97,7 +98,7 @@ function M.combine_with_fallback(primary, fallback)
 		local operation = { cancel = function() end } --: is(operation, Operation)
 		operation = fallback.remove(this_property, function(result)
 			if result.discriminator ~= "done" then return callback(result) end
-			-- Only what the thing has itself is removed from it: one that can't be written to would fail for a property that it never had.
+			-- Only removes a property that `primary` has: a read-only item would fail for a property that it never had.
 			operation = primary.list(function(list_result)
 				local is_present = false
 				for _, primary_property in ipairs(list_result.discriminator == "done" and list_result.value or {}) do is_present = is_present or is_same(primary_property, this_property) end

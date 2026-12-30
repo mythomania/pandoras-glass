@@ -1,11 +1,10 @@
--- Creates keys (results.Key) for things whose source has none, or has duplicates.
---
---   keys.new() -> distinct(key) -> the same key, or "KEY 2" for its second occurrence, and so on. Use it for one listing, in the order of the source, so that adding things at the end doesn't change existing keys
---   keys.of_content(texts) -> a short key derived from the content, for things without any other identifier. It changes whenever the content does
+-- Creates keys (results.Key) for items whose source has none, or has duplicates.
 local hash = require("web.hash")
 
 local M = {}
 
+-- Returns a function that returns the key unchanged the first time, then "KEY 2" and so on. Use it for one listing, in the order of the
+-- source, so that adding items at the end doesn't change existing keys.
 function M.create_deduplicator()
 	--: returns(Function({ String }, { String }))
 	local counts, used_keys = {}, {}
@@ -24,6 +23,7 @@ end
 -- 128 bits, so accidental collisions are practically impossible.
 local KEY_DIGITS = 32
 
+-- Returns a key for an item without any other identifier. It changes whenever the content does.
 function M.key_from_content(texts)
 	--: is(texts, List(String))
 	--: returns(String)

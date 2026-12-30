@@ -1,8 +1,7 @@
--- The settable properties (search.editable_properties) of a thing whose own storage keeps only one text for each name, as the extended attributes of a file do, with the kinds that
--- are declared for the names (search.property_type): a number, a date and a yes or no are written as the text that the kind reads back, and the values of a list as one text
--- with commas between them. What is read is of the kind that is declared now; a text that isn't stays the text.
---
---   settable_as_text(own, kind_of) -> the Settable. own: the one that keeps texts. kind_of(name) -> the Kind declared for it, or nil
+-- Editable properties (search.editable_properties) with declared types (search.property_type) for storage that only holds one text for each
+-- name, such as the extended attributes of a file. Values are written as property_type.text_from_property does, and lists as one text with
+-- commas between the values.
+-- Values are read with the type that is declared now. A text that doesn't have this type is returned as a text.
 local property = require("search.property")
 local property_type = require("search.property_type")
 local results = require("results")
@@ -14,6 +13,7 @@ local editable_properties = require("search.editable_properties")
 
 local TAG = property.names.tag
 
+-- text_properties: The storage. find_property_type(name): Returns the declared type, or nil.
 return function(text_properties, find_property_type)
 	--: is(text_properties, editable_properties.EditableProperties); is(find_property_type, Function({ String }, { Optional(property_type.PropertyType) }))
 	local function parse_property(stored_property)
@@ -45,7 +45,6 @@ return function(text_properties, find_property_type)
 			local operation = { cancel = function() end } --: is(operation, Operation)
 			operation = text_properties.list(function(list_result)
 				if list_result.discriminator ~= "done" then return callback(list_result) end
-				-- The one text that the name has there.
 				local stored_text = nil --: is(stored_text, Optional(property.TextProperty))
 				for _, listed_property in ipairs(list_result.value) do if listed_property.discriminator == "text" then if listed_property.name == name and listed_property.text ~= "" then stored_text = listed_property end else continue end end
 				local current_properties = stored_text and parse_property(stored_text) or {}

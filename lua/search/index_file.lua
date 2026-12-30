@@ -1,20 +1,6 @@
--- The index file for the things of one source, for finding matches without checking all of them. docs/finding.md explains the design and how it scales. This runs inside the indexing process
--- (search.index_process); to search, use search.indexed_source.
---
---   filed.open({ library, path, now_ms, is_only_read }) -> a File, or nil and why. library: c.sqlite. Anyone who can read the file can read its content, so only the user may have access
---     is_only_read: for searching while another process writes. The file has to exist, in this version
---     file:begin_pass() -> the last token of the source, and whether there has been a complete pass. From here on, it records what still exists
---     file:stamps(keys) -> the stamp of each, "" if it isn't indexed
---     file:look_up(keys, names) -> a Known of each: its stamp, and its properties with these names as they were put; stamp "": it isn't indexed
---     file:put(list): Things. properties: nil: it exists, but isn't of the type that this index is for. unread: the names of its texts that haven't been read yet
---     file:keep(keys), file:keep_below(starts): marks them as still existing; keep_below: everything with these key prefixes
---     file:take_out(keys, is_tree): is_tree: also removes their descendants, whose keys continue with "/"
---     file:end_pass(token, is_all, looked_at): looked_at: when the pass began (unix seconds). is_all: removes everything that was neither put nor kept
---     file:unread() -> for each property name, how many texts are unread, and how many failed. file:list_unread(count) -> keys of things with unread texts
---     file:give_up(key): marks its unread texts as failed
---     file:search(conditions, below) -> a Search: go_on(count, ms) -> { { key, stamp } }, and whether that was all. The order is arbitrary. below: only things whose keys begin with this; "": all
---     file:count(names) -> the number of things, and for each name how many have this yes or no with yes
---     file:tidy(): also removes deleted data from the write-ahead log. file:close()
+-- The index file for the items of one source, for finding matches without checking all of them. See docs/finding.md for the design and how
+-- it scales. This runs inside the indexing process (search.index_process); to search, use search.indexed_source.
+-- Anyone who can read the file can read the indexed content, so only the user may have access to it.
 local property_index = require("search.property_index")
 local c_sqlite = require("c.sqlite")
 local property = require("search.property")
@@ -22,17 +8,23 @@ local sqlite_database = require("object_store.sqlite_database")
 
 local M = {}
 
+-- properties: nil if the item exists, but doesn't have the type that this index is for. unread_text_names: The names of its texts that
+-- haven't been read yet.
 --: ItemToIndex = { key = String, stamp = String, properties = Optional(List(property.Property)), unread_text_names = List(String) }
 --: UnreadTextCount = { name = String, unread_count = Number, failed_count = Number }
 --: FoundItem = { key = String, stamp = String }
+-- What was indexed for an item. stamp: "" if the item isn't indexed.
 --: IndexedItem = {
 --:   stamp = String,
 --:   properties = List(property.Property),
 --: }
+-- find_next_items(max_count, max_ms): Returns the next matches in no particular order, and whether these were the last. Returns fewer than
+--   max_count after max_ms.
 --: IndexFileSearch = { find_next_items = Function({ Number, Number }, { List(FoundItem), Boolean }) }
+-- is_read_only: For searching while another process writes. The file has to exist and have the current version.
 --: IndexFileOptions = { library = c_sqlite.Library, path = String, now_ms = Function({}, { Number }), is_read_only = Boolean }
 
--- Files of other versions are created again, since the content can always be read from the source.
+-- A file with another version is created again, because the content can always be read from the source.
 local VERSION = 2
 
 local TABLES_SQL = [[
@@ -43,7 +35,9 @@ create table unread (name, thing, failed, primary key (name, thing)) without row
 create index left on unread (failed, thing);
 create index of_thing on unread (thing);
 ]]
--- Data that is only needed during a pass is kept in memory. of_thing: for files made before it was one of TABLES; without it, each put read all of `unread`, so indexing took the square of the things.
+-- Data that is only needed during a pass is kept in memory. The index of_thing is created here as well for files that were made before it
+-- was part of TABLES_SQL. Without it, each put_items reads the whole table `unread`, so the time for indexing grows with the square of the
+-- number of items.
 local OPENING_SQL = [[
 create index if not exists of_thing on unread (thing);
 pragma synchronous = normal;
@@ -80,14 +74,13 @@ local SQL = {
 }
 --: is(SQL, Map(String, String))
 
--- The upper bound for a range of all texts with this prefix.
+-- Returns the exclusive upper bound for the range of all texts with this prefix.
 local function prefix_upper_bound(prefix)
 	--: is(prefix, String)
 	--: returns(String)
 	return prefix:sub(1, -2) .. string.char(math.min(255, (prefix:byte(-1) or 0) + 1))
 end
 
--- Calls f() for each row.
 local function for_each_row(query, values, callback)
 	--: is(query, sqlite_database.Query); is(values, List(sqlite_database.Value)); is(callback, Function({}, {}))
 	--: returns()
@@ -100,6 +93,7 @@ end
 local File = {}
 File.__index = File
 
+-- Opens the file, and creates it if it doesn't exist. Returns nil and an error message if that fails.
 function M.open(options)
 	--: is(options, IndexFileOptions)
 	--: returns(Optional(File), Optional(String))
@@ -179,7 +173,7 @@ function File:run_transaction(apply_changes)
 	if not self.database:change(apply_changes) then error("another process is writing to it", 0) end
 end
 
--- The number of a name. If there is none, creates one if is_new, or else returns nil.
+-- Returns the ID of a property name. If there is none, creates one if is_new is true, otherwise returns nil.
 function File:get_name_id(name, is_new)
 	--: is(name, String); is(is_new, Boolean)
 	--: returns(Optional(Number))
@@ -191,12 +185,14 @@ function File:get_name_id(name, is_new)
 	return insert_query:number(1)
 end
 
+-- Starts recording which items still exist. Returns the token from the last completed pass, and whether there was one.
 function File:begin_pass()
 	--: returns(String, Boolean)
 	self:get_query("clear_existing_marks"):run({})
 	return self:read_metadata_value("token"), self:read_metadata_value("is whole") ~= ""
 end
 
+-- Returns the stamp of each item, "" if it isn't indexed.
 function File:read_stamps(keys)
 	--: is(keys, List(String))
 	--: returns(List(String))
@@ -206,6 +202,7 @@ function File:read_stamps(keys)
 	return stamps
 end
 
+-- Returns the stamp of each item and its properties with these names, see PropertyIndex:read_original_properties.
 function File:read_indexed_items(keys, names)
 	--: is(keys, List(String)); is(names, List(String))
 	--: returns(List(IndexedItem))
@@ -224,6 +221,7 @@ function File:read_indexed_items(keys, names)
 	return indexed_items
 end
 
+-- Adds or replaces the items, and marks them as existing.
 function File:put_items(items)
 	--: is(items, List(ItemToIndex))
 	--: returns()
@@ -271,7 +269,7 @@ function File:mark_as_existing(keys)
 	end
 end
 
--- Calls f(numbers) with batches of all things whose key has this prefix.
+-- Calls callback(item_ids) with batches of all items whose key has this prefix.
 function File:for_each_batch_with_prefix(prefix, callback)
 	--: is(prefix, String); is(callback, Function({ List(Number) }, {}))
 	--: returns()
@@ -307,6 +305,7 @@ function File:remove_item_ids(item_ids)
 	end)
 end
 
+-- includes_descendants: Also removes the items whose keys continue with "/".
 function File:remove_items(keys, includes_descendants)
 	--: is(keys, List(String)); is(includes_descendants, Boolean)
 	--: returns()
@@ -319,6 +318,8 @@ function File:remove_items(keys, includes_descendants)
 	if #item_ids > 0 then self:remove_item_ids(item_ids) end
 end
 
+-- end_pass(token, is_complete, started_unix_seconds): If is_complete is true, removes all items that weren't put or marked as existing
+--   since begin_pass. token: Returned by the next begin_pass.
 function File:end_pass(token, is_complete, started_unix_seconds)
 	--: is(token, String); is(is_complete, Boolean); is(started_unix_seconds, Number)
 	--: returns()
@@ -341,6 +342,7 @@ function File:end_pass(token, is_complete, started_unix_seconds)
 	self:get_query("clear_existing_marks"):run({})
 end
 
+-- Returns the counts for each property name that has unread or failed texts.
 function File:count_unread_texts()
 	--: returns(List(UnreadTextCount))
 	local unread_text_counts, query = {}, self:get_query("count_unread_texts")
@@ -349,6 +351,7 @@ function File:count_unread_texts()
 	return unread_text_counts
 end
 
+-- Returns the keys of items with unread texts, without those whose texts are marked as failed.
 function File:list_unread_keys(max_count)
 	--: is(max_count, Number)
 	--: returns(List(String))
@@ -375,6 +378,7 @@ function File:list_name_ids()
 	return name_ids
 end
 
+-- Returns the number of items, and for each name the number of items that have a true boolean property with this name.
 function File:count_items(names)
 	--: is(names, List(String))
 	--: returns(Number, List(Number))
@@ -388,6 +392,7 @@ function File:count_items(names)
 	return query:number(1) or 0, counts
 end
 
+-- key_prefix: Only finds items whose keys start with this. Conditions that depend on unread texts don't match.
 function File:search(conditions, key_prefix)
 	--: is(conditions, List(property.Condition)); is(key_prefix, String)
 	--: returns(IndexFileSearch)
@@ -428,6 +433,7 @@ function File:create_unread_text(name_id)
 	return { name = query:text(1) or "", read = function() error("nothing is read here", 0) end }
 end
 
+-- Also removes deleted data from the write-ahead log.
 function File:checkpoint_log()
 	--: returns()
 	self:get_query("checkpoint_log"):read_first_row({})

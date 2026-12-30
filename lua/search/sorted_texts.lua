@@ -1,10 +1,8 @@
--- Texts kept in order, to ask which of them begin with something without looking at the others: paths below a folder, keys below a key.
---
---   sorted_texts.new() -> Sorted
---     put(text), take(text): it's among them from now on, or no longer. put_all(texts): many at once, which is sorted once
---     has(text). from(text, below) -> `text` itself if it's among them, and all that begin with `below`, in order
+-- A sorted set of texts that finds those with a given prefix without checking the others, such as the paths below a folder.
 local M = {}
 
+-- insert_all(texts): Inserts many texts and sorts only once.
+-- find_exact_and_prefix_matches(text, prefix): Returns `text` if the set has it, then all other texts that start with `prefix`, sorted.
 --: SortedTexts = {
 --:   insert = Function({ String }, {}),
 --:   remove = Function({ String }, {}),
@@ -16,7 +14,7 @@ local M = {}
 function M.new()
 	--: returns(SortedTexts)
 	local sorted = {} --: is(sorted, List(String))
-	-- The place of the first one that isn't before `text`.
+	-- Returns the index of the first text that isn't less than `text`.
 	local function find_index(text)
 		--: is(text, String)
 		--: returns(Number)

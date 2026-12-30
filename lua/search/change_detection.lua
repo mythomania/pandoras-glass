@@ -1,24 +1,23 @@
--- What changed in a place since the last time, without reading unchanged things again. For following a place or indexing its content; it isn't part of the interfaces of calendars, notes and so on.
+-- Detects what changed in a source since a previous state, without reading unchanged items again. Used to index or observe a source; it
+-- isn't part of the interfaces of calendars, notes and so on.
 --
---   Known: the state from the last time. token: as returned by the place then. list_stamps(keys, told): the stamp of each at that time, "" if it's new
---   Changes(T): token: for the next time. changed: all that are new or have changed, with their stamps. A stamp changes whenever the thing does; "": unknown, so the thing is returned again the next time. thing: nil: it isn't
---       of the requested type
---     is_all: whether everything that is neither in `same` nor in `changed` has been removed. If not, only what is in `gone` was removed, and nothing is known about the rest
---     unknown_below: prefixes of keys whose things couldn't be examined, so their state is unknown. losses: these, and whatever couldn't be read or parsed
---     list_more: the next part, for large places; is_all refers to all parts together
---   changes.none(is_all): empty Changes. changes.nothing(tools): a Known for the first time. changes.remembered(tools, token, stamps): a Known from a Map of keys to stamps
---   changes.stamp(file, unix_seconds) -> the stamp of a files.file's File. changes.stamp_of(changed_at_unix_seconds, size_bytes, version, unix_seconds) -> the same, from the File's fields
---   changes.compare(known, listed, fail, next_): listed: { key, stamp } of everything that exists now. next_(same, others): the unchanged keys, and the entries of `listed` that are new or changed
---   changes.of_all(things, known, told): returns the Changes for a place that can only list everything. things: a Changed(T) for each
---   changes.changed(new, make) -> the same Changes with make(thing) for each: a thing, or nil if it's of another type
+-- A stamp is an opaque text that changes whenever its item does. "" means unknown.
 local files = require("files.file")
 local results = require("results")
 
 local M = {}
 
+-- token: The token of the ChangeSet that the source returned then.
+-- list_stamps(keys, callback): Calls back with the stamp that each item had then, "" for items that are new.
 --: PreviousState = { token = String, list_stamps = Function({ List(String), results.ResultCallback(List(String)) }, { results.Operation }) }
 --: StampedKey = { key = String, stamp = String }
+-- stamp: If it's "", the item is reported again the next time. item: nil if it doesn't have the requested type.
 --: function ChangedItem(T) return { key = String, stamp = String, item = Optional(T) } end
+-- token: To be passed in the next PreviousState. changed_items: Items that are new or have changed.
+-- is_complete: Whether all items that are in neither unchanged_keys nor changed_items have been deleted. If false, only deleted_keys have
+--   been deleted, and nothing is known about other items. Applies to all pages together.
+-- unknown_key_prefixes: Items whose keys start with one of these couldn't be examined, so their state is unknown.
+-- losses: What couldn't be read or parsed, including the items of unknown_key_prefixes. list_more: Requests the next page.
 --: function ChangeSet(T) return { token = String, is_complete = Boolean, unchanged_keys = List(String), changed_items = List(ChangedItem(T)), deleted_keys = List(String), unknown_key_prefixes = List(String), losses = List(results.DataLoss), list_more = Optional(Function({ results.ResultCallback(ChangeSet(T)) }, { results.Operation })) } end
 
 function M.create_empty_change_set(is_complete)
@@ -27,6 +26,7 @@ function M.create_empty_change_set(is_complete)
 	return { token = "", is_complete = is_complete, unchanged_keys = {}, changed_items = {}, deleted_keys = {}, unknown_key_prefixes = {}, losses = {}, list_more = nil }
 end
 
+-- stamps: By key.
 function M.previous_state_from_stamps(event_loop, token, stamps)
 	--: is(event_loop, results.EventLoop); is(token, String); is(stamps, Map(String, String))
 	--: returns(PreviousState)
@@ -46,18 +46,23 @@ end
 -- If a file is changed again within this time, its timestamp can stay the same.
 local TOO_NEW_SECONDS = 2
 
+-- stamp_from_metadata(changed_at_unix_seconds, size_bytes, version, unix_seconds): Returns the stamp of a file, or "" if its time or size
+--   is unknown or if it was changed too recently. unix_seconds: The current time.
 function M.stamp_from_metadata(changed_at_unix_seconds, size_bytes, version, unix_seconds)
 	--: is(changed_at_unix_seconds, Optional(Number)); is(size_bytes, Optional(Number)); is(version, Optional(String)); is(unix_seconds, Number)
 	--: returns(String)
 	return changed_at_unix_seconds and size_bytes and unix_seconds - changed_at_unix_seconds > TOO_NEW_SECONDS and ("%.9f %.0f %s"):format(changed_at_unix_seconds, size_bytes, version or "") or ""
 end
 
+-- file: A files.file File. unix_seconds: The current time.
 function M.stamp_from_file(file, unix_seconds)
 	--: is(file, files.File); is(unix_seconds, Number)
 	--: returns(String)
 	return M.stamp_from_metadata(file.changed_at_unix_seconds, file.size_bytes, file.version, unix_seconds)
 end
 
+-- compare_stamps(previous_state, stamped_keys, fail, continuation): Compares all existing items with the previous state.
+-- continuation(unchanged_keys, changed_stamped_keys): changed_stamped_keys are the entries of stamped_keys that are new or have changed.
 function M.compare_stamps(previous_state, stamped_keys, fail, continuation)
 	--: is(previous_state, PreviousState); is(stamped_keys, List(StampedKey)); is(fail, Function({ results.ErrorResult }, {})); is(continuation, Function({ List(String), List(StampedKey) }, {}))
 	--: returns(results.Operation)
@@ -75,6 +80,7 @@ function M.compare_stamps(previous_state, stamped_keys, fail, continuation)
 	end)
 end
 
+-- Calls back with the change set of a source that can only list everything. changed_items: All existing items.
 function M.change_set_from_all_items(changed_items, previous_state, callback)
 	--: is(changed_items, List(ChangedItem(T))); is(previous_state, PreviousState); is(callback, results.ResultCallback(ChangeSet(T)))
 	--: returns(results.Operation)
@@ -89,6 +95,7 @@ function M.change_set_from_all_items(changed_items, previous_state, callback)
 	end)
 end
 
+-- Returns the same change set with map_item applied to each item. map_item(item): Returns nil if the item doesn't have the requested type.
 function M.map_items(change_set, map_item)
 	--: is(change_set, ChangeSet(T)); is(map_item, Function({ T }, { Optional(U) }))
 	--: returns(ChangeSet(U))

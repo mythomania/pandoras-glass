@@ -1,43 +1,37 @@
--- Properties of things of any type, and conditions for searching by them. docs/finding.md explains the design.
+-- Properties of items of any type, and conditions for searching by them. See docs/finding.md for the design.
 --
---   Property.discriminator: "text", "number", "time", "yes or no". Names are free-form and case-sensitive. The unit is part of a number's name, as
---     in "size_bytes". A thing can have several properties with the same name
---   UnreadText: a text that isn't loaded, because it's large or remote. It's listed separately from the loaded properties. read(told): the text, or nil if it turns out
---     that there is none. It's only read if a condition depends on it
---   Condition: a property name, a kind of match, and a value. name: nil for any property. It matches if any property with this name does
---     is: "has": the property exists. "text has": the text contains the value. "text is": the text equals the value. Both are compared with unicode.folding for
---       every property, regardless of its name
---     "number from to": both inclusive. "time from before": `before` is exclusive. nil: no limit. "is so": for a yes or no
---     "not": the condition doesn't match. "any of": at least one matches
---   In a list of conditions, all have to match. {} matches everything
---
---   property.fits(properties, conditions, unread) -> whether they match; or nil and the one of `unread` (UnreadTexts or nil) that has to be read to decide. search.searchable does that
---   property.folded(properties), property.folded_conditions(conditions) -> the same with folded texts, for property.fits_folded, which needs both in this form: faster when comparing the same ones repeatedly
---   property.depends_on(condition, name) -> whether the text property with this name can affect the result
---   property.typed(text) -> the conditions for a search typed by the user: each word has to occur in some text
---   property.tag(text), title(text), note(text), person(name): common properties, with the names in property.names
---   property.texts(properties, name) -> the values of all text properties with this name
+-- An item can have several properties with the same name. Names are free-form and case-sensitive. The name of a number includes its unit,
+-- as in "size_bytes".
 local fold = require("unicode.folding")
 local results = require("results")
 
 local M = {}
 
 --: TextProperty = { discriminator = "text", name = String, text = results.Content(String) }
+-- A text that hasn't been loaded, because it's large or remote.
+-- read(callback): Calls back with the text, or nil if it turns out that the item has none.
 --: UnreadText = { name = String, read = results.ReadOnly(Function({ results.ResultCallback(Optional(results.Content(String))) }, { results.Operation })) }
 --: NumberProperty = { discriminator = "number", name = String, number = Number }
 --: TimeProperty = { discriminator = "time", name = String, unix_seconds = Number }
 --: BooleanProperty = { discriminator = "yes or no", name = String, is_true = Boolean }
 --: Property = OneOf(TextProperty, NumberProperty, TimeProperty, BooleanProperty)
+-- A condition matches if any property with its name matches. If name is nil, any property counts.
+-- Texts are compared ignoring case, as unicode.folding does.
 --: PropertyExists = { discriminator = "has", name = String }
 --: TextContains = { discriminator = "text has", name = Optional(String), text = results.Content(String) }
 --: TextEquals = { discriminator = "text is", name = Optional(String), text = results.Content(String) }
+-- Both ends are inclusive. nil: no limit.
 --: NumberInRange = { discriminator = "number from to", name = Optional(String), min_number = Optional(Number), max_number = Optional(Number) }
+-- from_unix_seconds is inclusive, before_unix_seconds is exclusive. nil: no limit.
 --: TimeInRange = { discriminator = "time from before", name = Optional(String), from_unix_seconds = Optional(Number), before_unix_seconds = Optional(Number) }
 --: BooleanEquals = { discriminator = "is so", name = Optional(String), is_true = Boolean }
 --: Not = { discriminator = "not", condition = Condition }
+-- Matches if at least one of the conditions matches.
 --: AnyOf = { discriminator = "any of", conditions = List(Condition) }
+-- In a list of conditions, all of them have to match. An empty list matches everything.
 --: Condition = OneOf(PropertyExists, TextContains, TextEquals, NumberInRange, TimeInRange, BooleanEquals, Not, AnyOf)
 
+-- The names of common properties.
 M.names = { tag = "tag", title = "title", note = "note", person = "person", text = "text" }
 
 function M.create_tag_property(text)
@@ -61,6 +55,7 @@ function M.create_person_property(name)
 	return { discriminator = "text", name = M.names.person, text = name }
 end
 
+-- Returns the conditions for a search text that the user typed: each word has to occur in some text property.
 function M.conditions_from_search_text(text)
 	--: is(text, String)
 	--: returns(List(Condition))
@@ -72,7 +67,7 @@ end
 
 local function identity(text) return text end
 
--- Like fits, for one condition. seen(text): converts a text for the comparison.
+-- Like matches_conditions, for one condition. fold_text(text): Converts a text for the comparison.
 local function matches_condition(properties, condition, unread, fold_text)
 	--: is(properties, List(Property))
 	--: is(condition, Condition)
@@ -134,11 +129,15 @@ local function matches_all(properties, conditions, unread, fold_text)
 	if first_undecided_text then return nil, first_undecided_text end
 	return true, nil
 end
+-- matches_conditions(properties, conditions, unread): Returns whether the properties match all conditions. If that depends on a text in
+--   `unread`, returns nil and the UnreadText to read next. search.searchable reads them as needed.
 function M.matches_conditions(properties, conditions, unread)
 	--: is(properties, List(Property)); is(conditions, List(Condition)); is(unread, Optional(List(UnreadText)))
 	--: returns(Optional(Boolean), Optional(UnreadText))
 	return matches_all(properties, conditions, unread, fold)
 end
+-- Like matches_conditions, but the properties have to come from case_fold_properties and the conditions from case_fold_conditions. This is
+-- faster if the same ones are compared repeatedly.
 function M.matches_case_folded_conditions(properties, conditions, unread)
 	--: is(properties, List(Property)); is(conditions, List(Condition)); is(unread, Optional(List(UnreadText)))
 	--: returns(Optional(Boolean), Optional(UnreadText))
@@ -175,6 +174,7 @@ function M.case_fold_conditions(conditions)
 	return folded_conditions
 end
 
+-- Returns whether the text property with this name can affect the result of the condition.
 function M.condition_depends_on_text(condition, name)
 	--: is(condition, Condition); is(name, String)
 	--: returns(Boolean)
@@ -188,6 +188,7 @@ function M.condition_depends_on_text(condition, name)
 	return condition.name == name
 end
 
+-- Returns the values of all text properties with this name.
 function M.list_texts(properties, name)
 	--: is(properties, List(Property))
 	--: is(name, String)

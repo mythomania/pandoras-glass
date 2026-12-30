@@ -1,19 +1,10 @@
--- The index of properties, for finding matching things without checking all of them. Things are identified by numbers: those of a source (search.index_file) and those of our own store (object_store.store_database), each with
--- tables in its own database. docs/finding.md explains the design and how it scales.
+-- An index of properties in SQLite tables, for finding matching items without checking all of them. Items are identified by numbers. Used
+-- for the items of a source (search.index_file) and for those of the object store (object_store.store_database), each with these tables in
+-- its own database. See docs/finding.md for the design and how it scales.
 --
---   by_value.TABLES: the SQL statements that create its tables
---   by_value.new({ query, name, names, now_ms }) -> values
---     query(sql) -> a rows.Query of the current connection. name(name, is_new) -> the number of a property name; if it has none, one is created if is_new, or else nil is returned. names() -> the numbers of all names
---     values:put(n, properties): replaces the properties of this thing. nil: removes it. Only within a transaction
---     values:count(name) -> how many things have this yes or no with yes
---     values:record(n) -> its indexed properties, with folded texts, or nil
---     values:written(n, wanted) -> its properties whose names are in `wanted`, texts as they were put; {} if there is none. A text over WRITTEN bytes and a content (property.names.text) come folded
---     values:leads(condition) -> Leads: each returns all things that match this condition, and possibly others. The condition's texts have to be folded. Empty if the index can't be used for it
---     values:search(conditions, unread_of, within) -> a Search: go_on(count, ms) -> numbers, and whether that was all. The order is arbitrary. unread_of(n): its texts that haven't been read yet
---       within: only things that are among these. nil: all
---
--- Texts are split into units: words, which end at spaces and punctuation; single punctuation marks; and pairs of characters for scripts without spaces, and for words that are too long to be
--- natural language. The postings store where units occur: an SQLite index (fts5) of texts such as "12 12n3": unit 12, which occurs in the property with name 3.
+-- Texts are split into units: words, which end at spaces and punctuation; single punctuation marks; and pairs of characters for scripts
+-- without spaces, and for words that are too long to be natural language. The table `postings` stores where units occur: an fts5 index of
+-- texts such as "12 12n3", which means that unit 12 occurs, in the property with name 3.
 local fold = require("unicode.folding")
 local property = require("search.property")
 local sqlite_database = require("object_store.sqlite_database")
@@ -21,29 +12,36 @@ local index_protocol = require("search.index_protocol")
 
 local M = {}
 
+-- query_from_sql(sql): Returns a query of the current connection. get_name_id(name, is_new): Returns the ID of a property name. If there is
+--   none, creates one if is_new is true, otherwise returns nil. list_name_ids(): Returns the IDs of all property names.
 --: PropertyIndexOptions = { query_from_sql = Function({ String }, { sqlite_database.Query }), get_name_id = Function({ String, Boolean }, { Optional(Number) }), list_name_ids = Function({}, { List(Number) }), now_ms = Function({}, { Number }) }
+-- find_next_item_ids(max_count, max_ms): Returns the next matches in no particular order, and whether these were the last. Returns fewer
+--   than max_count after max_ms.
 --: PropertySearch = { find_next_item_ids = Function({ Number, Number }, { List(Number), Boolean }) }
--- next(count) -> at most this many numbers of things, possibly with repetitions; whether that was all; and whether all of these are certain to match
--- lead: returns all of them, in any order. has(n): whether it's one
+-- Limits a search to some of the items. scope_cursor: Returns all of them, in any order.
 --: SearchScope = { scope_cursor = CandidateCursor, contains_item = Function({ Number }, { Boolean }) }
+-- read_next_candidates(max_count): Returns the IDs of items that may match, possibly with repetitions; whether these were the last; and
+--   whether all of them are certain to match.
 --: CandidateCursor = { read_next_candidates = Function({ Number }, { List(Number), Boolean, Boolean }) }
--- A row of `has`, `texts` or `amounts`, without the thing
+-- A row of the table `has`, `texts` or `amounts`, without the item.
 --: IndexRow = { index_table_name = String, name_id = Number, text_prefix = String, amount_type = Number, amount = Number }
 --: IndexedUnits = { unit_texts = List(String), name_ids_by_unit = Map(String, List(Number)) }
 
--- Longer words (in bytes) are indexed as pairs.
+-- Longer words are indexed as character pairs.
 local MAX_WORD_BYTES = 24
--- The length of the prefix that is indexed for "text is" (bytes). The rest is compared with the record.
+-- The length of the prefix that is indexed for "text is". The rest is compared with the record.
 local TEXT_PREFIX_BYTES = 60
--- A text up to this length (bytes) is also kept as it was put, if folding changed it: a name or a title. A thing's content (property.names.text) never is.
+-- If case folding changes a text up to this length, such as a name or title, the original is stored as well. Never applies to the content
+-- of an item (property.names.text).
 local MAX_ORIGINAL_TEXT_BYTES = 200
--- How many words are combined in one query, and how many things are requested at first.
+-- The number of words that are combined in one query, and the number of candidates that are requested at first.
 local WORDS_PER_QUERY, INITIAL_BATCH_SIZE = 48, 64
--- After this many things from a list, it's worth checking whether there are fewer in total.
+-- After this many candidates from one cursor, it's worth checking whether there are fewer items in total.
 local MIN_COUNT_BEFORE_COMPARISON = 2000
 local PAIR_PREFIX = "\1"
 local NUMBER_TYPE, TIME_TYPE, BOOLEAN_TYPE = 1, 2, 3
 
+-- Creates the tables.
 M.TABLES_SQL = [[
 create table records (n integer primary key, record blob not null);
 create table has (name, thing, primary key (name, thing)) without rowid;
@@ -87,14 +85,14 @@ local SQL = {
 }
 --: is(SQL, Map(String, String))
 
--- The upper bound for a range of all texts with this prefix.
+-- Returns the exclusive upper bound for the range of all texts with this prefix.
 local function prefix_upper_bound(prefix)
 	--: is(prefix, String)
 	--: returns(String)
 	return prefix:sub(1, -2) .. string.char(math.min(255, (prefix:byte(-1) or 0) + 1))
 end
 
--- Whether the character belongs to a script without spaces between words: Thai, Lao, Burmese, Khmer, Chinese and Japanese.
+-- Returns whether the character belongs to a script without spaces between words: Thai, Lao, Burmese, Khmer, Chinese or Japanese.
 local function is_in_script_without_spaces(character)
 	--: is(character, String)
 	--: returns(Boolean)
@@ -109,7 +107,6 @@ end
 
 local CHARACTER = "[%z\1-\127\194-\244][\128-\191]*"
 
--- Calls f() for each row.
 local function for_each_row(query, values, callback)
 	--: is(query, sqlite_database.Query); is(values, List(sqlite_database.Value)); is(callback, Function({}, {}))
 	--: returns()
@@ -119,7 +116,8 @@ local function for_each_row(query, values, callback)
 	end)
 end
 
--- Calls cut(kind, text, from, to) for each part of a folded text: "word", "punctuation", or "character pairs": characters that are indexed as pairs.
+-- Calls callback(piece_type, text, start_position, end_position) for each piece of a case-folded text. piece_type: "word", "punctuation",
+-- or "character pairs" for a run of characters that are indexed as pairs.
 local function split_into_pieces(text, callback)
 	--: is(text, String); is(callback, Function({ String, String, Number, Number }, {}))
 	--: returns()
@@ -161,7 +159,8 @@ local function split_into_pieces(text, callback)
 	end
 end
 
--- The last character is also added alone, so that a prefix search for a character finds every occurrence. is_open: the text may continue, so the last one isn't added.
+-- Also calls back with the last character alone, so that a prefix search for a character finds every occurrence. If may_continue is true,
+-- the text may be the start of a longer one, so the last character is omitted.
 local function for_each_pair(text, may_continue, callback)
 	--: is(text, String); is(may_continue, Boolean); is(callback, Function({ String }, {}))
 	--: returns()
@@ -175,7 +174,7 @@ local function for_each_pair(text, may_continue, callback)
 	if previous_character and not may_continue then callback(PAIR_PREFIX .. previous_character) end
 end
 
--- All suffixes of a word that start at a character boundary.
+-- Calls back with all suffixes of a word that start at a character boundary.
 local function for_each_suffix(word, callback)
 	--: is(word, String); is(callback, Function({ String }, {}))
 	--: returns()
@@ -201,6 +200,7 @@ function PropertyIndex:get_query(name)
 	return self.query_from_sql(SQL[name] or error("no such query: " .. name))
 end
 
+-- Returns the indexed properties of the item with case-folded texts, or nil if there are none.
 function PropertyIndex:read_record(item_id)
 	--: is(item_id, Number)
 	--: returns(Optional(List(property.Property)))
@@ -209,7 +209,10 @@ function PropertyIndex:read_record(item_id)
 	return index_protocol.create_reader(index_protocol.decode_texts(query:text(1) or ""), 1).read_next_properties()
 end
 
--- A record is its folded properties, then those short texts that folding changed, as they were put: a second list that `record` doesn't read. Records from before this have none.
+-- Returns the item's properties whose names are keys of requested_names. Texts are as they were put, except that texts over
+-- MAX_ORIGINAL_TEXT_BYTES and the content (property.names.text) are case-folded.
+-- A record has the case-folded properties, then a second list with the original short texts that case folding changed. Older records don't
+-- have the second list.
 function PropertyIndex:read_original_properties(item_id, requested_names)
 	--: is(item_id, Number); is(requested_names, Set(String))
 	--: returns(List(property.Property))
@@ -218,7 +221,7 @@ function PropertyIndex:read_original_properties(item_id, requested_names)
 	local record_texts = index_protocol.decode_texts(query:text(1) or "")
 	local folded_properties, originals_start = index_protocol.create_reader(record_texts, 1).read_next_properties(), 2 + 3 * (tonumber(record_texts[1]) or 0)
 	local original_properties = #record_texts >= originals_start and index_protocol.create_reader(record_texts, originals_start).read_next_properties() or {}
-	-- Each is used once, so that two texts with the same folded form both come back.
+	-- Each original is used once, so that two texts with the same case-folded form are both returned.
 	local used_indexes = {} --: is(used_indexes, Set(Number))
 	for _, folded_property in ipairs(folded_properties) do
 		if not requested_names[folded_property.name] then continue end
@@ -234,7 +237,7 @@ function PropertyIndex:read_original_properties(item_id, requested_names)
 	return properties
 end
 
--- The index rows for these properties, without duplicates, and their units.
+-- Returns the index rows for these properties, without duplicates, and their units.
 function PropertyIndex:create_rows_and_units(properties)
 	--: is(properties, List(property.Property))
 	--: returns(Map(String, IndexRow), IndexedUnits)
@@ -275,7 +278,7 @@ function PropertyIndex:find_word_id(word)
 	return query:read_first_row({ sqlite_database.bytes(word) }) and query:number(1) or nil
 end
 
--- The text for a thing in the postings. numbers: is filled with the number of each unit.
+-- Returns the text for an item in the table `postings`. Adds the ID of each unit to word_ids.
 function PropertyIndex:create_postings_text(units, word_ids)
 	--: is(units, IndexedUnits); is(word_ids, Map(String, Number))
 	--: returns(String)
@@ -294,6 +297,7 @@ end
 
 local NO_PROPERTIES = {} --: is(NO_PROPERTIES, List(property.Property))
 
+-- Replaces the properties of the item. nil removes the item. Has to be called within a transaction.
 function PropertyIndex:set_properties(item_id, properties)
 	--: is(item_id, Number); is(properties, Optional(List(property.Property)))
 	--: returns()
@@ -350,7 +354,8 @@ function PropertyIndex:set_properties(item_id, properties)
 	if #new_units.unit_texts > 0 then self:get_query("insert_postings"):run({ item_id, self:create_postings_text(new_units, word_ids) }) end
 end
 
--- A Lead from a query that continues after the last thing it returned. ask() gets the query on each call, because the connection may have changed.
+-- Creates a cursor from a query that continues after the last item it returned. query_next(max_count, callback) has to get the query again
+-- on each call, because the connection may have changed.
 local function create_cursor(is_certain, query_next)
 	--: is(is_certain, Boolean); is(query_next, Function({ Number, Function({ Number }, {}) }, {}))
 	--: returns(CandidateCursor)
@@ -362,7 +367,7 @@ local function create_cursor(is_certain, query_next)
 	end }
 end
 
--- Concatenates leads. another() -> the next lead, or nil after the last.
+-- get_next_cursor(): Returns the next cursor, or nil after the last.
 local function concatenate_cursors(get_next_cursor)
 	--: is(get_next_cursor, Function({}, { Optional(CandidateCursor) }))
 	--: returns(CandidateCursor)
@@ -408,14 +413,15 @@ function PropertyIndex:create_postings_cursor(is_certain, match_expression)
 	end)
 end
 
--- The fts5 term for a unit in the property with this name, or in any.
+-- Returns the fts5 term for a unit in the property with this name, or in any property if name_id is nil.
 local function fts_term(word_id, name_id)
 	--: is(word_id, Number); is(name_id, Optional(Number))
 	--: returns(String)
 	return name_id and ('"%dn%d"'):format(word_id, name_id) or ('"%d"'):format(word_id)
 end
 
--- A lead of all things that contain any of the units. some(count) -> the next numbers of units, at most this many; empty after the last.
+-- Returns a cursor for all items that have any of the units. read_word_ids(max_count): Returns the next IDs of units, or an empty list
+--   after the last.
 function PropertyIndex:create_words_cursor(name_id, read_word_ids)
 	--: is(name_id, Optional(Number)); is(read_word_ids, Function({ Number }, { List(Number) }))
 	--: returns(CandidateCursor)
@@ -448,7 +454,7 @@ function PropertyIndex:create_prefix_word_reader(prefix)
 	end
 end
 
--- For text that is indexed as character pairs: things that contain all of its pairs.
+-- For text that is indexed as character pairs: returns a cursor for the items that have all of its pairs.
 function PropertyIndex:create_pairs_cursor(name_id, text)
 	--: is(name_id, Optional(Number)); is(text, String)
 	--: returns(CandidateCursor)
@@ -464,7 +470,8 @@ function PropertyIndex:create_pairs_cursor(name_id, text)
 	return self:create_postings_cursor(pair_count == 1, table.concat(terms, " AND "))
 end
 
--- For one part of the search text. goes_left, goes_right: whether the word may continue on that side, which is the case at the start and the end of the search text.
+-- Returns a cursor for one piece of the search text. may_continue_left, may_continue_right: Whether the word may be longer on that side,
+--   which is the case at the start and the end of the search text.
 function PropertyIndex:create_piece_cursor(name_id, piece_type, text, may_continue_left, may_continue_right)
 	--: is(name_id, Optional(Number)); is(piece_type, String); is(text, String); is(may_continue_left, Boolean); is(may_continue_right, Boolean)
 	--: returns(CandidateCursor)
@@ -495,7 +502,8 @@ function PropertyIndex:create_piece_cursor(name_id, piece_type, text, may_contin
 	return join_cursors({ self:create_words_cursor(name_id, read_word_ids), self:create_pairs_cursor(name_id, text) })
 end
 
--- The leads for a condition with folded texts. Each contains all things that match. Empty if the index can't be used for it.
+-- Returns cursors for a condition with case-folded texts, each of which returns all items that match. The list is empty if the index can't
+-- be used for this condition.
 function PropertyIndex:create_condition_cursors(condition)
 	--: is(condition, property.Condition)
 	--: returns(List(CandidateCursor))
@@ -522,10 +530,10 @@ function PropertyIndex:create_condition_cursors(condition)
 		--: is(piece_cursors, List({ piece_cursor = CandidateCursor, sort_length = Number }))
 		split_into_pieces(text, function(piece_type, piece, start_position, end_position)
 			local cursor = self:create_piece_cursor(name_id, piece_type, piece, start_position == 1, end_position == #text)
-			-- The index doesn't tell whether the parts are adjacent, so matches are unsure if there are several.
+			-- The index doesn't have the positions of units, so matches are uncertain if there are several pieces.
 			piece_cursors[#piece_cursors + 1] = { piece_cursor = #piece == #text and cursor or mark_uncertain(cursor), sort_length = piece_type == "punctuation" and 0 or #piece }
 		end)
-		-- The longest first, because it's usually the rarest, and "any of" only uses the first.
+		-- The longest piece comes first, because it's usually the rarest, and "any of" only uses the first cursor.
 		table.sort(piece_cursors, function(first, second) return first.sort_length > second.sort_length end)
 		local cursors = {}
 		--: is(cursors, List(CandidateCursor))
@@ -571,7 +579,7 @@ function PropertyIndex:create_condition_cursors(condition)
 	--: is(cursors, List(CandidateCursor))
 	for _, searched_name_id in ipairs(name_id and { name_id } or self.list_name_ids()) do
 		local last_amount, last_item_id = min_amount, -1
-		-- The query includes the end of the period, which the condition excludes, so matches are unsure.
+		-- The query includes the end of the time range, which the condition excludes, so matches are uncertain.
 		cursors[#cursors + 1] = create_cursor(condition.discriminator ~= "time from before", function(max_count, callback)
 			local query = self:get_query("find_by_amount")
 			for_each_row(query, { searched_name_id, amount_type, max_amount, last_amount, last_item_id, max_count }, function()
@@ -583,6 +591,8 @@ function PropertyIndex:create_condition_cursors(condition)
 	return { join_cursors(cursors) }
 end
 
+-- list_unread_texts(item_id): Returns the texts of the item that haven't been read yet. Conditions that depend on them don't match. scope:
+--   nil for all items.
 function PropertyIndex:search(conditions, list_unread_texts, scope)
 	--: is(conditions, List(property.Condition)); is(list_unread_texts, Function({ Number }, { List(property.UnreadText) })); is(scope, Optional(SearchScope))
 	--: returns(PropertySearch)
@@ -602,7 +612,8 @@ function PropertyIndex:search(conditions, list_unread_texts, scope)
 		end)
 	end
 	if #cursors == 0 then cursors[1] = create_all_items_cursor() end
-	-- Reads all leads in turn until one of them ends: that is the shortest, and it contains all matches. If there's only one, its results are checked as they arrive.
+	-- Reads all cursors in turn until one of them ends: it's the shortest, and it has all matches. If there's only one, its results are
+	-- checked as they arrive.
 	local item_ids_by_cursor, cursor_index, batch_size, chosen_cursor = {}, 0, INITIAL_BATCH_SIZE, #cursors == 1 and cursors[1] or nil
 	--: is(item_ids_by_cursor, List(List(Number))); is(chosen_cursor, Optional(CandidateCursor))
 	for i = 1, #cursors do item_ids_by_cursor[i] = {} end
@@ -628,7 +639,8 @@ function PropertyIndex:search(conditions, list_unread_texts, scope)
 				if chosen_cursor then
 					candidates, is_end = chosen_cursor.read_next_candidates(INITIAL_BATCH_SIZE)
 					read_count = read_count + #candidates
-					-- The lists for a single letter can be longer in total than the list of all things. `taken` prevents duplicates after switching.
+					-- The candidates for a single letter can be more in total than all items, because of repetitions. checked_item_ids
+					-- prevents duplicates after switching.
 					if not covers_all_items and read_count > MIN_COUNT_BEFORE_COMPARISON and not is_end then
 						local count_query = self:get_query("count_items")
 						if count_query:read_first_row({}) and read_count > (count_query:number(1) or 0) then chosen_cursor, covers_all_items = create_all_items_cursor(), true end
@@ -650,6 +662,7 @@ function PropertyIndex:search(conditions, list_unread_texts, scope)
 	end }
 end
 
+-- Returns the number of items that have a true boolean property with this name.
 function PropertyIndex:count_true_values(name_id)
 	--: is(name_id, Number)
 	--: returns(Number)

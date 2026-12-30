@@ -1,15 +1,13 @@
--- An in-memory substring index: each text is indexed by all sequences of three bytes in it, and a search only checks the texts
--- that contain the rarest sequence of the search.
---
---   by_pieces.new() -> { add(what, texts), find(parts) }
---     find: the items for which each part occurs in one of their texts, in the order they were added. Compared with unicode.folding. Parts of one or two bytes
---     can't use the index: if there are only such parts, all texts are checked
+-- An in-memory substring index: each text is indexed by all sequences of three bytes in it, and a search only checks the texts that contain
+-- the rarest sequence of the search.
 local fold = require("unicode.folding")
 
 local TRIGRAM_LENGTH = 3
 
 local M = {}
 
+-- find(parts): Returns the items for which each part occurs in one of their texts, in the order they were added. Ignores case, as
+--   unicode.folding does. Parts of one or two bytes can't use the index: if there are only such parts, all texts are checked.
 --: function TrigramIndex(T) return { add = Function({ T, List(String) }, {}), find = Function({ List(String) }, { List(T) }) } end
 
 function M.new()

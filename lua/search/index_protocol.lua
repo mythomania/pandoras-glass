@@ -1,13 +1,10 @@
--- The protocol between the program and the indexing process (search.index_file): lists of texts. Records in the index file use the same format.
---
---   telling.packed(list) -> the list as one text. telling.unpacked(text) -> the list
---   telling.reader() -> read(bytes) -> the packed texts that are now complete, regardless of how the bytes were split
---   telling.put_properties(out, properties), telling.put_conditions(out, conditions): append to the list `out`
---   telling.taker(list, from) -> { text(), number(), properties(), conditions() }: read the next value. Throws an error if it's missing
+-- The protocol between the program and the indexing processes (search.index_process): messages are lists of texts, each with its length as
+-- a prefix. Records in the index file (search.index_file) use the same format.
 local property = require("search.property")
 
 local M = {}
 
+-- Each function returns the next value of the message, and throws an error if there is none.
 --: MessageReader = { read_next_text = Function({}, { String }), read_next_number = Function({}, { Number }), read_next_properties = Function({}, { List(property.Property) }), read_next_conditions = Function({}, { List(property.Condition) }) }
 
 function M.encode_texts(texts)
@@ -19,7 +16,8 @@ function M.encode_texts(texts)
 	return table.concat(parts)
 end
 
--- The complete texts from `at` on, and the position of the first incomplete one.
+-- Returns the complete texts from `position` on, the position of the first incomplete one, and how many bytes that one needs in total, or 0
+-- if its length is still unknown.
 local function decode_complete_texts(text, position)
 	--: is(text, String); is(position, Number)
 	--: returns(List(String), Number, Number)
@@ -41,9 +39,10 @@ function M.decode_texts(text)
 	return (decode_complete_texts(text, 1))
 end
 
+-- Returns a function that takes the next bytes of a stream and returns the texts that are now complete, however the bytes were split.
 function M.create_decoder()
 	--: returns(Function({ String }, { List(String) }))
-	-- needed: the minimum number of bytes until something is complete, so that a large text isn't concatenated again for each chunk.
+	-- min_bytes: The size at which the next text is complete, so that a large text isn't concatenated again for each chunk.
 	local parts, size, min_bytes = {}, 0, 0
 	--: is(parts, List(String))
 	return function(bytes)
@@ -77,7 +76,7 @@ function M.append_properties(texts, properties)
 	end
 end
 
--- Condition names and limits can be missing: "" stands for that, and values have the prefix "=".
+-- Encodes nil as "", and other values with the prefix "=".
 local function append_optional(texts, value)
 	--: is(texts, List(String)); is(value, Optional(String))
 	--: returns()
@@ -110,6 +109,7 @@ function M.append_conditions(texts, conditions)
 	for _, condition in ipairs(conditions) do append_condition(texts, condition) end
 end
 
+-- Returns a reader for the texts from start_index on.
 function M.create_reader(texts, start_index)
 	--: is(texts, List(String)); is(start_index, Number)
 	--: returns(MessageReader)

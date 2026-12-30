@@ -1,11 +1,11 @@
--- Finds which of many ranges contain a number, without checking all of them. An interval tree (Cormen et al., Introduction to Algorithms, "Interval trees"), implemented as a treap sorted by start, in which each node
--- stores the largest end in its subtree. Lookups take logarithmic time, plus time for each result.
---
---   ranges.new(make) -> { get(from, to), remove(from, to), around(number, f) }
---     get: the value for this range, created with make() if it doesn't exist. around: calls f(value) for each range with from <= number <= to
+-- Finds which of many intervals contain a number, without checking all of them. An interval tree (Cormen et al., Introduction to
+-- Algorithms, "Interval trees"), implemented as a treap sorted by start, in which each node stores the largest end in its subtree. Lookups
+-- take logarithmic time, plus time for each result.
 local M = {}
 
 --: function IntervalNode(T) return { start_number = Number, end_number = Number, interval_value = T, treap_priority = Number, max_end_in_subtree = Number, left_child = Optional(IntervalNode(T)), right_child = Optional(IntervalNode(T)) } end
+-- get_or_create_value(start_number, end_number): Returns the value of this interval, created with create_value() if there is none.
+-- for_each_containing(number, callback): Calls callback(value) for each interval that contains the number. Both ends are inclusive.
 --: function IntervalTree(T) return { get_or_create_value = Function({ Number, Number }, { T }), remove_interval = Function({ Number, Number }, {}), for_each_containing = Function({ Number, Function({ T }, {}) }, {}) } end
 
 local function update_max_end(node)
@@ -36,7 +36,7 @@ local function comes_before(start_number, end_number, node)
 	return start_number < node.start_number or start_number == node.start_number and end_number < node.end_number
 end
 
--- Splits the tree into what sorts before this range, and what sorts after it.
+-- Splits the tree into the nodes that sort before this interval and the others.
 local function split(node, start_number, end_number)
 	--: is(node, Optional(IntervalNode(T))); is(start_number, Number); is(end_number, Number)
 	--: returns(Optional(IntervalNode(T)), Optional(IntervalNode(T)))

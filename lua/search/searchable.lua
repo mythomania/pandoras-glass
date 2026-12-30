@@ -1,33 +1,24 @@
--- The interface for anything that can be searched by properties (search.property), and searching several of these at once.
---
---   Findable(T): find(conditions, told): everything that matches all conditions (property.Condition), in parts. Each Findable has its own order. The losses of a part are things that couldn't be examined, so it's unknown whether
---     they match
---
---   finding.by_looking(list, properties_of) -> a Findable for something that can only be listed: checks each thing. list(told): returns parts
---   finding.by_asking(list, ask) -> the same if the properties have to be requested, or if there are UnreadTexts:
---     ask(steps, thing, fail, next_): next_(properties, unread or nil)
---     fail(result): "failed" is recorded as a loss for this thing. Anything else ends the search
---     Unread texts are only read if the result depends on them. If reading fails, that is a loss
---   finding.at_hand(properties_of) -> an `ask` for by_asking, for properties that are available immediately
---   finding.look(steps, properties, unread, conditions, fail, next_): checks one thing. next_(whether it matches, loss for a text that couldn't be read, or nil)
---   finding.changed(findable, change) -> a Findable with change(thing) applied to each result, for example to convert different types to a common one for `all`
---   finding.all(tools, sources) -> a Findable of Arrivals. sources: { name, findable } each. Arrival.discriminator:
---       "found": thing, source_name
---       "trouble": result: this source failed and won't return more. The others continue
---     Losses are prefixed with the name of the source. A part is returned as soon as any source has results. list_more waits for the next results, and only requests more from a source once all of its previous results have been returned
+-- The interface for everything that can be searched by properties (search.property), and functions to create and combine implementations.
 local property = require("search.property")
 local results = require("results")
 
 local M = {}
 
 --: local Operation = results.Operation
+-- find_items(conditions, callback): Finds the items that match all conditions, in pages. The order depends on the source. The data losses
+--   are items that couldn't be examined, so it's unknown whether they match.
 --: function SearchableSource(T) return { find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(T)) }, { Operation })) } end
 --: function NamedSource(T) return { name = String, findable = SearchableSource(T) } end
 --: function ItemFromSource(T) return { discriminator = "found", source_name = String, item = T } end
+-- The source failed and won't return more results.
 --: SourceError = { discriminator = "trouble", source_name = String, source_error_result = results.ErrorResult }
 --: function CombinedSearchResult(T) return OneOf(ItemFromSource(T), SourceError) end
 --: function ListMore(T) return Optional(Function({ results.ResultCallback(results.ListPage(T)) }, { Operation })) end
 
+-- check_conditions(steps, properties, unread, conditions, fail, continuation): Checks one item, and reads its unread texts only if the
+--   result depends on them.
+-- continuation(is_match, loss): loss is set if a text couldn't be read. The item then counts as not matching.
+-- fail(result): Called if reading ended with anything other than "done" or "failed".
 function M.check_conditions(steps, properties, unread, conditions, fail, continuation)
 	--: is(steps, results.OperationSequence)
 	--: is(properties, List(property.Property))
@@ -51,6 +42,10 @@ function M.check_conditions(steps, properties, unread, conditions, fail, continu
 	end))
 end
 
+-- create_searchable_from_requests(list_items, request_properties): Creates a SearchableSource that lists all items and checks each one.
+--   For items whose properties have to be requested, or that have unread texts.
+-- request_properties(steps, item, fail, continuation): Calls continuation(properties, unread), where unread can be nil, or fail(result).
+--   "failed" is reported as a data loss for this item. Any other result ends the search.
 function M.create_searchable_from_requests(list_items, request_properties)
 	--: is(list_items, Function({ results.ResultCallback(results.ListPage(T)) }, { Operation }))
 	--: is(request_properties, Function({ results.OperationSequence, T, Function({ results.ErrorResult }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}))
@@ -68,14 +63,14 @@ function M.create_searchable_from_requests(list_items, request_properties)
 				local matching_items, losses, list_more, index = {}, {}, page_result.value.list_more, 0
 				--: is(matching_items, List(T)); is(losses, List(results.DataLoss))
 				for i, loss in ipairs(page_result.value.data_losses) do losses[i] = loss end
-				-- Uses tail calls, because a part can have any number of things.
+				-- Uses tail calls, because a page can have any number of items.
 				local function check_next_item()
 					--: returns()
 					if steps.is_canceled() then return page_callback({ discriminator = "stopped" }) end
 					index = index + 1
 					local item = page_result.value.items[index]
 					if item == nil then
-						-- Skips empty parts.
+						-- Skips empty pages.
 						if #matching_items + #losses == 0 and list_more then return check_next_page(steps, list_more, page_callback) end
 						return page_callback(results.list_page_result(matching_items, list_more and function(more_callback)
 							local later_steps = results.create_operation_sequence()
@@ -107,12 +102,14 @@ function M.create_searchable_from_requests(list_items, request_properties)
 	end }
 end
 
+-- Returns a request_properties for create_searchable_from_requests that gets the properties immediately.
 function M.create_property_requester(get_properties)
 	--: is(get_properties, Function({ T }, { List(property.Property) }))
 	--: returns(Function({ results.OperationSequence, T, Function({ results.ErrorResult }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}))
 	return function(_, item, _, continuation) return continuation(get_properties(item), nil) end
 end
 
+-- Like create_searchable_from_requests, for items whose properties are available immediately.
 function M.create_searchable_from_list(list_items, get_properties)
 	--: is(list_items, Function({ results.ResultCallback(results.ListPage(T)) }, { Operation }))
 	--: is(get_properties, Function({ T }, { List(property.Property) }))
@@ -120,6 +117,7 @@ function M.create_searchable_from_list(list_items, get_properties)
 	return M.create_searchable_from_requests(list_items, M.create_property_requester(get_properties))
 end
 
+-- Returns a SearchableSource that applies map_item to each result, for example to give different sources a common type for combine_sources.
 function M.map_results(findable, map_item)
 	--: is(findable, SearchableSource(T))
 	--: is(map_item, Function({ T }, { U }))
@@ -139,6 +137,10 @@ function M.map_results(findable, map_item)
 	return { find_items = function(conditions, callback) return findable.find_items(conditions, create_page_callback(callback)) end }
 end
 
+-- Returns a SearchableSource that searches all sources at the same time. If a source fails, its error is one of the results, and the others
+-- continue. The descriptions of data losses start with the name of the source.
+-- A page is returned as soon as any source has results. More is only requested from the sources once all of their previous results have
+-- been returned.
 function M.combine_sources(event_loop, sources)
 	--: is(event_loop, results.EventLoop)
 	--: is(sources, List(NamedSource(T)))

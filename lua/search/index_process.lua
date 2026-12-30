@@ -1,22 +1,7 @@
--- The process that maintains the indexes (search.index_file) and searches them, so that it doesn't block windows; and the interface to it.
+-- The processes that write and search index files (search.index_file), so that this doesn't block windows, and the client for them.
 --
---   There are two of these processes: one writes, with low priority, and one only searches, so that nobody waits for what is being indexed (SQLite's write-ahead log allows both at once).
---
---   filing.serve({ library, now_ms, wait, say, remove, is_only_read, wake, keeping }): returns when it's no longer needed
---     keeping(ask, say) -> a Keeping, or nil: what keeps indexes up to date in this process (search.index_maintenance). is_working(): one of them is being indexed right now. ask: a filing Ask that is answered here, after the call. Its questions are those whose
---       name begins with "kept ". say(list): to whoever listens to that file in the program (Filed's heard): the list begins with HEARD and the file's path. wake: for those answers
---     While it writes to a file, it holds a lock on it (LOCK), so that another copy of the program doesn't write to it as well: each would remove what only the other has seen. The lock ends with the process
---     wait(ms) -> the questions since the last call, each a packed list (search.index_protocol), or nil when the program is gone; ms: the longest time to wait, -1 for no limit. say(text): sends an answer: one per question, in the same order
---     remove(path): deletes a file that is corrupt
---   filing.file(ask, path, ask_to_search, listen) -> a Filed: the program's interface to the file with this path: the functions of search.index_file's File, each with a Told
---     listen(path, hear): nil if nothing keeps indexes in the process; then `kept` fails
---     kept(what, rest, told): a question to what keeps this index (search.index_maintenance), which comes before other waiting ones. heard(hear): hear(list) for what it says by itself; nil: no more
---     take_out: runs immediately, before other waiting questions, and overwrites the deleted data. delete(told): deletes the whole file
---     ask(question, is_urgent, told): is_urgent: someone is waiting for the answer. The process may have been restarted, which closes everything it had open; the result is then "not now"
---     list_left(count, told): as list_unread, for somebody who waits
---     look_up(keys, names, told): search.index_file's, asked of the process that searches
---     count(names, told): Counts: count: of all things; so: how many have the yes or no of that name with yes. count_unread, count_failed: of texts
---     search(conditions, below, told): below: only things whose keys begin with this. looked_at_unix_seconds: when the last complete pass was, nil if there was none. go_on: nil after the last part
+-- There are two processes: one writes, with low priority, and one only searches, so that searches don't wait for indexing. SQLite's
+-- write-ahead log allows both at once. Every request gets one response, in the same order; both are lists of texts (search.index_protocol).
 local c_sqlite = require("c.sqlite")
 local index_file = require("search.index_file")
 local property = require("search.property")
@@ -27,34 +12,61 @@ local index_protocol = require("search.index_protocol")
 local M = {}
 
 --: local Operation = results.Operation
+-- Keeps indexes up to date inside the writing process (search.index_maintenance).
+-- is_working(): Returns whether any index is being updated right now.
+-- handle_maintenance_request(path, operation_name, arguments): Handles a request about the index file with this path and returns the
+--   response.
 --: IndexMaintenanceServer = { is_working = Function({}, { Boolean }), handle_maintenance_request = Function({ String, String, List(String) }, { List(String) }), stop_maintenance = Function({ String }, {}), close = Function({}, {}) }
+-- set_maintenance_listener(path, listener): Sets who receives the messages of the IndexMaintenanceServer about this file. nil removes the
+--   listener.
 --: SetMaintenanceListener = Function({ String, Optional(Function({ List(String) }, {})) }, {})
+-- create_maintenance_server(send_request, send_message): nil if this process doesn't keep indexes up to date. send_request: Handles a
+-- request in this process, after the current call. send_message(texts): Sends a message to the listener in the program; it has to start
+-- with MAINTENANCE_MESSAGE and the path of the file.
+-- schedule: Needed for create_maintenance_server.
+-- wait_for_requests(max_ms): Returns the encoded requests since the last call, or nil if the program has ended. max_ms: The maximum time to
+--   wait, or -1 for no limit.
+-- delete_file(path): Also has to delete the files that SQLite creates next to it.
 --: IndexProcessOptions = { schedule = Optional(Function({ Function({}, {}), Optional(Number) }, {})), create_maintenance_server = Optional(Function({ SendIndexRequest, Function({ List(String) }, {}) }, { IndexMaintenanceServer })), library = c_sqlite.Library, now_ms = Function({}, { Number }), wait_for_requests = Function({ Number }, { Optional(List(String)) }), send_encoded_response = Function({ String }, {}), delete_file = Function({ String }, {}), is_read_only = Boolean }
+-- true_counts_by_name: For each requested name, the number of items that have a true boolean property with this name.
 --: IndexedItemCounts = { item_count = Number, unread_text_count = Number, failed_text_count = Number, true_counts_by_name = Map(String, Number) }
+-- send_request(request_texts, is_urgent, callback): is_urgent requests are sent before others that are waiting. If the process was
+-- restarted, everything it had open is closed, and the result is "not now".
 --: SendIndexRequest = Function({ List(String), Boolean, results.ResultCallback(List(String)) }, { Operation })
+-- token: The token from the last completed pass.
 --: PassStart = { token = String, was_pass_completed = Boolean }
+-- last_pass_started_unix_seconds: nil if there was no completed pass. unread_text_counts: Only set in the last response of a search.
+-- request_more_results: nil in the last response.
 --: SearchResponse = { found_items = List(index_file.FoundItem), last_pass_started_unix_seconds = Optional(Number), unread_text_counts = List(index_file.UnreadTextCount), request_more_results = Optional(Function({ results.ResultCallback(SearchResponse) }, { Operation })) }
--- count: how many things the next part has at most
+-- next_batch_size: The maximum number of items in the next response.
 --: OpenSearch = { index_search = index_file.IndexFileSearch, next_batch_size = Number }
 --: local NoValue = results.NoValue
+-- Accesses the index file with one path. Most functions correspond to those of index_file.File.
+-- request_maintenance(operation_name, arguments, callback): Sends a request to the IndexMaintenanceServer, before other waiting requests.
+--   Fails if there is none.
+-- set_maintenance_listener(listener): listener(texts) receives its messages. nil removes the listener.
+-- remove_items(keys, includes_descendants, callback): Is sent before other waiting requests, and also overwrites the deleted data.
+-- list_unread_keys_urgently: Like list_unread_keys, but sent to the searching process, for when the user waits.
+-- search_items(conditions, key_prefix, callback): Only finds items whose keys start with key_prefix.
+-- close(): Closes the file in both processes. delete_index_file(callback): Closes and deletes the file.
 --: IndexFileClient = { request_maintenance = Function({ String, List(String), results.ResultCallback(List(String)) }, { Operation }), set_maintenance_listener = Function({ Optional(Function({ List(String) }, {})) }, {}), begin_pass = Function({ results.ResultCallback(PassStart) }, { Operation }), read_stamps = Function({ List(String), results.ResultCallback(List(String)) }, { Operation }), put_items = Function({ List(index_file.ItemToIndex), results.ResultCallback(NoValue) }, { Operation }),
 --:     mark_as_existing = Function({ List(String), results.ResultCallback(NoValue) }, { Operation }), mark_prefixes_as_existing = Function({ List(String), results.ResultCallback(NoValue) }, { Operation }), remove_items = Function({ List(String), Boolean, results.ResultCallback(NoValue) }, { Operation }),
 --:     end_pass = Function({ String, Boolean, Number, results.ResultCallback(NoValue) }, { Operation }), list_unread_keys = Function({ Number, results.ResultCallback(List(String)) }, { Operation }), list_unread_keys_urgently = Function({ Number, results.ResultCallback(List(String)) }, { Operation }), mark_texts_as_failed = Function({ String, results.ResultCallback(NoValue) }, { Operation }),
 --:     search_items = Function({ List(property.Condition), String, results.ResultCallback(SearchResponse) }, { Operation }), count_items = Function({ List(String), results.ResultCallback(IndexedItemCounts) }, { Operation }), close = Function({}, {}), delete_index_file = Function({ results.ResultCallback(NoValue) }, { Operation }),
 --:     read_indexed_items = Function({ List(String), List(String), results.ResultCallback(List(index_file.IndexedItem)) }, { Operation }) }
 
--- An answer is sent once it has this many things, or after this time with whatever has been found.
+-- A response to a search is sent once it has as many items as the batch size, or after MAX_SEARCH_MS with what has been found.
 local INITIAL_BATCH_SIZE, MAX_BATCH_SIZE, MAX_SEARCH_MS = 16, 256, 30
--- After this long without questions, deleted data is removed from the log.
+-- After this time without requests, deleted data is removed from the write-ahead log.
 local IDLE_MS = 1000
--- The maximum number of open searches. Some are never finished, for example because the window was closed.
+-- Some searches are never finished, for example because the window was closed.
 local MAX_OPEN_SEARCHES = 200
 local REOPENED_MESSAGE = "the index is no longer open"
--- The first text of what the process says without having been asked.
+-- The first text of a message that isn't a response.
 M.MAINTENANCE_MESSAGE = "maintenance state"
 -- Requests whose operation name starts with this are passed to the IndexMaintenanceServer.
 local MAINTENANCE_PREFIX = "maintenance: "
--- Behind the path of an index: a database that is only there to be locked.
+-- Appended to the path of an index file: a database that is only used as a lock.
 M.LOCK_SUFFIX = ".lock"
 
 local function is_damaged(error_message)
@@ -63,6 +75,8 @@ local function is_damaged(error_message)
 	return error_message:find("malformed", 1, true) ~= nil or error_message:find("not a database", 1, true) ~= nil
 end
 
+-- Handles requests until the program has ended. While it has a file open for writing, it holds a lock on it, so that another copy of the
+-- program doesn't write to it as well: each copy would remove the items that only the other one has seen. The lock ends with the process.
 function M.serve(options)
 	--: is(options, IndexProcessOptions)
 	--: returns()
@@ -117,7 +131,7 @@ function M.serve(options)
 		--: returns()
 		local open_search = searches_by_id[id]
 		if not open_search then error(REOPENED_MESSAGE, 0) end
-		-- The first ones come quickly, and later ones many at a time.
+		-- Small batches first, so that the first results arrive quickly.
 		local found_items, is_end = open_search.index_search.find_next_items(open_search.next_batch_size, MAX_SEARCH_MS)
 		open_search.next_batch_size = math.min(2 * open_search.next_batch_size, MAX_BATCH_SIZE)
 		response[#response + 1], response[#response + 2] = is_end and "yes" or "no", file:read_metadata_value("looked at")
@@ -160,7 +174,7 @@ function M.serve(options)
 			for _, key in ipairs(file:list_unread_keys(tonumber(request[3]) or 1)) do response[#response + 1] = key end
 			return response
 		elseif operation_name == "read indexed items" then
-			-- How many keys, the keys, then the names.
+			-- The request has the number of keys, the keys, then the names.
 			local count, keys = tonumber(request[3]) or 0, {} --: is(keys, List(String))
 			for i = 1, count do keys[i] = request[3 + i] or "" end
 			for i = 4 + count, #request do arguments[#arguments + 1] = request[i] end
@@ -211,7 +225,7 @@ function M.serve(options)
 			local first_argument = table.remove(arguments, 1) or ""
 			if operation_name == "remove items" then
 				file:remove_items(arguments, first_argument == "with descendants")
-				-- The write-ahead log still contains the deleted data, which must not remain readable.
+				-- The write-ahead log still has the deleted data, which must not remain readable.
 				file:checkpoint_log()
 			elseif operation_name == "end pass" then file:end_pass(first_argument, arguments[1] == "complete", tonumber(arguments[2]) or 0)
 			elseif operation_name == "mark texts as failed" then file:mark_texts_as_failed(first_argument)
@@ -225,7 +239,7 @@ function M.serve(options)
 		local is_success, response_or_error = pcall(function() return handle_request(request) end)
 		if is_success then return response_or_error end
 		if is_damaged(response_or_error) then
-			-- It's made anew when the next pass begins.
+			-- The file is created again when the next pass begins.
 			local path = request[1] or ""
 			pcall(function()
 				close_file(path)
@@ -254,7 +268,8 @@ function M.serve(options)
 	while true do
 		local encoded_requests = options.wait_for_requests(next(changed_paths) and IDLE_MS or -1)
 		if not encoded_requests then break end
-		-- What keeps an index up to date asks without being in `asked`: while it works, the log isn't emptied every second, which copies all that was written since.
+		-- The requests of the maintenance server aren't in encoded_requests. While it's working, the log isn't emptied every second,
+		-- because that copies everything that was written since.
 		if #encoded_requests == 0 and not (maintenance_server and maintenance_server.is_working()) then
 			for path in pairs(changed_paths) do
 				local file = files_by_path[path]
@@ -275,6 +290,8 @@ end
 
 local last_search_id = 0
 
+-- create_index_file_client(send_request, path, send_search_request, set_listener): send_request sends to the writing process,
+-- send_search_request to the searching one.
 function M.create_index_file_client(send_request, path, send_search_request, set_listener)
 	--: is(send_request, SendIndexRequest); is(path, String); is(send_search_request, SendIndexRequest); is(set_listener, Optional(SetMaintenanceListener))
 	--: returns(IndexFileClient)
@@ -301,7 +318,7 @@ function M.create_index_file_client(send_request, path, send_search_request, set
 		--: returns(Operation)
 		return send(operation_name, arguments, false, function(result) if result.discriminator == "done" then callback(results.success_without_value) else callback(result) end end)
 	end
-	-- The keys in an answer, after its first text.
+	-- Passes on the texts of a response after the first, which is its status.
 	local function create_list_callback(callback)
 		--: is(callback, results.ResultCallback(List(String)))
 		--: returns(results.ResultCallback(List(String)))

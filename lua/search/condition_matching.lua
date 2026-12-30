@@ -1,30 +1,35 @@
--- Finds which of many sets of conditions match a thing, without checking all of them: for rules about appearance, sounds and notifications. See docs/finding.md, "Which conditions fit".
+-- Finds which of many sets of conditions match an item, without checking all of them. Used for rules about appearance, sounds and
+-- notifications. See docs/finding.md, "Which conditions fit".
 --
---   conditions_by.new() -> { add, of }
---     add(conditions, what) -> a function that removes them
---     of(properties, unread) -> all `what` whose conditions match this thing, in no order. unread: its UnreadTexts, or nil. They aren't read, so conditions that depend on them don't match, not even negated ones
---
--- Each set is indexed under one of its conditions, or under each part of an "any of". Sets that can't be indexed are checked for every thing: those with only "not" conditions or empty texts, and empty sets.
--- "text has" conditions are indexed under the substring that has the fewest sets so far, so adding a set never requires rebuilding the index.
+-- Each set is indexed under one of its conditions, or under each part of an "any of". Sets that can't be indexed are checked for every
+-- item: those with only "not" conditions or empty texts, and empty sets.
+-- "text has" conditions are indexed under the substring that has the fewest sets so far, so adding a set never requires rebuilding the
+-- index.
 local property = require("search.property")
 local interval_tree = require("search.interval_tree")
 
 local M = {}
 
--- places: where it's indexed. options: under how many of its conditions it could be indexed
+-- candidate_count: The number of its conditions under which the set could be indexed.
 --: function ConditionSet(T) return { folded_conditions = List(property.Condition), matched_value = T, containing_buckets = List(IndexBucket(T)), candidate_count = Number } end
+-- The condition sets that are indexed under the same key. remove_bucket(): Called when the last set is removed.
 --: function IndexBucket(T) return { condition_sets = Map(ConditionSet(T), Boolean), set_count = Number, next_rebalance_count = Number, remove_bucket = Function({}, {}) } end
+-- add_conditions(conditions, value): Returns a function that removes them.
+-- find_matches(properties, unread): Returns the values of all sets whose conditions match, in no particular order. The unread texts aren't
+--   read, so conditions that depend on them don't match, not even negated ones.
 --: function ConditionMatcher(T) return { add_conditions = Function({ List(property.Condition), T }, { Function({}, {}) }), find_matches = Function({ List(property.Property), Optional(List(property.UnreadText)) }, { List(T) }) } end
--- A place that may not exist yet. cost: how many sets are in it, plus a penalty for kinds of places that match many things
+-- A place where a condition can be indexed. estimated_cost: The number of sets that are already there, plus a penalty for keys that match
+--   many items.
+-- get_buckets(): Returns the buckets, and creates them if they don't exist.
 --: function BucketCandidate(T) return { estimated_cost = Number, get_buckets = Function({}, { List(IndexBucket(T)) }) } end
 
--- The possible lengths of indexed substrings (bytes). The first one that the text is long enough for is used.
+-- The possible lengths of indexed substrings, in bytes. The first one that the text is long enough for is used.
 local SUBSTRING_LENGTHS = { 8, 4, 3, 2, 1 }
--- The length of the prefix that is indexed for "text is" (bytes).
+-- The length in bytes of the prefix that is indexed for "text is".
 local TEXT_PREFIX_LENGTH = 60
--- The penalty for "has" and "is so" conditions, which match many things.
+-- The penalty for conditions that match many items: "has", "is so", and "text has" with one or two bytes.
 local COMMON_CONDITION_COST = 16
--- When a place has this many sets, and each time that number doubles, sets that can be indexed elsewhere are moved.
+-- When a bucket reaches this number of sets, and each time the number doubles, sets that can be indexed elsewhere are moved.
 local MIN_REBALANCE_COUNT = 32
 
 function M.new()
@@ -54,7 +59,7 @@ function M.new()
 		--: is(name, String); is(min_number, Number); is(max_number, Number)
 		--: returns(BucketCandidate(T))
 		local set_count, existing_tree = 0, interval_trees_by_name[name]
-		-- Counts the sets at one end of the range, because there may be none in the middle.
+		-- Counts the sets at one end of the range, because the middle of an unlimited range isn't a number.
 		if existing_tree then existing_tree.for_each_containing(min_number > -math.huge and min_number or max_number, function(bucket) set_count = set_count + bucket.set_count end) end
 		return { estimated_cost = set_count + 1, get_buckets = function()
 			local tree = interval_trees_by_name[name]
@@ -70,7 +75,7 @@ function M.new()
 	end
 
 	local find_best_candidate
-	-- Where a condition can be indexed, or nil. Names get the prefix "=", to distinguish an empty name from none.
+	-- Returns where the condition can be indexed, or nil. Names get the prefix "=", to distinguish an empty name from none.
 	local function find_candidate(condition)
 		--: is(condition, property.Condition)
 		--: returns(Optional(BucketCandidate(T)))
@@ -168,7 +173,7 @@ function M.new()
 		for condition_set in pairs(bucket.condition_sets) do if condition_set.candidate_count > 1 then movable_sets[#movable_sets + 1] = condition_set end end
 		for _, condition_set in ipairs(movable_sets) do
 			local candidate = find_best_candidate(condition_set.folded_conditions)
-			-- Only if the other place is less than half as full, so that sets don't move back and forth.
+			-- Only moves a set if the other bucket is less than half as full, so that sets don't move back and forth.
 			if candidate and candidate.estimated_cost * 2 < bucket.set_count then
 				remove_from_buckets(condition_set)
 				add_to_buckets(condition_set, candidate)
