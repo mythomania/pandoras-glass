@@ -238,6 +238,7 @@ function M.new(inner, o)
 				view.mode, view.is_shaped, view.takes, view.tools, view.again, view.reload, view.is_paper, view.text = new.mode, new.is_shaped, new.takes, new.tools, new.again, new.reload, new.is_paper, new.text
 				view.things, view.is_place, view.places, view.find_in_files, view.point = new.things, new.is_place, new.places, new.find_in_files, new.point
 				view.history, view.is_shared, view.cancel, view.label, view.toolbars, view.hold, view.keep_still = new.history, new.is_shared, new.cancel, new.label, new.toolbars, new.hold, new.keep_still
+				view.key_moved, view.uses_key = new.key_moved, new.uses_key
 			end
 			local function switch(new, other)
 				--: is(new, way.View); is(other, Optional(Other))

@@ -247,6 +247,8 @@ M.people = {
 	as_chat = { label = "Show as chat", slot_group = "view", is_here = true },
 	as_archive = { label = "Show as archive", slot_group = "view", is_here = true },
 	as_extension = { label = "Show as extension", slot_group = "view", is_here = true },
+	as_sound_pack = { label = "Show as sound pack", slot_group = "view", is_here = true },
+	as_folder = { label = "Show as folder", slot_group = "view", is_here = true },
 	as_spectrogram = { label = "Show as spectrogram", slot_group = "view", is_here = true },
 	as_player = { label = "Show player", slot_group = "view", is_here = true },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
@@ -524,6 +526,8 @@ local WORDS = {
 	as_card = "character card description scenario greeting first message sillytavern tavern chub",
 	as_chat = "chat log conversation messages swipes sillytavern tavern jsonl",
 	as_extension = "vsix vscode addon plugin page readme",
+	as_sound_pack = "mechvibes keyboard key typing sounds clicks page",
+	as_folder = "contents inside files open directory",
 	as_archive = "contents inside zip layers files open folder krita kra openraster ora",
 	as_spectrogram = "frequency spectrum fft sonogram audio clipping cutoff lossy bitrate quality",
 	as_player = "audio cover visualization back",
@@ -828,7 +832,7 @@ M.changes = { "save", "save_as", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
 -- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
 -- so what goes back is where the one was that led there. "next view" goes through those that show it otherwise in this order.
-M.offers = { "restart", "go_back", "go_forward", "put_back", "empty_trash", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_extension", "as_archive", "as_spectrogram", "as_player" }
+M.offers = { "restart", "go_back", "go_forward", "put_back", "empty_trash", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_extension", "as_sound_pack", "as_archive", "as_folder", "as_spectrogram", "as_player" }
 --: is(M.offers, List(String))
 -- The colors that the drawing tools offer. The first is the one they begin with.
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
@@ -913,7 +917,9 @@ M.groups = {
 		as_card
 		as_chat
 		as_extension
+		as_sound_pack
 		as_archive
+		as_folder
 		unpack
 		compress
 		share

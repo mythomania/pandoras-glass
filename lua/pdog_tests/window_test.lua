@@ -423,6 +423,19 @@ function T.dead_keys_compose_without_a_compose_table()
 	eq(e.text, "á") eq(e.key, "a")
 end
 
+function T.a_key_has_its_place()
+	local _, win, key = with_keyboard()
+	-- Caps Lock types nothing and has no name here.
+	for _, code in ipairs({ 38, 66 }) do
+		key(code, true)
+		local down = win:poll(-1)
+		key(code, false)
+		local up = win:poll(-1)
+		eq(#down, 1) eq(down[1].kernel_number, code - 8)
+		eq(#up, 1) eq(up[1].type, "key_up") eq(up[1].kernel_number, code - 8)
+	end
+end
+
 function T.a_key_that_waited_has_the_time_of_its_press()
 	local comp, win, _, kb = with_keyboard()
 	comp:event(kb, 3, u32(4) .. u32(70) .. u32(30) .. u32(1))
