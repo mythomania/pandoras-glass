@@ -109,7 +109,7 @@ for _, case in ipairs(READ) do
 		function(value) got, was_called = value, true end)
 	for list = 2, 3 do
 		for _, text in ipairs(case[list]) do
-			local value = json.read(text)
+			local value = json.parse(text)
 			count, got, was_called = count + 1, nil, false
 			pcall(function() made.prepare({ value })() end)
 			if was_called ~= (list == 2) or was_called and type(value) ~= "table" and got ~= value then

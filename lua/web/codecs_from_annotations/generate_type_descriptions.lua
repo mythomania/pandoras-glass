@@ -4,7 +4,7 @@
 local M = {}
 
 local PRIMITIVE_DESCRIPTIONS = { String = '{ discriminator = "text", sensitivity = "nothing private" }', Number = '{ discriminator = "number" }', Boolean = '{ discriminator = "yes or no" }' }
-local RESULTS_DESCRIPTIONS = { NoValue = '{ discriminator = "nothing" }', Login = '{ discriminator = "login" }', DataLoss = '{ discriminator = "loss" }', Content = '{ discriminator = "text", sensitivity = "content" }', Password = '{ discriminator = "text", sensitivity = "a password" }' }
+local RESULTS_DESCRIPTIONS = { NoValue = '{ discriminator = "nothing" }', Credentials = '{ discriminator = "login" }', DataLoss = '{ discriminator = "loss" }', Content = '{ discriminator = "text", sensitivity = "content" }', Password = '{ discriminator = "text", sensitivity = "a password" }' }
 local GENERIC_DESCRIPTION_FORMATS = { List = '{ discriminator = "list", element_type = %s }', Optional = '{ discriminator = "optional", value_type = %s }', ["results.WithDataLosses"] = '{ discriminator = "with losses", value_type = %s }' }
 
 function M.write(wrapper_generator, parse, module_name, read_module)
@@ -41,7 +41,7 @@ function M.write(wrapper_generator, parse, module_name, read_module)
 				if method.way ~= "compared" then
 					local result_expression = type_expression(method.gives)
 					if method.way == "listed" then result_expression = ('{ discriminator = "part", element_type = %s }'):format(result_expression) end
-					function_lines[#function_lines + 1] = ('\t\t\t{ name = "%s", side_effects = "%s", destroys = %s, response_type = "%s", parameter_type = %s, result_type = %s, is_optional = %s },'):format(field_name,
+					function_lines[#function_lines + 1] = ('\t\t\t{ name = "%s", side_effects = "%s", can_destroy_data = %s, response_type = "%s", parameter_type = %s, result_type = %s, is_optional = %s },'):format(field_name,
 						marks.ReadOnly and "reads" or marks.Idempotent and "can repeat" or "changes", tostring(marks.Destructive == true), method.way, method.given and type_expression(method.given) or "nil", result_expression, tostring(is_optional))
 				end
 			else
@@ -60,7 +60,7 @@ function M.write(wrapper_generator, parse, module_name, read_module)
 		end
 		local extended_type_names = {}
 		for index, extended_type_name in ipairs(interface.declared.extended[type_name] or {}) do extended_type_names[index] = ('"%s.%s"'):format(module_name, extended_type_name) end
-		add_line('\t\tkey = %s, counts_as = { %s } },', key_field_name and ("%q"):format(key_field_name) or "nil", table.concat(extended_type_names, ", "))
+		add_line('\t\tkey = %s, extended_type_names = { %s } },', key_field_name and ("%q"):format(key_field_name) or "nil", table.concat(extended_type_names, ", "))
 	end
 	for _, type_name in ipairs(interface.declared.order) do
 		local node = types[type_name]
@@ -74,7 +74,7 @@ function M.write(wrapper_generator, parse, module_name, read_module)
 					for _, item in ipairs(types[union_member.name].items) do if item.value.type == "String" then discriminator_field = discriminator_field or item.key.value end end
 				end
 			end
-			if discriminator_field then add_line('\t["%s.%s"] = { discriminator = "cases", field = "%s", case_names = { %s } },', module_name, type_name, discriminator_field, table.concat(case_names, ", "))
+			if discriminator_field then add_line('\t["%s.%s"] = { discriminator = "cases", discriminator_field = "%s", case_names = { %s } },', module_name, type_name, discriminator_field, table.concat(case_names, ", "))
 			else add_line('\t["%s.%s"] = { discriminator = "choice", allowed_values = { %s } },', module_name, type_name, table.concat(case_names, ", ")) end
 		end
 	end
@@ -85,8 +85,8 @@ function M.write(wrapper_generator, parse, module_name, read_module)
 		local module_alias = other_module_name:match("[^.]*$") .. "_types"
 		type_module_aliases[index], require_lines[index] = module_alias, ('local %s = require("%s_types")\n'):format(module_alias, other_module_name)
 	end
-	return ("-- From lua/%s.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.\n"):format((module_name:gsub("%.", "/"))) .. 'local described = require("web.type_descriptions")\n' .. table.concat(require_lines) .. '\nlocal own = {\n' .. table.concat(lines, "\n")
-		.. "\n} --: is(own, described.Types)\n\n" .. ("return described.merge(own, { %s })\n"):format(table.concat(type_module_aliases, ", "))
+	return ("-- From lua/%s.lua. Made by lua/web/codecs_from_annotations/write_codecs.lua: don't change it here.\n"):format((module_name:gsub("%.", "/"))) .. 'local type_descriptions = require("web.type_descriptions")\n' .. table.concat(require_lines) .. '\nlocal own_types = {\n' .. table.concat(lines, "\n")
+		.. "\n} --: is(own_types, type_descriptions.TypeDescriptions)\n\n" .. ("return type_descriptions.merge(own_types, { %s })\n"):format(table.concat(type_module_aliases, ", "))
 end
 
 return M

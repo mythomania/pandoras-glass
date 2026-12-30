@@ -190,7 +190,8 @@ function CallRegistry:find_response(key, is_patient, callback)
 	if existing_call then return add_pending_response(self, existing_call, is_patient, callback) end
 	local now_ms = self.now_ms()
 	-- It may still be on its way, and whoever hears of this takes it as not done.
-	self.calls_by_key[key] = { call_key = key, read_request = nil, is_accepted_response_sent = false, running_operation = nil, call_response = create_unavailable_response("The request arrived too late."), pending_responses = {}, completion_listeners = {}, expires_at_ms = now_ms + CALL_RETENTION_MS }
+	local late_call = { call_key = key, read_request = nil, is_accepted_response_sent = false, running_operation = nil, call_response = create_unavailable_response("The request arrived too late."), pending_responses = {}, completion_listeners = {}, expires_at_ms = now_ms + CALL_RETENTION_MS } --: is(late_call, TrackedCall)
+	self.calls_by_key[key] = late_call
 	self.schedule_processing()
 	callback(create_json_response(404, '{"discriminator":"unknown","knows_ms":' .. ("%d"):format(math.min(now_ms - self.program_started_at_ms, CALL_RETENTION_MS)) .. "}"))
 	return function() end

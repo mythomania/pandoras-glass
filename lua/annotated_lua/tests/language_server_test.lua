@@ -227,7 +227,7 @@ local function check_editor(line_end)
 			if not length or #kept < at + length - 1 then
 				break
 			end
-			local message = from_json(assert(json.read(kept:sub(at, at + length - 1), 64)))
+			local message = from_json(assert(json.parse(kept:sub(at, at + length - 1), 64)))
 			kept = kept:sub(at + length)
 			assert(message.jsonrpc == "2.0")
 			if message.method == "textDocument/publishDiagnostics" then
@@ -248,7 +248,7 @@ local function check_editor(line_end)
 	end, function(is_good, why) over = { is_good, why } end)
 	local function send(message)
 		message.jsonrpc = "2.0"
-		local text = json.write(to_json(message))
+		local text = json.serialize(to_json(message))
 		local bytes = "Content-Length: " .. #text .. "\r\nContent-Type: application/vscode-jsonrpc; charset=utf-8\r\n\r\n" .. text
 		-- It comes in pieces, whatever the messages are.
 		local cut = random(#bytes)

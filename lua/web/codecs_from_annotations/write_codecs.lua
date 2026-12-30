@@ -30,6 +30,6 @@ local function write_formatted_file(path, text)
 end
 for _, module_name in ipairs(module_names) do
 	local path_without_extension = REPOSITORY_ROOT .. "/lua/" .. module_name:gsub("%.", "/")
-	write_formatted_file(path_without_extension .. "_codec.lua", codec_generator.write(wrapper_generator, syntax.parse, module_name, read_module, function(text) return hash.hex(hash.sha256(text)):sub(1, 8) end))
+	write_formatted_file(path_without_extension .. "_codec.lua", codec_generator.write(wrapper_generator, syntax.parse, module_name, read_module, function(text) return hash.hex_from_bytes(hash.sha256(text)):sub(1, 8) end))
 	write_formatted_file(path_without_extension .. "_types.lua", type_description_generator.write(wrapper_generator, syntax.parse, module_name, read_module))
 end

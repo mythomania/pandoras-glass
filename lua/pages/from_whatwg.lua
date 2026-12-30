@@ -23,7 +23,7 @@ local floor = math.floor
 
 local function load_json(name)
 	local file = assert(io.open(folder .. "/" .. name, "rb"))
-	local value = assert(json.read(file:read("*a")))
+	local value = assert(json.parse(file:read("*a")))
 	file:close()
 	return value
 end

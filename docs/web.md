@@ -66,7 +66,7 @@ Making them all takes 0.5 s of work, spread over about 2 s. In larger tables, th
 
 ## Connecting other devices
 
-`lua/web/server.lua` and `devices.lua` serve a UI to other devices; `device_link.lua` is the UI for managing them. Nothing is reachable by default. A connected device can do everything that the objects it was given allow, so give it only those it needs (javascript.md, "Security").
+`lua/web/server.lua` and `device_registry.lua` serve a UI to other devices; `device_connection_view.lua` is the UI for managing them. Nothing is reachable by default. A connected device can do everything that the objects it was given allow, so give it only those it needs (javascript.md, "Security").
 
 The live connection is a WebSocket, because browsers allow only six HTTP/1.1 connections per host across all tabs. With server-sent events, the seventh tab would hang.
 

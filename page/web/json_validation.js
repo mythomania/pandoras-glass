@@ -2,30 +2,30 @@
 /** @import { Json } from "./json.js" */
 
 /**
- * @param {string} what
+ * @param {string} expected_description
  * @returns {never}
  */
-export function wrong(what) {
-	throw new Error(`not what was expected: ${what}`);
+export function reject(expected_description) {
+	throw new Error(`not what was expected: ${expected_description}`);
 }
 
 /** @param {Json | undefined} value */
-export function text(value) {
-	return typeof value === "string" ? value : wrong("a text");
+export function expect_text(value) {
+	return typeof value === "string" ? value : reject("a text");
 }
 
 /** @param {Json | undefined} value */
-export function number(value) {
-	return typeof value === "number" ? value : wrong("a number");
+export function expect_number(value) {
+	return typeof value === "number" ? value : reject("a number");
 }
 
 /** @param {Json | undefined} value */
-export function boolean(value) {
-	return typeof value === "boolean" ? value : wrong("true or false");
+export function expect_boolean(value) {
+	return typeof value === "boolean" ? value : reject("true or false");
 }
 
 /** @param {Json | undefined} value */
-export function is_nil(value) {
+export function is_null_or_missing(value) {
 	return value === undefined || typeof value === "object" && value.discriminator === "null";
 }
 
@@ -35,11 +35,11 @@ export function is_list(value) {
 }
 
 /** @param {Json | undefined} value */
-export function items(value) {
-	return typeof value === "object" && value.discriminator === "list" ? value.items : wrong("a list");
+export function expect_items(value) {
+	return typeof value === "object" && value.discriminator === "list" ? value.items : reject("a list");
 }
 
 /** @param {Json | undefined} value */
-export function fields(value) {
-	return typeof value === "object" && value.discriminator === "object" ? value.fields : wrong("a record");
+export function expect_fields(value) {
+	return typeof value === "object" && value.discriminator === "object" ? value.fields : reject("a record");
 }

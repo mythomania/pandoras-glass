@@ -5,7 +5,7 @@
 --   json.read(text) -> value, or nil and why not. A text, a number or a boolean is itself; the others are tables that
 --     say which they are, as an empty list and an empty object would be the same: { discriminator = "null" }, { discriminator = "list", items },
 --     { discriminator = "object", fields }. text has to be valid UTF-8 already.
---     json.read(text, deepest, pause): deepest: how deep it may be instead of DEEPEST, for what isn't from strangers alone. pause: called between values, as in_pieces has it
+--     json.read(text, deepest, pause): deepest: how deep it may be instead of DEEPEST, for what isn't from strangers alone. pause: called between values, as create_step_function has it
 --   json.read_in_order(text, deepest): the same, where each object also has `order`: the names of its fields as they come in the text
 --   json.read_at(text, at, deepest): the value that begins at this byte, and the first byte after it, for who goes through a long text themselves. The third is why there's no value
 --   json.text(s), json.number(n): as JSON; an error if it can't be
@@ -124,7 +124,7 @@ local function parse_number(text, position)
 	return number == 0 and 0 or number, end_position + 1
 end
 
--- pause: called between values, as in_pieces has it.
+-- pause: called between values, as create_step_function has it.
 --: JsonParseOptions = { allows_escaped_bytes = Boolean, preserves_order = Boolean, on_nested_value = Optional(Function({}, {})) }
 local DEFAULT_OPTIONS, ESCAPED_BYTES_OPTIONS, ORDERED_OPTIONS = { allows_escaped_bytes = false, preserves_order = false, on_nested_value = nil }, { allows_escaped_bytes = true, preserves_order = false, on_nested_value = nil }, { allows_escaped_bytes = false, preserves_order = true, on_nested_value = nil }
 --: is(DEFAULT_OPTIONS, JsonParseOptions); is(ESCAPED_BYTES_OPTIONS, JsonParseOptions); is(ORDERED_OPTIONS, JsonParseOptions)

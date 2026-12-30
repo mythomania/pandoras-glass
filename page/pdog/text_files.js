@@ -1,5 +1,5 @@
 // What a text file has in it besides its text. In a page this replaces lua/pdog/text_files.lua. Bytes are texts as in web/bytes.js: a byte that isn't UTF-8 is an unpaired surrogate.
-import { bytes_of, text_of } from "../web/bytes.js";
+import { bytes_from_text, text_from_bytes } from "../web/bytes.js";
 import * as encodings_ from "../unicode/encodings.js";
 import { binary_of } from "../unicode/encoding_guess.js";
 
@@ -26,7 +26,7 @@ function whole_of(bytes) {
  */
 export function recognized(bytes, language, most) {
 	if (is_text(most === undefined ? bytes : whole_letters(bytes, most))) return ["utf-8", false];
-	const all = bytes_of(bytes), is_whole = most === undefined || all.length < most, even = is_whole ? all : all.subarray(0, all.length - all.length % 2);
+	const all = bytes_from_text(bytes), is_whole = most === undefined || all.length < most, even = is_whole ? all : all.subarray(0, all.length - all.length % 2);
 	const marked = MARKS.find(([, a, b]) => all[0] === a && all[1] === b)?.[0];
 	if (typeof marked === "string") return [is_text(encodings_.decoded(even, marked)[0]) ? marked : undefined, false];
 	const has_zeros = all.includes(0);
@@ -37,7 +37,7 @@ export function recognized(bytes, language, most) {
 }
 /** @param {string} bytes @param {string} id @returns {[string, Written]} */
 export function decoded(bytes, id) {
-	if (id !== "utf-8") return encodings_.decoded(bytes_of(bytes), id);
+	if (id !== "utf-8") return encodings_.decoded(bytes_from_text(bytes), id);
 	return bytes.isWellFormed() ? [bytes, unwritten(id)] : encodings_.decoded_utf8(bytes);
 }
 /** @param {string} content @param {Written} written @returns {[string | undefined, string | undefined, number | undefined]} */
@@ -45,18 +45,18 @@ export function encoded(content, written) {
 	if (written.id === "utf-8" && written.broken === 0) return [content, undefined, undefined];
 	/** @type {string} */
 	let bytes;
-	if (written.id === "utf-8") bytes = text_of(bytes_of(encodings_.encoded_utf8(content)));
+	if (written.id === "utf-8") bytes = text_from_bytes(bytes_from_text(encodings_.encoded_utf8(content)));
 	else {
 		const [all, letter] = encodings_.encoded(content, written);
 		if (!all) return [undefined, letter, content.slice(0, content.indexOf(letter ?? "")).split("\n").length];
-		bytes = text_of(new Uint8Array(all));
+		bytes = text_from_bytes(new Uint8Array(all));
 	}
 	// What was typed next to bytes that mean nothing can mean something together with them.
 	return [decoded(bytes, written.id)[0] === content ? bytes : undefined, undefined, undefined];
 }
 /** From a place where no character is cut off. @param {string} text */
 export function sample(text) {
-	const BEFORE = 24, SAMPLE = 72, bytes = bytes_of(text), shown = (/** @type {Uint8Array} */ some) => text_of(new Uint8Array(some));
+	const BEFORE = 24, SAMPLE = 72, bytes = bytes_from_text(text), shown = (/** @type {Uint8Array} */ some) => text_from_bytes(new Uint8Array(some));
 	if (bytes.subarray(0, 512).includes(0)) return shown(bytes.subarray(0, 2 * SAMPLE));
 	const at = Math.max(0, bytes.findIndex((b) => b >= 128));
 	let from = at;
@@ -79,7 +79,7 @@ export function is_text(bytes) {
  */
 export function whole_letters(begins, most) {
 	// At most three bytes of a character can be there without the last one.
-	return bytes_of(begins).length < most ? begins : begins.replace(/[\udc80-\udcff]{1,3}$/, "");
+	return bytes_from_text(begins).length < most ? begins : begins.replace(/[\udc80-\udcff]{1,3}$/, "");
 }
 
 /**
@@ -147,7 +147,7 @@ export function reader(to_read) {
 		add(bytes, is_last) {
 			if (rest) {
 				const more = /^[\udc80-\udcff]{0,3}/.exec(bytes)?.[0] ?? "";
-				bytes = text_of(bytes_of(rest + more)) + bytes.slice(more.length);
+				bytes = text_from_bytes(bytes_from_text(rest + more)) + bytes.slice(more.length);
 				rest = "";
 			}
 			if (is_last) return end(parts.join("") + bytes);
@@ -190,7 +190,7 @@ const turned = (x, by) => (x >>> by) | (x << (32 - by));
 
 /** @param {string} text */
 function sha256(text) {
-	const bytes = bytes_of(text), all = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64), view = new DataView(all.buffer);
+	const bytes = bytes_from_text(text), all = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64), view = new DataView(all.buffer);
 	all.set(bytes);
 	all[bytes.length] = 0x80;
 	view.setBigUint64(all.length - 8, BigInt(bytes.length) * 8n);
