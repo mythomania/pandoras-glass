@@ -281,8 +281,9 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   - Settled with the user on December 30: `Mutable` is there so that one can tell, without reading the code, whether something that is handed over can be changed. So every signature says it, also of
     functions that only their own file uses. "if external functions need to change it it kinda needs to be mutable": then the place it comes from says it, too, a local as well. What only
     the function that made it changes needs no word. Filling a table is making it: after that `List(String)` isn't changed, which may be "about eventually immutable".
-  - How a signature is written is open again, and comes before writing `Mutable` in: it stands at the top of the function, with the names beside their types, and says the results there, too.
-    `params` and `returns`, as in an earlier project of the user's, "clearly wasnt final".
+  - The signature comes before writing `Mutable` in. It stands at the top of the function: "the first list is supposed to be the signature", which is `is(out, List(String)); is(one, Condition)`.
+    That was settled on December 19, in an earlier project of the user's, where it replaced `params` and `returns`. The results are to be said there, too (December 30).
+    How is open: on December 19 they came from the body and nothing was written ("does it matter").
   - `Mutable` is only a name for now, as a refactoring can change it.
   - A table is filled, then put somewhere, and "only changed before": after that it isn't changed through the old name, whatever it was put into; if
     that can be changed, then through that. "that's linearity": putting a list somewhere uses it up, at most once; an open file is used up exactly
