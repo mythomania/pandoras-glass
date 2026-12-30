@@ -1053,13 +1053,13 @@ function act()
 	elseif what == 16 then
 		local bytes = a_memory("Bytes")
 		if bytes then
-			try("put", bytes.put, bytes, random(12), "abc")
+			try("write_string", bytes.write_string, bytes, random(12), "abc")
 		end
 	elseif what == 17 then
 		local bytes = any(memories, "Bytes")
 		if bytes then
 			local from = random(20)
-			local results = try("part", bytes.part, bytes, from, random(20))
+			local results = try("subarray", bytes.subarray, bytes, from, random(20))
 			if results[1] then
 				put(memories, "Bytes", results[2])
 			end

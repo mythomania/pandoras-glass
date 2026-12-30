@@ -16,7 +16,7 @@ function IMPLS.image(world)
 	end
 	assert(support.run(10, "truncate", "-s", tostring(64 * MB), own.path))
 	own.disks = require("disks.image_file")({ tools = world.tools, sfdisk = program("sfdisk", "SFDISK"), blkid = program("blkid", "BLKID"), makers = {},
-		directory = world.commands.place(own.directory.path, "write"), image = world.commands.place(own.path, "write"), name = "made up", size_bytes = 64 * MB })
+		directory = world.commands.create_path_capability(own.directory.path, "write"), image = world.commands.create_path_capability(own.path, "write"), name = "made up", size_bytes = 64 * MB })
 	return own
 end
 function IMPLS.image_watched(world)
@@ -59,7 +59,7 @@ function CHECKS.divided(world, own)
 	eq(#late.losses, 3)
 	local second = plan(world, disk, { { size_bytes = 5 * MB, label = "A" }, { label = "Rest" }, { keeps = disk.volumes[3] } })
 	eq(#second.losses, 2)
-	assert(second.losses[1].what:find("One, swap", 1, true), second.losses[1].what)
+	assert(second.losses[1].lost_item_description:find("One, swap", 1, true), second.losses[1].lost_item_description)
 	world.value(second.carry_out)
 	eq(shape(look(world, own)), "A::5 Rest::25 TWO::32")
 	assert(own.read(31 * MB, 32 * MB) == before)

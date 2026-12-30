@@ -284,7 +284,7 @@ function CHECKS.loads_what_it_is_handed(world, engine, eq)
 	local results = require("results")
 	local function load(address, told)
 		asked[#asked + 1] = address
-		if address == "slow.png" then return { stop = function() stopped = stopped + 1 end } end
+		if address == "slow.png" then return { cancel = function() stopped = stopped + 1 end } end
 		local content = ({ ["style.css"] = { "body{background:#0000ff url(../up.svg)}", "text/css" }, ["../up.svg"] = { "<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><rect width='50' height='50' fill='#00ff00'/></svg>", "image/svg+xml" } })[address]
 		return results.deliver_later(world.tools, told, content and results.success({ content = content[1], media_type = content[2] }) or results.failed("it isn't there"))
 	end
@@ -339,7 +339,7 @@ function CHECKS.can_be_stopped(world, engine, eq)
 	local told
 	running = engine.open({ html = "<p>x", size = SIZE, text_px = 16, load = nil, runs_scripts = false }, { drew = function() end, asked_for = function() end, changed = function() end, ended = function() error("it wasn't there") end }, function(result) told = result end)
 	wait(world, 50)
-	running.stop()
+	running.cancel()
 	world.run(function() return told end)
 	eq(told.discriminator, "stopped")
 	wait(world, 300)

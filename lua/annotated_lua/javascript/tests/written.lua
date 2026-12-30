@@ -143,7 +143,7 @@ return #l end)]=] },
 local r = { m = list } --: is(r, One)
 local s = r --: is(s, Two)
 return s.m[1]]=] },
-	{ "text_function", "return text:rep(n)", "text:rep(n)", fixed = [=[return texts.repeats(text, "a"), text:rep(3)]=] },
+	{ "text_function", "return text:rep(n)", "text:rep(n)", fixed = [=[return texts.is_repetition_of(text, "a"), text:rep(3)]=] },
 	{ "the checker", "return #map", "#map", fixed = [=[local keys = {} --: is(keys, List(String))
 for key in pairs(map) do keys[#keys + 1] = key end return #keys]=] },
 	{ "keyed_list", "local names = { [1] = \"one\", [7] = \"seven\" } return names", "[1] = \"one\"", fixed = [=[local names = { [1] = "one", [7] = "seven" } --: is(names, Map(Number, String))

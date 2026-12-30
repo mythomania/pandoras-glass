@@ -12,7 +12,7 @@ function IMPLS.git(world)
 	local git = world.need("git", "GIT")
 	local environment = { "GIT_CONFIG_SYSTEM=" .. own.path .. "/system", "GIT_CONFIG_GLOBAL=" .. own.path .. "/global" }
 	assert(support.run(60, "env", "GIT_CONFIG_NOSYSTEM=1", git, "init", "--quiet", own.path .. "/repository"))
-	return { settings = require("settings.git")({ tools = world.tools, program = assert(world.commands.open(git)), place = world.commands.place(own.path .. "/repository", "write"), environment = environment, is_repository = true }),
+	return { settings = require("settings.git")({ tools = world.tools, program = assert(world.commands.open(git)), place = world.commands.create_path_capability(own.path .. "/repository", "write"), environment = environment, is_repository = true }),
 		name = "color.ui", before = text("never"), one = text("always"), other = text("auto"), overrule = function(state)
 			assert(state.places[1].name == "for this repository")
 			return world.value(function(told) return state.places[1].change(text("auto"), told) end)

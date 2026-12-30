@@ -24,8 +24,8 @@ end
 local function app(world, programs)
 	local own = { said = {}, opened = {}, settings = { enabled = true, clangd = true, typescript = true, nixd = true, pdog_lua = true, max_server_memory_mebibytes = 4096 } }
 	local shut_in, hear = world.shut_in_commands(), nil
-	local sys = { files = support.files, now_ms = world.tools.now_ms, unix_time = world.tools.unix_time, wake = world.tools.wake, home = world.home, runs_on = support.architecture, most_followed = function() return 8192 end,
-		commands = function() return shut_in end, installed = { find_state = function(path) return support.files.kind(path) and "runs" or "missing" end, list_folders = function() return { own.programs } end } }
+	local sys = { files = support.files, now_ms = world.tools.now_ms, unix_time = world.tools.unix_time, schedule = world.tools.schedule, home_folder_path = world.home, cpu_architecture = support.architecture, get_max_watched_folders = function() return 8192 end,
+		commands = function() return shut_in end, installed = { find_state = function(path) return support.files.find_file_type(path) and "runs" or "missing" end, list_folders = function() return { own.programs } end } }
 	local folder = world.directory()
 	own.programs = folder.path
 	for name, path in pairs(programs) do assert(support.run(10, "ln", "-s", path, folder.path .. "/" .. name)) end
@@ -41,8 +41,8 @@ local function app(world, programs)
 	local help = code_help(sys, settings, languages.shipped(ROOT .. "/data/languages", ROOT .. "/native/linux-" .. support.architecture .. "/languages", ".so.gz"), function(at) return at end, world.folder)
 	function own.open(path, content)
 		local field = fields.new({ text = content or assert(support.files.read_file(path)), multiline = true, can_change = false, now_ms = world.tools.now_ms }, nil)
-		local around = { is_derived = false, is_draft = false, at = function() return path end, thing = { name = path:match("[^/]*$") }, say = function(text) own.said[#own.said + 1] = text end,
-			seen = function() return { help = { problems = true, completion = true, explanations = true } } end, choose_among = function(title, items) own.list = { title = title, items = items } end,
+		local around = { is_derived = false, is_draft = false, get_address = function() return path end, resource = { name = path:match("[^/]*$") }, show_message = function(text) own.said[#own.said + 1] = text end,
+			get_theme = function() return { help = { problems = true, completion = true, explanations = true } } end, choose_among = function(title, items) own.list = { title = title, items = items } end,
 			files = { path = path, open = function(where, place) own.opened[#own.opened + 1] = { path = where, place = place } end } }
 		help(around, field)
 		return field
@@ -52,13 +52,13 @@ end
 local function wait(world, is_done, what) world.run(function() return is_done() end, function() return what end) end
 local function pause(world, ms)
 	local is_over = false
-	world.tools.wake(function() is_over = true end, world.tools.now_ms() + ms)
+	world.tools.schedule(function() is_over = true end, world.tools.now_ms() + ms)
 	world.run(function() return is_over end)
 end
 local function put_caret(field, before, word)
 	local content = field:text()
 	local at = select(2, assert(content:find(before .. word, 1, true))) - #word
-	field.on:select(at + 1, at + 1)
+	field.edited_text:select(at + 1, at + 1)
 end
 local function messages(field)
 	local all = {}

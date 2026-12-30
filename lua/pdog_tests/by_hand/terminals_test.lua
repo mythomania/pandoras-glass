@@ -25,11 +25,11 @@ end
 -- Until nothing of it is left.
 local function end_keeper(world, directory, own)
 	for _, one in ipairs(world.value(own.terminals.list)) do
-		world.value(one.end_now)
+		world.value(one.kill_process)
 		world.run(function() return world.ask(one.remove).discriminator == "done" end)
 	end
 	own.close()
-	world.run(function() return not support.files.kind(directory .. "/socket") end)
+	world.run(function() return not support.files.find_file_type(directory .. "/socket") end)
 end
 
 function IMPLS.kept_by_another_process(world)
@@ -77,7 +77,7 @@ tests.goes_on_after_a_break = with_keeper(function(world, impl, reach)
 	local own = run(world, impl, [=[echo ready; read x; echo "got:$x"; read y]=])
 	local heard, last = {}, nil
 	local following = own.follow({ started = function(gap) heard[#heard + 1] = "started " .. tostring(gap.can_have_missed_events) end, interrupted = function() heard[#heard + 1] = "interrupted" end,
-		heard = function(happening) if happening.discriminator == "seen" then last = happening.screen end end })
+		on_event = function(happening) if happening.discriminator == "seen" then last = happening.screen end end })
 	world.run(function() return last and #using.find_text(last, "ready") > 0 end)
 	local result
 	own.type_text({ text = "typed\n" }, function(told) result = told end)
@@ -90,7 +90,7 @@ tests.goes_on_after_a_break = with_keeper(function(world, impl, reach)
 	world.run(function() return #heard == 3 end)
 	support.eq(table.concat(heard, " "), "started false interrupted started true")
 	support.eq(world.value(own.read_screen).columns, 40)
-	following.stop()
+	following.cancel()
 	one.close()
 end)
 
@@ -99,7 +99,7 @@ tests.says_so_when_what_kept_it_has_ended = with_keeper(function(world, impl, re
 	impl.terminals = one.terminals
 	local own = run(world, impl, [=[echo $PPID; echo ready; read x]=])
 	local last
-	own.follow({ started = function() end, interrupted = function() end, heard = function(happening) if happening.discriminator == "seen" then last = happening.screen end end })
+	own.follow({ started = function() end, interrupted = function() end, on_event = function(happening) if happening.discriminator == "seen" then last = happening.screen end end })
 	world.run(function() return last and #using.find_text(last, "ready") > 0 end)
 	support.libc.kill(tonumber(using.text_from_row(last.rows[1])), support.libc.SIGKILL)
 	world.run(function() return last.ending end)

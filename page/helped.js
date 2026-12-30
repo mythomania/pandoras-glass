@@ -307,7 +307,7 @@ class HelpedField {
 		el.style.background = looks.hex(colors.fill);
 		el.style.borderColor = looks.hex(colors.line);
 		el.style.color = looks.hex(colors.ink);
-		el.style.borderRadius = `${colors.round}px`;
+		el.style.borderRadius = `${colors.corner_radius_px}px`;
 		const glow = halo && halo.width_em > 0 ? `0 0 ${halo.width_em * 1.5}em ${looks.hex(halo.color)}` : "";
 		el.style.textShadow = glow && [glow, glow, glow, glow].join(", ");
 		el.dir = "auto";

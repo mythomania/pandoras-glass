@@ -7,7 +7,7 @@ const [page, made, first, last, show] = process.argv.slice(2);
 const load = (name) => import(resolve(page, name));
 const { line } = await load("line.js");
 const { default: stand_ins } = await load("handed.js");
-const { reader, reading } = await load("object_store/change_tracking.js");
+const { reader, track_reads } = await load("object_store/change_tracking.js");
 
 const PLACES = [
 	["p", "p"], [7, "7"], [true, "true"],
@@ -44,7 +44,7 @@ async function run(seed) {
 	function look() {
 		if (!is_due) return;
 		is_due = false;
-		reading(part, () => {
+		track_reads(part, () => {
 			seen = {
 				of: shown.map((id) => songs.get(id)), ids: songs.ids(), count: songs.titles.count(),
 				found: songs.find(new Set(shown), shown.length > 1 ? 10 : undefined),

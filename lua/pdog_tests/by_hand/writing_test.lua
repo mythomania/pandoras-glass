@@ -11,9 +11,9 @@ local function language_server(world, path, arguments, languages, patience_ms, g
 	local own, work, commands = world.directory(), world.directory(), world.shut_in_commands()
 	local program, list = assert(commands.open(path)), {}
 	for i, one in ipairs(arguments(work.path)) do list[i] = words.raw(one) end
-	if given then list[#list + 1] = { words = {}, places = { commands.place(given, "read") } } end
+	if given then list[#list + 1] = { words = {}, places = { commands.create_path_capability(given, "read") } } end
 	return { path = own.path, folder = world.folder(own.path), helper = require("writing.lsp").helper({ event_loop = world.tools, server_name = "The server", program = program, call = words.call(program.name, {}, list), folder = world.folder(own.path),
-		folder_capability = commands.place(own.path, "read"), work = commands.place(work.path, "write"), languages = languages, patience_ms = patience_ms or 30000 }) }
+		folder_capability = commands.create_path_capability(own.path, "read"), work = commands.create_path_capability(work.path, "write"), languages = languages, patience_ms = patience_ms or 30000 }) }
 end
 local function open(world, own, name, content) return world.value(function(told) return own.helper.open({ name = name, content = content }, told) end) end
 local function problems_of(world, text)
@@ -22,12 +22,12 @@ local function problems_of(world, text)
 	for _ = 1, 40 do
 		local told = world.ask(text.list_problems)
 		if told.discriminator ~= "not now" then
-			assert(told.discriminator == "done", told.why)
+			assert(told.discriminator == "done", told.error_message)
 			problems = told.value
 			break
 		end
 		local is_time = false
-		world.tools.wake(function() is_time = true end, world.tools.now_ms() + (told.again_in_ms or 100))
+		world.tools.schedule(function() is_time = true end, world.tools.now_ms() + (told.again_in_ms or 100))
 		world.run(function() return is_time end)
 	end
 	return assert(problems, "it never said what is wrong")
@@ -125,7 +125,7 @@ tests.a_language_server_gets_only_what_it_is_given = with_world(function(world, 
 	place = world.commands.create_path_capability(folder.path, "write")
 	local loose = require("writing.lsp").helper({ event_loop = world.tools, server_name = "The server", program = assert(world.commands.open(ROOT .. "/bin/luajit")), call = words.call("luajit", {}, {}), folder = world.folder(folder.path), folder_capability = place, work = place, languages = {}, patience_ms = 1000 })
 	local result = world.ask(function(told) return loose.open({ name = "a.txt", content = "" }, told) end)
-	eq(result.discriminator .. result.why, "faileda language server has to be shut in", "not shut in")
+	eq(result.discriminator .. result.error_message, "faileda language server has to be shut in", "not shut in")
 end)
 
 return tests

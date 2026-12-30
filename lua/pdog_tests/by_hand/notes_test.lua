@@ -25,7 +25,7 @@ local function add(world, notebook, title, blocks, properties)
 	return world.value(function(told) return notebooks.add_note(notebook, { discriminator = "new note", title = title, blocks = blocks, properties = properties or {} }, told) end).notes[1]
 end
 local function change(world, notebook, edits) return world.value(function(told) return notebook.change(edits, told) end) end
-local function all_notes(world, notebook, wanted) return world.value(function(told) return results.list_all(function(hear) return notebook.find(wanted or {}, hear) end, told) end) end
+local function all_notes(world, notebook, wanted) return world.value(function(told) return results.list_all(function(hear) return notebook.find_items(wanted or {}, hear) end, told) end) end
 local function titles(world, notebook, wanted)
 	local all = {}
 	for i, one in ipairs(all_notes(world, notebook, wanted)) do all[i] = one.title end
@@ -51,7 +51,7 @@ local function link(page, text, to, is_embedded, block)
 end
 local function values(note, name)
 	local all = {}
-	for _, one in ipairs(note.properties) do if one.name == name then all[#all + 1] = tostring(one.text or one.number or one.is_so) end end
+	for _, one in ipairs(note.properties) do if one.name == name then all[#all + 1] = tostring(one.text or one.number or one.is_true) end end
 	table.sort(all)
 	return table.concat(all, ",")
 end
@@ -68,7 +68,7 @@ local function files_of(path)
 			for _, entry in ipairs(assert(support.files.list(path .. "/" .. before))) do
 				local name, own = entry.name, before .. entry.name
 				if name:sub(1, 1) == "." then name = nil
-				elseif entry.kind == "dir" then look(own .. "/")
+				elseif entry.file_type == "dir" then look(own .. "/")
 				else all[own] = assert(support.files.read_file(path .. "/" .. own)) end
 			end
 		end
@@ -80,7 +80,7 @@ local function put(own, name, content)
 	support.run(5, "mkdir", "-p", (own.path .. "/" .. name):match("^(.*)/"))
 	own.write(name, content)
 end
-local function canvas_reader(world) return require("boards.canvas").reader({ now_ms = world.tools.now_ms, schedule = world.tools.wake, random = world.tools.random, unix_time = function() return NOW end }) end
+local function canvas_reader(world) return require("boards.canvas").reader({ now_ms = world.tools.now_ms, schedule = world.tools.schedule, random = world.tools.random, unix_time = function() return NOW end }) end
 local function in_files(world, open, files)
 	local own, beside = world.directory(), world.directory()
 	for name, content in pairs(files or {}) do put(own, name, content) end
@@ -129,16 +129,16 @@ function IMPLS.our_store(world)
 	-- Its helping processes only end a moment after it's closed, and would make files where the folder is just being removed.
 	world.finally(function()
 		local ends = world.tools.now_ms() + 150
-		world.tools.wake(function() end, ends)
+		world.tools.schedule(function() end, ends)
 		world.run(function() return world.tools.now_ms() >= ends end, function() return "a moment" end)
 	end)
-	local open = require("object_store.open_store")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.wake, files = support.files,
+	local open = require("object_store.open_store")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.schedule, files = support.files,
 		random = world.tools.random, unix_time = world.tools.unix_time, now_ms = world.tools.now_ms, log = function() end })
 	local function start()
 		local keeper = assert(open(path))
 		world.finally(keeper.close)
 		-- As a program does it that shares its store: it looks before whatever it does.
-		local tools = { now_ms = world.tools.now_ms, wake = function(f, at) world.tools.wake(function()
+		local tools = { now_ms = world.tools.now_ms, schedule = function(f, at) world.tools.schedule(function()
 			keeper.notice()
 			f()
 		end, at) end }
@@ -378,7 +378,7 @@ function CHECKS.nothing_is_lost(world, own, eq)
 	local done = {}
 	for i, own_book in ipairs({ book, other }) do own_book.write_down("written down by " .. i, function(result) done[i] = result end) end
 	world.run(function() return done[1] and done[2] end, function() return "both to be written down" end)
-	eq(done[1].discriminator .. done[2].discriminator, "donedone", "both are written: " .. (done[1].why or "") .. (done[2].why or ""))
+	eq(done[1].discriminator .. done[2].discriminator, "donedone", "both are written: " .. (done[1].error_message or "") .. (done[2].error_message or ""))
 	for i = 1, 2 do eq(#all_notes(world, book, property.conditions_from_search_text("written down by " .. i)), 1, "it's there: " .. i) end
 	assert(plain(page_of(world, book, "Two")):find("from somebody else", 1, true), "theirs is there")
 end
@@ -394,16 +394,16 @@ function CHECKS.joining(world, own, eq)
 	local theirs = page_of(world, other, "Both")
 	change(world, other, { { discriminator = "new content", page = theirs, document = edit(theirs, "last", "the end") } })
 	eq(world.ask(function(told) return book.change({ { discriminator = "new content", page = page, document = mine } }, told) end).discriminator, "failed", "not unless it's asked for")
-	local changed = change(world, book, { { discriminator = "new content", page = page, document = mine, joins = true } })
+	local changed = change(world, book, { { discriminator = "new content", page = page, document = mine, should_merge = true } })
 	eq((only(read(world, changed.notes[1])):gsub("\n+", "/")), "1 two three/the end", "both")
 	-- The same place.
 	page, theirs = page_of(world, book, "Both"), page_of(world, other, "Both")
 	mine = edit(page, "1 two", "one or two")
 	change(world, other, { { discriminator = "new content", page = theirs, document = edit(theirs, "1 two", "nothing") } })
 	local before = own.raw()
-	local result = world.ask(function(told) return book.change({ { discriminator = "new content", page = page, document = mine, joins = true } }, told) end)
+	local result = world.ask(function(told) return book.change({ { discriminator = "new content", page = page, document = mine, should_merge = true } }, told) end)
 	eq(result.discriminator, "failed", "both changed that")
-	assert(result.why:find("also changed elsewhere", 1, true), result.why)
+	assert(result.error_message:find("also changed elsewhere", 1, true), result.error_message)
 	same_raw(eq, own.raw(), before, "theirs stays")
 end
 
@@ -420,7 +420,7 @@ function CHECKS.several_new_ones(world, own, eq)
 	last.links = { to(more, "first", { discriminator = "new note", note = first }) }
 	local foreseen = world.value(function(told) return book.foresee({ first, last }, told) end)
 	same_raw(eq, own.raw(), before, "nothing is written")
-	eq(#foreseen.losses, own.only_notes and 1 or 0, "lost: " .. (foreseen.losses[1] and foreseen.losses[1].why or ""))
+	eq(#foreseen.losses, own.only_notes and 1 or 0, "lost: " .. (foreseen.losses[1] and foreseen.losses[1].reason or ""))
 	eq(foreseen.pages[1].note.title .. " " .. #foreseen.pages[1].links .. " " .. #foreseen.pages[2].links, "First " .. (own.tags_are_links and 5 or 4) .. " 1", "as it would be")
 	eq(world.ask(foreseen.pages[1].note.read).discriminator, "failed", "it isn't there")
 	local changed = change(world, book, { first, last })
@@ -533,7 +533,7 @@ function CHECKS.hears_of_changes(world, own, eq)
 	if not book.follow_changes then return end
 	add(world, book, "First", { paragraph("x") })
 	local heard, is_started = {}, false
-	local running = book.follow_changes({ started = function() is_started = true end, interrupted = function(why) error(why) end, heard = function(one) heard[#heard + 1] = one.discriminator .. " " .. one.note.title end })
+	local running = book.follow_changes({ started = function() is_started = true end, interrupted = function(why) error(why) end, on_event = function(one) heard[#heard + 1] = one.discriminator .. " " .. one.note.title end })
 	world.run(function() return is_started end, function() return "following" end)
 	own.type("First", "more")
 	world.run(function() return heard[1] end, function() return "the change" end)
@@ -545,7 +545,7 @@ function CHECKS.hears_of_changes(world, own, eq)
 	world.value(function(told) return notebooks.remove(other, called(world, other, "Second"), told) end)
 	world.run(function() return heard[1] end, function() return "the removal" end)
 	eq(heard[1], "removed Second", "removed")
-	running.stop()
+	running.cancel()
 end
 
 -- What Obsidian says about its links, blocks and tags (https://obsidian.md/help), as it was written there.
@@ -634,7 +634,7 @@ function CHECKS_OF.logseq(world, own, eq)
 	eq(ab.sayings[1].properties[1].name .. " " .. values(ab.sayings[1], "color"), "id [[Fruit]]", "sayings")
 	local task = ab.tasks[1].task
 	eq(task.title .. "|" .. table.concat(task.labels, "|") .. "|" .. task.priority .. "|" .. task.due.unix_seconds, "pick pears|Fruit|of trees, too|normal|" .. (days.clock({ year = 2026, month = 12, day = 26 }, 10, 30, 0) - 3600), "a task")
-	assert(task.comes_back and not task.finish and ab.tasks[2].task.is_done, "it comes back, and nobody here can say when")
+	assert(task.is_recurring and not task.finish and ab.tasks[2].task.is_done, "it comes back, and nobody here can say when")
 	local page = page_of(world, book, "Dec 24th, 2026")
 	local goals = {}
 	for i, one in ipairs(page.links) do
@@ -674,7 +674,7 @@ function CHECKS_OF.org(world, own, eq)
 	eq(values(fruit.note, "tag") .. " " .. values(fruit.note, "alias") .. " " .. values(fruit.note, "rating") .. " " .. values(fruit.note, "author"), "food,garden,work All fruit,Obst 3 Ann Example", "properties")
 	local task = fruit.tasks[1].task
 	eq(task.title .. "|" .. table.concat(task.labels, "|") .. "|" .. task.priority .. "|" .. task.due.unix_seconds, "Pick pears [1/2]|work|high|" .. (days.clock({ year = 2026, month = 12, day = 26 }, 10, 30, 0) - 3600), "a task")
-	assert(task.comes_back and not task.finish and fruit.tasks[2].task.is_done, "it comes back")
+	assert(task.is_recurring and not task.finish and fruit.tasks[2].task.is_done, "it comes back")
 	eq(fruit.tasks[2].task.done_at_unix_seconds, days.clock({ year = 2026, month = 12, day = 25 }, 9, 0, 0) - 3600, "when it was done")
 	eq(values(fruit.sayings[1], "tag") .. " " .. values(fruit.sayings[1], "effort"), "work 0:30", "what is said about a heading")
 	local other = page_of(world, book, "other")
@@ -725,12 +725,12 @@ end
 
 function CHECKS_OF.our_store(world, own, eq)
 	local book = own.notebook
-	local all = { property.tag("a tag, with a comma"), { discriminator = "time", name = "seen", unix_seconds = 1798286400.5 }, { discriminator = "number", name = "seen", number = 0.1 }, { discriminator = "yes or no", name = "good", is_so = false }, { discriminator = "text", name = "Any \"name\"\\ at: all", text = "a\nb" }, { discriminator = "text", name = "seen", text = "1" } }
+	local all = { property.tag("a tag, with a comma"), { discriminator = "time", name = "seen", unix_seconds = 1798286400.5 }, { discriminator = "number", name = "seen", number = 0.1 }, { discriminator = "yes or no", name = "good", is_true = false }, { discriminator = "text", name = "Any \"name\"\\ at: all", text = "a\nb" }, { discriminator = "text", name = "seen", text = "1" } }
 	local note = add(world, book, "Everything", { paragraph("x") }, all)
 	eq(#note.properties, #all, "as many")
 	for _, one in ipairs(all) do
 		local found = false
-		for _, other in ipairs(called(world, own.again(), "Everything").properties) do found = found or other.name == one.name and other.discriminator == one.discriminator and other.text == one.text and other.number == one.number and other.unix_seconds == one.unix_seconds and other.is_so == one.is_true end
+		for _, other in ipairs(called(world, own.again(), "Everything").properties) do found = found or other.name == one.name and other.discriminator == one.discriminator and other.text == one.text and other.number == one.number and other.unix_seconds == one.unix_seconds and other.is_true == one.is_true end
 		assert(found, one.name .. " " .. one.discriminator)
 	end
 	-- Only the thing itself has the title, so nothing else is written.
@@ -773,7 +773,7 @@ function CHECKS_OF.notion(world, own, eq)
 	local short = world.value(function(told) return page.document.change({ { discriminator = "removal", block = page.links[3].block } }, told) end)
 	local result = world.ask(function(told) return book.change({ { discriminator = "new content", page = page, document = short.value } }, told) end)
 	eq(result.discriminator, "failed", "it would be lost")
-	assert(result.why:find("child pages", 1, true), result.why)
+	assert(result.error_message:find("child pages", 1, true), result.error_message)
 	-- Too many requests, and then too many for too long.
 	there.refuse_next = 2
 	eq(#all_notes(world, book), 3, "asked again")
@@ -816,8 +816,8 @@ function CHECKS.moving(world, own, eq)
 	eq(plan.count_notes .. " " .. plan.count_files, "2 " .. (own.notebook.add_file and 1 or 0), "what would be moved")
 	local lost = {}
 	for _, one in ipairs(plan.losses) do
-		assert(one.loss.why ~= "", "why")
-		lost[#lost + 1] = one.title .. ": " .. one.loss.what .. " " .. (one.loss.content or "")
+		assert(one.loss.reason ~= "", "why")
+		lost[#lost + 1] = one.title .. ": " .. one.loss.lost_item_description .. " " .. (one.loss.content or "")
 	end
 	table.sort(lost)
 	eq(table.concat(lost, "\n"), own.moving_loses or "", "what is lost")
@@ -851,7 +851,7 @@ function CHECKS.moving(world, own, eq)
 	-- And back, into an empty vault.
 	local home = IMPLS.obsidian(world)
 	plan = world.value(function(told) return moving.plan(own.again(), home.notebook, told) end)
-	for _, one in ipairs(plan.losses) do error(one.title .. ": " .. one.loss.what .. ": " .. one.loss.why) end
+	for _, one in ipairs(plan.losses) do error(one.title .. ": " .. one.loss.lost_item_description .. ": " .. one.loss.reason) end
 	world.value(plan.move)
 	local returned = home.raw()
 	local prefix = own.has_folder and own.has_folder .. "/" or ""
@@ -866,7 +866,7 @@ function CHECKS.moving(world, own, eq)
 	-- A second time all titles are there; whoever minds gets others.
 	plan = world.value(function(told) return moving.plan(vault.notebook, own.notebook, told) end)
 	local others = 0
-	for _, one in ipairs(plan.losses) do if one.loss.what == "its title" then others = others + 1 end end
+	for _, one in ipairs(plan.losses) do if one.loss.lost_item_description == "its title" then others = others + 1 end end
 	eq(others, own.has_same_titles and 0 or 2, "called another way")
 	world.value(moved.undo)
 	eq(titles(world, own.again()), "", "undone")

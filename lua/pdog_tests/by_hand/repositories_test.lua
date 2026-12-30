@@ -11,12 +11,12 @@ local ANN = { name = "Ann \"Ä\" B.", address = "ann@example.org" }
 local function run(world, program, call, place, environment)
 	local ended, said = nil, ""
 	local function hear(bytes) said = said .. bytes end
-	assert(program:run(call, { directory = place, environment = environment }, { output = hear, said = hear, ended = function(ending) ended = ending end }))
+	assert(program:run(call, { directory = place, environment = environment }, { output = hear, on_stderr = hear, on_exit = function(ending) ended = ending end }))
 	world.run(function() return ended end)
 	assert(ended.code == 0, said)
 end
 local function options(world, path, name, variable)
-	local place = world.commands.place(path, "write")
+	local place = world.commands.create_path_capability(path, "write")
 	return { tools = world.tools, program = assert(world.commands.open(world.need(name, variable))), place = place, folder = world.folder(path), author = ANN }
 end
 
@@ -28,7 +28,7 @@ function IMPLS.with_git(world)
 	run(world, all.program, git.init.call({ git.init.quiet() }), all.place)
 	return { repository = again(), again = again, path = own.path, forbid_ssh = function() all.ssh = nil end, other = function() return IMPLS.with_git(world) end, place_for_source = function()
 		local there = world.directory()
-		run(world, all.program, git.init.call({ git.init.quiet(), git.init.bare() }), world.commands.place(there.path, "write"))
+		run(world, all.program, git.init.call({ git.init.quiet(), git.init.bare() }), world.commands.create_path_capability(there.path, "write"))
 		return there.path
 	end }
 end
@@ -121,7 +121,7 @@ function CHECKS.nothing_is_lost(world, own, eq)
 	change(own, { a = "2", precious = "in no version" })
 	result = world.ask(function(told) return first.bring_back("x", told) end)
 	eq(result.discriminator, "failed")
-	assert(result.why:find("precious", 1, true), result.why)
+	assert(result.error_message:find("precious", 1, true), result.error_message)
 	eq(files(own), "a=2\nprecious=in no version")
 	change(own, { precious = false, ["d/p"] = "in no version" })
 	eq(world.ask(function(told) return first.bring_back("x", told) end).discriminator, "failed")
@@ -139,7 +139,7 @@ function CHECKS.several_at_once(world, own, eq)
 	own.repository.save_version("one", hear("save"))
 	own.repository.save_version("two", hear("save"))
 	own.repository.list_versions(hear("list"))
-	own.repository.list_versions(hear("stopped")).stop()
+	own.repository.list_versions(hear("stopped")).cancel()
 	world.run(function() return #told == 4 end)
 	table.sort(told)
 	eq(table.concat(told, ", "), "list done, save done, save failed, stopped stopped")
@@ -185,7 +185,7 @@ end
 local function fails(world, eq, start, what)
 	local result = world.ask(start)
 	eq(result.discriminator, "failed")
-	if what then assert(result.why:find(what, 1, true), result.why) end
+	if what then assert(result.error_message:find(what, 1, true), result.error_message) end
 end
 
 function CHECKS.what_changed(world, own, eq)
@@ -447,7 +447,7 @@ end
 local function git_over_http(world)
 	local git, there = require("commands.made.git"), world.directory()
 	local program = assert(world.commands.open(world.need("git", "GIT")))
-	run(world, program, git.init.call({ git.init.quiet(), git.init.bare(), git.init.text("r.git") }), world.commands.place(there.path, "write"))
+	run(world, program, git.init.call({ git.init.quiet(), git.init.bare(), git.init.text("r.git") }), world.commands.create_path_capability(there.path, "write"))
 	local logins, close = {}, nil
 	local listen = require("linux.listeners")(support.libc, support.memory, world.sockets, function() end)
 	local listener = assert(listen(0, function(connection)
@@ -467,7 +467,7 @@ local function git_over_http(world)
 						local value = head:match("\r\n" .. name .. ": ([^\r]*)")
 						if value then environment[#environment + 1] = variable .. "=" .. value end
 					end
-					local own = assert(program:run(require("commands.argument_list").call("git", { "http-backend" }, {}), { directory = world.commands.place(there.path, "write"), environment = environment, input = true }, { output = function(bytes) output = output .. bytes end, ended = function()
+					local own = assert(program:run(require("commands.argument_list").call("git", { "http-backend" }, {}), { directory = world.commands.create_path_capability(there.path, "write"), environment = environment, input = true }, { output = function(bytes) output = output .. bytes end, on_exit = function()
 						sent = "HTTP/1.1 " .. (output:match("^Status: ([^\r]*)") or "200 OK") .. "\r\nConnection: close\r\n" .. output
 						connection:watch(handle, "both")
 					end }))
@@ -520,7 +520,7 @@ function CHECKS.a_command_that_the_repository_brings(world, own, eq)
 	own.forbid_ssh()
 	local result = world.ask(world.value(own.again().sources.list)[1].get_versions)
 	eq(result.discriminator, "failed")
-	assert(result.why:find("may not use SSH", 1, true), result.why)
+	assert(result.error_message:find("may not use SSH", 1, true), result.error_message)
 	eq(support.run(5, "test", "-e", own.path .. "/ran"), false)
 end
 

@@ -27,7 +27,7 @@ end
 -- What is laid out is this part of the text, cut where it may be, and lines and y follow on each other.
 local function check(all, text)
 	assert(pieces.get_text(all.content) == text)
-	local seen, at, y = all.seen, all.seen.from_byte, all.seen.from_y
+	local seen, at, y = all.viewport_layout, all.viewport_layout.from_byte, all.viewport_layout.from_y
 	for i, par in ipairs(seen.pars) do
 		eq(par.start, at) eq(par.index, i)
 		assert(par.text == text:sub(at + 1, at + #par.text), "a paragraph shows its text")
@@ -151,7 +151,7 @@ function T.rows_between_paragraphs()
 			while i <= #starts do
 				if random(4) == 0 then
 					local upto = random(2) == 0 and i or math.min(#starts, i + random(6))
-					rows[#rows + 1] = { from = starts[i], to = starts[upto], height = 5 + random(60), name = "row" }
+					rows[#rows + 1] = { start_byte = starts[i], to = starts[upto], height = 5 + random(60), name = "row" }
 					i = upto
 				end
 				i = i + 1
@@ -220,7 +220,7 @@ function T.wrapped_lines_hang_at_their_indentation()
 	eq(whole.lines[#whole.lines].x, 100)
 	local plain = {}
 	for k, v in pairs(style) do plain[k] = v end
-	plain.hangs = nil
+	plain.should_indent_wrapped_lines = nil
 	for _, line in ipairs(layout.new(text, plain):set_width(200).lines) do eq(line.x, 0) end
 end
 
@@ -233,7 +233,7 @@ function T.bold_and_italic_change_only_their_letters()
 	local function faces(par)
 		local out, seen = {}, {}
 		for _, line in ipairs(par.lines) do
-			for _, run in ipairs(line.runs) do
+			for _, run in ipairs(line.glyph_runs) do
 				if not seen[run.face.id] then out[#out + 1], seen[run.face.id] = run.face.id, true end
 			end
 		end

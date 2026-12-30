@@ -37,7 +37,7 @@ local function screen_when(world, own, is_so, what)
 			return is_so(screen)
 		end, LONG_MS, told)
 	end)
-	if result.discriminator ~= "done" then error(("%s isn't there, but: %s: %s"):format(what, result.why or "", last and table.concat(using.texts(last), "|") or ""), 3) end
+	if result.discriminator ~= "done" then error(("%s isn't there, but: %s: %s"):format(what, result.error_message or "", last and table.concat(using.texts(last), "|") or ""), 3) end
 	return result.value
 end
 local function screen_with(world, own, text) return screen_when(world, own, function(screen) return #using.find_text(screen, text) > 0 end, text) end

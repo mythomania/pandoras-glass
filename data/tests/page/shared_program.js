@@ -2,14 +2,14 @@
 import stand_ins from "./handed.js";
 import { live } from "./live.js";
 import stamp from "./stamp.js";
-import { reader, reading } from "./object_store/change_tracking.js";
+import { reader, track_reads } from "./object_store/change_tracking.js";
 
 const problems = [];
 const line = live({ stamp, say: (problem) => problems.push(problem.discriminator) });
 const { songs } = stand_ins(line);
 const shown = document.querySelector("p");
 function show() {
-	const [text] = reading(part, () => {
+	const [text] = track_reads(part, () => {
 		const ids = songs.ids();
 		const titles = ids.discriminator === "here" ? ids.ids.map((id) => songs.get(id)).map((one) => one.discriminator === "here" ? one.song.title : one.discriminator) : [];
 		return `${line.state().why ?? line.state().discriminator}: ${titles.join(", ")}`;

@@ -1,7 +1,7 @@
 -- Which single words Chromium 158 and Firefox 160 take as the value of each property that pages.properties reads, as they said themselves (data/browsers/words.mjs). One that was asked for and that
 -- neither takes is none for a browser either; about any other we don't know. Of values that aren't words, one stands for all of its kind, such as <length>.
 --
---   known_values.asked: Set(String). known_values.taken: by property, Set(String)
+--   browser_css_values.tested_keywords: Set(String). browser_css_values.accepted_keywords_by_property: by property, Set(String)
 local M = {}
 
 local function set(text)

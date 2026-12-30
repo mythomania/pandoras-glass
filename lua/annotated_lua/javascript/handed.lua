@@ -283,7 +283,7 @@ local function new_lua(add)
 		for _, name in ipairs(sorted_keys(one.tags)) do
 			lines[#lines + 1] = tabs .. ("if values.text(f.%s) ~= %q then return values.wrong(\"another text\") end"):format(name, one.tags[name])
 		end
-		lines[#lines + 1] = tabs .. "values.only(f, { " .. table.concat(wanted, ", ") .. " })"
+		lines[#lines + 1] = tabs .. "values.reject_unknown_fields(f, { " .. table.concat(wanted, ", ") .. " })"
 		lines[#lines + 1] = tabs .. "return { " .. table.concat(given, ", ") .. " }"
 	end
 

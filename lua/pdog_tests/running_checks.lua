@@ -58,7 +58,7 @@ function CHECKS.asking_one_that_is_paused_to_end(world, own, eq)
 		local running = one.ask_to_end(function(told) result = told end)
 		wait(world, function() return state(world, one) == "running" end)
 		eq(result, nil)
-		running.stop()
+		running.cancel()
 		world.run(function() return result end)
 		eq(result.discriminator, "unclear")
 		return

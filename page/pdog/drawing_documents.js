@@ -282,7 +282,7 @@ export default function drawing_documents({ documents, color, language_of, pictu
 		});
 		/** @type {Surface} */
 		const surface = {
-			is: () => ({ role: "document", asks, focused: () => void (asks = false) }),
+			is: () => ({ role: "document", is_focus_requested: asks, focused: () => void (asks = false) }),
 			put(one) {
 				node = one;
 				const root = one.shadowRoot ?? one.attachShadow({ mode: "open" });

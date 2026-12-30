@@ -25,7 +25,7 @@ local function on_folder(f) return function()
 	function world.why(start)
 		local result = world.ask(start)
 		assert(result.discriminator == "failed", result.discriminator)
-		return result.why
+		return result.error_message
 	end
 	local ok, trouble = xpcall(function() f(world) end, support.traceback)
 	local closed, why = xpcall(world.close, support.traceback)
@@ -99,7 +99,7 @@ for name, own in pairs(ONE) do
 		-- Given up, nothing has happened.
 		writing = world.value(function(told) return new.replace_in_pieces({ size_bytes = nil }, told) end)
 		world.value(function(told) return writing.write("x", told) end)
-		world.value(writing.give_up)
+		world.value(writing.cancel)
 		eq(read(world, new), "short")
 		new = world.value(function(told) return new.replace(content, told) end)
 		-- A part of it is missing, or isn't what it was.
@@ -148,7 +148,7 @@ for _, kind in ipairs({ "gnu", "pax", "ustar", "v7" }) do
 		eq(all.c.file.is_same_as(all.a.file), true)
 		eq(all.c.file.replace, nil)
 		eq(all.c.file.is_program, true)
-		eq(all.link.leads_to, "../large")
+		eq(all.link.link_target, "../large")
 		-- The one that has the content for all of them goes.
 		world.value(all.a.remove)
 		world.value(function(told) return list(world, top["in"]).b.rename(("b"):rep(120), told) end)
@@ -311,12 +311,12 @@ end)
 M.what_a_change_would_lose = on_folder(function(world)
 	world.shell(ZIP .. "mkdir META-INF; echo 1 > META-INF/MADE.RSA; echo 1 > a.class; zip signed.jar META-INF/MADE.RSA a.class; zip -0 all.zip signed.jar; zip plain.jar a.class")
 	local jar = world.inside("ZIP", world.find("signed.jar"))
-	eq(jar.loses_if_changed[1].what, "its signature")
-	eq(list(world, jar.folder)["a.class"].file.loses_if_changed[1].what, "its signature")
+	eq(jar.loses_if_changed[1].lost_item_description, "its signature")
+	eq(list(world, jar.folder)["a.class"].file.data_losses_on_change[1].lost_item_description, "its signature")
 	eq(#world.inside("ZIP", world.find("plain.jar")).loses_if_changed, 0)
 	local inner = list(world, world.inside("ZIP", world.find("all.zip")).folder)["signed.jar"].file
-	eq(#inner.loses_if_changed, 0)
-	eq(#list(world, world.inside("ZIP", inner).folder)["a.class"].file.loses_if_changed, 1)
+	eq(#inner.data_losses_on_change, 0)
+	eq(#list(world, world.inside("ZIP", inner).folder)["a.class"].file.data_losses_on_change, 1)
 end)
 
 local function number(value, count)
@@ -340,7 +340,7 @@ local function windows_program(signature, appended)
 	return head .. ("\0"):rep(512 - #head) .. section .. appended .. (signature or "")
 end
 local function find(world, inside, name, text)
-	return world.value(function(told) return inside.collection.find({ { discriminator = "text is", name = name, text = text } }, told) end).items
+	return world.value(function(told) return inside.collection.find_items({ { discriminator = "text is", name = name, text = text } }, told) end).items
 end
 
 M.a_program_with_a_zip_behind_it = on_folder(function(world)
@@ -373,7 +373,7 @@ M.a_program_with_a_zip_behind_it = on_folder(function(world)
 
 	world.own.write("setup.exe", windows_program("made up", world.own.read("in.zip")))
 	program = world.inside("Windows program", world.find("setup.exe"))
-	eq(program.loses_if_changed[1].what, "its signature")
+	eq(program.loses_if_changed[1].lost_item_description, "its signature")
 	eq(read(world, find(world, program, "kind", "signature")[1]), "made up")
 
 	eq(which("linux"), "Linux program")

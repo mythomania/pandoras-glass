@@ -16,7 +16,7 @@ local function copy_to(folder)
 	programs.copy(root .. "/lua", folder .. "/lua")
 	for _, within in ipairs({ "/data/", "/data/c/" }) do
 		for _, name in ipairs(programs.names(root .. within)) do
-			if not files.kind(folder .. within .. name) then assert(files.make_link(root .. within .. name, folder .. within .. name)) end
+			if not files.find_file_type(folder .. within .. name) then assert(files.make_link(root .. within .. name, folder .. within .. name)) end
 		end
 	end
 end
