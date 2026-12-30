@@ -443,12 +443,7 @@ return function(outside, start)
 	-- It can be a link, or be in a linked folder, and it doesn't have to be there yet.
 	require("pdog.following_files").new({ files = sys.files, follow = follow, at_of = function(path) return on_disk.folder_at(reach, path) end })(settings_path, function() settings.again() end)
 	local tray_early = nil --: is(tray_early, Optional(starting_tray.TrayStart))
-	local is_dark_early = nil --: is(is_dark_early, Optional(Boolean))
-	sys.hear_shade(function(is_dark)
-		look.by_desktop(is_dark)
-		is_dark_early = is_dark
-		if tray_early then tray_early.shade_changed(is_dark) end
-	end)
+	sys.hear_shade(look.by_desktop)
 	sys.hear_stillness(function(is_still)
 		fonts.be_still(is_still)
 		look.redress()
@@ -659,7 +654,7 @@ return function(outside, start)
 	if desktop_tray then
 		-- Nobody waits for what the menu starts: what went wrong is said beside a window.
 		local nobody = { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(_, why) if why ~= "" then app().say(why) end end } --: is(nobody, asking.Asker)
-		local tray = starting_tray(desktop_tray(), settings, "Pandora's Glass", function()
+		local tray = starting_tray(desktop_tray(), settings, "Pandora's Glass", function() return sys.files.read_file(root .. "/data/built_from_source/windows/pdog.ico") end, log, function()
 			local out = {} --: is(out, List(trays.TrayItem))
 			for i, group in ipairs(shipped.tray) do
 				for place, one in ipairs(app().offered_without_window(group)) do
@@ -671,7 +666,6 @@ return function(outside, start)
 			if id == "find" then return app().asked({}, token) end
 			app().act(id, "", token, nobody, function() end)
 		end)
-		if is_dark_early ~= nil then tray.shade_changed(is_dark_early) end
 		tray_early, switched[#switched + 1] = tray, tray.icon_switch
 	end
 	local hiding = require("pdog.hiding").new({ set_hidden = sys.set_windows_hidden, stage = ways.stage, sound = function() return settings.now().sound.while_windows_hidden.value end })
