@@ -1,10 +1,5 @@
--- The program and the style sheets of a page, as a browser may keep them: each has an address with a hash of what is in it, so what
--- is kept can't be of another program. They hold nothing of the person's, whose things aren't kept by a browser.
---
---   files.new(texts) -> files; texts: by name, such as "songs_page.js", "list.css"
---   files:address(name) -> "songs_page.0f3a….js", for a page that lies beside it
---   files:content(path) -> what web.server's content gives for "/songs_page.0f3a….js", and for "/songs_page.js.map" and such; or nil.
---     A script of another program, which was replaced after the page was sent, is one that loads the page again
+-- Serves the scripts and style sheets of a page so that browsers can cache them: each URL contains a hash of the content, so a cached file
+-- can't belong to another version of the program. These files contain no user data; user data isn't cached.
 local hash = require("web.hash")
 local web_server = require("web.server")
 
@@ -16,6 +11,7 @@ local MEDIA_TYPES = { js = "text/javascript; charset=utf-8", css = "text/css; ch
 local PageFiles = {}
 PageFiles.__index = PageFiles
 
+-- contents_by_file_name: By names such as "songs_page.js" or "list.css". Source maps ("songs_page.js.map") are served without a hash.
 function M.new(contents_by_file_name)
 	--: is(contents_by_file_name, Map(String, String))
 	--: returns(PageFiles)
@@ -38,12 +34,16 @@ function M.new(contents_by_file_name)
 	return setmetatable({ urls_by_file_name = urls_by_file_name, contents_by_path = contents_by_path, script_names = script_names }, PageFiles)
 end
 
+-- Returns the URL relative to the page, such as "songs_page.0f3a….js".
 function PageFiles:get_file_url(file_name)
 	--: is(file_name, String)
 	--: returns(String)
 	return self.urls_by_file_name[file_name] or error("no such file of a page: " .. file_name, 0)
 end
 
+-- Returns the content for a path of a request, or nil if there is none. For a script with an outdated hash, returns a script that reloads
+-- the
+-- page: the program was replaced after the page had been sent.
 function PageFiles:find_content(path)
 	--: is(path, String)
 	--: returns(Optional(web_server.HttpContent))

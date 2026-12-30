@@ -1,19 +1,6 @@
--- JSON (RFC 8259) from strangers, and to them. Stricter than most: no field twice, nothing deeper than DEEPEST, only
--- finite numbers, and only texts that are valid UTF-8, so that a browser and this program can't understand something
--- differently.
---
---   json.read(text) -> value, or nil and why not. A text, a number or a boolean is itself; the others are tables that
---     say which they are, as an empty list and an empty object would be the same: { discriminator = "null" }, { discriminator = "list", items },
---     { discriminator = "object", fields }. text has to be valid UTF-8 already.
---     json.read(text, deepest, pause): deepest: how deep it may be instead of DEEPEST, for what isn't from strangers alone. pause: called between values, as create_step_function has it
---   json.read_in_order(text, deepest): the same, where each object also has `order`: the names of its fields as they come in the text
---   json.read_at(text, at, deepest): the value that begins at this byte, and the first byte after it, for who goes through a long text themselves. The third is why there's no value
---   json.text(s), json.number(n): as JSON; an error if it can't be
---   json.any_text(s): also of what isn't UTF-8, such as the name of a file: each byte that isn't is half of a pair, U+DC00 and the byte, as Python does it (PEP 383)
---   json.read_any(text): json.read, which also reads that
---   json.write(value): the same for any value, with the fields of an object in the order of their names
---   json.write_any(value): json.write, for texts of any bytes; json.read_any reads it
---   json.is_utf8(s)
+-- Parses and serializes JSON (RFC 8259), including untrusted input. Stricter than most parsers, so that a browser and this program can't
+-- interpret the same text differently: rejects duplicate field names, values nested deeper than MAX_DEPTH and numbers that aren't finite.
+-- In a page, page/web/json.js replaces this file.
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -23,12 +10,16 @@ local byte, floor = string.byte, math.floor
 local MAX_DEPTH = 32
 local HUGE = math.huge
 
+-- Strings, numbers and booleans are plain Lua values. The other values are tables with a discriminator, because an empty list and an empty
+-- object would be the same Lua table.
 --: Null = { discriminator = "null" }
 --: JsonArray = { discriminator = "list", items = List(Json) }
+-- field_order: The field names in the order of the text. Only parse_in_order sets it.
 --: JsonObject = { discriminator = "object", fields = Map(String, Json), field_order = Optional(List(String)) }
 --: JsonTableValue = OneOf(Null, JsonArray, JsonObject)
 --: Json = OneOf(String, Number, Boolean, JsonTableValue)
 
+-- Returns whether the text is valid UTF-8.
 function M.is_utf8(text)
 	--: is(text, String)
 	--: returns(Boolean)
@@ -38,8 +29,8 @@ function M.is_utf8(text)
 		if first_byte < 0x80 then
 			position = text:find("[\128-\255]", position) or length + 1
 		else
-			-- What the second byte may be keeps out what is written longer than it has to be, halves of pairs and what is
-			-- above U+10FFFF (The Unicode Standard, table 3-7).
+			-- The range of the second byte excludes overlong encodings, surrogates and code points above U+10FFFF (The Unicode
+			-- Standard, table 3-7).
 			local continuation_count, low, high = 0, 0x80, 0xBF
 			if first_byte >= 0xC2 and first_byte <= 0xDF then continuation_count = 1
 			elseif first_byte >= 0xE0 and first_byte <= 0xEF then continuation_count, low, high = 2, first_byte == 0xE0 and 0xA0 or 0x80, first_byte == 0xED and 0x9F or 0xBF
@@ -74,8 +65,8 @@ local function parse_hex_escape(text, position)
 	return digits and tonumber(digits, 16) or error("a \\u without its four digits", 0)
 end
 
--- Each gives the value that starts at `at`, and where it ends.
--- is_any: also what any_text writes for bytes that aren't UTF-8
+-- This and the other local parse functions return the value that starts at `position`, and the position after it.
+-- allows_escaped_bytes: Accept the escapes that serialize_surrogateescape_text writes for bytes that aren't valid UTF-8.
 local function parse_string(text, position, allows_escaped_bytes)
 	--: is(allows_escaped_bytes, Boolean)
 	--: is(text, String)
@@ -124,7 +115,7 @@ local function parse_number(text, position)
 	return number == 0 and 0 or number, end_position + 1
 end
 
--- pause: called between values, as create_step_function has it.
+-- on_nested_value: Called before each list and object. The body of a create_step_function can pause there.
 --: JsonParseOptions = { allows_escaped_bytes = Boolean, preserves_order = Boolean, on_nested_value = Optional(Function({}, {})) }
 local DEFAULT_OPTIONS, ESCAPED_BYTES_OPTIONS, ORDERED_OPTIONS = { allows_escaped_bytes = false, preserves_order = false, on_nested_value = nil }, { allows_escaped_bytes = true, preserves_order = false, on_nested_value = nil }, { allows_escaped_bytes = false, preserves_order = true, on_nested_value = nil }
 --: is(DEFAULT_OPTIONS, JsonParseOptions); is(ESCAPED_BYTES_OPTIONS, JsonParseOptions); is(ORDERED_OPTIONS, JsonParseOptions)
@@ -218,11 +209,16 @@ local function parse_document(text, max_depth, options)
 	if not is_success then return nil, value_or_error_message end
 	return value_or_error_message, nil
 end
+-- Parses a complete JSON text, which must be valid UTF-8. Returns nil and an error message on failure.
+-- max_depth: Replaces MAX_DEPTH, for input that doesn't come only from untrusted sources.
+-- on_nested_value: See JsonParseOptions.
 function M.parse(text, max_depth, on_nested_value)
 	--: is(text, String); is(max_depth, Optional(Number)); is(on_nested_value, Optional(Function({}, {})))
 	--: returns(Optional(Json), Optional(String))
 	return parse_document(text, max_depth, on_nested_value and { allows_escaped_bytes = false, preserves_order = false, on_nested_value = on_nested_value } or DEFAULT_OPTIONS)
 end
+-- Parses the value that starts at `position`. Returns the value and the position after it, so that a caller can go through a long text
+-- itself. On failure, returns nil, `position` and an error message.
 function M.parse_at(text, position, max_depth)
 	--: is(text, String); is(position, Number); is(max_depth, Optional(Number))
 	--: returns(Optional(Json), Number, Optional(String))
@@ -235,11 +231,13 @@ function M.parse_at(text, position, max_depth)
 	if not is_success then return nil, next_position, value_or_error_message end
 	return value_or_error_message, next_position, nil
 end
+-- Like parse, but also accepts the output of serialize_surrogateescape.
 function M.parse_surrogateescape(text)
 	--: is(text, String)
 	--: returns(Optional(Json), Optional(String))
 	return parse_document(text, nil, ESCAPED_BYTES_OPTIONS)
 end
+-- Like parse, but also sets field_order of each object.
 function M.parse_in_order(text, max_depth)
 	--: is(text, String); is(max_depth, Optional(Number))
 	--: returns(Optional(Json), Optional(String))
@@ -249,6 +247,7 @@ end
 local ESCAPES_BY_CHARACTER = { ['"'] = '\\"', ["\\"] = "\\\\" } --: is(ESCAPES_BY_CHARACTER, Map(String, String))
 for control_code = 0, 31 do ESCAPES_BY_CHARACTER[string.char(control_code)] = ("\\u%04x"):format(control_code) end
 
+-- Returns the text as a JSON string. Raises an error if it isn't valid UTF-8.
 function M.serialize_text(text)
 	--: is(text, String)
 	--: returns(String)
@@ -256,6 +255,8 @@ function M.serialize_text(text)
 	return '"' .. text:gsub('["\\%z\1-\31]', ESCAPES_BY_CHARACTER) .. '"'
 end
 
+-- Returns a string of any bytes, such as a file name, as a JSON string. Each byte that isn't part of valid UTF-8 becomes the lone surrogate
+-- U+DC00 plus the byte, as in Python's surrogateescape (PEP 383).
 function M.serialize_surrogateescape_text(bytes)
 	--: is(bytes, String)
 	--: returns(String)
@@ -280,12 +281,13 @@ function M.serialize_surrogateescape_text(bytes)
 	return '"' .. table.concat(parts) .. '"'
 end
 
+-- Returns the number as JSON. Raises an error if it isn't finite.
 function M.serialize_number(number)
 	--: is(number, Number)
 	--: returns(String)
 	if number ~= number or number == HUGE or number == -HUGE then error("a number that isn't finite", 0) end
 	if number == floor(number) and number > -2 ^ 53 and number < 2 ^ 53 then return ("%d"):format(number) end
-	-- As few digits as give the same number again, so that 50.12 doesn't become 50.119999999999997.
+	-- Uses the shorter form if it gives the same number again, so that 50.12 doesn't become 50.119999999999997.
 	local short_text = ("%.15g"):format(number)
 	return tonumber(short_text) == number and short_text or ("%.17g"):format(number)
 end
@@ -314,11 +316,14 @@ local function serialize_value(value, serialize_string)
 	end
 	return "{" .. table.concat(parts, ",") .. "}"
 end
+-- Returns the value as JSON, with the fields of each object sorted by name. Raises an error for text that isn't valid UTF-8 and for numbers
+-- that aren't finite.
 function M.serialize(value)
 	--: is(value, Json)
 	--: returns(String)
 	return serialize_value(value, M.serialize_text)
 end
+-- Like serialize, but writes texts with serialize_surrogateescape_text. parse_surrogateescape reads the result.
 function M.serialize_surrogateescape(value)
 	--: is(value, Json)
 	--: returns(String)

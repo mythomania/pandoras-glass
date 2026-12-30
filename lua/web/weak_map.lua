@@ -1,6 +1,4 @@
--- What belongs to a thing, without keeping the thing. In a page, page/web/weak_map.js stands for this.
---
---   weak.create() -> a WeakTable: get(key), set(key, value)
+-- A map that doesn't keep its keys alive. In a page, page/web/weak_map.js replaces this file.
 local M = {}
 
 --: function WeakTable(K, V) return { get = Function({ K }, { Optional(V) }), set = Function({ K, V }, {}) } end

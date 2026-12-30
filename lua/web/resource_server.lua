@@ -1,25 +1,10 @@
--- What a device reaches of what it was given, at addresses that are the way there: "home/list/Pictures/list/sea.jpg/file" is what `list` of `home` gives, in it the
--- one that has the key "Pictures", and so on. docs/interfaces.md, "From elsewhere", has the reasons.
+-- Gives one device access to objects by address. A path describes how an object is reached: "home/list/Pictures/list/sea.jpg/file" is the
+-- `file` of the item with the key "sea.jpg" in the `list` of the item "Pictures" in the `list` of `home`. docs/interfaces.md, "From
+-- elsewhere", has the reasons for this design.
 --
---   reaching.new({ begins, log(message), change_key }) -> Reached, for one device; begins: by name, what writes it: function(side) folder_codec.Folder(side).write(home, "home") end
---     change_key() -> another one each time, also after a new start; nil: nothing can be changed from there, and what is there only says what reads
---   reached:get(at, name, query, hear) -> a Running. at: an address; name: of the function that is called, or "": the thing itself, whose answer has its type, too. query: "with=", what it takes as
---     JSON, if it takes something. All else in it only makes the address another one for a browser
---   Answer: status, type and body as HTTP has them; lasts: the same address gives the same for good, as the function is results.Lasting, and each thing that it's
---     about has a hash in its address with the time of its last change in it; holds: what is in it, by what results.Content and Password mark; again_in_seconds: only for a 503
---   reached:content(at, told) -> a Running: told(a Result of a Stream), of a thing that has read_part, such as a file. It's asked for each time, so that it's only found while the device may see it.
---     size_bytes: nil if unknown. tag: names this content for good, or nil. read(from_byte, count_bytes, told): fewer bytes only at its end
---   For whoever shows things in this very program:
---   reached:find(at, told): the Entry of what is there by now, for which the last function on the way is called again. reached:call(at, name, given, hear) -> a Running: any function; given: what it takes, or nil. What comes of one that changes something is at
---     "calls/…", which is there as long as it's kept, and the way to it is never gone again, as that would change something again
---   reached:follow(at, name, hear) -> a Running
---   reached:change(key, at, name, given, hear): as call, but hear gets an Answer, and what comes of it is at "calls/{key}/…"
---   reached:put(at, write) -> the JSON of a thing that is given out without having been asked for there. write(side, at): as its kind's Carried
---   reached:close(): every results.Writing that such a call gave, and that is neither finished nor given up, is given up. Until then it's there, however much else was given out
---   reached:way_of(at, name, given) -> the address of what a function that reads gives. reached:way_beside(at, key) -> that of another one in the same list
---
--- A thing that was given out is kept for a while. If it's no longer there, the way is gone again from where something is, by calling what reads. An address ends in "#" and a
--- hash of what the thing was told with, so that what was done for one doesn't reach another that is at its place now.
+-- Registered objects are cached for a while. An object that is no longer cached is found again by calling the reading methods in its path.
+-- An address ends with "#" and a hash of the object's values, so that a call for one object can't reach another that has taken its place.
+-- The results of changes have paths that begin with "calls/". They can't be found again, as that would repeat the change.
 local resource_addresses = require("web.resource_addresses")
 local codec = require("web.codec")
 local hash = require("web.hash")
@@ -29,20 +14,31 @@ local results = require("results")
 
 local M = {}
 
--- After so many things, those that weren't used since the last time this many came are forgotten. Those that a list gave are found again when they're needed; what a change gave isn't, nor what nothing tells from others beside it,
--- so more of it is kept, and long lists don't push it out. With a file goes about 5 KB.
+-- When this many objects have been added to a cache, those that weren't used since the last time are forgotten. Results of changes, and
+-- objects without a key ("/~" and a number in the path), can't be found again. So they have their own, larger cache, from which long lists
+-- can't displace them. A file takes about 5 KB.
 local MAX_LIST_CACHE_INSERTS, MAX_RESULT_CACHE_INSERTS = 1500, 20000
--- What results.Writing has: it holds something until one of the last two.
+-- The methods of results.ContentWriter. Such an object holds resources until one of the last two is called.
 local CONTENT_WRITER_METHODS = { "write", "finish", "cancel" }
--- Of the hash (hex digits).
 local HASH_DIGITS = 12
 
 --: local Json = json.Json
+-- By name, the functions that write the first objects of all paths, such as
+-- function(endpoint) return folder_codec.Folder(endpoint).write(home, "home") end.
 --: RootWriters = Map(String, Function({ codec.Endpoint }, { String }))
+-- is_response_immutable: The address always has the same response: the method is marked results.ImmutableResult, and the hashes in the
+-- address
+--   include when the objects were last changed.
+-- retry_after_seconds: Only for a 503.
 --: HttpResponse = { status = Number, response_content_type = String, body = String, response_sensitivity = codec.Sensitivity, is_response_immutable = Boolean, retry_after_seconds = Optional(Number) }
+-- size_bytes: nil if unknown.
+-- content_tag: Identifies this version of the content, or nil.
+-- read_byte_range(start_offset, byte_count, callback): Returns fewer bytes only at the end of the content.
 --: ContentReader = { size_bytes = Optional(Number), content_tag = Optional(String), read_byte_range = Function({ Number, Number, results.ResultCallback(String) }, { results.Operation }) }
+-- create_change_key: Returns a new key each time, also after a restart of the program. If nil, the device can only read, and objects only
+--   list the methods that read.
 --: ResourceServerOptions = { root_writers = RootWriters, log = Function({ String }, {}), create_change_key = Optional(Function({}, { String })) }
--- is_dated: when it was changed is in the hash.
+-- includes_change_time: values_hash depends on the time of the last change.
 --: CachedObject = { registered_object = codec.RegisteredObject, values_hash = String, includes_change_time = Boolean }
 --: GenerationCache = { current_generation = Map(String, CachedObject), previous_generation = Map(String, CachedObject), insert_count = Number, max_insert_count = Number }
 
@@ -67,7 +63,8 @@ local function find_cached_object(self, path)
 	return cached_object
 end
 
--- So that the next one who goes there asks for it anew. Returns whether that can lead to it again: not to a result that is only kept here, nor to what is being written.
+-- Removes an object from the cache, so that it is requested again. Returns false if it couldn't be found again: objects without a key,
+-- the first objects of paths, and writers that are still open.
 local function forget_object(self, path)
 	--: is(self, ResourceServer)
 	--: is(path, String)
@@ -96,7 +93,7 @@ function M.new(options)
 			--: is(method_names_json, List(String))
 			if fields_json ~= "" then values_hash = hash.hex_from_bytes(hash.sha256(fields_json)):sub(1, HASH_DIGITS)
 			elseif path:find("/~%d+$") then
-				-- Nothing tells it from another one at the same place.
+				-- Nothing distinguishes the object from another one that gets the same path later.
 				server.unkeyed_object_count = server.unkeyed_object_count + 1
 				values_hash = ("n%d"):format(server.unkeyed_object_count)
 			end
@@ -131,7 +128,7 @@ end
 
 local NOT_FOUND_MESSAGE = "It no longer exists."
 
--- Makes sure that what is at an address is there, and tells its entry.
+-- Finds the object at an address, and calls the methods in its path if it isn't cached.
 local function resolve_address(self, address, operation_sequence, callback)
 	--: is(self, ResourceServer)
 	--: is(address, String)
@@ -140,7 +137,7 @@ local function resolve_address(self, address, operation_sequence, callback)
 	--: returns()
 	local path, values_hash = address:match("^([^#]*)#?(.*)$")
 	if not path then return callback(results.failed(NOT_FOUND_MESSAGE)) end
-	-- How many parts of what a function gives were asked for on this way.
+	-- requested_page_counts: By the path of a list, how many of its pages have been requested.
 	local requested_page_counts, requested_item_paths = {}, {}
 	--: is(requested_page_counts, Map(String, Number)); is(requested_item_paths, Set(String))
 	local function run_next_step()
@@ -151,7 +148,7 @@ local function resolve_address(self, address, operation_sequence, callback)
 			return callback(results.success(cached_object.registered_object))
 		end
 		if path:find("/~", 1, true) then return callback(results.failed("The computer no longer has this result. Reload to get it again.")) end
-		-- The last thing on the way that is there, and the part after it.
+		-- Find the nearest ancestor that is cached, and continue with the method after it.
 		local ancestor_path, ancestor = path, nil
 		--: is(ancestor, Optional(CachedObject))
 		while not ancestor do
@@ -178,7 +175,7 @@ local function resolve_address(self, address, operation_sequence, callback)
 			remote_method, argument_text = last_page and last_page.registered_object.remote_methods.list_more or nil, ""
 		end
 		if not remote_method or remote_method.side_effects ~= "reads" then return callback(results.failed(NOT_FOUND_MESSAGE)) end
-		-- One of a list by its key.
+		-- Request a list item directly by its key if the list supports it.
 		local item_key = remote_method.item_method_name and path:sub(#method_path + 2):match("^[^/]+")
 		local item_method = item_key and ancestor.registered_object.remote_methods[remote_method.item_method_name or ""]
 		if item_key and item_method then
@@ -202,7 +199,7 @@ local function resolve_address(self, address, operation_sequence, callback)
 	run_next_step()
 end
 
--- The addresses of all things in what a function is given.
+-- Collects the addresses of all objects in an argument.
 local function collect_addresses(value, found_addresses)
 	--: is(value, Json)
 	--: is(found_addresses, List(String))
@@ -239,8 +236,9 @@ local function http_response_from_result(result, is_immutable)
 	return { status = STATUS_BY_DISCRIMINATOR[result.discriminator] or 500, response_content_type = "application/json", body = '{"discriminator":' .. json.serialize_text(result.discriminator) .. error_json .. retry_json .. "}", response_sensitivity = "content", is_response_immutable = false, retry_after_seconds = retry_after_seconds }
 end
 
--- Goes to an address and to those of all things in what is given there, and then: act(entry, is_dated). is_dated: each of them has a hash that says which one it is. What a
--- device begins at has none, as it's no other one later.
+-- Finds the object at an address and all objects in the argument. The Boolean passed to on_resolved is whether the hashes of all these
+-- addresses include the time of the last change. The first object of a path has no hash, but it can't be replaced, so it counts as well if
+-- the argument contains objects.
 local function resolve_with_argument(self, address, argument, operation_sequence, on_error, on_resolved)
 	--: is(self, ResourceServer)
 	--: is(address, String)
@@ -267,7 +265,7 @@ local function resolve_with_argument(self, address, argument, operation_sequence
 	resolve_next(1)
 end
 
--- change_way: where what comes of a change is; nil: it can't change anything.
+-- change_path: The path for the result of a change. If nil, only reading is allowed.
 local function call_method(self, address, method_name, argument, change_path, callback)
 	--: is(self, ResourceServer)
 	--: is(address, String)
@@ -291,13 +289,13 @@ local function call_method(self, address, method_name, argument, change_path, ca
 		if method_name == "" then return callback({ discriminator = "done", value = registered_object.object_json, sensitivity = registered_object.sensitivity }, false) end
 		local remote_method = registered_object.remote_methods[method_name]
 		if not remote_method then
-			-- An address without a hash is of whatever is there now, and what is kept of it can be from before: a program that has been paused since can go on.
+			-- An address without a hash means the current object, and the cached one can be outdated: a paused program can continue by now.
 			if is_retry or address:find("#", 1, true) or not forget_object(self, address) then return fail(results.failed("This isn't supported.")) end
 			is_retry = true
 			return resolve()
 		end
 		local result_path = change_path
-		-- What a change is given can be a whole file, and isn't in its address.
+		-- The address of a change's result doesn't contain the argument, which can be a whole file.
 		if remote_method.side_effects == "reads" then result_path = resource_addresses.create_call_address(registered_object.address, method_name, argument) end
 		local known_result_path = result_path
 		if not known_result_path then return fail(results.failed("This device can only read.")) end
@@ -322,6 +320,8 @@ local function call_method(self, address, method_name, argument, change_path, ca
 	return operation_sequence.operation
 end
 
+-- Handles a request that reads. An empty method_name requests the object itself, and the response includes its type.
+-- query: The argument as JSON in "with=", if any. Everything else is ignored, so a page can add to it to get a different URL.
 function ResourceServer:handle_get(address, method_name, query, callback)
 	--: is(address, String)
 	--: is(method_name, String)
@@ -343,7 +343,7 @@ function ResourceServer:handle_get(address, method_name, query, callback)
 		return { cancel = function() end }
 	end
 	if method_name == "" then
-		-- What is there by now, and of which type, as nothing else says that to a page.
+		-- Request the current object, and include its type, which a page can't know otherwise.
 		return self:reload_object(address, function(result)
 			if result.discriminator ~= "done" then return send_result(result, false) end
 			local registered_object = result.value
@@ -353,6 +353,8 @@ function ResourceServer:handle_get(address, method_name, query, callback)
 	return call_method(self, address, method_name, argument, nil, send_result)
 end
 
+-- Opens the content of an object that has read_part, such as a file. Call this for each request, so that a device can't read an object that
+-- it can no longer access.
 function ResourceServer:open_content(address, callback)
 	--: is(self, ResourceServer); is(address, String); is(callback, results.ResultCallback(ContentReader))
 	--: returns(results.Operation)
@@ -365,7 +367,7 @@ function ResourceServer:open_content(address, callback)
 		local object_value, cached_object = json.parse_surrogateescape(registered_object.object_json), find_cached_object(self, address:match("^[^#]*") or "")
 		local size_bytes = type(object_value) == "table" and object_value.discriminator == "object" and object_value.fields.size_bytes or nil
 		local content_reader = { size_bytes = type(size_bytes) == "number" and size_bytes or nil, content_tag = cached_object and cached_object.includes_change_time and cached_object.values_hash ~= "" and cached_object.values_hash or nil, read_byte_range = function(start_offset, byte_count, on_bytes)
-			-- Bytes have no things in them, which would need an address.
+			-- The result path can be empty because bytes contain no objects.
 			return read_part_method.call({ discriminator = "object", fields = { from_byte = start_offset, count_bytes = byte_count } }, "", function(part_result)
 				if part_result.discriminator == "bytes" then return on_bytes(results.success(part_result.bytes)) end
 				if part_result.discriminator == "done" then return on_bytes(results.failed("The response has no content.")) end
@@ -377,7 +379,8 @@ function ResourceServer:open_content(address, callback)
 	return operation_sequence.operation
 end
 
--- What is at an address is given out without being asked for there, and its JSON returned: as if the list that it's in had been read. write: of the kind's Carried.
+-- Gives an object an address as if the list that contains it had been read. Returns its JSON.
+-- write_resource(endpoint, path): As a JsonCodec's write.
 function ResourceServer:publish_resource(path, write_resource)
 	--: is(self, ResourceServer); is(path, String); is(write_resource, Function({ codec.Endpoint, String }, { String }))
 	--: returns(Optional(String))
@@ -387,12 +390,12 @@ function ResourceServer:publish_resource(path, write_resource)
 	return write_resource(endpoint, path)
 end
 
--- Forgets a thing and what it's a part of, up to what a function gave, so that this function is called again.
+-- Forgets an object and its ancestors up to the result of a method, so that this method is called again.
 local function forget_ancestors(self, path)
 	--: is(self, ResourceServer)
 	--: is(path, String)
 	--: returns()
-	-- What came of a change can't be had again, nor what nothing tells from others beside it.
+	-- Results of changes and objects without a key can't be found again.
 	if path:sub(1, 6) == "calls/" or path:find("/~", 1, true) then return end
 	while true do
 		local cache = get_cache(self, path)
@@ -405,6 +408,7 @@ local function forget_ancestors(self, path)
 	end
 end
 
+-- Finds the object that is at the address now, by calling the last method in its path again.
 function ResourceServer:reload_object(address, callback)
 	--: is(address, String)
 	--: is(callback, results.ResultCallback(codec.RegisteredObject))
@@ -415,6 +419,7 @@ function ResourceServer:reload_object(address, callback)
 	return operation_sequence.operation
 end
 
+-- Calls any method, for viewers in this program. The result of a change gets a path that begins with "calls/".
 function ResourceServer:call(address, method_name, argument, callback)
 	--: is(address, String); is(method_name, String); is(argument, Optional(Json)); is(callback, Function({ codec.EncodedResult }, {}))
 	--: returns(results.Operation)
@@ -422,6 +427,7 @@ function ResourceServer:call(address, method_name, argument, callback)
 	return call_method(self, address, method_name, argument, create_change_key and "calls/" .. create_change_key(), callback)
 end
 
+-- Like call, but returns an HTTP response. The result gets the path "calls/{call_key}".
 function ResourceServer:handle_post(call_key, address, method_name, argument, callback)
 	--: is(call_key, String)
 	--: is(callback, Function({ HttpResponse }, {}))
@@ -430,6 +436,7 @@ function ResourceServer:handle_post(call_key, address, method_name, argument, ca
 	return call_method(self, address, method_name, argument, self.create_change_key and "calls/" .. call_key or nil, function(result) callback(http_response_from_result(result, false)) end)
 end
 
+-- Cancels every results.ContentWriter that is neither finished nor canceled.
 function ResourceServer:close()
 	local content_writers = self.content_writers
 	self.content_writers = {}

@@ -1,11 +1,11 @@
--- What was seen before, at once, and then what is there now. In a page, where asking takes long and something can be kept, page/web/stale_while_revalidate.js stands for this.
---
---   kept.both(call, told): call(told): one that only reads, such as folder.list. told(result, is_old): is_old: from the last time, and maybe no longer so. It comes
---     only if it's kept, and never after the new one. Returns the Running of the new one
+-- Requests data and shows the cached result until the current one arrives. This version, for windows, has no cache. In a page,
+-- page/web/stale_while_revalidate.js replaces it, because requests take longer there and the browser has a cache.
 local results = require("results")
 
 local M = {}
 
+-- Starts a request that only reads, such as folder.list. The Boolean passed to `callback` is whether the result comes from the cache and
+-- may be outdated. A cached result never comes after the current one. Returns the operation of the current request.
 function M.request_cached_then_current(start_request, callback)
 	--: is(start_request, Function({ results.ResultCallback(T) }, { results.Operation }))
 	--: is(callback, Function({ results.Result(T), Boolean }, {}))

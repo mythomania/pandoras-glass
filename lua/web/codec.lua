@@ -1,25 +1,9 @@
--- How the values of an interface get from the computer to a page and back: a value is copied, and a thing with functions becomes the address where they can be
--- called. What a `find_one` tells by its key has an address too, also without functions: it is a thing of that list, such as a row (search.item_list). lua/web/codecs_from_annotations/write_codecs.lua makes a module for each interface with what is here, such as lua/folders/folder_codec.lua. docs/interfaces.md, "From elsewhere",
--- has the reasons.
---
--- Both sides use the same modules, in the page as JavaScript. A Carried(T) says how one type is written as JSON and read:
---   write(value, way): way: where this value is, as a beginning of the addresses of all things in it
---   read(json): an error if it's something else, as it comes from strangers
---   key(value): what results.Key marks: by what it's found again among others; nil if nothing does
---   bytes(value): for what is sent as it is if it's all of an answer; nil: as JSON
---   version: another one if the types are others
---
---   Side: what is different on the two sides, handed to the modules
---     add(way, type, values, calls) -> the Entry of a thing that is given out; only on the computer. type: what it is, such as "folders.folder.Folder". values: its fields as JSON, `"name":"a","size_bytes":3`
---     find(at) -> the Entry that has this address, or nil; only on the computer
---     step(way, key, number) -> the way of one in a list; only on the computer. key: nil: only its number is known
---     ask(asked, hear) -> a Running; only in the page. Asked: given: JSON, or nil; version: of the answer's type, or "" for what can't change
---     follow(at, name, hear) -> a Running; only in the page. nil: it can't follow anything yet
---   Entry: at: its address; type: as it was added; text: the whole thing as JSON; calls: what can be called there; holds: what is in the text
---   Callable: one: what else can be called there, for what tells a list: given a key it tells that one of these, so that nobody has to go through all. does: as the interface marks it. destroys: that it's marked Destructive, too. lasts: that it's Lasting. follow(way, hear): for one that is followed; call only says so then. call(given, way, hear): way: that of what it tells
---   Told, Heard: a Result whose value is JSON. "bytes": it's done, with these. holds: what is in it, by what results.Content and Password mark
---   Followed: what a Follower hears, whose value is JSON
---   M.holds() -> what was written since M.begin()
+-- Encodes the values of an interface as JSON and decodes them, so that a page can use the objects of the computer. Plain data is copied. An
+-- object with functions becomes a reference to an address where its methods can be called. So does an object without functions that the
+-- interface's find_one(key) returns, such as a row of search.item_list.
+-- lua/web/codecs_from_annotations/write_codecs.lua generates the codecs of each interface, such as lua/folders/folder_codec.lua. The
+-- computer and the page, there compiled to JavaScript, use the same codecs with different endpoints. docs/interfaces.md, "From elsewhere",
+-- has the reasons for this design.
 local json = require("web.json")
 local results = require("results")
 local json_validation = require("web.json_validation")
@@ -27,31 +11,57 @@ local json_validation = require("web.json_validation")
 local M = {}
 
 --: local Json = json.Json
+-- As the method is marked in the interface: results.ReadOnly, results.Idempotent, or neither.
 --: SideEffects = OneOf("reads", "can repeat", "changes")
+-- What the JSON contains, as results.Content and results.Password mark it.
 --: Sensitivity = OneOf("nothing private", "content", "a password")
+-- value: JSON.
 --: EncodedSuccess = { discriminator = "done", value = String, sensitivity = Sensitivity }
+-- The result is sent as these bytes instead of as JSON.
 --: BytesSuccess = { discriminator = "bytes", bytes = String, sensitivity = Sensitivity }
 --: EncodedResult = OneOf(EncodedSuccess, BytesSuccess, results.Failed, results.Unavailable, results.UnknownOutcome, results.Canceled)
 --: EncodedEvent = { discriminator = "heard", value = String, sensitivity = Sensitivity }
 --: SubscriptionStarted = { discriminator = "started", can_have_missed_events = Boolean }
 --: SubscriptionInterrupted = { discriminator = "interrupted", error_message = String }
 --: EncodedSubscriptionEvent = OneOf(EncodedEvent, SubscriptionStarted, SubscriptionInterrupted)
+-- item_method_name: For a method that returns a list: the method that returns one item of it by key, so that finding an item doesn't need
+-- the
+--   whole list.
+-- can_destroy_data: Marked results.Destructive.
+-- is_immutable: Marked results.ImmutableResult.
+-- call(argument, result_path, callback): result_path is the path of the result, below which the objects in it get their addresses.
+-- subscribe_to_events(result_path, callback): Only for methods that report events. `call` fails for these.
 --: RemoteMethod = { side_effects = SideEffects, item_method_name = Optional(String), can_destroy_data = Optional(Boolean), is_immutable = Optional(Boolean), call = Function({ Optional(Json), String, Function({ EncodedResult }, {}) }, { results.Operation }), subscribe_to_events = Optional(Function({ String, Function({ EncodedSubscriptionEvent }, {}) }, { results.Operation })) }
+-- type_name: Such as "folders.folder.Folder".
+-- object_json: The complete object, with its address and the names of its methods.
 --: RegisteredObject = { address = String, type_name = String, object_json = String, sensitivity = Sensitivity, remote_methods = Map(String, RemoteMethod) }
+-- types_hash: Of the result's type, or "" if the type can't change.
 --: CallRequest = { address = String, name = String, side_effects = SideEffects, argument_json = Optional(String), types_hash = String }
--- type: of a thing that was asked for by its address.
+-- type_name: Only for an object that was requested by its address.
 --: DecodedSuccess = { discriminator = "done", value = Optional(Json), type_name = Optional(String) }
 --: DecodedResult = OneOf(DecodedSuccess, results.Failed, results.Unavailable, results.UnknownOutcome, results.Canceled)
 --: DecodedEvent = { discriminator = "heard", value = Json }
 --: DecodedSubscriptionEvent = OneOf(DecodedEvent, SubscriptionStarted, SubscriptionInterrupted)
+-- What differs between the computer and the page.
+-- register_object(path, type_name, fields_json, remote_methods): Gives an object an address. Only on the computer. fields_json is like
+--   `"name":"a","size_bytes":3`.
+-- find_object(address): Returns the registered object, or nil. Only on the computer.
+-- create_item_path(path, key, item_number): Returns the path of a list item. Only on the computer. The number is used if key is nil.
+-- send_request: Only in the page.
+-- subscribe_to_events(address, method_name, callback): Only in the page. nil if the page doesn't support subscriptions.
 --: Endpoint = { register_object = Function({ String, String, String, Map(String, RemoteMethod) }, { RegisteredObject }), find_object = Function({ String }, { Optional(RegisteredObject) }), create_item_path = Function({ String, Optional(String), Number }, { String }), send_request = Function({ CallRequest, Function({ DecodedResult }, {}) }, { results.Operation }), subscribe_to_events = Optional(Function({ String, String, Function({ DecodedSubscriptionEvent }, {}) }, { results.Operation })) }
+-- write(value, path): Returns the value as JSON. `path` is the path of the value, below which the objects in it get their addresses.
+-- read(json_value): Returns the value. Raises an error for another type, because the JSON is untrusted.
+-- key_from_value(value): Returns the field marked results.Key, or nil if the type has none.
+-- types_hash: Changes when the types change.
+-- bytes_from_value: If not nil, a result that consists only of this value is sent as these bytes instead of as JSON.
 --: function JsonCodec(T) return { write = Function({ T, String }, { String }), read = Function({ Optional(Json) }, { T }), key_from_value = Function({ T }, { Optional(String) }), types_hash = String, bytes_from_value = Optional(Function({ T }, { String })) } end
 
 local function reject_object() error("this holds a thing that isn't data", 0) end
--- For what is only data, such as to keep it.
+-- For types that only contain data, such as to save them as JSON. Raises an error if the value contains an object with functions.
 M.DATA_ONLY_ENDPOINT = { register_object = reject_object, find_object = function() return nil end, create_item_path = function(path, key) return path .. "/" .. (key or "") end, send_request = reject_object, subscribe_to_events = nil } --: is(M.DATA_ONLY_ENDPOINT, Endpoint)
 
--- Writing one answer never waits for anything, so this belongs to one at a time.
+-- The highest sensitivity since reset_sensitivity(). One variable is enough, because nothing else is written before a result is complete.
 local current_sensitivity = "nothing private" --: is(current_sensitivity, Sensitivity)
 function M.reset_sensitivity() current_sensitivity = "nothing private" end
 function M.get_sensitivity()
@@ -93,7 +103,7 @@ M.login = { write = function(value) return '{"user_name":' .. json.serialize_sur
 	return { user_name = json_validation.expect_text(f.user_name), password = json_validation.expect_text(f.password) }
 end, key_from_value = no_key, types_hash = "" } --: is(M.login, JsonCodec(results.Credentials))
 
--- A field of a record: nothing if it's nil.
+-- Returns the field of a JSON object, or "" if the value is nil. join_fields skips "".
 function M.serialize_field(name, value_json)
 	--: is(name, String)
 	--: is(value_json, String)
@@ -162,7 +172,8 @@ function M.with_data_losses(value_codec, endpoint)
 	end, key_from_value = no_key, types_hash = value_codec.types_hash }
 end
 
--- A reference to a thing that came from the computer. fields: those that tell it from others in a OneOf
+-- Returns the JSON with which a page refers to an object of the computer.
+-- fields: The fields that distinguish the object's type from the others of a OneOf.
 function M.serialize_reference(address, fields)
 	--: is(address, String)
 	--: is(fields, List(String))
@@ -172,7 +183,7 @@ function M.serialize_reference(address, fields)
 	return "{" .. M.join_fields(all_fields) .. "}"
 end
 
--- What a thing can, as the computer said it.
+-- Returns the set of method names from the `can` field of an object.
 function M.read_method_names(value)
 	--: is(value, Optional(Json))
 	--: returns(Map(String, Boolean))
@@ -181,7 +192,7 @@ function M.read_method_names(value)
 	return method_names
 end
 
--- Whether two are known to be the same one: at the same place, and as it was. at: nil if it isn't from the computer.
+-- Returns whether both addresses are of the same object with the same values. An address is nil if the object isn't from the computer.
 function M.is_same_address(address, other_address)
 	--: is(address, Optional(String))
 	--: is(other_address, Optional(String))
@@ -189,7 +200,7 @@ function M.is_same_address(address, other_address)
 	return address ~= nil and address == other_address
 end
 
--- On the computer: a call that somebody far away made.
+-- On the computer: calls a method for a page and encodes the result.
 function M.serve_call(call, value_codec, path, callback)
 	--: is(call, Function({ results.ResultCallback(T) }, { results.Operation }))
 	--: is(value_codec, JsonCodec(T))
@@ -206,7 +217,7 @@ function M.serve_call(call, value_codec, path, callback)
 	end)
 end
 
--- What is followed can't be called.
+-- The `call` of a RemoteMethod that only reports events.
 function M.reject_subscription_only_call(_, _, callback)
 	--: is(_, Optional(Json)); is(_, String); is(callback, Function({ EncodedResult }, {}))
 	--: returns(results.Operation)
@@ -214,7 +225,7 @@ function M.reject_subscription_only_call(_, _, callback)
 	return { cancel = function() end }
 end
 
--- On the computer: somebody far away follows.
+-- On the computer: subscribes to events for a page and encodes them.
 function M.serve_subscription(subscribe, event_codec, path, callback)
 	--: is(subscribe, Function({ results.EventListener(T) }, { results.Operation }))
 	--: is(event_codec, JsonCodec(T))
@@ -229,7 +240,7 @@ function M.serve_subscription(subscribe, event_codec, path, callback)
 		end })
 end
 
--- In the page: follows what is there.
+-- In the page: subscribes to the events of an object on the computer.
 function M.subscribe_to_remote_events(endpoint, address, name, event_codec, listener)
 	--: is(endpoint, Endpoint)
 	--: is(address, String)
@@ -254,7 +265,7 @@ function M.subscribe_to_remote_events(endpoint, address, name, event_codec, list
 	end)
 end
 
--- In the page: calls what is there. given: JSON, or nil.
+-- In the page: calls a method of an object on the computer.
 function M.call_remote_method(endpoint, address, name, side_effects, argument_json, value_codec, callback)
 	--: is(endpoint, Endpoint)
 	--: is(address, String)
@@ -274,7 +285,8 @@ function M.call_remote_method(endpoint, address, name, side_effects, argument_js
 	end)
 end
 
--- A list in parts. The way of the next part is that of the list with "+" after it, so that what is in it has the same way whichever part it's in.
+-- A page of a longer list. The path of the next page is that of the list followed by "+". The paths of the items don't contain the "+", so
+-- they don't depend on the page.
 function M.list_page(item_codec, endpoint)
 	--: is(item_codec, JsonCodec(T))
 	--: is(endpoint, Endpoint)

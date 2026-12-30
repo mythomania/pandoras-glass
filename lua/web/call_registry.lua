@@ -1,20 +1,10 @@
--- What one device asks for over HTTP, and what became of it: a change that breaks isn't done a second time, and the device can find out how it ended. An answer that
--- takes long doesn't keep its connection. docs/interfaces.md, "When the connection breaks", has the reasons.
+-- Tracks the HTTP requests of one device and their responses. A change isn't repeated if the connection breaks: the device can find out the
+-- result with the key of the request. A slow response doesn't block its connection. docs/interfaces.md, "When the connection breaks", has
+-- the reasons for this design.
 --
---   calls.new({ reached, now_ms(), random(count), began_ms, soon() }) -> Calls; reached: web.resource_server's, of the device. began_ms: since when it's certain that a key that
---     isn't known never came: the start of the program. soon(): turn has to be called in the next turn of the program
---   All `hear` get an Answer once, now or later, and what they return ends that: nobody hears of it any more. is_patient: they wait as long as it takes. Otherwise, after 5 s, they
---     hear of a 202 with { "discriminator": "later", "call": key }, and wait(key) says when it's there
---   calls:read(at, name, query, is_patient, hear): what only reads. It's stopped if nobody wants it any more. After a 202, the same question gets the answer that has come
---   calls:change(key, at, name, given, is_patient, hear): anything. key: 32 hex digits, of who asks; one that came before isn't done again, but has the same answer
---   calls:find(key, is_patient, hear): what became of it. A 404 with { "discriminator": "unknown", "knows_ms" }: it never came, if it was sent less than so many ms ago, and it isn't done if
---     it comes now
---   calls:stop(key)
---   calls:wait(key, { ready(), progress(Progress) }) -> a function that ends it. ready: it's there, or nobody knows it
---   calls:follow(at, name, hear) -> a Running, as reached:follow
---   calls:content(at, told) -> a Running, as reached:content
---   calls:used(): the device is there. calls:turn() -> after how many ms it has to be called again, or nil. calls:is_gone(): nobody was there for an hour, and nothing is under way
---   calls:close(): what a page began to write and didn't finish is given up
+-- The callbacks of handle_read, handle_change and find_response are called once, now or later. The returned function cancels the callback.
+-- If is_patient is false and there is no response after ACCEPTED_RESPONSE_DELAY_MS, the response is a 202 with { "discriminator": "later",
+-- "call": key }, and wait_for_completion(key) reports when the real one is ready.
 local hash = require("web.hash")
 local json = require("web.json")
 local resource_server = require("web.resource_server")
@@ -23,9 +13,9 @@ local results = require("results")
 local M = {}
 
 local ACCEPTED_RESPONSE_DELAY_MS = 5000
--- For how long what became of a change is known, and what it gave is there, when nobody comes any more; and how long an answer that was late waits for who asked.
+-- CALL_RETENTION_MS: How long the response of a change stays available, and how long the registry of an unused device is kept.
+-- UNCLAIMED_RESPONSE_RETENTION_MS: How long the response of a read is kept for a page that got a 202 for it.
 local CALL_RETENTION_MS, UNCLAIMED_RESPONSE_RETENTION_MS = 60 * 60 * 1000, 60 * 1000
--- Under way at once.
 local MAX_RUNNING_CALLS = 256
 
 --: local Json = json.Json
@@ -35,8 +25,11 @@ local MAX_RUNNING_CALLS = 256
 --: HttpResponseCallback = Function({ HttpResponse }, {})
 --: CompletionListener = { on_call_finished = Function({}, {}), on_call_progress = Function({ Progress }, {}) }
 --: PendingResponse = { send_http_response = HttpResponseCallback, accepted_response_at_ms = Optional(Number) }
--- question: of one that only reads; nil: of a change. forgets_at: when nobody can want it any more; nil: as long as it's under way or somebody waits
+-- read_request: Identifies the request if it only reads, nil for a change.
+-- expires_at_ms: nil while the call is running or somebody waits for it.
 --: TrackedCall = { call_key = String, read_request = Optional(String), is_accepted_response_sent = Boolean, running_operation = Optional(Operation), call_response = Optional(HttpResponse), pending_responses = List(PendingResponse), completion_listeners = List(CompletionListener), expires_at_ms = Optional(Number) }
+-- program_started_at_ms: No call from before this time is known.
+-- schedule_processing(): Has to make the event loop call process_pending_work() soon.
 --: CallRegistryOptions = { resource_server = resource_server.ResourceServer, now_ms = Function({}, { Number }), random = Function({ Number }, { String }), program_started_at_ms = Number, schedule_processing = Function({}, {}) }
 
 local CallRegistry = {}
@@ -70,7 +63,7 @@ local function remove_from_list(list, item)
 	for index = #list, 1, -1 do if list[index] == item then table.remove(list, index) end end
 end
 
--- Nobody listens to one that only reads: it needn't go on.
+-- Sets when the call is forgotten, if nobody waits for it. A read that nobody waits for is canceled.
 local function update_expiration(self, call)
 	--: is(self, CallRegistry)
 	--: is(call, TrackedCall)
@@ -116,7 +109,6 @@ local function add_pending_response(self, call, is_patient, callback)
 	end
 end
 
--- begin(hear) -> its Running
 local function start_call(self, key, read_request, is_patient, callback, start_operation)
 	--: is(self, CallRegistry)
 	--: is(key, String)
@@ -154,6 +146,8 @@ local function start_call(self, key, read_request, is_patient, callback, start_o
 	return stop_waiting
 end
 
+-- Handles a request that only reads. It is canceled when nobody waits for it anymore. After a 202, the same request returns the response of
+-- the first one.
 function CallRegistry:handle_read(address, name, query, is_patient, callback)
 	--: is(address, String)
 	--: is(name, String)
@@ -168,6 +162,8 @@ function CallRegistry:handle_read(address, name, query, is_patient, callback)
 	return start_call(self, hash.hex_from_bytes(self.random(16)), read_request, is_patient, callback, function(on_response) return self.resource_server:handle_get(address, name, query, on_response) end)
 end
 
+-- Handles a request that can change something. The device chooses the key, 32 hexadecimal digits. If a request with this key was received
+-- before, doesn't repeat it, but returns its response.
 function CallRegistry:handle_change(key, address, name, argument, is_patient, callback)
 	--: is(key, String)
 	--: is(address, String)
@@ -181,6 +177,8 @@ function CallRegistry:handle_change(key, address, name, argument, is_patient, ca
 	return start_call(self, key, nil, is_patient, callback, function(on_response) return self.resource_server:handle_post(key, address, name, argument, on_response) end)
 end
 
+-- Returns the response of an earlier change. If the key is unknown, returns a 404 with { "discriminator": "unknown", "knows_ms" }: if the
+-- request was sent less than knows_ms ago, it was never received, and it won't be executed if it still arrives.
 function CallRegistry:find_response(key, is_patient, callback)
 	--: is(key, String)
 	--: is(is_patient, Boolean)
@@ -189,7 +187,8 @@ function CallRegistry:find_response(key, is_patient, callback)
 	local existing_call = self.calls_by_key[key]
 	if existing_call then return add_pending_response(self, existing_call, is_patient, callback) end
 	local now_ms = self.now_ms()
-	-- It may still be on its way, and whoever hears of this takes it as not done.
+	-- The request can still be on its way. The device takes this response to mean that nothing was changed, so the request must not be
+	-- executed.
 	local late_call = { call_key = key, read_request = nil, is_accepted_response_sent = false, running_operation = nil, call_response = create_unavailable_response("The request arrived too late."), pending_responses = {}, completion_listeners = {}, expires_at_ms = now_ms + CALL_RETENTION_MS } --: is(late_call, TrackedCall)
 	self.calls_by_key[key] = late_call
 	self.schedule_processing()
@@ -205,6 +204,7 @@ function CallRegistry:cancel_call(key)
 	if operation then operation.cancel() end
 end
 
+-- Reports the progress and the end of a call. on_call_finished is also called for an unknown key. The returned function ends the reports.
 function CallRegistry:wait_for_completion(key, listener)
 	--: is(key, String)
 	--: is(listener, CompletionListener)
@@ -226,8 +226,10 @@ function CallRegistry:subscribe(address, name, callback) return self.resource_se
 
 function CallRegistry:open_content(address, callback) return self.resource_server:open_content(address, callback) end
 
+-- Has to be called while the device is connected, so that the registry doesn't expire.
 function CallRegistry:mark_used() self.last_used_at_ms = self.now_ms() end
 
+-- Sends due 202 responses and forgets expired calls. Returns after how many milliseconds it has to be called again, or nil.
 function CallRegistry:process_pending_work()
 	--: returns(Optional(Number))
 	local now_ms, next_time_ms = self.now_ms(), nil
@@ -260,6 +262,7 @@ function CallRegistry:process_pending_work()
 	return next_time_ms and math.max(0, next_time_ms - now_ms)
 end
 
+-- Returns whether the device was away for CALL_RETENTION_MS and no call is running.
 function CallRegistry:is_expired()
 	--: returns(Boolean)
 	if self.now_ms() - self.last_used_at_ms < CALL_RETENTION_MS then return false end
@@ -267,6 +270,7 @@ function CallRegistry:is_expired()
 	return true
 end
 
+-- Cancels running reads and files that a page hasn't finished writing.
 function CallRegistry:close()
 	for _, call in pairs(self.calls_by_key) do
 		local operation = call.running_operation

@@ -1,28 +1,25 @@
--- Requests as a browser sends them (RFC 9112), and answers. Only what a page and its files need: one request for each
--- connection, no bodies in chunks. What could be understood in two ways is refused, as something else may stand in front.
---
---   http.read(text, most_of) -> request, or nil: more has to come. An error: this isn't one, or it's too long. rest: what came after it.
---     most_of(request) -> how many bytes its body may have. If that is more than usual, there is a second result: how many of them are still to come
---     request: { method, path (without what is after "?"), query (that), headers (names in small letters), body, rest }
---   http.answer(status, headers, body, without_body) -> text; headers: a list of { name, value }
---   http.head(status, headers, size) -> the text before a body that comes in parts. size: how many bytes that has; nil: nobody knows yet, so each part is written with http.chunk, and http.LAST_CHUNK ends it
---   http.range(request, size, tag) -> the first byte that is wanted, and the one after the last, counted from 0; nil: all of it; nil and true: nothing of it is there (416).
---     tag: that of what is there now, without which only a part of something else may be asked for (If-Range)
---   http.takes(request, encoding) -> whether the answer may be packed that way
---   http.cookies(request, name) -> all values of that name, as a stranger can add some
+-- Parses HTTP/1.1 requests (RFC 9112) and writes responses. Supports what a page and its files need: one request for each connection, and
+-- no chunked request bodies. Rejects ambiguous requests, because a proxy in front could interpret them differently.
 local M = {}
 
--- For all of a request (bytes).
+-- Of the whole request, including the body unless parse_request gets get_max_body_bytes.
 local MAX_REQUEST_BYTES = 16384
 M.MAX_REQUEST_BYTES = MAX_REQUEST_BYTES
 
 --: HttpHeader = { String, String }
+-- path, query: The target before and after "?", still percent-encoded.
+-- headers: By name in lower case.
+-- bytes_after_request: Bytes that were received after the end of the body.
 --: HttpRequest = { method = String, path = String, query = String, headers = Map(String, String), body = String, bytes_after_request = String }
 
 local REASON_PHRASES = { [101] = "Switching Protocols", [200] = "OK", [202] = "Accepted", [204] = "No Content", [206] = "Partial Content", [304] = "Not Modified", [400] = "Bad Request", [403] = "Forbidden", [404] = "Not Found",
 	[405] = "Method Not Allowed", [409] = "Conflict", [416] = "Range Not Satisfiable", [421] = "Misdirected Request", [422] = "Unprocessable Content", [502] = "Bad Gateway", [503] = "Service Unavailable" }
 --: is(REASON_PHRASES, Map(Number, String))
 
+-- Parses the request at the start of `text`. Returns the request and the number of bytes of its body that are still missing, or nil if more
+-- has to arrive first. Raises an error if it isn't a valid request or if it is too long.
+-- get_max_body_bytes(request): Returns the maximum length of the body if the request exceeds MAX_REQUEST_BYTES. Only such a request can be
+--   returned before its body is complete.
 function M.parse_request(text, get_max_body_bytes)
 	--: is(text, String)
 	--: is(get_max_body_bytes, Optional(Function({ HttpRequest }, { Number })))
@@ -77,6 +74,7 @@ local function serialize_head(status, headers, final_headers)
 	return table.concat(parts)
 end
 
+-- without_body: Only write the head, with the length of the body, as for a HEAD request.
 function M.serialize_response(status, headers, body, without_body)
 	--: is(status, Number)
 	--: is(headers, List(HttpHeader))
@@ -84,11 +82,13 @@ function M.serialize_response(status, headers, body, without_body)
 	--: is(without_body, Optional(Boolean))
 	--: returns(String)
 	local final_headers = ("Content-Length: %d\r\nConnection: close\r\n"):format(#body)
-	-- "No Content" doesn't say how long it is, and a 304 only of what the browser has already (RFC 9110, section 8.6).
+	-- A 204 has no Content-Length. A 304 could only have that of the content that the browser already has (RFC 9110, section 8.6).
 	if status == 204 or status == 304 then final_headers = "Connection: close\r\n" elseif status == 101 then final_headers = "" end
 	return serialize_head(status, headers, final_headers) .. (without_body and "" or body)
 end
 
+-- Returns the head of a response whose body is sent separately. If content_length is nil because the length is unknown, the body has to be
+-- sent with encode_chunk and end with LAST_CHUNK.
 function M.serialize_response_head(status, headers, content_length)
 	--: is(status, Number); is(headers, List(HttpHeader)); is(content_length, Optional(Number))
 	--: returns(String)
@@ -96,25 +96,28 @@ function M.serialize_response_head(status, headers, content_length)
 end
 
 M.LAST_CHUNK = "0\r\n\r\n"
--- One without anything in it would end the body.
+-- Returns "" for no bytes, because an empty chunk would end the body.
 function M.encode_chunk(bytes)
 	--: is(bytes, String)
 	--: returns(String)
 	return bytes == "" and "" or ("%x\r\n"):format(#bytes) .. bytes .. "\r\n"
 end
 
+-- Returns the requested byte range as the offset of the first byte and the offset after the last one, both from 0. Returns nil if the whole
+-- content should be sent, and nil and true if the range is outside of the content (416).
+-- entity_tag: Of the current content. If the If-Range header has another one, the whole content has to be sent.
 function M.parse_range(request, content_length, entity_tag)
 	--: is(request, HttpRequest); is(content_length, Number); is(entity_tag, Optional(String))
 	--: returns(Optional(Number), Optional(OneOf(Number, Boolean)))
 	local range_header, if_range_header = request.headers.range, request.headers["if-range"]
 	if not range_header or if_range_header and if_range_header ~= entity_tag then return nil end
-	-- Several at once may be answered with all of it (RFC 9110, section 14.2).
+	-- A request for several ranges may be answered with the whole content (RFC 9110, section 14.2).
 	local start_text, end_text = range_header:match("^bytes=(%d*)%-(%d*)$")
 	if not start_text or not end_text or #start_text > 15 or #end_text > 15 then return nil end
 	local start_offset, last_offset = tonumber(start_text), tonumber(end_text)
 	if not start_offset then
 		if not last_offset then return nil end
-		-- So many at the end.
+		-- Without a start, the number is the length of a range at the end.
 		if last_offset == 0 or content_length == 0 then return nil, true end
 		return math.max(0, content_length - last_offset), content_length
 	end
@@ -123,6 +126,7 @@ function M.parse_range(request, content_length, entity_tag)
 	return start_offset, last_offset and math.min(content_length, last_offset + 1) or content_length
 end
 
+-- Returns whether the response may have this Content-Encoding.
 function M.accepts_encoding(request, encoding)
 	--: is(request, HttpRequest)
 	--: is(encoding, String)
@@ -133,6 +137,7 @@ function M.accepts_encoding(request, encoding)
 	return false
 end
 
+-- Returns all values of the cookie. There can be several, because others can add cookies with the same name.
 function M.list_cookie_values(request, cookie_name)
 	--: is(request, HttpRequest)
 	--: is(cookie_name, String)

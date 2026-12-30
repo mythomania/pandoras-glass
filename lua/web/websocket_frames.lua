@@ -1,10 +1,4 @@
--- The frames of a WebSocket (RFC 6455, section 5), as a server reads and writes them.
---
---   frames.new(memory, most) -> reader; most: how many bytes a message may have, else it's refused
---   reader:add(bytes): what came, in pieces of any size
---   reader:next() -> the next that is whole: { discriminator = "text", text }, valid UTF-8; { discriminator = "ping", data }; { discriminator = "pong" };
---     { discriminator = "close" }. nil: more has to come. An error: this is no such connection.
---   frames.text(s), frames.pong(data), frames.close(code): a frame to send
+-- Reads and writes WebSocket frames (RFC 6455, section 5) on the side of the server.
 local bit = require("bit")
 local json = require("web.json")
 local memories = require("bind.memory")
@@ -14,7 +8,7 @@ local M = {}
 local bxor, byte, char, floor = bit.bxor, string.byte, string.char, math.floor
 
 local CONTINUATION, TEXT, CLOSE, PING, PONG = 0, 1, 8, 9, 10
--- A message may come in several frames, but not in thousands without end.
+-- Limits how many frames a message can be split into, as each frame uses memory even if it is empty.
 local MAX_FRAMES_PER_MESSAGE = 4096
 
 --: WebSocketMessage = OneOf({ discriminator = "text", text = String }, { discriminator = "ping", data = String }, { discriminator = "pong" }, { discriminator = "close" })
@@ -22,6 +16,7 @@ local MAX_FRAMES_PER_MESSAGE = 4096
 local FrameReader = {}
 FrameReader.__index = FrameReader
 
+-- max_message_bytes: Longer messages are an error.
 function M.new(memory, max_message_bytes)
 	--: is(memory, memories.Memory)
 	--: is(max_message_bytes, Number)
@@ -29,8 +24,9 @@ function M.new(memory, max_message_bytes)
 	local unread_chunks, payload_parts = {}, {}
 	--: is(unread_chunks, List(String))
 	--: is(payload_parts, List(String))
-	-- text, at: what came and where the next frame begins in it. more: what came after that, put together only when there
-	-- is enough for a step. pieces: of a message whose last frame hasn't come.
+	-- buffered_bytes: The next frame begins at frame_position.
+	-- unread_chunks: Received after buffered_bytes. Only joined when there are enough bytes for the next step.
+	-- payload_parts: The frames so far of a message that isn't complete.
 	return setmetatable({ memory = memory, max_message_bytes = max_message_bytes, buffered_bytes = "", frame_position = 1, unread_chunks = unread_chunks, unread_byte_count = 0, payload_parts = payload_parts, message_length = 0 }, FrameReader)
 end
 
@@ -41,7 +37,7 @@ function FrameReader:add_bytes(bytes)
 	self.unread_byte_count = self.unread_byte_count + #bytes
 end
 
--- Whether n bytes from self.at on are here.
+-- Returns whether byte_count bytes from frame_position have been received, and joins them in buffered_bytes if so.
 local function ensure_buffered(self, byte_count)
 	--: is(self, FrameReader)
 	--: is(byte_count, Number)
@@ -67,6 +63,8 @@ local function unmask_payload(self, mask_position, length)
 	return payload:text(0, length)
 end
 
+-- Returns the next complete message, or nil if more bytes have to arrive. A text is valid UTF-8. Raises an error if the bytes violate the
+-- protocol; the connection has to be closed then.
 function FrameReader:read_next_message()
 	--: returns(Optional(WebSocketMessage))
 	while true do

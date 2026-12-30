@@ -1,16 +1,15 @@
--- What the computer says to pages by itself, over one WebSocket for each: what is followed, how far something is, and that a late answer is there. The answer itself comes
--- over HTTP. It knows of no sockets; web.server has those. browser_client.event_stream_client is the other side.
+-- Sends events to pages over one WebSocket for each page: the events of subscriptions, the progress of calls, and when a delayed response
+-- is ready. The response itself is requested over HTTP. web.server provides the connections; lua/browser_client/event_stream_client.lua is
+-- the other end.
 --
---   telling.new({ calls(device), now_ms(), log(message), soon() }) -> Telling; calls(device): its web.call_registry'. soon(): turn has to be called in the next turn of the program
---   telling:connect(device, wire) -> { alive(), gone() }, or nil: the device reaches nothing. wire: { next() -> the next whole message or nil, send(text), unsent() -> how
---     many bytes haven't left yet, close(code) }; once closed, none of them is called again
---   telling:turn() -> after how many ms it has to be called again, or nil. telling:forget(device), telling:stop()
---
--- A page says, each as JSON:
---   { discriminator = "follow", id, at, name }: from then on it hears { discriminator = "started", id, can_have_missed_events }, { discriminator = "heard", id, value }, { discriminator = "interrupted", id, why }
---   { discriminator = "leave", id }
---   { discriminator = "wait", call }: how far a call is, { discriminator = "progress", call, done, total, unit }, and once { discriminator = "ready", call }: it can be asked for
---   { discriminator = "here" }: what each side answers the other's with, so that both know that the connection isn't broken
+-- Messages of the page (JSON):
+--   { discriminator = "follow", id, at, name }: Subscribe to the events of the method `name` of the object with the address `at`. The answers
+--     are { discriminator = "started", id, can_have_missed_events }, { discriminator = "heard", id, value } and
+--     { discriminator = "interrupted", id, why }.
+--   { discriminator = "leave", id }: End the subscription.
+--   { discriminator = "wait", call }: Report the progress of a call as { discriminator = "progress", call, done, total, unit }, and its end once
+--     as { discriminator = "ready", call }.
+--   { discriminator = "here" }: Keeps the connection alive. Each end sends it when the connection was quiet.
 local call_registry = require("web.call_registry")
 local codec = require("web.codec")
 local json = require("web.json")
@@ -19,17 +18,23 @@ local json_validation = require("web.json_validation")
 
 local M = {}
 
--- After so long without a message a page is asked whether it's there, and after so long without one from it, it isn't (ms).
+-- KEEP_ALIVE_INTERVAL_MS: Send a message when none has been sent for this long.
+-- SILENCE_TIMEOUT_MS: Close the connection when nothing has been received for this long.
 local KEEP_ALIVE_INTERVAL_MS, SILENCE_TIMEOUT_MS = 25000, 60000
--- How often it's said how far something is (ms).
+-- Minimum time between two progress messages of a call.
 local PROGRESS_INTERVAL_MS = 250
--- With more waiting to leave (bytes), a page that follows has missed too much, and begins again.
+-- With more unsent data the connection is closed: the page can't keep up and has to connect again.
 local MAX_UNSENT_BYTES = 1024 * 1024
 local MAX_SUBSCRIPTIONS = 512
 local INVALID_MESSAGE_CODE, GOING_AWAY_CODE, TOO_SLOW_CODE = 4000, 1001, 4005
 
+-- read_message(): Returns the next complete message, or nil.
+-- get_unsent_byte_count(): Returns how much data is still waiting to be sent.
+-- close(close_code): After this, none of the functions is called again.
 --: WebSocketConnection = { read_message = Function({}, { Optional(String) }), send = Function({ String }, {}), get_unsent_byte_count = Function({}, { Number }), close = Function({ Number }, {}) }
 --: ConnectionListener = { on_data_received = Method({}, {}), on_connection_closed = Method({}, {}) }
+-- find_call_registry(device_id): Returns nil if the device has no access.
+-- schedule_processing(): Has to make the event loop call process_pending_work() soon.
 --: EventStreamOptions = { find_call_registry = Function({ String }, { Optional(call_registry.CallRegistry) }), now_ms = Function({}, { Number }), log = Function({ String }, {}), schedule_processing = Function({}, {}) }
 
 local Connection = {}
@@ -45,7 +50,7 @@ function M.new(options)
 	return setmetatable({ connections = connections, find_call_registry = options.find_call_registry, now_ms = options.now_ms, log = options.log, schedule_processing = options.schedule_processing }, EventStream)
 end
 
--- Ends all that was begun for it.
+-- Cancels everything that was started for the connection.
 function Connection:on_connection_closed()
 	if self.is_closed then return end
 	self.is_closed = true
@@ -89,7 +94,7 @@ local function start_subscription(self, subscription_id, address, name)
 	for _ in pairs(self.subscriptions_by_id) do subscription_count = subscription_count + 1 end
 	if self.subscriptions_by_id[subscription_id] or subscription_count >= MAX_SUBSCRIPTIONS then return json_validation.reject("another one to follow") end
 	local id_json = ',"id":' .. json.serialize_number(subscription_id)
-	-- Something may be told before there is a Running.
+	-- subscribe() can report events before it returns the operation.
 	local placeholder_operation = { cancel = function() end } --: is(placeholder_operation, results.Operation)
 	self.subscriptions_by_id[subscription_id] = placeholder_operation
 	local operation = self.call_registry:subscribe(address, name, function(event)
@@ -141,6 +146,7 @@ local function handle_message(self, message)
 	elseif discriminator ~= "here" then json_validation.reject("something that a page says") end
 end
 
+-- Returns nil if the device has no access.
 function EventStream:connect(device_id, websocket)
 	--: is(device_id, String)
 	--: is(websocket, WebSocketConnection)
@@ -164,6 +170,7 @@ local function copy_connections(self)
 	return connections
 end
 
+-- Handles received messages and timeouts. Returns after how many milliseconds it has to be called again, or nil.
 function EventStream:process_pending_work()
 	--: returns(Optional(Number))
 	local now_ms, next_time_ms, has_more_messages = self.now_ms(), nil, false

@@ -1,18 +1,20 @@
--- What the build's code for the things of a program (web.shared_object_server's Things) reads arguments with. They come from strangers, so
--- each of these gives an error if the value isn't what it says. json.text and json.number write.
+-- Checks the types of parsed JSON from untrusted sources. The code that lua/annotated_lua/javascript/handed.lua and
+-- lua/web/codecs_from_annotations generate uses it. The expect_ and reject_ functions raise an error if the value isn't as expected.
+-- In a page, page/web/json_validation.js replaces this file.
 local json = require("web.json")
 
 local M = {}
 
 --: local Json = json.Json
 
+-- Raises an error that says what was expected.
 function M.reject(expected_description)
 	--: is(expected_description, String)
 	error("not what was expected: " .. expected_description, 0)
 end
 local reject = M.reject
 
--- That there are exactly n arguments; one that is nil comes as null.
+-- An argument that is nil is sent as null, so it counts too.
 function M.expect_count(arguments, expected_count)
 	--: is(arguments, List(Json))
 	--: is(expected_count, Number)
@@ -40,7 +42,6 @@ function M.expect_boolean(value)
 	return value
 end
 
--- Whether it's missing or null.
 function M.is_null_or_missing(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
@@ -53,7 +54,7 @@ function M.is_list(value)
 	return type(value) == "table" and value.discriminator == "list"
 end
 
--- Of a list. A null in it is still there, as it would be the end of a list in Lua.
+-- Returns the items of a list. Null items are kept as { discriminator = "null" }, because nil would end a Lua list.
 function M.expect_items(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
@@ -68,7 +69,7 @@ function M.expect_fields(value)
 	return reject("a record")
 end
 
--- That there's no field that names doesn't have.
+-- Raises an error if there is a field that isn't in allowed_names.
 function M.reject_unknown_fields(fields, allowed_names)
 	--: is(fields, Map(String, Json))
 	--: is(allowed_names, Map(String, Boolean))

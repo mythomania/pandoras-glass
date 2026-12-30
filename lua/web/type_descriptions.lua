@@ -1,20 +1,13 @@
--- The types of an interface as data: its values, and what its functions take and return. lua/web/codecs_from_annotations/write_codecs.lua generates them, such as lua/folders/folder_types.lua. A generic UI uses
--- them to show the JSON of web.codec and to ask for arguments.
---
---   Types: by full name, such as "folders.folder.Folder", including types of other interfaces that they use
---   Type: Record: fields in the order of the annotation. key: the field marked results.Key. counts_as: types that it extends. A Record with functions is an object with an address
---     Choice: one of these strings. Cases: one of these Records, distinguished by the string in `field`
---   Kind: the type of a field, argument or result. "just": always this string. "type": a Type, by name. "part": a part of a long list. holds: whether it's marked results.Content or Password
---   Can: a function. does, destroys: as in web.codec. way: "called" returns one result, "listed" returns parts of a list, "followed" reports events. is_optional: some objects lack
---     it; the object's `can` in the JSON says whether it's there
---
---   described.with(own, others) -> Types: merged; own takes precedence
---   described.fits(types, name, wanted): whether an object of this type can be passed where `wanted` is expected
+-- Describes the types of an interface as data: its records, and the parameters and results of its functions. A generic UI uses the
+-- descriptions to show the JSON of web.codec and to ask for arguments. lua/web/codecs_from_annotations/write_codecs.lua generates them,
+-- such as lua/folders/folder_types.lua.
 local codec = require("web.codec")
 
 local M = {}
 
+-- sensitivity: Whether the text is marked results.Content or results.Password.
 --: TextType = { discriminator = "text", sensitivity = codec.Sensitivity }
+-- Always this text.
 --: LiteralType = { discriminator = "just", text = String }
 --: NumberType = { discriminator = "number" }
 --: BooleanType = { discriminator = "yes or no" }
@@ -23,19 +16,31 @@ local M = {}
 --: LoginType = { discriminator = "login" }
 --: OptionalType = { discriminator = "optional", value_type = TypeExpression }
 --: ListType = { discriminator = "list", element_type = TypeExpression }
+-- A page of a longer list.
 --: ListPageType = { discriminator = "part", element_type = TypeExpression }
 --: WithDataLossesType = { discriminator = "with losses", value_type = TypeExpression }
+-- name: A key of TypeDescriptions.
 --: TypeReference = { discriminator = "type", name = String }
 --: TypeExpression = OneOf(TextType, LiteralType, NumberType, BooleanType, NoValueType, DataLossType, LoginType, OptionalType, ListType, ListPageType, WithDataLossesType, TypeReference)
 --: RecordField = { name = String, data_type = TypeExpression }
+-- "called": Returns one result. "listed": Returns pages of a list. "followed": Reports events.
 --: ResponseType = OneOf("called", "listed", "followed")
+-- is_optional: Some objects don't have the function. The object's `can` in the JSON says which ones it has.
+-- side_effects, can_destroy_data: As in web.codec.
 --: FunctionDescription = { name = String, side_effects = codec.SideEffects, can_destroy_data = Boolean, response_type = ResponseType, parameter_type = Optional(TypeExpression), result_type = TypeExpression, is_optional = Boolean }
+-- fields: In the order of the annotation.
+-- key: The field marked results.Key.
+-- extended_type_names: The types that this type extends.
+-- A record with functions is an object with an address.
 --: RecordType = { discriminator = "record", fields = List(RecordField), functions = List(FunctionDescription), key = Optional(String), extended_type_names = List(String) }
 --: ChoiceType = { discriminator = "choice", allowed_values = List(String) }
+-- One of several record types, which the text in discriminator_field distinguishes.
 --: UnionType = { discriminator = "cases", discriminator_field = String, case_names = List(String) }
 --: TypeDescription = OneOf(RecordType, ChoiceType, UnionType)
+-- By full name, such as "folders.folder.Folder". Includes the types of other interfaces that the interface uses.
 --: TypeDescriptions = Map(String, TypeDescription)
 
+-- Merges descriptions of several interfaces. own_types takes precedence.
 function M.merge(own_types, other_type_lists)
 	--: is(own_types, TypeDescriptions)
 	--: is(other_type_lists, List(TypeDescriptions))
@@ -46,6 +51,7 @@ function M.merge(own_types, other_type_lists)
 	return merged_types
 end
 
+-- Returns whether an object of the type can be passed where expected_type_name is expected.
 function M.is_assignable(types, type_name, expected_type_name)
 	--: is(types, TypeDescriptions)
 	--: is(type_name, String)

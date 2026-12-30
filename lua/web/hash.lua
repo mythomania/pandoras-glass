@@ -1,9 +1,5 @@
--- Hashes, for what a browser and a WebSocket need: SHA-1 (only for the handshake, RFC 6455, section 4.2.2) and SHA-256
--- (FIPS 180-4), of short texts. MD5 (RFC 1321) only for names that others make with it too, as it protects nothing.
---
---   hash.sha256_in_pieces() -> { add(text), finish() -> the same as sha256 of all that was added }. finish is the last
---
---   hash.sha1(s), hash.sha256(s), hash.md5(s) -> their bytes; hash.hex(s); hash.base64(s); hash.from_base64(s)
+-- Hash functions and the encoding of their results. SHA-1 is only for the WebSocket handshake (RFC 6455, section 4.2.2). MD5 (RFC 1321) is
+-- only for names that other programs also derive with it; it isn't secure. The hash functions return bytes, not hexadecimal digits.
 local bit = require("bit")
 
 local M = {}
@@ -13,13 +9,13 @@ local byte, char, floor = string.byte, string.char, math.floor
 
 local function big_endian_bytes_from_uint32(integer) return char(band(rshift(integer, 24), 255), band(rshift(integer, 16), 255), band(rshift(integer, 8), 255), band(integer, 255)) end
 
--- What comes behind so many bytes, to the end of the last block.
+-- Returns the padding after a message of byte_count bytes (FIPS 180-4, section 5.1.1).
 local function create_padding(byte_count)
 	--: is(byte_count, Number)
 	--: returns(String)
 	return "\128" .. ("\0"):rep((55 - byte_count) % 64) .. big_endian_bytes_from_uint32(floor(byte_count * 8 / 2 ^ 32)) .. big_endian_bytes_from_uint32(tobit(byte_count * 8 % 2 ^ 32))
 end
--- Each block of 64 bytes as its 16 words. All of them are whole.
+-- Returns the 16 big-endian words, from index 0, of each 64-byte block. The length has to be a multiple of 64.
 local function split_into_blocks(bytes)
 	--: is(bytes, String)
 	--: returns(List(Map(Number, Number)))
@@ -56,7 +52,7 @@ function M.sha1(bytes)
 	return big_endian_bytes_from_uint32(h0) .. big_endian_bytes_from_uint32(h1) .. big_endian_bytes_from_uint32(h2) .. big_endian_bytes_from_uint32(h3) .. big_endian_bytes_from_uint32(h4)
 end
 
--- RFC 1321, section 3.4: how far each step of a round turns, and the sines of 1 to 64.
+-- The rotation amounts of each round, and the constants from the sines of 1 to 64 (RFC 1321, section 3.4).
 local ROTATIONS, SINE_CONSTANTS = { { 7, 12, 17, 22 }, { 5, 9, 14, 20 }, { 4, 11, 16, 23 }, { 6, 10, 15, 21 } }, {}
 --: is(ROTATIONS, List(List(Number)))
 --: is(SINE_CONSTANTS, List(Number))
@@ -65,7 +61,7 @@ for i = 1, 64 do SINE_CONSTANTS[i] = tobit(floor(math.abs(math.sin(i)) * 2 ^ 32)
 function M.md5(bytes)
 	--: is(bytes, String)
 	--: returns(String)
-	-- Its words begin with the lowest byte, unlike those of the SHAs, and so does the count of bits at the end.
+	-- MD5 is little-endian, unlike SHA-1 and SHA-256: this applies to its words and to the bit count at the end.
 	local byte_count = #bytes
 	local padded_bytes = bytes .. "\128" .. ("\0"):rep((55 - byte_count) % 64)
 	local remaining_bit_count = byte_count * 8
@@ -93,8 +89,8 @@ function M.md5(bytes)
 	return digest
 end
 
--- The first 32 bits of the fractions of the square roots of the first 8 primes and of the cube roots of the first 64. A
--- double has 53 bits, of which at most 3 are before the point.
+-- The first 32 bits of the fractional parts of the square roots of the first 8 primes, and of the cube roots of the first 64 (FIPS 180-4,
+-- sections 5.3.3 and 4.2.2). A double is exact enough: it has 53 bits, of which at most 3 are before the point.
 local INITIAL_HASH_WORDS, ROUND_CONSTANTS = {}, {}
 --: is(INITIAL_HASH_WORDS, List(Number))
 --: is(ROUND_CONSTANTS, List(Number))
@@ -111,10 +107,11 @@ while #ROUND_CONSTANTS < 64 do
 	candidate = candidate + 1
 end
 
--- The words of a block, for one block at a time.
+-- Reused for each block, to avoid allocations.
 local MESSAGE_SCHEDULE = {} --: is(MESSAGE_SCHEDULE, List(Number))
 for i = 1, 64 do MESSAGE_SCHEDULE[i] = 0 end
--- h: what came of the blocks before, which is changed. Its values are in locals meanwhile, as this runs for each thing that is shown.
+-- Updates hash_words with the complete 64-byte blocks in `bytes`. Keeps the words in local variables because this is called for each object
+-- that is shown.
 local function update_hash_words(hash_words, bytes)
 	--: is(hash_words, List(Number))
 	--: is(bytes, String)
@@ -143,6 +140,7 @@ local function update_hash_words(hash_words, bytes)
 	hash_words[1], hash_words[2], hash_words[3], hash_words[4], hash_words[5], hash_words[6], hash_words[7], hash_words[8] = h1, h2, h3, h4, h5, h6, h7, h8
 end
 
+-- Creates a SHA-256 digest of data that arrives in parts. finish() returns the hash; don't use the digest after that.
 function M.create_sha256_digest()
 	local hash_words, remaining_bytes, byte_count = {}, "", 0
 	--: is(hash_words, List(Number))
@@ -182,7 +180,7 @@ end
 
 local BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
--- The two letters for each 12 bits, as pictures are large.
+-- The two characters for each 12-bit value. Encoding two at a time is faster for large data such as pictures.
 local BASE64_PAIRS = {}
 --: is(BASE64_PAIRS, Map(Number, String))
 for i = 0, 4095 do BASE64_PAIRS[i] = BASE64_ALPHABET:sub(floor(i / 64) + 1, floor(i / 64) + 1) .. BASE64_ALPHABET:sub(i % 64 + 1, i % 64 + 1) end
@@ -214,7 +212,7 @@ local BASE64_VALUES = {}
 for i = 0, 255 do BASE64_VALUES[i] = 0 end
 for i = 1, #BASE64_ALPHABET do BASE64_VALUES[byte(BASE64_ALPHABET, i) or 0] = i - 1 end
 
--- The bytes that a text in Base64 stands for. What isn't one of its letters is passed over, and the end is where "=" is.
+-- Ignores characters that aren't in the Base64 alphabet, and everything from the first "=".
 function M.bytes_from_base64(base64_text)
 	--: is(base64_text, String)
 	--: returns(String)

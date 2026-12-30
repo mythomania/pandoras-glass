@@ -1,7 +1,5 @@
--- The addresses of what a thing gives, as web.resource_server resolves them. The hash of a thing (after "#") isn't in the address of what is in it.
---
---   addresses.way_of(at, name, given) -> of what this function of the thing there gives; it has to be one that reads. given: what it takes, or nil
---   addresses.beside(at, key) -> of another one in the same list
+-- Creates addresses that web.resource_server resolves. The fragment ("#" and what follows) of an object's address is dropped: it isn't part
+-- of the addresses below it.
 local json = require("web.json")
 local percent_encoding = require("web.percent_encoding")
 
@@ -15,12 +13,14 @@ local function without_hash(address)
 	return address:match("^([^#]+)") or ""
 end
 
+-- Returns the address of the result of a method that only reads. list_more has no part of its own in the address.
 function M.create_call_address(address, method_name, argument)
 	--: is(address, String); is(method_name, String); is(argument, Optional(Json))
 	--: returns(String)
 	return without_hash(address) .. (method_name == "list_more" and "" or "/" .. method_name .. (argument ~= nil and "=" .. percent_encoding.encode_key(json.serialize_surrogateescape(argument)) or ""))
 end
 
+-- Returns the address of the object with this key in the same list.
 function M.create_sibling_address(address, key)
 	--: is(address, String); is(key, String)
 	--: returns(String)

@@ -1,18 +1,14 @@
--- A text as a QR code (ISO/IEC 18004), which the camera of a phone reads.
---
---   qr.encode(text) -> { size, cells }: size by size cells, line by line, 1 for dark and 0 for light. Around it there have to
---     be 4 light cells on each side. text: at most 321 bytes, enough for any link that lets a device in (web.server)
---
--- Bytes only, and the lowest of the four levels of error correction, which restores 7 %: a screen has no stains, and fewer
--- cells are larger ones.
+-- Encodes a text as a QR code (ISO/IEC 18004). Only uses byte mode and error correction level L, which restores 7 % of the codewords: a
+-- screen has no dirt, and fewer modules can be drawn larger.
 local bit = require("bit")
 
 local M = {}
 
 local band, bxor, lshift, rshift = bit.band, bit.bxor, bit.lshift, bit.rshift
 
--- By version, of that level: all codewords, those for correction in each block, the blocks, and where the middles of the
--- small squares are (tables 1, 9 and E.1).
+-- The values of each version for level L (tables 1, 9 and E.1).
+-- correction_codeword_count: For each block.
+-- alignment_positions: The row and column coordinates of the centers of the alignment patterns.
 --: QrVersion = { codeword_count = Number, correction_codeword_count = Number, block_count = Number, alignment_positions = List(Number) }
 local VERSIONS = {
 	{ codeword_count = 26, correction_codeword_count = 7, block_count = 1, alignment_positions = {} }, { codeword_count = 44, correction_codeword_count = 10, block_count = 1, alignment_positions = { 6, 18 } },
@@ -24,7 +20,7 @@ local VERSIONS = {
 }
 --: is(VERSIONS, List(QrVersion))
 
--- Powers of 2 in the field of 256 that x^8 + x^4 + x^3 + x^2 + 1 makes, and which power each is.
+-- The powers of 2 in the Galois field GF(256) with the polynomial x^8 + x^4 + x^3 + x^2 + 1, and their inverse.
 local POWERS_OF_TWO, LOGARITHMS = {}, {}
 --: is(POWERS_OF_TWO, Map(Number, Number))
 --: is(LOGARITHMS, Map(Number, Number))
@@ -45,7 +41,7 @@ local function multiply_in_field(factor, other_factor)
 	return POWERS_OF_TWO[((LOGARITHMS[factor] or 0) + (LOGARITHMS[other_factor] or 0)) % 255] or 0
 end
 
--- The codewords that correct a block: what is left of it when divided by (x - 1)(x - 2)(x - 4)…
+-- Returns the Reed-Solomon codewords of a block: the remainder of dividing it by the generator polynomial (x - 1)(x - 2)(x - 4)…
 local function correction_codewords_of_block(block, codeword_count)
 	--: is(block, List(Number))
 	--: is(codeword_count, Number)
@@ -65,7 +61,7 @@ local function correction_codewords_of_block(block, codeword_count)
 	return remainder
 end
 
--- The text as codewords, with those that correct it, in the order they are drawn in.
+-- Returns the data and error correction codewords of the text, interleaved in the order in which they are drawn.
 local function create_codewords(text, version, data_codeword_count, has_16_bit_length)
 	--: is(text, String)
 	--: is(version, QrVersion)
@@ -95,7 +91,7 @@ local function create_codewords(text, version, data_codeword_count, has_16_bit_l
 		data_codewords[#data_codewords + 1] = is_first_padding_codeword and 0xec or 0x11
 		is_first_padding_codeword = not is_first_padding_codeword
 	end
-	-- The last blocks are one longer if it doesn't come out even.
+	-- If the data codewords can't be distributed evenly, the last blocks have one more.
 	local blocks, correction_blocks, index = {}, {}, 0
 	--: is(blocks, List(List(Number)))
 	--: is(correction_blocks, List(List(Number)))
@@ -118,7 +114,7 @@ local function create_codewords(text, version, data_codeword_count, has_16_bit_l
 	return interleaved_codewords
 end
 
--- value, and behind it what is left when it's divided.
+-- Returns the value followed by the remainder of its division, as in the format and version information.
 local function append_bch_remainder(value, divisor, remainder_bit_count)
 	--: is(value, Number)
 	--: is(divisor, Number)
@@ -129,7 +125,7 @@ local function append_bch_remainder(value, divisor, remainder_bit_count)
 	return lshift(value, remainder_bit_count) + remainder
 end
 
--- Which cells change sides (section 7.8.2), so that no large area is of one color.
+-- The mask patterns (section 7.8.2), which prevent large areas of one color. Each returns 0 for the modules that it inverts.
 local MASKS = {
 	function(x, y) return (x + y) % 2 end, function(_, y) return y % 2 end, function(x) return x % 3 end,
 	function(x, y) return (x + y) % 3 end, function(x, y) return (math.floor(x / 3) + math.floor(y / 2)) % 2 end,
@@ -138,7 +134,7 @@ local MASKS = {
 }
 --: is(MASKS, List(Function({ Number, Number }, { Number })))
 
--- How hard it is to read (section 7.8.3); the least is taken.
+-- Returns the penalty score of a masked symbol (section 7.8.3). The mask with the lowest score is used.
 local function calculate_penalty(modules, size)
 	--: is(modules, List(Number))
 	--: is(size, Number)
@@ -148,7 +144,6 @@ local function calculate_penalty(modules, size)
 		local step, line_step = direction == 0 and 1 or size, direction == 0 and size or 1
 		for line = 0, size - 1 do
 			local run_length, previous_module, recent_modules = 0, -1, 0
-			-- last: the 11 cells before, as bits
 			for module_index = 0, size - 1 do
 				local module_value = modules[line * line_step + module_index * step + 1] or 0
 				if module_value == previous_module then
@@ -173,6 +168,8 @@ local function calculate_penalty(modules, size)
 	return points + 10 * math.floor(math.abs(dark * 20 - size * size * 10) / (size * size))
 end
 
+-- size: The number of modules on each side, without the quiet zone: the caller has to leave 4 light modules around the symbol.
+-- modules: Line by line, 1 for dark and 0 for light.
 --: QrCode = { size = Number, modules = List(Number) }
 
 local function create_symbol(symbol_codewords, version, version_number)
@@ -197,7 +194,7 @@ local function create_symbol(symbol_codewords, version, version_number)
 		set_function_module(position, 6, position % 2 == 0)
 		set_function_module(6, position, position % 2 == 0)
 	end
-	-- The squares in three corners, and the small ones. far: how far from the middle
+	-- Draws a finder pattern (radius 4, with its separator) or an alignment pattern (radius 2).
 	local function draw_square_pattern(center_x, center_y, radius)
 		--: is(center_x, Number)
 		--: is(center_y, Number)
@@ -225,7 +222,7 @@ local function create_symbol(symbol_codewords, version, version_number)
 			set_function_module(short_position, long_position, is_dark)
 		end
 	end
-	-- Twice which mask it is, and the level.
+	-- Draws both copies of the format information, which contains the error correction level and the mask.
 	local function draw_format_information(mask_index)
 		--: is(mask_index, Number)
 		--: returns()
@@ -238,7 +235,7 @@ local function create_symbol(symbol_codewords, version, version_number)
 		set_function_module(8, size - 8, true)
 	end
 	draw_format_information(0)
-	-- In pairs of columns from the right, up and down by turns. What is left over stays light.
+	-- Fills pairs of columns from the right, alternately upwards and downwards. Remaining modules stay light.
 	local bit_index, is_up = 0, true
 	local right_column = size - 1
 	while right_column > 0 do
@@ -279,6 +276,8 @@ local function create_symbol(symbol_codewords, version, version_number)
 	return { size = size, modules = modules }
 end
 
+-- Returns the smallest QR code for the text. Raises an error if it has more than 321 bytes, which is enough for the invitation links of
+-- web.server.
 function M.encode(text)
 	--: is(text, String)
 	--: returns(QrCode)

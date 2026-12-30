@@ -1,8 +1,5 @@
--- Percent-encoding (RFC 3986, 2.1). In a page, page/web/percent_encoding.js replaces this file, as texts have no bytes there.
---
---   percent.decoded(text) -> without percent signs
---   percent.key(text) -> a key or a value as a part of an address (web.resource_addresses): only what separates the parts there is encoded, and bytes that JSON can't have
---   percent.file(path) -> the address of a file on this computer (RFC 8089)
+-- Percent-encoding for URLs (RFC 3986, section 2.1). In a page, page/web/percent_encoding.js replaces this file, because strings aren't
+-- bytes there.
 local json = require("web.json")
 
 local M = {}
@@ -16,6 +13,8 @@ function M.decode(text)
 	end))
 end
 
+-- Encodes a key or an argument for use in an address of lua/web/resource_addresses.lua. Only encodes control characters, the characters
+-- that have a meaning in such an address, and, if the text isn't valid UTF-8, all bytes that aren't ASCII, as JSON can't contain them.
 function M.encode_key(text)
 	--: is(text, String)
 	--: returns(String)
@@ -28,7 +27,7 @@ function M.encode_key(text)
 	return json.is_utf8(text) and encoded_text or (encoded_text:gsub("[\128-\255]", encode_character))
 end
 
--- RFC 3986: what isn't unreserved or a separator is encoded.
+-- Returns the file URL (RFC 8089) of an absolute path. Encodes all characters except "/" and the unreserved ones (RFC 3986, section 2.3).
 function M.file_url_from_path(path)
 	--: is(path, String)
 	--: returns(String)
