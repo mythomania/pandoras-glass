@@ -1,7 +1,7 @@
 -- Google's own descriptions (https://developers.google.com/discovery/v1/reference/apis): JSON Schema of draft 3, and where each
 -- argument goes. https://www.googleapis.com/discovery/v1/apis lists them.
 --
---   discovery.read(document) -> { about, routes, base, keys }, or nil and why not. keys: for openapi.sign; its one key, "oauth2", is an
+--   discovery.read(document) -> { service_description, routes, base, keys }, or nil and why not. keys: for openapi.sign; its one key, "oauth2", is an
 --     access token. document is changed: its references are rewritten as JSON Schema has them since
 -- What is uploaded as a file goes to other places, which are not read: only the record that comes with it can be sent.
 local json = require("web.json")
@@ -15,7 +15,7 @@ local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: Read = { about = services.Service, routes = routes.Routes, base = String, keys = Map(String, openapi.Key) }
+--: Read = { service_description = services.Service, routes = routes.Routes, base = String, keys = Map(String, openapi.Key) }
 
 local fields_of, items_of, text_of, sorted = schema.fields, schema.items, schema.text, schema.sorted
 local NONE = {}
@@ -110,7 +110,7 @@ function M.read(document)
 	end
 	collect(top)
 	reader.finish()
-	return { about = { name = text_of(top.title) or text_of(top.name) or "", description = text_of(top.description) or "", operations = operations, names = reader.names, gaps = gaps }, routes = list,
+	return { service_description = { name = text_of(top.title) or text_of(top.name) or "", description = text_of(top.description) or "", operations = operations, names = reader.names, gaps = gaps }, routes = list,
 		base = (text_of(top.rootUrl) or "") .. (text_of(top.servicePath) or ""), keys = { oauth2 = { name = "oauth2", is = "bearer", called = "", about = "an access token" } } }
 end
 

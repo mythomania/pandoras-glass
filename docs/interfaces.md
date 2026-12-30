@@ -48,7 +48,7 @@ These types from `lua/results.lua` don't change anything for the type checker, b
 | `Password(String)` | never logged and never cached |
 | `Key(String)` | identifies an item among its siblings. Pair it with `find_one(key, told)` |
 | `ReadOnly(F)` | changes nothing observable |
-| `Lasting(F)` | ReadOnly, and the answer never changes |
+| `ImmutableResult(F)` | ReadOnly, and the answer never changes |
 | `Idempotent(F)` | repeating it has the same effect as doing it once, also after a failure |
 | `Destructive(F)` | destroys something that the interface can't bring back |
 | `Unwatched(T)` | too frequent or too private for watchers |
@@ -217,7 +217,7 @@ The browser's HTTP cache is used, tested in Chromium and Firefox, not in Safari.
 
 - Pages show the cached answer immediately, marked as old, using `only-if-cached`, and then the current one.
 - Changes are detected by comparing complete answers, so interfaces don't need modification times or sync tokens.
-- Answers of `Lasting` functions are `immutable`, provided that the object's address changes with its content.
+- Answers of `ImmutableResult` functions are `immutable`, provided that the object's address changes with its content.
 - Addresses contain a hash of the answer's type, so a new version never misreads old data.
 - Answers that contain a `Password` are `no-store`. Everything else may be cached on the device, unencrypted. Devices without access get `Clear-Site-Data`, which only helps if they connect again.
 - Opening a page without a connection would need a service worker, which isn't built and needs HTTPS or `localhost`.

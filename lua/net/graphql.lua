@@ -26,7 +26,7 @@ local M = {}
 --: Asked = { kind = String, field = String, written = Map(String, String), gives = String }
 --: Output = { String, String }
 -- outputs: for each type that has fields: those that can be asked for without arguments, { name, the type as GraphQL writes it }.
---: Schema = { about = services.Service, asked = Map(String, Asked), outputs = Map(String, List(Output)), unions = Map(String, List(String)) }
+--: Schema = { service_description = services.Service, asked = Map(String, Asked), outputs = Map(String, List(Output)), unions = Map(String, List(String)) }
 --: Options = { headers = List(http.Header), depth = Optional(Number) }
 
 local DEPTH = 2
@@ -164,7 +164,7 @@ function M.read(data)
 				effect = root[2] == "mutation" and "each" or "none", is_in_parts = root[2] == "subscription", is_old = field.isDeprecated == true }
 		end
 	end
-	return { about = { name = "", description = "", operations = operations, names = names, gaps = gaps }, asked = asked, outputs = outputs, unions = unions }
+	return { service_description = { name = "", description = "", operations = operations, names = names, gaps = gaps }, asked = asked, outputs = outputs, unions = unions }
 end
 
 -- The schema language, section 3, as what introspection would have said.
@@ -489,18 +489,18 @@ function M.connect(tools, reach, path, own, options)
 		inner_routes[kind] = { method = "POST", path = path, places = {}, body = { field = "body", media = "application/json", type = anything },
 			answers = { { status = "200", media = media, type = anything, headers = {} }, { status = "default", media = "application/json", type = anything, headers = {} } }, keys = {}, headers = {} }
 	end
-	local about = { name = "", description = "", operations = inner, names = {}, gaps = {} }
-	--: is(about, services.Service)
-	local below = routes.connect(tools, reach, about, list, { base = "", headers = options.headers })
-	local slow = routes.connect(tools, reach, about, list, { base = "", headers = options.headers, silent_ms = SUBSCRIPTION_MS })
+	local service_description = { name = "", description = "", operations = inner, names = {}, gaps = {} }
+	--: is(service_description, services.Service)
+	local below = routes.connect(tools, reach, service_description, list, { base = "", headers = options.headers })
+	local slow = routes.connect(tools, reach, service_description, list, { base = "", headers = options.headers, silent_ms = SUBSCRIPTION_MS })
 
 	local function call(name, arguments, hearing)
 		--: is(name, String)
 		--: is(arguments, services.Arguments)
 		--: is(hearing, services.Hearing)
 		--: returns(services.Call)
-		local problems = services.check_arguments(own.about, name, arguments)
-		local asked, operation = own.asked[name], services.operation(own.about, name)
+		local problems = services.check_arguments(own.service_description, name, arguments)
+		local asked, operation = own.asked[name], services.operation(own.service_description, name)
 		if problems or not asked or not operation then
 			local is_over = false
 			local function finish(outcome)
@@ -534,7 +534,7 @@ function M.connect(tools, reach, path, own, options)
 			if result == nil or #notes > 0 and is_nothing then
 				return nil, { is = "refused", code = "errors", error_message = #notes > 0 and table.concat(notes, "; ") or "no data", value = value }
 			end
-			if #notes == 0 then notes = types.validate_value(result, operation.gives, own.about.names) end
+			if #notes == 0 then notes = types.validate_value(result, operation.gives, own.service_description.names) end
 			return result, { is = "answer", value = result, notes = notes }
 		end
 		local is_stream, on_part, collected = asked.kind == "subscription", hearing.on_partial_result, {}
@@ -559,7 +559,7 @@ function M.connect(tools, reach, path, own, options)
 			end,
 		})
 	end
-	return { service_description = own.about, call = call }
+	return { service_description = own.service_description, call = call }
 end
 
 return M

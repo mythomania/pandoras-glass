@@ -1,7 +1,7 @@
 -- OpenAPI 2.0 (Swagger), 3.0, 3.1 and 3.2 as a Service, and how to ask it (net.routes).
 --
---   openapi.read(document) -> { about, routes, bases, keys }, or nil and why not. document: as web.json or net.yaml read it
---     about: a Service (net.service). Its operations are called as the document does (operationId), or else "GET /pets/{id}".
+--   openapi.read(document) -> { service_description, routes, bases, keys }, or nil and why not. document: as web.json or net.yaml read it
+--     service_description: a Service (net.service). Its operations are called as the document does (operationId), or else "GET /pets/{id}".
 --       What takes both a "name" in the path and one in the query calls the second "name (query)". A body is the argument "body"
 --     bases: where the service says it is: { url, about }, for whoever decides where to connect. Nothing connects there by itself
 --     keys: how one can prove who is asking, by name: { name, is, place, called, about }. is: "header", "query", "cookie": the secret goes
@@ -22,7 +22,7 @@ local M = {}
 --: local Place = routes.Place
 --: Base = { url = String, about = String }
 --: Key = { name = String, is = String, called = String, about = String }
---: Read = { about = services.Service, routes = routes.Routes, bases = List(Base), keys = Map(String, Key) }
+--: Read = { service_description = services.Service, routes = routes.Routes, bases = List(Base), keys = Map(String, Key) }
 
 local fields_of, items_of, text_of, sorted = schema.fields, schema.items, schema.text, schema.sorted
 local NONE = {}
@@ -328,7 +328,7 @@ function M.read(document)
 		keys[name] = { name = name, is = is, called = text_of(own.name) or "", about = text_of(own.description) or kind }
 	end
 	local info = fields_of(top.info) or NONE
-	return { about = { name = text_of(info.title) or "", description = text_of(info.description) or "", operations = operations, names = reader.names, gaps = gaps },
+	return { service_description = { name = text_of(info.title) or "", description = text_of(info.description) or "", operations = operations, names = reader.names, gaps = gaps },
 		routes = list, bases = bases, keys = keys }
 end
 

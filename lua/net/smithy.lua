@@ -1,7 +1,7 @@
 -- Services that are described in Smithy 2.0 (its JSON AST), as AWS publishes all of its own at
 -- https://github.com/aws/api-models-aws. That of S3 is also what other stores that are compatible with it take.
 --
---   smithy.read(document) -> { about, routes, signs_as, failure }, or nil and why not. The first three go into net.routes, and the last
+--   smithy.read(document) -> { service_description, routes, signs_as, failure }, or nil and why not. The first three go into net.routes, and the last
 --     into its options
 --     signs_as: the name of the service for net.sigv4, or nil
 --
@@ -22,7 +22,7 @@ local M = {}
 --: local Json = json.Json
 --: local Fields = schema.Fields
 --: local Type = types.Type
---: Read = { about = services.Service, routes = routes.Routes, signs_as = Optional(String), failure = Function({ http.Head, String }, { Optional(services.CallOutcome) }) }
+--: Read = { service_description = services.Service, routes = routes.Routes, signs_as = Optional(String), failure = Function({ http.Head, String }, { Optional(services.CallOutcome) }) }
 
 local fields_of, items_of, text_of, sorted = schema.fields, schema.items, schema.text, schema.sorted
 local NONE = {}
@@ -419,7 +419,7 @@ function M.read(document)
 		return { is = "refused", code = name, error_message = why, value = value }
 	end
 	local title = text_of(own_traits["smithy.api#title"])
-	return { about = { name = title or short(service_id), description = plain(text_of(own_traits["smithy.api#documentation"])), operations = operations, names = names, gaps = gaps }, routes = list,
+	return { service_description = { name = title or short(service_id), description = plain(text_of(own_traits["smithy.api#documentation"])), operations = operations, names = names, gaps = gaps }, routes = list,
 		signs_as = text_of((fields_of(own_traits["aws.auth#sigv4"]) or NONE).name), failure = failure }
 end
 

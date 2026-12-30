@@ -25,30 +25,30 @@ end
 
 local HERE = {
 	dav = function()
-		return R("net.dav").service({ dav = own("rfc4918.dtd"), calendar = own("rfc4791.dtd"), contacts = own("rfc6352.dtd"), sync = own("rfc6578.dtd"), kinds = own("rfc5689.dtd"), added = own("dav.added.dtd") }, own("http-methods.txt")).about
+		return R("net.dav").service({ dav = own("rfc4918.dtd"), calendar = own("rfc4791.dtd"), contacts = own("rfc6352.dtd"), sync = own("rfc6578.dtd"), kinds = own("rfc5689.dtd"), added = own("dav.added.dtd") }, own("http-methods.txt")).service_description
 	end,
-	imap = function() return R("net.imap").speaker(own("imap.abnf") .. own("imap.added.abnf")).about end,
+	imap = function() return R("net.imap").speaker(own("imap.abnf") .. own("imap.added.abnf")).service_description end,
 	ipp = function() return (R("net.ipp").describe(R("net.ipp").read(own("ipp.txt")), nil)) end,
-	irc = function() return R("net.irc").read(own("irc.txt") .. own("irc.added.txt")).about end,
+	irc = function() return R("net.irc").read(own("irc.txt") .. own("irc.added.txt")).service_description end,
 	sftp = function() return R("net.sftp").service(own("sftp.packets")).service_description end,
 }
 local FILES = {
-	openapi = function(path) return assert(R("net.openapi").read(document(path))).about end,
-	discovery = function(path) return assert(R("net.discovery").read(document(path))).about end,
-	smithy = function(path) return assert(R("net.smithy").read(document(path))).about end,
+	openapi = function(path) return assert(R("net.openapi").read(document(path))).service_description end,
+	discovery = function(path) return assert(R("net.discovery").read(document(path))).service_description end,
+	smithy = function(path) return assert(R("net.smithy").read(document(path))).service_description end,
 	butlerd = function(path) return R("net.butlerd").read(document(path)) end,
 	codex = function(path) return R("net.codex").read(document(path)) end,
 	graphql = function(path)
 		local text = slurp(path)
 		local graphql = R("net.graphql")
-		return assert((text:find("^%s*{") and graphql.read(assert(json.read(text, 400))) or graphql.parse(text))).about
+		return assert((text:find("^%s*{") and graphql.read(assert(json.read(text, 400))) or graphql.parse(text))).service_description
 	end,
 }
 
 local kind = arg[1]
 local here, from = HERE[kind], FILES[kind]
 if not here and not (from and arg[2]) then error("which kind, and which file?", 0) end
-local about = here and here() or from(arg[2])
-for _, gap in ipairs(about.gaps) do io.stderr:write(gap.place, ": ", gap.what, "\n") end
+local service_description = here and here() or from(arg[2])
+for _, gap in ipairs(service_description.gaps) do io.stderr:write(gap.place, ": ", gap.what, "\n") end
 local names = { select(here and 2 or 3, unpack(arg)) }
-io.write(formatted(R("net.modules").write(about, #names > 0 and names or nil, "From " .. (here and kind or arg[2]:match("[^/]*$")) .. ".")))
+io.write(formatted(R("net.modules").write(service_description, #names > 0 and names or nil, "From " .. (here and kind or arg[2]:match("[^/]*$")) .. ".")))

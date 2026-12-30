@@ -8,11 +8,11 @@
 --     yet
 --   answer(numbers, text) -> numbers, text, both as in locked.message, or raises
 --     an error, whose text the other side gets
---   Inside: begin(): before anything else. lock() -> whether all helps that the newest systems have, or nil and why it isn't locked. hear(count) -> so many bytes, or nil once the other
---     side is gone. say(bytes) -> whether it's still there. film, readable, place, now_ms: what a module of locked.process gets, with memory and libraries:
+--   ChildProcessPlatform: share_memory(): before anything else. lock() -> whether all helps that the newest systems have, or nil and why it isn't locked. receive_bytes(count) -> so many bytes, or nil once the other
+--     side is gone. write_bytes(bytes) -> whether it's still there. film, readable, shared_memory, now_ms: what a module of locked.process gets, with memory and libraries:
 --   System: film: the file, or nil: read(at, room) -> how many bytes, 0 at its end, or nil; rewind(): FFmpeg, which reads it by itself, begins at the first byte again
 --     readable: for each file of a Work's `readable`: its size, 0 if it can't be read, and read(at, room), as the film has it
---     place: write(at, bytes) -> whether they are now where the other side can read them
+--     shared_memory: write(at, bytes) -> whether they are now where the other side can read them
 local memories = require("bind.memory")
 local message = require("locked.message")
 

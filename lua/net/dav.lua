@@ -2,7 +2,7 @@
 -- What is sent and what comes back is typed by the DTDs in these RFCs, which data/net has. Which method takes which of
 -- them, and which headers, they have in prose, so that is the table here.
 --
---   dav.service(texts, methods) -> a Read: { about, routes }, for net.routes, or rather dav.connect. texts: { dav, calendar, contacts, sync, kinds, added }: the
+--   dav.service(texts, methods) -> a Read: { service_description, routes }, for net.routes, or rather dav.connect. texts: { dav, calendar, contacts, sync, kinds, added }: the
 --     files rfc4918.dtd, rfc4791.dtd, rfc6352.dtd, rfc6578.dtd, rfc5689.dtd and dav.added.dtd. methods: http-methods.txt
 --   dav.connect(tools, reach, read, options) -> a Connection (net.service). options: net.routes'; base has to be ""
 --
@@ -24,7 +24,7 @@ local M = {}
 --: local Json = json.Json
 --: local Type = types.Type
 --: Texts = { dav = String, calendar = String, contacts = String, sync = String, kinds = String, added = String }
---: Read = { about = services.Service, routes = routes.Routes }
+--: Read = { service_description = services.Service, routes = routes.Routes }
 
 local DAV, CALENDAR, CONTACTS = "DAV:", "urn:ietf:params:xml:ns:caldav", "urn:ietf:params:xml:ns:carddav"
 local TEXT, BYTES = { is = "text" }, { is = "bytes" }
@@ -202,7 +202,7 @@ function M.service(texts, methods)
 		operations[#operations + 1] = { name = one.name, about = one.about, takes = { is = "record", fields = takes, additional_fields_type = nil }, gives = result, effect = one.method == "REPORT" and "none" or effects[one.method] or "unknown",
 			is_in_parts = gives ~= nil and gives[2] == "bytes", is_old = false }
 	end
-	return { about = { name = "WebDAV", description = "", operations = operations, names = names, gaps = {} }, routes = list }
+	return { service_description = { name = "WebDAV", description = "", operations = operations, names = names, gaps = {} }, routes = list }
 end
 
 function M.connect(tools, reach, read, options)
@@ -211,7 +211,7 @@ function M.connect(tools, reach, read, options)
 	--: is(read, Read)
 	--: is(options, routes.Options)
 	--: returns(services.Connection)
-	local below = routes.connect(tools, reach, read.about, read.routes, options)
+	local below = routes.connect(tools, reach, read.service_description, read.routes, options)
 	return { service_description = below.service_description, call = function(name, arguments, hearing)
 		-- The path is escaped again on its way.
 		local own, href = {}, arguments.href

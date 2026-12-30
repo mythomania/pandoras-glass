@@ -1,4 +1,4 @@
--- Results of asynchronous operations. A function that takes a Told returns at once and calls it exactly once, later, from the event loop.
+-- Results of asynchronous operations. A function that takes a ResultCallback returns at once and calls it exactly once, later, from the event loop.
 -- docs/interfaces.md, "Results", has the rules for interfaces.
 --
 --   Result.is:
@@ -7,14 +7,14 @@
 --     "not now": it didn't happen, but can work later. again_in_ms: when to retry, or nil if unknown
 --     "unclear": it's unknown whether it happened, so a retry could do it twice
 --     "stopped": it didn't happen, because the caller stopped it in time
---   why: a reason for the user
---   Running: stop() requests an end. Told is still called, usually with "stopped", but any result is possible. follow_progress(hear): reports progress from then on; nil if
+--   error_message: a reason for the user
+--   Operation: cancel() requests an end. The ResultCallback is still called, usually with "stopped", but any result is possible. follow_progress(hear): reports progress from then on; nil if
 --     none is known. total: nil if unknown
---   Loss: something that a successful operation couldn't keep or read. content: user-written text that identifies it; it must not be repeated in what or why, so that logs can omit it.
+--   DataLoss: something that a successful operation couldn't keep or read. content: user-written text that identifies it; it must not be repeated in lost_item_description or reason, so that logs can omit it.
 --     since_unix_seconds: only changes since then can be missing
---   Part: one part of a long list, in the order of the list. list_more: fetches the next part; nil in the last one. losses: items that exist or may exist but can't be read
---   Follower: started(gap) when listening begins, and again after each interruption; heard(value) for each event; interrupted(why) when nothing can be received for now. It
---     resumes by itself. can_have_missed_some: events may have been missed since the interruption
+--   ListPage: one part of a long list, in the order of the list. list_more: fetches the next part; nil in the last one. losses: items that exist or may exist but can't be read
+--   Follower: started(gap) when listening begins, and again after each interruption; on_event(value) for each event; interrupted(why) when nothing can be received for now. It
+--     resumes by itself. can_have_missed_events: events may have been missed since the interruption
 --   Login: the answer to "needs login"
 --
 --   Marks for annotations. The type checker treats each as its argument; lua/watching_from_annotations and lua/web/carried_from_annotations read them.
@@ -23,15 +23,15 @@
 --     Key(String): identifies an item among its siblings; stable and unique there
 --     Unwatched(T): not reported to watchers, because it's too frequent or too private
 --     ReadOnly(F): changes nothing observable. Implies Idempotent, excludes Destructive
---     Lasting(F): ReadOnly, and the answer depends only on the arguments and the object, so it can be cached forever
+--     ImmutableResult(F): ReadOnly, and the answer depends only on the arguments and the object, so it can be cached forever
 --     Idempotent(F): repeating it has the same effect as doing it once, also if the repetition fails
 --     Destructive(F): destroys something that the interface can't restore
 --     Unmarked functions count as neither read-only nor idempotent
 --
---   results.later(tools, told, result) -> a Running that delivers the result after this call has returned
---   results.why(trouble) -> the reason, for any result but "done"
---   results.steps() -> several operations as one Running. now(running) sets the current one
---   results.steps_with_progress() -> the same, with tell_progress(Progress)
+--   results.deliver_later(tools, told, result) -> an Operation that delivers the result after this call has returned
+--   results.error_message_from_result(trouble) -> the reason, for any result but "done"
+--   results.create_operation_sequence() -> several operations as one Operation. set_current_operation(running) sets the current one
+--   results.steps_with_progress() -> the same, with report_progress(Progress)
 --   results.steady(follower) -> a Follower that drops repeated started and interrupted events, and values that come while interrupted
 --   results.list_all(list, told) -> all parts of a list as one, ignoring losses. list_all_with_losses(list, told): with all losses
 local M = {}

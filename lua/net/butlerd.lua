@@ -2,7 +2,7 @@
 -- own description has it (data/net/butlerd.json).
 --
 --   butlerd.read(document) -> a Service (net.service), with what a program asks of it. document: Json
---   butlerd.connect(tools, reach, about, options) -> a Connection. reach: the address that it says when it starts. options: { secret, answer, hear }
+--   butlerd.connect(tools, reach, service_description, options) -> a Connection. reach: the address that it says when it starts. options: { secret, answer, hear }
 --     secret: what it says besides, without which it answers nobody
 --     answer(name, arguments) -> the value, or nil: what it asks in between, such as whether a license is accepted
 --     hear(name, arguments): what it says in between
@@ -83,13 +83,13 @@ function M.read(document)
 	return { name = "butlerd", description = "", operations = operations, names = names, gaps = {} }
 end
 
-function M.connect(tools, reach, about, options)
+function M.connect(tools, reach, service_description, options)
 	--: is(tools, connections.Tools)
 	--: is(reach, streams.Connector)
-	--: is(about, services.Service)
+	--: is(service_description, services.Service)
 	--: is(options, Options)
 	--: returns(services.Connection)
-	return connections.connect(tools, reach, about, { answer = options.answer, hear = options.hear, lost = function() end, begin = function(peer, done)
+	return connections.connect(tools, reach, service_description, { answer = options.answer, hear = options.hear, lost = function() end, begin = function(peer, done)
 		peer.ask("Meta.Authenticate", { secret = options.secret }, function(_, failure) done(failure and "it doesn't take the secret") end)
 	end })
 end

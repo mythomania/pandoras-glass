@@ -32,7 +32,7 @@ local function ask(world, connection, name, arguments, hearing)
 	return outcome
 end
 local function pets(world, answer)
-	return routes.connect(world.tools, world.reach(type(answer) == "string" and answer or server.http(answer)), PETS.about, PETS.routes, { base = "", headers = {} })
+	return routes.connect(world.tools, world.reach(type(answer) == "string" and answer or server.http(answer)), PETS.service_description, PETS.routes, { base = "", headers = {} })
 end
 local function text(name) return support.read(support.root .. "/data/net/" .. name) end
 
@@ -65,7 +65,7 @@ return {
 		local world = server.new()
 		local read = assert(openapi.read(assert(json.read([[{ "openapi": "3.0.0", "info": { "title": "F", "version": "1" }, "paths": { "/f": { "get": { "operationId": "f",
 			"responses": { "200": { "description": "", "content": { "*/*": { "schema": { "type": "string", "format": "binary" } } } } } } } } }]]))))
-		local connection = routes.connect(world.tools, world.reach(server.http(function() return server.answer("200 OK", "application/json", '{ "a" : 1 }') end)), read.about, read.routes, { base = "", headers = {} })
+		local connection = routes.connect(world.tools, world.reach(server.http(function() return server.answer("200 OK", "application/json", '{ "a" : 1 }') end)), read.service_description, read.routes, { base = "", headers = {} })
 		eq(ask(world, connection, "f", {}).value, '{ "a" : 1 }')
 	end,
 

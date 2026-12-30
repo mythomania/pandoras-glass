@@ -589,12 +589,12 @@ function M.connect(tools, reach, registry, options, done)
 			return done(nil, why)
 		end
 		local printers = schema.items((schema.fields(outcome.value) or NONE)["printer-attributes"])
-		local about, numbers = describe(registry, schema.fields(printers and printers[1]))
-		done({ service_description = about, call = function(name, arguments, hearing)
+		local service_description, numbers = describe(registry, schema.fields(printers and printers[1]))
+		done({ service_description = service_description, call = function(name, arguments, hearing)
 			--: is(name, String)
 			--: is(arguments, services.Arguments)
 			--: is(hearing, services.Hearing)
-			local problems = services.check_arguments(about, name, arguments)
+			local problems = services.check_arguments(service_description, name, arguments)
 			if problems then
 				local is_over = false
 				local function ended(own)

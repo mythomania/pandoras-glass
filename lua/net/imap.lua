@@ -20,7 +20,7 @@ local M = {}
 
 --: local Json = json.Json
 --: Keys = { user = String, password = String }
---: Speech = { speaker = abnf.Speaker, about = services.Service, rules = Map(String, String), words = Map(String, String), only = Map(String, String) }
+--: Speech = { speaker = abnf.Speaker, service_description = services.Service, rules = Map(String, String), words = Map(String, String), only = Map(String, String) }
 --: local Tools = keeping.EventLoop
 
 local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
@@ -138,7 +138,7 @@ function M.speaker(text)
 			add(name, each, arguments.fields)
 		end
 	end
-	return { speaker = speaker, about = { name = "IMAP", description = "", operations = operations, names = speaker.names, gaps = gaps }, rules = rules, words = words, only = only }
+	return { speaker = speaker, service_description = { name = "IMAP", description = "", operations = operations, names = speaker.names, gaps = gaps }, rules = rules, words = words, only = only }
 end
 
 -- The command without its tag.
@@ -405,7 +405,7 @@ function M.connect(tools, reach, speech, keys)
 	local kept = keeping.create_reconnecting_session(tools, open(tools, reach, speech, keys, function() return followers > 0 end, happened))
 	tell = kept.happened
 	return {
-		service_description = speech.about,
+		service_description = speech.service_description,
 		call = function(name, arguments, hearing)
 			--: is(name, String)
 			--: is(arguments, services.Arguments)
@@ -416,7 +416,7 @@ function M.connect(tools, reach, speech, keys)
 				--: returns()
 				if not is_over then is_over = true hearing.on_ended(outcome) end
 			end
-			local problems = services.check_arguments(speech.about, name, arguments)
+			local problems = services.check_arguments(speech.service_description, name, arguments)
 			local text, why = nil, nil
 			--: is(text, Optional(String)); is(why, Optional(String))
 			if not problems then text, why = M.command(speech, name, arguments) end

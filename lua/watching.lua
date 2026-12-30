@@ -10,8 +10,8 @@
 --   Call.does: "file.File.replace", which tells its type apart from all others
 --     on: the File, as whoever called it has it: with it, everything can be done that a File can. given: what the function was given, or no such field
 --     result: nil while it runs. Otherwise the Result, as it is. For a list: `part`: the first is 1, and has_more
---     heard: for those that follow: nil at the beginning, and then a Heard each time
---     answer: for those that return something at once instead of telling it: nil at the beginning, and then an Answer. Those that return nothing tell only that they are called
+--     heard: for those that follow: nil at the beginning, and then a SubscriptionEvent each time
+--     answer: for those that return something at once instead of telling it: nil at the beginning, and then a ReturnValue. Those that return nothing tell only that they are called
 --   Given functions are called from inside. Of a table in which each function takes a value and returns nothing, such as { picture = Function({ PictureNow }, {}) }, that is told, too: what is
 --     heard there
 --   Types with content in them, such as Message, are there once more under the same name: the same, but Content instead of the text. The functions are there, too.
@@ -22,12 +22,12 @@
 --   to_text(call) -> a line for people. It has the beginnings of the content that was kept
 --
 --   Content: "left out": only how many bytes. In an interface, results.Content and results.Password say what is content
---   Heard.is: "started", "heard", "interrupted", "stopped": what a Follower is told, and that it was stopped
+--   SubscriptionEvent.is: "started", "heard", "interrupted", "stopped": what a Follower is told, and that it was stopped
 --   watching.entries(tools, changed) -> what a Watcher has as `began`: changed(entry) at each beginning and each time it goes on: { number, began_at_ms, now_ms,
 --     call }: with the number that this call had before
 --
--- For the wrappers: a Kind says what to do with one type of value: wrap it, if it has functions; unwrap it, if it was wrapped before; and note it, as the watcher
--- gets it.
+-- For the wrappers: a ValueWrapper says what to do with one type of value: wrap it, if it has functions; unwrap it, if it was wrapped before; and make of it what the watcher
+-- gets (create_observed_value).
 local memories = require("bind.memory")
 local results = require("results")
 

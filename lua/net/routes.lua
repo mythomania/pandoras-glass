@@ -1,8 +1,8 @@
 -- Services whose operations are requests over HTTP: OpenAPI, Google's discovery documents and AWS's models all come down to this.
 -- They say where each argument goes and what the answers are; this makes the request and reads the answer.
 --
---   routes.connect(tools, reach, about, list, options) -> a Connection (net.service)
---     tools: net.http's, with unix_time. about: a Service. list: a Route for each of its operations, by name
+--   routes.connect(tools, reach, service_description, list, options) -> a Connection (net.service)
+--     tools: net.http's, with unix_time. service_description: a Service. list: a Route for each of its operations, by name
 --     options: { base, sign, headers, silent_ms, failure }: base: what every path begins with, "" for nothing. headers: sent with every request, such as
 --       { "User-Agent", ... }. sign(request, keys) -> the request to send instead, or nil and why there is none: it adds what proves who
 --       is asking, and is the only one who knows it. keys: which kinds of proof the operation takes, each a list of names that are all needed
@@ -390,14 +390,14 @@ local function arguments_of(target, route, before)
 	return result
 end
 
-function M.connect(tools, reach, about, list, options)
+function M.connect(tools, reach, service_description, list, options)
 	--: is(tools, HttpServiceDependencies)
 	--: is(reach, streams.Connector)
-	--: is(about, services.Service)
+	--: is(service_description, services.Service)
 	--: is(list, Routes)
 	--: is(options, Options)
 	--: returns(services.Connection)
-	local names = about.names
+	local names = service_description.names
 
 	local function call(name, arguments, hearing)
 		--: is(name, String)
@@ -428,7 +428,7 @@ function M.connect(tools, reach, about, list, options)
 			return handle
 		end
 		local route = list[name]
-		local problems = services.check_arguments(about, name, arguments)
+		local problems = services.check_arguments(service_description, name, arguments)
 		if problems or not route then return later({ is = "wrong", problems = problems or { "there is no " .. name } }) end
 		local worked, request_or_why = pcall(function() return M.request(route, arguments, names, options.base) end)
 		if not worked then return later({ is = "wrong", problems = { request_or_why } }) end
@@ -498,7 +498,7 @@ function M.connect(tools, reach, about, list, options)
 						local fields = {}
 						--: is(fields, services.Arguments)
 						-- Where the body is one of the fields, the type of the whole is the operation's.
-						local own = services.operation(about, name)
+						local own = services.operation(service_description, name)
 						local typed = types.as_record(types.flat(reply.type, names)) or own and types.as_record(types.flat(own.gives, names))
 						if reply.field then fields[reply.field] = value else for key, one in pairs(schema.fields(value) or {}) do fields[key] = one end end
 						for _, place in ipairs(reply.headers) do
@@ -559,7 +559,7 @@ function M.connect(tools, reach, about, list, options)
 		})
 		return handle
 	end
-	return { service_description = about, call = call }
+	return { service_description = service_description, call = call }
 end
 
 return M

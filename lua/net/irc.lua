@@ -1,7 +1,7 @@
 -- Talking in channels, and with single people (IRC, RFC 2812). Commands with their parameters and all replies come from the text of the RFC, as
 -- data/net/irc.txt has them; data/net/irc.added.txt has what isn't readable there.
 --
---   irc.read(text) -> a Speech, from both files one after the other: its about is a Service with an operation for each command
+--   irc.read(text) -> a Speech, from both files one after the other: its service_description is a Service with an operation for each command
 --   irc.connect(tools, reach, speech, { nick, user, name, password }) -> a Connection (net.service). password: nil if the server wants none
 --     An answer is a list of the replies: { reply, parameters, and what the RFC names of them }. follow tells what others do as "changed", with
 --     the command as `what`: { from, parameters }, "PRIVMSG" being what somebody says
@@ -21,7 +21,7 @@ local M = {}
 --: local Fields = schema.Fields
 --: Parameter = { name = String, is_required = Boolean, mark = String }
 --: Reply = { name = String, names = List(String) }
---: Speech = { about = services.Service, takes = Map(String, List(Parameter)), replies = Map(String, Reply) }
+--: Speech = { service_description = services.Service, takes = Map(String, List(Parameter)), replies = Map(String, Reply) }
 --: Who = { nick = String, user = String, name = String, password = Optional(String) }
 --: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(Tools, keeping.EventLoop)
@@ -113,7 +113,7 @@ function M.read(text)
 		end
 	end
 	table.sort(operations, function(a, b) return a.name < b.name end)
-	return { about = { name = "IRC", description = "", operations = operations, names = {}, gaps = {} }, takes = takes, replies = replies }
+	return { service_description = { name = "IRC", description = "", operations = operations, names = {}, gaps = {} }, takes = takes, replies = replies }
 end
 
 function M.command(speech, name, arguments)
@@ -359,7 +359,7 @@ function M.connect(tools, reach, speech, who)
 	end
 	local kept = keeping.create_reconnecting_session(tools, open(tools, reach, speech, who, happened))
 	tell = kept.happened
-	return { service_description = speech.about, call = function(name, arguments, hearing)
+	return { service_description = speech.service_description, call = function(name, arguments, hearing)
 		--: is(name, String)
 		--: is(arguments, services.Arguments)
 		--: is(hearing, services.Hearing)
@@ -371,7 +371,7 @@ function M.connect(tools, reach, speech, who)
 			--: returns()
 			if not is_over then is_over = true hearing.on_ended(outcome) end
 		end
-		local problems = services.check_arguments(speech.about, name, arguments)
+		local problems = services.check_arguments(speech.service_description, name, arguments)
 		local text, why = nil, nil
 		--: is(text, Optional(String)); is(why, Optional(String))
 		if not problems then

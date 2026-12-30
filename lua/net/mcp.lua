@@ -5,7 +5,7 @@
 --   mcp.over_http(tools, reach, path, headers) -> a Carrier: "Streamable HTTP". tools: net.http's. headers: what proves who is asking
 --
 -- Its tools are operations, by their names. Besides them, if it has any: "read resource" { uri }, with those that are listed as choices to
--- pick from in the service's about.names["resource"], and "prompt NAME" for each prompt. What a tool gives is
+-- pick from in the service_description's names["resource"], and "prompt NAME" for each prompt. What a tool gives is
 -- { content = a list of { type, text | data | resource ... }, structuredContent }, and one that says isError was refused.
 --
 -- The server can ask back for a language model's answer, directories, or something from the person. None of it is offered here, which
@@ -28,7 +28,7 @@ local M = {}
 --: Link = { send = Function({ String }, {}), close = Function({}, {}) }
 -- open(got, opened, lost): got(text): a message. opened(link) or opened(nil, why). lost(why). begun: once it's agreed on a version
 --: Carrier = { open = Function({ Function({ String }, {}), Function({ Optional(Link), Optional(String) }, {}), Function({ String }, {}) }, { Function({}, {}) }) }
---: Session = { peer = rpc.Peer, link = Link, about = services.Service }
+--: Session = { peer = rpc.Peer, link = Link, service_description = services.Service }
 
 local VERSION = "2025-06-18"
 -- A list comes in pages; this is where a server that never ends one is left (pages).
@@ -271,8 +271,8 @@ function M.connect(tools, carrier, done)
 					if hearing and hearing.progress then hearing.progress(schema.number(params.progress) or 0, schema.number(params.total)) end
 				elseif method:find("/list_changed$") then
 					local same = peer
-					if same and session then look(same, function(about)
-						if connection then connection.service_description = about end
+					if same and session then look(same, function(service_description)
+						if connection then connection.service_description = service_description end
 						changed("operations", { is = "null" })
 					end) end
 				else changed((method:gsub("^notifications/", "")), { is = "object", fields = params }) end
@@ -289,8 +289,8 @@ function M.connect(tools, carrier, done)
 				if not fields then return fail("no answer to the first message") end
 				info, instructions, able = fields_of(fields.serverInfo) or NONE, text_of(fields.instructions) or "", fields_of(fields.capabilities) or NONE
 				own.send_notification("notifications/initialized", {})
-				look(own, function(about)
-					session = { peer = own, link = link, about = about }
+				look(own, function(service_description)
+					session = { peer = own, link = link, service_description = service_description }
 					if is_done then return end
 					is_done = true
 					opened(session)
@@ -336,7 +336,7 @@ function M.connect(tools, carrier, done)
 			local prompt = name:match("^prompt (.*)$")
 			if name == "read resource" then method, params = "resources/read", { uri = arguments.uri or "", _meta = mark }
 			elseif prompt then method, params = "prompts/get", { name = prompt, arguments = given, _meta = mark } end
-			local operation = services.operation(session.about, name)
+			local operation = services.operation(session.service_description, name)
 			local id = session.peer.ask(method, params, function(result, failure)
 				if failure then return finish({ is = "refused", code = ("%d"):format(failure.code), error_message = failure.message, value = failure.data }) end
 				if result == nil then return finish({ is = "unclear", error_message = "the server went away" }) end
@@ -347,7 +347,7 @@ function M.connect(tools, carrier, done)
 					for _, one in ipairs(items_of(fields.content) or {}) do texts[#texts + 1] = text_of((fields_of(one) or NONE).text) end
 					return finish({ is = "refused", code = "isError", error_message = table.concat(texts, "\n"), value = result })
 				end
-				finish({ is = "answer", value = result, notes = operation and types.validate_value(result, operation.gives, session.about.names) or {} })
+				finish({ is = "answer", value = result, notes = operation and types.validate_value(result, operation.gives, session.service_description.names) or {} })
 			end)
 			stop_it = function()
 				session.peer.forget(id)
@@ -363,7 +363,7 @@ function M.connect(tools, carrier, done)
 
 	keeper.with(function(session)
 		--: is(session, Session)
-		local own = { service_description = session.about, call = call, follow = keeper.follow, close = function()
+		local own = { service_description = session.service_description, call = call, follow = keeper.follow, close = function()
 			keeper.close(function(last)
 				--: is(last, Session)
 				last.link.close()

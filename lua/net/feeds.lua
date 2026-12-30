@@ -128,8 +128,8 @@ function M.connect(tools, reach, formats, path, options)
 	for _, start in ipairs(formats.starts) do either[#either + 1] = start.type end
 	either[#either + 1] = JSON_FEED
 	local gives = record({ is = TEXT }, { feed = { is = "either", types = either }, etag = TEXT, modified = TEXT, ttl = AMOUNT })
-	local about = { name = "feed", description = "", operations = { { name = "read", about = "", takes = { is = "record", fields = takes, additional_fields_type = nil }, gives = gives, effect = "none", is_in_parts = false, is_old = false } }, names = {}, gaps = {} }
-	--: is(about, services.Service)
+	local service_description = { name = "feed", description = "", operations = { { name = "read", about = "", takes = { is = "record", fields = takes, additional_fields_type = nil }, gives = gives, effect = "none", is_in_parts = false, is_old = false } }, names = {}, gaps = {} }
+	--: is(service_description, services.Service)
 	local inner = { name = "", description = "", operations = { { name = "read", about = "", takes = { is = "record", fields = takes, additional_fields_type = nil }, gives = ANY, effect = "none", is_in_parts = false, is_old = false } }, names = {}, gaps = {} }
 	--: is(inner, services.Service)
 	local below = routes.connect(tools, reach, inner, { read = { method = "GET", path = path,
@@ -160,7 +160,7 @@ function M.connect(tools, reach, formats, path, options)
 			hearing.on_ended({ is = "answer", value = { is = "object", fields = fields }, notes = notes })
 		end })
 	end
-	return { service_description = about, call = call, follow = function(hear)
+	return { service_description = service_description, call = call, follow = function(hear)
 		local is_over, failures, last, is_away = false, 0, {}, false
 		--: is(last, services.Arguments)
 		local current = nil

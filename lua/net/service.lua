@@ -2,7 +2,7 @@
 -- is needed to use a service, and it reaches that service alone. Whoever should do less with it gets what service.only gives.
 --
 --   Connection:
---     about: a Service, the description: what can be called, with types. Another table takes its place when that changes over there,
+--     service_description: a Service, the description: what can be called, with types. Another table takes its place when that changes over there,
 --       which a Happening "changed" of "operations" tells
 --     call(name, arguments, hearing) -> a Call at once; everything else arrives through hearing, while the program waits for
 --       something. arguments: by name, as the operation's `takes` has them

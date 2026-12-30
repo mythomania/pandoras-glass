@@ -2764,9 +2764,9 @@ lua/net/content_lines.lua Component: properties inner
 lua/net/content_lines.lua Format: top properties components names
 lua/net/content_lines.lua Open: name fields
 lua/net/dav.lua Texts: calendar sync kinds added
-lua/net/dav.lua Read: about routes
+lua/net/dav.lua Read: service_description routes
 lua/net/dav.lua Row: name method headers gives is_bare about
-lua/net/discovery.lua Read: about routes base keys
+lua/net/discovery.lua Read: service_description routes base keys
 lua/net/downloading.lua DownloaderOptions: create_tcp_connector secure dependencies most_bytes
 lua/net/dtd.lua Property: space name
 lua/net/dtd.lua Reader: read finish names properties
@@ -2774,7 +2774,7 @@ lua/net/dtd.lua Element: space name content
 lua/net/feeds.lua Formats: starts problems
 lua/net/feeds.lua Options: headers every_ms
 lua/net/graphql.lua Asked: kind field written gives
-lua/net/graphql.lua Schema: about asked outputs
+lua/net/graphql.lua Schema: service_description asked outputs
 lua/net/graphql.lua Options: headers depth
 lua/net/http.lua Request: method target headers body silent_ms
 lua/net/http.lua Head: status reason headers
@@ -2783,7 +2783,7 @@ lua/net/http.lua Hearing: head body on_ended
 lua/net/http.lua Decoder: push finish
 lua/net/http.lua HttpClientDependencies: now_ms schedule decoder
 lua/net/imap.lua Keys: user password
-lua/net/imap.lua Speech: speaker about rules words only
+lua/net/imap.lua Speech: speaker service_description rules words only
 lua/net/imap.lua Command: text ended hear progress
 lua/net/imap.lua Session: send rest close
 lua/net/ipp.lua Kind: name least most
@@ -2793,7 +2793,7 @@ lua/net/ipp.lua Options: path uri user
 lua/net/ipp.lua Reader: text at registry
 lua/net/irc.lua Parameter: name is_required mark
 lua/net/irc.lua Reply: name names
-lua/net/irc.lua Speech: about takes
+lua/net/irc.lua Speech: service_description takes
 lua/net/irc.lua Who: nick user name password
 lua/net/irc.lua Message: from command parameters
 lua/net/irc.lua Command: text ended
@@ -2802,13 +2802,13 @@ lua/net/json_rpc.lua Options: tools reach path headers
 lua/net/keeping.lua EventLoop: now_ms schedule
 lua/net/mcp.lua Link: send close
 lua/net/mcp.lua Carrier: open
-lua/net/mcp.lua Session: peer link about
+lua/net/mcp.lua Session: peer link service_description
 lua/net/modules.lua Known: text name
 lua/net/network.lua NetworkClientDependencies: random
 lua/net/network.lua Network: create_tcp_connector secure program dependencies
 lua/net/openapi.lua Base: url about
 lua/net/openapi.lua Key: name is called about
-lua/net/openapi.lua Read: about routes bases keys
+lua/net/openapi.lua Read: service_description routes bases keys
 lua/net/packets.lua Field: type name flag
 lua/net/packets.lua Fields: all each
 lua/net/packets.lua Description: numbers after
@@ -2852,7 +2852,7 @@ lua/net/sftp.lua Question: name next
 lua/net/sftp.lua Session: ask can close
 lua/net/sftp.lua Job: session arguments hearing ended is_over
 lua/net/sigv4.lua Keys: id secret token region service host
-lua/net/smithy.lua Read: about routes failure
+lua/net/smithy.lua Read: service_description routes failure
 lua/net/smtp.lua Keys: user password
 lua/net/smtp.lua Options: host keys
 lua/net/smtp.lua Reply: code lines

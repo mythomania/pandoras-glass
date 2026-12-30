@@ -39,12 +39,12 @@ return {
 	a_module_with_types = function()
 		support.bind()
 		local own = assert(graphql.parse("type Query { user(id: ID!, order: Order): User } enum Order { UP DOWN } type User { name: String! end: Int old: [String!] }"))
-		local written = modules.write(own.about, nil, "From a test.")
+		local written = modules.write(own.service_description, nil, "From a test.")
 		assert(written:find('User_takes = { id = Json, order = Optional(OneOf("UP", "DOWN"))', 1, true), written)
 		assert(written:find('User = { name = Optional(String), ["end"] = Optional(Number), old = Optional(List(String)) }', 1, true), written)
 		local made = assert(support.compile("local require = ... " .. written, "made"))(function(name) return ({ ["web.json"] = json, ["net.schema"] = schema, ["net.service"] = services })[name] end)
 		local answer, asked = value('{"name":"Ann","old":["An"]}'), nil
-		local connection = { about = own.about, call = function(name, arguments, hearing)
+		local connection = { service_description = own.service_description, call = function(name, arguments, hearing)
 			asked = name .. json.write({ is = "object", fields = arguments })
 			hearing.on_ended({ is = "answer", value = answer, notes = {} })
 		end }
@@ -72,8 +72,8 @@ return {
 			"a#S": { "type": "service", "version": "1", "operations": [{ "target": "a#Get" }], "traits": { "aws.protocols#restJson1": {}, "aws.auth#sigv4": { "name": "a" } } },
 			"a#Get": { "type": "operation", "input": { "target": "a#In" }, "traits": { "smithy.api#http": { "method": "GET", "uri": "/things/{id}", "code": 200 }, "smithy.api#readonly": {} } },
 			"a#In": { "type": "structure", "members": { "id": { "target": "smithy.api#String", "traits": { "smithy.api#required": {}, "smithy.api#httpLabel": {} } }, "most": { "target": "smithy.api#Integer", "traits": { "smithy.api#httpQuery": "max" } } } } } }]])))
-		eq(read.about.operations[1].effect, "none")
-		eq(routes.request(read.routes.Get, { id = "a b", most = 3 }, read.about.names, "").target, "/things/a%20b?max=3")
+		eq(read.service_description.operations[1].effect, "none")
+		eq(routes.request(read.routes.Get, { id = "a b", most = 3 }, read.service_description.names, "").target, "/things/a%20b?max=3")
 	end,
 
 	a_grammar_reads_and_writes = function()
@@ -95,12 +95,12 @@ return {
 
 	dav_asks_for_names = function()
 		local read = dav.service({ dav = text("rfc4918.dtd"), calendar = text("rfc4791.dtd"), contacts = text("rfc6352.dtd"), sync = text("rfc6578.dtd"), kinds = text("rfc5689.dtd"), added = text("dav.added.dtd") }, text("http-methods.txt"))
-		eq(#read.about.operations, 19)
-		eq(lists_of(read.about).effect, "none")
-		local request = routes.request(read.routes.propfind, { href = "/a/", depth = "1", propfind = value('{"prop":["getetag","{urn:x}y"]}') }, read.about.names, "")
+		eq(#read.service_description.operations, 19)
+		eq(lists_of(read.service_description).effect, "none")
+		local request = routes.request(read.routes.propfind, { href = "/a/", depth = "1", propfind = value('{"prop":["getetag","{urn:x}y"]}') }, read.service_description.names, "")
 		eq(request.method, "PROPFIND")
 		assert(request.body:find("getetag", 1, true) and request.body:find("urn:x", 1, true), request.body)
-		local problems = services.check_arguments(read.about, "propfind", { href = "/", depth = "2" })
+		local problems = services.check_arguments(read.service_description, "propfind", { href = "/", depth = "2" })
 		assert(problems and #problems == 2, "depth can't be 2, and propfind is missing")
 	end,
 

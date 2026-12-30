@@ -1,6 +1,6 @@
 -- A service that is asked with JSON-RPC over lines (net.rpc), as a net.service Connection.
 --
---   rpc_connection.connect(tools, reach, about, options) -> a Connection. It's opened when something is called, and again after it was lost. options:
+--   rpc_connection.connect(tools, reach, service_description, options) -> a Connection. It's opened when something is called, and again after it was lost. options:
 --     begin(peer, done): says who one is. done(why): nil: it can be used; else why not
 --     answer(name, arguments) -> the value, or nil: what it asks in between
 --     answer_slowly: net.rpc's on_slow_question, or nil
@@ -20,10 +20,10 @@ local M = {}
 --: Begin = Function({ rpc.Peer, Function({ Optional(String) }, {}) }, {})
 --: Options = { begin = Begin, answer = Function({ String, schema.Fields }, { Optional(Json) }), answer_slowly = Optional(Function({ rpc.SlowQuestion }, { Boolean })), hear = Function({ String, schema.Fields }, {}), lost = Function({ String }, {}) }
 
-function M.connect(tools, reach, about, options)
+function M.connect(tools, reach, service_description, options)
 	--: is(tools, Tools)
 	--: is(reach, streams.Connector)
-	--: is(about, services.Service)
+	--: is(service_description, services.Service)
 	--: is(options, Options)
 	--: returns(services.Connection)
 	local link, peer, is_ready, waiting, cancel = nil, nil, false, {}, nil
@@ -69,7 +69,7 @@ function M.connect(tools, reach, about, options)
 			end)
 		end)
 	end
-	return { service_description = about, call = function(name, arguments, hearing)
+	return { service_description = service_description, call = function(name, arguments, hearing)
 		local id, is_over, was_sent, asked = count + 1, false, false, nil
 		--: is(asked, Optional(Number))
 		count = id
@@ -81,7 +81,7 @@ function M.connect(tools, reach, about, options)
 			waiting[id] = nil
 			hearing.on_ended(outcome)
 		end
-		local problems = services.check_arguments(about, name, arguments)
+		local problems = services.check_arguments(service_description, name, arguments)
 		if problems or is_closed then
 			tools.wake(function() ended(problems and { is = "wrong", problems = problems } or { is = "not now", error_message = "the connection was closed" }) end, tools.now_ms())
 		else
