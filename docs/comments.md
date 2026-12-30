@@ -5,6 +5,12 @@ parameters, its results and when it fails. Full, ordinary sentences and standard
 
 - A comment has what the code can't say: contracts, units, invariants, reasons, sources. Delete one that repeats the code or its annotations.
 - Work out from the code what is true, then write it down. Don't rephrase the old comment sentence by sentence: replacing its words keeps what makes it unreadable.
+- Rename first. A name that says what something is needs no comment, and a comment that only makes up for a bad name goes when the name is right.
+- The head of a file says in one or two sentences what it's for, and what applies to all of it. Each function, type and constant is described where it's declared: for a type in a `--:` line, directly above it.
+- Describe what other files use. A local function only gets a comment if there is something about it that its name, its signature and a glance at its body don't show.
+- For a file format or a protocol, use the terms of its specification, such as "block scalar" in YAML.
+- If a claim isn't obvious from the code, run the code to check it.
+- At most 140 columns.
 - Keep every fact that is true and useful. If the code and the comment disagree, or the meaning can't be found out, report it.
 
 ## Examples
