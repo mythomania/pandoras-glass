@@ -238,6 +238,15 @@ might as well think carefully about it".
       - Typing a closing mark at the end of something steps out of it, however it was started: `]]` after a link that was picked from the suggestions, `**` after Ctrl+B. No closing marks are added by themselves in notes.
       - Ctrl+B at the end of bold text steps out as well, and pressed again goes back in. Whether the next letter will be bold is shown at the cursor.
     - **Grouping by properties,** not by tags: "i dont like tags", "'tags' are a subset of arbitrary metadata no?". A property says how the two are related, and its value can be a thing. A folder is a property with one value; nobody has to use folders, and everybody can.
+    - **Properties are the same for every kind of thing** ("files should not be specialcased") and "statically typed". Today a file's properties are written into its extended attributes and everything else's into the store; declaring a type is optional; a value can't be a thing.
+      Tags are values of a property that says what they are for, "`content_tags` or similar", name open. Tags from other programs don't say what they mean, so they stay under a plain name.
+    - **"Unsorted notes" and "Not written yet" are saved searches,** not hardcoded. So a search has to be able to ask for what is missing: no place, no text, nothing that links to it.
+    - **Every way to look at notes is supported,** also those that the assistant doesn't find useful: a graph of the links, a folder tree at the side, a canvas, a note for each day. "we need to support everything".
+    - **Vaults: open.** The user isn't sure that there was a satisfactory answer to "what is the general concept if there is one". The assistant's so far: a group of things that one can be inside of; search, suggestions, new notes and settings are then about that group. A thing can be in several.
+      What has to be really separate goes into another instance of the program (below), not into another store of the same one.
+    - **Permissions belong to the place:** "if it's in x it has x permissions in x". They are never combined, so they can't contradict each other. Where else a thing is and who can change it there is shown to its owner, and the consequence of putting it somewhere is shown immediately.
+      In several places it is the same thing by default. It can be forked: separate from then on, or following the original until it is changed. Keys while dragging, not decided ("ok possibly"): none moves it, Alt keeps the same thing in both, Ctrl copies, Ctrl+Alt makes a copy that follows. What will happen is shown at the cursor.
+      For this, the store has to give access to a group and not only to one thing, and without the titles of linked things outside it.
     - **A page** that shows a table, a checklist and a picture: "the page is a thing", "the table is a thing". The page only shows the table, so deleting the page doesn't delete it. What prevents this today is that views are hardcoded.
     - **Tens of thousands of notes** are normal, so a list by date isn't enough. The assistant's ideas: record what was open when a note was written, to find it by that, without showing the note there; show related notes while somebody writes a new one.
     - **General form,** the assistant's: things (also parts of things, days and times), connections between things, and functions that select or show things. A sticky note, a reminder, a backlink, a page and a trip are connections; a search, a table and a map are functions.
@@ -251,6 +260,12 @@ might as well think carefully about it".
     - What is open in other apps comes from one interface with several implementations: a browser extension, accessibility, the files and folders that a process has open, media players, window titles. None of it was tried for this.
     - Sticking a note, the assistant's idea: the note is put on the thing and pressed down, also on a paragraph or on a file in a folder, and pulled off again. A reminder is a note that is stuck to a time.
     - Open: sticking a note to something that isn't on the screen; whether related notes can be found well enough.
+  - **Separate instances that can be locked down.** "if you need private stuff for work just. make another instance", with "fully lock down work stuff like enterprise grade" as a bonus. "we want the groundwork to be there". Every layer is "composable + dip + optional". The rest is the assistant's.
+    - An instance is defined from outside: where its store, settings and cache are, and which abilities it is handed. Whoever sets it up decides that: a company, a parent ("parental control"), or the user.
+    - From inside, the abilities can only be reduced.
+    - Layers: a user or a sandbox of its own, as two instances of the same user can read each other's files; encryption with a key of its own; the list of abilities; a log of what leaves the instance.
+    - Encryption needs one place through which everything is written: the store, large contents, caches, the clipboard history and temporary files. Not checked: how many places write files today.
+    - The user of an instance always sees that somebody else decides, what is restricted and what is logged; there is no setting that hides it. Deciding the list gives no right to replace the program. Whoever controls the computer can still do both.
   - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs, with Firefox, Chromium, VS Code and our own windows behind it, and "Firefox tabs sync, chromium, vscode etc state sync".
     Running extensions made for those in ours: "TEMPTING".
   - **Btrfs on Windows:** "filesystem 'drivers'", and "we'd need to be able to install winbtrfs too".
