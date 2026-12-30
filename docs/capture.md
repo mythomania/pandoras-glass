@@ -229,7 +229,7 @@ Who can give a program a key from anywhere, from `docs/launcher.md` and `docs/sc
 
 | | |
 |---|---|
-| KDE, GNOME ≥ 48, Hyprland | the portal GlobalShortcuts (v2): the program proposes (`preferred_trigger`), the desktop or the person decides [S]. Built: `keys/portal_keys.lua` [C]. Needs `pdog.desktop` to exist, which nothing writes yet (`docs/questions.md`). On Hyprland the person still writes the bind into their configuration [C]. |
+| KDE, GNOME ≥ 48, Hyprland | the portal GlobalShortcuts (v2): the program proposes (`preferred_trigger`), the desktop or the person decides [S]. Built: `keys/portal_keys.lua` [C]. Needs `pdog.desktop` to exist: “Add Pandora's Glass to the applications menu” writes it, and the Nix package has it ([screens.md](screens.md), "The entry in the applications menu"). On Hyprland the person still writes the bind into their configuration [C]. |
 | Sway, niri, COSMIC, labwc, river, GNOME < 48 | no portal for it (xdg-desktop-portal-wlr and -cosmic don't have GlobalShortcuts) [S]. The person binds a key in the desktop's own settings to a command that starts the program again. |
 | X11 | `XGrabKey` on the root window; fails if somebody has it [M]. |
 | Windows | `RegisterHotKey`; fails if another program registered the same. Print Screen belongs to the Snipping Tool on Windows 11 unless the person turns that off in Settings → Accessibility → Keyboard; Microsoft only promises that a program can take the key over while its own window is in front [S]. Not built [C]. |

@@ -680,11 +680,32 @@ then or later in the settings. It wants a file `pdog.desktop` among the applicat
 
 **Nothing calls it yet**: `lua/pdog/start.lua` has to follow it and call `program.find()`.
 
+### The entry in the applications menu
+
+Without a file `pdog.desktop` among the applications, a desktop knows neither the name nor the icon of the windows, and the portal gives no keys.
+
+- **The Nix package** has it (`package.nix`).
+- **From a checkout** the person adds it by an action in the search window, “Add Pandora's Glass to the applications menu”, and takes it away by “Remove …” (`lua/applications/own_entry.lua`). It is one file, `~/.local/share/applications/pdog.desktop`; the
+  icon stays in the checkout. The app never writes it unasked, and never touches one that it didn't write itself.
+- **A checkout that was moved:** `TryExec` names the program, so desktops leave out an entry whose program is gone. Once the app is started from the new place, it writes the entry anew. An entry whose program and icon are still there isn't changed, also when another checkout is started.
+- **Not from the Nix store by itself** (`nix run`): the action isn't offered there, as what is in the store is gone some day.
+- A path with “=”, “%” or a control character can't be in such an entry: GLib looks for the file before it turns “%%” into “%”. The action says so.
+
+Tried in a private session: added, moved to a folder with spaces, `$` and `%` in its name, started from there, removed; the file passes `desktop-file-validate`. GIO 2.84 and 2.90 start entries whose paths have spaces, quotes, `$` and backslashes, and leave out one whose
+program is gone. Not tried: GNOME's and KDE's own menus.
+
+### The tray icon
+
+`lua/tray/tray.lua` is the interface. `lua/tray/status_notifier.lua` is the impl for Linux (StatusNotifierItem, with its menu as com.canonical.dbusmenu), `lua/windows/notification_icon.lua` the one for Windows, which isn't connected yet ([windows.md](windows.md), "What is still to come"). A press opens the search window; the menu has what needs no window (`tray` in
+`pdog/shipped.lua`). All of it is in the search window too, as GNOME shows no tray without an extension. The setting `desktop.tray_icon`, or “Hide tray icon”, turns it off. It doesn't keep the app running: that is `keep_running_without_windows`.
+
+It is the app's icon of clear glass, with darker edges only here, the same on every bar. The user chose it: "nah the transparent stuff for the tray plz", and of the variants with darker edges, "third it is". Its pixels, at 16, 22, 24, 32 and 48, come from `data/built_from_source/tray.ico`, which `lua/windows/packaged/icon.lua` draws and `lua/pdog/icon_file.lua` reads. If that can't be read, there is no tray icon, and the log says why.
+
 ### What isn't seamless on GNOME, the worst first
 
 1. **It stays light when the desktop is dark.** Nothing reads the setting (the portal Settings, `color-scheme`), nor the one for contrast or for larger text.
 2. **Pinning needs the extension**, and that a new login.
-3. **There's no `pdog.desktop`**, so no icon and no name in the overview, and no key from anywhere.
+3. **Run from a checkout, there's no `pdog.desktop`** until the person chooses “Add Pandora's Glass to the applications menu”, so no icon and no name in the overview, and no key from anywhere.
 4. **Text can't be dragged** out of a text field or into one. That's so on every desktop. Files dragged in from GNOME's file manager arrive. Dragging out wasn't tried there.
 5. **No shadow and no round corners**, so a light window on a light one has no edge. The shadow would have to be a part of our own picture that isn't counted as the window.
 6. **Resizing begins 6 pixels inside the window**, not outside of it, which takes these from what lies there. A shadow would solve that, too.

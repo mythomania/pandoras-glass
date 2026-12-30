@@ -24,6 +24,7 @@
 local arranges = require("ui.arrange")
 local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
+local control_height = require("ui.control_height")
 local controls = require("ui.control")
 local display = require("draw.list")
 local elements = require("ui.elements")
@@ -42,8 +43,8 @@ local floor, max, min = math.floor, math.max, math.min
 --: Most = { w = Number, h = Number }
 --: Options = { person = elements.Person, colors = markings.Colors, is_open = Boolean, press = Function({}, {}), sign = Optional(String), shows = Optional(String), over = Optional(Function({ Optional(String) }, {})), room = Optional(Number), most = Optional(Most), bar = Optional(bars.Bar) }
 
--- Logical pixels: the size of the letters, the space around a control, and the size of the signs.
-local LETTERS, ACROSS, DOWN, SIGN = 14, 10, 5, signs.SIDE
+-- Logical pixels: the size of the letters, the space beside what is in a control, and the size of the signs.
+local LETTERS, ACROSS, SIGN = 14, 10, signs.SIDE
 -- More choices than this aren't shown as segments. The space beside the sign of a segment, and of the segment that opens the panel (logical pixels).
 local MOST_SEGMENTS, SEGMENT, OPENER = signs.MOST_JOINED, 5, 2
 
@@ -113,9 +114,25 @@ local function around(across, down)
 		return max(room.w, w + 2 * across), h + 2 * down
 	end }
 end
--- Of a sign without text, as high as one with text.
-local BRIEF = around(SEGMENT, SEGMENT)
-local CONTROL, SMALL, ENTRY, PANEL = around(ACROSS, DOWN), around(7, DOWN + 2), around(6, 4), around(ACROSS, ACROSS)
+-- The same for what stands in a bar.
+local function in_bar(across)
+	--: is(across, Number)
+	--: returns(elements.Arrange)
+	return { widths = function(children)
+		local narrow, wide = children.at(2):widths()
+		return narrow + 2 * across, wide + 2 * across
+	end, place = function(children, room)
+		local inner = children.at(2)
+		local w, h = inner:measure(max(1, room.w - 2 * across), nil)
+		local high, top = control_height.around(h)
+		inner:put(across, top)
+		children.at(1):measure(max(room.w, w + 2 * across), high)
+		children.at(1):put(0, 0)
+		return max(room.w, w + 2 * across), high
+	end }
+end
+-- BRIEF: of a sign without text.
+local BRIEF, CONTROL, SMALL, ENTRY, PANEL = in_bar(SEGMENT), in_bar(ACROSS), in_bar(7), around(6, 4), around(ACROSS, ACROSS)
 
 -- Side by side, from the same top. Those that the width has no room for begin again at the side, below the others. BETWEEN: the space between two side by side, and BELOW: between those and the next below (logical pixels).
 local BETWEEN, BELOW = 12, 10
@@ -140,14 +157,14 @@ end, place = function(children, room)
 end } --: is(COLUMNS, elements.Arrange)
 local ROW, BESIDE, PAIR, ROWS, PARTS = arranges.row(8, { [2] = 1 }), arranges.row(6), arranges.row(3), arranges.column(1), arranges.column(2)
 
--- A sign with this much space beside it, as high as a control with text, on the first child.
+-- A sign with this much space beside it, on the first child.
 local function segment(beside)
 	--: is(beside, Number)
 	--: returns(elements.Arrange)
-	local wide, high = SIGN + 2 * beside, SIGN + 2 * SEGMENT
+	local wide, high, top = SIGN + 2 * beside, control_height.around(SIGN)
 	return { widths = function() return wide, wide end, place = function(children)
 		children.at(2):measure(SIGN, SIGN)
-		children.at(2):put(beside, SEGMENT)
+		children.at(2):put(beside, top)
 		children.at(1):measure(wide, high)
 		children.at(1):put(0, 0)
 		return wide, high

@@ -60,6 +60,8 @@
 --     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
 --     files: files.on_disk's Files
 --     build_page(to) -> a stream to the process that writes the program of the app's web page to that file, or nil and why. It answers as lua/annotated_lua/page_companion.lua says
+--     start_converter(quality) -> a stream to a new process that converts pictures (picture.converting_apart), or nil and why. quality: of a JPEG that isn't made from one (1 to 100); nil: the encoder's own. nil: this system has no such processes yet
+--     room_for_work() -> how much this computer can do beside: the processors that this program may use, at least 1, and the memory that programs can still take without others being pushed out; nil where the system isn't asked yet
 --     own_directory(which) -> the path of a directory that only this program uses, which is there then, or nil and why. which: "state", for what has to
 --       last, "cache", for what can be made again, "data", for what people keep with it, or "settings". own_path(which): the same, and it needn't be there
 --       Where the system's folder can't be written to, both give the one that stands in for it (files.own_places). own_places: linux.own_places', or nil where nothing stands in
@@ -98,9 +100,11 @@
 --     hold_ending(is_held): while it's held, a request to end the program waits
 --     open_address(address, told): has the desktop open a web address or the like with the program for it. told(nil), or told(why not)
 --     open_with(endings) -> what offers this program in the system's "Open with" for files with these endings, such as "txt md", or nil: is_on(), set(is_on) -> whether that worked, and why not
+--     desktop_tray() -> tray.tray's DesktopTray. Whether the desktop shows it isn't known
 --     take_screens(told): told(a picture of each screen by its name), or told(nil, why). pick_color(told): the person picks a color anywhere on the screen: told(0xAARRGGBB), or told(nil, why); why is nil if they gave up
 local answering = require("linux.answering")
 local applications = require("applications.application")
+local trays = require("tray.tray")
 local archives = require("files.libarchive")
 local capturing = require("screens.capturing")
 local card_drawer = require("model.card_drawer")
@@ -159,6 +163,7 @@ local windows = require("window.window")
 --:   draws = Function({}, { Boolean }),
 --: }
 --: SmallLooks = { staying = Optional(staying.Staying), most_bytes = Function({}, { Number }) }
+--: RoomForWork = { usable_processors = Number, free_memory_bytes = Optional(Number) }
 --: OpenWith = { is_on = Function({}, { Boolean }), set = Function({ Boolean }, { Boolean, Optional(String) }) }
 --: Computer = {
 --:   now_ms = Function({}, { Number }),
@@ -183,6 +188,8 @@ local windows = require("window.window")
 --:   launch_token = Function({}, { Optional(String) }),
 --:   hold_ending = Optional(Function({ Boolean }, {})),
 --:   build_page = Function({ String }, { Optional(streams.Stream), Optional(String) }),
+--:   start_converter = Optional(Function({ Optional(Number) }, { Optional(streams.Stream), Optional(String) })),
+--:   room_for_work = Optional(Function({}, { RoomForWork })),
 --:   files = on_disk.Files,
 --:   replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }),
 --:   saving = Function({ Optional(Function({ String, Boolean }, {})) }, { savings.Saving }),
@@ -239,6 +246,7 @@ local windows = require("window.window")
 --:   open_address = Optional(Function({ String, Function({ Optional(String) }, {}) }, {})),
 --:   applications = Optional(Function({ Function({ String }, { folders.Folder }) }, { applications.Applications })),
 --:   open_with = Optional(Function({ String }, { Optional(OpenWith) })),
+--:   desktop_tray = Optional(Function({}, { trays.DesktopTray })),
 --:   installed = Optional(installed.Installed),
 --:   runs_on = Optional(String),
 --:   commands = Optional(Function({ Optional(String) }, { running.Commands })),

@@ -1450,11 +1450,13 @@ function Window:route_key(code, time, pressed, is_repeat)
 	self.key_time = time
 	if not kb then return end
 	local mods = self.mods
+	-- X11's numbers, which keymaps have, are 8 more than the kernel's.
+	local kernel_number = code - 8
 	local function deliver()
 		if not pressed then
 			local name = self.down[code]
 			self.down[code] = nil
-			if name then push(self.queue, { type = "key_up", key = name, time = time }) end
+			if name then push(self.queue, { type = "key_up", key = name, time = time, kernel_number = kernel_number }) end
 			return
 		end
 		local now = self.mods
@@ -1462,14 +1464,12 @@ function Window:route_key(code, time, pressed, is_repeat)
 		local e = kb:press(code)
 		if mods ~= now and now then set_modifiers(kb, now) end
 		if e then
-			if e.key and not is_repeat then self.down[code] = e.key end
-			self:push_key(e, time, is_repeat)
+			if not is_repeat then self.down[code] = e.key or "" end
+			self:push_key(e, time, is_repeat, kernel_number)
 		elseif not is_repeat then
-			local name = MODIFIERS[kb:keysym(code)]
-			if name then
-				self.down[code] = name
-				push(self.queue, { type = "modifier", key = name, time = time })
-			end
+			local name = MODIFIERS[kb:keysym(code)] or ""
+			self.down[code] = name
+			push(self.queue, { type = "modifier", key = name, time = time, kernel_number = kernel_number })
 		end
 	end
 	local im = self.im
@@ -1483,11 +1483,11 @@ function Window:route_key(code, time, pressed, is_repeat)
 	end
 end
 
-function Window:push_key(e, time, is_repeat)
-	--: is(e, keyboards.Event)
+function Window:push_key(e, time, is_repeat, kernel_number)
+	--: is(e, keyboards.Event); is(kernel_number, Optional(Number))
 	--: returns()
 	push(self.queue, { type = "key", key = e.key, text = e.text, time = time, shift = e.shift, ctrl = e.ctrl, alt = e.alt,
-		super = e.super, ["repeat"] = is_repeat or nil })
+		super = e.super, ["repeat"] = is_repeat or nil, kernel_number = kernel_number })
 end
 
 -- Repeats the held key for every interval that has passed, but skips repeats that
@@ -1528,7 +1528,7 @@ function Window:set_text_input(state)
 			end,
 			on_forward = function(keysym, mods, release)
 				local e = not release and self.kb and self.kb:keysym_event(keysym, mods)
-				if e then self:push_key(e, self.key_time, false) end
+				if e then self:push_key(e, self.key_time, false, nil) end
 			end,
 		}
 		--: is(callbacks, Callbacks)

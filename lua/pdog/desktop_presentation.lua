@@ -10,6 +10,7 @@ local arranges = require("ui.arrange")
 local bars = require("ui.bar")
 local besides = require("ui.beside")
 local buttons = require("ui.buttons")
+local control_height = require("ui.control_height")
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
@@ -96,10 +97,11 @@ local PADDED = { widths = function(children)
 end, place = function(children, room)
 	local inner = children.at(2)
 	local _, h = inner:measure(room.w - 20, nil)
-	inner:put(10, 5)
-	children.at(1):measure(room.w, h + 10)
+	local high, top = control_height.around(h)
+	inner:put(10, top)
+	children.at(1):measure(room.w, high)
 	children.at(1):put(0, 0)
-	return room.w, h + 10
+	return room.w, high
 end } --: is(PADDED, elements.Arrange)
 
 -- Longer notes are wrapped at this width (logical pixels).
@@ -272,7 +274,7 @@ local function open_window(o, options, over, is_added)
 		--: returns(elements.Element)
 		local now, colors = control("handle"), colors_now()
 		if not now then return nothing() end
-		return { kind = "drawing", w = 26, h = 30, draw = dots, args = { colors.fill, colors.line, colors.pale, colors.active, colors.round, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "grab" } }
+		return { kind = "drawing", w = 26, h = control_height.HEIGHT, draw = dots, args = { colors.fill, colors.line, colors.pale, colors.active, colors.round, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "grab" } }
 	end
 	local function name_near()
 		--: returns(elements.Element)
@@ -315,13 +317,13 @@ local function open_window(o, options, over, is_added)
 		--: returns(elements.Element)
 		local now, colors = control("copy_path"), colors_now()
 		if not now then return nothing() end
-		return { kind = "drawing", w = 26, h = 30, draw = copy_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0, now.is_done and 1 or 0 }, is = { role = "button", name = now.label, cursor = "pointer" } }
+		return { kind = "drawing", w = 26, h = control_height.HEIGHT, draw = copy_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0, now.is_done and 1 or 0 }, is = { role = "button", name = now.label, cursor = "pointer" } }
 	end
 	local function info_near()
 		--: returns(elements.Element)
 		local now, colors = control("info"), colors_now()
 		if not now then return nothing() end
-		return { kind = "drawing", w = 26, h = 30, draw = info_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "pointer" } }
+		return { kind = "drawing", w = 26, h = control_height.HEIGHT, draw = info_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "pointer" } }
 	end
 	local STANDS = { info = { raw = true, make = info_near }, name = { raw = true, make = name_near }, said = { raw = false, make = said_near }, typed = { raw = false, make = typed_near },
 		handle = { raw = true, make = handle }, copy_path = { raw = true, make = copy_near } } --: is(STANDS, Map(String, Stand))
@@ -898,7 +900,8 @@ local function open_window(o, options, over, is_added)
 			if not typed_in and given.input:uses(key) then return false end
 			-- Typing hides the controls, so that they don't cover the text.
 			if key.text and not key.ctrl and not bar_now() then shown_now:rest() end
-			local is_in_text = given.input:types(key)
+			local is_in_text, uses_key = given.input:types(key), options.view.uses_key
+			if uses_key and not is_in_text and uses_key(key, not win.no_key_up) then return true end
 			for _, press in ipairs(bindings.presses(key)) do if options.press(press, is_in_text, event) then return true end end
 			return false
 		end
@@ -940,6 +943,15 @@ local function open_window(o, options, over, is_added)
 			local keep = options.view.keep_still
 			if keep then keep(now) end
 		end
+		-- way.View's key_moved.
+		local function tell_moved(kernel_number, is_down)
+			--: is(kernel_number, Optional(Number)); is(is_down, Boolean)
+			--: returns()
+			local hear = options.view.key_moved
+			if not hear or not kernel_number then return end
+			-- One that is let go counts everywhere, or it would stay down.
+			if not is_down or not (marks:is_open() or panel or shown_now:near("typed") or given.input:types(nil)) then hear(kernel_number, is_down) end
+		end
 		return { holes = function()
 			local all, tag = o.states, win.tag
 			return all and tag and all.of(tag).holes or {}
@@ -968,11 +980,15 @@ local function open_window(o, options, over, is_added)
 					shown_now:moved()
 				end
 				return false
-			elseif e.type == "key" then return key_event(e)
+			elseif e.type == "key" then
+				if not e["repeat"] then tell_moved(e.kernel_number, true) end
+				return key_event(e)
 			elseif e.type == "key_up" then
+				tell_moved(e.kernel_number, false)
 				bindings.release(holding, e.key)
 				return true
 			elseif e.type == "modifier" then
+				tell_moved(e.kernel_number, true)
 				-- Only a held binding can have it, and only where a key would get to the bindings.
 				if marks:is_open() or panel or shown_now:near("typed") then return true end
 				options.press(e.key, given.input:types(nil), { x = nil, y = nil, is_held = false, on = nil, holding = holding, key = e.key, again = false })
@@ -983,6 +999,8 @@ local function open_window(o, options, over, is_added)
 					options.came_forward()
 				else
 					bindings.release(holding, nil)
+					local hear = options.view.key_moved
+					if hear then hear(nil, false) end
 					local asked = control("typed")
 					if asked and asked.offer_ends then asked.offer_ends() end
 					marks:close()

@@ -27,6 +27,7 @@
 --   toolbar.live_groove(live, wave, colors) -> an element: the drawing of a slider whose value is live(), as a part of its own. colors: of the value, of the rest, of the outline or 0
 local arranges = require("ui.arrange")
 local behaviors = require("ui.behaviors")
+local control_height = require("ui.control_height")
 local controls = require("ui.control")
 local curves = require("ui.curve")
 local display_lists = require("draw.list")
@@ -65,7 +66,7 @@ local floor, max, min = math.floor, math.max, math.min
 --: Options = { person = elements.Person, colors = markings.Colors, wide = Number, run = Function({ String }, {}), over = Function({ Optional(Function({}, { Tip })) }, {}), hint = Optional(Function({ Optional(String) }, {})), wheel = Function({ String }, {}) }
 
 -- Logical pixels. LEAST: the slider that gets the remaining space. KNOB: the radius of what is dragged; the ends of the groove are that far from the ends of the slider.
-local LETTERS, HIGH, SIGN, LEAST, KNOB, GROOVE = 13, 30, signs.SIDE, 60, 6, 4
+local LETTERS, HIGH, SIGN, LEAST, KNOB, GROOVE = 13, control_height.HEIGHT, signs.SIDE, 60, 6, 4
 
 local function plate(list, w, h, args) list:round_rect(0, 0, w, h, args[3] or 0, args[1], 1, args[2]) end
 --: is(plate, elements.Draw)

@@ -7,6 +7,7 @@
 --     sign: one of ui.signs', for an action that everybody knows by it
 local arranges = require("ui.arrange")
 local behaviors = require("ui.behaviors")
+local control_height = require("ui.control_height")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local markings = require("ui.marking")
@@ -19,8 +20,8 @@ local max = math.max
 --: Button = { about = Optional(String), is_destructive = Optional(Boolean), id = String, label = String, hint = Optional(String), is_on = Optional(Boolean), sign = Optional(String) }
 --: Options = { label = String, buttons = List(Button), person = elements.Person, colors = markings.Colors, run = Function({ String }, {}), over = Function({ Optional(String) }, {}), room = Optional(Number), fits = Optional(Function({ Number }, {})), shows = Optional(String) }
 
--- Logical pixels: the size of the letters, and the space around them; the space around a sign that stands alone.
-local LETTERS, ACROSS, DOWN, SPACE = 14, 10, 5, 5
+-- Logical pixels: the size of the letters, and the space beside them; the space beside a sign that stands alone.
+local LETTERS, ACROSS, SPACE = 14, 10, 5
 
 -- args: the fill, the line, the roundness, the fill under the pointer, the color of the focus.
 local function plate(list, w, h, args, status)
@@ -36,17 +37,17 @@ end, place = function(children)
 	local text = children.at(2)
 	local _, wide = text:widths()
 	local _, h = text:measure(wide, nil)
-	text:put(ACROSS, DOWN)
-	children.at(1):measure(wide + 2 * ACROSS, h + 2 * DOWN)
+	local high, top = control_height.around(h)
+	text:put(ACROSS, top)
+	children.at(1):measure(wide + 2 * ACROSS, high)
 	children.at(1):put(0, 0)
-	return wide + 2 * ACROSS, h + 2 * DOWN
+	return wide + 2 * ACROSS, high
 end } --: is(PADDED, elements.Arrange)
--- A sign, as high as a line of letters.
 local SIGN = signs.SIDE
 local WITH_SIGN = { widths = function() return SIGN + 2 * SPACE, SIGN + 2 * SPACE end, place = function(children)
-	local wide, high = SIGN + 2 * SPACE, SIGN + 2 * SPACE
+	local wide, high, top = SIGN + 2 * SPACE, control_height.around(SIGN)
 	children.at(2):measure(SIGN, SIGN)
-	children.at(2):put(SPACE, SPACE)
+	children.at(2):put(SPACE, top)
 	children.at(1):measure(wide, high)
 	children.at(1):put(0, 0)
 	return wide, high

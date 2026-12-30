@@ -157,17 +157,38 @@ might as well think carefully about it".
   - **Controls from a signature:** "design automation", which "should internally be just another projection of the api"; "buttons to do arbitrary things", "drop areas to do arbitrary things",
     "multiple drop areas for multiple inputs; and multi select for list inputs". A drop area for each parameter. "ok example of real world usecases":
     <https://www.xda-developers.com/used-coding-agent-build-tiny-windows-utilities-kept-installing-entire-apps/>, where an agent made a PDF tool, a view of what takes up space, and a converter for many pictures.
+    On a window that was made by hand for converting many pictures, and taken out again on December 30: "oh god no", "WHY THE HELL DO WE HAVE CUSTOM UI AT ALL". It takes one format for everything:
+    "what if they want to convert images to webp and audio to ogg". And "it has to beat every single app out there in terms of intuitiveness".
+  - **Putting programs together with the hands.** "*direct manip* is the right idea", not typing ("almost a century of ux design"). It "IS" programming, for anything that takes files; conditions don't belong to converting.
+    Talked through on December 30, nothing built. What isn't quoted is the assistant's, and the user said "sure" to how it runs:
+    - One works on the files themselves, in groups. Sorting a group by something and pulling a line, say at 5 MB, splits it ("webp if over 5mb else png"). What gives yes or no, or a kind, splits without a line. Where several fit, the first counts.
+    - While files are held, what takes them appears as places to drop them, found by types: first the interfaces, such as converting, which open when files are held over them. Files that a place can't take stay in the hand.
+    - With too many files for one line, it shows how many there are at each size, and only those next to the divider as files. What is drawn is bounded by the screen, whatever the number of files.
+    - Many splits: several dividers on one line; one split with a group for each value; splits that get a name. For a file one can see the splits that brought it where it is.
+    - "recursive splits": a side is a group like any other, and one goes into it as into a folder. A folder that is grabbed counts with all that is in it, however deep.
+    - A group is a function of a file. A split fills in an `if`, a drop is a call of what it's dropped on, and what comes out is a new group. A group is a place to drop too: dropping a later one on it is the loop.
+      It's kept as a structure, and Lua is made from that. Single files picked from a group aren't part of the program.
+    - To run it: "check once + permissions dialog (iff necessary) + loadstring". Once for each change of the structure; the value of a divider is an argument. Grabbing files is the permission for them. Results are written on Ctrl+S.
+      Each call of a group pauses, so a loop that never ends doesn't freeze the app and can be stopped.
+    - Also wanted by the user: "cron, `watch -n 1`, text find and replace, selecting files matching a certain pattern, naming batch converted files using e.g. %counter%_%originalfilename%_%MM%_%DD%_%YYYY%_%HH%:%mm%:%ss% etc etc".
+      The assistant's thoughts on these: a counter depends on the order of the whole group, so it isn't a function of one file; a date has to say which one it is (today's, the file's, the photo's);
+      a program can also be started by a time or by a file that arrives, not only by hand.
+    - Open: whether the interfaces are few enough to show all of them at first.
+    - Open: a program that runs by itself writes without Ctrl+S. The assistant's proposal: setting it to run by itself is the permission, and undo works as always.
+  - **Converting is an interface,** generic in two types, from the user's `ConvertFrom(T, U)` and `ConvertInto(T, U)`. Whoever writes a conversion declares it as one, so the app finds what something can become by its type.
+    Which of the two, and the order: "whatever works". The assistant's choice: only `ConvertFrom(Result, Source)`, the result first as in `hex_from_bytes`.
   - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29.
   - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs, with Firefox, Chromium, VS Code and our own windows behind it, and "Firefox tabs sync, chromium, vscode etc state sync".
     Running extensions made for those in ours: "TEMPTING".
   - **Btrfs on Windows:** "filesystem 'drivers'", and "we'd need to be able to install winbtrfs too".
   - **OSD and widgets,** as in the user's Quickshell configuration. Both show a value, and differ in when they are seen. What was wrong there: "no direct manip", and that one can't make a clock of one's own by changing its fields.
   - **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal". A miss can't be taken back, so letters are only shown where it's known that the field isn't for a password.
-  - **Sounds for keys,** as in Mechvibes, whose packs "we should recognize just like vsixs": a folder or ZIP with a `config.json`, in two formats. Each key can have a sound of its own, which gives passwords away
-    as well. Mechvibes' own packs are CC BY 4.0. Shipping one or two: "maybe yeah".
+  - **Sounds for keys,** as in Mechvibes, whose packs "we should recognize just like vsixs": a folder or ZIP with a `config.json`, in two formats. A pack opens as a page and
+    can be tried in its window ([key_sounds.md](key_sounds.md)); nothing sounds while other windows have the keyboard. If that is built: where each key has a sound of its own, somebody who hears them, also in a call or a
+    recording, can work out a password. Mechvibes' own packs are CC BY 4.0. Shipping one or two: "maybe yeah".
   - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
-- **Notifications and the tray.** Not known: the app's own, or also showing those of other programs. The app itself "shouldn't it have a tray item": yes.
-  The D-Bus types for it and its menu are there, unused.
+- **Notifications and the tray.** Not known: the app's own, or also showing those of other programs. The app itself "shouldn't it have a tray item": yes, and it has one
+  ([screens.md](screens.md), "The tray icon").
 - **One process from login to logout,** started by the system, whether or not there are windows. The Nix package is there (`package.nix`); the start at
   login and a module for NixOS aren't. No system is special, so what starts it is one of several ways.
 - **Sessions with coding agents, on the desktop and on the phone:** "i want my own remote control", and "it shouldnt be terminal on phone". `lua/agent_sessions/`
@@ -357,6 +378,14 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     their types go in a file that only the one file gets that may use them.
   - "pcall is fine no? error not fine": `pcall` is there, with `returns(True, T)` and `returns(False, LuaErrorMessage)`, where `LuaErrorMessage = String` is a newtype ("neat"), and `attempt` is gone.
     Without `error`, `pcall` only catches Lua's own errors. Failures of ours are returned, and whoever called deals with them right there.
+- **Generating code,** talked through on December 30, not designed as a whole. "in general we should codegen whenever possible?" Today more than ten generators each put Lua together from pieces of text,
+  and most generated files aren't compared with what their generator makes. What isn't quoted is the assistant's:
+  - A generator only knows an interface that it hands syntax to, one function for each kind of syntax, generic in what an expression and a statement are. "doesnt DIP make tree vs streaming a non-choice":
+    behind it can be a tree, text that is written right away, or a comparison with the file that is there. Turning a finished tree into text is a walk that calls the same functions.
+  - Leaving a variable that doesn't exist to the checker afterwards is a "copout" (the user). So a variable is only had by declaring it, or from what a library or another file really has, and reading one takes that and
+    not a name. The writer refuses one that is used outside of its block, while generating ("yeah").
+  - To start with: PDF, from the Arlington PDF Model (tables of all objects and their keys, Apache 2.0, <https://github.com/pdf-association/arlington-pdf-model>), for the writer in pdf_pages.md; and one of the generators
+    that exist, to see what the two share. The user's `rescribe` has schemas for Office files and OpenDocument, lists of names for them, and example files.
 
 ## Not planned yet
 

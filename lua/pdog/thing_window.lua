@@ -25,6 +25,7 @@ local arounds = require("pdog.around")
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local described = require("web.described")
+local switches = require("pdog.switches")
 local doing = require("pdog.doing")
 local edits = require("text.edit")
 local arranging = require("pdog.arranging")
@@ -324,6 +325,7 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   log = Function({ String }, {}),
 --:   save = Function({}, {}),
 --:   open_with = Optional(OpenWith),
+--:   switches = List(switches.ActionSwitch),
 --:   open = Function({ Thing, Optional(neighbors.Stepping), Optional(String) }, {}),
 --:   open_as = Function({ Thing, String, Optional(Own) }, {}),
 --:   find = Function({ Optional(Own) }, {}),
@@ -579,7 +581,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if own then program.kept_at_once(own) end
 	end
 	-- A change's text begins with a verb, as in "rename “sea”". What has none here is what an action is called.
-	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", compress = "Compressed", extract = "Extracted", import = "Imported", install = "Installed", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed", save = "Saved", uninstall = "Uninstalled", update = "Updated" } --: is(PAST, Map(String, String))
+	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", compress = "Compressed", convert = "Converted", extract = "Extracted", import = "Imported", install = "Installed", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed", save = "Saved", uninstall = "Uninstalled", update = "Updated" } --: is(PAST, Map(String, String))
 	local function did(change, why)
 		--: is(change, Optional(Change))
 		--: is(why, String)
@@ -1116,6 +1118,13 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			add(is_on and "not_open_with" or "open_with", function(context)
 				local ok, why = with.set(not is_on)
 				say(not ok and "Can't change the “Open with” menus: " .. (why or "") or is_on and "Removed from “Open with” menus" or "Added to “Open with” menus")
+				context.finish()
+			end)
+		end
+		for _, switch in ipairs(program.switches) do
+			local is_on = switch.is_turned_on()
+			add(is_on and switch.turns_off or switch.turns_on, function(context)
+				say(switch.change_to(not is_on))
 				context.finish()
 			end)
 		end
