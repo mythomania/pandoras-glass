@@ -229,6 +229,7 @@ function analyzed(own_declared)
 	local calls = {}
 	local function describe(own, field, node)
 		local _, args = call_of(node, aliases)
+		if args[3] then fail(node, "a function with several ways to return") end
 		local takes = args[1].items
 		local last, result = #takes > 0 and takes[#takes].value or nil, args[2].items[1]
 		local ends_with = last and call_of(last, aliases)
