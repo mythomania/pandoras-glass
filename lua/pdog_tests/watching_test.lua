@@ -62,9 +62,9 @@ function M.all_that_was_done_with_one_file()
 	for _, one in ipairs(world.log) do if not one.call.does:find("^chat") and one.call.result then calls[#calls + 1] = one.call end end
 	-- Whatever it was called by then.
 	for _, file in ipairs({ moved.file, calls[2].result.value.file }) do
-		local is_about, found = require("folders.file_call_filter").about(file), {}
+		local is_about, found = require("folders.file_call_filter").create_file_filter(file), {}
 		for _, call in ipairs(calls) do if is_about(call) then found[#found + 1] = call.does end end
-		eq(table.concat(found, ", "), "folder.Folder.add_file, folder.Folder.find_one, file.File.read, folder.Folder.find_one, folder.PlacedFile.move_to, file.File.replace")
+		eq(table.concat(found, ", "), "folder.Folder.add_file, folder.Folder.find_one, file.File.read, folder.Folder.find_one, folder.FileEntry.move_to, file.File.replace")
 	end
 	world.close()
 end

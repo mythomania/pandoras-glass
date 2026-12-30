@@ -134,7 +134,7 @@ settings:
 
 - Only relative addresses. After percent-decoding, an address with a scheme other than `data:`, one that starts with `/` or a drive, and one with a
   `..`, `.` or empty part, a backslash or a NUL is refused. **Nothing is ever fetched from a network.**
-- They're read through `reach`, starting from the folder the file is in, one name at a time, and not by path. `folders.problem_of_name` refuses `..`
+- They're read through `reach`, starting from the folder the file is in, one name at a time, and not by path. `folders.find_name_error` refuses `..`
   and `/` in a name, and a symlink isn't a File there [R]. So both the reader and the capability it's given keep it inside the folder.
 - A file that is refused or missing is named in the window ("2 textures aren't shown: they're outside of this file's folder"). A missing buffer
   leaves out the primitives that need it.

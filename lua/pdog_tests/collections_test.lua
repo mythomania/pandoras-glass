@@ -270,7 +270,7 @@ end
 function CHECKS.large_files_come_in_pieces(world, own, eq)
 	local collection = own.collection
 	local piece, count = ("0123456789abcdef"):rep(2 ^ 16), 11
-	local writing = world.value(function(told) return collection.add_file_in_pieces({ RED }, told) end)
+	local writing = world.value(function(told) return collection.add_file_in_chunks({ RED }, told) end)
 	for _ = 1, count do world.value(function(told) return writing.write(piece, told) end) end
 	eq(contents(world, collection, { tagged("red") }), "")
 	local file = world.value(writing.finish)
@@ -288,7 +288,7 @@ function CHECKS.large_files_come_in_pieces(world, own, eq)
 	eq(now.size_bytes, #piece * (count - 1))
 	eq(properties(world, now), "tag=text:red")
 	-- Given up, nothing has happened.
-	local left = world.value(function(told) return collection.add_file_in_pieces({}, told) end)
+	local left = world.value(function(told) return collection.add_file_in_chunks({}, told) end)
 	world.value(function(told) return left.write("half", told) end)
 	world.value(left.cancel)
 	eq(#find(world, collection, ALL), 1)

@@ -1,7 +1,7 @@
--- What a window says and offers about a thing on another machine (folders.remote), by the thing's address.
+-- What a window says and offers about a thing on another machine (folders.remote_folders), by the thing's address.
 --
 --   remote_places({ remote, saved, save, forget, again }) -> Places
---     remote: the folders.remote Remote. saved() -> the saved places, as pdog.remote_source takes them. save(name, address) and forget(name) -> nil, or why it isn't kept
+--     remote: the folders.remote_folders Remote. saved() -> the saved places, as pdog.remote_source takes them. save(name, address) and forget(name) -> nil, or why it isn't kept
 --     again(server): the windows that show something of this server are to look again
 --   Places:
 --     shown(at) -> where the thing is, as people write it; nil: it isn't on another machine

@@ -13,7 +13,7 @@
 --     is_file(path), read_file(path): access the disk, for paths that other programs pass to this one
 --     find: creates an pdog.open_folder_search for some roots. folder(path): the folder there
 --     given_place(key) -> the path of a folder of the program's own for files that are made for other programs, which is there then, or nil
---     open_place(address, told): the folder on another machine at this address (folders.remote), for pdog.remote_file_transfer; nil: none are reached
+--     open_place(address, told): the folder on another machine at this address (folders.remote_folders), for pdog.remote_file_transfer; nil: none are reached
 --     open_inside: pdog.resource_opener's, and room(path): how many bytes can still be written there, or nil; both for pdog.local_file_operations
 --     packing: files.archive_writer's, for "Compress…"; nil: no archives are made here
 --     anywhere: for calling up the search window while another program has the keyboard. keys(): keys.global_shortcuts' Keys, or nil where the system has none. hint: what to tell a person who has to set the key

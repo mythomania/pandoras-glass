@@ -16,7 +16,7 @@ There is one format for saying things about files, mails, games, people and ever
 
 - Mailboxes, shelves, file collections, notebooks and card decks are Findables themselves.
 - Games, people, events, tasks, feed entries, bookings and offers get one from their interface's `findable`, which lists all items and checks each.
-- Folders: `finding.findable(tools, folder, read_text)` in `lua/folders/folder_search.lua` searches a folder and its subfolders; names are the property "title". `with_texts` in `lua/files/file_search.lua` adds file content to any file collection.
+- Folders: `folder_search.create_searchable_source(event_loop, folder, read_text)` in `lua/folders/folder_search.lua` searches a folder and its subfolders; names are the property "title". `with_texts` in `lua/files/file_search.lua` adds file content to any file collection.
 - Our own store accepts conditions in its queries (store.md).
 - `finding.all` combines several Findables. Results arrive as soon as any source has some, and a failing source is reported without stopping the others.
 
@@ -64,7 +64,7 @@ Scripts without spaces, and words over 24 bytes, are indexed as character pairs 
 - Things on encrypted or removable disks, behind a password, or on a disk with unknown properties are only indexed if the user agrees; otherwise `indexed.new` refuses. `sys.place_of` returns the properties of a folder's disk, and the user can mark a disk as staying with the computer (`sys.staying`).
 - If the user withdraws that consent, or says that a disk no longer stays with the computer, the caller must call `give_up`, which deletes the file.
 - Passwords are never indexed.
-- By default, file content is only indexed in places that the user has opened as a source (`read_text_if` in `lua/folders/folder_search.lua`).
+- By default, file content is only indexed in places that the user has opened as a source (`read_text_if_opened` in `lua/folders/folder_search.lua`).
 
 ## Which conditions fit
 

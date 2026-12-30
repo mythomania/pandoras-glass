@@ -284,7 +284,7 @@ function M.new(o)
 			--: returns(Optional(Found))
 			local at, places = root.at, { root.name } --: is(at, String); is(places, List(String))
 			for _, name in ipairs(names) do at, places[#places + 1] = thing.in_folder(reach, at, name), name end
-			local type_ = entry.discriminator == "folder" and "folders.folder.Subfolder" or entry.discriminator == "file" and "folders.folder.PlacedFile" or nil
+			local type_ = entry.discriminator == "folder" and "folders.folder.Subfolder" or entry.discriminator == "file" and "folders.folder.FileEntry" or nil
 			local there = thing.in_folder(reach, at, entry.name)
 			if not type_ or taken[there] then return nil end
 			taken[there] = true
@@ -300,7 +300,7 @@ function M.new(o)
 			local there = thing.in_folder(reach, at, hit.name)
 			if taken[there] then return nil end
 			taken[there] = true
-			local own = { address = there, versioned_address = there, type_name = hit.is_folder and "folders.folder.Subfolder" or "folders.folder.PlacedFile", name = hit.name, value = {}, can = {} } --: is(own, thing.Resource)
+			local own = { address = there, versioned_address = there, type_name = hit.is_folder and "folders.folder.Subfolder" or "folders.folder.FileEntry", name = hit.name, value = {}, can = {} } --: is(own, thing.Resource)
 			local found = { thing = own, places = places, line = nil, rank = rank } --: is(found, Found)
 			return found
 		end

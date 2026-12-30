@@ -321,7 +321,7 @@ function S.new(options)
 		end
 	end
 
-	-- latest: informed of changes to the file, for a PlacedFile; or nil
+	-- latest: informed of changes to the file, for a FileEntry; or nil
 	function M.file(key, found, latest)
 		--: is(key, String)
 		--: is(found, S3ObjectSummary)

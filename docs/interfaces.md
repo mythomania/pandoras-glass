@@ -32,7 +32,7 @@ A stop that comes too late to know the outcome results in `unclear`. Never repor
 
 ### Optional features
 
-- **A function that some implementations lack is `Optional`,** on the individual object: `placed.rename` is nil in S3, which can't rename. The type checker requires a nil check, and a UI can use the same check to hide a button. Functions that only exist together form one table, such as `repository.branches`. Don't reduce an interface to what the weakest implementation supports.
+- **A function that some implementations lack is `Optional`,** on the individual object: `file_entry.rename` is nil in S3, which can't rename. The type checker requires a nil check, and a UI can use the same check to hide a button. Functions that only exist together form one table, such as `repository.branches`. Don't reduce an interface to what the weakest implementation supports.
 - **Differing values are listed as choices,** such as a printer's paper sizes. An unlisted choice fails without doing anything.
 - **Differing behavior is a field,** such as `repository.is_seen_by_others`.
 - **Emulations have names of their own.** `folder.move_by_copying` can stop halfway, so it isn't offered as `move_to`.
@@ -85,9 +85,9 @@ Files are held by
 
 **Operations apply to exactly what was listed.** They fail if another item has taken the name since. Every implementation must check this, also for folders and links, and has no way to skip it. `entity_tag` identifies the item for code that only has its values, such as a page. It's `""` if the server doesn't provide anything to distinguish two folders, as with SFTP and most WebDAV servers. Because checking and acting are usually separate steps, items on disk are first renamed to an unguessable name and checked again before they are removed. Remaining race conditions are documented at the top of each implementation (`lua/linux/disk_work.lua` for disks).
 
-**Changing a file, then its place.** Changes made through `placed.file` don't count as foreign, so `placed.rename`, `move_to` and `remove` still work afterwards, including after changes inside an archive. A PlacedFile from another listing doesn't know of them and fails.
+**Changing a file, then its place.** Changes made through `file_entry.file` don't count as foreign, so `file_entry.rename`, `move_to` and `remove` still work afterwards, including after changes inside an archive. A FileEntry from another listing doesn't know of them and fails.
 
-**Hard links.** `is_same_as` compares files, and `is_same_place` compares places. `folder.add_same_file` adds another place. A file with several places can't be replaced atomically, so `replace` is nil, and `placed.make_separate` gives one place its own copy.
+**Hard links.** `is_same_as` compares files, and `has_same_path` compares paths. `folder.add_hard_link` adds another hard link. A file with several hard links can't be replaced atomically, so `replace` is nil, and `file_entry.break_hard_link` gives one entry its own copy.
 
 **Symbolic links** are a separate kind of entry, `Link`, and are never followed.
 
@@ -231,5 +231,5 @@ A folder of 200 photos takes 4.9 KB compressed and 0.2 KB when unchanged. Reques
 
 ### Known problems
 
-- `is_same_as` and `is_same_place` answer synchronously, which isn't possible remotely. Compare keys instead.
+- `is_same_as` and `has_same_path` answer synchronously, which isn't possible remotely. Compare keys instead.
 - A `Running` may lack `follow_progress`, which a page can't know in advance.

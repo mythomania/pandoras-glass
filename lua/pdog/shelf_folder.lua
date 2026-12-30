@@ -84,7 +84,7 @@ function M.new(o)
 		--: is(item, Item); is(told, Function({ folders.Entry }, {}))
 		--: returns()
 		local path, at = item.path, item.at
-		local function is_same_place(other)
+		local function has_same_path(other)
 			--: is(other, folders.FileEntry)
 			--: returns(Boolean)
 			return other.name == item.name
@@ -93,7 +93,7 @@ function M.new(o)
 		if at then return o.find(at, function() told(link_to(item, at)) end) end
 		if not path then
 			local copy = item.copy
-			return told({ discriminator = "file", entity_tag = copy.id .. " " .. ("%.0f"):format(copy.copied_at_unix_seconds), name = item.name, file = history_folder.file(copy, tools), has_same_path = is_same_place })
+			return told({ discriminator = "file", entity_tag = copy.id .. " " .. ("%.0f"):format(copy.copied_at_unix_seconds), name = item.name, file = history_folder.file(copy, tools), has_same_path = has_same_path })
 		end
 		local place, name = path:match("^(.*)/([^/]+)/*$")
 		if not place or not name then return told(link_to(item, path)) end
@@ -101,7 +101,7 @@ function M.new(o)
 			local one = found.discriminator == "done" and found.value or nil
 			if not one then return told(link_to(item, path)) end
 			-- Without the functions that rename or move it: those go by its own address (pdog.shelf).
-			if one.discriminator == "file" then return told({ discriminator = "file", entity_tag = one.entity_tag, name = item.name, file = one.file, has_same_path = is_same_place }) end
+			if one.discriminator == "file" then return told({ discriminator = "file", entity_tag = one.entity_tag, name = item.name, file = one.file, has_same_path = has_same_path }) end
 			if one.discriminator == "folder" then
 				local folder = one
 				return told(folders.subfolder_from_folder(item.name, folder, { changed_at_unix_seconds = folder.changed_at_unix_seconds, entity_tag = folder.entity_tag, is_same_as = folder.is_same_as, has_same_path = function(other) return other.name == item.name end }))

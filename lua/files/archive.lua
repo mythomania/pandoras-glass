@@ -470,7 +470,7 @@ local function look_inside(options, archive_file, listing)
 		--: returns(folders.FileEntry)
 		return own.placed(path, assert((now.found[path])))
 	end
-	local function count_places(item)
+	local function count_hard_links(item)
 		--: is(item, Item)
 		--: returns(Number)
 		local all = item.file_id and now.places[item.file_id]
@@ -495,7 +495,7 @@ local function look_inside(options, archive_file, listing)
 		end
 	end
 
-	-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
+	-- latest: shared with the FileEntry, so that it learns of changes made through this file.
 	function own.file(path, item, latest)
 		--: is(path, String)
 		--: is(item, Item)
@@ -515,7 +515,7 @@ local function look_inside(options, archive_file, listing)
 			end
 			return content.read_part(range, told)
 		end
-		local count = count_places(item)
+		local count = count_hard_links(item)
 		local function changed()
 			latest.version = came_at[path] or 0
 			return own.file(path, assert((now.found[path])), latest)
@@ -609,7 +609,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(item, Item)
 		--: returns(folders.FileEntry)
 		local latest = { version = came_at[path] or 0 } --: is(latest, Latest)
-		local file, count, kept_without = own.file(path, item, latest), count_places(item), without(path, latest)
+		local file, count, kept_without = own.file(path, item, latest), count_hard_links(item), without(path, latest)
 		local placed = { discriminator = "file", entity_tag = entity_tag_from_version(latest.version), name = name_of(path), file = file, has_same_path = places_of.never_same, known_hard_link_count = count, remove = removing(path, latest) } --: is(placed, folders.FileEntry)
 		if can_change then
 			placed.rename = function(to, told) return rename(path, false, latest.version, above(path), nil, to, told, function(there) told(results.success(placed_there(there))) end) end

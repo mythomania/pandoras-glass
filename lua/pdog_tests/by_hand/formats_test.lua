@@ -144,7 +144,7 @@ for _, kind in ipairs({ "gnu", "pax", "ustar", "v7" }) do
 		eq(read(world, top.large) == large, true)
 		local all = list(world, top["in"])
 		eq(read(world, all.c), "1\n")
-		eq(all.c.count_places, 3)
+		eq(all.c.known_hard_link_count, 3)
 		eq(all.c.file.is_same_as(all.a.file), true)
 		eq(all.c.file.replace, nil)
 		eq(all.c.file.is_program, true)

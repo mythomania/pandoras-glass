@@ -1,6 +1,6 @@
 -- Something on the web, straight into a file. For what should go on after a pause, there is downloads.download.
 --
---   saving(tools, visitor, address, place, told) -> a Running with progress. address: an addresses' Address. place: a folder.NewPlace. tells the PlacedFile
+--   saving(tools, visitor, address, place, told) -> a Running with progress. address: an addresses' Address. place: a folder.NewPlace. tells the FileEntry
 -- What comes faster than the folder takes it is held until then.
 local addresses = require("net.urls")
 local folders = require("folders.folder")

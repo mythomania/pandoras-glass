@@ -1,10 +1,10 @@
--- Folders on other machines (folders.remote): how `ssh` is started here, and how its questions reach the person.
+-- Folders on other machines (folders.remote_folders): how `ssh` is started here, and how its questions reach the person.
 --
 --   remote({ sys, root, state, log, confirm, changed, settings, again }) -> { place, remote, places, saved, close }
 --     settings(): pdog.settings', once there are any, for the saved places. again(server): as pdog.remote_locations'. places: the pdog.remote_locations Places, saved(): the saved places; both nil without ssh
 --     root: where the program's files are. state: the app's own folder, where `ssh` finds the app to ask through it. confirm(asked): pdog.confirmation_dialog's, in a window
---     changed(server): as folders.remote's
---     place(address, told): pdog.local_opener's. remote: the folders.remote Remote. close(): ends every login
+--     changed(server): as folders.remote_folders's
+--     place(address, told): pdog.local_opener's. remote: the folders.remote_folders Remote. close(): ends every login
 --
 -- `ssh` gets the app's environment, so the person's agent (SSH_AUTH_SOCK) and home are the ones their terminal has, and SSH_ASKPASS with SSH_ASKPASS_REQUIRE=force (ssh(1)), so that every
 -- question comes to bin/pdog-askpass, which asks here. Nothing that is typed is kept: `ssh` gets it and the window is gone.

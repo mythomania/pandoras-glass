@@ -46,7 +46,7 @@ function CHECKS.what_was_added_is_there(world, own, eq)
 	eq(read(world, add(world, folder, "empty", "")), "")
 	eq(names(world, folder), "file " .. name .. ", file empty")
 	local empty = list(world, folder).empty
-	for _, one in ipairs({ { found, empty, "is_same_place" }, { found.file, empty.file, "is_same_as" } }) do
+	for _, one in ipairs({ { found, empty, "has_same_path" }, { found.file, empty.file, "is_same_as" } }) do
 		eq(one[1][one[3]](one[1] == found and file or file.file), true)
 		eq(one[1][one[3]](one[2]), false)
 	end
@@ -75,7 +75,7 @@ function CHECKS.only_what_was_seen_is_replaced(world, own, eq)
 	eq(read(world, second), "the second")
 	-- It's the same file at the same place, with something else in it.
 	eq(second.is_same_as(first), true)
-	eq(list(world, own.folder).a.is_same_place(placed), true)
+	eq(list(world, own.folder).a.has_same_path(placed), true)
 	eq(world.ask(function(told) return first.replace("x", told) end).discriminator, "failed")
 	placed = list(world, own.folder).a
 	own.put("a", "by somebody else")
@@ -128,52 +128,52 @@ function CHECKS.the_same_file_and_the_same_place(world, own, eq)
 	local placed = add(world, own.folder, "a", "1")
 	local inner = world.value(function(told) return own.folder.add_folder("inner", told) end)
 	local deep = add(world, inner, "a", "1")
-	eq(deep.is_same_place(placed), false)
+	eq(deep.has_same_path(placed), false)
 	eq(deep.file.is_same_as(placed.file), false)
 	if placed.rename then
 		local renamed = world.value(function(told) return placed.rename("b", told) end)
 		eq(renamed.file.is_same_as(placed.file), true)
-		eq(renamed.is_same_place(placed), false)
+		eq(renamed.has_same_path(placed), false)
 		eq(list(world, own.folder).b.file.is_same_as(placed.file), true)
 		local moved = world.value(function(told) return inner.rename("another", told) end)
 		eq(moved.is_same_as(inner), true)
-		eq(moved.is_same_place(inner), false)
+		eq(moved.has_same_path(inner), false)
 		eq(list(world, moved).a.file.is_same_as(deep.file), true)
 	else world.value(placed.remove) end
 	local new = add(world, own.folder, "a", "1")
-	eq(new.is_same_place(placed), true)
+	eq(new.has_same_path(placed), true)
 	eq(new.file.is_same_as(placed.file), false)
 end
 
 function CHECKS.one_file_at_two_places(world, own, eq)
 	local folder = own.folder
-	local add_same_file, first = folder.add_same_file, add(world, folder, "a", "1")
-	if not add_same_file then return end
+	local add_hard_link, first = folder.add_hard_link, add(world, folder, "a", "1")
+	if not add_hard_link then return end
 	local inner = world.value(function(told) return folder.add_folder("inner", told) end)
-	local second = world.value(function(told) return inner.add_same_file({ file = first.file, name = "b" }, told) end)
-	eq(second.count_places, 2)
+	local second = world.value(function(told) return inner.add_hard_link({ file = first.file, name = "b" }, told) end)
+	eq(second.known_hard_link_count, 2)
 	eq(second.file.is_same_as(first.file), true)
-	eq(second.is_same_place(first), false)
+	eq(second.has_same_path(first), false)
 	first = list(world, folder).a
-	eq(first.count_places, 2)
+	eq(first.known_hard_link_count, 2)
 	eq(first.file.is_same_as(second.file), true)
-	eq(world.ask(function(told) return add_same_file({ file = first.file, name = "inner" }, told) end).discriminator, "failed")
+	eq(world.ask(function(told) return add_hard_link({ file = first.file, name = "inner" }, told) end).discriminator, "failed")
 	-- It could only be replaced at one of them.
 	eq(first.file.replace, nil)
 	eq(first.file.replace_in_pieces, nil)
-	local separate = world.value(first.make_separate)
-	eq(separate.count_places, 1)
+	local separate = world.value(first.break_hard_link)
+	eq(separate.known_hard_link_count, 1)
 	eq(separate.file.is_same_as(second.file), false)
 	eq(read(world, world.value(function(told) return separate.file.replace("another", told) end)), "another")
 	second = list(world, inner).b
-	eq(second.count_places, 1)
+	eq(second.known_hard_link_count, 1)
 	eq(read(world, second), "1")
 	-- Taken out of one folder, it's still in the other.
-	local third = world.value(function(told) return folder.add_same_file({ file = second.file, name = "c" }, told) end)
+	local third = world.value(function(told) return folder.add_hard_link({ file = second.file, name = "c" }, told) end)
 	world.value(list(world, inner).b.remove)
 	eq(names(world, inner), "")
 	eq(read(world, list(world, folder).c), "1")
-	eq(list(world, folder).c.is_same_place(third), true)
+	eq(list(world, folder).c.has_same_path(third), true)
 end
 
 function CHECKS.folders_in_folders(world, own, eq)
@@ -187,7 +187,7 @@ function CHECKS.folders_in_folders(world, own, eq)
 	add(world, folder, "in ner 2", "beside it")
 	eq(names(world, folder), "file in ner 2, folder in ner")
 	eq(list(world, folder)["in ner"].is_same_as(inner), true)
-	eq(list(world, folder)["in ner"].is_same_place(inner), true)
+	eq(list(world, folder)["in ner"].has_same_path(inner), true)
 	eq(deep.is_same_as(inner), false)
 	inner = list(world, folder)["in ner"]
 	eq(names(world, inner), "file a, folder deep")
@@ -262,9 +262,9 @@ local function begin(world, start) return world.value(start) end
 local function write(world, writing, piece) return world.value(function(told) return writing.write(piece, told) end) end
 
 function CHECKS.writing_in_pieces(world, own, eq)
-	if not own.folder.add_file_in_pieces then return end
+	if not own.folder.add_file_in_chunks then return end
 	-- Said or not, but where it has to be.
-	local function new(name, size) return begin(world, function(told) return own.folder.add_file_in_pieces({ name = name, size_bytes = size }, told) end) end
+	local function new(name, size) return begin(world, function(told) return own.folder.add_file_in_chunks({ name = name, size_bytes = size }, told) end) end
 	local function again(name, size)
 		local file = list(world, own.folder)[name].file
 		return begin(world, function(told) return file.replace_in_pieces({ size_bytes = size }, told) end)
@@ -280,7 +280,7 @@ function CHECKS.writing_in_pieces(world, own, eq)
 	eq(read(world, file) == piece:rep(6) .. "the end", true)
 	eq(part(world, file, 6 * #piece - 1, 8).value, piece:sub(-1) .. "the end")
 	-- What is there already, at the beginning and at the end.
-	eq(world.ask(function(told) return own.folder.add_file_in_pieces({ name = "a", size_bytes = 1 }, told) end).discriminator, "failed")
+	eq(world.ask(function(told) return own.folder.add_file_in_chunks({ name = "a", size_bytes = 1 }, told) end).discriminator, "failed")
 	for _, size in ipairs({ 3, 9 * 2 ^ 20 }) do
 		local name = "b" .. size
 		local late = new(name, size)
@@ -303,7 +303,7 @@ function CHECKS.writing_in_pieces(world, own, eq)
 		eq(read(world, list(world, own.folder)[name]), "by somebody else again")
 	end
 	-- Without the size, or with a wrong one.
-	local any = own.folder.add_file_in_pieces
+	local any = own.folder.add_file_in_chunks
 	local begun = world.ask(function(told) return any({ name = "c", size_bytes = nil }, told) end)
 	eq(begun.discriminator, list(world, own.folder).a.file.is_size_needed_first and "failed" or "done")
 	if begun.discriminator == "done" then world.value(begun.value.cancel) end
@@ -312,7 +312,7 @@ function CHECKS.writing_in_pieces(world, own, eq)
 	world.value(given_up.cancel)
 	eq(world.value(new("empty", 0).finish).file.size_bytes, 0)
 	eq(names(world, own.folder), "file a, file b3, file b9437184, file empty")
-	for _, name in ipairs({ "", "..", "a/b" }) do eq(world.ask(function(told) return own.folder.add_file_in_pieces({ name = name, size_bytes = 1 }, told) end).discriminator, "failed", name) end
+	for _, name in ipairs({ "", "..", "a/b" }) do eq(world.ask(function(told) return own.folder.add_file_in_chunks({ name = name, size_bytes = 1 }, told) end).discriminator, "failed", name) end
 end
 
 function CHECKS.renaming_and_moving(world, own, eq)
@@ -441,7 +441,7 @@ function CHECKS.copying(world, own, eq)
 	eq(copied.value.value.file.is_program, copied.value.value.file.set_is_program and true or nil)
 	eq(#copied.value.losses, copied.value.value.file.set_is_program and 0 or 1)
 	eq(read(world, copied.value.value) == content, true)
-	if folder.add_file_in_pieces then eq(progress.completed_count, #content) eq(progress.total, #content) end
+	if folder.add_file_in_chunks then eq(progress.completed_count, #content) eq(progress.total, #content) end
 	eq(copy("copy").discriminator, "failed")
 	local inner = world.value(function(told) return source.add_folder("inner", told) end)
 	local deep = world.value(function(told) return inner.add_folder("deep", told) end)

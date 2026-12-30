@@ -92,7 +92,7 @@ function M.new(o)
 					end)
 				end)
 			end
-			call(at, "add_file_in_pieces", object({ name = name, size_bytes = file.size }), function(writing, why)
+			call(at, "add_file_in_chunks", object({ name = name, size_bytes = file.size }), function(writing, why)
 				if why then return told(why) end
 				local own_at = type(writing) == "table" and writing.discriminator == "object" and writing.fields.at or nil
 				if type(own_at) ~= "string" then return told("Unexpected response from the computer.") end

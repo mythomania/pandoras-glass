@@ -91,7 +91,7 @@ return function(o)
 		go_on()
 	end
 
-	-- Out of an archive, onto the disk. A folder is called NAME.part until all of it is there, and a file is only there when it's complete (folder.add_file_in_pieces).
+	-- Out of an archive, onto the disk. A folder is called NAME.part until all of it is there, and a file is only there when it's complete (folder.add_file_in_chunks).
 	-- No more is written than was free when it began, whatever the archive says about its sizes.
 	local function copy_out(inside, to, name, told)
 		--: is(inside, disk.Inside); is(to, String); is(name, String); is(told, doing.Copied)
@@ -188,7 +188,7 @@ return function(o)
 		end))
 		return steps.operation
 	end
-	-- A new archive called name in that folder, with these things in it, each under its own name. Nothing of it is there unless all of it is (folder.add_file_in_pieces).
+	-- A new archive called name in that folder, with these things in it, each under its own name. Nothing of it is there unless all of it is (folder.add_file_in_chunks).
 	local function pack(all, folder_at, name, format, told)
 		--: is(all, List(thing.Resource)); is(folder_at, String); is(name, String); is(format, String); is(told, doing.Copied)
 		--: returns(Optional(results.Operation))

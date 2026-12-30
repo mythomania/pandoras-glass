@@ -1,5 +1,5 @@
--- Copies and moves between folders of different kinds, where at least one is on another machine (folders.remote): from this computer's disk there, from there here, and from one
--- server to another. Everything goes through this computer, piece by piece (folders.folder's add_copy and copy_folder), so it tells its progress and can be stopped.
+-- Copies and moves between folders of different kinds, where at least one is on another machine (folders.remote_folders): from this computer's disk there, from there here, and from one
+-- server to another. Everything goes through this computer, piece by piece (folders.folder's copy_file and copy_folder), so it tells its progress and can be stopped.
 --
 --   files_between({ reach, folder, place }) -> transfer
 --     folder(path): the folder on this computer's disk. place(address, told): pdog.resource_opener's open_place, with the address alone

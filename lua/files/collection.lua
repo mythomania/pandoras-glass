@@ -4,7 +4,7 @@
 --   Collection:
 --     find(conditions, told): unordered, each file once. {} finds all
 --     add_file(file, told): with its properties. Fails without adding anything if one of them can't be stored
---     add_file_in_pieces(properties, told): the same with a Writing, for large content
+--     add_file_in_chunks(properties, told): the same with a Writing, for large content
 --     list_property_names(told): the property names in use
 --
 -- Some collections only store strings, or each name only once except for tags. Adding anything else fails. Properties are changed through the File. To take a file out of a collection, remove

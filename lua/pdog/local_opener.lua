@@ -1,6 +1,6 @@
 -- An Opener for the files on this computer.
 --
---   opening({ at, place, kind, home, tools, formats }) -> an Opener. place(address, told): the folder on another machine (folders.remote's open). at(path) -> a folder.Folder. kind(path) -> "file", "dir" or nil, as in linux.files. home: the path of the home folder
+--   opening({ at, place, kind, home, tools, formats }) -> an Opener. place(address, told): the folder on another machine (folders.remote_folders's open). at(path) -> a folder.Folder. kind(path) -> "file", "dir" or nil, as in linux.files. home: the path of the home folder
 --     formats: files.container_formats's Formats, in the order in which they're tried
 --
 -- Every address inside an archive leads through open_inside, so the listings of the last KEPT archives are kept, by the version of the file on disk.

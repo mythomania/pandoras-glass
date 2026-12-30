@@ -18,7 +18,7 @@ local results = require("results")
 -- What is known of files with several places. It only grows at its beginning, so that a Part can be asked for its next more than once.
 --: Seen = { file = files.File, before = Optional(Seen) }
 
--- list_found: as finding.list_below tells it, and its further parts.
+-- list_found: as folder_search.create_recursive_lister tells it, and its further parts.
 local function list(list_found, seen, told)
 	--: is(list_found, Function({ results.ResultCallback(results.ListPage(finding.FolderSearchResult)) }, { Running }))
 	--: is(seen, Optional(Seen))
