@@ -185,24 +185,24 @@ local function to_json(value)
 	if type(value) ~= "table" then
 		return value
 	elseif value == json then
-		return { is = "null" }
+		return { discriminator = "null" }
 	elseif value.n then
 		local items = {}
 		for index = 1, value.n do
 			items[index] = to_json(value[index])
 		end
-		return { is = "list", items = items }
+		return { discriminator = "list", items = items }
 	end
 	local fields = {}
 	for key, one in pairs(value) do
 		fields[key] = to_json(one)
 	end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 local function from_json(value)
 	if type(value) ~= "table" then
 		return value
-	elseif value.is == "null" then
+	elseif value.discriminator == "null" then
 		return nil
 	end
 	local made = {}
@@ -477,11 +477,11 @@ end
 local function through_lsp(files)
 	-- path: "" or one that ends in "/"
 	local function folder_at(path)
-		return { is = "folder", find_one = function(name, told)
+		return { discriminator = "folder", find_one = function(name, told)
 			local own = path .. name
 			local content = files[own] or own == LIBRARY.path and LIBRARY.source or nil
 			local is_folder = LIBRARY.path:sub(1, #own + 1) == own .. "/"
-			return results.deliver_later(tools, told, results.success(content and { is = "file", file = { read = function(got)
+			return results.deliver_later(tools, told, results.success(content and { discriminator = "file", file = { read = function(got)
 				return results.deliver_later(tools, got, results.success(content))
 			end } } or is_folder and folder_at(own .. "/") or nil))
 		end }
@@ -532,10 +532,10 @@ do
 			for _, name in ipairs({ "explain", "find_definitions", "find_uses" }) do
 				local one, other = value_of(function(told) far[name](byte, told) end), value_of(function(told) near[name](byte, told) end)
 				compared = compared + 1
-				if other.is == "done" then
+				if other.discriminator == "done" then
 					same(name == "explain" and one.value or one.value and shown(one.value), name == "explain" and other.value or shown(other.value), name .. " through lsp.lua, step " .. step .. " at " .. byte)
 				else
-					same(one.is, "failed", name .. " through lsp.lua, step " .. step .. " at " .. byte)
+					same(one.discriminator, "failed", name .. " through lsp.lua, step " .. step .. " at " .. byte)
 				end
 			end
 		end

@@ -88,7 +88,7 @@ local function shown_places(places)
 	return table.concat(list, " ")
 end
 local function shown_answer(answer)
-	return answer.is == "done" and shown_places(answer.value) or answer.is .. ": " .. answer.error_message
+	return answer.discriminator == "done" and shown_places(answer.value) or answer.discriminator .. ": " .. answer.error_message
 end
 local function shown_problems(list, is_raw, size)
 	local all = {}
@@ -287,9 +287,9 @@ local function check_folder(saved, paths, most_names)
 								each.from_byte, each.to_byte = there(each.from_byte), there(each.to_byte)
 							end
 						end
-						if found.is == "done" and #found.value == 0 then
+						if found.discriminator == "done" and #found.value == 0 then
 							fail(where .. name, "nothing", "without saying that nobody knows")
-						elseif found.is == "done" then
+						elseif found.discriminator == "done" then
 							answered = answered + 1
 							if shown_answer(found) ~= shown_answer(wanted) then
 								fail(where .. name, shown_answer(found), "instead of", shown_answer(wanted))
