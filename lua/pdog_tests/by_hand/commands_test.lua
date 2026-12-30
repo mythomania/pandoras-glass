@@ -32,7 +32,7 @@ function T.a_repository_of_git()
 	eq(ending.process_exit_code, 0, said)
 	-- %x00 is what git writes a zero byte for.
 	local format = output.create_record_format({ { name = "%s", text = "" }, { name = "%an", text = "" }, { name = "%b", text = "" } }, "%x00")
-	local text = done(program, git.log.call({ git.log.z(), git.log.format(format.text) }), how)
+	local text = done(program, git.log.call({ git.log.z(), git.log.format(format.format_text) }), how)
 	local records = {}
 	local reader = output.create_delimited_reader("\0", function(piece) records[#records + 1] = piece end)
 	reader.push(text)
