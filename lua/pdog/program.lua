@@ -55,8 +55,6 @@ local disk = require("pdog.disk")
 local doing = require("pdog.doing")
 local files_here = require("pdog.files_here")
 local packings = require("files.packing")
-local picture_converting = require("picture.converting")
-local picture_formats = require("pdog.picture_formats")
 local elements = require("ui.elements")
 local finders = require("pdog.finder")
 local folders = require("folders.folder")
@@ -193,8 +191,6 @@ local M = {}
 --:   open_place = Optional(Function({ String, results.Told(folders.Folder) }, { results.Running })),
 --:   room = Function({ String }, { Optional(Number) }),
 --:   packing = Optional(packings.Packing),
---:   many_converting = Optional(picture_converting.ManyConverting),
---:   further_image_formats = Function({}, { List(String) }),
 --:   list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   mount_image = Optional(Function({ String, Function({ Optional(String), String }, {}) }, {})),
@@ -2197,20 +2193,6 @@ function M.new(o)
 		end })
 		if why then o.log(why) end
 	end
-	local its_converting = o.many_converting
-	local conversions = its_converting and require("pdog.converting").new({ image_converting = its_converting, window_options = function() return { seen = function() return o.look.seen(nil, nil) end, bindings = bound, windows = o.windows, person = o.person, log = o.log } end, note_written = work.note_files_written,
-		path_address = function(path) return disk.at_of(reach, path) end, open_path = function(path) open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then o.log(trouble) end end) end,
-		shown_cancel_key = function() return bindings.shown(bound, "cancel") end, note_busy = function(by) opening = opening + by end, now_ms = o.now_ms, wake = o.wake, log_problem = o.log })
-	local function convert(what, how, from, asks_dimensions, told)
-		--: is(what, List(Thing)); is(how, picture_formats.How); is(from, thing_windows.Own); is(asks_dimensions, Boolean); is(told, doing.Done)
-		--: returns()
-		local paths, elsewhere = {}, {} --: is(paths, List(String)); is(elsewhere, List(String))
-		for _, one in ipairs(what) do
-			local path = disk.path_of(one.at)
-			if path then paths[#paths + 1] = path else elsewhere[#elsewhere + 1] = one.name end
-		end
-		if conversions then conversions.start_converting(paths, elsewhere, how, from, asks_dimensions, told) end
-	end
 	local indexes = o.indexes
 	local function is_below(path, outer)
 		--: is(path, String); is(outer, String)
@@ -2416,7 +2398,7 @@ function M.new(o)
 					if trouble ~= "" and front then front.say(trouble) end
 				end)
 			end } or nil
-		end, cut = pasted.cut, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.formats or nil, convert_files = conversions and convert or nil, ask_dimensions = conversions and conversions.ask_copy_dimensions or nil, convert_formats = o.further_image_formats, lead = lead, mount_image = o.mount_image and function(path, say, opened)
+		end, cut = pasted.cut, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.formats or nil, lead = lead, mount_image = o.mount_image and function(path, say, opened)
 			local mount = o.mount_image
 			if mount then mount(path, function(place, why) if place then find_folder(place, say, opened) else say(why) end end) end
 		end or nil, held = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
@@ -2436,7 +2418,6 @@ function M.new(o)
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then say(trouble) end end)
 		end, download_from = pasted.download, stop_copying = function(own)
 			local is_any = deletes ~= nil and deletes.stop(own)
-			is_any = conversions ~= nil and conversions.stop_converting(own) or is_any
 			return pasted.stop_copying(own) or is_any
 		end, delete = function(things, own)
 			local items = {} --: is(items, List(deleting.Item))

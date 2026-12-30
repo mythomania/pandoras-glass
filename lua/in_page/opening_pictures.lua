@@ -145,7 +145,6 @@ return function(o)
 					end)
 				end, crop = function(area, as, shapes, by, give)
 					if not edits then return give(nil, nil) end
-					if as and as.wanted_dimensions then return give(nil, "Width and height can't be changed here yet.") end
 					local format = as and as.format
 					edits(function(own)
 						own.make({ file = file_of(part), part = area, is_bare = false, is_png = format == "png", is_jpeg = format == "jpeg", format = format, step = as and as.step, most_bytes = as and as.most_bytes, number = as and as.number, enlarged_by = by > 1 and by or nil, shapes = shapes }, function(made)

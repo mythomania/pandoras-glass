@@ -1,7 +1,7 @@
 -- Copies of many pictures in another format, by picture.converting. Its hand is in this process; FFmpeg runs in locked processes.
 local converting = require("picture.converting")
 local converting_here = require("picture.converting_here")
-local dimension_sorting = require("pdog.dimension_sorting")
+local converting_pictures = require("pdog.converting")
 local picture_formats = require("pdog.picture_formats")
 local pictures = require("picture.picture")
 local png_files = require("draw.png_file")
@@ -215,30 +215,39 @@ function T.to_png_and_nothing_twice()
 	with({ ["four.jpg"] = test_picture("four.jpg") }, function(folder)
 		eq(converted(new(), looked({ folder }, PNG).found, PNG)["four.jpg"].written_name, "four.png")
 		local out = looked({ folder }, PNG)
-		local sorted = dimension_sorting.sorted(out.found, PNG)
-		eq(sorted.left_images[1].left_why, "Already PNG.")
-		eq(#sorted.changed_images, 1)
-		eq(sorted.changed_images[1].copy_name, "four 2.png")
+		eq(out.found[1].copy_name, "four 2.png")
+		eq(out.found[1].is_already_so, false)
+		eq(out.found[2].is_already_so, true)
 	end)
 end
 
 local function resizing_to(wanted) return { format = "jpeg", wanted_dimensions = wanted } end
 
-function T.what_width_and_height_mean_for_each()
-	local function image(name, width, height, is_already_so) return { original_path = name, copy_folder = "", copy_name = name, is_copy_numbered = false, image_pixels = width and width * height, image_width = width, image_height = height, is_already_so = is_already_so } end
-	local all = { image("wide", 400, 300, false), image("small", 40, 30, true), image("square", 200, 200, true), image("unknown", nil, nil, false) }
-	local sorted = dimension_sorting.sorted(all, resizing_to({ longer_side_limits = { at_most = 100 } }))
-	eq(#sorted.changed_images, 3)
-	eq(sorted.left_images[1].left_path, "small")
-	eq(sorted.left_images[1].left_why, "Already JPEG, with this width and height.")
-	eq(sorted.enlarged_count + sorted.misfit_count, 0)
-	eq(sorted.unmeasured_count, 1)
-	sorted = dimension_sorting.sorted(all, resizing_to({ width_limits = { at_least = 80, at_most = 80 }, height_limits = { at_least = 60, at_most = 60 } }))
-	eq(sorted.misfit_count, 1)
-	eq(sorted.enlarged_count, 1)
-	eq(#sorted.changed_images, 4)
-	eq(sorted.changed_images[2].image_pixels, 4800)
-	eq(#dimension_sorting.sorted(all, resizing_to({ scale_percent = 1e5 })).left_images, 3)
+-- All copies are one change, wherever they are, and what failed is told with its reason.
+function T.many_copies_are_one_change()
+	with({ ["1.png"] = small_png(RED), ["below/2.png"] = small_png(0x80ff0000), ["3.png"] = "nothing" }, function(folder)
+		local noted, busy, change, said, failed = {}, 0, nil, nil, nil
+		local its_converting = converting_pictures.new({ image_converting = new(), note_written = function(text, copies, told)
+			noted[#noted + 1] = { text = text, copies = copies }
+			told({ is_change = true }, "")
+		end, path_address = function(path) return "at " .. path end, shown_cancel_key = function() return nil end, note_busy = function(by) busy = busy + by end, now_ms = support.now_ms, wake = sockets.wake })
+		local window = { say = function() end }
+		its_converting.start_converting(looked({ folder }, JPEG, true).found, JPEG, window, function(...) change, said, failed = ... end)
+		eq(busy, 1)
+		wait_until(function() return failed ~= nil end)
+		eq(busy, 0)
+		eq(#noted, 1)
+		eq(noted[1].text, "convert 2 images to JPEG")
+		local places = {}
+		for i, one in ipairs(noted[1].copies) do places[i] = one.folder_at .. " " .. one.name end
+		table.sort(places)
+		eq(table.concat(places, ", "), "at " .. folder .. " 1.jpg, at " .. folder .. "/below 2.jpg")
+		eq(change.is_change, true)
+		assert(said:find("Converted 2 images to JPEG.", 1, true) and said:find("white", 1, true), said)
+		eq(#failed, 1)
+		assert(failed[1].converted_copy.failed_why:find("Can't be read", 1, true))
+		eq(its_converting.stop_converting(window), false)
+	end)
 end
 
 function T.many_get_another_width_over_a_connection()
@@ -254,7 +263,7 @@ function T.many_get_another_width_over_a_connection()
 	end
 	with({ ["four.jpg"] = test_picture("four.jpg"), ["red.png"] = small_png(RED) }, function(folder)
 		local how = resizing_to({ width_limits = { at_least = 12, at_most = 12 } })
-		local out = converted(new(start), dimension_sorting.sorted(looked({ folder }, how).found, how).changed_images, how)
+		local out = converted(new(start), looked({ folder }, how).found, how)
 		eq(out["four.jpg"].written_name, "four 2.jpg")
 		eq(out["red.png"].written_name, "red.jpg")
 		local all = looked({ folder }, how).found
