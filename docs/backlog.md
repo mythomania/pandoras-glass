@@ -395,6 +395,11 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     that and can return the failure as it is. "i dont like DUs... alas...", then "idk i guess we do need a DU after all. OneOf it is...". So this is where our own
     code uses one, although it avoids them elsewhere. Two results that can each be missing also allow both or neither. Still open: what a failure has in
     it, as a reason that is only text is "awful horrible". The assistant's: what types can refuse isn't a failure, such as a wrong argument.
+  - December 30: the shared `Result` with its five endings was objected to on December 28 already ("im gonna cry bruh. why is this in result", "result still seems very sus"). The user's idea for what
+    takes its place: "subclassing...". The assistant's reading: each error is a type of its own, `extends(NoSuchFile, ReadError)`, and a function says `returns(Content, Nil)` and `returns(Nil, ReadError)`.
+    The checker sees every `extends`, so it can tell when a case is forgotten. To be tried on reading files first, with the names shown to the user before anything is built on them.
+  - A function type with several ways to return is the user's `Function(args, ret, ret, ret)`, each `ret` a list like one `returns` line. Names of parameters are "pretty important, maybe make them mandatory":
+    what has no body here, such as `string.rep`, is declared as an empty function with a signature. For a field there is no good notation yet; `{ from = Position }` "doesnt work", as it has no order.
   - `OneOf` for enums is "slop" to the user. Of its 764 uses, 541 are only fixed texts, 161 only types of ours, 62 have `Number` or `String`. An enum of
     plain values (`M.gone = {}` with a named type `{}`) works in the checker today, except that any `{}` passes as one; a newtype would stop that.
     Values that carry something are "just DUs but idk about unions". A closed list of cases doesn't fit what can go wrong behind an interface.
