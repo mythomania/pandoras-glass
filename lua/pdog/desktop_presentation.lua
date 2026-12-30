@@ -10,6 +10,7 @@ local arranges = require("ui.arrange")
 local bars = require("ui.bar")
 local besides = require("ui.beside")
 local buttons = require("ui.buttons")
+local control_height = require("ui.control_height")
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
@@ -96,10 +97,11 @@ local PADDED = { widths = function(children)
 end, place = function(children, room)
 	local inner = children.at(2)
 	local _, h = inner:measure(room.w - 20, nil)
-	inner:put(10, 5)
-	children.at(1):measure(room.w, h + 10)
+	local high, top = control_height.around(h)
+	inner:put(10, top)
+	children.at(1):measure(room.w, high)
 	children.at(1):put(0, 0)
-	return room.w, h + 10
+	return room.w, high
 end } --: is(PADDED, elements.Arrange)
 
 -- Longer notes are wrapped at this width (logical pixels).
@@ -272,7 +274,7 @@ local function open_window(o, options, over, is_added)
 		--: returns(elements.Element)
 		local now, colors = control("handle"), colors_now()
 		if not now then return nothing() end
-		return { kind = "drawing", w = 26, h = 30, draw = dots, args = { colors.fill, colors.line, colors.pale, colors.active, colors.round, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "grab" } }
+		return { kind = "drawing", w = 26, h = control_height.HEIGHT, draw = dots, args = { colors.fill, colors.line, colors.pale, colors.active, colors.round, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "grab" } }
 	end
 	local function name_near()
 		--: returns(elements.Element)
@@ -314,13 +316,13 @@ local function open_window(o, options, over, is_added)
 		--: returns(elements.Element)
 		local now, colors = control("copy_path"), colors_now()
 		if not now then return nothing() end
-		return { kind = "drawing", w = 26, h = 30, draw = copy_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0, now.is_done and 1 or 0 }, is = { role = "button", name = now.label, cursor = "pointer" } }
+		return { kind = "drawing", w = 26, h = control_height.HEIGHT, draw = copy_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0, now.is_done and 1 or 0 }, is = { role = "button", name = now.label, cursor = "pointer" } }
 	end
 	local function info_near()
 		--: returns(elements.Element)
 		local now, colors = control("info"), colors_now()
 		if not now then return nothing() end
-		return { kind = "drawing", w = 26, h = 30, draw = info_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "pointer" } }
+		return { kind = "drawing", w = 26, h = control_height.HEIGHT, draw = info_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "pointer" } }
 	end
 	local STANDS = { info = { raw = true, make = info_near }, name = { raw = true, make = name_near }, said = { raw = false, make = said_near }, typed = { raw = false, make = typed_near },
 		handle = { raw = true, make = handle }, copy_path = { raw = true, make = copy_near } } --: is(STANDS, Map(String, Stand))
