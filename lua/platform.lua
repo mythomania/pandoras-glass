@@ -6,11 +6,11 @@
 -- Nothing checks this file, linux.lua and windows.lua. That the result is a Computer is proven where the table is made, in linux.system and windows.system, so these three hand it on as it is:
 -- what they added or changed would be a claim that nobody checks. What a system needs of LuaJIT itself goes in with the options, as the collector does.
 local collector = {
-	count = function() return collectgarbage("count") end,
-	step = function() return collectgarbage("step", 0) end,
-	all = function() collectgarbage() end,
+	get_memory_kb = function() return collectgarbage("count") end,
+	run_step = function() return collectgarbage("step", 0) end,
+	collect_fully = function() collectgarbage() end,
 	set_pause = function(percent) collectgarbage("setpause", percent) end,
-	forget_code = function() jit.flush() end,
+	discard_compiled_code = function() jit.flush() end,
 }
 
 return function(options)

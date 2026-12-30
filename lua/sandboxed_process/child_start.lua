@@ -30,7 +30,7 @@ if not can_compile then
 	jit.flush()
 end
 local create_prepare_function = error_message and function() return function() error(error_message, 0) end end or modules.load(module_folder_path .. module_name .. ".lua")()
-local limits = { memory = tonumber(max_memory_text), file = tonumber(max_shared_memory_text), compiles = can_compile }
+local limits = { max_memory_bytes = tonumber(max_memory_text), max_shared_memory_bytes = tonumber(max_shared_memory_text), allows_jit = can_compile }
 local platform
 if jit.os == "Windows" then
 	-- Neither the program's modules nor what is bound of Windows can open files in a container.
